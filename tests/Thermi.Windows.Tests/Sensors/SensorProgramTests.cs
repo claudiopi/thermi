@@ -1,6 +1,7 @@
 extern alias sensors;
 
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -11,6 +12,7 @@ using sensors::Thermi.Sensors.Windows.User;
 using Thermi.Core.Frames;
 using Thermi.Core.Install;
 using Thermi.Core.Sensors;
+using Thermi.Core.Updates;
 
 namespace Thermi.Windows.Tests.Sensors;
 
@@ -199,14 +201,14 @@ public sealed class SensorProgramTests : IAsyncDisposable
         }
 
         await PassAsync(TimeSpan.FromSeconds(2), serving);
-        var stopped = await serving.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        var stopped = await EndedAsync(serving, pipe);
         int squatted;
         await using (new NamedPipeServerStream(pipe, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
         {
             var held = RunAsync(["--user"]);
             await StopOnceSquattedAsync(pipe, held);
             await PassAsync(TimeSpan.FromSeconds(2), held);
-            squatted = await held.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+            squatted = await EndedAsync(held, pipe);
         }
 
         int refused;
@@ -242,6 +244,35 @@ public sealed class SensorProgramTests : IAsyncDisposable
                 stop.Set();
             }
         }
+    }
+
+    // The exit of a host run in this process, once none of its events is left. A host's own process closes them as it
+    // exits, but here the thread pool's wait thread lets go of the last one it waited on only after the host's unregister
+    // returned, and the next host would find it there and refuse to run.
+    private static async Task<int> EndedAsync(Task<int> run, string pipe)
+    {
+        var exit = await run.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        int[] codes = [UpdateSchedule.QuietCode, UpdateSchedule.CheckCode, UpdateSchedule.RestartCode, InstallForEveryone.Code];
+        string[] events = [UserMode.StopEvent, .. codes.Select(code => code.ToString(CultureInfo.InvariantCulture))];
+        var start = TimeProvider.System.GetTimestamp();
+        while (events.Any(each => Exists(UserHost.EventOf(pipe, each))))
+        {
+            Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, "The host that ended left one of its events.");
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        return exit;
+    }
+
+    private static bool Exists(string name)
+    {
+        if (!EventWaitHandle.TryOpenExisting(name, out var found))
+        {
+            return false;
+        }
+
+        found.Dispose();
+        return true;
     }
 
     private static bool Said(string log, string what)

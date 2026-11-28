@@ -23,7 +23,7 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
     public async Task ADragMovesTheOverlayAndWritesWhereItWasDropped()
     {
         var settings = await Folder.LoadedAsync(new ThermiConfig());
-        var (start, nudged, during, after, written) = (Nowhere, Nowhere, Nowhere, Nowhere, false);
+        var (start, nudged, during, after) = (Nowhere, Nowhere, Nowhere, Nowhere);
 
         Run(settings, host =>
         {
@@ -31,13 +31,12 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             start = Corner(overlay);
             (nudged, during) = Drag(host, overlay);
             Post(overlay, PInvoke.WM_LBUTTONUP);
-            written = HostRun.Until(host, Folder.Clock, () => Folder.Written()?.Contains("\"position\"", StringComparison.Ordinal) == true);
+            HostRun.Until(host, Folder.Clock, () => Folder.Written()?.Contains("\"position\"", StringComparison.Ordinal) == true);
             HostRun.Tick(host);
             after = Corner(overlay);
         });
 
         var dropped = new Position(start.X + By.X, start.Y + By.Y);
-        Assert.True(written, "The drop was never written.");
         Assert.Equal((start, dropped, dropped), (nudged, during, after));
         Assert.Equal((dropped, null), (Folder.Read().Overlays[0].Position, Folder.Read().Overlays[0].Snap));
     }
@@ -140,7 +139,7 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             DragBy(host, overlay, new Position(near.X - start.X, near.Y - start.Y));
             during.AddRange(Shown());
             End(host, overlay, end);
-            written = HostRun.Until(host, Folder.Clock, () => Folder.Text() != before);
+            written = HostRun.Comes(host, Folder.Clock, () => Folder.Text() != before);
             HostRun.Tick(host);
             after = Corner(overlay);
             left.AddRange(Shown());

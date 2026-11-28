@@ -111,8 +111,7 @@ public sealed class TrayIconsTests : IDisposable
         Run(settings, host =>
         {
             tooltips.Add(_tray.Shown[icon]);
-            _folder.Write(ThermiConfigJson.Write(settings.Config with { Language = "es" }));
-            settings.FileChanged();
+            HostRun.Reread(host, settings, _folder, settings.Config with { Language = "es" });
             HostRun.Until(host, _folder.Clock, () => _tray.Shown[icon] != tooltips[0]);
             tooltips.Add(_tray.Shown[icon]);
         });

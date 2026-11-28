@@ -51,7 +51,7 @@ public sealed class VisibilityWindowsTests : IDisposable
             {
                 using var window = MutexHolder.Holding(_windowMutex);
                 OverlayHost.AskToShow();
-                seen.Add(HostRun.Until(host, _folder.Clock, shown));
+                seen.Add(HostRun.Comes(host, _folder.Clock, shown));
 
                 gone(window);
                 HostRun.Tick(host);
@@ -84,7 +84,7 @@ public sealed class VisibilityWindowsTests : IDisposable
                 var status = OverlayHost.AskHotkeyStatus()!.Value;
                 (beforeReading, aboutTheFirst) = (Hotkeys.Trusted(status, Second), Hotkeys.Trusted(status, First));
 
-                settings.FileChanged();
+                HostRun.Reread(host, settings, _folder);
                 HostRun.Until(host, _folder.Clock, () => Hotkeys.Trusted(OverlayHost.AskHotkeyStatus()!.Value, Second) is not null);
                 afterReading = Hotkeys.Trusted(OverlayHost.AskHotkeyStatus()!.Value, Second);
             }

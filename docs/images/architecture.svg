@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1136" viewBox="0 0 1400 1136" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#161b2e"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3a2a0c"/><stop offset="1" stop-color="#2a1f0e"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7d8da1"/>
+    </marker>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+    <style>
+      .t { fill:#e6edf3; font-size:19px; font-weight:650; }
+      .p { font-family: Cascadia Code, Consolas, monospace; font-size:13.5px; }
+      .s { fill:#9aa7b8; font-size:13.5px; }
+      .lane { font-size:12.5px; font-weight:700; letter-spacing:1.6px; }
+      .ld { fill:#8b98a9; font-size:14px; font-weight:400; letter-spacing:0; }
+      .ico { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size:34px; }
+      .ico-s { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size:26px; }
+    </style>
+  </defs>
+  <rect width="1400" height="1136" fill="url(#bg)"/>
+
+  <text x="48" y="62" fill="#e6edf3" font-size="32" font-weight="750">thermi <tspan fill="#7d8da1" font-weight="400">· how it fits together</tspan></text>
+
+  <!-- WHO -->
+  <text x="48" y="112"><tspan class="lane" fill="#7d8da1">WHO USES IT</tspan><tspan class="ld" dx="14">people, AI agents and other programs</tspan></text>
+  <g filter="url(#glow)">
+    <rect x="48" y="124" width="380" height="78" rx="16" fill="#1c2433" stroke="#2d3a4d"/>
+    <rect x="496" y="124" width="380" height="78" rx="16" fill="#1c2433" stroke="#2d3a4d"/>
+    <rect x="944" y="124" width="380" height="78" rx="16" fill="#1c2433" stroke="#2d3a4d"/>
+  </g>
+  <text class="ico" x="70" y="176">🧑</text><text class="t" x="122" y="170">You</text>
+  <text class="ico" x="518" y="176">🤖</text><text class="t" x="570" y="160">AI agents</text><text class="s" x="570" y="184">with permission and undo</text>
+  <text class="ico" x="966" y="176">🧩</text><text class="t" x="1018" y="160">Your programs</text><text class="p" x="1018" y="184" fill="#79c0ff">Thermi.Client</text>
+
+  <line x1="238" y1="206" x2="238" y2="234" stroke="#7d8da1" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 760 206 C 760 224, 1100 214, 1100 234" fill="none" stroke="#7d8da1" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1170" y1="206" x2="1170" y2="234" stroke="#7d8da1" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- AS YOU -->
+  <rect x="32" y="236" width="1308" height="190" rx="22" fill="#0f1f38" fill-opacity="0.55" stroke="#2f81f7" stroke-opacity="0.6" stroke-dasharray="7 6"/>
+  <text x="56" y="268"><tspan class="lane" fill="#58a6ff">THE APPS · RUN AS YOU, NO ADMIN</tspan><tspan class="ld" dx="14">what you see, and the door agents knock on</tspan></text>
+  <g filter="url(#glow)">
+    <rect x="48" y="296" width="380" height="112" rx="16" fill="#14284a" stroke="#2f81f7"/>
+    <rect x="496" y="296" width="380" height="112" rx="16" fill="#14284a" stroke="#2f81f7"/>
+    <rect x="944" y="296" width="380" height="112" rx="16" fill="#14284a" stroke="#2f81f7"/>
+  </g>
+  <text class="ico" x="70" y="348">🌡️</text><text class="t" x="122" y="334">The overlay</text>
+  <text class="p" x="122" y="360" fill="#79c0ff">Thermi.Windows · Thermi.Linux</text>
+  <text class="p" x="122" y="384" fill="#79c0ff">Thermi.Gnome</text><text class="s" x="232" y="384">· Mac soon</text>
+
+  <text class="ico" x="518" y="348">⚙️</text><text class="t" x="570" y="334">Settings window</text>
+  <text class="p" x="570" y="360" fill="#79c0ff">Thermi.Settings.Web</text>
+  <text class="p" x="570" y="384" fill="#79c0ff">Thermi.Settings.Types</text>
+
+  <text class="ico" x="966" y="348">⌨️</text><text class="t" x="1018" y="334">thermi-cli · MCP</text>
+  <text class="p" x="1018" y="360" fill="#79c0ff">Thermi.Cli</text>
+  <text class="s" x="1018" y="384">works with no overlay</text>
+
+  <!-- APP -->
+  <text x="48" y="462"><tspan class="lane" fill="#56d364">SHARED</tspan><tspan class="ld" dx="14">what every OS's apps need beyond Core</tspan></text>
+  <g filter="url(#glow)"><rect x="48" y="474" width="1276" height="70" rx="16" fill="#132a20" stroke="#2ea043"/></g>
+  <text class="ico" x="70" y="522">🔗</text><text class="t" x="122" y="515">Thermi.App</text>
+  <text class="s" x="250" y="515">settings file · sensor reader · bridge</text>
+
+  <!-- CORE -->
+  <text x="48" y="580"><tspan class="lane" fill="#e3b341">CORE</tspan><tspan class="ld" dx="14">every decision: which sensor is which, how it reads, what the overlay shows</tspan></text>
+  <g filter="url(#glow)"><rect x="48" y="592" width="1276" height="78" rx="16" fill="url(#core)" stroke="#d29922" stroke-width="1.5"/></g>
+  <text class="ico" x="70" y="644">🧠</text><text class="t" x="122" y="627">Thermi.Core</text>
+  <text class="s" x="122" y="653">no dependencies, no OS · tested on recordings of real PCs</text>
+
+  <!-- readings arrow -->
+  <line x1="1352" y1="780" x2="1352" y2="312" stroke="#7d8da1" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="1372" y="545" fill="#7d8da1" font-size="13" text-anchor="middle" transform="rotate(-90 1372 545)">readings, once a second · read-only</text>
+
+  <!-- SENSORS -->
+  <rect x="32" y="696" width="1308" height="168" rx="22" fill="#2d1214" fill-opacity="0.45" stroke="#f85149" stroke-opacity="0.6" stroke-dasharray="7 6"/>
+  <text x="56" y="728"><tspan class="lane" fill="#ff7b72">THE SENSOR SERVICE</tspan><tspan class="ld" dx="14">reads the chips · the only part that may run as admin</tspan></text>
+  <g filter="url(#glow)">
+    <rect x="48" y="748" width="380" height="96" rx="16" fill="#3a1518" stroke="#f85149"/>
+    <rect x="496" y="748" width="380" height="96" rx="16" fill="#3a1518" stroke="#f85149"/>
+    <rect x="944" y="748" width="380" height="96" rx="16" fill="#22262e" stroke="#4a5260" stroke-dasharray="5 5"/>
+  </g>
+  <text class="ico" x="70" y="808">🪟</text><text class="t" x="122" y="788">Windows</text>
+  <text class="p" x="122" y="816" fill="#ffa198">Thermi.Sensors.Windows</text>
+
+  <text class="ico" x="518" y="808">🐧</text><text class="t" x="570" y="788">Linux</text>
+  <text class="p" x="570" y="816" fill="#ffa198">Thermi.Sensors.Linux</text>
+
+  <text class="ico" x="966" y="808">🍎</text><text class="t" x="1018" y="788" fill="#9aa7b8">macOS</text>
+  <text class="s" x="1018" y="816" font-style="italic">in progress</text>
+
+  <!-- HARDWARE -->
+  <text x="48" y="900"><tspan class="lane" fill="#8b98a9">YOUR HARDWARE</tspan><tspan class="ld" dx="14">what gets measured</tspan></text>
+  <g filter="url(#glow)"><rect x="48" y="912" width="1276" height="64" rx="16" fill="#161b22" stroke="#30363d"/></g>
+  <text class="ico" x="70" y="957">🖥️</text>
+  <text class="ico-s" x="130" y="954">🔥</text><text class="s" x="164" y="949">CPU</text>
+  <text class="ico-s" x="230" y="954">🎮</text><text class="s" x="264" y="949">GPU · FPS</text>
+  <text class="ico-s" x="370" y="954">💾</text><text class="s" x="404" y="949">RAM · drives</text>
+  <text class="ico-s" x="526" y="954">🌀</text><text class="s" x="560" y="949">fans</text>
+  <text class="ico-s" x="626" y="954">🔋</text><text class="s" x="660" y="949">power</text>
+
+  <!-- SHIP AND TRUST -->
+  <text x="48" y="1018"><tspan class="lane" fill="#bc8cff">SHIP AND TRUST</tspan><tspan class="ld" dx="14">how thermi gets to your PC, safely</tspan></text>
+  <g filter="url(#glow)">
+    <rect x="48" y="1030" width="380" height="78" rx="16" fill="#221a33" stroke="#a371f7"/>
+    <rect x="496" y="1030" width="380" height="78" rx="16" fill="#221a33" stroke="#a371f7"/>
+    <rect x="944" y="1030" width="380" height="78" rx="16" fill="#221a33" stroke="#a371f7"/>
+  </g>
+  <text class="ico" x="70" y="1082">📦</text><text class="p" x="122" y="1062" fill="#d2a8ff">Thermi.Installer</text><text class="s" x="122" y="1088">MSI · deb · rpm</text>
+  <text class="ico" x="518" y="1082">🚀</text><text class="p" x="570" y="1062" fill="#d2a8ff">Thermi.Releases</text><text class="s" x="570" y="1088">update channels</text>
+  <text class="ico" x="966" y="1082">🛡️</text><text class="p" x="1018" y="1062" fill="#d2a8ff">Thermi.Trust</text><text class="s" x="1018" y="1088">checks signatures before SYSTEM</text>
+</svg>
+
+

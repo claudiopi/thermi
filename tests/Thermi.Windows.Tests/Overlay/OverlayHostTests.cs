@@ -43,8 +43,7 @@ public sealed class OverlayHostTests : IDisposable
             places = host.Overlays.Select(overlay => PInvoke.GetWindowRect(overlay.Hwnd, out var rect) ? (rect.left, rect.top) : default).Distinct().Count();
             answered = OverlayHost.AskToShow();
 
-            _folder.Write(ThermiConfigJson.Write(OverlayEdits.Delete(two, 0).Config));
-            settings.FileChanged();
+            HostRun.Reread(host, settings, _folder, OverlayEdits.Delete(two, 0).Config);
             HostRun.Until(host, _folder.Clock, () => host.Overlays.Count == 1);
             after = host.Overlays.Count;
         });
@@ -143,8 +142,7 @@ public sealed class OverlayHostTests : IDisposable
 
             caught.Add(Caught());
             icon.Add(_tray.Shown.Count == 1);
-            _folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-            settings.FileChanged();
+            HostRun.Reread(host, settings, _folder, new ThermiConfig());
             HostRun.Until(host, _folder.Clock, Caught);
             caught.Add(Caught());
             icon.Add(_tray.Shown.Count == 1);
@@ -210,21 +208,21 @@ public sealed class OverlayHostTests : IDisposable
     {
         var two = OverlayEdits.Snap(OverlayEdits.Add(new ThermiConfig()).Config, 1, new SnapConfig(SnapSpot.TopLeft)).Config;
         var settings = await _folder.LoadedAsync(two);
-        var (shown, placed) = (new List<Core.Bridge.Rect?>(), new List<Core.Bridge.Rect?>());
+        var (shown, placed) = (new List<Core.Bridge.OverlayPlace?>(), new List<Core.Bridge.OverlayPlace?>());
 
         Run(settings, host =>
         {
-            List<Core.Bridge.Rect?> Shown()
+            List<Core.Bridge.OverlayPlace?> Shown()
             {
                 return [.. host.Overlays.Select(overlay => PInvoke.GetWindowRect(overlay.Hwnd, out var rect)
-                    ? new Core.Bridge.Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+                    ? new Core.Bridge.OverlayPlace(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
                     : null)];
             }
 
             var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "") { WindowOpen = true };
             using var window = MutexHolder.Holding(_windowMutex);
             OverlayHost.AskToShow();
-            placed.AddRange(Ui.Views.OverlayPlaces.Of(settings.Config, input, Desktop.Screens()));
+            placed.AddRange(App.Window.OverlayPlaces.Of(settings.Config, input, Desktop.Screens(), () => new Painting.Painter()));
             HostRun.Until(host, _folder.Clock, () => Shown().SequenceEqual(placed));
             shown.AddRange(Shown());
         });
@@ -245,8 +243,8 @@ public sealed class OverlayHostTests : IDisposable
         two = OverlayEdits.SetHidden(OverlayEdits.Snap(two, 1, new SnapConfig(SnapSpot.Taskbar)).Config, 1, hidden: true).Config;
         var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "") { WindowOpen = true };
 
-        var alone = Ui.Views.OverlayPlaces.Of(two with { Overlays = [two.Overlays[0]] }, input, [screen]);
-        var beside = Ui.Views.OverlayPlaces.Of(two, input, [screen]);
+        var alone = App.Window.OverlayPlaces.Of(two with { Overlays = [two.Overlays[0]] }, input, [screen], () => new Painting.Painter());
+        var beside = App.Window.OverlayPlaces.Of(two, input, [screen], () => new Painting.Painter());
 
         Assert.Equal(alone[0], beside[0]);
     }
@@ -294,7 +292,7 @@ public sealed class OverlayHostTests : IDisposable
         var (thermi, item) = (TrayScene.IdOf(null, FakeTray.ExePath), settings.Config.Overlays[0].Items[0].Id);
         var clickThrough = Texts.English.Of(MenuEntry.ClickThrough);
         var offered = new List<bool>();
-        var (notices, iconFirst, undone) = (new List<string>(), false, false);
+        var (notices, iconFirst) = (new List<string>(), false);
 
         Run(settings, host =>
         {
@@ -317,7 +315,7 @@ public sealed class OverlayHostTests : IDisposable
 
             var callback = _tray.Calls.First(call => call.Id == thermi && call.Message == NOTIFY_ICON_MESSAGE.NIM_ADD).Callback;
             PInvoke.PostMessage(host.Hwnd, callback, 0, (nint)PInvoke.NIN_BALLOONUSERCLICK);
-            undone = HostRun.Until(
+            HostRun.Until(
                 host,
                 _folder.Clock,
                 () => !settings.Config.Overlays[0].ClickThrough
@@ -328,7 +326,6 @@ public sealed class OverlayHostTests : IDisposable
         Assert.Equal([false, false, true], offered);
         Assert.Equal([en.Of(HostText.ClickThroughOnTitle) + "\n" + en.Of(HostText.ClickThroughOnText)], notices);
         Assert.True(iconFirst);
-        Assert.True(undone);
         Assert.Single(Notices());
     }
 

@@ -26,12 +26,16 @@ internal static partial class AgentRun
 
         using var commands = new AgentCommands(environment, time);
         using var stop = new CancellationTokenSource();
+        if (request.Verb == AgentVerb.Mcp)
+        {
+            // The MCP transport closes stdout as the client leaves, so nothing may flush it after: on Unix that throws.
+            return await McpTools.ServeAsync(commands, console.In, console.Out, logs, stop.Token);
+        }
+
         var output = new StreamWriter(console.Out, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
         await using (output)
         {
-            var reply = request.Verb == AgentVerb.Mcp
-                ? new AgentReply((AgentExit)await McpTools.ServeAsync(commands, console.In, console.Out, logs, stop.Token))
-                : request.Verb == AgentVerb.Watch ? await WatchAsync(commands, request, console.In, output, stop)
+            var reply = request.Verb == AgentVerb.Watch ? await WatchAsync(commands, request, console.In, output, stop)
                 : await commands.RunAsync(request, stop.Token);
             if (reply.Json is { } json)
             {

@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Sensors;
+using Thermi.Core.Settings;
 using Thermi.Windows.Overlay;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -20,6 +22,8 @@ internal static class HostRun
 {
     private const uint Pumped = PInvoke.WM_APP + 0x3FF;
     private const int MaxPumps = 1000;
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     public static CultureInfo English { get; } = CultureInfo.GetCultureInfo("en-US");
 
@@ -62,8 +66,15 @@ internal static class HostRun
         Pump(host);
     }
 
-    /// <summary>Pumps, a throttle's interval apart on the fake clock, until <paramref name="done"/>, as when a read ends on another thread.</summary>
-    public static bool Until(OverlayHost host, FakeTimeProvider clock, Func<bool> done)
+    /// <summary>
+    /// Pumps, a throttle's interval apart on the fake clock, until <paramref name="done"/>, and fails, saying what it
+    /// waited for, when it never came. Work on another thread can outlast the pumps: <see cref="Reread"/> waits for a read.
+    /// </summary>
+    public static void Until(OverlayHost host, FakeTimeProvider clock, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "") =>
+        Assert.True(Comes(host, clock, done), $"Never came in {MaxPumps} pumps: {what}");
+
+    /// <summary>As <see cref="Until"/>, saying whether <paramref name="done"/> came, for a test that it never does.</summary>
+    public static bool Comes(OverlayHost host, FakeTimeProvider clock, Func<bool> done)
     {
         for (var pumps = 0; pumps < MaxPumps && !done(); pumps++)
         {
@@ -72,5 +83,46 @@ internal static class HostRun
         }
 
         return done();
+    }
+
+    /// <summary>
+    /// Writes <paramref name="config"/> to the file, when given, tells the settings the file changed, and waits until their
+    /// Changed holds what the file holds. The read can wait on another thread past any count of pumps, behind one the host's
+    /// own watcher began: the clock steps, and the host handles its messages, between moments of real time until it landed.
+    /// </summary>
+    public static void Reread(OverlayHost host, Settings settings, SettingsFolder folder, ThermiConfig? config = null)
+    {
+        var expected = ThermiConfigJson.Write(config is null ? folder.Read() : ThermiConfigJson.Read(ThermiConfigJson.Write(config)).Config);
+        using var landed = new ManualResetEventSlim();
+        void Read(object? sender, EventArgs e)
+        {
+            if (ThermiConfigJson.Write(settings.Config) == expected)
+            {
+                landed.Set();
+            }
+        }
+
+        settings.Changed += Read;
+        try
+        {
+            if (config is not null)
+            {
+                folder.Write(ThermiConfigJson.Write(config));
+            }
+
+            settings.FileChanged();
+            Read(null, EventArgs.Empty);
+            var start = TimeProvider.System.GetTimestamp();
+            while (!landed.Wait(TimeSpan.FromMilliseconds(2), TestContext.Current.CancellationToken))
+            {
+                Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, "The settings never read the file again.");
+                folder.Clock.Advance(Settings.Interval);
+                Pump(host);
+            }
+        }
+        finally
+        {
+            settings.Changed -= Read;
+        }
     }
 }

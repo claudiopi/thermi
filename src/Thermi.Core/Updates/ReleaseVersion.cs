@@ -5,14 +5,14 @@ using System.Text.Json.Serialization;
 namespace Thermi.Core.Updates;
 
 /// <summary>
-/// A release's version, <c>major.minor.patch</c> with an optional <c>-beta.n</c> or <c>-rc.n</c>, ordered as SemVer orders
+/// A release's version, <c>major.minor.patch</c> with an optional <c>-beta.n</c>, <c>-preview.n</c> or <c>-rc.n</c>, ordered as SemVer orders
 /// them: a beta before its release. It names its folder under the install folder, so it is read strictly: digits without
 /// leading zeros, and nothing that could leave a folder.
 /// </summary>
 [JsonConverter(typeof(ReleaseVersionJson))]
 public sealed record ReleaseVersion(int Major, int Minor, int Patch, string? Stage = null, int StageNumber = 0) : IComparable<ReleaseVersion>
 {
-    private static readonly string[] Stages = ["beta", "rc"];
+    private static readonly string[] Stages = ["beta", "preview", "rc"];
 
     public static ReleaseVersion? Parse(string? text)
     {
@@ -52,7 +52,7 @@ public sealed record ReleaseVersion(int Major, int Minor, int Patch, string? Sta
             return core;
         }
 
-        // A release follows every beta and candidate of it; between stages, beta comes before rc.
+        // A release follows every beta and candidate of it; between stages, beta, preview, then rc, as SemVer sorts their names.
         return (Rank(this), StageNumber).CompareTo((Rank(other), other.StageNumber));
     }
 
