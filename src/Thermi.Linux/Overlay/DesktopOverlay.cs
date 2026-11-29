@@ -47,6 +47,9 @@ internal sealed class DesktopOverlay : IDisposable
     // what was sent shows, as a drop whose picture its drag sent last is.
     private GLib.Bytes? _pixels;
     private ShownAs? _shownAs;
+
+    // Where it was placed last and at which snap, which a drag forgets, so only a change of the room is damped.
+    private (SnapConfig? Snap, PixelRect Box)? _last;
     private IReadOnlyList<PillBox> _clicks = [];
     private Task _showing = Task.CompletedTask;
 
@@ -111,10 +114,11 @@ internal sealed class DesktopOverlay : IDisposable
         Monitor = monitor;
         Size = ((int)Math.Round(picture.Width * toThermi), (int)Math.Round(picture.Height * toThermi));
         var at = Pointer.HeldAt
-            ?? TaskbarRow.Locate(config.Overlays, _index, screens, Size, shown, _parts.Time.GetElapsedTime(_parts.Started))
+            ?? TaskbarRow.Locate(config.Overlays, _index, screens, Size, shown, _parts.Time.GetElapsedTime(_parts.Started), _last)
             ?? new Position(0, 0);
         At = at;
         Box = new PixelRect(at.X, at.Y, at.X + Size.Width, at.Y + Size.Height);
+        _last = Pointer.HeldAt is null ? (config.Overlays[_index].Snapped, Box.Value) : null;
         _fadeScale = scale * toThermi;
         Next();
         Tips.Update(config, _index, scene.Input, drawn, Places);

@@ -39,6 +39,12 @@ public static class Snaps
     /// </summary>
     public const int Reach = 96;
 
+    /// <summary>
+    /// Pixels at 100 % that the room before the notification area must leave at least, past the width of an overlay raised
+    /// above its taskbar, before it goes back on it, so a notification area icon coming or going never makes it hop.
+    /// </summary>
+    public const int Spare = 24;
+
     private static readonly SnapSpot[] Corners = [SnapSpot.TopLeft, SnapSpot.TopRight, SnapSpot.BottomLeft, SnapSpot.BottomRight];
 
     private static readonly SnapConfig Default = new(SnapSpot.Taskbar);
@@ -48,16 +54,21 @@ public static class Snaps
     /// monitor, moved inside that monitor's work area, and else at the default snap. A snap to a monitor that is not connected
     /// uses the same spot on the primary one.
     /// With OLED care on, it moves as <see cref="OledCare"/> says for an overlay running for <paramref name="running"/>.
-    /// Null with no monitor at all, as for a moment while the displays change, so the overlay stays where it is.
+    /// Null with no monitor at all, as for a moment while the displays change, so the overlay stays where it is. Shown last
+    /// just beside its taskbar at the same snap, as <paramref name="last"/> tells, it goes back on it only with
+    /// <see cref="Spare"/> to spare; a person's move, which changes its snap, places it by the plain rule.
     /// </summary>
-    public static Position? Locate(OverlayConfig overlay, IReadOnlyList<Screen> screens, int width, int height, TimeSpan running = default)
+    public static Position? Locate(
+        OverlayConfig overlay, IReadOnlyList<Screen> screens, int width, int height, TimeSpan running = default, (SnapConfig? Snap, PixelRect Box)? last = null)
     {
         if (screens.Count == 0)
         {
             return null;
         }
 
-        var (place, spot) = Place(overlay, screens, width, height);
+        var raised = last is ({ } snap, var box) && snap == overlay.Snapped
+            && OnTaskbar(overlay, screens) is var (screen, bar) && !box.Overlaps(bar) && InBand(box, bar, screen);
+        var (place, spot) = Place(overlay, screens, width, height, raised);
         var (x, y) = overlay.Oled ? OledCare.Shift(spot, running) : (0, 0);
         return new Position(place.X + x, place.Y + y);
     }
@@ -120,7 +131,7 @@ public static class Snaps
         return !locked && (Math.Abs(x) > distance.Width || Math.Abs(y) > distance.Height) ? new Position(press.Overlay.X + x, press.Overlay.Y + y) : null;
     }
 
-    private static (Position Place, SnapSpot? Spot) Place(OverlayConfig overlay, IReadOnlyList<Screen> screens, int width, int height)
+    private static (Position Place, SnapSpot? Spot) Place(OverlayConfig overlay, IReadOnlyList<Screen> screens, int width, int height, bool raised)
     {
         if (overlay.Snapped is null
             && overlay.Position is { } free
@@ -131,7 +142,7 @@ public static class Snaps
 
         var snap = overlay.Snapped ?? Default;
         var screen = ScreenOf(snap, screens)!;
-        return (At(screen, snap, overlay.Style.Orientation, width, height), snap.Spot);
+        return (At(screen, snap, overlay.Style.Orientation, width, height, raised), snap.Spot);
     }
 
     /// <summary>
@@ -277,7 +288,7 @@ public static class Snaps
         : screen.Work.Overlaps(bar) ? TaskbarFloat.Hides
         : null;
 
-    private static Position At(Screen screen, SnapConfig snap, Orientation orientation, int width, int height)
+    private static Position At(Screen screen, SnapConfig snap, Orientation orientation, int width, int height, bool raised = false)
     {
         var margin = Scaled(Margin, screen);
         var work = Clear(screen);
@@ -287,7 +298,7 @@ public static class Snaps
         var top = Math.Min(work.Top + Scaled(BelowTop, screen), bottom);
         return snap.Spot switch
         {
-            SnapSpot.Taskbar => OnTaskbar(screen, snap.Offset, orientation, width, height),
+            SnapSpot.Taskbar => OnTaskbar(screen, snap.Offset, orientation, width, height, raised),
             SnapSpot.TopLeft => new Position(work.Left + margin, top),
             SnapSpot.TopRight => new Position(right, top),
             SnapSpot.BottomLeft => new Position(work.Left + margin, bottom),
@@ -299,11 +310,12 @@ public static class Snaps
     // Where it cannot sit on a taskbar (vertical overlay, side, hidden or no taskbar, or no room clear of its parts), the
     // offset is from the monitor's left edge, and it sits beside the bar: below one at the top, as GNOME's top bar, else at
     // the work area's bottom. One too wide for the room before the notification area ends where it would on the taskbar.
-    private static Position OnTaskbar(Screen screen, int? offset, Orientation orientation, int width, int height)
+    private static Position OnTaskbar(Screen screen, int? offset, Orientation orientation, int width, int height, bool raised)
     {
         var bar = orientation == Orientation.Horizontal ? TaskbarOf(screen) : null;
+        var needs = raised ? width + Scaled(Spare, screen) : width;
         if (bar is { } on
-            && BeforeTray(screen, on, width)
+            && BeforeTray(screen, on, needs)
             && BarParts.Beside(screen, on, on.Left + Along(screen, on, offset ?? (RightEnd(screen, on) - width - on.Left), width), width) is { } along)
         {
             return new Position(along, on.Top + ((on.Height - height) / 2));
@@ -312,7 +324,7 @@ public static class Snaps
         var margin = Scaled(Margin, screen);
         var work = Clear(screen);
         var left = offset is { } kept ? screen.Bounds.Left + kept : work.Right - margin - width;
-        if (bar is { } over && !BeforeTray(screen, over, width))
+        if (bar is { } over && !BeforeTray(screen, over, needs))
         {
             left = Limit(screen, over) - width;
         }

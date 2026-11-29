@@ -1603,6 +1603,15 @@
       "description": "Given a real overlay host on a test desktop in English, when thermi's language changes to Spanish, then the jump list is written in English at the start and again in Spanish, in that order.",
       "check": "TheJumpListFollowsTheLanguageWithoutARestart",
       "passes": true
+    },
+    {
+      "id": "A369",
+      "covers": [
+        "R30"
+      ],
+      "description": "Given a 1280 × 720 monitor at 150 % and an overlay docked on its taskbar, when it is a table of: placed last at the same snap just above the taskbar with 10 px of room to spare before the notification area, times the scale, there with 30 px to spare, on the taskbar with none, far from it, as before the monitor changed, or moved onto the taskbar from the bottom-right corner, as high as a raised one, with 10 px to spare, then the first stays above the taskbar, the second goes back on it, the third stays on it, and the last two sit on it by the plain rule, so a notification area icon coming or going never makes it hop and a person's move lands where its mark showed.",
+      "check": "ARaisedOverlayGoesBackOnTheTaskbarOnlyWithRoomToSpare",
+      "passes": true
     }
   ]
 }

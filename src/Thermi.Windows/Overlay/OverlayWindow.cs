@@ -198,7 +198,7 @@ internal sealed partial class OverlayWindow : IDisposable
         var running = _clock.Running;
         Position Place(Size size)
         {
-            return heldAt ?? TaskbarRow.Locate(overlays, _index, scene.Screens, (size.Width, size.Height), _actions.Shown(), running) ?? WindowPosition();
+            return Located(overlays, scene.Screens, size, running, heldAt) ?? WindowPosition();
         }
 
         Show(FrameOf(overlay, items, look, scale, shown.SensorsStopped ? texts.Of(OverlayText.SensorsStopped) : null), overlay, scene.Accent, glow, Place);

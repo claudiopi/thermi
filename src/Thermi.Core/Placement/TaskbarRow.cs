@@ -23,7 +23,8 @@ public static class TaskbarRow
     /// <summary>
     /// Where overlay <paramref name="index"/> shows at <paramref name="size"/>, as <see cref="Snaps.Locate"/> places it, kept
     /// clear of every other overlay on its taskbar at the size it shows at, as <paramref name="shown"/> boxes it, null for
-    /// one not shown.
+    /// one not shown. <paramref name="last"/> is where its window showed last and at which snap, as
+    /// <see cref="Snaps.Locate"/> takes it.
     /// </summary>
     public static Position? Locate(
         IReadOnlyList<OverlayConfig> overlays,
@@ -31,14 +32,15 @@ public static class TaskbarRow
         IReadOnlyList<Screen> screens,
         (int Width, int Height) size,
         IReadOnlyList<PixelRect?> shown,
-        TimeSpan running = default)
+        TimeSpan running = default,
+        (SnapConfig? Snap, PixelRect Box)? last = null)
     {
-        if (Snaps.Locate(overlays[index], screens, size.Width, size.Height, running) is not { } own)
+        if (Snaps.Locate(overlays[index], screens, size.Width, size.Height, running, last) is not { } own)
         {
             return null;
         }
 
-        if (Row(overlays, index, screens, size, shown) is not var (screen, bar, row))
+        if (Row(overlays, index, screens, size, shown, last: last) is not var (screen, bar, row))
         {
             return own;
         }
@@ -227,14 +229,15 @@ public static class TaskbarRow
         IReadOnlyList<Screen> screens,
         (int Width, int Height) size,
         IReadOnlyList<PixelRect?> shown,
-        (PixelRect Box, (int Left, int Right) Lane)? held = null)
+        (PixelRect Box, (int Left, int Right) Lane)? held = null,
+        (SnapConfig? Snap, PixelRect Box)? last = null)
     {
         if (Snaps.OnTaskbar(overlays[index], screens) is not var (screen, bar))
         {
             return null;
         }
 
-        var placed = Placed(overlays, index, screens, size, shown, (screen, bar));
+        var placed = Placed(overlays, index, screens, size, shown, (screen, bar), last);
         var own = placed.FindIndex(each => each.At == index);
         if (held is var (from, lane) && placed[own].Lane != lane)
         {
@@ -266,14 +269,16 @@ public static class TaskbarRow
         IReadOnlyList<Screen> screens,
         (int Width, int Height) size,
         IReadOnlyList<PixelRect?> shown,
-        (Screen Screen, PixelRect Bar) on)
+        (Screen Screen, PixelRect Bar) on,
+        (SnapConfig? Snap, PixelRect Box)? last)
     {
         var sizes = Enumerable.Range(0, overlays.Count)
             .Select(at => at == index ? size : at < shown.Count && shown[at] is { } box ? (box.Width, box.Height) : ((int Width, int Height)?)null)
             .ToList();
         return [.. Enumerable.Range(0, overlays.Count)
             .Where(at => sizes[at] is not null && On(overlays[at], screens, on.Screen))
-            .Select(at => (At: at, Box: Box(Snaps.Locate(overlays[at], screens, sizes[at]!.Value.Width, sizes[at]!.Value.Height)!, sizes[at]!.Value)))
+            .Select(at => (At: at, Size: sizes[at]!.Value, Last: at == index ? last : null))
+            .Select(each => (each.At, Box: Box(Snaps.Locate(overlays[each.At], screens, each.Size.Width, each.Size.Height, last: each.Last)!, each.Size)))
             .Select(each => (each.At, each.Box, BarParts.Lane(on.Screen, on.Bar, each.Box)))];
     }
 

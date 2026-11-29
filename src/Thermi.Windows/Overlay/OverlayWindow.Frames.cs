@@ -1,6 +1,7 @@
 using System.Drawing;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
+using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Windows.Gestures;
 using Thermi.Windows.Logging;
@@ -16,6 +17,10 @@ internal sealed partial class OverlayWindow
     private OverlayFrame? _frame;
     private Size _drawn;
     private bool _drawAgain;
+
+    // Where it was placed last and at which snap, so one raised above its taskbar stays there while only the room changes;
+    // a pill held in a drag forgets it, so a person's move places it by the plain rule.
+    private (SnapConfig? Snap, PixelRect Box)? _last;
 
     // What the last draw drew, as the gestures and the overlay's picture read it.
     private PaintedOverlay? Painted =>
@@ -56,6 +61,15 @@ internal sealed partial class OverlayWindow
         (_frame, _drawn, _drawAgain) = (frame, bitmap.Size, false);
         _picture.Show(Hwnd, bitmap, place(bitmap.Size), _fade.Alpha);
         _log.Drew();
+    }
+
+    private Position? Located(List<OverlayConfig> overlays, IReadOnlyList<Screen> screens, Size size, TimeSpan running, Position? held)
+    {
+        var at = held ?? TaskbarRow.Locate(overlays, _index, screens, (size.Width, size.Height), _actions.Shown(), running, _last);
+        _last = held is null && at is { } placed
+            ? (overlays[_index].Snapped, new PixelRect(placed.X, placed.Y, placed.X + size.Width, placed.Y + size.Height))
+            : null;
+        return at;
     }
 
     private Bitmap Draw(OverlayFrame frame, OverlayConfig overlay, Rgb accent, Func<string, double>? glow)

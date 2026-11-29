@@ -122,16 +122,42 @@ public sealed class SnapTests
         var shown = screens.Select(screen => Snaps.Locate(overlay, [screen], width, 57)!).Select(each => $"{each.X},{each.Y}");
 
         Assert.Equal(lands, string.Join(' ', shown));
-
-        static Screen Remote(int width, int height, (int Left, int Right) tray)
-        {
-            return new Screen("main", true, new PixelRect(0, 0, width, height), new PixelRect(0, 0, width, height - 72), 1.5)
-            {
-                Taskbar = new PixelRect(0, height - 72, width, height),
-                Tray = new PixelRect(tray.Left, height - 72, tray.Right, height),
-            };
-        }
     }
+
+    // The 1280 × 720 monitor at 150 %, with 905 px before a margin from its notification area, and an overlay 57 px high
+    // on its taskbar with no offset, as wide as leaves `spare` DIPs of that room, placed last at the same snap just above
+    // the taskbar, on it or far from it, as before the monitor changed, or moved onto the taskbar from the bottom-right
+    // corner, which sits as high as a raised one: where it shows next. Raised, it goes back on the taskbar only with at
+    // least 24 DIPs to spare; a person's move places it by the plain rule.
+    [Theory]
+    [InlineData("above", 10, "15,579")]
+    [InlineData("above", 30, "45,655")]
+    [InlineData("on", 0, "0,655")]
+    [InlineData("far", 10, "15,655")]
+    [InlineData("corner", 10, "15,655")]
+    public void ARaisedOverlayGoesBackOnTheTaskbarOnlyWithRoomToSpare(string placed, int spare, string lands)
+    {
+        var width = 905 - (int)(spare * 1.5);
+        var overlay = OnTaskbar(null);
+        (SnapConfig? Snap, PixelRect Box) last = placed switch
+        {
+            "above" => (overlay.Snap, new PixelRect(0, 579, 961, 636)),
+            "on" => (overlay.Snap, new PixelRect(0, 655, width, 712)),
+            "far" => (overlay.Snap, new PixelRect(0, 0, width, 57)),
+            _ => (new SnapConfig(SnapSpot.BottomRight), new PixelRect(1268 - width, 579, 1268, 636)),
+        };
+
+        var at = TaskbarRow.Locate([overlay], 0, [Remote(1280, 720, (917, 1280))], (width, 57), [last.Box], last: last)!;
+
+        Assert.Equal(lands, string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}"));
+    }
+
+    private static Screen Remote(int width, int height, (int Left, int Right) tray) =>
+        new("main", true, new PixelRect(0, 0, width, height), new PixelRect(0, 0, width, height - 72), 1.5)
+        {
+            Taskbar = new PixelRect(0, height - 72, width, height),
+            Tray = new PixelRect(tray.Left, height - 72, tray.Right, height),
+        };
 
     [Fact]
     public void TwoOverlaysOnTheTaskbarSitWhereTheyWereDroppedEvenTouching()
