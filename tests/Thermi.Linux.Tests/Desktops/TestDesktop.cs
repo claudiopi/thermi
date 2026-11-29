@@ -109,7 +109,17 @@ internal sealed class TestDesktop : IAsyncDisposable
         StartThermiAsync(args, new Dictionary<string, string>(), cancel);
 
     /// <summary>Starts thermi as the overload without it does, with <paramref name="environment"/> too.</summary>
-    public Task<SessionProcess> StartThermiAsync(IEnumerable<string> args, IReadOnlyDictionary<string, string> environment, CancellationToken cancel)
+    public async Task<SessionProcess> StartThermiAsync(IEnumerable<string> args, IReadOnlyDictionary<string, string> environment, CancellationToken cancel)
+    {
+        await Settings.AfterTheFirstAsync(Session, cancel).ConfigureAwait(false);
+        return await StartProgramAsync(args, environment, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>thermi's first start, which finds no settings file, with <paramref name="args"/>.</summary>
+    public Task<SessionProcess> StartFirstThermiAsync(IEnumerable<string> args, CancellationToken cancel) =>
+        StartProgramAsync(args, new Dictionary<string, string>(), cancel);
+
+    private Task<SessionProcess> StartProgramAsync(IEnumerable<string> args, IReadOnlyDictionary<string, string> environment, CancellationToken cancel)
     {
         var all = environment.ToDictionary();
         if (Kind == DesktopKind.X11)

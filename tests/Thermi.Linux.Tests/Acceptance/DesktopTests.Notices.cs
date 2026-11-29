@@ -51,7 +51,7 @@ public sealed partial class DesktopTests
         File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
         var squatter = await SquatAsync(session, cancel);
         var failed = notices.NextAsync(ThermiNotices.OpenAgain, cancel);
-        var thermi = await desktop.StartThermiAsync(["--trace"], cancel);
+        var thermi = await desktop.StartFirstThermiAsync(["--trace"], cancel);
 
         // The CPU's temperature is critical with Notify me from thermi's first second on, and its notice comes once it stayed
         // so for 10 s.

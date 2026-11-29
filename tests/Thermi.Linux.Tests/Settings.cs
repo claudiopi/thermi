@@ -15,6 +15,19 @@ internal static class Settings
         return File.WriteAllTextAsync(file, ThermiConfigJson.Write(config), cancel);
     }
 
+    /// <summary>
+    /// The settings a new file holds, where the session has none yet, so thermi starts as any start after its first. A first
+    /// start opens the settings window on the welcome where the overlay is installed, as the person's does: its WebKit window
+    /// would cover what a test looks at and load a busy runner's CPU. A test of the first start starts thermi without this.
+    /// </summary>
+    public static async Task AfterTheFirstAsync(OwnSession session, CancellationToken cancel)
+    {
+        if (!File.Exists(PathOf(session)))
+        {
+            await WriteAsync(session, ThermiConfig.New, cancel).ConfigureAwait(false);
+        }
+    }
+
     public static async Task<ThermiConfig> ReadAsync(OwnSession session, CancellationToken cancel)
     {
         var (config, problem) = ThermiConfigJson.Read(await File.ReadAllTextAsync(PathOf(session), cancel).ConfigureAwait(false));

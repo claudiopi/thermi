@@ -206,7 +206,7 @@ public sealed class AgentTests
         await SensorFeed.ServeAsync(bare.Session, SensorFeed.Desktop, cancel);
         if (kind == DesktopKind.BareWayland)
         {
-            var thermi = await bare.Session.StartAsync(Built.Program("thermi"), [], null, cancel);
+            var thermi = await bare.StartThermiAsync([], cancel);
             await thermi.WaitForExitAsync(cancel);
         }
 

@@ -58,6 +58,7 @@ internal sealed partial class UserUnits
     public static async Task<UserUnits> StartAsync(OwnSession session, CancellationToken cancel, string? program = null)
     {
         var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
+        await Settings.AfterTheFirstAsync(session, cancel).ConfigureAwait(false);
         var fifo = await WriteUnitsAsync(session, units, program ?? Built.Program("thermi"), cancel).ConfigureAwait(false);
         // Each start of the unit opens the pipe again, and each end closes it: cat reads it from each open to that close.
         var trace = await session.StartAsync("sh", ["-c", "while :; do cat \"$0\"; done", fifo], cancel: cancel).ConfigureAwait(false);
