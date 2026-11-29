@@ -57,10 +57,13 @@ internal sealed class ValueTips : IDisposable
 
     private readonly Action<int> _shown;
 
-    // A tooltip to show at once, pinned, as soon as the press that asked for it lets the tooltips speak again; and whether
-    // the one showing is pinned, until the pointer leaves its value.
+    // A tooltip to show at once, held for about half a minute, as soon as the press that asked for it lets the tooltips
+    // speak again; and whether the one showing is held so, which the pointer coming onto or off the values ends.
     private bool _pin;
     private bool _pinned;
+
+    // Where the pointer last moved on the overlay, in its pixels, as Windows packs it.
+    private LPARAM _pointer;
 
     /// <summary>
     /// The overlay <paramref name="owner"/>'s tooltips, <paramref name="shown"/> with a tool's index, the painted item's, each
@@ -163,12 +166,15 @@ internal sealed class ValueTips : IDisposable
     /// <summary>Whether the press now ending asks for the tooltip under the pointer at once, pinned, as the lock's warning.</summary>
     public void Pin(bool pin) => _pin = pin;
 
-    // Shown at once where the last mouse message was, and kept for about half a minute, the longest the control takes, not
-    // Windows' few seconds, or until the pointer leaves the value.
-    private void Popped()
+    // Shown at once for the value under the pointer's last move, and kept for about half a minute, the longest the control
+    // takes, not Windows' few seconds, or until the pointer leaves the value. The control, quiet until now, heard no move
+    // meanwhile, so it is told the last one first, or it would show the tool it last knew of, or none.
+    private unsafe void Popped()
     {
         _pin = false;
         _pinned = true;
+        var moved = new MSG { hwnd = _owner, message = PInvoke.WM_MOUSEMOVE, lParam = _pointer };
+        PInvoke.SendMessage(_tips, PInvoke.TTM_RELAYEVENT, 0, (nint)(&moved));
         PInvoke.SendMessage(_tips, PInvoke.TTM_SETDELAYTIME, PInvoke.TTDT_AUTOPOP, short.MaxValue);
         PInvoke.SendMessage(_tips, PInvoke.TTM_POPUP, 0, 0);
     }
@@ -220,11 +226,7 @@ internal sealed class ValueTips : IDisposable
     public void Quiet(Hush why, bool quiet)
     {
         _quiet.Quiet(why, quiet);
-        Activate();
-        if (_pin && Speaks && !_tips.IsNull)
-        {
-            Popped();
-        }
+        Speak();
     }
 
     /// <summary>
@@ -254,7 +256,17 @@ internal sealed class ValueTips : IDisposable
             return;
         }
 
+        Speak();
+    }
+
+    // The tooltips may show again, and the one a press asked for meanwhile shows now.
+    private void Speak()
+    {
         Activate();
+        if (_pin && Speaks && !_tips.IsNull)
+        {
+            Popped();
+        }
     }
 
     public void Left()
@@ -310,6 +322,7 @@ internal sealed class ValueTips : IDisposable
     // The tooltip tells the overlay it holds the tool in when it shows, which is how the lock knows its warning was seen.
     private unsafe LRESULT Notified(HWND window, uint message, WPARAM wParam, LPARAM lParam, nuint id, nuint data)
     {
+        _pointer = message == PInvoke.WM_MOUSEMOVE ? lParam : _pointer;
         if (message == PInvoke.WM_NOTIFY && (NMHDR*)lParam.Value is var header && header->hwndFrom == _tips
             && header->code == PInvoke.TTN_SHOW)
         {
