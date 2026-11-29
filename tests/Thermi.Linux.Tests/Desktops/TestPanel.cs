@@ -27,7 +27,9 @@ internal static class TestPanel
         from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer
 
         # A pixel of the overlay layer, drawn transparent, above every window: each line on the standard input asks for
-        # frames of it, and it says "framed" once the compositor drew three.
+        # frames of it, and it says "framed" once the compositor took three. Each frame draws it again, Cairo drawing nothing:
+        # GTK's clock waits for the compositor only after the window sent a frame, and it sends none that looks as the last
+        # did, so a pixel left alone ticks on a timer of GTK's own, however far behind the compositor is.
         def framer(app):
             pixel = Gtk.Window(application=app, decorated=False)
             Layer.init_for_window(pixel)
@@ -39,13 +41,18 @@ internal static class TestPanel
             css.load_from_string('window.pixel { background: none; }')
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 800)
             pixel.add_css_class('pixel')
+            drawn = Gtk.DrawingArea(content_width=1, content_height=1)
+            drawn.set_draw_func(lambda *_: None)
+            pixel.set_child(drawn)
             pixel.present()
             def asked(*_):
                 sys.stdin.readline()
                 ticks = []
                 def tick(widget, clock):
                     ticks.append(True)
-                    if len(ticks) < 3: return True
+                    if len(ticks) < 4:
+                        drawn.queue_draw()
+                        return True
                     print('framed', flush=True)
                     return False
                 pixel.add_tick_callback(tick)
