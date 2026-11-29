@@ -1,7 +1,7 @@
 import { fakeState, itemOf, list, overlayOf, text } from './fakeBridge';
 import {
   wide,
-  narrowest,
+  listFolded,
   role,
   button,
   row,
@@ -32,7 +32,7 @@ export const laterRuns: FocusRun[] = [
   {
     name: 'the narrow window never drops the focus',
     start: fakeState,
-    size: narrowest,
+    size: listFolded,
     colorScheme: 'dark',
     steps: [
       { name: 'Narrow: Ctrl+, lands on a control in view', acts: ['Control+Comma'] },
@@ -52,7 +52,7 @@ export const laterRuns: FocusRun[] = [
   {
     name: 'deleting in the narrow window',
     start: fakeState,
-    size: narrowest,
+    size: listFolded,
     colorScheme: 'dark',
     steps: [
       {

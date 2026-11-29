@@ -66,7 +66,7 @@ const dialogsAndMenus: View[] = [
   } },
   // Opened narrow, it stays open as the window widens and narrows again.
   { name: 'the narrow list', open: async (page, say) => {
-    await page.setViewportSize({ width: 760, height: 560 });
+    await page.setViewportSize({ width: 599, height: 560 });
     await page.getByRole('button', { name: say('UiText.ShowList') }).click();
   } },
   { name: 'the shortcuts', open: (page) => page.keyboard.press('F1') },
@@ -119,9 +119,9 @@ test('EveryPageFitsAtEverySize', async ({ context }) => {
     { width: 1920, height: 1080, folds: false },
     { width: 1500, height: 900, folds: false },
     { width: 1200, height: 800, folds: false },
-    { width: 860, height: 640, folds: false },
-    { width: 859, height: 640, folds: true },
-    { width: 760, height: 560, folds: true },
+    { width: 760, height: 560, folds: false },
+    { width: 600, height: 640, folds: false },
+    { width: 599, height: 560, folds: true },
   ];
   for (const scale of [1, 2]) {
     for (const language of ['English', 'pseudo'] as const) {
@@ -141,6 +141,7 @@ test('EveryPageFitsAtEverySize', async ({ context }) => {
           for (const size of view.state?.problem === undefined && !foldsChecked ? sizes : []) {
             await page.setViewportSize(size);
             await expect(page.getByRole('button', { name: say('UiText.ShowList') })).toBeVisible({ visible: size.folds });
+            await expect(list(page).getByRole('treeitem').first()).toBeVisible({ visible: !size.folds });
           }
           foldsChecked ||= view.state?.problem === undefined;
           await page.setViewportSize({ width: 1920, height: 1080 });

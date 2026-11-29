@@ -3,7 +3,7 @@ import { firstRun } from './focusSteps';
 import { laterRuns } from './focusLater';
 import {
   wide,
-  narrowest,
+  listFolded,
   role,
   button,
   metric,
@@ -102,9 +102,9 @@ export const focusContract: FocusRun[] = [
     ],
   },
   {
-    name: 'the narrowest window',
+    name: 'the window with its list folded',
     start: fakeState,
-    size: narrowest,
+    size: listFolded,
     colorScheme: 'dark',
     steps: [
       { name: 'Narrow: the button opens the list on its row', acts: [{ focus: button('UiText.ShowList') }, 'Enter'], focus: selected },
@@ -116,7 +116,7 @@ export const focusContract: FocusRun[] = [
       },
       {
         name: 'A click beside the open list folds it, on the button',
-        acts: [{ click: button('UiText.ShowList') }, { at: { x: 600, y: 400 } }],
+        acts: [{ click: button('UiText.ShowList') }, { at: { x: 500, y: 400 } }],
         focus: button('UiText.ShowList'),
       },
     ],
@@ -193,7 +193,7 @@ export const focusContract: FocusRun[] = [
   {
     name: 'renaming in the narrow list',
     start: fakeState,
-    size: narrowest,
+    size: listFolded,
     colorScheme: 'dark',
     steps: [
       { name: 'Narrow: F2 renames in the open list', acts: [{ focus: button('UiText.ShowList') }, 'Enter', 'F2'], focus: renameBox },
@@ -220,7 +220,7 @@ export const focusContract: FocusRun[] = [
   {
     name: "widened on the list's button",
     start: fakeState,
-    size: narrowest,
+    size: listFolded,
     colorScheme: 'dark',
     steps: [{ name: "Win+Up on the list's button: the selected row", acts: [{ focus: button('UiText.ShowList') }, { size: wide }], focus: selected }],
   },

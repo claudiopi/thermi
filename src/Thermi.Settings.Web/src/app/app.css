@@ -29,7 +29,7 @@
 }
 
 /* The window's frame, from the design prototype: a 48 px title row, the bars, then the list and the pane. The list is
-   344 px from a 1500 px window, 32 % of it between 240 and 296 px below that, and folds under 860 px (R119). */
+   344 px from a 1500 px window, 32 % of it between 240 and 296 px below that, and folds under Core's `WindowRoom.FoldsUnder` (R119). */
 
 .t-window {
   position: relative;

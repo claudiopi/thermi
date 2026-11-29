@@ -51,7 +51,7 @@ export interface FocusRun {
 }
 
 export const wide = { width: 1440, height: 900 };
-export const narrowest = { width: 760, height: 560 };
+export const listFolded = { width: 599, height: 560 };
 
 export const role =
   (kind: Parameters<Page['getByRole']>[0], key: string): Target =>

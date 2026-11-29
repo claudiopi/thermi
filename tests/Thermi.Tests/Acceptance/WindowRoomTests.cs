@@ -28,7 +28,7 @@ public sealed class WindowRoomTests
             (new ThermiConfig(), [At(1920, 1080)], [], 0.75, new PixelRect(210, 90, 1710, 990)),
         ];
         (int Window, ListLayout List)[] lists =
-            [(1500, new(344, false)), (1200, new(296, false)), (860, new(275, false)), (800, new(320, true)), (360, new(306, true))];
+            [(1500, new(344, false)), (1200, new(296, false)), (760, new(243, false)), (600, new(240, false)), (599, new(320, true)), (360, new(306, true))];
         (int Pane, PaneColumns Columns)[] panes = [(863, new(1, 720)), (864, new(2, 720)), (2001, new(2, 880))];
 
         Assert.All(places, row => Assert.Equal(row.First, WindowRoom.First(row.Config, row.Screens, row.Free, row.Most)));

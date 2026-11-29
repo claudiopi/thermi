@@ -12,6 +12,12 @@ public readonly record struct PaneColumns(int Count, int MaxWidth);
 /// <summary>The settings window's size and place, and its list's and pane's widths, as plain geometry.</summary>
 public static class WindowRoom
 {
+    /// <summary>
+    /// The window's width under which the list folds over the pane: a 240 px list leaves the pane 360 px here, the room of
+    /// a card whose controls go under their names. The page reads it from <c>room.g.ts</c>.
+    /// </summary>
+    public const int FoldsUnder = 600;
+
     private const double FirstShare = 0.9;
     private const int FirstWidth = 1500;
     private const int FirstHeight = 900;
@@ -32,10 +38,10 @@ public static class WindowRoom
 
     /// <summary>
     /// The first size and place: 90 % of the first overlay's monitor's work area, at most 1500 × 900, centered, or its whole
-    /// width where 90 % of it is too narrow for the list and the pane and the whole is not. Each free overlay it covers
-    /// shortens it on the side that loses the least, as long as it keeps its minimum. There is at least one monitor. Where
-    /// the desktop maximizes a window that covers most of its work area, as GNOME's does past 80 %, it covers at most
-    /// <paramref name="most"/> of it, smaller on both sides alike.
+    /// width where 90 % of it is under 860 px and the whole is not, since the strips of desktop 90 % would keep there, under
+    /// 48 px a side, are too thin to use. Each free overlay it covers shortens it on the side that loses the least, as long
+    /// as it keeps its minimum. There is at least one monitor. Where the desktop maximizes a window that covers most of its
+    /// work area, as GNOME's does past 80 %, it covers at most <paramref name="most"/> of it, smaller on both sides alike.
     /// </summary>
     public static PixelRect First(ThermiConfig config, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect> freeOverlays, double most = 1)
     {
@@ -67,7 +73,7 @@ public static class WindowRoom
 
     public static ListLayout List(int windowWidth) =>
         windowWidth >= WideWindow ? new ListLayout(WideList, false)
-        : windowWidth >= WholeWidthUnder ? new ListLayout(Math.Clamp((int)(windowWidth * ListShare), NarrowestList, WidestList), false)
+        : windowWidth >= FoldsUnder ? new ListLayout(Math.Clamp((int)(windowWidth * ListShare), NarrowestList, WidestList), false)
         : new ListLayout(Math.Min(FoldedList, (int)(windowWidth * FoldedShare)), true);
 
     public static PaneColumns Columns(int paneWidth) =>

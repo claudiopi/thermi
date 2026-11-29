@@ -10,7 +10,7 @@ export interface TitleRowProps {
   mark: MarkState;
   /** The caption buttons the page draws where the OS draws none, or null where it draws its own. */
   caption: WindowCaption | null;
-  /** Whether the list folds into the Navigation button, under 860 px. */
+  /** Whether the list folds into the Navigation button, under `WindowRoom.FoldsUnder`. */
   narrow: boolean;
   listOpen: boolean;
   onShowList: () => void;

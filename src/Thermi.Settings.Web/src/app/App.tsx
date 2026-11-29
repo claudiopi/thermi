@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import type { Edit } from '../bridge/bridge.g';
+import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
 import { useAccent, useContrast } from '../kit';
@@ -21,7 +22,8 @@ import { useInputKind } from './useInputKind';
 import { useShortcuts } from './useShortcuts';
 import './app.css';
 
-const narrowQuery = matchMedia('(max-width: 859.98px)');
+// max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
+const narrowQuery = matchMedia(`(max-width: ${foldsUnder - 0.02}px)`);
 const subscribeNarrow = (changed: () => void): (() => void) => {
   narrowQuery.addEventListener('change', changed);
   return () => narrowQuery.removeEventListener('change', changed);

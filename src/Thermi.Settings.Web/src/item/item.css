@@ -102,6 +102,8 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--thermi-text3);
+  /* Beside its button in a narrow pane, a word of a long translation may be wider than the room it leaves. */
+  overflow-wrap: anywhere;
 }
 
 .t-finder-small.t-finder-small {

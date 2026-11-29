@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
 using Thermi.Core.Bridge;
+using Thermi.Core.Placement;
 using Thermi.Settings.Types;
 
 // The folder the page's generated files go to, and the one the agents' contract keeps its schemas in. A file is written
@@ -8,7 +10,7 @@ using Thermi.Settings.Types;
 if (args is not [var folder, var schemas])
 {
     await Console.Error.WriteLineAsync(
-        "thermi-settings-types <folder> <schemas>: writes bridge.g.ts, texts.g.ts and client.g.ts into the first, "
+        "thermi-settings-types <folder> <schemas>: writes bridge.g.ts, texts.g.ts, client.g.ts and room.g.ts into the first, "
             + "and the agents' JSON Schemas into the second.");
     return 2;
 }
@@ -25,6 +27,9 @@ await WriteAsync(
     Path.Combine(folder, "client.g.ts"),
     $"{TypeScriptWriter.Header}export const client = {client};\n\n"
     + $"export const dispatched = (message: string): string => {around[0]} + message + {around[1]};\n");
+await WriteAsync(
+    Path.Combine(folder, "room.g.ts"),
+    string.Create(CultureInfo.InvariantCulture, $"{TypeScriptWriter.Header}export const foldsUnder = {WindowRoom.FoldsUnder};\n"));
 Directory.CreateDirectory(schemas);
 var indented = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
 foreach (var (name, schema) in Thermi.Core.Agents.AgentSchemas.Current)
