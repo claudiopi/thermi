@@ -4,10 +4,11 @@ using Thermi.Core.Placement;
 namespace Thermi.Windows.Win32;
 
 /// <summary>
-/// What the overlay reads from Windows at every paint that changes only when Windows says so, kept until it does: the
-/// monitors, the taskbar's and the apps' modes, the accent color, high contrast and the animation effects. The scale, the
-/// work areas and the taskbars are read each time, and a monitor gone or a taskbar on one it does not hold lists the
-/// monitors again.
+/// What the overlay reads from Windows at every paint, kept until Windows says it changed: the list of monitors, the
+/// taskbar's and the apps' modes, the accent color, high contrast and the animation effects. The list may change with no
+/// word, as a remote session resizes a monitor, so each monitor's bounds, scale and work area and the taskbars are read
+/// each time, and a monitor gone, moved, resized or no longer the main one, or a taskbar on one it does not hold, lists
+/// the monitors again.
 /// </summary>
 /// <param name="highContrast">High contrast as Windows answers it, unless a test answers for it.</param>
 /// <param name="animations">Whether Windows' animation effects are on, as it answers, unless a test answers for it.</param>

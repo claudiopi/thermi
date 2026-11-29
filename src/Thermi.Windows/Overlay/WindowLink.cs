@@ -27,6 +27,7 @@ internal sealed class WindowLink : IWindowChannel
 
     private readonly LinkParts _parts;
     private readonly OverlayEnd _end;
+    private bool _strangerHeard;
 
     public WindowLink(LinkParts parts)
     {
@@ -51,9 +52,9 @@ internal sealed class WindowLink : IWindowChannel
     public LRESULT? FromWindow(HWND host, uint message, nuint wParam, nint lParam)
     {
         var received = HiddenWindow.Receive(message, wParam, lParam, HiddenWindow.WindowClass, out var dropped);
-        if (dropped)
+        if (dropped is { } lost)
         {
-            _parts.Log.MessageDropped(message);
+            Dropped(lost);
             return new LRESULT(0);
         }
 
@@ -69,6 +70,26 @@ internal sealed class WindowLink : IWindowChannel
 
         Received?.Invoke(received);
         return new LRESULT(1);
+    }
+
+    // A settings window of another build, as a developer's, finds this overlay by its class and sends to it all the while
+    // it is open, so only its first message says so where the log keeps warnings; one of this thermi's own that fails to
+    // read is a fault, and each warns.
+    private void Dropped(DroppedMessage dropped)
+    {
+        if (!dropped.Stranger)
+        {
+            _parts.Log.MessageUnread(dropped.Kind);
+        }
+        else if (_strangerHeard)
+        {
+            _parts.Log.MessageFromStrangerAgain(dropped.Kind);
+        }
+        else
+        {
+            _parts.Log.MessageFromStranger(dropped.Kind);
+            _strangerHeard = true;
+        }
     }
 
     /// <summary>Answers the window's question for the history, and tells an open window of a reset.</summary>

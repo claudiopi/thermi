@@ -25,7 +25,7 @@ internal static class HiddenWindow
     // Registered once: a window procedure asks for them on every message it gets.
     private static readonly Dictionary<string, uint> IdOf =
         WindowMessages.Names.ToDictionary(name => name, name => PInvoke.RegisterWindowMessage(name), StringComparer.Ordinal);
-    private static readonly HashSet<uint> Ids = [.. IdOf.Values];
+    private static readonly Dictionary<uint, string> KindOf = IdOf.ToDictionary(each => each.Value, each => each.Key);
     private static readonly uint HistoryAskedId = Id(new HistoryAsked());
 
     // The window answers at once, or it is hung.
@@ -139,11 +139,11 @@ internal static class HiddenWindow
     /// The message a hidden window got, decoded: a <c>WM_COPYDATA</c> of a kind thermi sends, from this process's peer of
     /// class <paramref name="from"/>, or the registered message of a kind that carries nothing. A "raise" may come from
     /// any process, since a second thermi has no hidden window. Null for any other message; <paramref name="dropped"/>
-    /// tells one of thermi's kinds whose payload failed, or that came from another window.
+    /// tells one of thermi's kinds that came from a window not of this <c>thermi.exe</c>, or whose payload failed.
     /// </summary>
-    public static unsafe WindowMessage? Receive(uint message, nuint wParam, nint lParam, string from, out bool dropped)
+    public static unsafe WindowMessage? Receive(uint message, nuint wParam, nint lParam, string from, out DroppedMessage? dropped)
     {
-        dropped = false;
+        dropped = null;
         if (message == HistoryAskedId)
         {
             return new HistoryAsked();
@@ -155,7 +155,7 @@ internal static class HiddenWindow
         }
 
         var copy = (COPYDATASTRUCT*)lParam;
-        if (!Ids.Contains((uint)copy->dwData))
+        if (!KindOf.TryGetValue((uint)copy->dwData, out var kind))
         {
             return null;
         }
@@ -163,10 +163,10 @@ internal static class HiddenWindow
         var decoded = copy->cbData <= WindowMessages.MaxLength
             ? WindowMessages.Decode(new ReadOnlySpan<byte>(copy->lpData, (int)copy->cbData))
             : null;
-        dropped = decoded is null
-            || Id(decoded) != copy->dwData
-            || (decoded is not Raise && !Peer((HWND)(nint)wParam, from));
-        return dropped ? null : decoded;
+        var read = decoded is not null && Id(decoded) == copy->dwData;
+        var peer = (read && decoded is Raise) || Peer((HWND)(nint)wParam, from);
+        dropped = read && peer ? null : new DroppedMessage(kind, Stranger: !peer);
+        return dropped is null ? decoded : null;
     }
 
     /// <summary>
@@ -230,3 +230,9 @@ internal static class HiddenWindow
         return new string(name[..Math.Max(0, length)]);
     }
 }
+
+/// <summary>
+/// A message of one of thermi's kinds that was dropped: from a window not of this <c>thermi.exe</c>, as another build's
+/// or another program's, or from its own peer but unread.
+/// </summary>
+internal readonly record struct DroppedMessage(string Kind, bool Stranger);

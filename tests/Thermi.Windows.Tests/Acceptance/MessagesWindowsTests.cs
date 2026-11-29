@@ -105,7 +105,8 @@ public sealed class MessagesWindowsTests : IDisposable
     }
 
     // Windows cannot say who sent a message, so the sender names its hidden window: another program's window of the
-    // window's class, named as the sender, is no window of thermi's, and what it sends is dropped.
+    // window's class, named as the sender, is no window of thermi's, and what it sends is dropped. Such a window, as another
+    // build's settings window, sends all the while it is open, so only its first message warns, naming its kind.
     [Fact]
     public async Task AWindowOfThermisClassInAnotherProgramIsNoPeer()
     {
@@ -113,6 +114,7 @@ public sealed class MessagesWindowsTests : IDisposable
         var settings = await _folder.LoadedAsync();
         var received = new List<WindowMessage>();
         var answered = false;
+        var edited = new Edited(1, Metrics.CpuTemperature.Id, null);
 
         TestWindows.OnOwnDesktop(desktop =>
         {
@@ -128,12 +130,17 @@ public sealed class MessagesWindowsTests : IDisposable
             host.Start();
             using var other = new OtherProcess(desktop, "thermi-other.exe");
 
-            answered = SendClaiming(host.Hwnd, other.Raise(Window), new Edited(1, Metrics.CpuTemperature.Id, null));
+            var stranger = other.Raise(Window);
+            answered = SendClaiming(host.Hwnd, stranger, edited) && SendClaiming(host.Hwnd, stranger, edited);
             HostRun.Pump(host);
         });
 
         Assert.True(answered);
         Assert.Empty(received);
+        var kind = WindowMessages.NameOf(edited);
+        Assert.Single(
+            _folder.Log.Entries,
+            entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning && entry.Message.Contains(kind, StringComparison.Ordinal));
     }
 
     // A WM_COPYDATA of the message's kind that names <paramref name="sender"/> as the window it comes from.

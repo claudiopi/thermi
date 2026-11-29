@@ -261,10 +261,8 @@ internal sealed class WebWindow : IDisposable
                 MoveToSuggested(lParam);
                 Fit();
                 return null;
-            // Asked on every step of a resize, so the monitors are read once and read again only when they change.
-            case PInvoke.WM_GETMINMAXINFO:
-                WindowPlace.Limit(hwnd, lParam, _screens ??= _start.Environment.Screens());
-                return new LRESULT(0);
+            case PInvoke.WM_GETMINMAXINFO or PInvoke.WM_ENTERSIZEMOVE:
+                return Limit(hwnd, message, lParam);
             // Rises after the activation, never during a click (the page's child window can lose it and the button
             // does not answer), and only over the foreground window, so an overlay's menu is not covered.
             case PInvoke.WM_ACTIVATE when (wParam.Value & 0xFFFF) != 0:
@@ -289,6 +287,20 @@ internal sealed class WebWindow : IDisposable
             default:
                 return null;
         }
+    }
+
+    // The limits are asked on every step of a resize, so the monitors are read once a resize and when Windows says they
+    // changed, never only then: a remote session can resize a monitor with no word of it.
+    private LRESULT? Limit(HWND hwnd, uint message, LPARAM lParam)
+    {
+        if (message == PInvoke.WM_ENTERSIZEMOVE)
+        {
+            _screens = null;
+            return null;
+        }
+
+        WindowPlace.Limit(hwnd, lParam, _screens ??= _start.Environment.Screens());
+        return new LRESULT(0);
     }
 
     // The monitors, their work areas or a setting of Windows changed: the window's limits and frame follow, and the page.

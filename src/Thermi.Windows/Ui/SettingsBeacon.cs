@@ -75,7 +75,7 @@ internal sealed class SettingsBeacon : IDisposable
                 return new LRESULT(1);
             }
 
-            return dropped ? new LRESULT(0) : PInvoke.DefWindowProc(hwnd, message, wParam, lParam);
+            return dropped is not null ? new LRESULT(0) : PInvoke.DefWindowProc(hwnd, message, wParam, lParam);
         }
 #pragma warning disable CA1031 // Windows calls this from native code: an exception escaping it ends the process.
         catch (Exception ex)

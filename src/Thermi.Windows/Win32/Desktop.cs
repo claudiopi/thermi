@@ -136,8 +136,9 @@ internal static class Desktop
     public static IReadOnlyList<Screen> Screens() => OnTaskbars(Monitors(), out _);
 
     /// <summary>
-    /// The monitors as Windows lists them, which change only with a display change or a setting's, such as the work area:
-    /// their scale, taskbars and notification areas are <see cref="OnTaskbars"/>'s.
+    /// The monitors as Windows lists them, with their names, which a caller may keep: <see cref="OnTaskbars"/> reads again
+    /// what each covers, its scale, its taskbar and its notification area, and says when the list no longer holds, as when
+    /// a remote session resized a monitor with no display change heard.
     /// </summary>
     public static IReadOnlyList<ListedMonitor> Monitors()
     {
@@ -159,10 +160,11 @@ internal static class Desktop
     }
 
     /// <summary>
-    /// The monitors with their scale, work area and taskbars read now, since a notification area grows with its icons and
-    /// its clock with no message to say so, and a taskbar moved to another edge or set to hide changes the work area with
-    /// only an Explorer restart to say so. <paramref name="stale"/> is true when a monitor is gone or a taskbar sits on one
-    /// they do not hold.
+    /// The monitors with their bounds, scale, work area and taskbars read now, since a notification area grows with its
+    /// icons and its clock with no message to say so, a taskbar moved to another edge or set to hide changes the work area
+    /// with only an Explorer restart to say so, and a remote session hands a monitor's handle on at each reconnection and
+    /// resize, with new bounds, scale and device name. <paramref name="stale"/> is true when a monitor is gone, moved,
+    /// resized, became or stopped being the main one or is named otherwise, or a taskbar sits on one they do not hold.
     /// </summary>
     public static IReadOnlyList<Screen> OnTaskbars(IReadOnlyList<ListedMonitor> monitors, out bool stale)
     {
@@ -171,22 +173,27 @@ internal static class Desktop
         var screens = new List<Screen>(monitors.Count);
         foreach (var monitor in monitors)
         {
-            var info = MonitorInfo(monitor.Handle);
-            var unscaled = PInvoke.GetDpiForMonitor(monitor.Handle, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, out var dpi, out _).Failed;
-            var gone = info is null || unscaled;
-            stale |= gone;
+            var now = Now(monitor);
+            stale |= now is not { Same: true };
             var taskbar = taskbars.FirstOrDefault(each => each.Monitor == monitor.Handle);
-            var work = info is { } now ? Pixels(now.monitorInfo.rcWork) : monitor.Screen.Work;
-            screens.Add(monitor.Screen with
-            {
-                Scale = (gone ? 96 : dpi) / 96.0,
-                Work = work,
-                Taskbar = taskbar.Monitor.IsNull ? null : taskbar.Bar,
-                Tray = taskbar.Tray,
-            });
+            screens.Add((now?.Screen ?? monitor.Screen) with { Taskbar = taskbar.Monitor.IsNull ? null : taskbar.Bar, Tray = taskbar.Tray });
         }
 
         return screens;
+    }
+
+    // Null for one gone since it was listed, which keeps its listing, at 100 %. No longer the same once it moved, was
+    // resized, became or stopped being the main one, or is named otherwise, as a remote session hands its handle on.
+    private static (Screen Screen, bool Same)? Now(ListedMonitor monitor)
+    {
+        if (MonitorInfo(monitor.Handle) is not { } info
+            || PInvoke.GetDpiForMonitor(monitor.Handle, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, out var dpi, out _).Failed)
+        {
+            return null;
+        }
+
+        var now = Placed(monitor.Screen, info) with { Scale = dpi / 96.0 };
+        return (now, now.Bounds == monitor.Screen.Bounds && now.Primary == monitor.Screen.Primary && info.szDevice.ToString() == monitor.Device);
     }
 
     private static unsafe BOOL Collect(HMONITOR monitor, HDC dc, RECT* clip, LPARAM data)
@@ -211,14 +218,15 @@ internal static class Desktop
         }
 
         var (id, connection) = Identify(info.szDevice.ToString());
-        var screen = new Screen(
-            id,
-            (info.monitorInfo.dwFlags & PInvoke.MONITORINFOF_PRIMARY) != 0,
-            Pixels(info.monitorInfo.rcMonitor),
-            Pixels(info.monitorInfo.rcWork),
-            1);
-        return (new ListedMonitor(monitor, screen), connection);
+        return (new ListedMonitor(monitor, Placed(new Screen(id, false, default, default, 1), info)) { Device = info.szDevice.ToString() }, connection);
     }
+
+    private static Screen Placed(Screen screen, MONITORINFOEXW info) => screen with
+    {
+        Primary = (info.monitorInfo.dwFlags & PInvoke.MONITORINFOF_PRIMARY) != 0,
+        Bounds = Pixels(info.monitorInfo.rcMonitor),
+        Work = Pixels(info.monitorInfo.rcWork),
+    };
 
     // The monitor shown through a GDI device name, such as \\.\DISPLAY2, by its device interface, as
     // \\?\DISPLAY#DEL40F8#{instance}#{class}, the instance ending in the port's UID: that third part is the connection,
@@ -290,5 +298,8 @@ internal static class Desktop
     private static PixelRect Pixels(RECT rect) => new(rect.left, rect.top, rect.right, rect.bottom);
 }
 
-/// <summary>A monitor as Windows listed it, by its handle, before its scale and taskbar are read.</summary>
-internal readonly record struct ListedMonitor(HMONITOR Handle, Screen Screen);
+/// <summary>A monitor as Windows listed it, by its handle and its GDI device name, before its scale and taskbar are read.</summary>
+internal readonly record struct ListedMonitor(HMONITOR Handle, Screen Screen)
+{
+    public string Device { get; init; } = "";
+}
