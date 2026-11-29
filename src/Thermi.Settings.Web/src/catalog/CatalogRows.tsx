@@ -26,6 +26,7 @@ const reasons: Record<NoValue, TextKey> = {
   'no-frames': 'CatalogText.RowNoFrames',
   'frames-unread': 'CatalogText.RowFramesUnread',
   'frames-need-install-for-everyone': 'CatalogText.RowFramesNeedInstallForEveryone',
+  'no-lows': 'CatalogText.RowNoLows',
   'ping-off': 'CatalogText.RowPingOff',
   'ping-timed-out': 'CatalogText.RowPingTimedOut',
   'ping-unreachable': 'CatalogText.RowPingUnreachable',

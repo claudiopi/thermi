@@ -76,6 +76,7 @@
               "no-frames",
               "frames-unread",
               "frames-need-install-for-everyone",
+              "no-lows",
               "ping-off",
               "ping-timed-out",
               "ping-unreachable",

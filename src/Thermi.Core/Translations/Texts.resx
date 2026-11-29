@@ -276,6 +276,9 @@
   <data name="CatalogText.RowPingRefused" xml:space="preserve">
     <value>This user may not send its echo</value>
   </data>
+  <data name="CatalogText.RowNoLows" xml:space="preserve">
+    <value>Update thermi to read the lows</value>
+  </data>
   <data name="CatalogText.ShownAs" xml:space="preserve">
     <value>Shown: {0}</value>
   </data>
@@ -1584,6 +1587,9 @@
   <data name="NoValue.PingRefused" xml:space="preserve">
     <value>this user may not send its echo</value>
   </data>
+  <data name="NoValue.NoLows" xml:space="preserve">
+    <value>can't read the lows: the sensor service is from before them, so update thermi</value>
+  </data>
   <data name="Orientation.Horizontal" xml:space="preserve">
     <value>Horizontal</value>
   </data>
@@ -2349,6 +2355,12 @@
   <data name="MetricName.Ping" xml:space="preserve">
     <value>Ping</value>
   </data>
+  <data name="MetricName.OnePercentLow" xml:space="preserve">
+    <value>1% low</value>
+  </data>
+  <data name="MetricName.PointOnePercentLow" xml:space="preserve">
+    <value>0.1% low</value>
+  </data>
   <data name="SensorKind.Time" xml:space="preserve">
     <value>Time</value>
   </data>
@@ -2438,6 +2450,12 @@
   </data>
   <data name="OverlayText.SmoothTag" xml:space="preserve">
     <value>{0}s avg</value>
+  </data>
+  <data name="OverlayText.OnePercentLowTag" xml:space="preserve">
+    <value>1%</value>
+  </data>
+  <data name="OverlayText.PointOnePercentLowTag" xml:space="preserve">
+    <value>0.1%</value>
   </data>
   <data name="OverlayPageText.TaskbarOnSide" xml:space="preserve">
     <value>Your taskbar is on a side, so the overlay floats beside it.</value>
