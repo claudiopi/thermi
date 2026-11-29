@@ -1,4 +1,5 @@
 using Thermi.Core.Placement;
+using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
 using Windows.Win32.UI.Shell;
 
@@ -46,8 +47,8 @@ internal sealed class FakeTray(bool record = true)
     public static SessionSight Watched { get; } = new(_ => new Unheard(), () => NotificationState.Normal, () => TimeSpan.MaxValue);
 
     /// <summary>A host's environment of this tray, with no app in front and the session always seen, whatever the PC's own are.</summary>
-    public HostEnvironment Environment(string windowMutex, Action<int>? openSettings = null) =>
-        new(windowMutex, ExePath, Notify) { OpenSettings = openSettings, Foreground = () => null, Sight = Watched };
+    public HostEnvironment Environment(string windowMutex, Action<int>? openSettings = null, Action<Texts>? jumpList = null) =>
+        new(windowMutex, ExePath, Notify) { OpenSettings = openSettings, Foreground = () => null, Sight = Watched, JumpList = jumpList };
 
     private bool Notify(NOTIFY_ICON_MESSAGE message, in NOTIFYICONDATAW data)
     {

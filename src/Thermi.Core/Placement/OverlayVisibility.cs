@@ -61,6 +61,9 @@ public sealed class OverlayVisibility
     /// <summary>"Hide overlays": a flag in memory, never saved, that hides every overlay until showing clears it.</summary>
     public bool HideOverlays { get; set; }
 
+    /// <summary>Whether no overlay shows for the person: "Hide overlays" is set, or every one is hidden on its own.</summary>
+    public static bool NoneShows(ThermiConfig config, bool hideOverlays) => hideOverlays || config.Overlays.All(overlay => overlay.Hidden);
+
     /// <summary>
     /// Whether a full-screen app covers each overlay's monitor: the window in front covers the whole monitor, is no part
     /// of the desktop or the shell, and is neither maximized, which covers it too with an auto-hidden taskbar, nor

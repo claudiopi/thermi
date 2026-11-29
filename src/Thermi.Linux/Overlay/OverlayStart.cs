@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.Ping;
@@ -8,6 +9,7 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
@@ -15,7 +17,8 @@ using Thermi.Linux.Sensors;
 namespace Thermi.Linux.Overlay;
 
 /// <summary>
-/// <c>thermi</c> with no command, as its user unit starts it in the person's session: the overlay, until "Exit thermi".
+/// <c>thermi</c> with no command, as its user unit starts it in the person's session: the overlay, until "Exit thermi"; and
+/// <c>thermi show</c> or <c>thermi hide</c>, which ask the overlay that runs.
 /// Under <c>--trace</c> its events go to the standard error, a line each, so a test waits for what thermi did, and what
 /// goes wrong there too. A desktop with nowhere to show the overlays ends it at once, with <see cref="CannotShowCode"/>,
 /// and says why in one notice, only the first time; with no display for GTK, it ends with 1, and only logs it, as no
@@ -65,14 +68,14 @@ internal static class OverlayStart
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             // A first start is one that found no settings, which thermi then writes.
-            var firstStart = !File.Exists(ConfigStore.DefaultPath);
+            var start = new ThermiStart(kind, !File.Exists(ConfigStore.DefaultPath), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
-            await PlaceFirstAsync(store, kind, time, log);
+            await PrepareAsync(store, kind, request, time, log);
             int code;
             await using (var settings = new Settings(store, time, logs.CreateLogger<Settings>()))
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-                using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), new ThermiStart(kind, firstStart, unit));
+                using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
                 // The ping follows the settings this overlay holds, and stops with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();
@@ -85,10 +88,28 @@ internal static class OverlayStart
         });
     }
 
+    /// <summary>Whether an overlay runs in this session, which holds thermi's name on the session's bus.</summary>
+    public static bool Runs()
+    {
+        Gio.Module.Initialize();
+        return SessionBus.HasOwner(ShellLink.Name);
+    }
+
     // Only GNOME's extension tells where its panel's things end, and the overlay keeps clear of them there on every paint;
-    // another desktop's panel thermi cannot read, so its first place is the corner.
-    private static Task PlaceFirstAsync(ConfigStore store, SurfaceKind kind, TimeProvider time, ILogger log) =>
-        kind == SurfaceKind.Shell ? Task.CompletedTask : FirstPlacing.WriteAsync(store, FirstMeasures.Unread, time, log);
+    // another desktop's panel thermi cannot read, so its first place is the corner. Where no overlay runs yet, what this
+    // start shows goes into the settings before it paints.
+    private static async Task PrepareAsync(ConfigStore store, SurfaceKind kind, OverlayRequest request, TimeProvider time, ILogger log)
+    {
+        if (kind != SurfaceKind.Shell)
+        {
+            await FirstPlacing.WriteAsync(store, FirstMeasures.Unread, time, log);
+        }
+
+        if (!Runs())
+        {
+            await Launches.ShowAtStartAsync(store, request.Ask, request.FromIcon);
+        }
+    }
 
     // Once ever: each start after would tell it again at every sign-in, where nothing changed. A notice left unanswered, or
     // with no notices to show it, is told again at the next start.

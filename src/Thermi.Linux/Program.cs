@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Runtime.Versioning;
 using Thermi.App.Finder;
+using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
@@ -50,6 +51,8 @@ internal static class Program
             PreviewRequest when door => await UnpaintedAsync(),
             _ when door => await HelpAsync(),
             PreviewRequest preview => await Preview.RunAsync(Painted(preview), time),
+            // Where no overlay runs, nothing shows to hide, and hiding starts none.
+            OverlayRequest { Ask: LaunchAsk.Hide } when !OverlayStart.Runs() => 0,
             OverlayRequest overlay => await OverlayStart.RunAsync(overlay, time),
             SettingsRequest settings => await Window.WindowProcess.RunAsync(Painted(settings), args, time),
             SignInRequest => await SignIn.RunAsync(time),

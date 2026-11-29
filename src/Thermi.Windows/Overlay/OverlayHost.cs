@@ -18,7 +18,7 @@ namespace Thermi.Windows.Overlay;
 
 /// <summary>
 /// The overlay process's one hidden top-level window, of class <c>thermi-host</c>, which other processes find by that
-/// class: it receives "show" and "hotkey status" from them, <c>TaskbarCreated</c> and the hotkeys, and owns the tray
+/// class: it receives "show", "launch" and "hotkey status" from them, <c>TaskbarCreated</c> and the hotkeys, and owns the tray
 /// icons whatever shows, which a message-only window could not. It runs the one message loop, the once-a-second tick and
 /// the paint throttle every overlay shares, keeps one <see cref="OverlayWindow"/> per overlay of the settings, and shows
 /// each as Core's <see cref="OverlayVisibility"/> says.
@@ -68,7 +68,7 @@ internal sealed partial class OverlayHost : IDisposable
         _paints = new Throttle<bool>(Settings.Interval, _ => PInvoke.PostMessage(Hwnd, PaintNow, 0, 0), time);
         _desktop = _environment.Reads();
         var history = new Core.Look.ItemHistory(time);
-        _link = new WindowLink(new LinkParts(settings, history, _environment, time, log, RequestPaint));
+        _link = new WindowLink(new LinkParts(settings, history, _environment, time, log, RequestPaint)) { Launched = ask => Tray?.Launched(ask) == true };
         _actions = new OverlayActions(culture, time, RequestPaint, _link.OpenWindow, () => PInvoke.DestroyWindow(Hwnd), _environment.Cursor)
         {
             History = history,

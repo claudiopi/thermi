@@ -1,10 +1,20 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using Thermi.App.Gestures;
 
 namespace Thermi.Cli.Commands;
 
-/// <summary>The overlay, with no command: what the desktop starts at sign-in.</summary>
-internal sealed record OverlayRequest(bool Trace) : IThermiRequest;
+/// <summary>
+/// The overlay, with no command: what the desktop starts at sign-in; or <c>thermi show</c> and <c>thermi hide</c>, whose
+/// <see cref="Ask"/> the overlay already running answers, as it answers a plain start.
+/// </summary>
+internal sealed record OverlayRequest(bool Trace) : IThermiRequest
+{
+    public LaunchAsk Ask { get; init; }
+
+    /// <summary>A plain start from thermi's icon, which shows what was hidden where it starts the overlay.</summary>
+    public bool FromIcon { get; init; }
+}
 
 /// <summary>
 /// <c>thermi settings [--overlay n] [--item id | --size | --welcome]</c>: the window, on an overlay counted from 1, or 0 for
@@ -30,9 +40,9 @@ internal sealed record PreviewRequest(string Snapshot, string Png, float Scale, 
 }
 
 /// <summary>
-/// <c>thermi</c>'s command line on every OS, parsed before anything else runs: the overlay, the settings window, the
-/// preview, <c>cpu-load</c> and the agents' commands, and a host's own commands beside them. Numbers are read in the invariant culture,
-/// so a scale of 1.5 means the same in every language.
+/// <c>thermi</c>'s command line on every OS, parsed before anything else runs: the overlay, <c>show</c> and <c>hide</c>, the
+/// settings window, the preview, <c>cpu-load</c> and the agents' commands, and a host's own commands beside them.
+/// Numbers are read in the invariant culture, so a scale of 1.5 means the same in every language.
 /// </summary>
 internal static class ThermiCommandLine
 {
@@ -59,13 +69,16 @@ internal static class ThermiCommandLine
         var trace = new Option<bool>(TraceOption) { Recursive = true, Description = "Logs each paint, input and the window's first frame too." };
 
         var pseudo = new Option<bool>("--pseudo") { Recursive = true, Hidden = true };
-        var root = new RootCommand("thermi: a light, always-on-top hardware monitor.") { trace, pseudo };
+        var icon = new Option<bool>(Launches.IconOption) { Hidden = true };
+        var root = new RootCommand("thermi: a light, always-on-top hardware monitor.") { trace, pseudo, icon };
         var (cpuLoad, load) = CpuLoadCommand.Create();
         var requests = new Dictionary<Command, Func<ParseResult, IThermiRequest>>
         {
             [Settings(trace, pseudo, out var settings)] = settings,
             [Preview(out var preview)] = preview,
             [cpuLoad] = load,
+            [Ask(Launches.ShowCommand, "Shows the overlays that are hidden, or starts thermi.", LaunchAsk.Show, trace, out var show)] = show,
+            [Ask(Launches.HideCommand, "Hides the overlays of the thermi that runs.", LaunchAsk.Hide, trace, out var hide)] = hide,
         };
         foreach (var (command, request) in own)
         {
@@ -77,7 +90,12 @@ internal static class ThermiCommandLine
             root.Subcommands.Add(command);
         }
 
-        return AgentCommandLine.Parse(root, requests, args, refused, parsed => new OverlayRequest(parsed.GetValue(trace)), out errors);
+        return AgentCommandLine.Parse(root, requests, args, refused, Overlay, out errors);
+
+        IThermiRequest Overlay(ParseResult parsed)
+        {
+            return new OverlayRequest(parsed.GetValue(trace)) { FromIcon = parsed.GetValue(icon) };
+        }
     }
 
     private static Command Settings(Option<bool> trace, Option<bool> pseudo, out Func<ParseResult, IThermiRequest> request)
@@ -97,7 +115,14 @@ internal static class ThermiCommandLine
             SizeRow = it.GetValue(size),
             Welcome = it.GetValue(welcome),
         };
-        return new Command("settings", "Opens the settings window.") { overlay, item, size, welcome };
+        return new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, welcome };
+    }
+
+    // The entries of thermi's own icon beside its window, which the overlay that runs does.
+    private static Command Ask(string name, string description, LaunchAsk ask, Option<bool> trace, out Func<ParseResult, IThermiRequest> request)
+    {
+        request = it => new OverlayRequest(it.GetValue(trace)) { Ask = ask };
+        return new Command(name, description);
     }
 
     // A saved snapshot's picture into a PNG file; with none named, the agents' picture of the readings now, whose options it

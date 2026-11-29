@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
+using Thermi.App.Gestures;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
@@ -64,7 +65,7 @@ internal static class WindowProcess
     private static bool HandedToOverlay(SettingsRequest request, ILogger log) =>
         request is { Overlay: 0, Item: null, SizeRow: false, Trace: false, Pseudo: false }
         && SessionBus.HasOwner(ShellLink.Name)
-        && OverlayLinks.HandOver(Gio.Functions.BusGetSync(Gio.BusType.Session, null), log);
+        && OverlayLinks.HandOver(Gio.Functions.BusGetSync(Gio.BusType.Session, null), log, LaunchAsk.Settings);
 
     // The settings are read before the window opens, for its language and its overlays, and every write that waits goes
     // out once it has closed. The sensors are read only while it is open. GTK registers, runs and ends on one thread.

@@ -1545,6 +1545,64 @@
       "description": "Given a 1280 × 720 monitor at 150 % with 905 px before its notification area, when an overlay on its taskbar is a table of: as wide as that room, kept at an offset that would reach the notification area, dropped over it, 961 px wide as the monitor narrows from 1920 and widens again, or 961 px wide on a right-to-left taskbar, whose notification area lies at its start, then it never covers the notification area: it sits beside it on the taskbar, or, too wide, just above the taskbar with its right edge there, and back at its offset on the taskbar once it fits; on the right-to-left taskbar it keeps its offset.",
       "check": "ADockedOverlayNeverCoversTheNotificationArea",
       "passes": true
+    },
+    {
+      "id": "A375",
+      "covers": [
+        "R151",
+        "R215",
+        "R216"
+      ],
+      "description": "Given a table of overlays (Hide overlays set, every overlay hidden on its own, one of several hidden on its own, none hidden) and each ask of a start (a plain one, show, hide, settings), when the overlay that runs answers it, then a plain start brings back what the person hid or opens the window, show brings back whatever is hidden, hide hides what shows, settings opens the window, and each does nothing when nothing is left to do.",
+      "check": "AStartOfThermiBringsHiddenOverlaysBackOrOpensTheWindow",
+      "passes": true
+    },
+    {
+      "id": "A376",
+      "covers": [
+        "R216"
+      ],
+      "description": "Given thermi show and thermi hide, with --trace or with a word too many, when the command line is read, then each starts the overlay with its ask, and one with more makes no sense.",
+      "check": "ShowAndHideAskTheOverlayThatRuns",
+      "passes": true
+    },
+    {
+      "id": "A377",
+      "covers": [
+        "R216",
+        "R217"
+      ],
+      "description": "Given the launcher's file on Linux and the entries of thermi's icon, when each language's texts are read, then each entry starts thermi with its command and says the text of thermi's menu in that language.",
+      "check": "TheIconsEntriesStartThermiAndSayTheMenusTexts",
+      "passes": true
+    },
+    {
+      "id": "A378",
+      "covers": [
+        "R215",
+        "R216"
+      ],
+      "description": "Given a real overlay host on a test desktop, when a start asks it to hide the overlays, then asks with a plain start twice, then the overlays hide, show again, and the second plain start is left to open the window.",
+      "check": "AStartOfThermiAsksTheOverlayThatRuns",
+      "passes": true
+    },
+    {
+      "id": "A379",
+      "covers": [
+        "R216"
+      ],
+      "description": "Given two overlays, both hidden on their own, and a table of starts where no overlay runs (show, a plain start from thermi's icon, any other plain start), when the start writes what its overlay shows, then show and the icon's start show every overlay, and any other keeps both hidden.",
+      "check": "AStartWhereNoneRunsShowsEveryOverlayForShowAndTheIcon",
+      "passes": true
+    },
+    {
+      "id": "A380",
+      "covers": [
+        "R217"
+      ],
+      "description": "Given a real overlay host on a test desktop in English, when thermi's language changes to Spanish, then the jump list is written in English at the start and again in Spanish, in that order.",
+      "check": "TheJumpListFollowsTheLanguageWithoutARestart",
+      "passes": true
     }
   ]
 }

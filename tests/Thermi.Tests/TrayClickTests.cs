@@ -5,13 +5,96 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 
 namespace Thermi.Tests;
 
-/// <summary>Where a click on a tray icon, or on a button of one of thermi's notices, leads, on every OS.</summary>
+/// <summary>Where a click on a tray icon, on a button of one of thermi's notices, or on thermi's own icon leads, on every OS.</summary>
 public sealed class TrayClickTests
 {
+    // A plain start brings back what the person hid, and opens the window while anything shows; show brings back whatever
+    // is hidden, hide hides what shows, and settings opens the window. "" is a start that leaves everything as it is.
+    [Theory]
+    [InlineData(nameof(LaunchAsk.Open), true, 1, 0, nameof(MenuEntry.ShowOverlays))]
+    [InlineData(nameof(LaunchAsk.Open), false, 1, 0, nameof(MenuEntry.Settings))]
+    [InlineData(nameof(LaunchAsk.Open), false, 1, 1, nameof(MenuEntry.ShowOverlay))]
+    [InlineData(nameof(LaunchAsk.Open), false, 2, 2, nameof(MenuEntry.ShowHiddenOverlays))]
+    [InlineData(nameof(LaunchAsk.Open), false, 2, 1, nameof(MenuEntry.Settings))]
+    [InlineData(nameof(LaunchAsk.Show), true, 1, 0, nameof(MenuEntry.ShowOverlays))]
+    [InlineData(nameof(LaunchAsk.Show), false, 2, 1, nameof(MenuEntry.ShowOverlay))]
+    [InlineData(nameof(LaunchAsk.Show), false, 1, 0, "")]
+    [InlineData(nameof(LaunchAsk.Hide), false, 2, 1, nameof(MenuEntry.HideOverlays))]
+    [InlineData(nameof(LaunchAsk.Hide), true, 1, 0, "")]
+    [InlineData(nameof(LaunchAsk.Hide), false, 1, 1, "")]
+    [InlineData(nameof(LaunchAsk.Settings), true, 1, 0, nameof(MenuEntry.Settings))]
+    public void AStartOfThermiBringsHiddenOverlaysBackOrOpensTheWindow(string ask, bool hideOverlays, int overlays, int hidden, string row)
+    {
+        var config = new ThermiConfig();
+        for (var count = 1; count < overlays; count++)
+        {
+            config = OverlayEdits.Add(config).Config;
+        }
+
+        for (var at = 0; at < hidden; at++)
+        {
+            config = OverlayEdits.SetHidden(config, at, true).Config;
+        }
+
+        Assert.Equal(row, Launches.RowOf(Enum.Parse<LaunchAsk>(ask), config, hideOverlays)?.Entry.ToString() ?? "");
+    }
+
+    // Where no overlay runs, show and a plain start from thermi's icon start it with every overlay shown; any other plain
+    // start, as the one at sign-in, keeps what the person hid.
+    [Theory]
+    [InlineData(nameof(LaunchAsk.Show), false, 0)]
+    [InlineData(nameof(LaunchAsk.Open), true, 0)]
+    [InlineData(nameof(LaunchAsk.Open), false, 2)]
+    public void AStartWhereNoneRunsShowsEveryOverlayForShowAndTheIcon(string ask, bool fromIcon, int hidden)
+    {
+        var config = OverlayEdits.Add(new ThermiConfig()).Config;
+        config = OverlayEdits.SetHidden(OverlayEdits.SetHidden(config, 0, true).Config, 1, true).Config;
+
+        Assert.Equal(hidden, Launches.AtStart(Enum.Parse<LaunchAsk>(ask), fromIcon, config).Overlays.Count(overlay => overlay.Hidden));
+    }
+    // Each entry of thermi's icon starts thermi with its command and says the text of thermi's menu in every language: the
+    // jump list takes its texts as it is written, and Linux's launcher carries each language's in its file.
+    [Fact]
+    public void TheIconsEntriesStartThermiAndSayTheMenusTexts()
+    {
+        var launcher = Groups(File.ReadAllLines(Path.Combine(TestFiles.Root, "src", "Thermi.Linux", "Packaging", "io.github.claudiopi.thermi.desktop")));
+        var main = launcher["Desktop Entry"];
+
+        Assert.Equal(($"thermi {Launches.IconOption}", string.Concat(Launches.Tasks.Select(task => task.Command + ";"))), (main["Exec"], main["Actions"]));
+        Assert.All(Launches.Tasks, task =>
+        {
+            var action = launcher[$"Desktop Action {task.Command}"];
+            Assert.Equal($"thermi {task.Command}", action["Exec"]);
+            Assert.All(Texts.Languages, language =>
+                Assert.Equal(Texts.Of(language).Of(task.Entry), action[language == Texts.Fallback ? "Name" : $"Name[{language}]"]));
+        });
+    }
+
+    // A desktop file's groups, each its keys and their values; comments and blank lines are no keys.
+    private static Dictionary<string, Dictionary<string, string>> Groups(IEnumerable<string> lines)
+    {
+        var groups = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        var group = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in lines.Where(line => line.Length > 0 && line[0] != '#'))
+        {
+            if (line[0] == '[')
+            {
+                group = groups[line.Trim('[', ']')] = new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+            else if (line.Split('=', 2) is [var key, var value])
+            {
+                group[key] = value;
+            }
+        }
+
+        return groups;
+    }
+
     [Fact]
     public void AnIconOpensTheWindowOnItsItemsOverlayOrTheFirst()
     {

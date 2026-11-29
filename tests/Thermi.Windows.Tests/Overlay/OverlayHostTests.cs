@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
 using Thermi.Core;
 using Thermi.Core.Editing;
@@ -49,6 +50,24 @@ public sealed class OverlayHostTests : IDisposable
         });
 
         Assert.Equal((2, 2, true, 1), (shown, places, answered, after));
+    }
+
+    // A start of thermi asks the overlay that runs through its host's window: hide hides every overlay, a plain start then
+    // brings them back, and with nothing hidden a plain start is left to open the window itself.
+    [Fact]
+    public async Task AStartOfThermiAsksTheOverlayThatRuns()
+    {
+        var settings = await _folder.LoadedAsync();
+        var (hid, back, left) = (false, false, true);
+
+        HostRun.Run(settings, _folder, _tray.Environment(_windowMutex), host =>
+        {
+            hid = WindowLink.AskLaunched(LaunchAsk.Hide) && HostRun.Comes(host, _folder.Clock, () => host.Overlays.All(overlay => !overlay.OnScreen));
+            back = WindowLink.AskLaunched(LaunchAsk.Open) && HostRun.Comes(host, _folder.Clock, () => host.Overlays.All(overlay => overlay.OnScreen));
+            left = WindowLink.AskLaunched(LaunchAsk.Open);
+        });
+
+        Assert.Equal((true, true, false), (hid, back, left));
     }
 
     // Night QA: the overlay painted on its own second's tick, so the window, which shows each snapshot as it comes, could

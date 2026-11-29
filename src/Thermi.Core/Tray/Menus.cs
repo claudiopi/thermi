@@ -147,7 +147,7 @@ public static class Menus
     public static IReadOnlyList<MenuRow> Thermis(ThermiConfig config, MenuState state)
     {
         var (overlays, hotkeys) = (config.Overlays, config.Hotkeys);
-        var back = WayBack(config, state);
+        var back = WayBack(config, state.HideOverlays);
         var rows = Problems(state, startSensors: true);
         if (back is not null)
         {
@@ -169,7 +169,7 @@ public static class Menus
             rows.Add(new MenuRow(MenuEntry.ResetMinMax) { Hotkey = hotkeys?.ResetMinMax });
         }
 
-        if (!state.HideOverlays && overlays.Any(overlay => !overlay.Hidden))
+        if (!OverlayVisibility.NoneShows(config, state.HideOverlays))
         {
             rows.Add(new MenuRow(MenuEntry.HideOverlays) { Hotkey = hotkeys?.Toggle });
         }
@@ -377,11 +377,11 @@ public static class Menus
         return rows;
     }
 
-    // "Show overlays" clears the flag; else the one overlay hidden on its own, or all of them.
-    private static MenuRow? WayBack(ThermiConfig config, MenuState state)
+    /// <summary>The way back for hidden overlays: "Show overlays" clears the flag; else the one hidden on its own, or all of them.</summary>
+    public static MenuRow? WayBack(ThermiConfig config, bool hideOverlays)
     {
         var hidden = Enumerable.Range(0, config.Overlays.Count).Where(at => config.Overlays[at].Hidden).ToList();
-        return state.HideOverlays ? new MenuRow(MenuEntry.ShowOverlays, Default: true)
+        return hideOverlays ? new MenuRow(MenuEntry.ShowOverlays, Default: true)
             : hidden.Count == 1 ? new MenuRow(MenuEntry.ShowOverlay, Default: true) { Overlay = hidden[0] }
             : hidden.Count > 1 ? new MenuRow(MenuEntry.ShowHiddenOverlays, Default: true)
             : null;

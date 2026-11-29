@@ -51,7 +51,7 @@ public sealed class CommandLineTests : IDisposable
     // elevated mode takes its verb and nothing else, not even an option every command takes, so whoever starts it cannot
     // steer it.
     [Theory]
-    [InlineData(false, "show")]
+    [InlineData(false, "open")]
     [InlineData(false, "--tracing")]
     [InlineData(false, "elevated")]
     [InlineData(false, "elevated", "other")]

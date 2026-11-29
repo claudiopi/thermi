@@ -347,8 +347,14 @@ public sealed partial class OverlayTests
         var shown = Traced.NextAsync(units.Trace, Traced.Shown, cancel);
         var running = await units.StartWaitingAsync(cancel);
         await shown;
-        // A second start, or the launcher's own command, hands the overlay the request, and the window opens as the overlay's
-        // own process, which ends with its unit, as a package's removal stops it.
+        // A start hands the overlay what it asks: hide hides the overlays, a plain one, as the launcher's, brings them back, and
+        // with nothing hidden opens the window as the overlay's own process, which ends with its unit, as a package's removal stops it.
+        var hidden = Traced.NextAsync(units.Trace, Traced.Hidden, cancel);
+        await desktop.Session.RunAsync(Built.Program("thermi"), ["hide"], cancel: cancel);
+        await hidden;
+        var back = Traced.NextAsync(units.Trace, Traced.Shown, cancel);
+        await desktop.Session.RunAsync(Built.Program("thermi"), [], cancel: cancel);
+        await back;
         var opened = Traced.NextAsync(units.Trace, Traced.WindowShown, cancel);
         await desktop.Session.RunAsync(Built.Program("thermi"), desktop.Kind == DesktopKind.Gnome ? [] : LauncherArgs(), cancel: cancel);
         await opened;
@@ -368,10 +374,10 @@ public sealed partial class OverlayTests
                 await units.SystemctlAsync(["show", "-p", "Result", "--value", "thermi.service"], cancel)));
     }
 
-    // What the package's launcher runs thermi with, as its desktop file says.
+    // What the package's launcher runs thermi with, as its desktop file's main entry, its first, says.
     private static string[] LauncherArgs() =>
         File.ReadAllLines(Path.Combine(Built.Root, "src", "Thermi.Linux", "Packaging", $"{WindowProcess.Id}.desktop"))
-            .Single(line => line.StartsWith("Exec=thermi ", StringComparison.Ordinal))["Exec=thermi ".Length..].Split(' ');
+            .First(line => line.StartsWith("Exec=", StringComparison.Ordinal))["Exec=".Length..].Split(' ')[1..];
 
     // A right-click on the first overlay's first pill, which sits at its left, where every overlay starts; the tree is read once a menu shows.
     internal static async Task<(string Program, int Entries)> OpenMenuAsync(TestDesktop desktop, CancellationToken cancel)

@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Finder;
+using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
@@ -14,6 +15,7 @@ using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Overlay;
+using Thermi.Windows.Tray;
 using Thermi.Windows.Ui;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
@@ -65,7 +67,7 @@ internal static class Program
             // preview is one command, its saved snapshot's form too, so the door runs it as its help lists it.
             PreviewRequest preview => await Preview.RunAsync(preview, time),
             _ when door => await HelpAsync(),
-            OverlayRequest overlay => await RunOverlayAsync(overlay.Trace, time),
+            OverlayRequest overlay => await RunOverlayAsync(overlay, time),
             SettingsRequest window => await RunWindowAsync(window, time),
             CpuLoadRequest load => await CpuLoad.RunAsync(load.Seconds, time),
             ElevatedRequest elevated => await RunElevatedAsync(elevated.Verb, time),
@@ -88,16 +90,27 @@ internal static class Program
         using var started = Process.Start(start);
     }
 
-    private static async Task<int> RunOverlayAsync(bool trace, TimeProvider time)
+    private static async Task<int> RunOverlayAsync(OverlayRequest request, TimeProvider time)
     {
-        // A second thermi opens the window, or brings it to the front, and starts no second overlay. It lets go of the
-        // mutex first, or an overlay started while that window is open would find it and never run.
+        // A second thermi asks the overlay that runs, which shows or hides its overlays, and starts no second overlay; what
+        // it leaves to this start is the window, opened or brought to the front with the front the click gave it. It lets go
+        // of the mutex first, or an overlay started while that window is open would find it and never run.
         var single = new Mutex(initiallyOwned: true, HostEnvironment.OverlayMutexName, out var first);
-        if (!first)
+        if (!first || request.Ask == LaunchAsk.Hide)
         {
             single.Dispose();
-            return await RunWindowAsync(new SettingsRequest(0, trace, Pseudo: false), time);
+            return !first && !WindowLink.AskLaunched(request.Ask) && request.Ask == LaunchAsk.Open
+                ? await RunWindowAsync(new SettingsRequest(0, request.Trace, Pseudo: false), time)
+                : 0;
         }
+
+        // Where none runs, show and a start from thermi's icon, Start's entry or a button pinned from it, show every overlay.
+        using (var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled))
+        {
+            await Launches.ShowAtStartAsync(store, request.Ask, request.FromIcon || JumpTasks.StartedFromShortcut());
+        }
+
+        var trace = request.Trace;
 
         // Above normal, as the sensor service is: a PC busy on every core is when the overlay must keep painting.
         using (var self = Process.GetCurrentProcess())

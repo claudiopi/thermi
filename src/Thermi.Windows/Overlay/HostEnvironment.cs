@@ -16,7 +16,7 @@ namespace Thermi.Windows.Overlay;
 /// <summary>
 /// What the host reaches outside its process, which tests replace with their own: the window's single-instance mutex,
 /// the executable's path the tray icons' ids are tied to and the window starts from, the notification area, opening the
-/// window, the cursor, starting the sensors, the clipboard and Task Manager.
+/// window, the cursor, the jump list, starting the sensors, the clipboard and Task Manager.
 /// </summary>
 internal sealed record HostEnvironment(string WindowMutex, string ExePath, NotifyShell Shell)
 {
@@ -29,7 +29,10 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     public static HostEnvironment Default { get; } = new(
         WindowMutexName,
         ThermiPaths.Launcher,
-        (message, in data) => PInvoke.Shell_NotifyIcon(message, data));
+        (message, in data) => PInvoke.Shell_NotifyIcon(message, data))
+    {
+        JumpList = texts => JumpTasks.Write(ThermiPaths.Launcher, texts),
+    };
 
     /// <summary>The executable the window starts from: this version's own, so the window runs the overlay's version.</summary>
     public string WindowExe { get; init; } = ThermiPaths.Own;
@@ -38,6 +41,9 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     public Action<int>? OpenSettings { get; init; }
 
     public Func<Position> Cursor { get; init; } = Desktop.Cursor;
+
+    /// <summary>Writes the jump list of thermi's icon in a language's texts; none for a test, which never touches the user's.</summary>
+    public Action<Core.Translations.Texts>? JumpList { get; init; }
 
     /// <summary>The window in front, which the full-screen rule and "Notify me" read.</summary>
     public Func<ForegroundWindow?> Foreground { get; init; } = Desktop.Foreground;

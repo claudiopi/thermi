@@ -2,11 +2,28 @@
 Type=Application
 Name=thermi
 GenericName=Hardware monitor
-Comment=Set up thermi's overlay: CPU, GPU, RAM, fans and voltages, always on top
-Exec=thermi settings
+Comment=thermi's overlay, CPU, GPU, RAM, fans and voltages always on top, and its settings
+Exec=thermi --from-icon
 Icon=io.github.claudiopi.thermi
 Terminal=false
 Categories=System;Monitor;
 Keywords=temperature;fan;cpu;gpu;sensors;overlay;
 StartupNotify=true
 DBusActivatable=false
+Actions=show;hide;settings;
+
+# The texts of thermi's menu, in every language of its translations, which TrayClickTests holds them to.
+[Desktop Action show]
+Name=Show overlays
+Name[es]=Mostrar las superposiciones
+Exec=thermi show
+
+[Desktop Action hide]
+Name=Hide overlays
+Name[es]=Ocultar las superposiciones
+Exec=thermi hide
+
+[Desktop Action settings]
+Name=Settings…
+Name[es]=Configuración…
+Exec=thermi settings

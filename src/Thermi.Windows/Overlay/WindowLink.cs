@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.App.Link;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Look;
@@ -18,12 +19,16 @@ internal sealed record LinkParts(
 
 /// <summary>
 /// The overlay's side of the messages with the window on Windows (docs/adr/0009-overlay-and-window-messages.md): App's
-/// <see cref="OverlayEnd"/> decides what is told, and this carries it through the hidden windows and starts the window.
+/// <see cref="OverlayEnd"/> decides what is told, and this carries it through the hidden windows and starts the window; and a
+/// start of thermi's ask, which the host does unless it leaves the window to that start.
 /// </summary>
 internal sealed class WindowLink : IWindowChannel
 {
     /// <summary>The host's own message that sends the history from its loop, so neither side sends inside the other's handler.</summary>
     public const uint HistoryWanted = PInvoke.WM_APP + 4;
+
+    // A start of thermi's ask, in wParam, from any process: what it asks needs no more trust than the desktop's own.
+    private static readonly uint LaunchMessage = PInvoke.RegisterWindowMessage("thermi-launch");
 
     private readonly LinkParts _parts;
     private readonly OverlayEnd _end;
@@ -43,14 +48,31 @@ internal sealed class WindowLink : IWindowChannel
     /// <summary>Each message from the window, decoded, on the host's thread, after the host has acted on it.</summary>
     public Action<WindowMessage>? Received { get; set; }
 
+    /// <summary>Does what a start of thermi asks, on the host's thread: false when the window is the start's to open.</summary>
+    public Func<LaunchAsk, bool> Launched { get; init; } = _ => false;
+
+    /// <summary>
+    /// Asks the overlay that runs to do what this start of thermi asks: false when it leaves the window to this start, which
+    /// the click that started it lets take the front, or when none answers.
+    /// </summary>
+    public static bool AskLaunched(LaunchAsk ask) => HiddenWindow.Ask(HiddenWindow.HostClass, LaunchMessage, (nuint)ask) == 1;
+
     public void Start(bool firstStart) => _end.Start(firstStart, sensorsOnly: firstStart && _parts.Environment.SensorsOnly());
 
     /// <summary>Looks again whether the window is open: one that closed or crashed leaves no ghost and no mark.</summary>
     public void LookForWindow() => _end.LookForWindow();
 
-    /// <summary>A message of the window's to <paramref name="host"/>, acted on and then handed to <see cref="Received"/>; null for any other.</summary>
+    /// <summary>
+    /// A message of the window's to <paramref name="host"/>, acted on and then handed to <see cref="Received"/>, or a start's
+    /// ask, which it answers; null for any other.
+    /// </summary>
     public LRESULT? FromWindow(HWND host, uint message, nuint wParam, nint lParam)
     {
+        if (message == LaunchMessage)
+        {
+            return new LRESULT(Enum.IsDefined((LaunchAsk)wParam) && Launched((LaunchAsk)wParam) ? 1 : 0);
+        }
+
         var received = HiddenWindow.Receive(message, wParam, lParam, HiddenWindow.WindowClass, out var dropped);
         if (dropped is { } lost)
         {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.App.Overlay;
 using Thermi.Core.Look;
 using Thermi.Linux.Desktop;
@@ -12,7 +13,7 @@ namespace Thermi.Linux.Overlay.Link;
 
 /// <summary>
 /// What links the running overlay to the rest of the session, past its surfaces: the settings window, whose messages it
-/// hears and answers; a second start of thermi, which hands it the request to open the window, as Windows' does; the
+/// hears and answers; a second start of thermi, which hands it what it asks, as Windows' does; the
 /// desktop's look, which it follows as the settings portal says it changes, and on KDE Plasma as its config files do;
 /// systemd's watchdog, told each second, and its SIGTERM at sign-out, which ends the overlay as "Exit thermi" does; and the
 /// package that updates thermi, which it hands over to.
@@ -21,6 +22,9 @@ internal sealed partial class OverlayLinks : IDisposable
 {
     /// <summary>The exit code the overlay's unit starts it again on, as after a crash, and counts as no failure.</summary>
     public const int HandOverCode = 75;
+
+    // The bus's call of a second start in the version before Launch, with the start's token alone.
+    private const string BeforeLaunch = "Open";
 
     private readonly Gio.DBusConnection _bus;
     private readonly OverlayParts _parts;
@@ -47,16 +51,25 @@ internal sealed partial class OverlayLinks : IDisposable
     public int ExitCode => _handOver?.HandedOver == true ? HandOverCode : 0;
 
     /// <summary>
-    /// Asks the overlay already running in this session to open the settings window, with the desktop's token this start
-    /// was given, so it comes in front as one the launcher started; true once it took it.
+    /// Asks the overlay already running in this session what this start asks, with the desktop's token this start was
+    /// given, so a window it opens comes in front as one the launcher started; true once it took it.
     /// </summary>
-    public static bool HandOver(Gio.DBusConnection bus, ILogger log)
+    public static bool HandOver(Gio.DBusConnection bus, ILogger log, LaunchAsk ask)
+    {
+        // An overlay of the version before, which runs until it hands over to an update at a quiet moment, knows only Open,
+        // which opens the window: a start that means the window still gets it there.
+        var token = LaunchTokens.Given() ?? "";
+        return Ask(bus, log, OverlayObject.Launch, token, ask.ToString())
+            || (ask is LaunchAsk.Open or LaunchAsk.Settings && Ask(bus, log, BeforeLaunch, token));
+    }
+
+    private static bool Ask(Gio.DBusConnection bus, ILogger log, string method, params string[] values)
     {
         try
         {
-            using var token = GLib.Variant.NewTuple([GLib.Variant.NewString(LaunchTokens.Given() ?? "")]);
+            using var asked = GLib.Variant.NewTuple([.. values.Select(GLib.Variant.NewString)]);
             using var _ = bus.CallSync(
-                ShellLink.Name, OverlayObject.Path, OverlayObject.Name, OverlayObject.Open, token, null, Gio.DBusCallFlags.NoAutoStart, -1, null);
+                ShellLink.Name, OverlayObject.Path, OverlayObject.Name, method, asked, null, Gio.DBusCallFlags.NoAutoStart, -1, null);
             return true;
         }
         catch (GLib.GException ex)
@@ -122,12 +135,17 @@ internal sealed partial class OverlayLinks : IDisposable
         }
     }
 
-    /// <summary>A second start of thermi asks for the window: it opens on the first overlay, in front with the token it was given.</summary>
-    public void Open(string token)
+    /// <summary>
+    /// A second start of thermi's ask: the row of thermi's menu it means, chosen in <paramref name="menu"/>, so a window it
+    /// opens comes in front with the token that start was given.
+    /// </summary>
+    public void Launched(string token, LaunchAsk ask, IMenuHost menu)
     {
         _parts.Channel.Token = token.Length > 0 ? token : null;
-        _parts.Channel.Click = OverlayMenu.Now;
-        _parts.Window.OpenWindow(0, null);
+        if (Launches.RowOf(ask, _parts.Settings.Config, _parts.Visibility.HideOverlays) is { } row)
+        {
+            MenuChoices.Choose(menu, row, null);
+        }
     }
 
     /// <summary>The window opened or closed: its marks and fades change.</summary>

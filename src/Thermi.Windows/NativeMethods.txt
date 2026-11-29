@@ -177,6 +177,17 @@ NOTIFYICON_VERSION_4
 NIN_BALLOONUSERCLICK
 NIN_SELECT
 DestroyIcon
+// The jump list of thermi's icon, Show overlays, Hide overlays and Settings, each a start of thermi; and whether a start came from it
+ICustomDestinationList
+DestinationList
+EnumerableObjectCollection
+IObjectCollection
+ShellLink
+IShellLinkW
+IPropertyStore
+PKEY_Title
+PropVariantClear
+GetStartupInfoW
 // Windows' restart of an overlay that crashed or hung (docs/adr/0017-windows-restarts-the-overlay.md)
 RegisterApplicationRestart
 // The elevated mode's service control (docs/adr/0010-driver-and-service-from-the-window.md)

@@ -7,6 +7,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Windows.Logging;
 using Thermi.Windows.Overlay;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -30,7 +31,8 @@ internal sealed record TrayParts(
 /// <summary>
 /// thermi's icon and the items' icons, in the host's process: their refresh with thermi's mark, the notices from
 /// thermi's icon (hidden overlays, click-through, "Notify me" and the lock's failed fix), what a click or Enter on an icon does,
-/// and thermi's menu and each overlay's, built from Core's <see cref="Menus"/>.
+/// thermi's menu and each overlay's, built from Core's <see cref="Menus"/>, and what a start of thermi asks, with the
+/// jump list that offers it.
 /// </summary>
 internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
 {
@@ -41,8 +43,12 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     private readonly Notices _notices = new();
     private readonly NotifyMe _notifyMe = new(parts.Actions.Time);
     private readonly TrayChoices _choices = new(parts, log);
+    private readonly Lock _jumpGate = new();
 
     private Snapshot? _known;
+    private string? _jumpLanguage;
+    private string? _jumpWanted;
+    private bool _jumpWriting;
 
     private Settings Settings => parts.Settings;
 
@@ -85,6 +91,25 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
         {
             Tell(_notices.DriverFailed(failed, Actions.Lock.Offer.ForEveryone), scene.Config);
         }
+
+        WriteJumpList(scene.Config);
+    }
+
+    /// <summary>Does what a start of thermi asks, as thermi's menu would: false when it is the window, which that start opens.</summary>
+    public bool Launched(LaunchAsk ask)
+    {
+        var row = Launches.RowOf(ask, Settings.Config, parts.Visibility.HideOverlays);
+        if (row is { Entry: MenuEntry.Settings })
+        {
+            return false;
+        }
+
+        if (row is not null)
+        {
+            Choose(row, null);
+        }
+
+        return true;
     }
 
     /// <summary>Explorer made a new notification area: every icon goes back.</summary>
@@ -171,6 +196,68 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     {
         var (title, text) = NoticeTexts.Of(notice, config, Translations, Actions.Culture);
         _icons.Notify(ThermiId, title, text);
+    }
+
+    // Windows keeps the jump list in the language it was written in, so it is written again once thermi's changes. COM's
+    // shell objects want a single-threaded apartment, which the host's thread is not.
+    private void WriteJumpList(ThermiConfig config)
+    {
+        var language = Texts.Pick(config.Language, CultureInfo.CurrentUICulture);
+        if (language == _jumpLanguage || parts.Environment.JumpList is not { } write)
+        {
+            return;
+        }
+
+        _jumpLanguage = language;
+        lock (_jumpGate)
+        {
+            _jumpWanted = language;
+            if (_jumpWriting)
+            {
+                return;
+            }
+
+            _jumpWriting = true;
+        }
+
+        var thread = new Thread(() => WriteLatest(write))
+        {
+            IsBackground = true,
+            Name = "thermi jump list",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    // One writer at a time, which writes the language last asked for until no other is, so two quick changes of
+    // thermi's language never commit out of order.
+    private void WriteLatest(Action<Texts> write)
+    {
+        while (true)
+        {
+            string language;
+            lock (_jumpGate)
+            {
+                if (_jumpWanted is not { } wanted)
+                {
+                    _jumpWriting = false;
+                    return;
+                }
+
+                (language, _jumpWanted) = (wanted, null);
+            }
+
+            try
+            {
+                write(Texts.Of(language));
+            }
+#pragma warning disable CA1031 // A jump list that is not written keeps the last one, and never ends the overlay.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                log.JumpListFailed(ex);
+            }
+        }
     }
 
     private void Answer(string? item, TrayAnswer answer)

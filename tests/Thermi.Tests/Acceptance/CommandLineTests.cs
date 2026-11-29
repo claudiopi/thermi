@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Thermi.App.Gestures;
 using Thermi.Cli.Commands;
 
 namespace Thermi.Tests.Acceptance;
@@ -38,6 +39,18 @@ public sealed class CommandLineTests
         Assert.Equal(new OverlayRequest(trace), Parse(args, out _));
         Assert.Equal(new SettingsRequest(2, trace, Pseudo: false), Parse(["settings", .. args, "--overlay", "2"], out _));
         Assert.Equal(new SettingsRequest(0, trace, Pseudo: false), Parse([.. args, "settings"], out _));
+    }
+
+    // A start asks the overlay that runs to show or hide its overlays; one with a word too many makes no sense.
+    [Theory]
+    [InlineData(new[] { "show" }, false, nameof(LaunchAsk.Show))]
+    [InlineData(new[] { "hide", "--trace" }, true, nameof(LaunchAsk.Hide))]
+    [InlineData(new[] { "show", "extra" }, false, null)]
+    public void ShowAndHideAskTheOverlayThatRuns(string[] args, bool trace, string? ask)
+    {
+        var expected = ask is null ? null : new OverlayRequest(trace) { Ask = Enum.Parse<LaunchAsk>(ask) };
+
+        Assert.Equal<IThermiRequest?>(expected, Parse(args, out _));
     }
 
     // The scale is read in the invariant culture, so 1.5 is the same in every language. The settings file may be missing:

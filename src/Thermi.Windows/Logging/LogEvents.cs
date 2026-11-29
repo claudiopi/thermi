@@ -48,6 +48,9 @@ internal static partial class LogEvents
     [LoggerMessage(Level = LogLevel.Error, Message = "The sensors could not be started")]
     public static partial void StartSensorsFailed(this ILogger logger, Exception error);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The jump list of thermi's icon could not be written: it keeps the last one")]
+    public static partial void JumpListFailed(this ILogger logger, Exception error);
+
     [LoggerMessage(
         Level = LogLevel.Error,
         Message = "The sensors did not start: exit code {Code}, 1 when the service did not run in time or Windows refused, "

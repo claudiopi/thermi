@@ -1,3 +1,4 @@
+using Thermi.App.Gestures;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 
@@ -7,14 +8,14 @@ namespace Thermi.Linux.Overlay;
 /// <param name="HotkeyStatus">Which hotkeys the desktop refused, as <see cref="Core.Hotkeys.Status"/> says it.</param>
 /// <param name="State">What it tells agents.</param>
 /// <param name="Heard">A message of the settings window's, Core's payload in base64.</param>
-/// <param name="Open">Another start of thermi asks for the settings window, with the token the desktop gave it, or empty.</param>
-internal sealed record OverlayAnswers(Func<long> HotkeyStatus, Func<OverlayState> State, Action<string> Heard, Action<string> Open);
+/// <param name="Launch">Another start of thermi's ask, with the token the desktop gave that start, or empty.</param>
+internal sealed record OverlayAnswers(Func<long> HotkeyStatus, Func<OverlayState> State, Action<string> Heard, Action<string, LaunchAsk> Launch);
 
 /// <summary>
 /// What the running overlay answers its own programs on the session's bus, under its name <see cref="ShellLink.Name"/>:
 /// the settings window asks it which hotkeys the desktop refused, as Windows' asks the overlay's hidden window, and tells
 /// it each message of their link; <c>thermi-cli</c> and the window's map ask its <see cref="OverlayState"/>; and a second
-/// start of thermi asks it to open the window, as Windows' second start does. The overlay's actions keep
+/// start of thermi asks it what the start asks, as Windows' second start does. The overlay's actions keep
 /// <see cref="ShellLink.ObjectPath"/>, which GDBus serves itself.
 /// </summary>
 internal sealed class OverlayObject(OverlayAnswers answers) : IBusObject
@@ -29,10 +30,10 @@ internal sealed class OverlayObject(OverlayAnswers answers) : IBusObject
 
     public const string Message = "Message";
 
-    public const string Open = "Open";
+    public const string Launch = "Launch";
 
     private static readonly BusInterface Shape = new(
-        Name, [(HotkeyStatus, "", "x"), (State, "", OverlayState.Arguments), (Message, "s", ""), (Open, "s", "")], [], []);
+        Name, [(HotkeyStatus, "", "x"), (State, "", OverlayState.Arguments), (Message, "s", ""), (Launch, "ss", "")], [], []);
 
     public BusInterface Interface => Shape;
 
@@ -47,11 +48,17 @@ internal sealed class OverlayObject(OverlayAnswers answers) : IBusObject
             case Message:
                 answers.Heard(args.GetChildValue(0).GetString(out _));
                 return null;
-            case Open:
-                answers.Open(args.GetChildValue(0).GetString(out _));
+            case Launch:
+                answers.Launch(args.GetChildValue(0).GetString(out _), AskOf(args.GetChildValue(1).GetString(out _)));
                 return null;
             default:
                 return GLib.Variant.NewTuple([GLib.Variant.NewInt64(answers.HotkeyStatus())]);
         }
     }
+
+    // Only an ask's own name: Enum.Parse would take a number or a list of names too, which no start of thermi sends.
+    private static LaunchAsk AskOf(string name) =>
+        Enum.GetNames<LaunchAsk>().Contains(name, StringComparer.Ordinal)
+            ? Enum.Parse<LaunchAsk>(name)
+            : throw new ArgumentException($"{Name} knows no ask {name}.", nameof(name));
 }

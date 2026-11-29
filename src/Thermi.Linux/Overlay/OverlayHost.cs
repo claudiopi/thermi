@@ -40,7 +40,7 @@ internal sealed class OverlayHost : IDisposable
     private readonly List<DesktopOverlay> _overlays = [];
     private readonly WindowChannel _channel;
     private readonly OverlayLinks _links;
-    private readonly bool _firstStart;
+    private readonly ThermiStart _start;
     private readonly double? _baseClock = DesktopLooks.BaseClock();
     private readonly GLib.MainLoop _loop = GLib.MainLoop.New(null, false);
     private ShellScreens _screens = new([], new Dictionary<(int X, int Y), string>());
@@ -67,7 +67,7 @@ internal sealed class OverlayHost : IDisposable
         _notices = new DesktopNotices(bus, log);
         var arrival = new ExtensionArrival(_link, _notices, () => TextsOf(settings.Config), log, Post);
         _surfaces = SurfacesOf(kind, arrival, time, log);
-        _firstStart = start.FirstStart;
+        _start = start;
         _channel = ChannelOf(bus, log, trace);
         _parts = new OverlayParts(settings, _link, _surfaces, time, CultureInfo.CurrentCulture, log)
         {
@@ -90,7 +90,7 @@ internal sealed class OverlayHost : IDisposable
         {
             State = () => new OverlayState(_surfaces.Ready, _screens.Screens),
             Heard = _links.Heard,
-            Open = _links.Open,
+            Launch = (token, ask) => _links.Launched(token, ask, _menu),
         };
         _channel.Changed = _links.WindowChanged;
         _channel.Failed = _desk.Notices.WindowFailed;
@@ -119,14 +119,14 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>
     /// Runs until "Exit thermi", from the menu or the settings window's <c>quit</c>, which only the person's own session bus
     /// reaches, with 0, or until it hands over to an update, with its own code; 0 at once when another overlay of the session
-    /// runs, which opens the settings window, as a second start does on Windows.
+    /// runs, which does what this start asks, as a second start does on Windows.
     /// </summary>
     public int Run()
     {
         if (!_link.Own())
         {
             Log.AlreadyRunning();
-            _ = OverlayLinks.HandOver(_bus, Log);
+            _ = OverlayLinks.HandOver(_bus, Log, _start.Ask);
             return 0;
         }
 
@@ -136,7 +136,7 @@ internal sealed class OverlayHost : IDisposable
         _surfaces.Key += (overlay, key) => Safe(() => Key(overlay, key), Log.PointerFailed);
         _surfaces.Lost += overlay => Safe(() => Key(overlay, "Escape"), Log.PointerFailed);
         _surfaces.Chosen += (overlay, row) => Safe(() => _menu.Chosen(overlay, row), Log.ChoiceFailed);
-        _links.Start(_firstStart);
+        _links.Start(_start.FirstStart);
         _feed.Received += (_, _) => Post(Record);
         Settings.Changed += (_, _) => Post(SettingsChanged);
         using var watcher = Settings.Watch(Log);

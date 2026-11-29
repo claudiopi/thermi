@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -120,6 +121,21 @@ public sealed class TrayIconsTests : IDisposable
         Assert.StartsWith(Texts.Of("es").Of(label) + " ", tooltips[1], StringComparison.Ordinal);
     }
 
+    // Windows keeps the jump list as it was written, so it follows thermi's language as the icons do.
+    [Fact]
+    public async Task TheJumpListFollowsTheLanguageWithoutARestart()
+    {
+        var settings = await _folder.LoadedAsync(new ThermiConfig { Language = "en" });
+        var written = new ConcurrentQueue<string>();
+        HostRun.Run(settings, _folder, _tray.Environment(HostRun.WindowMutex(), jumpList: texts => written.Enqueue(texts.Of(MenuEntry.ShowOverlays))), host =>
+        {
+            HostRun.Until(host, _folder.Clock, () => !written.IsEmpty);
+            HostRun.Reread(host, settings, _folder, settings.Config with { Language = "es" });
+            HostRun.Until(host, _folder.Clock, () => written.Count == 2);
+        });
+
+        Assert.Equal([Texts.Of("en").Of(MenuEntry.ShowOverlays), Texts.Of("es").Of(MenuEntry.ShowOverlays)], written);
+    }
     // A double-click on thermi's own icon opens nothing: its click already opens its menu.
     [Fact]
     public async Task ADoubleClickOnAnItemsIconOpensTheWindowOnItsOverlay()

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.Core.Pipe;
 using Thermi.Core.Translations;
@@ -11,10 +12,10 @@ using Thermi.Linux.X11;
 namespace Thermi.Linux.Overlay;
 
 /// <summary>
-/// How thermi started: the surfaces its desktop has, whether it found no settings, which it then writes, and what systemd
-/// handed its unit.
+/// How thermi started: the surfaces its desktop has, whether it found no settings, which it then writes, what systemd
+/// handed its unit, and what the start asks an overlay that already runs.
 /// </summary>
-internal sealed record ThermiStart(SurfaceKind Kind, bool FirstStart, Link.Watchdog.Handed Unit);
+internal sealed record ThermiStart(SurfaceKind Kind, bool FirstStart, Link.Watchdog.Handed Unit, LaunchAsk Ask);
 
 /// <summary>
 /// What thermi shows beside its overlays, each the way its desktop offers: its icons in GNOME's top bar through the
@@ -55,7 +56,7 @@ internal sealed class ThermiDesk : IDisposable
         }
 #pragma warning restore CA2000
         var hotkeys = Hotkeys;
-        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), payload => Heard(payload), token => Open(token));
+        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), payload => Heard(payload), (token, ask) => Launch(token, ask));
         _objects.Serve(ShellLink.Name, OverlayObject.Path, new OverlayObject(answers));
         var told = new NoticeHost(parts.Settings, parts.Visibility, parts.Culture, parts.RequestPaint)
         {
@@ -77,8 +78,8 @@ internal sealed class ThermiDesk : IDisposable
     /// <summary>A message of the settings window's, as <see cref="OverlayObject"/> takes it.</summary>
     public Action<string> Heard { get; init; } = _ => { };
 
-    /// <summary>Another start of thermi asks for the settings window, with the desktop's token for it.</summary>
-    public Action<string> Open { get; init; } = _ => { };
+    /// <summary>Another start of thermi's ask, with the desktop's token for a window it opens.</summary>
+    public Action<string, LaunchAsk> Launch { get; init; } = (_, _) => { };
 
     /// <summary>
     /// The surfaces came up, GNOME's extension again with none of thermi's icons or hotkeys: the next paint sends each again.
