@@ -17,6 +17,7 @@ using Thermi.Windows.Overlay;
 using Thermi.Windows.Ui;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
+using Thermi.Windows.Win32.Taskbar;
 using Windows.Win32;
 using Windows.Win32.System.Console;
 
@@ -211,6 +212,8 @@ internal static class Program
         ILoggerFactory logs, TimeProvider time, SensorClient sensors, PingFeed feed, bool firstStart, Action<OverlayHost?> running)
     {
         using var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled);
+        await TaskbarButtons.WriteFirstPlaceAsync(store, time, logs.CreateLogger("Thermi.FirstPlace"));
+
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
         using var host = new OverlayHost(settings, () => feed.Shown, CultureInfo.CurrentCulture, time, logs.CreateLogger<OverlayHost>())
         {

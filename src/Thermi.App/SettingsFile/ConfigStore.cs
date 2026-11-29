@@ -35,9 +35,7 @@ internal sealed record ConfigWrite(WriteOutcome Outcome, ThermiConfig? Config = 
 internal sealed class ConfigStore : IDisposable
 {
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
-
     public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(500);
-
     public static readonly TimeSpan MutexTimeout = TimeSpan.FromSeconds(2);
 
     private const string Temporary = ".tmp";
@@ -96,7 +94,7 @@ internal sealed class ConfigStore : IDisposable
     public async Task<ConfigRead> ReadAsync()
     {
         var found = await SettledAsync().ConfigureAwait(false);
-        if (found.Kind == Found.Missing && (await WriteAsync(Create, settled: true).ConfigureAwait(false)).Config is { } created)
+        if (found.Kind == Found.Missing && (await CreateAsync(config => config, settled: true).ConfigureAwait(false)).Config is { } created)
         {
             return new ConfigRead(created, null, Outside: false);
         }
@@ -128,7 +126,9 @@ internal sealed class ConfigStore : IDisposable
 
     public void Dispose() => _mutex.Dispose();
 
-    private static Plan Create(Look found) => new(found.Kind == Found.Missing ? ThermiConfig.New : null);
+    /// <summary>Writes <paramref name="first"/> of the defaults where no file is once a missing one has settled, and leaves one found by then.</summary>
+    public Task<ConfigWrite> CreateAsync(Func<ThermiConfig, ThermiConfig> first, bool settled = false) =>
+        WriteAsync(found => new Plan(found.Kind == Found.Missing ? first(ThermiConfig.New) : null), settled);
 
     // Another process may have written the file in this version first, or broken it since: then it is left as it is.
     private static Plan Upgraded(Look found)

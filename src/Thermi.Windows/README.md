@@ -12,6 +12,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | `Tray` | The tray icons, their painter and the overlay's menus. |
 | `Win32` | Thin wrappers over Win32 calls: monitors and taskbars, staying on top, hidden windows, the app in front, crash restart. |
 | `Win32/Clipboard` | "Copy as image" and copying text. |
+| `Win32/Taskbar` | The taskbar's buttons read with UI Automation, for the first overlay's first place on thermi's first start. |
 | `Install` | Which sensor pipe to trust, the per-user sensor host, and the move to a machine install. |
 | `Updates` | The overlay's and the window's side of an update: the quiet moment, the hand-over, About's check. |
 | `Logging` | The events of Windows' own code, each a `[LoggerMessage]`, and the Event Log the elevated mode writes to. |

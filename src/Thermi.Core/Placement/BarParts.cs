@@ -20,7 +20,8 @@ internal static class BarParts
     /// </summary>
     public static (int Left, int Right)? Lane(Screen screen, PixelRect bar, PixelRect box) =>
         !Any(screen) ? (bar.Left, bar.Right)
-        : box.Overlaps(bar) ? Gaps(screen, bar).Where(gap => box.Left >= gap.Left && box.Right <= gap.Right).Select(gap => ((int, int)?)gap).FirstOrDefault()
+        : box.Overlaps(bar)
+            ? Gaps(screen, bar, Parts(screen)).Where(gap => box.Left >= gap.Left && box.Right <= gap.Right).Select(gap => ((int, int)?)gap).FirstOrDefault()
         : null;
 
     /// <summary>
@@ -29,27 +30,33 @@ internal static class BarParts
     /// buttons end.
     /// </summary>
     public static int? Beside(Screen screen, PixelRect bar, int left, int width) =>
-        !Any(screen) ? left
-        : Gaps(screen, bar)
-            .Where(gap => gap.Right - gap.Left >= width)
-            .Select(gap => (int?)Math.Clamp(left, gap.Left, gap.Right - width))
-            .OrderBy(at => Math.Abs(at!.Value - left))
-            .FirstOrDefault();
+        !Any(screen) ? left : Nearest(Gaps(screen, bar, Parts(screen)), left, width);
 
     private static IEnumerable<PixelRect> Parts(Screen screen) =>
         new[] { screen.Start, screen.Centre, screen.End }.OfType<PixelRect>().Where(part => part.Width > 0).OrderBy(part => part.Left);
 
-    // From the taskbar's start to its end, the room before each part and after the last.
-    private static IEnumerable<(int Left, int Right)> Gaps(Screen screen, PixelRect bar)
+    /// <summary>
+    /// From the taskbar's start to its end, the room before each of <paramref name="spans"/>, in the order they lie in, and
+    /// after the last, a margin from each; spans that overlap leave no room between them.
+    /// </summary>
+    public static IEnumerable<(int Left, int Right)> Gaps(Screen screen, PixelRect bar, IEnumerable<PixelRect> spans)
     {
         var margin = Snaps.Scaled(Snaps.Margin, screen);
         var from = bar.Left;
-        foreach (var part in Parts(screen))
+        foreach (var span in spans)
         {
-            yield return (from, part.Left - margin);
-            from = Math.Max(from, part.Right + margin);
+            yield return (from, span.Left - margin);
+            from = Math.Max(from, span.Right + margin);
         }
 
         yield return (from, bar.Right);
     }
+
+    /// <summary>Where an overlay that wide and would sit at <paramref name="left"/> goes: in the room that holds it nearest that, or null.</summary>
+    public static int? Nearest(IEnumerable<(int Left, int Right)> rooms, int left, int width) =>
+        rooms
+            .Where(gap => gap.Right - gap.Left >= width)
+            .Select(gap => (int?)Math.Clamp(left, gap.Left, gap.Right - width))
+            .OrderBy(at => Math.Abs(at!.Value - left))
+            .FirstOrDefault();
 }

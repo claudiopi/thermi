@@ -46,4 +46,7 @@ internal static partial class AppLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The window's page threw: {Error}")]
     public static partial void PageThrew(this ILogger logger, string error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi's first start placed the first overlay at {Spot}, offset {Offset}")]
+    public static partial void FirstPlaced(this ILogger logger, Core.Settings.SnapSpot spot, int? offset);
 }

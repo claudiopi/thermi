@@ -119,4 +119,7 @@ internal static partial class LogEvents
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "thermi could not move to the install for everyone: {Why}")]
     public static partial void MoveFailed(this ILogger logger, string why);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The taskbar's buttons could not be read, so the first overlay goes to the top right corner")]
+    public static partial void TaskbarUnread(this ILogger logger, Exception error);
 }

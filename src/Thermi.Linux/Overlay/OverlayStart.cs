@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
@@ -66,6 +67,7 @@ internal static class OverlayStart
             // A first start is one that found no settings, which thermi then writes.
             var firstStart = !File.Exists(ConfigStore.DefaultPath);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
+            await PlaceFirstAsync(store, kind, time, log);
             int code;
             await using (var settings = new Settings(store, time, logs.CreateLogger<Settings>()))
             {
@@ -82,6 +84,11 @@ internal static class OverlayStart
             return code;
         });
     }
+
+    // Only GNOME's extension tells where its panel's things end, and the overlay keeps clear of them there on every paint;
+    // another desktop's panel thermi cannot read, so its first place is the corner.
+    private static Task PlaceFirstAsync(ConfigStore store, SurfaceKind kind, TimeProvider time, ILogger log) =>
+        kind == SurfaceKind.Shell ? Task.CompletedTask : FirstPlacing.WriteAsync(store, FirstMeasures.Unread, time, log);
 
     // Once ever: each start after would tell it again at every sign-in, where nothing changed. A notice left unanswered, or
     // with no notices to show it, is told again at the next start.

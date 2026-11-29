@@ -56,6 +56,13 @@
       "description": "Given the tips after the welcome, on Windows' and macOS's hosts and with reduced motion, when the person goes through them with the keyboard, skips them, reopens the window and chooses Show tips again in About, then each bubble takes the focus with its one line and drawing, still with reduced motion and naming ⌘Z on macOS, the focus comes back after the last, they never show by themselves again, and About shows them from the first.",
       "check": "TheTipsShowOnceAndComeBackFromAbout",
       "passes": true
+    },
+    {
+      "id": "A9",
+      "covers": ["R16", "R17"],
+      "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, and that place is written as the person's own, which more apps opening later never changes.",
+      "check": "TheFirstPlaceCoversNothingOnTheTaskbar",
+      "passes": false
     }
   ]
 }

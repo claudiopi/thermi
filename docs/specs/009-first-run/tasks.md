@@ -29,6 +29,10 @@
 - [x] T11. The welcome's view in the page. (R10–R12)
 - [x] T12. The tips' bubbles and drawings, their mark in the settings, and "Show tips again" in About. (R13–R15)
 
+## B5b. The first place
+
+- [ ] T15. Core's rule of the first place, Windows' measure of the taskbar with UI Automation, unknown on a Linux desktop other than GNOME, whose extension keeps clear of the panel's boxes on every paint and so writes no first place, and the first start that writes it. (R16, R17)
+
 ## B6. Closing
 
 - [ ] T13. comment-trimmer, `scripts/check.ps1`, the reviewer, and the cold review by two models.

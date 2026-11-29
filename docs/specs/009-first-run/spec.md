@@ -2,7 +2,7 @@
 
 **Status**: draft
 
-**Budget**: 14 .NET and 4 page cases
+**Budget**: 18 .NET and 4 page cases
 
 A person who installs thermi should see real numbers at once, and learn what it can do without reading anything. Until now, on many PCs the overlay opened with dashes: on an Intel CPU without thermi's driver, the CPU's temperature reads nothing rather than zero, so the hint that names the driver never showed, and a laptop whose fans its board does not report showed a fan item that never reads. This spec has the installer bring the driver, turns a value the driver would read into a lock that installs it with one click, leaves out what the PC does not report, and greets the first start with a choice of what to show and three tips.
 
@@ -41,12 +41,20 @@ A person who installs thermi should see real numbers at once, and learn what it 
 - R14. The tips show once: done, skipped or with the window closed on one, they never show again by themselves. "Show tips again" in About shows them again from the first.
 - R15. The welcome and the tips live in the window's page alone, the same on every OS, and draw nothing on the overlay.
 
+### The first place
+
+- R16. On thermi's first start, the first overlay goes on the primary monitor's taskbar only where it fits whole in free room, a margin away from everything the taskbar holds: Start, the pinned and running apps, the widgets, the search box and the notification area. It takes the free room nearest the notification area, as before. Where it fits nowhere, or the host cannot tell where the taskbar's things end, it goes to the primary monitor's top right corner instead. On Linux the same holds against the panel's items, and on macOS against the menu bar's.
+  Release check: The first run.
+- R17. Only the first place is decided this way: it is written to the settings as a drop of the person's would be, and from then on the overlay moves only when the person moves it (`docs/specs/002-settings-window/spec.md`, R30). An overlay that later finds an app button under it, as when more apps open, stays where it is.
+
 ## Design
 
 - **The driver's rule** (R1) is `SensorMap.DriverMayBeMissing` in Core, which reads a CPU temperature of zero or with no value, gated by `HostDesktop.OffersDriver` as today. The clocks' rule sits beside `ZeroIsMissing`. The lock is a glyph of the overlay's own font in place of the "Driver" word, in `ThermiMark`; its click is a gesture of `Thermi.App`'s, which the overlay's link hands to the host's fix, the same call the window's bar makes, so no OS host decides anything.
 - **What the PC does not report** (R4) is decided in Core's layout, beside FPS's rule of taking no room (`docs/specs/005-fps/spec.md`, R6), from the snapshot and the item's metric; the window's row reads the same answer through the bridge.
 - **The installer** (R6–R9) is WiX's UI extension with dialogs of thermi's own in `src/Thermi.Installer`: a first page, Windows Installer's progress, error and cancel pages, and a last page, all on the banner and the mark `scripts/mark-icon.ps1` draws as bitmaps. The box sets `ADDDRIVER` from the UI's sequence alone, and a search of the driver's uninstall key hides it. The MSI's texts are English: a package carries one language, and a package per language would multiply the release's MSIs.
 - **The welcome and the tips** (R10–R15) are views of their own in the window's page. The presets live in Core, beside `OverlayConfig.DefaultItems`, so the window's previews draw them as the overlay would and `thermi-cli` could offer them later; applying one is an edit of `OverlayEdits`, which undo takes back. Whether the welcome and the tips are due is the host's: the first start, seen by the overlay's process as a missing settings file, opens the window with the welcome; that the tips were seen is kept in the settings, outside undo, so "Show tips again" is the only way back.
+- **The first place** (R16, R17) is a pure rule in Core, `FirstPlace` in `src/Thermi.Core/Placement/FirstRun`: given the screens, the spans the taskbar's things take (`TaskbarThings`, null for unknown) and the overlay's size, it answers the taskbar's snap, with an offset where the free room nearest the notification area is not beside it, or the corner. Each host only measures the spans, and `Thermi.App`'s `FirstPlacing` writes the answer into the missing settings file before the overlay shows, giving the host's measure 500 ms. Windows reads them with UI Automation in one round trip, `TaskbarButtons`: every button of the taskbar's own elements (Start, the task list's buttons, the widgets, search, Task View, the notification area), and answers "unknown" when none can be read or the read fails in any way. GNOME's extension tells the panel's boxes only once the overlay runs, and the parts rule of `BarParts` keeps every overlay clear of them on each paint, beside the bar where no room holds it, so GNOME writes no first place; another Linux desktop, whose panel thermi cannot read, answers "unknown". So when unsure, the overlay never covers an icon. Recorded layouts, a centered Windows 11 taskbar with few and with many apps, a left-aligned one and one at 150 %, prove the rule, written into a settings file only where none was.
+
 - **Choices, and why**:
 
   | Choice | Why |
@@ -57,6 +65,8 @@ A person who installs thermi should see real numbers at once, and learn what it 
   | The box's line warns of anti-cheat software | Checked by default, it is the one place a player sees it before the driver comes. |
   | No text names the driver's product | ADR 0010: the name means nothing to most people, and in thermi's words it would read as if thermi made it. |
   | A click on the lock, not a double-click | A double-click opens the window everywhere else on the overlay; the lock is the one thing a single click does, and Windows' own prompt stands between it and any change. |
+  | The first place falls back to the top right corner | It is where most monitors show nothing a person needs, and the 64 px below the work area's top keep maximized windows' buttons clear (R31 of spec 002). |
+  | Only the first place is decided | The person's placement is theirs; an overlay that moved by itself as apps open would be the jumping thermi R30 of spec 002 rules out. |
   | The tips live in the page alone | The overlay is a surface of each OS's own; the page is one for all of them. |
   | The tips follow the welcome only, so an upgrade shows them only from About | Someone who already uses thermi knows what they show, and tips that came by themselves after an update would stand between them and what they opened the window for; that they showed is kept only so a page loaded again shows neither twice. |
   | On Linux, a sensors-only install is one with no overlay unit file | The packages install the overlay's user unit with the overlay itself, so its file is the one sign the overlay is there; a copy run from a build without it opens no welcome, as `thermi-cli` already reads it. |

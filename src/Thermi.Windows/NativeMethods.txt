@@ -267,6 +267,11 @@ TOKEN_ELEVATION_TYPE
 TOKEN_MANDATORY_LABEL
 GetSidSubAuthority
 GetSidSubAuthorityCount
+// The taskbar's buttons, read once on the first start so the first overlay covers none of them
+CUIAutomation8
+IUIAutomation2
+IUIAutomationCacheRequest
+IUIAutomationElementArray
 // The per-user product the machine's overlay removes, found by its UpgradeCode in the user's own context
 MsiEnumRelatedProducts
 MsiGetProductInfoEx
