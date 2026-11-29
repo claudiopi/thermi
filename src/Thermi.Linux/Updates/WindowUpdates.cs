@@ -22,9 +22,6 @@ internal sealed partial class WindowUpdates
 
     private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(100);
 
-    // Seconds: pacman may unlink the program in an update and write it again at once.
-    private const uint Removed = 1;
-
     /// <summary>Whether the window closed to hand over, and starts its successor as it ends.</summary>
     public bool HandsOver { get; private set; }
 
@@ -44,24 +41,12 @@ internal sealed partial class WindowUpdates
                 app.Quit();
             }
         };
-        // Looked for again after Removed, as a missing program may be pacman's update mid-rewrite.
-        var program = Environment.ProcessPath;
-        uint looking = 0;
-        folder.Changed += (_, _) =>
+        folder.Removed += (_, _) =>
         {
-            if (looking == 0 && program is not null && !File.Exists(program))
+            if (!HandsOver)
             {
-                looking = GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, Removed, () =>
-                {
-                    looking = 0;
-                    if (!HandsOver && !File.Exists(program))
-                    {
-                        Gone(log, program);
-                        app.Quit();
-                    }
-
-                    return false;
-                });
+                Gone(log, Environment.ProcessPath ?? "thermi");
+                app.Quit();
             }
         };
         return folder;

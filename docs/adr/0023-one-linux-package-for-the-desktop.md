@@ -25,7 +25,8 @@ A removal left things behind too. On a PC with the 0.9.0 test build, `apt-get pu
 ## Consequences
 
 - The `thermi` package is as large as `thermi-sensors` plus the overlay's few files, as it holds the same self-contained runtime.
-- A PC moving from the split packages of a preview, or from `thermi-sensors` to the desktop, has `thermi-sensors` removed as `thermi` comes. The previews had no repository and 0.9.0 is the first release, so no PC meets the swap in an update. On Fedora, a preview's `thermi-sensors` turns its socket off as rpm removes it, its own script being the old one: a preview's PC runs `sudo systemctl enable --now thermi-sensors.socket` once after installing 0.9.0, or removes the preview first.
+- A PC moving from the split packages of a preview, or from `thermi-sensors` to the desktop, has `thermi-sensors` removed as `thermi` comes. The previews had no repository and 0.9.0 is the first release, so no PC meets the swap in an update. rpm runs a preview's `thermi-sensors` removal scripts after `thermi`'s post-install, and they turn the socket off and take the repository away, so the `.rpm` of `thermi` puts both back in its post-transaction, where the socket listened before.
+- Going back takes the same paths. A preview's two `.deb` files together downgrade `thermi` in place, an update to its scripts, so each person's sign-in link and extension stay. `thermi-sensors` installed alone in its place makes apt remove `thermi` for the conflict, a removal to its scripts, which takes both away.
 - The release's and the preview's notes name one file per format for a desktop: `thermi_<version>_amd64.deb` or `thermi-<version>.x86_64.rpm`.
 
 ## What it replaces in earlier ADRs

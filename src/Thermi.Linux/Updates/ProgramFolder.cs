@@ -10,10 +10,14 @@ namespace Thermi.Linux.Updates;
 /// </summary>
 internal sealed class ProgramFolder : IDisposable
 {
+    // Seconds: pacman may unlink the program in an update and write it again at once.
+    private const uint Missing = 1;
+
     private readonly TimeProvider _time;
     private readonly ILogger _log;
     private readonly Gio.FileMonitor? _monitor;
     private long? _changed;
+    private uint _looking;
 
     public ProgramFolder(TimeProvider time, ILogger log)
     {
@@ -24,7 +28,7 @@ internal sealed class ProgramFolder : IDisposable
             _monitor.OnChanged += (_, _) =>
             {
                 _changed = _time.GetTimestamp();
-                Changed?.Invoke(this, EventArgs.Empty);
+                LookForRemoval();
             };
         }
         catch (GLib.GException)
@@ -34,19 +38,44 @@ internal sealed class ProgramFolder : IDisposable
         }
     }
 
-    /// <summary>Raised on the loop for each file that changes.</summary>
-    public event EventHandler? Changed;
+    /// <summary>Raised on the loop once the running program is gone and stays gone, as a package's removal leaves it.</summary>
+    public event EventHandler? Removed;
 
     /// <summary>How long ago a file of the program's folder last changed, or null when none did since the process started.</summary>
     public TimeSpan? SinceChange => _changed is { } at ? _time.GetElapsedTime(at) : null;
 
     public void Dispose()
     {
+        if (_looking != 0)
+        {
+            _ = GLib.Functions.SourceRemove(_looking);
+            _looking = 0;
+        }
+
         if (_monitor is not null)
         {
             _monitor.Cancel();
             MainLoopRelease.Hold(_log, _monitor);
             _monitor.Dispose();
         }
+    }
+
+    private void LookForRemoval()
+    {
+        if (_looking != 0 || Removed is null || Environment.ProcessPath is not { } program || File.Exists(program))
+        {
+            return;
+        }
+
+        _looking = GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, Missing, () =>
+        {
+            _looking = 0;
+            if (!File.Exists(program))
+            {
+                Removed?.Invoke(this, EventArgs.Empty);
+            }
+
+            return false;
+        });
     }
 }

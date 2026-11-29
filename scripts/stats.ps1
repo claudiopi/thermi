@@ -55,8 +55,8 @@ function Get-Entry {
         doctor = (Get-DoctorScore $run).Score
         ciSeconds = if ($github) { $github.wallSeconds } else { @($run.Steps | ForEach-Object { $_.seconds } | Sort-Object)[-1] }
         msiX64 = $x64.megabytes
-        debX64 = Get-Packaged '_amd64\.deb$'
-        rpmX64 = Get-Packaged '\.x86_64\.rpm$'
+        debX64 = Get-Packaged '^thermi_.*_amd64\.deb$'
+        rpmX64 = Get-Packaged '^thermi-[0-9].*\.x86_64\.rpm$'
         aurX64 = Get-Packaged '-linux-x64\.tar\.gz$'
         codeProduct = ($code | Where-Object { -not $_.Test } | Measure-Object Lines -Sum).Sum
         codeTests = ($code | Where-Object { $_.Test } | Measure-Object Lines -Sum).Sum
@@ -65,7 +65,7 @@ function Get-Entry {
     }
 }
 
-# A Linux format's x64 download, thermi's two packages together, as the MSI holds both; the AUR's is the tarball it installs.
+# A Linux format's x64 download for a desktop, thermi's one file, as the MSI is; the AUR's is the tarball it installs.
 function Get-Packaged([string]$Pattern) {
     $files = @($run.Packages.files | Where-Object { $_.name -match $Pattern })
     if ($files) { Get-Sum $files megabytes }

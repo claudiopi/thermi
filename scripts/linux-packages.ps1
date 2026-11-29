@@ -159,11 +159,14 @@ $repository = if ($NoRepository) { '' } else { "${UpdatesFrom}linux/" }
 function Get-Script([string]$Path) { (Get-Content $Path -Raw).Replace('@REPOSITORY@', $repository).Replace('@CHANNEL@', $Channel) }
 
 # The .deb's and the .rpm's thermi holds the service too (docs/adr/0023-one-linux-package-for-the-desktop.md): each of
-# its scripts runs the service's and the overlay's, but a removal stops the overlay before the service it reads.
+# its scripts runs the service's and the overlay's, but a removal stops the overlay before the service it reads. The
+# .rpm's post-transaction ends with the service's post-install, run again once every other script of the swap has.
 $thermiSteps = [ordered]@{
-    'postinstall.sh' = 'Thermi.Sensors.Linux', 'Thermi.Linux'
-    'preremove.sh' = 'Thermi.Linux', 'Thermi.Sensors.Linux'
-    'postremove.sh' = 'Thermi.Sensors.Linux', 'Thermi.Linux'
+    'postinstall.sh' = 'Thermi.Sensors.Linux/postinstall.sh', 'Thermi.Linux/postinstall.sh'
+    'preremove.sh' = 'Thermi.Linux/preremove.sh', 'Thermi.Sensors.Linux/preremove.sh'
+    'postremove.sh' = 'Thermi.Sensors.Linux/postremove.sh', 'Thermi.Linux/postremove.sh'
+    'pretrans.sh' = @('Thermi.Linux/pretrans.sh')
+    'posttrans.sh' = 'Thermi.Linux/posttrans.sh', 'Thermi.Sensors.Linux/postinstall.sh'
 }
 
 function New-Inputs([string]$Stage, [string]$Files) {
@@ -172,10 +175,7 @@ function New-Inputs([string]$Stage, [string]$Files) {
         Write-Text (Get-Script $_.FullName) (Join-Path $Stage 'scripts' 'thermi-sensors' $_.Name) '755'
     }
     foreach ($step in $thermiSteps.GetEnumerator()) {
-        $parts = @(foreach ($project in $step.Value) {
-                $script = Join-Path $Files 'packaging' $project $step.Key
-                if (Test-Path $script) { Get-Script $script }
-            })
+        $parts = @(foreach ($script in $step.Value) { Get-Script (Join-Path $Files 'packaging' $script) })
         # One shell runs them in turn, so only the first keeps its shebang.
         $joined = for ($at = 0; $at -lt $parts.Count; $at++) { $at -eq 0 ? $parts[$at] : ($parts[$at] -replace '\A#![^\n]*\n', '') }
         Write-Text ($joined -join "`n") (Join-Path $Stage 'scripts' 'thermi' $step.Key) '755'

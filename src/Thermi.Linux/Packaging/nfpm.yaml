@@ -92,5 +92,8 @@ overrides:
 rpm:
   group: Applications/System
   summary: A light, always-on-top hardware monitor
+  scripts:
+    pretrans: ${THERMI_STAGE}/scripts/thermi/pretrans.sh
+    posttrans: ${THERMI_STAGE}/scripts/thermi/posttrans.sh
   signature:
     key_file: ${THERMI_KEY}
