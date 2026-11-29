@@ -53,17 +53,21 @@ public sealed partial class ServiceTests
     // The CPU of the tree the person's console serves, which the service's own readings never name.
     private const string ConsoleCpu = "Console CPU";
 
+    // The clock systemd stamps a unit's state with, said on stderr under its name.
+    private const string Stamp = "python3 -c 'import time; print(\"monotonic\", time.monotonic())' >&2";
+
     // Each row connects to the socket as it says: a person whose own console serves too; servers another user listens with
     // on the service's path and the person's own, which the person refuses, and the person's own console, which they read;
     // a client that writes as it reads; and nine connections of one user, then one of another's. The person runs the
-    // thermi-cli the package put on every PATH.
+    // thermi-cli the package put on every PATH. Each but the impostors' stamps the clock before its last client of the
+    // service's closes.
     private static string ClientScript(Client client) => client switch
     {
         Client.Person => PersonScript(),
         Client.Impostor => ImpostorScript(),
-        Client.Writer => $"su person -c 'python3 {Container.Work}/writer.py'",
+        Client.Writer => $"{Stamp}; su person -c 'python3 {Container.Work}/writer.py'",
         Client.Crowd => $"mkfifo /tmp/go /tmp/said; su person -c 'python3 {Container.Work}/clients.py 9' < /tmp/go > /tmp/said & exec 3>/tmp/go; "
-            + $"read -r person < /tmp/said; su other -c 'python3 {Container.Work}/clients.py 1' < /dev/null; echo $person; exec 3>&-; wait",
+            + $"read -r person < /tmp/said; su other -c 'python3 {Container.Work}/clients.py 1' < /dev/null; echo $person; {Stamp}; exec 3>&-; wait",
         _ => throw new ArgumentOutOfRangeException(nameof(client), client, "Unknown client."),
     };
 
@@ -79,7 +83,7 @@ public sealed partial class ServiceTests
         return "install -d -m 0777 /tmp/run && mkfifo /tmp/console || exit 1; "
             + Served("person", $"/usr/lib/thermi/thermi-sensors --console --root {Container.Work}/tree", "/tmp/console")
             + "su person -c 'XDG_RUNTIME_DIR=/tmp/run thermi-cli read --schema 1'; read=$?; "
-            + $"echo service {Names("XDG_RUNTIME_DIR=/tmp/run")}; echo console {Names("THERMI_SENSORS_SOCKET=/tmp/run/thermi/sensors.sock")}; "
+            + $"{Stamp}; echo service {Names("XDG_RUNTIME_DIR=/tmp/run")}; echo console {Names("THERMI_SENSORS_SOCKET=/tmp/run/thermi/sensors.sock")}; "
             + "pkill -u person; (exit $read)";
     }
 

@@ -134,9 +134,8 @@ public sealed partial class ServiceTests
         var install = Container.Installs(Container.Ubuntu2604, $"python3-minimal $(ls {Container.Packages}/thermi-sensors_*_amd64.deb)");
         await pc.MustAsync($"{install} && useradd -m person && useradd -m other", cancel);
 
-        // The last client leaves as its script ends, on the clock systemd stamps a unit's state with.
-        var (exit, said, error) = await pc.RunAsync(
-            $"set +e; {ClientScript(client)}; ended=$?; python3 -c 'import time; print(time.monotonic())' >&2; exit $ended", cancel);
+        // The last client of the service's leaves between its row's stamp and the one its script's end makes.
+        var (exit, said, error) = await pc.RunAsync($"set +e; {ClientScript(client)}; ended=$?; {Stamp}; exit $ended", cancel);
         var stopped = await pc.MustAsync(
             "pid=$(systemctl show -p MainPID --value thermi-sensors.service); [ \"$pid\" = 0 ] || tail --pid=$pid -f /dev/null; "
                 + "systemctl show -p InactiveEnterTimestampMonotonic --value thermi-sensors.service",
@@ -160,10 +159,15 @@ public sealed partial class ServiceTests
         Assert.Equal(
             client == Client.Impostor ? [true, true, false] : lines.Select(_ => false),
             lines.Select(line => line.Split(' ').Contains("pipe-taken")));
-        var left = double.Parse(error.Trim().Split('\n')[^1], CultureInfo.InvariantCulture);
-        var after = (double.Parse(stopped, CultureInfo.InvariantCulture) / 1e6) - left;
-        // The service learns a client left at its next second's write, which fails, and then ends, as a process does.
-        Assert.True(client == Client.Impostor || after is >= 9.5 and < 11.5, $"The service ended {after} s after the last client left.");
+        var stamps = error.Split('\n').Where(line => line.StartsWith("monotonic ", StringComparison.Ordinal))
+            .Select(line => double.Parse(line["monotonic ".Length..], CultureInfo.InvariantCulture))
+            .ToList();
+        var ended = double.Parse(stopped, CultureInfo.InvariantCulture) / 1e6;
+        // The service learns a client left at its next second's write, which fails, and then ends, as a process does. The
+        // stamp before the close bounds how soon, and the one after how late: a slow runner widens the span, never a bound.
+        Assert.True(
+            client == Client.Impostor || (ended - stamps[0] >= 9.5 && ended - stamps[^1] < 11.5),
+            $"The service ended between {ended - stamps[^1]} and {ended - stamps[0]} s after the last client left.");
     }
 
     [Fact(Timeout = Bound.Test)]
