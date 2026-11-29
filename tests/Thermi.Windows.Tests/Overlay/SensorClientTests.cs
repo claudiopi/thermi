@@ -100,9 +100,8 @@ public sealed class SensorClientTests : IAsyncDisposable
     public async Task APipeOwnedByAnOrdinaryUserIsRefused()
     {
         var client = Start(trustMe: false);
-        var host = await HostAsync();
 
-        var hungUp = await HungUpAsync(host);
+        var hungUp = await HungUpAsync();
 
         Assert.True(hungUp, "The client read from a pipe it should not trust.");
         Assert.True(await EventuallyAsync(() => client is { State: ServiceState.Stopped, Taken: true }), $"The service was {client.State}.");
@@ -195,11 +194,13 @@ public sealed class SensorClientTests : IAsyncDisposable
         await host.FlushAsync(TestContext.Current.CancellationToken);
     }
 
-    // True once the client has let the pipe go without reading what was sent.
-    private static async Task<bool> HungUpAsync(NamedPipeServerStream host)
+    // True once the client has let the pipe go without reading what was sent. It may let go before the host's connect
+    // returns, which Windows then fails with "the pipe is being closed".
+    private async Task<bool> HungUpAsync()
     {
         try
         {
+            var host = await HostAsync();
             await SendAsync(host, Line(Admin));
             host.WaitForPipeDrain();
             return false;
