@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
@@ -92,6 +93,9 @@ public sealed record TrayInput(Snapshot? Snapshot, ServiceState Service, IFormat
     /// is; null where the host offers none, as Linux, whose kernel reads the CPU with no driver of thermi's.
     /// </summary>
     public DriverOffer? Driver { get; init; }
+
+    /// <summary>The OS the overlay shows on, whose rule tells a CPU read without its driver or module from what this PC does not report.</summary>
+    public required HostOs Os { get; init; }
 }
 
 /// <summary>A process by its name, and its share, 0 to 100, of a CPU's logical processors or of a GPU's busiest engine.</summary>

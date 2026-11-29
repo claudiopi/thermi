@@ -78,6 +78,9 @@ public readonly record struct Reading(SensorKind Kind, double? Value)
     /// <summary>Whether no sensor of the PC is for the metric it reads, so an item picked by that metric takes no room.</summary>
     public bool Unreported { get; init; }
 
+    /// <summary>Whether no sensor of the snapshot is the one its metric reads, as the overlay picks it, so it reads nothing.</summary>
+    public bool NoSensor { get; init; }
+
     /// <summary>
     /// The value, or null when the reading is missing or not a finite number. A percentage is held between 0 and 100, since
     /// sensors report loads a little past either end, so nothing shown, kept or charted from it ever leaves that range.

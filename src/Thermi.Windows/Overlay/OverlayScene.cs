@@ -118,6 +118,7 @@ internal sealed record OverlayScene(
         var input = new TrayInput(Snapshot, Service, culture, Texts.For(after.Language, CultureInfo.CurrentUICulture), LightTaskbar, "")
         {
             Driver = DriverOffer.Driver,
+            Os = HostOs.Windows,
         };
         using var painter = new Painting.Painter();
         return App.Window.OverlayPlaces.Settled(before, after, input, Screens, shown, painter);

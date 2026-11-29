@@ -18,8 +18,8 @@
     {
       "id": "A3",
       "covers": ["R4"],
-      "description": "Given A1's snapshots, the Intel with the driver as a laptop's without fans or a GPU, a fan in a pill of its own, and a CPU load picked by hand that stops reading, when a new file's first overlay is laid out and the window and thermi-cli read it, then what the PC does not report while the driver is not missing takes no room and leaves no empty pill, and what follows the fan keeps a pill of its own, without the driver the fan and every value the driver reads stay, the load picked by hand and the one it stands for show as missing, FPS is never taken for unreported, and the window's list and thermi-cli say unreported for exactly the items left out.",
-      "check": "TheDriverMayBeMissingWhenACpuTemperatureReadsNothing",
+      "description": "Given the Intel with the driver as a laptop's whose board reports no fans, one whose CPU reports no temperature, the Intel without the driver and Linux without the CPU's module, a fan in a pill of its own, and a CPU load picked by hand that stops reading, when a new file's first overlay is laid out and the window and thermi-cli read it, then what the PC does not report while the driver or the module is not missing takes no room and leaves no empty pill, and what follows the fan keeps a pill of its own, without the driver or the module the fan and every value it reads stay while thermi-cli status says the driver is missing, the board's temperature picked by hand stands in for the CPU's, the load picked by hand and the one it stands for show as missing, FPS is never taken for unreported, and the window's list and thermi-cli say unreported for exactly the items left out, thermi-cli with nothing shown.",
+      "check": "WhatThisPcDoesNotReportTakesNoRoom",
       "passes": true
     },
     {
@@ -60,7 +60,7 @@
     {
       "id": "A9",
       "covers": ["R16", "R17"],
-      "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, and that place is written as the person's own, which more apps opening later never changes.",
+      "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay, measured with FPS in, as it shows once a game starts, sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, and that place is written as the person's own, which more apps opening later never changes.",
       "check": "TheFirstPlaceCoversNothingOnTheTaskbar",
       "passes": true
     }

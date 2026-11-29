@@ -32,12 +32,13 @@ public sealed class FirstPlaceTests
         public static PixelRect Rect(int[] box) => new(box[0], box[1], box[2], box[3]);
     }
 
-    // Few apps leave room beside the notification area; so many that the centered buttons near it leave none, and the
-    // room by the widgets is short too, so the corner; aligned left, the widgets alone take the room beside the
-    // notification area, and the overlay goes before them; at 150 %, the same few apps leave too little room for it, so
-    // the corner, its margins scaled.
+    // The overlay is measured with FPS in, which shows once a game starts: few apps leave room beside the notification area
+    // for all but FPS, so it goes in the room before the centered buttons; so many that they leave none near the
+    // notification area, and the room by the widgets is short too, so the corner; aligned left, the widgets alone take
+    // the room beside the notification area, and the overlay goes before them; at 150 %, the same few apps leave too
+    // little room for it, so the corner, its margins scaled.
     [Theory]
-    [InlineData("windows-11-centered-few-apps.json", 1706 - 8)]
+    [InlineData("windows-11-centered-few-apps.json", 672 - 8)]
     [InlineData("windows-11-centered-many-apps.json", null)]
     [InlineData("windows-11-left-few-apps.json", 1650 - 8)]
     [InlineData("windows-11-centered-150.json", null)]
@@ -87,7 +88,7 @@ public sealed class FirstPlaceTests
 
     private static FirstMeasures Measures(Layout layout, Func<Task<TaskbarThings?>> things) => new(things, () => [layout.Screen], () => new Wide());
 
-    // Where the first overlay shows once the first start wrote its settings, read back from the file as at every start after.
+    // Where the first overlay shows at its widest once the first start wrote its settings, read back from the file.
     private static async Task<OverlayPlace> WrittenAsync(string file, FirstMeasures measures, Layout layout, FakeTimeProvider time)
     {
         using var store = new ConfigStore(file, time, () => false);
@@ -112,12 +113,12 @@ public sealed class FirstPlaceTests
         return null;
     }
 
-    // An overlay 400 px wide and 30 high at 100 %, whatever it shows.
+    // An overlay 70 px wide an item and 30 high at 100 %.
     private sealed class Wide : IOverlayPainter
     {
         public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
 
-        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => new((int)(400 * scale), (int)(30 * scale));
+        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => new((int)(70 * items.Count * scale), (int)(30 * scale));
 
         public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => throw new NotSupportedException();
 

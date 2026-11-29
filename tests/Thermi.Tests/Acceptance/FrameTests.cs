@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Frames;
@@ -121,7 +122,11 @@ public sealed partial class FrameTests
         var withLows = OverlayConfig.First with { Items = [.. OverlayConfig.First.Items, .. LowItems] };
         foreach (var (snapshot, shows) in new[] { (GameSensors.With(Desktop, null), 3), (TestRecordings.Series(TestRecordings.Linux)[0], 0) })
         {
-            var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { WindowOpen = true };
+            var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
+            {
+                WindowOpen = true,
+                Os = HostOs.Windows,
+            };
             var scene = ThermiMark.Overlay(new ThermiConfig { Overlays = [withLows] }, 0, input);
             Assert.Equal(shows, scene.Items.Count(item => item.Id == Metrics.Fps.Id || LowIds.Contains(item.Id)));
         }

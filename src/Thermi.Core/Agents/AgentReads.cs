@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Frames;
 using Thermi.Core.Look;
@@ -20,9 +21,10 @@ public static class AgentReads
     /// <summary>
     /// The ids asked for, or with none every metric and then every item of every overlay but network addresses, which say
     /// where the PC is to whoever reads the answer, so only an id asks for one; a sensor none of the samples has but
-    /// <paramref name="earlier"/> does reads as missing.
+    /// <paramref name="earlier"/> does reads as missing. What this PC does not report is told by <paramref name="os"/>'s rule.
     /// </summary>
-    public static ReadAnswer Read(IReadOnlyList<Snapshot> samples, ThermiConfig config, IReadOnlyList<string> ids, Snapshot? earlier = null)
+    public static ReadAnswer Read(
+        IReadOnlyList<Snapshot> samples, ThermiConfig config, IReadOnlyList<string> ids, HostOs os, Snapshot? earlier = null)
     {
         if (samples.Count == 0)
         {
@@ -36,7 +38,7 @@ public static class AgentReads
         var unknown = new List<string>();
         foreach (var id in asked)
         {
-            if (Of(samples, config, id, earlier) is { } value)
+            if (Of(samples, config, id, earlier, os) is { } value)
             {
                 values.Add(value);
             }
@@ -72,13 +74,13 @@ public static class AgentReads
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown sensor kind."),
     };
 
-    private static ValueAnswer? Of(IReadOnlyList<Snapshot> samples, ThermiConfig config, string id, Snapshot? earlier)
+    private static ValueAnswer? Of(IReadOnlyList<Snapshot> samples, ThermiConfig config, string id, Snapshot? earlier, HostOs os)
     {
         var last = samples[^1];
         if (id.StartsWith(ItemPrefix, StringComparison.Ordinal))
         {
             return ConfigEdits.Find(config, id[ItemPrefix.Length..]) is { } place
-                ? OfItem(samples, config, place.Overlay, config.Overlays[place.Overlay].Items[place.Index])
+                ? OfItem(samples, config, place.Overlay, config.Overlays[place.Overlay].Items[place.Index], os)
                 : null;
         }
 
@@ -101,11 +103,12 @@ public static class AgentReads
         return Valued(new ValueAnswer(id, ValueSource.Sensor, found.Name, reading.Kind, UnitOf(reading.Kind)), readings, found) with { Sensor = null };
     }
 
-    private static ValueAnswer OfItem(IReadOnlyList<Snapshot> samples, ThermiConfig config, int at, ItemConfig item)
+    private static ValueAnswer OfItem(IReadOnlyList<Snapshot> samples, ThermiConfig config, int at, ItemConfig item, HostOs os)
     {
         var overlay = config.Overlays[at];
         var last = samples[^1];
-        var now = SensorMap.Read(last, overlay);
+        // Marked as the overlay marks what this PC does not report, so the item shows nothing where the overlay leaves it out.
+        var now = OverlayLayout.WithUnreported(SensorMap.Read(last, overlay), overlay, last, os);
         var readings = samples.Select(sample => OverlayLayout.ReadingOf(item, SensorMap.Read(sample, overlay))).ToList();
         var kind = readings[^1]?.Kind ?? Threshold.KindOf(item) ?? SensorKind.Load;
         var shown = OverlayLayout.Build(overlay with { Items = [item] }, now, CultureInfo.InvariantCulture, temperature: config.Temperature, windowOpen: true);
@@ -127,7 +130,7 @@ public static class AgentReads
         var unread = GameSensors.Unread(last) && !last.Sensors.Any(FrameSlots.Is);
         return valued.Value is not null ? valued
             : OverlayLayout.ReadsFrames(item) && unread ? valued with { Why = NoValue.FramesUnread }
-            : OverlayLayout.Unreported(overlay, last).Contains(item.Id) ? valued with { Why = NoValue.Unreported }
+            : OverlayLayout.ReadingOf(item, now) is { Unreported: true } ? valued with { Why = NoValue.Unreported }
             : valued;
     }
 

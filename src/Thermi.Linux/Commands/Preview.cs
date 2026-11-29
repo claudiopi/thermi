@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.App.Preview;
 using Thermi.Cli.Commands;
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Translations;
 using Thermi.Linux.Desktop;
@@ -24,7 +25,7 @@ internal static class Preview
 
         if (request.Icon is { } id)
         {
-            if (SnapshotPreview.Icon(config, series, id, DesktopLooks.BaseClock(), DesktopLooks.LightPanels(), Console.Error) is not { } icon)
+            if (SnapshotPreview.Icon(config, series, id, DesktopLooks.BaseClock(), DesktopLooks.LightPanels(), HostOs.Linux, Console.Error) is not { } icon)
             {
                 return 2;
             }
@@ -37,7 +38,7 @@ internal static class Preview
 
         var overlay = config.Overlays[0];
         using var painter = new Painter();
-        var shown = SnapshotPreview.Shown(config, series, DesktopLooks.BaseClock(), DesktopLooks.LightPanels());
+        var shown = SnapshotPreview.Shown(config, series, DesktopLooks.BaseClock(), DesktopLooks.LightPanels(), HostOs.Linux);
         var look = OverlayLook.Of(overlay.Style, DesktopLooks.LightPanels(), DesktopLooks.HighContrast());
         var scale = request.Scale * overlay.Size;
         using var picture = shown.SensorsStopped

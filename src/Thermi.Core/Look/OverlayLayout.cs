@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -87,7 +88,7 @@ public static class OverlayLayout
             var meter = MeterOf(item, readings);
             var level = LevelOf(item, meter);
             var label = labels[index];
-            if (LeftOut(item, reading) || (!windowOpen && ((item.AlertOnly && level == Level.Normal) || NoFrames(item, reading))))
+            if (LeftOut(reading) || (!windowOpen && ((item.AlertOnly && level == Level.Normal) || NoFrames(item, reading))))
             {
                 continue;
             }
@@ -187,36 +188,38 @@ public static class OverlayLayout
 
     /// <summary>
     /// The ids of the items picked by a metric that no sensor of <paramref name="snapshot"/> is for, as a laptop's fans or
-    /// a GPU it does not have. None while the driver may be missing, which leaves unread what it would read; a sensor
+    /// a GPU it does not have, from <paramref name="readings"/>, the overlay's as <see cref="SensorMap"/> reads them. None
+    /// while what reads the CPU may be missing on <paramref name="os"/>, which leaves unread what it would read; a sensor
     /// picked by hand that is gone is a fault, and shows as missing.
     /// </summary>
-    public static IReadOnlySet<string> Unreported(OverlayConfig overlay, Snapshot snapshot)
+    public static IReadOnlySet<string> Unreported(OverlayConfig overlay, Snapshot snapshot, IReadOnlyDictionary<string, Reading> readings, HostOs os)
     {
-        if (SensorMap.DriverMayBeMissing(snapshot))
+        if (HostDesktop.DriverMissing(os, snapshot))
         {
             return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        // What another item names for the metric by hand reads in its place, so both the overlay's pick and the PC's must be none.
-        var read = SensorMap.Chosen(snapshot, overlay);
-        var found = SensorMap.Chosen(snapshot, overlay with { Items = [] });
+        // What an item names for a metric by hand reads in its place, so where one does, the PC's own pick must be none too.
+        var own = new Lazy<IReadOnlyDictionary<string, RawSensor?>>(() => SensorMap.Chosen(snapshot, overlay with { Items = [] }));
+        var named = SensorMap.SourcesOf(overlay).Count > 0;
         return overlay.Items
             .Where(item => item is { Metric: { } metric, Sensor: null, Sensors: null }
-                && Metrics.Find(metric) is not null
                 && !ReadsFrames(item)
-                && read.GetValueOrDefault(metric) is null
-                && found.GetValueOrDefault(metric) is null)
+                && readings.GetValueOrDefault(metric).NoSensor
+                && (!named || own.Value.GetValueOrDefault(metric) is null))
             .Select(item => item.Id)
             .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// <paramref name="readings"/> with the metrics of the items <see cref="Unreported(OverlayConfig, Snapshot)"/> tells
-    /// marked, so those items take no room while each pill keeps its place.
+    /// <paramref name="readings"/> with the metrics of the items
+    /// <see cref="Unreported(OverlayConfig, Snapshot, IReadOnlyDictionary{string, Reading}, HostOs)"/> tells marked, so
+    /// those items take no room while each pill keeps its place.
     /// </summary>
-    public static IReadOnlyDictionary<string, Reading> WithUnreported(IReadOnlyDictionary<string, Reading> readings, OverlayConfig overlay, Snapshot snapshot)
+    public static IReadOnlyDictionary<string, Reading> WithUnreported(
+        IReadOnlyDictionary<string, Reading> readings, OverlayConfig overlay, Snapshot snapshot, HostOs os)
     {
-        var unreported = Unreported(overlay, snapshot);
+        var unreported = Unreported(overlay, snapshot, readings, os);
         var marked = new Dictionary<string, Reading>(readings, StringComparer.Ordinal);
         foreach (var metric in overlay.Items.Where(item => unreported.Contains(item.Id)).Select(item => item.Metric).OfType<string>())
         {
@@ -229,8 +232,8 @@ public static class OverlayLayout
         return marked;
     }
 
-    // Only an item picked by its metric reads the metric's own reading; one picked by hand reads its sensor's.
-    private static bool LeftOut(ItemConfig item, Reading? reading) => reading is { Unreported: true } && item is { Sensor: null, Sensors: null };
+    // Only the metrics' own readings are marked, which only an item picked by its metric reads.
+    private static bool LeftOut(Reading? reading) => reading is { Unreported: true };
 
     /// <summary>
     /// What an item reads now, its sensors combined and its offset added, or null when it names sensors the snapshot lacks.

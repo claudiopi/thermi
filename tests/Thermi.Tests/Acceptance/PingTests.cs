@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Ping;
 using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Ping;
@@ -57,11 +58,11 @@ public sealed class PingTests
         var latest = await ReplyAsync(fake, echo == "no item" ? new ThermiConfig() : Pinging, log, waits: echo != "waiting");
 
         var snapshot = PingSensors.With(TestRecordings.Read(TestRecordings.Admin), latest);
-        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "");
+        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { Os = HostOs.Windows };
         var scene = ThermiMark.Overlay(Pinging, 0, input);
         var tooltip = ValueTooltips.Text(Pinging, 0, input, scene.Tooltips[0]);
         var device = SensorCatalog.Build(snapshot).Single(each => each.Sensors.Any(row => row.Sensor.Id == PingSensors.Id));
-        var read = Assert.Single(AgentReads.Read([snapshot], Pinging, [Metrics.Ping.Id]).Values);
+        var read = Assert.Single(AgentReads.Read([snapshot], Pinging, [Metrics.Ping.Id], HostOs.Windows).Values);
 
         Assert.Equal(("PING", shown), (scene.Items[0].Label, scene.Items[0].Value));
         Assert.Equal((DeviceKind.Network, why), (device.Kind, device.Sensors.Single(row => row.Sensor.Id == PingSensors.Id).Why));

@@ -35,8 +35,8 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
 
     public WindowView View(Texts texts, Func<IReadOnlyList<Screen>> screens)
     {
-        var config = editor.Config;
-        var snapshot = sensors.Latest;
+        var (config, snapshot) = (editor.Config, sensors.Latest);
+        var input = Input(texts, snapshot);
         var known = readings.Known(snapshot);
         var catalog = readings.CatalogOf(known);
         var pills = new List<IReadOnlyList<PillView>>();
@@ -55,7 +55,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
             var runs = OverlayLayout.Runs(overlay, texts);
             var labels = runs.Select(run => LabelOf(ItemsOf(overlay, run), run, shown)).ToList();
             pills.Add([.. runs.Select((run, at) => new PillView(labels[at] ?? "", [.. ItemsOf(overlay, run).Select(item => item.Id)]))]);
-            var (chosen, unreported) = (readings.ChosenOf(known, overlay), Unreported(overlay, texts));
+            var (chosen, unreported) = (readings.ChosenOf(known, overlay), Unreported(overlay, now, input));
             foreach (var (run, at) in runs.Select((run, at) => (run, at)))
             {
                 foreach (var item in ItemsOf(overlay, run))
@@ -74,7 +74,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         return new WindowView(pills, items, Values(snapshot, Format(texts)), Mark(config, snapshot, texts))
         {
             Colors = [.. config.Overlays.Select(overlay => LookColors.Of(OverlayLook.Of(overlay.Style, light)))],
-            Fitted = OverlayPlaces.Fitted(config, Input(texts), screens, PainterOf),
+            Fitted = OverlayPlaces.Fitted(config, input, screens, PainterOf),
         };
     }
 
@@ -98,14 +98,14 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
 
     /// <summary>Where each overlay shows on <paramref name="screens"/>, as its own window places it while the window is open.</summary>
     public IReadOnlyList<OverlayPlace?> Places(Texts texts, IReadOnlyList<Screen> screens) =>
-        OverlayPlaces.Of(editor.Config, Input(texts), screens, host.Painter);
+        OverlayPlaces.Of(editor.Config, Input(texts, sensors.Latest), screens, host.Painter);
 
     /// <summary>
     /// An edit's settings with each overlay it pushed along a taskbar keeping the place it was pushed to, as the overlays show
     /// it, or why they cannot be.
     /// </summary>
     public EditResult Settled(ThermiConfig before, ThermiConfig after, Texts texts, IReadOnlyList<Screen> screens) =>
-        OverlayPlaces.Settled(before, after, Input(texts), screens, host.Painter);
+        OverlayPlaces.Settled(before, after, Input(texts, sensors.Latest), screens, host.Painter);
 
     public void Dispose() => _painters.ForEach(painter => painter.Dispose());
 
@@ -119,11 +119,12 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         return _painters[overlay];
     }
 
-    private TrayInput Input(Texts texts) =>
-        new(sensors.Latest, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
+    private TrayInput Input(Texts texts, Snapshot? snapshot) =>
+        new(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
         {
             WindowOpen = true,
             Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
+            Os = host.Desktop.Os,
         };
 
     /// <summary>Numbers in the regional format, texts in the window's language, temperatures in the unit the settings choose.</summary>
@@ -137,7 +138,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
     private MarkState Mark(ThermiConfig config, Snapshot? snapshot, Texts texts) =>
         ThermiMark.Of(
             config,
-            new TrayInput(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: ""),
+            new TrayInput(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "") { Os = host.Desktop.Os },
             host.HighContrast() is not null);
 
     private CatalogRow Row(CatalogSensor sensor, ValueFormat format) => new(
@@ -168,9 +169,10 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
             .Where(sensor => sensor.Reading.Usable is not null)
             .ToDictionary(sensor => sensor.Id, sensor => Text(sensor.Reading, format), StringComparer.Ordinal);
 
-    // What the overlay leaves out as this PC does not report it: nothing while the sensors do not serve.
-    private IReadOnlySet<string> Unreported(OverlayConfig overlay, Texts texts) =>
-        ThermiMark.Live(Input(texts)) is { } live ? OverlayLayout.Unreported(overlay, live) : new HashSet<string>(StringComparer.Ordinal);
+    // What the overlay leaves out as this PC does not report it, of the snapshot the readings are of: nothing while the
+    // sensors do not serve.
+    private static IReadOnlySet<string> Unreported(OverlayConfig overlay, IReadOnlyDictionary<string, Reading> now, TrayInput input) =>
+        ThermiMark.Live(input) is { } live ? OverlayLayout.Unreported(overlay, live, now, input.Os) : new HashSet<string>(StringComparer.Ordinal);
 
     // A fan's row names the fans, which a laptop's board often does not report; any other item's says the PC reports it not.
     private static string UnreportedNote(ItemConfig item, Texts texts) =>

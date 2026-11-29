@@ -240,7 +240,9 @@ public sealed class AgentCommandTests : IDisposable
         foreach (var (id, value) in ids.Zip(end.Json["values"]!.AsArray()))
         {
             var each = series.Take(10)
-                .Select(sample => AgentReads.Read([sample], config, [id]) is { Values: [var one] } ? one.Value : null).OfType<double>().ToList();
+                .Select(sample => AgentReads.Read([sample], config, [id], HostOs.Windows) is { Values: [var one] } ? one.Value : null)
+                .OfType<double>()
+                .ToList();
             Assert.Equal(9, each.Count);
             Assert.Equal(each.Count, (int)value!["samples"]!);
             Assert.Equal(each.Min(), (double)value["min"]!, 6);

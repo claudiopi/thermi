@@ -135,6 +135,14 @@ public sealed record HostDesktop(
 
     public bool NeedsDriver(Snapshot snapshot) => OffersDriver && SensorMap.DriverMayBeMissing(snapshot);
 
+    /// <summary>
+    /// Whether what reads the CPU may be missing, so what it would read is unread rather than not on this PC: on Windows
+    /// thermi's driver, as <see cref="SensorMap.DriverMayBeMissing"/> tells, and on Linux the CPU's module, k10temp or
+    /// coretemp, without which the CPU has no temperature at all. <c>thermi-cli status</c> says it as the driver missing.
+    /// </summary>
+    public static bool DriverMissing(HostOs os, Snapshot snapshot) =>
+        os == HostOs.Linux ? !SensorMap.HasCpuTemperature(snapshot) : SensorMap.DriverMayBeMissing(snapshot);
+
     /// <summary>Why the fan finder cannot start, as this desktop says it: where no driver is offered, the board shows no fans.</summary>
     public FanFinderRefusal? FinderRefusal(FanFinderRefusal? refusal) =>
         refusal == FanFinderRefusal.DriverMayBeMissing && !OffersDriver ? FanFinderRefusal.NoBoardFans : refusal;

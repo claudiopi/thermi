@@ -116,7 +116,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
                 // A sensor of the first line that drops out of a later one reads as missing, never as a name of nothing.
                 first ??= snapshot;
                 settings = (await SettingsAsync()).Config;
-                var answer = AgentReads.Read([snapshot], settings, ids, first);
+                var answer = AgentReads.Read([snapshot], settings, ids, environment.Os, first);
                 if (answer.Unknown.Count > 0)
                 {
                     return UnknownIds(answer);
@@ -150,7 +150,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
             return Unread(state, taken, null);
         }
 
-        var answer = AgentReads.Read(samples, settings, request.Ids);
+        var answer = AgentReads.Read(samples, settings, request.Ids, environment.Os);
         return answer.Unknown.Count > 0 ? UnknownIds(answer) : new AgentReply(AgentExit.Done, AgentJson.Write(answer with { At = time.GetUtcNow() }));
     }
 

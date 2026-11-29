@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
@@ -46,7 +47,10 @@ public sealed class AdditionTests
             ReadingTests.Culture(culture),
             Texts.English,
             LightTaskbar: false,
-            "");
+            "")
+        {
+            Os = HostOs.Windows,
+        };
 
         var scene = ThermiMark.Overlay(config, 0, input);
 
@@ -83,6 +87,7 @@ public sealed class AdditionTests
         {
             Busiest = busy,
             Driver = DriverOffer.Driver,
+            Os = HostOs.Windows,
         };
 
         var scene = ThermiMark.Overlay(config, 0, input);
@@ -148,7 +153,7 @@ public sealed class AdditionTests
             Overlays = [new OverlayConfig { Items = [.. ids.Select(id => new ItemConfig { Id = id, Metric = id }), .. bySensor] }],
         };
         var known = baseClock == "unknown" ? (double?)null : double.Parse(baseClock, CultureInfo.InvariantCulture);
-        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { BaseClock = known };
+        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { BaseClock = known, Os = HostOs.Windows };
 
         var scene = ThermiMark.Overlay(config, 0, input);
         var tooltip = ValueTooltips.Text(config, 0, input, scene.Tooltips[1]);

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -345,6 +346,7 @@ internal sealed class OverlayHost : IDisposable
             HighContrast = _parts.Look.HighContrast is not null,
             WindowOpen = _parts.Window.WindowOpen,
             BaseClock = _baseClock,
+            Os = HostOs.Linux,
         };
         return new OverlayPaint(config, Settings.Problem, _screens, input, _parts.Look.HighContrast);
     }

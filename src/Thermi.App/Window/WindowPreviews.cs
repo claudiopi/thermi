@@ -123,6 +123,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
     private TrayInput Input(Texts texts, bool light) =>
         new(sensors.Latest, sensors.State, CultureInfo.CurrentCulture, texts, light, "")
         {
+            Os = host.Desktop.Os,
             History = charts.Own,
             WindowOpen = true,
             BaseClock = _baseClock.Value,

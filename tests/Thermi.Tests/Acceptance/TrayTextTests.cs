@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Preview;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Frames;
 using Thermi.Core.Look;
@@ -41,7 +42,7 @@ public sealed class TrayTextTests
     };
 
     internal static TrayInput Input(ServiceState service = ServiceState.Running, bool light = false, Snapshot? snapshot = null) =>
-        new(snapshot ?? Desktop, service, English, Texts.English, light, Installed);
+        new(snapshot ?? Desktop, service, English, Texts.English, light, Installed) { Os = HostOs.Windows };
 
     /// <summary>Settings whose items of those ids ask for a tray icon of their own.</summary>
     internal static ThermiConfig InTray(ThermiConfig config, params string[] ids) =>
@@ -204,7 +205,7 @@ public sealed class TrayTextTests
         var named = new ThermiConfig { Overlays = [new OverlayConfig { Items = [new ItemConfig { Id = TrayScene.ThermisId, Tray = true }] }] };
         var icons = TrayScene.Of(named, Input());
         Assert.Equal([TrayScene.ThermisId, "item:thermi"], icons.Select(icon => icon.Name));
-        var painted = icons.Select(icon => SnapshotPreview.Icon(named, [], icon.Name, null, lightTaskbar: false, TextWriter.Null)?.ItemId);
+        var painted = icons.Select(icon => SnapshotPreview.Icon(named, [], icon.Name, null, lightTaskbar: false, HostOs.Windows, TextWriter.Null)?.ItemId);
         Assert.Equal([null, TrayScene.ThermisId], painted);
     }
 

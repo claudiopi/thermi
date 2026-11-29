@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -26,19 +27,20 @@ internal static class SnapshotPreview
     /// <summary>
     /// An overlay, the first when none is named, as it shows after it read a series, a second each: its graphs drawing the
     /// series, the driver's marker and throttling included, and the lock of <paramref name="driver"/>, the host's, where one
-    /// offers it. No snapshot at all is the service stopped.
+    /// offers it, on <paramref name="os"/>, whose rule tells what this PC does not report. No snapshot at all is the service stopped.
     /// </summary>
     public static OverlayScene Shown(
-        ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar, int overlay = 0, DriverOffer? driver = null) =>
-        ThermiMark.Overlay(config, overlay, InputOf(config, series, baseClock, lightTaskbar) with { Driver = driver });
+        ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar, HostOs os, int overlay = 0, DriverOffer? driver = null) =>
+        ThermiMark.Overlay(config, overlay, InputOf(config, series, baseClock, lightTaskbar, os) with { Driver = driver });
 
     /// <summary>
     /// The tray icon whose <see cref="TrayIcon.Name"/> is <paramref name="id"/>, or else whose item's id it is, as the tray
     /// shows it after the series; null, with why on <paramref name="said"/>, when no icon of the tray has it.
     /// </summary>
-    public static TrayIcon? Icon(ThermiConfig config, IReadOnlyList<Snapshot> series, string id, double? baseClock, bool lightTaskbar, TextWriter said)
+    public static TrayIcon? Icon(
+        ThermiConfig config, IReadOnlyList<Snapshot> series, string id, double? baseClock, bool lightTaskbar, HostOs os, TextWriter said)
     {
-        var icons = TrayScene.Of(config, InputOf(config, series, baseClock, lightTaskbar));
+        var icons = TrayScene.Of(config, InputOf(config, series, baseClock, lightTaskbar, os));
         if ((icons.FirstOrDefault(icon => icon.Name == id) ?? icons.FirstOrDefault(icon => icon.ItemId == id)) is { } found)
         {
             return found;
@@ -48,7 +50,7 @@ internal static class SnapshotPreview
         return null;
     }
 
-    private static TrayInput InputOf(ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar)
+    private static TrayInput InputOf(ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar, HostOs os)
     {
         var clock = new SecondsClock();
         var history = new ItemHistory(clock);
@@ -69,6 +71,7 @@ internal static class SnapshotPreview
         {
             BaseClock = baseClock,
             History = history,
+            Os = os,
         };
     }
 

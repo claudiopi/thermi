@@ -184,9 +184,8 @@ internal sealed partial class OverlayWindow : IDisposable
         var texts = Texts.For(scene.Config.Language, CultureInfo.CurrentUICulture);
         var input = InputOf(scene, texts);
         var shown = ThermiMark.Overlay(scene.Config, _index, input);
-        var marks = Marks;
         TopLevelWindow.ClickThrough(Hwnd, overlay.ClickThrough);
-        var look = marks.Applied(OverlayLook.Of(overlay.Style, scene.LightTaskbar, scene.HighContrast), held: heldAt is not null);
+        var look = Marks.Applied(OverlayLook.Of(overlay.Style, scene.LightTaskbar, scene.HighContrast), held: heldAt is not null);
         // A pill held in a drag goes where the pointer takes it, whose monitor's scale the window gets as it crosses.
         IReadOnlyList<Screen> screens = heldAt is null ? scene.Screens : [];
         var overlays = scene.Config.Overlays.Select((each, index) => index == _index ? overlay : each).ToList();
@@ -224,6 +223,7 @@ internal sealed partial class OverlayWindow : IDisposable
             BaseClock = scene.Cpu?.BaseClock,
             Busiest = scene.Cpu?.Busiest,
             Driver = _actions.Lock.Offer,
+            Os = Core.Bridge.HostOs.Windows,
         };
 
     // Each value's tooltip where the painter drew its item, the "Sensors stopped" pill's over the whole pill.

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
@@ -23,7 +24,7 @@ public sealed class AgentReadTests
         var fan = snapshot.Sensors.Last(sensor => sensor.Type == "Fan").Id;
         var config = Done(ItemEdits.UseCpuFan(new ThermiConfig(), 0, snapshot, fan));
 
-        var all = AgentReads.Read([snapshot], config, []);
+        var all = AgentReads.Read([snapshot], config, [], HostOs.Windows);
 
         Assert.Empty(all.Unknown);
         Assert.Equal(
@@ -52,7 +53,8 @@ public sealed class AgentReadTests
         });
 
         // An item's id may be a metric's, as the default items' are, so an item is asked for by "item:" and its id.
-        var some = AgentReads.Read([snapshot], config, [Metrics.GpuLoad.Id, snapshot.Sensors[0].Id, AgentReads.ItemPrefix + shown[0].Id, "no.such"]);
+        var some = AgentReads.Read(
+            [snapshot], config, [Metrics.GpuLoad.Id, snapshot.Sensors[0].Id, AgentReads.ItemPrefix + shown[0].Id, "no.such"], HostOs.Windows);
 
         Assert.Equal(
             [(Metrics.GpuLoad.Id, ValueSource.Metric), (snapshot.Sensors[0].Id, ValueSource.Sensor), (shown[0].Id, ValueSource.Item)],
@@ -70,16 +72,16 @@ public sealed class AgentReadTests
         Assert.Equal(
             (true, "192.168.1.2"),
             (listed.Any(sensor => sensor is { Type: SensorKind.Address, Text: null }), asked.Single(sensor => sensor.Type == SensorKind.Address).Text));
-        var address = Assert.Single(AgentReads.Read([networked, later], config, [Metrics.LocalIp.Id]).Values);
+        var address = Assert.Single(AgentReads.Read([networked, later], config, [Metrics.LocalIp.Id], HostOs.Windows).Values);
         Assert.Equal(("192.168.1.2", null, null), (address.Text, address.Min, address.Average));
-        var missing = Assert.Single(AgentReads.Read([later], config, [dropped], earlier: snapshot).Values);
+        var missing = Assert.Single(AgentReads.Read([later], config, [dropped], HostOs.Windows, snapshot).Values);
         Assert.Equal((null, NoValue.ReadsNothing), (missing.Value, missing.Why));
         // An item that combines sensors names none of them, nor its metric's.
         var temperatures = snapshot.Sensors.Where(sensor => sensor.Type == "Temperature").Take(2).Select(sensor => sensor.Id).ToList();
         var combined = PowerEdits.SetSensors(config, "cpu.temperature", snapshot, temperatures).Config;
-        Assert.Null(Assert.Single(AgentReads.Read([snapshot], combined, [AgentReads.ItemPrefix + "cpu.temperature"]).Values).Sensor);
-        var gone = Assert.Single(AgentReads.Read([networked, later], config, [dropped]).Values);
+        Assert.Null(Assert.Single(AgentReads.Read([snapshot], combined, [AgentReads.ItemPrefix + "cpu.temperature"], HostOs.Windows).Values).Sensor);
+        var gone = Assert.Single(AgentReads.Read([networked, later], config, [dropped], HostOs.Windows).Values);
         Assert.Equal((null, 1), (gone.Value, gone.Samples));
-        Assert.Equal([dropped], AgentReads.Read([later], config, [dropped]).Unknown);
+        Assert.Equal([dropped], AgentReads.Read([later], config, [dropped], HostOs.Windows).Unknown);
     }
 }

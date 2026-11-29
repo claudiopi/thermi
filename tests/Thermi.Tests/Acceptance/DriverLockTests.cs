@@ -37,54 +37,28 @@ public sealed class DriverLockTests
     // The handle of the overlay clicked, whose window the fix's prompt is.
     private static readonly nint Owner = 42;
 
-    // A1's overlay for A3: the first, with the CPU fan in a pill of its own, a CPU load picked by hand that is gone, the
-    // board's CPU temperature picked by hand, and an item of a metric from a newer thermi's.
-    private static readonly ThermiConfig Picked = new()
-    {
-        Overlays =
-        [
-            OverlayConfig.First with
-            {
-                Items =
-                [
-                    .. OverlayConfig.First.Items.Select(item => item with { Own = item.Id == Metrics.CpuFan.Id }),
-                    new() { Id = "gone-load", Sensor = "/intelcpu/0/load/99", Auto = Metrics.CpuLoad.Id },
-                    new() { Id = "board-cpu", Sensor = "/lpc/nct6798d/0/temperature/0", Auto = Metrics.CpuTemperature.Id },
-                    new() { Id = "newer", Metric = "cpu.newer" },
-                ],
-            },
-        ],
-    };
-
     // A1: the snapshots the readers give. An AMD CPU without admin rights reads zero, and the Intel desktop without the
     // driver, derived from its recording as LibreHardwareMonitor 0.9.6 reads it, no temperature and its time stamp
     // counter's one clock for every core; with one core's clock alone the clocks' rule has nothing to judge by, and with
     // its bus's beside still judges the cores'. The Intel with the driver, some temperatures empty and others read, or none
-    // at all, is no missing driver, nor is anything on Linux, whose host offers none. The overlay, the window's bar and thermi-cli status agree,
-    // and a CPU temperature added warns 10 °C under the CPU's limit, the temperature and its distance to it as Intel's
-    // read, or 100 °C as on a CPU whose limit is not known, the driver's missing one's 0 none to add to.
-    // A3 on the same rows, the Intel with the driver as a laptop's, without its board's chip and its card: what the PC does
-    // not report while the driver is not missing takes no room, frames aside, which have their own rule, and the window's
-    // list and thermi-cli say so of exactly those items, the list naming the fans for a fan; a metric this version does
-    // not know is none of them. Without the driver, the fan and every value it reads stay, under the lock. The
-    // fan's pill stays its own where the fan is left out, the load picked by hand that is gone shows as missing, as does the
-    // load it stands in for, and where the CPU reports no temperature the board's picked by hand stands in for it.
+    // at all, is no missing driver, nor is a Linux CPU whose temperatures are present, on a host that offers none. The
+    // overlay, the window's bar and thermi-cli status agree, and a CPU temperature added warns 10 °C under the CPU's
+    // limit, the temperature and its distance to it as Intel's read, or 100 °C as on a CPU whose limit is not known, the
+    // driver's missing one's 0 none to add to.
     [Theory] // Rows: each snapshot a reader gives, whose rule is its own
-    [InlineData("amd-no-admin", false, true, false, 90, "")]
-    [InlineData("intel-no-driver", false, true, false, 90, "")]
-    [InlineData("intel-no-driver", true, false, false, 90, "")]
-    [InlineData("intel-laptop", false, false, true, 103, "fan.cpu gpu.load")]
-    [InlineData("intel-some-temperatures-empty", false, false, true, 90, "")]
-    [InlineData("intel-no-cpu-temperature", false, false, true, 90, "")]
-    [InlineData("intel-no-driver-one-core-clock", false, true, true, 90, "")]
-    [InlineData("intel-no-driver-bus-speed", false, true, false, 90, "")]
-    public async Task TheDriverMayBeMissingWhenACpuTemperatureReadsNothing(
-        string recorded, bool linux, bool missing, bool clockReads, double warns, string leftOut)
+    [InlineData("amd-no-admin", false, true, false, 90)]
+    [InlineData("intel-no-driver", false, true, false, 90)]
+    [InlineData("intel-no-driver", true, false, false, 90)]
+    [InlineData("intel-admin", false, false, true, 103)]
+    [InlineData("intel-some-temperatures-empty", false, false, true, 90)]
+    [InlineData("intel-no-cpu-temperature", false, false, true, 90)]
+    [InlineData("intel-no-driver-one-core-clock", false, true, true, 90)]
+    [InlineData("intel-no-driver-bus-speed", false, true, false, 90)]
+    public void TheDriverMayBeMissingWhenACpuTemperatureReadsNothing(string recorded, bool linux, bool missing, bool clockReads, double warns)
     {
         var os = linux ? HostOs.Linux : HostOs.Windows;
         var snapshot = Recorded(recorded);
-        var scene = ThermiMark.Overlay(Picked, 0, Input(snapshot) with { Driver = linux ? null : DriverOffer.Driver });
-        var tips = scene.Tooltips;
+        var tips = ThermiMark.Overlay(Config, 0, Input(snapshot) with { Driver = linux ? null : DriverOffer.Driver }).Tooltips;
         var status = WindowFacts.Status(Config, ServiceState.Running, snapshot, false, null, null, new ValueFormat(Texts.English, English));
         var facts = new AgentFacts(ServiceState.Running, Installed: true, Taken: false, snapshot, null) { Os = os };
 
@@ -95,23 +69,6 @@ public sealed class DriverLockTests
                 AgentStatus.Of(facts).Problems.Any(problem => problem.Code == AgentProblem.DriverMissing),
                 SensorMap.Read(snapshot, OverlayConfig.First)[Metrics.CpuClock.Id].Usable is not null));
         Assert.Equal(new Threshold(warns, warns + 5), Threshold.Default(new ItemConfig { Metric = Metrics.CpuTemperature.Id }, snapshot));
-
-        var view = await RecordedBridge.AskAsync(Picked, snapshot, os, bridge => bridge.View());
-        var agents = AgentReads.Read([snapshot], Picked, []).Values.Where(value => value.Source == ValueSource.Item);
-        var items = Picked.Overlays[0].Items.Select(item => item.Id).ToList();
-        // The newer metric's item is one the overlay never draws, whatever this PC reports.
-        var left = items.Where(id => id != "newer" && !OverlayLayout.ReadsFrames(Picked.Overlays[0].Items.First(item => item.Id == id)))
-            .Except(scene.Items.Select(item => item.Id)).ToList();
-        Assert.Equal(
-            (leftOut, leftOut, leftOut),
-            (string.Join(' ', left), string.Join(' ', items.Where(id => view.Items[id].Unreported is not null)),
-                string.Join(' ', agents.Where(value => value.Why == NoValue.Unreported).Select(value => value.Id))));
-        Assert.All(left, id => Assert.Equal(
-            Texts.English.Of(id == Metrics.CpuFan.Id ? UiText.UnreportedFans : UiText.Unreported), view.Items[id].Unreported));
-        Assert.DoesNotContain(OverlayLayout.Groups(scene.Items), pill => pill.Any(item => item.Id == Metrics.CpuTemperature.Id)
-            && pill.Any(item => item.Id == Metrics.CpuLoad.Id));
-        var picked = scene.Items.Where(item => item.Id is "cpu.load" or "gone-load").Select(item => item.Value);
-        Assert.Equal([ReadingFormatter.Missing, ReadingFormatter.Missing], picked);
     }
 
     // A2: the default overlay on the Intel desktop without the driver, in a machine install, whose fix is the elevated
@@ -221,7 +178,7 @@ public sealed class DriverLockTests
     private static Snapshot Read(string recording) => SystemSensors.With(TestRecordings.Read(recording), Facts);
 
     // A recording, or the Intel desktop's changed as the row says, as the readers give it.
-    private static Snapshot Recorded(string recorded)
+    internal static Snapshot Recorded(string recorded)
     {
         var intel = TestRecordings.Read(TestRecordings.IntelAdmin);
         var without = TestRecordings.Read(TestRecordings.IntelNoDriverDerived);
@@ -230,10 +187,7 @@ public sealed class DriverLockTests
         {
             "amd-no-admin" => TestRecordings.Read(TestRecordings.NoAdmin),
             "intel-no-driver" => without,
-            "intel-laptop" => intel with
-            {
-                Sensors = [.. intel.Sensors.Where(sensor => sensor.HardwareType != "SuperIO" && !SensorMap.IsGpu(sensor))],
-            },
+            "intel-admin" => intel,
             "intel-some-temperatures-empty" => intel with
             {
                 Sensors = [.. intel.Sensors.Select(sensor => CpuTemperature(sensor) && sensor != temperature ? sensor with { Value = null } : sensor)],
@@ -264,7 +218,8 @@ public sealed class DriverLockTests
         return notices.Showing;
     }
 
-    private static TrayInput Input(Snapshot snapshot) => new(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "");
+    private static TrayInput Input(Snapshot snapshot) =>
+        new(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { Os = HostOs.Windows };
 
     private static OverlayScene Scene(Snapshot snapshot, DriverLock driver) =>
         ThermiMark.Overlay(Config, 0, Input(snapshot) with { Driver = driver.Offer });

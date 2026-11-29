@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Bridge;
 using Thermi.Core;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
@@ -238,7 +239,11 @@ public sealed class OverlayHostTests : IDisposable
                     : null)];
             }
 
-            var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "") { WindowOpen = true };
+            var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "")
+            {
+                WindowOpen = true,
+                Os = HostOs.Windows,
+            };
             using var window = MutexHolder.Holding(_windowMutex);
             OverlayHost.AskToShow();
             placed.AddRange(App.Window.OverlayPlaces.Of(settings.Config, input, Desktop.Screens(), () => new Painting.Painter()));
@@ -260,7 +265,11 @@ public sealed class OverlayHostTests : IDisposable
         };
         var two = OverlayEdits.Add(new ThermiConfig()).Config;
         two = OverlayEdits.SetHidden(OverlayEdits.Snap(two, 1, new SnapConfig(SnapSpot.Taskbar)).Config, 1, hidden: true).Config;
-        var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "") { WindowOpen = true };
+        var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "")
+        {
+            WindowOpen = true,
+            Os = HostOs.Windows,
+        };
 
         var alone = App.Window.OverlayPlaces.Of(two with { Overlays = [two.Overlays[0]] }, input, [screen], () => new Painting.Painter());
         var beside = App.Window.OverlayPlaces.Of(two, input, [screen], () => new Painting.Painter());

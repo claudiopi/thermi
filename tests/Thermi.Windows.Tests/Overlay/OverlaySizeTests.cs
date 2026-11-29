@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -45,7 +46,10 @@ public sealed class OverlaySizeTests : IDisposable
         {
             PInvoke.GetWindowRect(host.Overlays[0].Hwnd, out var rect);
             shown = new PixelRect(rect.left, rect.top, rect.right, rect.bottom);
-            var input = new TrayInput(HostRun.Recorded, ServiceState.Running, HostRun.English, Texts.English, LightTaskbar: false, ExePath: "");
+            var input = new TrayInput(HostRun.Recorded, ServiceState.Running, HostRun.English, Texts.English, LightTaskbar: false, ExePath: "")
+            {
+                Os = HostOs.Windows,
+            };
             var map = App.Window.OverlayPlaces.Of(settings.Config, input, Desktop.Screens(), () => new Painting.Painter())[0]!;
             placed = new PixelRect(map.X, map.Y, map.X + map.Width, map.Y + map.Height);
             using var painter = new Painting.Painter();

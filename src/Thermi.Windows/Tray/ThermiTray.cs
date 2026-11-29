@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Bridge;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -71,6 +72,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
             History = Actions.History,
             HideOverlays = parts.Visibility.HideOverlays,
             HighContrast = scene.HighContrast is not null,
+            Os = HostOs.Windows,
         };
         var primary = scene.Screens.FirstOrDefault(screen => screen.Primary) ?? (scene.Screens.Count > 0 ? scene.Screens[0] : null);
         // Under high contrast the mark is the glyph in the system's text color, which only Windows knows.

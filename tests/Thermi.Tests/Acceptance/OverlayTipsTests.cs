@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Gestures;
 using Thermi.App.Overlay;
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
@@ -126,7 +127,7 @@ public sealed class OverlayTipsTests
     }
 
     private static TrayInput Input(string recording) =>
-        new(TestRecordings.Read(recording), ServiceState.Running, English, Texts.English, LightTaskbar: false, "");
+        new(TestRecordings.Read(recording), ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { Os = HostOs.Windows };
 
     private static string Text(TrayInput input, int at)
     {

@@ -19,8 +19,8 @@ internal static class ContractAnswers
         foreach (var snapshot in recordings.Select(TestRecordings.Read))
         {
             var withFan = Done(ItemEdits.UseCpuFan(config, 0, snapshot, snapshot.Sensors.Last(sensor => sensor.Type == "Fan").Id));
-            yield return ("read", AgentJson.Write(AgentReads.Read([snapshot], withFan, []) with { At = DateTimeOffset.UnixEpoch }));
-            yield return ("read", AgentJson.Write(AgentReads.Read([snapshot], withFan, ["cpu.temperature", "item:nobody", "no.such.metric"])));
+            yield return ("read", AgentJson.Write(AgentReads.Read([snapshot], withFan, [], HostOs.Windows) with { At = DateTimeOffset.UnixEpoch }));
+            yield return ("read", AgentJson.Write(AgentReads.Read([snapshot], withFan, ["cpu.temperature", "item:nobody", "no.such.metric"], HostOs.Windows)));
             yield return ("sensors", AgentJson.Write(AgentViews.Sensors(snapshot, config, search: null, kinds: [])));
             yield return ("sensors", AgentJson.Write(AgentViews.Sensors(snapshot, config, "cpu", [SensorKind.Temperature, SensorKind.Fan])));
             var running = new AgentFacts(ServiceState.Running, Installed: true, Taken: false, snapshot, ConfigProblem.Missing);
@@ -31,7 +31,7 @@ internal static class ContractAnswers
 
         foreach (var series in new[] { TestRecordings.CpuLoad, TestRecordings.IntelCpuLoad }.Select(TestFiles.Series))
         {
-            yield return ("read", AgentJson.Write(AgentReads.Read([.. series.Take(10)], config, [])));
+            yield return ("read", AgentJson.Write(AgentReads.Read([.. series.Take(10)], config, [], HostOs.Windows)));
         }
 
         // Each problem the service can have, with a settings file that cannot be used, an overlay and a sensors-only install,

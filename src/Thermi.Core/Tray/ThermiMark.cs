@@ -132,7 +132,7 @@ public static class ThermiMark
 
     // What the overlay shows reads, what this PC does not report marked, which takes no room.
     private static IReadOnlyDictionary<string, Reading> ReadingsOf(OverlayConfig shown, TrayInput input, Snapshot? snapshot) =>
-        snapshot is null ? Readable(shown, input) : OverlayLayout.WithUnreported(Readable(shown, input), shown, snapshot);
+        snapshot is null ? Readable(shown, input) : OverlayLayout.WithUnreported(Readable(shown, input), shown, snapshot, input.Os);
 
     /// <summary>
     /// Whether an item reads what thermi's driver reads: one of the CPU's temperatures, powers or clocks, which read nothing or

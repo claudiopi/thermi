@@ -103,7 +103,7 @@ public static class SensorMap
             metric => metric.Id,
             metric => chosen[metric.Id] is { } sensor && ReadingOf(sensor) is { } reading
                 ? reading
-                : new Reading(metric.Kind, null) { Direction = DirectionOf(metric) },
+                : new Reading(metric.Kind, null) { Direction = DirectionOf(metric), NoSensor = chosen[metric.Id] is null },
             StringComparer.Ordinal);
     }
 
@@ -341,7 +341,7 @@ public static class SensorMap
     }
 
     // An item or what it warns by that names a sensor in place of its metric names it for every item of the overlay.
-    private static Dictionary<string, string> SourcesOf(OverlayConfig overlay)
+    internal static Dictionary<string, string> SourcesOf(OverlayConfig overlay)
     {
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in overlay.Items)
