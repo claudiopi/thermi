@@ -101,6 +101,11 @@ function Invoke-DotNet($Scope) {
     # Beside the page's half, the tests take half the PC's threads, which leaves its browsers the other half: past that,
     # the page's tests wait past their timeouts.
     $share = @(if ($Part -eq 'All') { '--max-threads', '0.5x' })
+    # The ratchet lists the tests from the bins whose assemblies the tests' coverlet rewrites in place while they run: a
+    # listing that loads one meanwhile finds it missing, and xUnit's runner then hangs. So it counts before they start, and
+    # its failure stops the check once they ran, as a step beside them would.
+    $counted = -not ($core -and $Scope.TestCount) -or
+        (Invoke-Together @(New-Step 'test count' 'pwsh', '-NoProfile', '-File', 'scripts/test-count.ps1', '-Part', 'DotNet') -Continue)
     $together = @()
     if ($core) {
         # From the lock files, the packages the restore just downloaded and the page's, which the build installs.
@@ -111,9 +116,6 @@ function Invoke-DotNet($Scope) {
         if ($Scope.Pack) {
             $together += New-Step 'pack the SDK' 'dotnet', 'pack', 'src/Thermi.Client', '-c', 'Release', '--no-build', '-o', 'artifacts/packages', '--nologo'
         }
-        if ($Scope.TestCount) {
-            $together += New-Step 'test count' 'pwsh', '-NoProfile', '-File', 'scripts/test-count.ps1', '-Part', 'DotNet'
-        }
         # Coverage counts only Thermi.Tests: the Windows tests would inflate Core's and the CLI's numbers by counting code
         # they run only in passing. Each project's floor is gated once the tests passed.
         $measured = @($coverageMeasured['Thermi.Tests'].Keys | ForEach-Object { '--coverlet-include', "[$_]*" })
@@ -123,6 +125,7 @@ function Invoke-DotNet($Scope) {
     $split = Get-AloneClasses
     if ($windows) { $together += New-WindowsStep 'Windows tests' $Scope.WindowsFilter $split 'rest' $share }
     Invoke-Together $together
+    if (-not $counted) { exit 1 }
     if ($core) { Assert-Coverage }
     # The tests that run alone paint ten thousand rounds of overlays, and the page's tests beside them time out: those
     # wait for the page's half.

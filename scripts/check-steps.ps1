@@ -34,10 +34,10 @@ function Invoke-Step([string]$Name, [scriptblock]$Command, [scriptblock]$Explain
 function New-Step([string]$Name, [string[]]$Run, [scriptblock]$Explain) { [pscustomobject]@{ Name = $Name; Run = $Run; Explain = $Explain } }
 
 # Steps that need nothing of each other, at once: each starts its program from a thread of its own, and prints its line as
-# it ends. The check stops once they all have, if any failed.
-function Invoke-Together([object[]]$Steps) {
+# it ends. The check stops once they all have, if any failed; with -Continue, it goes on, told whether they all passed.
+function Invoke-Together([object[]]$Steps, [switch]$Continue) {
     $Steps = @($Steps | Where-Object { $_ })
-    if (-not $Steps) { return }
+    if (-not $Steps) { return $(if ($Continue) { $true }) }
     $jobs = foreach ($step in $Steps) {
         Start-ThreadJob -Name $step.Name -ThrottleLimit 16 -ArgumentList $root, $step.Run -ScriptBlock {
             param([string]$Root, [string[]]$Run)
@@ -57,6 +57,7 @@ function Invoke-Together([object[]]$Steps) {
         $step = $Steps | Where-Object Name -eq $done.Name
         if (-not (Write-Step $step.Name $result.Code $result.Output $result.Seconds $step.Explain)) { $failed = $true }
     }
+    if ($Continue) { return -not $failed }
     if ($failed) { exit 1 }
 }
 
