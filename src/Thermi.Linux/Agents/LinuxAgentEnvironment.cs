@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
+using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Core.Agents;
@@ -36,6 +37,9 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     private static readonly TimeSpan Asked = TimeSpan.FromSeconds(1);
 
     private readonly UserUnit _unit = new(time);
+
+    // One for every read and watch of a process, whose sequence numbers go on from one echo to the next.
+    private readonly DatagramEcho _echo = new(time);
     private (long At, OverlayState? State)? _asked;
 
     public string SettingsPath => ConfigStore.DefaultPath;
@@ -47,6 +51,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     public string FinderRan => Path.Combine(UserFolders.Local, "thermi", "fan-finder-ran.txt");
 
     public ISensorFeed Sensors() => new SocketFeed(time, log);
+
+    public IEcho? Echo => _echo;
 
     public bool Installed() => SocketFeed.Installed();
 

@@ -53,7 +53,7 @@ internal static class SnapshotPreview
         for (var second = 0; second < series.Count; second++)
         {
             clock.Second = second;
-            history.Add([.. config.Overlays.Select(overlay => (overlay, SensorMap.Read(series[second], overlay)))]);
+            history.Add(config, series[second]);
         }
 
         var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);

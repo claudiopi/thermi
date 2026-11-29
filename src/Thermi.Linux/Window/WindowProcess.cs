@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Link;
 using Thermi.App.Logging;
+using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.App.Window;
 using Thermi.Cli.Commands;
@@ -44,7 +45,8 @@ internal static class WindowProcess
             return 0;
         }
 
-        var sensors = new SocketFeed(time, logs.CreateLogger<SocketFeed>());
+        var sensors = new PingFeed(
+            new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);
         var updates = new WindowUpdates();
@@ -67,12 +69,13 @@ internal static class WindowProcess
     // The settings are read before the window opens, for its language and its overlays, and every write that waits goes
     // out once it has closed. The sensors are read only while it is open. GTK registers, runs and ends on one thread.
     private static async Task<int> ShowAsync(
-        SettingsRequest request, (IReadOnlyList<string> Args, WindowUpdates Updates) asked, SocketFeed sensors, TimeProvider time, ILogger log)
+        SettingsRequest request, (IReadOnlyList<string> Args, WindowUpdates Updates) asked, PingFeed sensors, TimeProvider time, ILogger log)
     {
         WebKit.Module.Initialize();
         using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
         await using var settings = new Settings(store, time, log);
         await settings.SyncAsync();
+        sensors.Follow(() => settings.Config);
         using var watcher = settings.Watch(log);
         using var stop = new CancellationTokenSource();
         var reading = Task.CompletedTask;
@@ -105,6 +108,7 @@ internal static class WindowProcess
         });
         thread.Start();
         thread.Join();
+        sensors.Follow(null);
         await stop.CancelAsync();
         await reading.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         failed?.Throw();

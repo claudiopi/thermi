@@ -49,6 +49,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Overlay/IOverlaySurfaces.cs"] = "where a Linux desktop shows thermi's pictures: GNOME's extension, layer surfaces or X11 windows",
         ["Thermi.Linux/Overlay/OverlayParts.cs"] = "what the overlays on Linux share on the host's GLib main loop, the desktop's surfaces among it",
         ["Thermi.Linux/Overlay/OverlayPointer.cs"] = "the pointer on an overlay as Linux's surfaces tell it, each event by the kind the extension names",
+        ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping over the datagram ICMP socket and IP_RECVERR, as only Linux gives them a user",
         ["Thermi.Linux/Window/LinuxFixes.cs"] = "the overlay and the sensor service started through systemd and polkit, which only Linux has",
         ["Thermi.Linux/Window/SignIn.cs"] = "the overlay's start at sign-in where a Linux desktop brings no graphical session for systemd",
         ["Thermi.Linux/Window/WindowPainter.cs"] = "the window's previews painted by Linux's Cairo painter, as Windows' Painter paints them with GDI+",
@@ -109,6 +110,70 @@ public sealed partial class RepoRulesTests
     // A file of a Linux project, or of the Linux tests.
     [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Linux(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxProject();
+
+    // The files that open a connection, and why each may: nothing else leaves the PC (docs/adr/0020-ping.md).
+    private static readonly Dictionary<string, string> ReachTheNetwork = new(StringComparer.Ordinal)
+    {
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the update check and its zip (docs/adr/0008-updates.md)",
+        ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer and the machine MSI (docs/adr/0010-driver-and-service-from-the-window.md)",
+        ["Thermi.Core/Sensors/SystemSensors.cs"] = "a datagram socket connected only to learn the default route's address, which sends nothing",
+        ["Thermi.Linux/Overlay/Link/Watchdog.cs"] = "a Unix socket to systemd on this PC, which reaches no network",
+        ["Thermi.Linux/Sensors/SocketFeed.cs"] = "the Unix socket of the sensor service on this PC, which reaches no network",
+        ["Thermi.Sensors.Linux/Serving/SocketServer.cs"] = "the sensor service's own Unix socket, which only this PC reaches",
+        ["Thermi.App/Ping/IcmpEcho.cs"] = "the ping an item asks for, one echo a second to the person's host (docs/adr/0020-ping.md)",
+        ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping on Linux, over the datagram ICMP socket a user may open (docs/adr/0020-ping.md)",
+        ["Thermi.Releases/Server.cs"] = "the owner's test channel on their own PC, which no release ships",
+    };
+
+    // Only the files listed open a connection, a name looked up included, so a new one is a decision of its own.
+    [Fact]
+    public void OnlyTheFilesListedReachTheNetwork()
+    {
+        // A type made with a target-typed new reaches the network as one named after new does.
+        string[] made = ["using var ping = new Ping();", "private readonly HttpClient _http = new(handler);", "Socket Open() => new(family);"];
+        Assert.All(made, line => Assert.Matches(NetworkApi(), line));
+        // A file listed for a Unix socket opens that alone, or one systemd hands it, which its unit declares a Unix one.
+        string[] beyond = ["new Socket(SocketType.Stream, ProtocolType.Tcp)", "socket.ConnectAsync(IPAddress.Loopback, 80);", "Socket Open() => new(family);"];
+        string[] unix = ["new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)", "new Socket(new SafeSocketHandle(handle, true))"];
+        Assert.All(beyond, line => Assert.Matches(BeyondUnixSockets(), line));
+        Assert.All(unix, line => Assert.DoesNotMatch(BeyondUnixSockets(), line));
+        var src = Path.Combine(Root, "src");
+        var reaching = RepoFiles([".cs"])
+            .Where(path => !Path.GetRelativePath(src, path).StartsWith("..", StringComparison.Ordinal))
+            .Where(path => NetworkApi().IsMatch(CodeComment().Replace(File.ReadAllText(path), "")))
+            .Select(path => Path.GetRelativePath(src, path).Replace('\\', '/'))
+            .ToHashSet(StringComparer.Ordinal);
+
+        AssertNone(reaching.Where(name => !ReachTheNetwork.ContainsKey(name))
+            .Select(name => $"src/{name} opens a connection: list it here with why, and say so in README's Privacy")
+            .Concat(ReachTheNetwork.Keys.Where(name => !reaching.Contains(name))
+                .Select(name => $"src/{name} is listed as reaching the network, but it is gone or opens none: drop it from the list"))
+            .Concat(ReachTheNetwork.Where(entry => entry.Value.Contains("Unix socket", StringComparison.Ordinal) && reaching.Contains(entry.Key))
+                .Where(entry => BeyondUnixSockets().IsMatch(CodeComment().Replace(File.ReadAllText(Path.Combine(src, entry.Key)), "")))
+                .Select(entry => $"src/{entry.Key} is listed for a Unix socket, but it opens another: say why in its line instead")));
+    }
+
+    private const string NetworkType =
+        @"(System\.Net\.(\w+\.)*)?(Ping|Socket|TcpClient|UdpClient|TcpListener|HttpClient|HttpListener|SocketsHttpHandler|ClientWebSocket|WebClient)";
+
+    // Each made after new, or by a target-typed new where a field, property, local or method of that type is declared.
+    [GeneratedRegex(
+        @"\bnew\s+" + NetworkType + @"\s*[({]"
+            + @"|\b" + NetworkType + @"\??\s+\w+(\s*\{[^}]*\}|\([^)]*\)\s*=>)?\s*=?\s*new\s*\("
+            + @"|\bDns\.\w+|\bWebRequest\.Create",
+        RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex NetworkApi();
+
+    // A socket made with no Unix family first, or by a target-typed new; or an address, a name or a client of the network's.
+    [GeneratedRegex(
+        @"\bnew\s+(System\.Net\.Sockets\.)?Socket\s*\((?!\s*(AddressFamily\.Unix|new\s+SafeSocketHandle)\b)"
+            + @"|\bSocket\??\s+\w+(\s*\{[^}]*\}|\([^)]*\)\s*=>)?\s*=?\s*new\s*\("
+            + @"|\bAddressFamily\.InterNetwork|\bIP(Address|EndPoint)\b|\bDnsEndPoint\b|\bDns\.\w+"
+            + @"|\b(TcpClient|UdpClient|TcpListener|HttpClient|HttpListener|SocketsHttpHandler|ClientWebSocket|WebClient)\b",
+        RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex BeyondUnixSockets();
 
     // What every OS's host shares runs on any OS (docs/adr/0018-shared-and-windows-projects.md): it targets plain net10.0,
     // and no project it builds on, however far down, targets Windows alone or is one of Linux's, which target plain net10.0

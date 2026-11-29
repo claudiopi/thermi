@@ -41,4 +41,17 @@ internal static class ProcessTree
 
         return found;
     }
+
+    /// <summary>A process's command line, its arguments split; none once it ended, as a child may between the table and its line.</summary>
+    public static string[] CommandOf(int pid)
+    {
+        try
+        {
+            return File.ReadAllText($"/proc/{pid}/cmdline").Split('\0');
+        }
+        catch (IOException)
+        {
+            return [];
+        }
+    }
 }

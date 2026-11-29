@@ -59,7 +59,8 @@ public sealed partial class ServiceTests
         {
             var expected = SensorMap.Read(was, OverlayConfig.First);
             var readings = SensorMap.Read(now, OverlayConfig.First);
-            foreach (var metric in Metrics.All.Where(metric => metric.Label is not (MetricLabel.Fps or MetricLabel.Bat)))
+            // The ping is the user's process's own, never the service's.
+            foreach (var metric in Metrics.All.Where(metric => metric.Label is not (MetricLabel.Fps or MetricLabel.Bat or MetricLabel.Ping)))
             {
                 var missing = Missing(tree, metric, second);
                 // Rates read as a change since the second before, so the first second has none yet; every other metric reads in it.

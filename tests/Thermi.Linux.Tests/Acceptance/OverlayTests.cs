@@ -353,7 +353,7 @@ public sealed partial class OverlayTests
         await desktop.Session.RunAsync(Built.Program("thermi"), desktop.Kind == DesktopKind.Gnome ? [] : LauncherArgs(), cancel: cancel);
         await opened;
         var overlay = int.Parse(await units.SystemctlAsync(["show", "-p", "MainPID", "--value", "thermi.service"], cancel), CultureInfo.InvariantCulture);
-        var window = ProcessTree.Under(overlay).Single(pid => File.ReadAllText($"/proc/{pid}/cmdline").Split('\0') is [_, "settings", ..]);
+        var window = ProcessTree.Under(overlay).Single(pid => ProcessTree.CommandOf(pid) is [_, "settings", ..]);
         Assert.Equal(0, (await desktop.Session.RunAsync("python3", ["-c", Terminate, $"{window}"], cancel: cancel)).Exit);
         // The overlay tells of a window's error once it read the window's last lines, a second at most after its end.
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel, count: 3);

@@ -5,7 +5,6 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
-using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
@@ -220,15 +219,12 @@ internal sealed class OverlayHost : IDisposable
         }
     }
 
+    // What the overlay shows, the ping included while the service is stopped, as Windows records it.
     private void Record()
     {
-        if (_feed.Latest is not { } snapshot)
-        {
-            return;
-        }
-
+        var snapshot = _feed.Shown;
         var config = Settings.Config;
-        _parts.History.Add([.. config.Overlays.Select(overlay => (overlay, SensorMap.Read(snapshot, overlay)))]);
+        _parts.History.Add(config, snapshot);
         _desk.Notices.Readings(config, snapshot, _screens.Monitors.Any(monitor => monitor.FullScreen));
         _readAt = _parts.Time.GetTimestamp();
         Repaint(second: true);
@@ -343,7 +339,7 @@ internal sealed class OverlayHost : IDisposable
 
     private OverlayPaint SceneOf(ThermiConfig config)
     {
-        var input = new TrayInput(_feed.Latest, _feed.State, _parts.Culture, TextsOf(config), _parts.Look.LightPanels, "")
+        var input = new TrayInput(_feed.Shown, _feed.State, _parts.Culture, TextsOf(config), _parts.Look.LightPanels, "")
         {
             History = _parts.History,
             HideOverlays = _parts.Visibility.HideOverlays,

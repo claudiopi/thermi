@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
+using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
@@ -58,7 +59,8 @@ internal static class OverlayStart
                 return CannotShowCode;
             }
 
-            var sensors = new SocketFeed(time, logs.CreateLogger<SocketFeed>());
+            var sensors = new PingFeed(
+                new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             // A first start is one that found no settings, which thermi then writes.
@@ -69,7 +71,10 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), new ThermiStart(kind, firstStart, unit));
+                // The ping follows the settings this overlay holds, and stops with it.
+                sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();
+                sensors.Follow(null);
             }
 
             await stop.CancelAsync();

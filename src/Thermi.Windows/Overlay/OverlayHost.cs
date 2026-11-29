@@ -119,7 +119,7 @@ internal sealed partial class OverlayHost : IDisposable
     /// <returns>The hotkeys refused, or null for none.</returns>
     public static long? AskHotkeyStatus() => HiddenWindow.Ask(ClassName, HotkeyStatusMessage);
 
-    /// <summary>A fresh snapshot came, on any thread: each overlay adds it to its history on the window's thread.</summary>
+    /// <summary>A fresh snapshot came, or with none an echo ended, on any thread: each overlay adds it to its history on the window's thread.</summary>
     public void Arrived() => Post(SnapshotArrived);
 
     public void Start()
@@ -329,7 +329,7 @@ internal sealed partial class OverlayHost : IDisposable
         }
 
         var config = _settings.Config;
-        _actions.History.Add([.. config.Overlays.Select(overlay => (overlay, SensorMap.Read(snapshot, overlay)))]);
+        _actions.History.Add(config, snapshot);
         _cpu.Sample(ValueTooltips.WantsBusiest(config, snapshot));
 
         // "Notify me" waits out a full-screen app in front on any monitor, as a game or a presentation, as the last paint
