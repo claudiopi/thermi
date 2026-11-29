@@ -172,7 +172,7 @@ public static class Snaps
         // The mark beside the notification area keeps no offset, so the overlay follows the notification area as it grows.
         foreach (var offset in new int?[] { null, Scaled(Margin, screen) })
         {
-            var snap = new SnapConfig(SnapSpot.Taskbar, monitor) { Offset = offset is { } start ? Along(bar, start, width) : null };
+            var snap = new SnapConfig(SnapSpot.Taskbar, monitor) { Offset = offset is { } start ? Along(screen, bar, start, width) : null };
             yield return (snap, At(screen, snap, Orientation.Horizontal, width, height));
         }
     }
@@ -221,19 +221,27 @@ public static class Snaps
     {
         var bar = TaskbarOf(screen)!.Value;
         var reach = Scaled(Reach, screen);
+
+        // Let go over the notification area, it is measured where it would show, beside it, as its mark there is.
+        var x = Math.Min(at.X, Limit(screen, bar) - width);
         var mark = magnets
             ? TaskbarMarks(screen, width, height)
-                .Where(each => Math.Abs(each.At.X - at.X) <= reach)
-                .OrderBy(each => Math.Abs(each.At.X - at.X))
+                .Where(each => Math.Abs(each.At.X - x) <= reach)
+                .OrderBy(each => Math.Abs(each.At.X - x))
                 .Select(each => each.Snap)
                 .FirstOrDefault()
             : null;
-        var along = bar.Left + Along(bar, at.X - bar.Left, width);
+        var along = bar.Left + Along(screen, bar, at.X - bar.Left, width);
         var offset = (BarParts.Beside(screen, bar, along, width) ?? along) - bar.Left;
         return mark ?? new SnapConfig(SnapSpot.Taskbar, screen.Primary ? null : screen.Id) { Offset = offset };
     }
 
-    private static int Along(PixelRect bar, int offset, int width) => Math.Clamp(offset, 0, Math.Max(0, bar.Width - width));
+    /// <summary>Whether an overlay that wide fits on the taskbar between its start and a margin before its notification area or clock.</summary>
+    internal static bool BeforeTray(Screen screen, PixelRect bar, int width) => width <= Limit(screen, bar) - bar.Left;
+
+    // Whole on the taskbar, and clear of its notification area or clock.
+    private static int Along(Screen screen, PixelRect bar, int offset, int width) =>
+        Math.Clamp(offset, 0, Math.Max(0, Limit(screen, bar) - bar.Left - width));
 
     // Across the taskbar, with the overlay's edge that faces it no farther from it than the reach: the bottom edge from a
     // taskbar's top, the top edge from a taskbar's bottom at the top of the screen. The cursor, inside the overlay, is
@@ -290,19 +298,25 @@ public static class Snaps
 
     // Where it cannot sit on a taskbar (vertical overlay, side, hidden or no taskbar, or no room clear of its parts), the
     // offset is from the monitor's left edge, and it sits beside the bar: below one at the top, as GNOME's top bar, else at
-    // the work area's bottom.
+    // the work area's bottom. One too wide for the room before the notification area ends where it would on the taskbar.
     private static Position OnTaskbar(Screen screen, int? offset, Orientation orientation, int width, int height)
     {
-        if (orientation == Orientation.Horizontal
-            && TaskbarOf(screen) is { } bar
-            && BarParts.Beside(screen, bar, bar.Left + Along(bar, offset ?? (RightEnd(screen, bar) - width - bar.Left), width), width) is { } on)
+        var bar = orientation == Orientation.Horizontal ? TaskbarOf(screen) : null;
+        if (bar is { } on
+            && BeforeTray(screen, on, width)
+            && BarParts.Beside(screen, on, on.Left + Along(screen, on, offset ?? (RightEnd(screen, on) - width - on.Left), width), width) is { } along)
         {
-            return new Position(on, bar.Top + ((bar.Height - height) / 2));
+            return new Position(along, on.Top + ((on.Height - height) / 2));
         }
 
         var margin = Scaled(Margin, screen);
         var work = Clear(screen);
         var left = offset is { } kept ? screen.Bounds.Left + kept : work.Right - margin - width;
+        if (bar is { } over && !BeforeTray(screen, over, width))
+        {
+            left = Limit(screen, over) - width;
+        }
+
         var top = screen.Taskbar is { } above && above.Bottom <= work.Top && above.Height > 0
             ? work.Top + margin
             : Math.Max(work.Top, work.Bottom - margin - height);
@@ -325,6 +339,13 @@ public static class Snaps
     // A notification area that does not lie on its taskbar was not found where Windows draws it.
     internal static int RightEnd(Screen screen, PixelRect bar) =>
         screen.Tray is { Width: > 0 } tray && bar.Contains(tray) ? tray.Left - Scaled(Margin, screen) : bar.Right - Scaled(Reserve, screen);
+
+    // The reserve only places an overlay with no offset: one kept at an offset passes it, as nothing is known to lie there.
+    // A notification area at the taskbar's start, as on a right-to-left one, leaves its end free.
+    private static int Limit(Screen screen, PixelRect bar) =>
+        screen.Tray is { Width: > 0 } tray && bar.Contains(tray) && tray.Left + tray.Right > bar.Left + bar.Right
+            ? tray.Left - Scaled(Margin, screen)
+            : bar.Right;
 
     // A taskbar that hides takes none of the work area, and slides over its edge when shown: the band it takes then is kept
     // free, on the edge it lies nearest, so the overlay never sits under it.

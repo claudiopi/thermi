@@ -14,7 +14,7 @@ People who care about their PC want to see its temperatures, loads and fans whil
 4. **It picks what to show.** The settings say which metrics to show: the CPU temperature, the GPU load, the RAM used. Rules find the sensor behind each one, because sensor names differ between PCs.
 5. **It paints.** Values are grouped into pills by their label: CPU, GPU, RAM. A value at its warning threshold is underlined in the warning color; at the critical one it is drawn reversed. Each value keeps the room of its widest number, so the overlay never jitters.
 6. **It stays on top.** Windows lifts the taskbar over everything when it is clicked. The overlay notices at once and goes back on top. Each Linux desktop keeps a window on top its own way, so thermi shows there through each one's: on GNOME, a small Shell extension of thermi's; elsewhere, a layer surface or an X11 dock.
-7. **It stays where you put it.** Dropped on the taskbar or a panel, it stays where you let go. Near a corner it snaps. Two overlays on one taskbar never cover each other. Hold a pill still for half a second and you can drag it off into an overlay of its own. Anything you change can be undone.
+7. **It stays where you put it.** Dropped on the taskbar or a panel, it stays where you let go, clear of the clock and the tray icons. Near a corner it snaps. Two overlays on one taskbar never cover each other. Hold a pill still for half a second and you can drag it off into an overlay of its own. Anything you change can be undone.
 
 If a value cannot be read, thermi shows `–`. Never a zero, and never an old number that looks live.
 

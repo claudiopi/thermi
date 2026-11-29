@@ -55,9 +55,8 @@ public sealed class TaskbarDropTests
     // An overlay 550 × 38 dragged and dropped with its top-left corner at `drop`, with Alt held, or vertical, when it says
     // so. Where it lands: its snap and where it shows, or "free" where it is kept.
     [Theory] // Rows: a mark's or an edge's reach at 96 and 97 px, each corner and taskbar, Alt on it, near a corner and off both, the top bar's, Plasma's start
-    // On the taskbar, anywhere along it, over the app buttons or the notification area too, kept whole on it.
+    // On the taskbar, anywhere along it, over the app buttons too, kept whole on it.
     [InlineData("300,1420", "Taskbar 300,1397")]
-    [InlineData("2200,1397", "Taskbar 2010,1397")]
     // Its marks pull within 96 px along it, and no farther.
     [InlineData("1556,1397", "Taskbar 1652,1397")]
     [InlineData("1555,1397", "Taskbar 1555,1397")]
@@ -219,12 +218,14 @@ public sealed class TaskbarDropTests
     // to its edge; one grown past the room the others leave there shows at that room, never smaller than at 100 %, so none
     // leaves the taskbar, covers another or goes back over the app buttons. Where the room is less than that (QA round 6,
     // a taskbar nearly full), none shows smaller: the one before is held back over the app buttons. Each, in order, shows at
-    // the width it has room for, beside the others as they show.
-    [Theory] // Rows: a reproduction each, of the night QA's covered neighbour and QA round 6's nearly full taskbar
+    // the width it has room for, beside the others as they show. One too wide for the taskbar shows beside it, at `x,y`,
+    // and pushes none on it.
+    [Theory] // Rows: a reproduction each, of the night QA's covered neighbour and QA round 6's nearly full taskbar, and one too wide
     [InlineData("8:308 tray:319", "8 1883")]
+    [InlineData("100:300 tray:2300", "100 0,1298")]
     [InlineData("1567:432@2 tray:319", "1567 1883")]
     [InlineData("100:600 650:300", "100 708")]
-    [InlineData("1500:600@2 2000:500", "1500 2000")]
+    [InlineData("1200:600@2 1700:500", "1200 1700")]
     [InlineData("100:1800@2 tray:500", "100 1702")]
     [InlineData("1700:300 tray:600", "1294 1602")]
     public void OverlaysOnOneTaskbarNeverCoverEachOther(string overlays, string shown)
@@ -240,9 +241,10 @@ public sealed class TaskbarDropTests
 
         var places = Enumerable.Range(0, configs.Count).Select(index => TaskbarRow.Locate(configs, index, [Tall], (widths[index], Height), boxes)!).ToList();
 
-        Assert.Equal(shown, string.Join(' ', places.Select(place => place.X.ToString(CultureInfo.InvariantCulture))));
-        Assert.All(places, place => Assert.Equal(1373, place.Y));
-        Assert.All(places.Skip(1), (place, at) => Assert.True(place.X >= places[at].X + widths[at], "Apart."));
+        Assert.Equal(shown, string.Join(' ', places.Select(place =>
+            place.Y == 1373 ? place.X.ToString(CultureInfo.InvariantCulture) : string.Create(CultureInfo.InvariantCulture, $"{place.X},{place.Y}"))));
+        var on = places.Select((place, at) => (place.X, Right: place.X + widths[at], place.Y)).Where(place => place.Y == 1373).ToList();
+        Assert.All(on.Skip(1), (place, at) => Assert.True(place.X >= on[at].Right, "Apart."));
     }
 
     // QA round 5: two overlays on one taskbar, and hiding the one beside the notification area moved the other 631 px; after

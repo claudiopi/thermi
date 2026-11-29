@@ -12,10 +12,11 @@ public delegate PixelRect OverlayFit(int overlay, Func<(int Width, int Height), 
 /// <summary>
 /// Overlays that share a horizontal taskbar, laid out together so none covers another: one that overlaps the next pushes
 /// it along, toward the notification area, a margin away, and never back toward the taskbar's start, where the app
-/// buttons are. One that grows past the room the others leave toward the notification area's edge, or where the last was
-/// dropped past it, shows smaller. On a taskbar with parts no overlay covers, as GNOME's top bar, each room between them
-/// is such a row of its own. Overlays that do not overlap stay where their snaps put them. A gesture or an edit that
-/// pushes one stores where it was pushed to as its own place (<see cref="Settle"/>), so it never moves back by itself.
+/// buttons are. One that grows past the room the others leave toward the notification area's edge, or, where that is not
+/// found, where the last was dropped past its reserve, shows smaller. On a taskbar with parts no overlay covers, as
+/// GNOME's top bar, each room between them is such a row of its own. Overlays that do not overlap stay where their snaps
+/// put them. A gesture or an edit that pushes one stores where it was pushed to as its own place (<see cref="Settle"/>),
+/// so it never moves back by itself.
 /// </summary>
 public static class TaskbarRow
 {
@@ -278,7 +279,8 @@ public static class TaskbarRow
 
     private static PixelRect Box(Position at, (int Width, int Height) size) => new(at.X, at.Y, at.X + size.Width, at.Y + size.Height);
 
-    // The last keeps to the notification area's edge, or to where it was dropped past it, and never leaves its room.
+    // The last keeps to the notification area's edge, or, where that is not found, to where it was dropped past its
+    // reserve, and never leaves its room.
     private static int End(List<(int At, int Left, int Width)> row, Screen screen, PixelRect room) =>
         Math.Min(room.Right, Math.Max(row[^1].Left + row[^1].Width, Snaps.RightEnd(screen, Snaps.TaskbarOf(screen)!.Value)));
 

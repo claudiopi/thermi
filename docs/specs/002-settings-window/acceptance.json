@@ -828,7 +828,7 @@
         "R30",
         "R181"
       ],
-      "description": "Given an overlay on the taskbar at an offset, and one without, when the notification area grows, the taskbar moves to the top, the screen narrows or changes scale, the taskbar hides or stands on a side, or its notification area is not found, then the first keeps its offset, whole on the taskbar, or floats just above the work area's bottom where it cannot sit on the taskbar; the second follows the notification area, or keeps its distance from the end.",
+      "description": "Given an overlay on the taskbar at an offset, and one without, when the notification area grows, the taskbar moves to the top, the screen narrows or changes scale, the taskbar hides or stands on a side, or its notification area is not found, then the first keeps its offset, whole on the taskbar before the notification area, or floats just above the work area's bottom where it cannot sit on the taskbar; the second follows the notification area, or keeps its distance from the end.",
       "check": "OnTheTaskbarAnOverlayKeepsItsPlaceAlongIt",
       "passes": true
     },
@@ -1535,6 +1535,15 @@
       ],
       "description": "Given a ping host typed as an IPv4 address, a name with spaces around it, an IPv6 address, empty, or text that is no host, a multicast group's address or too long, when the window or an agent sets it, then a host is kept trimmed and empty pings 1.1.1.1, the rest is refused and changes nothing, and undo puts the host back.",
       "check": "ThePingsHostIsANameOrAnAddress",
+      "passes": true
+    },
+    {
+      "id": "A368",
+      "covers": [
+        "R30"
+      ],
+      "description": "Given a 1280 × 720 monitor at 150 % with 905 px before its notification area, when an overlay on its taskbar is a table of: as wide as that room, kept at an offset that would reach the notification area, dropped over it, 961 px wide as the monitor narrows from 1920 and widens again, or 961 px wide on a right-to-left taskbar, whose notification area lies at its start, then it never covers the notification area: it sits beside it on the taskbar, or, too wide, just above the taskbar with its right edge there, and back at its offset on the taskbar once it fits; on the right-to-left taskbar it keeps its offset.",
+      "check": "ADockedOverlayNeverCoversTheNotificationArea",
       "passes": true
     }
   ]

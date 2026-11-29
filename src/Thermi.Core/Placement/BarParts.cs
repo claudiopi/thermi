@@ -8,8 +8,9 @@ namespace Thermi.Core.Placement;
 /// </summary>
 internal static class BarParts
 {
-    /// <summary>Whether an overlay that wide fits in a room of the taskbar.</summary>
-    public static bool Fits(Screen screen, PixelRect bar, int width) => Beside(screen, bar, bar.Left, width) is not null;
+    /// <summary>Whether an overlay that wide fits in a room of the taskbar, clear of its notification area or clock.</summary>
+    public static bool Fits(Screen screen, PixelRect bar, int width) =>
+        Snaps.BeforeTray(screen, bar, width) && Beside(screen, bar, bar.Left, width) is not null;
 
     /// <summary>Whether the taskbar tells parts, as GNOME's top bar does and Windows' does not.</summary>
     public static bool Any(Screen screen) => Parts(screen).Any();
@@ -19,10 +20,9 @@ internal static class BarParts
     /// the taskbar, as for one beside it.
     /// </summary>
     public static (int Left, int Right)? Lane(Screen screen, PixelRect bar, PixelRect box) =>
-        !Any(screen) ? (bar.Left, bar.Right)
-        : box.Overlaps(bar)
-            ? Gaps(screen, bar, Parts(screen)).Where(gap => box.Left >= gap.Left && box.Right <= gap.Right).Select(gap => ((int, int)?)gap).FirstOrDefault()
-        : null;
+        !box.Overlaps(bar) ? null
+        : !Any(screen) ? (bar.Left, bar.Right)
+        : Gaps(screen, bar, Parts(screen)).Where(gap => box.Left >= gap.Left && box.Right <= gap.Right).Select(gap => ((int, int)?)gap).FirstOrDefault();
 
     /// <summary>
     /// Where an overlay that would sit at <paramref name="left"/> goes: in the room that holds it nearest that, or null where

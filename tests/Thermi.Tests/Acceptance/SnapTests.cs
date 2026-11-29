@@ -1,3 +1,4 @@
+using System.Globalization;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -48,14 +49,13 @@ public sealed class SnapTests
     // An overlay 600 × 57 on the main taskbar, 1000 px from its start, or with no offset, as the taskbar and the desktop
     // change around it: its top-left corner. Nothing on the taskbar moves it, not the app buttons, the notification area
     // or another overlay, which the screen does not even hold; it follows the taskbar to the top, keeps its offset,
-    // clamped on the taskbar, at another resolution or scale, and floats just above the work area's bottom at its offset
-    // where the taskbar hides or stands on a side. Without an offset it sits beside the notification area, or a fixed
-    // reserve from the end where that is not found.
-    [Theory] // Rows: each change of the taskbar its step states, with and without an offset, and the clamp on a narrow screen
+    // clamped before the notification area, at another resolution or scale, and floats just above the work area's bottom
+    // at its offset where the taskbar hides or stands on a side. Without an offset it sits beside the notification area, or
+    // a fixed reserve from the end where that is not found.
+    [Theory] // Rows: each change of the taskbar its step states, with and without an offset
     [InlineData("tray grown", 1000, 1000, 1375)]
     [InlineData("at the top", 1000, 1000, 7)]
     [InlineData("1920 wide", 1000, 1000, 1375)]
-    [InlineData("1280 wide", 1000, 680, 1375)]
     [InlineData("at 100 %", 1000, 1000, 1375)]
     [InlineData("hides", 1000, 1000, 1356 - 72 - 57 + 72)]
     [InlineData("on a side", 1000, 1000, 1428 - 57)]
@@ -75,7 +75,6 @@ public sealed class SnapTests
                 Tray = new PixelRect(2200, 0, 2560, 72),
             },
             "1920 wide" => Wide(1920),
-            "1280 wide" => Wide(1280),
             "at 100 %" => Main with { Scale = 1 },
             "hides" => Main with { Work = Main.Bounds, Taskbar = new PixelRect(0, 1436, 2560, 1508) },
             "on a side" => Main with { Work = new PixelRect(0, 0, 2464, 1440), Taskbar = new PixelRect(2464, 0, 2560, 1440) },
@@ -91,6 +90,45 @@ public sealed class SnapTests
                 Bounds = new PixelRect(0, 0, width, 1440),
                 Work = new PixelRect(0, 0, width, 1368),
                 Taskbar = new PixelRect(0, 1368, width, 1440),
+                Tray = new PixelRect(width - 300, 1368, width, 1440),
+            };
+        }
+    }
+
+    // Monitors at 150 % in turn, as a remote session resizes one, each with 72 px of taskbar and 905 px, or 1488, before a
+    // margin from its notification area; an overlay 57 px high, at no offset, an offset or dropped, and where it lands on
+    // each: never over the notification area. As wide as the room, it fits; too wide, it sits just above the taskbar with
+    // its right edge at that margin, held on the monitor, and back on the taskbar at its offset once it fits again. On a
+    // right-to-left taskbar, whose notification area lies at its start, the end is free.
+    [Theory]
+    [InlineData("1280", 905, "beside", "0,655")]
+    [InlineData("1280", 600, "offset 500", "305,655")]
+    [InlineData("1280", 600, "drop 500", "305,655")]
+    [InlineData("rtl", 961, "offset 319", "319,655")]
+    [InlineData("1920 1280 1920", 961, "offset 319", "319,1015 0,579 319,1015")]
+    public void ADockedOverlayNeverCoversTheNotificationArea(string desktops, int width, string placed, string lands)
+    {
+        var screens = desktops.Split(' ').Select(desktop => desktop switch
+        {
+            "1280" => Remote(1280, 720, (917, 1280)),
+            "rtl" => Remote(1280, 720, (0, 363)),
+            _ => Remote(1920, 1080, (1500, 1920)),
+        }).ToList();
+        var at = placed.Split(' ') is [_, var number] ? int.Parse(number, CultureInfo.InvariantCulture) : (int?)null;
+        var overlay = placed.StartsWith("drop", StringComparison.Ordinal)
+            ? new OverlayConfig { Snap = Snaps.Near([screens[0]], Orientation.Horizontal, width, 57, new Position(at!.Value, 655)) }
+            : OnTaskbar(at);
+
+        var shown = screens.Select(screen => Snaps.Locate(overlay, [screen], width, 57)!).Select(each => $"{each.X},{each.Y}");
+
+        Assert.Equal(lands, string.Join(' ', shown));
+
+        static Screen Remote(int width, int height, (int Left, int Right) tray)
+        {
+            return new Screen("main", true, new PixelRect(0, 0, width, height), new PixelRect(0, 0, width, height - 72), 1.5)
+            {
+                Taskbar = new PixelRect(0, height - 72, width, height),
+                Tray = new PixelRect(tray.Left, height - 72, tray.Right, height),
             };
         }
     }
