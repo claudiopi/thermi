@@ -40,7 +40,8 @@ internal sealed record TestMonitor(int Width, int Height, double Scale = 1);
 /// </summary>
 internal sealed class TestDesktop : IAsyncDisposable
 {
-    // The tests' panel, or its pixel alone, on a compositor nested in X11, which says when the screen shows what was sent before.
+    // What says when the screen shows what was sent before: on a compositor nested in X11 the tests' panel, or its pixel
+    // alone; on X11, the screen's pixel (ScreenPixel).
     private SessionProcess? _panel;
     private XfceDesktop? _xfce;
 
@@ -371,6 +372,7 @@ internal sealed class TestDesktop : IAsyncDisposable
     {
         _xfce = await XfceDesktop.StartAsync(Session, monitors, panel, cancel).ConfigureAwait(false);
         await WaitForNameAsync("org.xfce.Panel", cancel).ConfigureAwait(false);
+        _panel = await ScreenPixel.ShowAsync(Session, cancel).ConfigureAwait(false);
     }
 
     // Weston's kiosk shell offers neither the Shell's extension nor layer surfaces; the client it starts says it is up, and

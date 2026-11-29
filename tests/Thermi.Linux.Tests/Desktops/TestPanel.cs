@@ -103,13 +103,14 @@ internal static class TestPanel
 
     /// <summary>
     /// Returns once the compositor drew three frames from now: KWin and Sway nested in X11 put a frame on the X server's
-    /// screen only after they told the client, so a screenshot taken at once can miss what a client just showed.
+    /// screen only after they told the client, so a screenshot taken at once can miss what a client just showed. The
+    /// screen's pixel of X11 (<see cref="X11.ScreenPixel"/>) answers alike, once the screen shows its change.
     /// </summary>
     public static async Task FramedAsync(SessionProcess panel, CancellationToken cancel)
     {
         await panel.Input.WriteLineAsync("frames").ConfigureAwait(false);
         await panel.Input.FlushAsync(cancel).ConfigureAwait(false);
         var said = await panel.Out.ReadLineAsync(cancel).ConfigureAwait(false);
-        _ = said == "framed" ? 0 : throw new InvalidOperationException($"The panel drew no frame: {panel.Error.Text}");
+        _ = said == "framed" ? 0 : throw new InvalidOperationException($"The screen showed no frame: {panel.Error.Text}");
     }
 }
