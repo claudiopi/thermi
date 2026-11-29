@@ -35,6 +35,8 @@ contents:
     dst: /etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop
   - src: ${THERMI_FILES}/thermi/etc/sway/config.d/60-thermi.conf
     dst: /etc/sway/config.d/60-thermi.conf
+  - src: ${THERMI_FILES}/thermi/usr/share/metainfo/io.github.claudiopi.thermi.metainfo.xml
+    dst: /usr/share/metainfo/io.github.claudiopi.thermi.metainfo.xml
   - src: ${THERMI_FILES}/thermi/usr/share/icons/
     dst: /usr/share/icons/
     type: tree

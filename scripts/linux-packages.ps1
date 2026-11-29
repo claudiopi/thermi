@@ -112,6 +112,19 @@ function Write-Icons([string]$Share) {
     }
 }
 
+# The release date is the commit's, or SOURCE_DATE_EPOCH's, so a build is reproducible.
+function Write-Metainfo([string]$From, [string]$To) {
+    $epoch = $env:SOURCE_DATE_EPOCH
+    if (-not $epoch) {
+        $epoch = git -C $root log -1 --format=%ct
+        if ($LASTEXITCODE -ne 0) { throw 'The release date is the commit''s: pack from a clone, or set SOURCE_DATE_EPOCH.' }
+    }
+    $date = [DateTimeOffset]::FromUnixTimeSeconds([long]$epoch).UtcDateTime.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    $text = (Get-Content $From -Raw).Replace('@VERSION@', $PackageVersion).Replace('@DATE@', $date).
+        Replace('@TYPE@', $(if ($Version.Contains('-')) { 'development' } else { 'stable' }))
+    Write-Text $text $To
+}
+
 function New-Trees([string]$Rid, [string]$Files) {
     $sensors, $thermi = (Join-Path $Files 'thermi-sensors'), (Join-Path $Files 'thermi')
     $lib = Join-Path $sensors 'usr' 'lib' 'thermi'
@@ -134,6 +147,8 @@ function New-Trees([string]$Rid, [string]$Files) {
     $signIn = 'io.github.claudiopi.thermi-sign-in.desktop'
     Copy-Text (Join-Path $packaging $signIn) (Join-Path $thermi "etc/xdg/autostart/$signIn")
     Copy-Text (Join-Path $packaging '60-thermi.conf') (Join-Path $thermi 'etc/sway/config.d/60-thermi.conf')
+    $metainfo = 'io.github.claudiopi.thermi.metainfo.xml'
+    Write-Metainfo (Join-Path $packaging $metainfo) (Join-Path $thermi "usr/share/metainfo/$metainfo")
     Write-Icons (Join-Path $thermi 'usr' 'share')
     # The extension's own files, not its README or its lint's settings.
     $extension = Join-Path $thermi 'usr/share/gnome-shell/extensions/thermi@claudiopi.github.io'

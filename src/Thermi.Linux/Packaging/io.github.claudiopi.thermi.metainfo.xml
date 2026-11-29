@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- App Center reads only a repository's AppStream catalog, never installed metainfo, so a catalog is composed from this. -->
+<component type="desktop-application">
+  <id>io.github.claudiopi.thermi</id>
+  <!-- Discover finds an installed app only through this; the AUR names the package thermi-bin. -->
+  <pkgname>thermi</pkgname>
+  <launchable type="desktop-id">io.github.claudiopi.thermi.desktop</launchable>
+  <name>thermi</name>
+  <summary>A light, always-on-top hardware monitor</summary>
+  <developer id="io.github.claudiopi">
+    <name>Claudio Pi</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      CPU, GPU, RAM, fans and voltages in a small overlay you place anywhere: over a panel, in a corner, or floating.
+    </p>
+    <ul>
+      <li>Shows the values you pick, such as temperatures, loads, power, clocks, voltages, memory and fan speeds, in small pills that stay above every window and the desktop's panels.</li>
+      <li>Colors a value at its warning and critical thresholds, and shows a dash for one it cannot read: never a zero, never an old number that looks live.</li>
+      <li>A settings window picks the values, the look, the place, the thresholds and the hotkeys, with undo.</li>
+      <li>Reads the sensors in a service that runs as a user of its own, with no root and no driver.</li>
+      <li>AI agents and other programs read the sensors and change the settings with thermi-cli, from any shell or as an MCP server.</li>
+    </ul>
+  </description>
+  <url type="homepage">https://github.com/claudiopi/thermi</url>
+  <url type="bugtracker">https://github.com/claudiopi/thermi/issues</url>
+  <url type="vcs-browser">https://github.com/claudiopi/thermi</url>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <keywords>
+    <keyword>temperature</keyword>
+    <keyword>fan</keyword>
+    <keyword>sensors</keyword>
+    <keyword>overlay</keyword>
+  </keywords>
+  <provides>
+    <binary>thermi</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@" type="@TYPE@"/>
+  </releases>
+</component>

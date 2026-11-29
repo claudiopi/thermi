@@ -19,7 +19,7 @@ public sealed partial class PackageTests
 
     private static readonly string[] ThermiFiles =
     [
-        "/usr/bin/thermi", "/usr/lib/systemd/user/thermi.service", "/usr/share/applications/io.github.claudiopi.thermi.desktop",
+        "/usr/bin/thermi", "/usr/lib/systemd/user/thermi.service", "/usr/share/applications/io.github.claudiopi.thermi.desktop", Metainfo,
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/desktop.js",
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/extension.js",
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/metadata.json",
@@ -27,6 +27,8 @@ public sealed partial class PackageTests
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/protocol.js",
         SignInEntry, SwaySignIn,
     ];
+
+    private const string Metainfo = "/usr/share/metainfo/io.github.claudiopi.thermi.metainfo.xml";
 
     // The person's own: the link that starts the overlay at sign-in, and the extension the Shell installs for them.
     private const string StartsAtSignIn = "/home/person/.config/systemd/user/graphical-session.target.wants/thermi.service";
@@ -83,6 +85,8 @@ public sealed partial class PackageTests
         var tool = Tool.Of(row);
         await using var pc = await Container.BootAsync(session, tool.Image, session.Home, cancel);
         await pc.MustAsync(tool.Prepare(), cancel);
+        // What reads the metainfo, from the distribution alone, before the package adds thermi's repository.
+        await pc.MustAsync(Container.Installs(tool.Image, "appstream"), cancel);
 
         // thermi-cli reads the service, which its socket starts: what the package started, which its removal stops.
         await pc.MustAsync(tool.Install("thermi-sensors"), cancel);
@@ -106,6 +110,13 @@ public sealed partial class PackageTests
         var signed = await pc.RunAsync(tool.SignedRepository(), cancel);
         var arm64 = await pc.RunAsync(tool.Arm64(), cancel);
         var profile = await pc.RunAsync(tool.AppArmor(), cancel);
+        // Discover finds an installed app only through the package its metainfo names. grep reads all that appstreamcli
+        // tells: one that left at the first match would end appstreamcli on a broken pipe, which pipefail counts.
+        var metainfo = await pc.RunAsync(
+            $"appstreamcli validate --pedantic --strict --no-net {Metainfo}"
+                + $" && grep -Eq '<release version=\"[0-9][^\"@]*\" date=\"[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\"' {Metainfo}"
+                + $" && appstreamcli get --details io.github.claudiopi.thermi | grep -x 'Package: {tool.Package("thermi")}'",
+            cancel);
         // The overlay as the window starts it where no graphical session came, as on Xfce or Sway: a unit of its own, which
         // a removal stops as it does thermi.service, never left running on deleted files.
         await pc.MustAsync($"{Lingers} && systemd-run --user --machine=person@ --unit={Fallback} /usr/bin/sleep infinity", cancel);
@@ -154,6 +165,7 @@ public sealed partial class PackageTests
         Assert.True(signed.Exit == 0, $"No signed repository of thermi's: {signed.Error}");
         Assert.True(arm64.Exit == 0, $"No arm64 package of the same version: {arm64.Error}");
         Assert.True(profile.Exit == 0, $"thermi's AppArmor profile: {profile.Out}{profile.Error}");
+        Assert.True(metainfo.Exit == 0, $"thermi's AppStream metainfo: {metainfo.Out}{metainfo.Error}");
         // A purge, or a removal where the package manager has none, leaves each person's settings and no socket to listen.
         Assert.Equal("{}", kept.Out.Trim());
         Assert.NotEqual(0, linked.Exit);

@@ -37,5 +37,7 @@ package_thermi-bin() {
     conflicts=(thermi)
     install=thermi-bin.install
     cp -a "thermi-${pkgver}/thermi/." "${pkgdir}/"
+    # The metainfo names the package that holds it, which the AUR names thermi-bin.
+    sed -i 's|<pkgname>thermi</pkgname>|<pkgname>thermi-bin</pkgname>|' "${pkgdir}/usr/share/metainfo/io.github.claudiopi.thermi.metainfo.xml"
     install -Dm644 "${pkgdir}/usr/share/doc/thermi/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }
