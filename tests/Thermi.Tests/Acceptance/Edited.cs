@@ -16,8 +16,9 @@ internal static class Edited
     /// <summary>An edit the window makes and keeps for undo.</summary>
     public static ThermiConfig Done(UndoHistory history, ThermiConfig config, Func<ThermiConfig, EditResult> edit)
     {
-        var edited = Done(edit(config));
-        history.Record(config, edited);
+        var result = edit(config);
+        var edited = Done(result);
+        history.Record(config, edited, result.Step);
         return edited;
     }
 

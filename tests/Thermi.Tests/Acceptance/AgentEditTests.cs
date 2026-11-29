@@ -18,8 +18,9 @@ namespace Thermi.Tests.Acceptance;
 public sealed class AgentEditTests
 {
     // Edits of a chart's lines, a look's and a slider's typed number are the window's gestures, its look command's and its
-    // boxes', never an agent's edit; an undo or a look the window kept leaves the rest of a case to the window.
-    private static readonly string[] WindowsOwn = ["line", "typedLine", "addLine", "look", "typed"];
+    // boxes', and a choice of the welcome is the window's alone, never an agent's edit; an undo or a look the window kept
+    // leaves the rest of a case to the window.
+    private static readonly string[] WindowsOwn = ["line", "typedLine", "addLine", "look", "typed", "preset"];
 
     private static readonly Snapshot Admin = TestRecordings.Read(TestRecordings.Admin);
 
@@ -125,6 +126,7 @@ public sealed class AgentEditTests
         """{"kind":"nothing"}""",
         """{"kind":"line","item":"cpu.load","line":"warning","value":50}""",
         """{"kind":"look","overlay":0,"name":"Night"}""",
+        """{"kind":"preset","overlay":0,"preset":"gaming"}""",
         """{"kind":"threshold","warning":70}""",
         """{"kind":"place","overlay":0,"x":1}""",
         """{"kind":"item","item":"cpu.load","field":"nothing","value":1}""",

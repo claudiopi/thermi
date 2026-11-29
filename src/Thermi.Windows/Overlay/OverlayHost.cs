@@ -98,8 +98,8 @@ internal sealed partial class OverlayHost : IDisposable
     internal ThermiTray? Tray { get; private set; }
 
     /// <summary>
-    /// Whether this is thermi's first start, which lasts until the window first opens: its notice shows, and the values' tooltips
-    /// offer to set thermi up.
+    /// Whether this is thermi's first start, which lasts until the window first opens: the window opens on the welcome, and the
+    /// values' tooltips offer to set thermi up.
     /// </summary>
     internal bool FirstStart { get; init; }
 
@@ -367,7 +367,7 @@ internal sealed partial class OverlayHost : IDisposable
             }
         }
 
-        Tray?.Refresh(new TrayState(scene, _link.WindowOpen, !_link.OpenedOnce));
+        Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
         _log.Painted();
     }
 

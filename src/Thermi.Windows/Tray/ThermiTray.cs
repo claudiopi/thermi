@@ -14,11 +14,8 @@ using OverlayScene = Thermi.Windows.Overlay.OverlayScene;
 
 namespace Thermi.Windows.Tray;
 
-/// <summary>
-/// What the tray refreshes from besides the host's own state: the scene painted, whether the window is open, and whether it
-/// has not opened since thermi's first start.
-/// </summary>
-internal sealed record TrayState(OverlayScene Scene, bool WindowOpen, bool FirstStart);
+/// <summary>What the tray refreshes from besides the host's own state: the scene painted, and whether the window is open.</summary>
+internal sealed record TrayState(OverlayScene Scene, bool WindowOpen);
 
 /// <summary>What the tray reaches in the host: its window, settings, visibility, overlays and actions, and the sensor service's state.</summary>
 internal sealed record TrayParts(
@@ -32,7 +29,7 @@ internal sealed record TrayParts(
 
 /// <summary>
 /// thermi's icon and the items' icons, in the host's process: their refresh with thermi's mark, the notices from
-/// thermi's icon (the first run, hidden overlays, click-through and "Notify me"), what a click or Enter on an icon does,
+/// thermi's icon (hidden overlays, click-through and "Notify me"), what a click or Enter on an icon does,
 /// and thermi's menu and each overlay's, built from Core's <see cref="Menus"/>.
 /// </summary>
 internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
@@ -77,9 +74,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
         _icons.Refresh(icons, TrayIcons.SizeAt((uint)Math.Round((primary?.Scale ?? 1) * 96)));
 
         // A change while the window is open is taken as the window's, whose list already says what is hidden.
-        var driver = input.Service != ServiceState.Running ? false : scene.Snapshot is { } read ? SensorMap.DriverMayBeMissing(read) : (bool?)null;
-        var told = new NoticeInput(scene.Config, parts.Visibility.HideOverlays, state.WindowOpen, state.FirstStart) { DriverMissing = driver };
-        if (_notices.Update(told) is { } notice)
+        if (_notices.Update(new NoticeInput(scene.Config, parts.Visibility.HideOverlays, state.WindowOpen)) is { } notice)
         {
             Tell(notice, scene.Config);
         }
@@ -193,8 +188,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
 
     private void Clicked(Notice notice)
     {
-        _ = NoticeChoices.Choose(
-            notice, NoticeChoices.Clicked(notice), notice, Settings, parts.Visibility, Actions.Settle, () => Actions.OpenSettings(0, null));
+        _ = NoticeChoices.Choose(notice, NoticeChoices.Clicked(notice), notice, Settings, parts.Visibility, Actions.Settle);
         Actions.RequestPaint();
     }
 }

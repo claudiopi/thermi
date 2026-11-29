@@ -16,8 +16,6 @@ public static class NoticeTexts
         var one = notice.Overlays.Count == 1 ? MenuTexts.NameOf(config, notice.Overlays[0], texts) : "";
         return notice.Kind switch
         {
-            NoticeKind.FirstRun => (texts.Of(HostText.FirstRunTitle), texts.Of(HostText.FirstRun)),
-            NoticeKind.FirstRunDriver => (texts.Of(HostText.FirstRunTitle), texts.Of(HostText.FirstRunDriver)),
             NoticeKind.OverlaysHidden when config.Overlays.Count == 1 => (texts.Format(numbers, HostText.OverlayHiddenTitle, one),
                 hotkey is null ? texts.Of(HostText.OverlayHiddenByFlag) : texts.Format(numbers, HostText.OverlayHiddenByFlagHotkey, hotkey)),
             NoticeKind.OverlaysHidden => (texts.Of(HostText.OverlaysHiddenTitle),

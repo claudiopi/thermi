@@ -52,6 +52,7 @@ public static class AgentEdits
         {
             Threshold => Lines(edit),
             Place => Placed(edit),
+            "preset" => throw new AgentInputException("A choice of the welcome is the settings window's: an agent adds, removes and moves items."),
             null => throw new AgentInputException("An edit is a JSON object with a kind."),
             _ => Page(edit.Deserialize<PageEdit>(Options)!, snapshot, texts, altGrKeys),
         };

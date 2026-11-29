@@ -141,6 +141,17 @@ internal class PageBridge : IWindowBridge, IDisposable
 
     public Task<LookSamples> LookSamples(double scale) => Ready(() => _previews.Samples(_looks.Looks(), _texts, scale));
 
+    public Task<IReadOnlyList<PresetView>> Welcome(int room) =>
+        _start.Welcome && !_editor.Config.TipsSeen
+            ? Ready(() => _previews.Presets(room, _texts, _sensors.Latest))
+            : Task.FromResult<IReadOnlyList<PresetView>>([]);
+
+    public Task TipsSeen()
+    {
+        _editor.SeeTips();
+        return Task.CompletedTask;
+    }
+
     public Task<ChartView?> Chart(string id) => Task.FromResult(_charts.Chart(id, _views.Format(_texts)));
 
     public Task ExitThermi()

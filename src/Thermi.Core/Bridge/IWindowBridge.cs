@@ -52,6 +52,16 @@ public interface IWindowBridge
     /// </summary>
     Task<OverlayPicture?> Preview(int overlay, int room);
 
+    /// <summary>
+    /// The welcome's choices, each painted at most <paramref name="room"/> pixels wide, when that is more than 0, as the
+    /// first overlay would show it now; none unless the window opened on the welcome, as on thermi's first start, and
+    /// none once the tips that follow it showed, so a page loaded again never shows it twice.
+    /// </summary>
+    Task<IReadOnlyList<PresetView>> Welcome(int room);
+
+    /// <summary>The tips showed: the settings keep it, outside undo, so they never show again by themselves.</summary>
+    Task TipsSeen();
+
     /// <summary>Each look's sample for its tile, painted as the overlay paints <see cref="Look.LookSample"/> in it.</summary>
     /// <param name="scale">The page's pixels for each at 100 %, so a sample shows one of its pixels in each of the page's.</param>
     Task<LookSamples> LookSamples(double scale);

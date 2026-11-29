@@ -66,6 +66,9 @@ public enum ChangedField
     WindowTheme,
     Agents,
     SensorName,
+
+    /// <summary>A choice of the welcome, which its step names by the choice.</summary>
+    Preset,
     Changes,
     PingHost,
 }
@@ -144,17 +147,20 @@ public sealed class UndoHistory
     }
 
     /// <summary>What the next undo takes back, or null when there is nothing to undo.</summary>
-    public StepName? UndoName => _undo.TryPeek(out var step) ? StepNames.Of(step.Operations) : null;
+    public StepName? UndoName => _undo.TryPeek(out var step) ? step.Name ?? StepNames.Of(step.Operations) : null;
 
     /// <summary>What the next redo makes again, or null when there is nothing to redo.</summary>
-    public StepName? RedoName => _redo.TryPeek(out var step) ? StepNames.Of(step.Operations) : null;
+    public StepName? RedoName => _redo.TryPeek(out var step) ? step.Name ?? StepNames.Of(step.Operations) : null;
 
     public bool CanUndo => _undo.Count > 0;
 
     public bool CanRedo => _redo.Count > 0;
 
-    /// <summary>Keeps an edit the window made as one step, or as part of the gesture in progress. An edit that changed nothing is no step.</summary>
-    public void Record(ThermiConfig before, ThermiConfig after)
+    /// <summary>
+    /// Keeps an edit the window made as one step, or as part of the gesture in progress, called <paramref name="name"/> where
+    /// one is given, which no other change joins. An edit that changed nothing is no step.
+    /// </summary>
+    public void Record(ThermiConfig before, ThermiConfig after, StepName? name = null)
     {
         if (_inGesture)
         {
@@ -163,11 +169,11 @@ public sealed class UndoHistory
             return;
         }
 
-        Keep(before, after, gesture: false);
+        Keep(before, after, gesture: false, name);
     }
 
     // A gesture's step stands alone: no change before or after it within the second joins it.
-    private void Keep(ThermiConfig before, ThermiConfig after, bool gesture)
+    private void Keep(ThermiConfig before, ThermiConfig after, bool gesture, StepName? name = null)
     {
         var operations = ConfigDiff.Between(before, after);
         if (operations.Count == 0)
@@ -181,6 +187,7 @@ public sealed class UndoHistory
             && _time is not null
             && _undo.TryPeek(out var last)
             && !last.Gesture
+            && (last.Name, name) is (null, null)
             && _time.GetElapsedTime(last.At, now) <= Repeat
             && Merged(last.Operations, operations) is { } merged)
         {
@@ -193,7 +200,7 @@ public sealed class UndoHistory
             return;
         }
 
-        _undo.Push(new Step(operations, now, gesture));
+        _undo.Push(new Step(operations, now, gesture, name));
     }
 
     public void BeginGesture()
@@ -303,6 +310,6 @@ public sealed class UndoHistory
         return new UndoResult(config, applied, skipped);
     }
 
-    /// <summary>A step's operations, and when its last change came, on the history's clock.</summary>
-    private sealed record Step(IReadOnlyList<IOperation> Operations, long At, bool Gesture = false);
+    /// <summary>A step's operations, when its last change came on the history's clock, and its name where its fields do not say it.</summary>
+    private sealed record Step(IReadOnlyList<IOperation> Operations, long At, bool Gesture = false, StepName? Name = null);
 }

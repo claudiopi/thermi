@@ -100,6 +100,9 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
     /// <summary>True with <c>--size</c>: the window opens on the overlay's Size row.</summary>
     public bool SizeRow { get; init; }
 
+    /// <summary>True with <c>--welcome</c>: the window opens on the welcome, as thermi's first start asks.</summary>
+    public bool Welcome { get; init; }
+
     /// <summary>What the bridge every OS shares opens with.</summary>
     public PageStart Page => new(Overlay, Texts, Time, Environment.Sensors, Environment.SettingsPath, Environment.Log)
     {
@@ -107,6 +110,7 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
         Pseudo = Pseudo,
         Item = Item,
         SizeRow = SizeRow,
+        Welcome = Welcome,
     };
 
     private void StartLoad(CancellationToken stop) =>
@@ -124,9 +128,9 @@ internal static class WindowProcess
     private static readonly TimeSpan FindFor = TimeSpan.FromSeconds(2);
 
     public static async Task<int> RunAsync(
-        int overlay, WindowEnvironment environment, bool pseudo, TimeProvider time, string? item = null, bool sizeRow = false)
+        int overlay, WindowEnvironment environment, bool pseudo, TimeProvider time, string? item = null, (bool SizeRow, bool Welcome) on = default)
     {
-        if (await ShowAsync(overlay, (item, sizeRow), environment, pseudo, time))
+        if (await ShowAsync(overlay, (item, on.SizeRow, on.Welcome), environment, pseudo, time))
         {
             return 0;
         }
@@ -145,7 +149,8 @@ internal static class WindowProcess
     // The settings are read before the window opens, for its language and its overlays, and every write that waits goes
     // out once it has closed. The sensors are read only while it is open. What fails on the window's thread is thrown
     // again here, so the process's entry logs it.
-    private static async Task<bool> ShowAsync(int overlay, (string? Item, bool SizeRow) on, WindowEnvironment environment, bool pseudo, TimeProvider time)
+    private static async Task<bool> ShowAsync(
+        int overlay, (string? Item, bool SizeRow, bool Welcome) on, WindowEnvironment environment, bool pseudo, TimeProvider time)
     {
         using var store = new ConfigStore(environment.SettingsPath, time, ThermiPaths.RunsInstalled);
         await using var settings = new Settings(store, time, environment.Log);
@@ -162,7 +167,13 @@ internal static class WindowProcess
             try
             {
                 opened = Open(
-                    new WindowStart(overlay, settings, texts, environment, time) { Pseudo = pseudo, Item = on.Item, SizeRow = on.SizeRow },
+                    new WindowStart(overlay, settings, texts, environment, time)
+                    {
+                        Pseudo = pseudo,
+                        Item = on.Item,
+                        SizeRow = on.SizeRow,
+                        Welcome = on.Welcome,
+                    },
                     () => reading = Task.Run(() => environment.Sensors.RunAsync(stop.Token), stop.Token));
             }
 #pragma warning disable CA1031 // Not handled: thrown again on the caller's thread, which a thread's own failure would never reach.

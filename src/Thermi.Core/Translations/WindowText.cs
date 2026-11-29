@@ -162,4 +162,22 @@ public enum WindowText
 
     /// <summary>Linux's words for a combination Windows keeps for itself.</summary>
     HotkeyKeptByDesktop,
+
+    /// <summary>The welcome on thermi's first start: its question, and its button that keeps Standard.</summary>
+    WelcomeTitle,
+    WelcomeSkip,
+
+    /// <summary>The tips after the welcome, a bubble each, the last naming the keys that undo, as "Ctrl+Z" or "⌘Z".</summary>
+    TipDrag,
+    TipOpen,
+    TipUndo,
+
+    /// <summary>Which tip of how many shows, as "1 of 3".</summary>
+    TipStep,
+    TipNext,
+    TipDone,
+    TipsSkip,
+
+    /// <summary>About's button that shows the tips again from the first.</summary>
+    ShowTipsAgain,
 }

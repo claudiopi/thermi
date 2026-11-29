@@ -119,4 +119,7 @@ internal sealed record PageStart(int Overlay, Texts Texts, TimeProvider Time, IS
 
     /// <summary>True with <c>--size</c>: the window opens on the overlay's Size row.</summary>
     public bool SizeRow { get; init; }
+
+    /// <summary>True with <c>--welcome</c>: the window opens on the welcome, as thermi's first start asks.</summary>
+    public bool Welcome { get; init; }
 }

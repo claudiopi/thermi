@@ -43,7 +43,7 @@ internal sealed class WindowLink : IWindowChannel
     /// <summary>Each message from the window, decoded, on the host's thread, after the host has acted on it.</summary>
     public Action<WindowMessage>? Received { get; set; }
 
-    public void Start(bool firstStart) => _end.Start(firstStart);
+    public void Start(bool firstStart) => _end.Start(firstStart, sensorsOnly: firstStart && _parts.Environment.SensorsOnly());
 
     /// <summary>Looks again whether the window is open: one that closed or crashed leaves no ghost and no mark.</summary>
     public void LookForWindow() => _end.LookForWindow();
@@ -133,7 +133,7 @@ internal sealed class WindowLink : IWindowChannel
     bool IWindowChannel.Send(WindowMessage message, bool front) =>
         HiddenWindow.Send(HiddenWindow.WindowClass, message, front ? HiddenWindow.LetTakeTheFront : null);
 
-    void IWindowChannel.Open(int overlay, string? item, bool sizeRow)
+    void IWindowChannel.Open(int overlay, string? item, bool sizeRow, bool welcome)
     {
         if (_parts.Environment.OpenSettings is { } open)
         {
@@ -142,7 +142,7 @@ internal sealed class WindowLink : IWindowChannel
         else
         {
             // A traced overlay starts the window traced, so one trace follows a click to the first frame.
-            _parts.Environment.StartWindow(overlay, item, _parts.Log.IsEnabled(LogLevel.Debug), sizeRow);
+            _parts.Environment.StartWindow(overlay, item, _parts.Log.IsEnabled(LogLevel.Debug), sizeRow, welcome);
         }
     }
 }

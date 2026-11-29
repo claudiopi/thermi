@@ -48,6 +48,9 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     /// <summary>What the host reads from Windows and keeps until Windows says it changed.</summary>
     public Func<DesktopReads> Reads { get; init; } = () => new DesktopReads();
 
+    /// <summary>Whether the installer left the overlay out, so its first start opens no welcome.</summary>
+    public Func<bool> SensorsOnly { get; init; } = Agents.AgentEnvironment.InstalledSensorsOnly;
+
     /// <summary>
     /// "Start sensors", behind its UAC prompt: the elevated mode's exit code, or null when the prompt was refused.
     /// </summary>
@@ -71,14 +74,17 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
 
     /// <summary>
     /// Opens the window on an overlay, by its place, and an item to select or its Size row, as
-    /// <c>thermi settings --overlay n --item id</c> or <c>--size</c>: a window already open comes to the front on it
-    /// instead. The click that asked still lets this process give the front away, and the new process needs it.
+    /// <c>thermi settings --overlay n --item id</c> or <c>--size</c>, or on the welcome: a window already open comes to the
+    /// front on it instead. The click that asked still lets this process give the front away, and the new process needs it.
     /// </summary>
-    public void StartWindow(int overlay, string? item, bool trace, bool sizeRow = false)
+    public void StartWindow(int overlay, string? item, bool trace, bool sizeRow = false, bool welcome = false)
     {
         PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
         string[] arguments = ["settings", ThermiCommandLine.OverlayOption, (overlay + 1).ToString(CultureInfo.InvariantCulture)];
-        string[] on = item is not null ? [ThermiCommandLine.ItemOption, item] : sizeRow ? [ThermiCommandLine.SizeOption] : [];
+        string[] on = item is not null ? [ThermiCommandLine.ItemOption, item]
+            : sizeRow ? [ThermiCommandLine.SizeOption]
+            : welcome ? [ThermiCommandLine.WelcomeOption]
+            : [];
         Program.Start(WindowExe, trace, [.. arguments, .. on]);
     }
 }

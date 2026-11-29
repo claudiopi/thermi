@@ -1,9 +1,9 @@
 import { type Page } from '@playwright/test';
 import {
-  axeViolations,
   expect,
   fakeOf,
   fakeState,
+  faultsInEveryMode,
   focusFault,
   layoutFaults,
   list,
@@ -17,6 +17,7 @@ import {
   test,
   text,
   texts,
+  welcomed,
   windowWith,
   type FakeState,
 } from './fakeBridge';
@@ -82,6 +83,13 @@ const dialogsAndMenus: View[] = [
   { name: 'the title row menu', open: (page, say) => page.getByRole('button', { name: say('UiText.MoreActions') }).press('Enter') },
 ];
 
+// The first start's: the welcome over the window, then the first tip, Esc having skipped the welcome. They fit at every
+// size here; spec 009's tests hold them to axe.
+const firstStart: View[] = [
+  { name: 'the welcome', state: { welcome: welcomed }, open: () => Promise.resolve() },
+  { name: 'a tip', state: { welcome: welcomed }, open: (page) => page.keyboard.press('Escape') },
+];
+
 const barsAndToasts: View[] = [
   { name: 'no overlay', state: { overlayRunning: false }, open: () => Promise.resolve() },
   { name: 'the service stopped', state: { service: 'stopped' }, open: () => Promise.resolve() },
@@ -100,8 +108,10 @@ const barsAndToasts: View[] = [
 ];
 
 async function openOn(page: Page, view: View, say: Say = text): Promise<void> {
-  // A broken file shows only its page, with no list to select in.
-  if (view.state?.problem === undefined) {
+  // A broken file shows only its page, with no list to select in, and the welcome covers the list.
+  if (view.state?.welcome !== undefined) {
+    await page.getByRole('radio').first().waitFor();
+  } else if (view.state?.problem === undefined) {
     // The first item, the CPU temperature, named in the window's language, the long one too.
     await list(page).getByRole('treeitem', { level: 3 }).first().click();
   } else {
@@ -112,7 +122,7 @@ async function openOn(page: Page, view: View, say: Say = text): Promise<void> {
 
 // A212: every page, dialog and menu at every size, at 100 % and 200 % text, in English and the long pseudo-language.
 test('EveryPageFitsAtEverySize', async ({ context }) => {
-  // Sixteen views, in two text sizes and two languages, at seven sizes each.
+  // Twenty-two views, in two text sizes and two languages, at seven sizes each.
   test.setTimeout(360_000);
   const sizes: { width: number; height: number; folds: boolean }[] = [
     { width: 2560, height: 1440, folds: false },
@@ -128,7 +138,7 @@ test('EveryPageFitsAtEverySize', async ({ context }) => {
       // Where the list folds depends on the size, the text's and the language alone, so it is checked once for them: each
       // view checking it again doubled a test whose length grows with how busy the PC is.
       let foldsChecked = false;
-      for (const view of [...pages, ...dialogsAndMenus, ...barsAndToasts]) {
+      for (const view of [...pages, ...dialogsAndMenus, ...barsAndToasts, ...firstStart]) {
         await test.step(`${view.name}, text at ${scale * 100} %, ${language}`, async () => {
           const shown = language === 'pseudo' ? pseudo(texts()) : texts();
           const say: Say = (key) => shown[key] ?? key;
@@ -233,15 +243,9 @@ test.describe('TheFocusContractHolds', () => {
 
 // A214: axe finds nothing in any page, dialog, menu, bar or toast, light, dark and under forced colors, also on the
 // opaque background Windows 10 gets for want of Mica (R177), and with reduced motion nothing animates. A view is a
-// case, and one whose task is not done is a fixme, so the report shows it.
+// case, and one whose task is not done is a fixme, so the report shows it. Spec 009's tests check the welcome and the
+// tips the same way.
 test.describe('AxeFindsNothingInAnyState', () => {
-  const modes: { name: string; colorScheme: 'light' | 'dark'; forcedColors: 'active' | 'none'; solid?: boolean }[] = [
-    { name: 'light', colorScheme: 'light', forcedColors: 'none' },
-    { name: 'dark', colorScheme: 'dark', forcedColors: 'none' },
-    { name: 'forced colors', colorScheme: 'dark', forcedColors: 'active' },
-    { name: 'light without Mica', colorScheme: 'light', forcedColors: 'none', solid: true },
-    { name: 'dark without Mica', colorScheme: 'dark', forcedColors: 'none', solid: true },
-  ];
   // Rows: axe judges each page, dialog, menu, bar and toast on its own, as A214 asks of every view.
   for (const view of [...pages, ...dialogsAndMenus, ...barsAndToasts]) {
     if (view.waits !== undefined) {
@@ -252,21 +256,7 @@ test.describe('AxeFindsNothingInAnyState', () => {
       await openWindow(page, fakeState(view.state));
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openOn(page, view);
-      // WebKit forces no colors: emulated, the query matches and nothing is forced, and WebKitGTK's window never matches it.
-      for (const mode of modes.filter((each) => browserName !== 'webkit' || each.forcedColors === 'none')) {
-        await page.emulateMedia({ colorScheme: mode.colorScheme, forcedColors: mode.forcedColors });
-        // As the host marks the page where Windows refuses Mica. The page follows the mode on its next render, so axe
-        // waits for it: on a solid background, a frame in between would read as text of the other mode.
-        await page.evaluate((solid) => {
-          if (solid) document.documentElement.setAttribute('data-backdrop', 'solid');
-        }, mode.solid === true);
-        await page.evaluate(settled);
-        expect(await axeViolations(page), mode.name).toEqual([]);
-        // The scrollbars Edge draws follow the mode, never white on a dark page; forced colors offer both.
-        // Found as an element: an open dialog hides the pane from the roles.
-        expect(await page.locator('main').evaluate((main) => getComputedStyle(main).colorScheme), mode.name).toContain(mode.colorScheme);
-        expect(await page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length), mode.name).toBe(0);
-      }
+      expect(await faultsInEveryMode(page, browserName)).toEqual([]);
     });
   }
 });

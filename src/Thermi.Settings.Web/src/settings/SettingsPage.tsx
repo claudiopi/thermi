@@ -4,6 +4,7 @@ import { bridge, useBridgeRead, useEdit, type WindowData } from '../bridge/useWi
 import { Creature } from '../app/Creature';
 import { Expander } from '../app/Expander';
 import { SwitchLine } from '../app/SwitchLine';
+import { useShowTips } from '../app/showTips';
 import { Button, Card, CardRow, CardStack, Dialog, Dropdown, LinkButton, Segmented } from '../kit';
 import { enumChoices } from '../overlay/lookModel';
 import { useText } from '../texts/Texts';
@@ -107,6 +108,7 @@ function FileCard({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => 
 
 function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean; onOpen: (open: boolean) => void }) {
   const t = useText();
+  const showTips = useShowTips();
   // Opening About asks the service for a check, as Chrome's About page does; C# keeps the asks to one a minute.
   useEffect(() => {
     if (open) {
@@ -127,6 +129,7 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
           <LinkButton onClick={() => void bridge()?.open('source')}>{t('WindowText.SourceCode')}</LinkButton>
           <LinkButton onClick={() => void bridge()?.open('report')}>{t('WindowText.ReportProblem')}</LinkButton>
           <LinkButton onClick={() => void bridge()?.open('notices')}>{t('WindowText.ThirdPartyNotices')}</LinkButton>
+          <LinkButton onClick={showTips}>{t('WindowText.ShowTipsAgain')}</LinkButton>
         </div>
         <div className="t-about-license">{about?.updates}</div>
         {about?.restart === true && (

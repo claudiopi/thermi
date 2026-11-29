@@ -12,6 +12,7 @@ import type {
   Monitor,
   Overlay,
   OverlayPlace,
+  PresetView,
   Problem,
   Sensor,
   Service,
@@ -63,6 +64,8 @@ export interface FakeState {
   texts: Record<string, string>;
   /** Every translation, each named in its own language. */
   languages: Language[];
+  /** C#'s welcome, its pictures aside, where the window opened on it, as the overlay's first start opens it; else none. */
+  welcome: Omit<PresetView, 'picture'>[];
   /** What the window was opened on, as a double-click on a value asks, or null. */
   start: DesktopPick | null;
   /** What the page last told the real overlay it edits: the overlay, the selected item and the item pointed at. */
@@ -89,7 +92,7 @@ export interface FakeState {
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */
 export interface OracleCall {
-  method: 'edit' | 'gesture' | 'undo' | 'redo' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook';
+  method: 'edit' | 'gesture' | 'undo' | 'redo' | 'tipsSeen' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook';
   args: unknown[];
 }
 

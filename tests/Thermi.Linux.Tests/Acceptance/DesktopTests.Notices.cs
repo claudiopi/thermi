@@ -1,5 +1,6 @@
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Tests.Desktops;
 using Thermi.Linux.Tray;
@@ -34,17 +35,22 @@ public sealed partial class DesktopTests
     public Task NoticesAreTheDesktopsNotifications(NoticeCase row) =>
         row == NoticeCase.X11 ? NoticesOffGnomeAsync(TestContext.Current.CancellationToken) : NoticesOnGnomeAsync(TestContext.Current.CancellationToken);
 
-    // On GNOME, the Shell's: thermi's first start, a critical item and the missing extension.
+    // On GNOME, the Shell's: the window thermi's first start opened that died, a critical item and the missing extension.
     private static async Task NoticesOnGnomeAsync(CancellationToken cancel)
     {
         await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [Monitor], extension: null, cancel);
         var session = desktop.Session;
         var notices = await NoticeWatch.StartAsync(desktop, cancel);
         await SensorFeed.ServeSteadyAsync(session, SensorFeed.Desktop, cancel);
-        var firstRun = notices.NextAsync("first-run", cancel);
         var missing = notices.NextAsync("install-extension", cancel);
         var critical = notices.NextAsync("critical", cancel);
-        // No settings yet: thermi's first start, which writes them.
+        // The overlay's unit in the person's own folder of units, so thermi is installed with its overlay, and no settings yet: its
+        // first start, which writes them, opens the window on the welcome. That window dies, says so, and its notice opens
+        // it again.
+        var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
+        File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
+        var squatter = await SquatAsync(session, cancel);
+        var failed = notices.NextAsync(ThermiNotices.OpenAgain, cancel);
         var thermi = await desktop.StartThermiAsync(["--trace"], cancel);
 
         // The CPU's temperature is critical with Notify me from thermi's first second on, and its notice comes once it stayed
@@ -53,11 +59,6 @@ public sealed partial class DesktopTests
         await EditAsync(session, Notify, cancel);
         await EditAsync(session, Hot, cancel);
         var hot = await critical;
-        // The first start's notice opens the window, as its click does on Windows; a window that dies says so, and its
-        // notice opens it again. The extension's asks the Shell again.
-        var squatter = await SquatAsync(session, cancel);
-        var failed = notices.NextAsync(ThermiNotices.OpenAgain, cancel);
-        await notices.ClickAsync(await firstRun, "first-run", cancel);
         var told = await failed;
         // The notice names the window's log, which holds why it died whatever it wrote there itself, as a window WebKit's
         // sandbox aborts writes nothing (the final pass on GNOME 46, 2026-11-27).
@@ -69,6 +70,7 @@ public sealed partial class DesktopTests
         var opened = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
         await notices.ClickAsync(told, ThermiNotices.OpenAgain, cancel);
         await opened;
+        // The extension's asks the Shell again.
         var asked = notices.NextInstallAsync(cancel);
         await notices.ClickAsync(await missing, "install-extension", cancel);
         await asked;
@@ -76,7 +78,7 @@ public sealed partial class DesktopTests
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: (int)NotifyMe.After.TotalSeconds + 1);
         await notices.SyncAsync(cancel);
 
-        Assert.All(["first-run", "install-extension", "critical", ThermiNotices.OpenAgain], action => Assert.Equal(1, notices.Count(action)));
+        Assert.All(["install-extension", "critical", ThermiNotices.OpenAgain], action => Assert.Equal(1, notices.Count(action)));
         Assert.Equal("thermi", hot.App);
         Assert.True(hot.At - first.At > NotifyMe.After.TotalSeconds - 1, $"The critical notice came {hot.At - first.At} s after the first second.");
     }

@@ -10,6 +10,7 @@ import { askOracle } from './oracle';
 import { settled } from './pageChecks';
 
 export { expect } from '@playwright/test';
+export * from './axeChecks';
 export * from './bridgeTypes';
 export * from './fakes/fakeState';
 export { test } from './oracle';
@@ -124,6 +125,10 @@ function installFake(initial: FakeState): void {
     view: notInstalled,
     preview: notInstalled,
     lookSamples: notInstalled,
+    welcome: notInstalled,
+    tipsSeen: async () => {
+      await ask('tipsSeen');
+    },
     chart: async () => null,
     exitThermi: async () => undefined,
     undo: async () => (await ask('undo')) as Undone | null,
@@ -289,8 +294,12 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
   await page.goto('/');
-  // A person's first key comes once the window shows its settings, not while the page is still starting.
+  // A person's first key comes once the window shows its settings, not while the page is still starting; on the
+  // welcome, which comes over them once C# answers it apart, once its first choice has the focus it takes.
   await page.evaluate(async () => window.thermiFake?.caughtUp());
+  if (state.welcome.length > 0) {
+    await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'radio');
+  }
   await page.evaluate(settled);
 }
 

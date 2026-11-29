@@ -91,7 +91,7 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     private static NotSupportedException Refused() => new("A test's desktop host reaches no desktop.");
 
-    /// <summary>A painter that only measures, an item 40 px wide and 20 high, for an overlay no monitor shows.</summary>
+    /// <summary>A painter that only measures, an item 40 px wide and 20 high, for an overlay no monitor shows, and paints no pixel.</summary>
     private sealed class Measuring : IOverlayPainter
     {
         public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
@@ -99,7 +99,11 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
         public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) =>
             new((int)(items.Count * 40 * scale), (int)(20 * scale));
 
-        public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => throw Refused();
+        public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale)
+        {
+            var size = Measure(items, look, scale);
+            return new PaintedPicture([], size.Width, size.Height);
+        }
 
         public PaintedPicture Stopped(string text, OverlayLook look, float scale, IReadOnlyList<OverlayItem> beside) => throw Refused();
 

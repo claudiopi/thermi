@@ -41,21 +41,21 @@
       "covers": ["R10", "R11"],
       "description": "Given a first start with no settings file, a start with a file, and a sensors-only install, when the overlay's process starts, then only the first opens the window on the welcome, with the presets drawn from this PC's snapshot and what it does not report left out, and shows neither first-start notice.",
       "check": "TheFirstStartOpensTheWelcome",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",
       "covers": ["R10", "R11", "R12"],
       "description": "Given the window on the welcome, when the person moves with the arrows, picks Gaming with Enter, undoes it, opens it again and presses Esc, then the first overlay holds Gaming's items, Ctrl+Z brings back Standard, Esc keeps Standard, each goes on to the tips, and axe finds no violation.",
       "check": "TheWelcomeAppliesAChoiceAsOneStep",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A8",
       "covers": ["R13", "R14", "R15"],
       "description": "Given the tips after the welcome, on Windows' and macOS's hosts and with reduced motion, when the person goes through them with the keyboard, skips them, reopens the window and chooses Show tips again in About, then each bubble takes the focus with its one line and drawing, still with reduced motion and naming ⌘Z on macOS, the focus comes back after the last, they never show by themselves again, and About shows them from the first.",
       "check": "TheTipsShowOnceAndComeBackFromAbout",
-      "passes": false
+      "passes": true
     }
   ]
 }

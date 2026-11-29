@@ -18,8 +18,11 @@ internal interface IWindowChannel
     /// </summary>
     bool Send(WindowMessage message, bool front);
 
-    /// <summary>Opens the window, or brings it in front, on overlay <paramref name="overlay"/>, from 0, and its item, or its Size row.</summary>
-    void Open(int overlay, string? item, bool sizeRow);
+    /// <summary>
+    /// Opens the window, or brings it in front, on overlay <paramref name="overlay"/>, from 0, and its item, or its Size row;
+    /// or on the welcome.
+    /// </summary>
+    void Open(int overlay, string? item, bool sizeRow, bool welcome);
 }
 
 /// <summary>What the open window marks on an overlay: its fade, and on the one it edits the values selected and pointed at.</summary>
@@ -47,10 +50,19 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     /// <summary>False from thermi's first start until the window first opens.</summary>
     public bool OpenedOnce { get; private set; } = true;
 
-    public void Start(bool firstStart)
+    /// <summary>
+    /// Starts the link. thermi's first start, which found no settings file, opens the window on the welcome, which so shows
+    /// once, unless the install has the sensors alone, which shows no overlay to set up.
+    /// </summary>
+    public void Start(bool firstStart, bool sensorsOnly)
     {
         OpenedOnce = !firstStart;
         LookForWindow();
+        if (firstStart && !sensorsOnly)
+        {
+            channel.Open(0, null, sizeRow: false, welcome: true);
+        }
+
         history.WasReset += (_, _) =>
         {
             if (WindowOpen)
@@ -163,7 +175,7 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
             return;
         }
 
-        channel.Open(overlay, item, sizeRow: how == SelectHow.Size);
+        channel.Open(overlay, item, sizeRow: how == SelectHow.Size, welcome: false);
     }
 
     // A click lets the window take the front. False when no window answers.

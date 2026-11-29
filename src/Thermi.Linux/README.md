@@ -57,11 +57,10 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
 | `window-shown <item>` | The settings window showed or came to the front, about the item it shows, or about nothing. The window writes it. |
 
-Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the Shell serves it; a test matches their buttons by action id, never by text. Core's notices, the first start's, the hidden overlays' and click-through's, also take `default`, a click on the notice past its buttons, which does what a click on Windows' does.
+Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the Shell serves it; a test matches their buttons by action id, never by text. Core's notices, the hidden overlays' and click-through's, also take `default`, a click on the notice past its buttons, which does what a click on Windows' does.
 
 | Notice | Action ids |
 | --- | --- |
-| First start | `first-run`, which opens the settings |
 | An item critical, with Notify me | `critical`, its "Got it" |
 | Overlays hidden | `show-it` or `show-them`, and `got-it` |
 | Click-through on | `undo` and `got-it` |

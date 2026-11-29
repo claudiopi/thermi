@@ -551,7 +551,7 @@
         "R84",
         "R129"
       ],
-      "description": "Given each event that brings a notice (a first start, the window opened, overlays hidden, click-through turned on, clicks coming back), when the notices are decided, then each shows once in its form with its buttons, none comes from the window, and each goes when what it is about ends.",
+      "description": "Given each event that brings a notice (the window opened, overlays hidden, click-through turned on, clicks coming back), when the notices are decided, then each shows once in its form with its buttons, none comes from the window, and each goes when what it is about ends.",
       "check": "NoticesShowOnceAndGoWhenDone",
       "passes": true
     },

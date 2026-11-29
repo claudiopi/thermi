@@ -1260,15 +1260,6 @@
   <data name="HostText.LockAll" xml:space="preserve">
     <value>Lock all overlays</value>
   </data>
-  <data name="HostText.FirstRunTitle" xml:space="preserve">
-    <value>thermi is running</value>
-  </data>
-  <data name="HostText.FirstRun" xml:space="preserve">
-    <value>Double-click the overlay to choose what it shows, or drag it anywhere.</value>
-  </data>
-  <data name="HostText.FirstRunDriver" xml:space="preserve">
-    <value>CPU temperature, power and clocks need a small signed driver. Click here to install it.</value>
-  </data>
   <data name="HostText.OverlaysHiddenTitle" xml:space="preserve">
     <value>Overlays hidden</value>
   </data>
@@ -2792,5 +2783,47 @@
   </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>A ping's host is a name like example.com or the IP address of one host, of up to 253 characters.</value>
+  </data>
+  <data name="OverlayPreset.Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="OverlayPreset.Gaming" xml:space="preserve">
+    <value>Gaming</value>
+  </data>
+  <data name="OverlayPreset.Minimal" xml:space="preserve">
+    <value>Minimal</value>
+  </data>
+  <data name="WindowText.WelcomeTitle" xml:space="preserve">
+    <value>What should thermi show?</value>
+  </data>
+  <data name="WindowText.WelcomeSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="WindowText.TipDrag" xml:space="preserve">
+    <value>Drag the overlay anywhere on screen.</value>
+  </data>
+  <data name="WindowText.TipOpen" xml:space="preserve">
+    <value>Double-click the overlay to come back here, or right-click it for quick changes.</value>
+  </data>
+  <data name="WindowText.TipUndo" xml:space="preserve">
+    <value>{0} undoes any change.</value>
+  </data>
+  <data name="WindowText.TipStep" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="WindowText.TipNext" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="WindowText.TipDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="WindowText.TipsSkip" xml:space="preserve">
+    <value>Skip tips</value>
+  </data>
+  <data name="WindowText.ShowTipsAgain" xml:space="preserve">
+    <value>Show tips again</value>
+  </data>
+  <data name="ChangedField.Preset" xml:space="preserve">
+    <value>What the overlay shows</value>
   </data>
 </root>

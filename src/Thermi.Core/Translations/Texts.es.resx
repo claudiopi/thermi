@@ -1276,15 +1276,6 @@
   <data name="HostText.LockAll" xml:space="preserve">
     <value>Bloquear todas las superposiciones</value>
   </data>
-  <data name="HostText.FirstRunTitle" xml:space="preserve">
-    <value>thermi está funcionando</value>
-  </data>
-  <data name="HostText.FirstRun" xml:space="preserve">
-    <value>Haz doble clic en la superposición para elegir qué muestra, o arrástrala a cualquier lugar.</value>
-  </data>
-  <data name="HostText.FirstRunDriver" xml:space="preserve">
-    <value>La temperatura, el consumo y las frecuencias de la CPU necesitan un pequeño driver firmado. Haz clic aquí para instalarlo.</value>
-  </data>
   <data name="HostText.OverlaysHiddenTitle" xml:space="preserve">
     <value>Superposiciones ocultas</value>
   </data>
@@ -2843,5 +2834,47 @@
   </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>El host de un ping es un nombre como example.com o la dirección IP de un solo host, de hasta 253 caracteres.</value>
+  </data>
+  <data name="OverlayPreset.Standard" xml:space="preserve">
+    <value>Estándar</value>
+  </data>
+  <data name="OverlayPreset.Gaming" xml:space="preserve">
+    <value>Juegos</value>
+  </data>
+  <data name="OverlayPreset.Minimal" xml:space="preserve">
+    <value>Mínimo</value>
+  </data>
+  <data name="WindowText.WelcomeTitle" xml:space="preserve">
+    <value>¿Qué debería mostrar thermi?</value>
+  </data>
+  <data name="WindowText.WelcomeSkip" xml:space="preserve">
+    <value>Omitir</value>
+  </data>
+  <data name="WindowText.TipDrag" xml:space="preserve">
+    <value>Arrastra la superposición a cualquier lugar de la pantalla.</value>
+  </data>
+  <data name="WindowText.TipOpen" xml:space="preserve">
+    <value>Haz doble clic en la superposición para volver aquí, o clic derecho para cambios rápidos.</value>
+  </data>
+  <data name="WindowText.TipUndo" xml:space="preserve">
+    <value>{0} deshace cualquier cambio.</value>
+  </data>
+  <data name="WindowText.TipStep" xml:space="preserve">
+    <value>{0} de {1}</value>
+  </data>
+  <data name="WindowText.TipNext" xml:space="preserve">
+    <value>Siguiente</value>
+  </data>
+  <data name="WindowText.TipDone" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="WindowText.TipsSkip" xml:space="preserve">
+    <value>Omitir consejos</value>
+  </data>
+  <data name="WindowText.ShowTipsAgain" xml:space="preserve">
+    <value>Mostrar los consejos otra vez</value>
+  </data>
+  <data name="ChangedField.Preset" xml:space="preserve">
+    <value>Lo que muestra la superposición</value>
   </data>
 </root>

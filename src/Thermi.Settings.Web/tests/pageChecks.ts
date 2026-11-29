@@ -214,8 +214,8 @@ export async function layoutFaults(page: Page): Promise<string[]> {
       const box = nav.getBoundingClientRect();
       return pane !== undefined && nav.checkVisibility() && box.right > pane.left + 1 && box.left < pane.right - 1 && box.bottom > pane.top + 1;
     });
-    // A dialog, a panel, a menu or the open narrow list covers the page: nothing of the page shows above it or through it.
-    const covers = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"]')]
+    // A dialog, a panel, a menu, a tip or the open narrow list covers the page: nothing of the page shows above it or through it.
+    const covers = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]')]
       .filter((layer) => layer.checkVisibility())
       .concat(overPane);
     const alphaOf = (color: string): number => {
@@ -306,9 +306,9 @@ export async function layoutFaults(page: Page): Promise<string[]> {
         }
       }
     }
-    // A dialog, a panel, a menu or a list that opens covers what is under it on purpose: only controls of one layer clash.
+    // A dialog, a panel, a menu, a tip or a list that opens covers what is under it on purpose: only controls of one layer clash.
     const layerOf = (element: HTMLElement): Element | null =>
-      element.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="status"]') ??
+      element.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="status"], dialog[open]') ??
       overPane.find((nav) => nav.contains(element)) ??
       null;
     controls.forEach((one, index) => {
@@ -346,21 +346,6 @@ export async function focusFault(page: Page): Promise<string | null> {
       return 'the focus left an open dialog';
     }
     return null;
-  });
-}
-
-/** What axe finds on the page as it is now, one line per element. */
-export async function axeViolations(page: Page): Promise<string[]> {
-  if (!(await page.evaluate(() => window.axe !== undefined))) {
-    await page.evaluate(readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8'));
-  }
-  return page.evaluate(async () => {
-    if (window.axe === undefined) {
-      throw new Error('axe did not load.');
-    }
-    // Fluent's focus manager keeps hidden sentinels that hand the focus on the moment they get it; axe cannot know.
-    const results = await window.axe.run({ exclude: [['[data-tabster-dummy]']] });
-    return results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.target.join(' ')}`));
   });
 }
 

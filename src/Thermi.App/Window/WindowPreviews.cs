@@ -1,10 +1,12 @@
 using System.Globalization;
 using Thermi.App.Painting;
 using Thermi.Core.Bridge;
+using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
@@ -12,9 +14,10 @@ using Thermi.Core.Tray;
 namespace Thermi.App.Window;
 
 /// <summary>
-/// Each overlay painted for the page's preview as its own window paints it, and each look's tile sample: Core's scene and
-/// look, and the OS's painter of "Copy as image", so neither can differ from what the overlay draws. A minimum, maximum or
-/// average is the window's history's, which takes the overlay's, as the window's own values are. Used on the window's thread alone.
+/// Each overlay painted for the page's preview as its own window paints it, each look's tile sample, and each choice of the
+/// welcome: Core's scene and look, and the OS's painter of "Copy as image", so neither can differ from what the overlay
+/// draws. A minimum, maximum or average is the window's history's, which takes the overlay's, as the window's own values
+/// are. Used on the window's thread alone.
 /// </summary>
 internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, WindowCharts charts, IWindowHost host)
 {
@@ -35,38 +38,32 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
             return null;
         }
 
-        var one = config.Overlays[overlay];
-        var light = host.LightTaskbar();
-        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light), windowOpenedOnce: true);
-        IReadOnlyList<OverlayItem> items =
-            [.. scene.Items.Select(item => item.Graph is null ? item : item with { Graph = charts.Graph(one.Items.First(each => each.Id == item.Id)) })];
-        var drawn = new Drawn(one, host.Screens(), items, scene.SensorsStopped, OverlayLook.Of(one.Style, light, host.HighContrast()), light, texts)
-        {
-            Room = room,
-        };
+        var drawn = DrawnOf(config, overlay, room, texts);
         if (_last.TryGetValue(overlay, out var last) && last.Drawn.Shows(drawn))
         {
             return last.Picture;
         }
 
-        // Smaller where the overlay would not fit its monitor, as the overlay shows itself.
-        using var painter = host.Painter();
-        var scale = painter.Fitting(items, drawn.Look, OverlayPlaces.ScaleOf(OverlayPlaces.Dpi, one, drawn.Screens), Snaps.Most(one, drawn.Screens));
-        var (size, picture) = Sized(painter, drawn, scale);
-        var taskbar = OnTaskbar(one, drawn.Screens, size) ? Taskbar.Of(light).Background.ToString() : null;
-
-        // The overlay paints itself smaller beside another; rounding up may leave a pixel over, which another round takes off.
-        // Rounds measure, not paint: the page asks each second, and a picture made only for its size is encoded for nothing.
-        for (var round = 0; room > 0 && size.Width > room && round < 3; round++)
-        {
-            scale *= (float)room / size.Width;
-            (size, picture) = Sized(painter, drawn, scale);
-        }
-
-        var shown = PictureOf(picture ?? Painted(painter, items, drawn.Stopped, drawn.Look, scale, texts), taskbar);
+        var shown = Picture(drawn);
         _last[overlay] = (drawn, shown);
         return shown;
     }
+
+    /// <summary>
+    /// The welcome's choices, each painted as <see cref="Preview"/> paints the first overlay once the choice is applied, with
+    /// the names of the items it shows, as <paramref name="known"/> names their sensors.
+    /// </summary>
+    public IReadOnlyList<PresetView> Presets(int room, Texts texts, Snapshot? known) =>
+    [
+        .. Enum.GetValues<OverlayPreset>().Select(preset =>
+        {
+            var holding = OverlayEdits.ApplyPreset(editor.Config, 0, preset).Config;
+            var drawn = DrawnOf(holding, 0, room, texts);
+            var names = Names.OfItems(holding, known, texts);
+            var shown = drawn.Items.Select(item => item.Id).Distinct().Where(names.ContainsKey);
+            return new PresetView(preset, Picture(drawn), [.. shown.Select(id => names[id])]);
+        }),
+    ];
 
     public LookSamples Samples(IReadOnlyDictionary<string, StyleConfig> looks, Texts texts, double scale)
     {
@@ -83,6 +80,39 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
         }
 
         return new LookSamples(Sample(new StyleConfig()), looks.ToDictionary(look => look.Key, look => Sample(look.Value), StringComparer.Ordinal));
+    }
+
+    private Drawn DrawnOf(ThermiConfig config, int overlay, int room, Texts texts)
+    {
+        var one = config.Overlays[overlay];
+        var light = host.LightTaskbar();
+        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light), windowOpenedOnce: true);
+        IReadOnlyList<OverlayItem> items =
+            [.. scene.Items.Select(item => item.Graph is null ? item : item with { Graph = charts.Graph(one.Items.First(each => each.Id == item.Id)) })];
+        return new Drawn(one, host.Screens(), items, scene.SensorsStopped, OverlayLook.Of(one.Style, light, host.HighContrast()), light, texts)
+        {
+            Room = room,
+        };
+    }
+
+    // Smaller where the overlay would not fit its monitor, as the overlay shows itself.
+    private OverlayPicture Picture(Drawn drawn)
+    {
+        var (one, light, room, texts, items) = (drawn.Overlay, drawn.Light, drawn.Room, drawn.Texts, drawn.Items);
+        using var painter = host.Painter();
+        var scale = painter.Fitting(items, drawn.Look, OverlayPlaces.ScaleOf(OverlayPlaces.Dpi, one, drawn.Screens), Snaps.Most(one, drawn.Screens));
+        var (size, picture) = Sized(painter, drawn, scale);
+        var taskbar = OnTaskbar(one, drawn.Screens, size) ? Taskbar.Of(light).Background.ToString() : null;
+
+        // The overlay paints itself smaller beside another; rounding up may leave a pixel over, which another round takes off.
+        // Rounds measure, not paint: the page asks each second, and a picture made only for its size is encoded for nothing.
+        for (var round = 0; room > 0 && size.Width > room && round < 3; round++)
+        {
+            scale *= (float)room / size.Width;
+            (size, picture) = Sized(painter, drawn, scale);
+        }
+
+        return PictureOf(picture ?? Painted(painter, items, drawn.Stopped, drawn.Look, scale, texts), taskbar);
     }
 
     private TrayInput Input(Texts texts, bool light) =>

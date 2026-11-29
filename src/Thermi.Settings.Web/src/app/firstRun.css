@@ -1,0 +1,288 @@
+/* The welcome: a dialog over the window, under its title row as every dialog, each choice a card whose picture is the
+   first overlay holding it. The card Enter applies wears the accent's edge. */
+.t-welcome-smoke {
+  position: fixed;
+  inset: 48px 0 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--thermi-smoke);
+}
+
+.t-welcome {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--thermi-flyout-stroke);
+  border-radius: 8px;
+  background: var(--thermi-dialog);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+}
+
+.t-welcome-title {
+  margin: 0 0 16px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.t-welcome-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.t-welcome-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--thermi-card);
+  box-shadow: inset 0 0 0 1px var(--thermi-card-stroke);
+  cursor: pointer;
+  outline: none;
+}
+
+.t-welcome-choice:hover {
+  background: var(--thermi-control-hover);
+}
+
+.t-welcome-choice[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--colorCompoundBrandStroke);
+}
+
+:root[data-input='keys'] .t-welcome-choice:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.t-welcome-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* As the pane's preview: the taskbar's color behind an overlay that shows on it. */
+.t-welcome-picture {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 5px 12px;
+  border-radius: 4px;
+}
+
+.t-welcome-picture img {
+  display: block;
+}
+
+.t-welcome-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+/* A tip: a bubble at the window's foot, over the page but under its dialogs, which leaves the window usable: a dialog
+   shown without its modal backdrop. */
+.t-tip {
+  position: fixed;
+  inset: auto 0 24px;
+  z-index: 20;
+  width: min(360px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--thermi-flyout-stroke);
+  border-radius: 8px;
+  background: var(--thermi-flyout);
+  color: inherit;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.26);
+}
+
+.t-tip-line {
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.t-tip-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.t-tip-step {
+  flex: 1;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--thermi-text2);
+}
+
+/* The drawings: an overlay's dark pills on a desktop, and the pointer. Without motion each shows its still frame, the
+   base below; each loop moves away from it and back. */
+.t-tip-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: var(--thermi-card);
+  box-shadow: inset 0 0 0 1px var(--thermi-card-stroke);
+}
+
+.t-tip-bar {
+  fill: #202020;
+  stroke: #3a3a3a;
+}
+
+.t-tip-label {
+  fill: #a9a9a7;
+}
+
+.t-tip-value {
+  fill: #efefee;
+}
+
+.t-tip-pointer {
+  fill: #ffffff;
+  stroke: #000000;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.t-tip-ghost {
+  fill: none;
+  stroke: var(--thermi-text3);
+  stroke-dasharray: 4 4;
+}
+
+.t-tip-moving {
+  transform: translate(56px, 0);
+  animation: t-tip-drag 3.2s ease-in-out infinite;
+}
+
+.t-tip-at {
+  transform: translate(64px, 16px);
+}
+
+@keyframes t-tip-drag {
+  0%,
+  15% {
+    transform: translate(0, 0);
+  }
+
+  55%,
+  75% {
+    transform: translate(104px, 0);
+  }
+
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.t-tip-ring {
+  fill: none;
+  stroke: var(--colorBrandStroke1);
+  stroke-width: 2;
+  animation: t-tip-ring 2.4s ease-out infinite;
+}
+
+.t-tip-ring-late {
+  animation-delay: 0.25s;
+}
+
+@keyframes t-tip-ring {
+  0%,
+  20% {
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.t-tip-window rect {
+  fill: var(--thermi-dialog);
+  stroke: var(--thermi-text3);
+}
+
+.t-tip-window .t-tip-window-head {
+  fill: var(--thermi-divider);
+}
+
+.t-tip-window {
+  animation: t-tip-window 2.4s ease-out infinite;
+}
+
+@keyframes t-tip-window {
+  0%,
+  40% {
+    opacity: 0;
+  }
+
+  55%,
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.t-tip-undone .t-tip-last {
+  animation: t-tip-undone 3s ease-in-out infinite;
+}
+
+@keyframes t-tip-undone {
+  0%,
+  20% {
+    opacity: 1;
+  }
+
+  30%,
+  55% {
+    opacity: 0;
+  }
+
+  65%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.t-tip-back {
+  fill: none;
+  stroke: var(--colorBrandStroke1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: t-tip-back 3s ease-in-out infinite;
+}
+
+@keyframes t-tip-back {
+  0%,
+  50% {
+    opacity: 0;
+  }
+
+  60%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}

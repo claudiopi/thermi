@@ -44,11 +44,7 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     /// <summary>Whether an overlay runs in this session: its single-instance mutex is there, which is looked at, never taken.</summary>
     public Func<bool> Overlay { get; init; } = () => NamedMutex.Exists(HostEnvironment.OverlayMutexName);
 
-    public Func<bool> SensorsOnly { get; init; } = () =>
-    {
-        using var key = Registry.LocalMachine.OpenSubKey(InstallKey);
-        return key?.GetValue(SensorsOnlyValue) is 1;
-    };
+    public Func<bool> SensorsOnly { get; init; } = InstalledSensorsOnly;
 
     /// <summary>Whether this process runs the installed version, so a newer settings file is a rollback to it.</summary>
     public Func<bool> RunsInstalled { get; init; } = ThermiPaths.RunsInstalled;
@@ -101,6 +97,13 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     // Only a share or a lock another process holds: any other failure is no run under way elsewhere.
     bool IAgentEnvironment.HeldElsewhere(IOException error) =>
         (WIN32_ERROR)(error.HResult & 0xFFFF) is WIN32_ERROR.ERROR_SHARING_VIOLATION or WIN32_ERROR.ERROR_LOCK_VIOLATION;
+
+    /// <summary>Whether the installer put the sensors and thermi-cli alone, leaving the overlay out.</summary>
+    public static bool InstalledSensorsOnly()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(InstallKey);
+        return key?.GetValue(SensorsOnlyValue) is 1;
+    }
 
     private static bool Exists(string key)
     {

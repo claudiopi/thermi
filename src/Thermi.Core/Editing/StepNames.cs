@@ -121,6 +121,7 @@ public static class StepTexts
     // An item added or removed is named with its name, which says which of a few it was.
     private static string Field(StepName step, ValueFormat format) =>
         step is { Field: ChangedField.Hidden, After: false } ? format.Texts.Of(UiText.ShowThisOverlay)
+        : step is { Field: ChangedField.Preset, After: OverlayPreset preset } ? format.Texts.Of(preset)
         : step.Field is ChangedField.ItemAdded or ChangedField.ItemRemoved && Shown(step, step.After ?? step.Before, format, units: false) is { } item
             ? format.Texts.Format(format.Numbers, UndoText.Named, format.Texts.Of(step.Field), item)
         : format.Texts.Of(step.Field);

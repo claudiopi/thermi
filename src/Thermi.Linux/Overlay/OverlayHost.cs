@@ -93,7 +93,6 @@ internal sealed class OverlayHost : IDisposable
             Open = _links.Open,
         };
         _channel.Changed = _links.WindowChanged;
-        _channel.Opening = _desk.Notices.WindowOpened;
         _channel.Failed = _desk.Notices.WindowFailed;
     }
 

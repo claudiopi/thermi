@@ -12,6 +12,7 @@ import { BrokenPage } from '../status/BrokenPage';
 import { NewsProvider, useWindowNews } from '../status/useNews';
 import { TextsProvider, useText, type TextKey } from '../texts/Texts';
 import { ErrorBoundary } from './ErrorBoundary';
+import { FirstRun } from './FirstRun';
 import { ShortcutSheet } from './Dialogs';
 import { Pane } from './Pane';
 import { focusPane, sizeRow, sizeSlider } from './paneFocus';
@@ -20,6 +21,7 @@ import { TitleRow } from './TitleRow';
 import { useDesktop } from './useDesktop';
 import { useInputKind } from './useInputKind';
 import { useShortcuts } from './useShortcuts';
+import { useWelcomeDue } from './Welcome';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -295,9 +297,13 @@ function Window({ data }: { data: WindowData }) {
   );
 }
 
-/** The settings window's page: the title row's content, the list and the pane, once the bridge gave its data. */
+/**
+ * The settings window's page: the title row's content, the list and the pane, once the bridge gave its data; the welcome
+ * comes over them once C# says the window opened on it, so an answer of its that is late or lost never holds the window.
+ */
 export function App() {
   const data = useWindowData();
+  const welcome = useWelcomeDue();
   useAccent(data?.status.accent ?? null);
   useContrast(data?.status.contrast ?? false);
   let shown = <main />;
@@ -312,7 +318,11 @@ export function App() {
       </div>
     );
   } else if (data !== null) {
-    shown = <Window data={data} />;
+    shown = (
+      <FirstRun welcome={welcome} os={data.status.os}>
+        <Window data={data} />
+      </FirstRun>
+    );
   }
   return (
     <TextsProvider texts={data?.texts ?? {}}>

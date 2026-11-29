@@ -79,14 +79,7 @@ internal static class WindowProcess
         using var watcher = settings.Watch(log);
         using var stop = new CancellationTokenSource();
         var reading = Task.CompletedTask;
-        var texts = request.Pseudo ? Texts.Pseudo() : Texts.For(settings.Config.Language, CultureInfo.CurrentUICulture);
-        var start = new PageStart(request.Overlay, texts, time, sensors, ConfigStore.DefaultPath, log)
-        {
-            Load = token => CpuLoad.Start(Environment.ProcessPath ?? "thermi", CpuLoad.Arguments((int)Core.Sensors.FanFinder.MaxRun.TotalSeconds), token),
-            Pseudo = request.Pseudo,
-            Item = request.Item,
-            SizeRow = request.SizeRow,
-        };
+        var start = StartOf(request, settings.Config, sensors, time, log);
         var code = 0;
         ExceptionDispatchInfo? failed = null;
         var thread = new Thread(() =>
@@ -114,6 +107,18 @@ internal static class WindowProcess
         failed?.Throw();
         return code;
     }
+
+    // What the page starts from: the window's language, unless the pseudo-language is asked, and what the window opens on.
+    private static PageStart StartOf(SettingsRequest request, Core.Settings.ThermiConfig config, PingFeed sensors, TimeProvider time, ILogger log) =>
+        new(request.Overlay, request.Pseudo ? Texts.Pseudo() : Texts.For(config.Language, CultureInfo.CurrentUICulture), time, sensors,
+            ConfigStore.DefaultPath, log)
+        {
+            Load = token => CpuLoad.Start(Environment.ProcessPath ?? "thermi", CpuLoad.Arguments((int)Core.Sensors.FanFinder.MaxRun.TotalSeconds), token),
+            Pseudo = request.Pseudo,
+            Item = request.Item,
+            SizeRow = request.SizeRow,
+            Welcome = request.Welcome,
+        };
 
     // GTK's loop, on the thread that made the window, until it closes or SIGTERM closes it.
     private static int Run(

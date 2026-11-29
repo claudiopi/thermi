@@ -43,6 +43,13 @@ public sealed record ThermiConfig
     /// <summary>The host every ping item pings, a name or an address, or null for 1.1.1.1 (<c>docs/adr/0020-ping.md</c>).</summary>
     public string? PingHost { get; init; }
 
+    /// <summary>
+    /// Whether the window's tips showed once, so they never show again by themselves; no undo step takes it back, as it is
+    /// no choice of the person's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TipsSeen { get; init; }
+
     /// <summary>The settings thermi starts with where it finds no file: one overlay, <see cref="OverlayConfig.First"/>.</summary>
     public static ThermiConfig New { get; } = new() { Overlays = [OverlayConfig.First] };
 
@@ -76,6 +83,18 @@ public sealed record OverlayConfig(double Size = 1)
     /// presents frames, so a game shows it with nothing set up and the desktop shows the same overlay as without it.
     /// </summary>
     public static OverlayConfig First { get; } = new() { Items = [.. DefaultItems, Default(Metrics.Fps)] };
+
+    /// <summary>
+    /// What the welcome offers the first overlay to show: Standard, the first overlay's items; Gaming, the CPU's and the
+    /// GPU's temperatures, the GPU's load and the game's frames; or Minimal, the two temperatures.
+    /// </summary>
+    public static IReadOnlyList<ItemConfig> Preset(OverlayPreset preset) => preset switch
+    {
+        OverlayPreset.Gaming =>
+            [Default(Metrics.CpuTemperature), Default(Metrics.GpuTemperature), Default(Metrics.GpuLoad), Default(Metrics.Fps), Default(Metrics.FrameTime)],
+        OverlayPreset.Minimal => [Default(Metrics.CpuTemperature), Default(Metrics.GpuTemperature)],
+        OverlayPreset.Standard or _ => First.Items,
+    };
 
     /// <summary>The name the user typed, or null: then it is named from where it sits, in the window's language.</summary>
     public string? Name { get; init; }
@@ -262,6 +281,16 @@ public enum TemperatureUnit
 
     [JsonStringEnumMemberName("f")]
     Fahrenheit,
+}
+
+/// <summary>What the welcome offers the first overlay to show, each as <see cref="OverlayConfig.Preset"/> holds it.</summary>
+[Translated]
+[JsonConverter(typeof(ConfigEnum<OverlayPreset>))]
+public enum OverlayPreset
+{
+    Standard,
+    Gaming,
+    Minimal,
 }
 
 /// <summary>The settings window's mode: Windows' own for apps, the default, or light or dark whatever Windows' is.</summary>

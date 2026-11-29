@@ -57,9 +57,6 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     public required TimeProvider Time { get; init; }
 
-    /// <summary>thermi is opening the settings window, which ends its first start.</summary>
-    public Action Opening { get; set; } = () => { };
-
     /// <summary>The settings window could not start, or ended with an error: the person is told.</summary>
     public Action Failed { get; set; } = () => { };
 
@@ -84,12 +81,12 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         return true;
     }
 
-    public void Open(int overlay, string? item, bool sizeRow)
+    public void Open(int overlay, string? item, bool sizeRow, bool welcome)
     {
-        Opening();
         List<string> args = ["settings", ThermiCommandLine.OverlayOption, $"{overlay + 1}"];
         args.AddRange(item is null ? [] : [ThermiCommandLine.ItemOption, item]);
         args.AddRange(sizeRow ? [ThermiCommandLine.SizeOption] : []);
+        args.AddRange(welcome ? [ThermiCommandLine.WelcomeOption] : []);
 
         // The window writes its events on its standard error, which thermi passes on as its own, so one reader hears both.
         if (Traced)

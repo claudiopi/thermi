@@ -43,7 +43,7 @@ public sealed class TrayClickTests
     }
 
     // Each button does what its notice is about while that notice still shows; one whose matter ended, as another notice
-    // took its place, does nothing, but the first run's, which opens the window all the same.
+    // took its place, does nothing.
     [Theory]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowThem, true, "shown")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowIt, true, "shown")]
@@ -52,7 +52,6 @@ public sealed class TrayClickTests
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.GotIt, true, "")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowThem, false, "")]
     [InlineData(NoticeKind.ClickThrough, NoticeButtons.Undo, false, "")]
-    [InlineData(NoticeKind.FirstRun, NoticeButtons.None, false, "window")]
     public async Task ANoticesButtonDoesWhatItSaysWhileItsNoticeShows(NoticeKind kind, NoticeButtons button, bool showing, string done)
     {
         var folder = Directory.CreateTempSubdirectory("thermi-notice-");
@@ -79,17 +78,14 @@ public sealed class TrayClickTests
         await using var settings = new Settings(store, time, NullLogger.Instance);
         settings.Edit(config => config with { Overlays = [config.Overlays[0] with { Hidden = true, ClickThrough = true }] });
         var visibility = new OverlayVisibility { HideOverlays = true };
-        var opened = false;
 
-        var changed = NoticeChoices.Choose(
-            notice, notice.Buttons, showing ? notice : null, settings, visibility, (_, after) => new EditResult(after), () => opened = true);
+        var changed = NoticeChoices.Choose(notice, notice.Buttons, showing ? notice : null, settings, visibility, (_, after) => new EditResult(after));
 
         string[] did =
         [
             !visibility.HideOverlays ? "shown" : "",
             !settings.Config.Overlays[0].Hidden ? "unhidden" : "",
             !settings.Config.Overlays[0].ClickThrough ? "clicks" : "",
-            opened ? "window" : "",
         ];
         return (string.Concat(did), changed);
     }

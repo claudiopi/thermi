@@ -68,12 +68,12 @@ internal sealed partial class OverlayLinks : IDisposable
 
     /// <summary>
     /// The overlay's loop runs: it looks for the window, follows the desktop's look, tells the watchdog, ends on SIGTERM,
-    /// and watches its program's files for an update.
+    /// and watches its program's files for an update. An install with no unit of thermi's own has the sensors alone.
     /// </summary>
     public void Start(bool firstStart)
     {
         _terminated = Termination.QuitsOn(_quit);
-        _parts.Window.Start(firstStart);
+        _parts.Window.Start(firstStart, sensorsOnly: firstStart && Agents.LinuxAgentEnvironment.InstalledSensorsOnly());
         var folder = _folder = new ProgramFolder(_parts.Time, _parts.Log);
         var idle = new SessionIdle(_bus, _parts.Log);
         _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);

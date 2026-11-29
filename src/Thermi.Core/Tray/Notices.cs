@@ -8,17 +8,13 @@ namespace Thermi.Core.Tray;
 /// <summary>A Windows notice from thermi's icon, each a text of the translations.</summary>
 public enum NoticeKind
 {
-    FirstRun,
-
-    /// <summary>The first start on a PC whose CPU reads zero: thermi is running, and its click opens the window's driver bar.</summary>
-    FirstRunDriver,
     OverlaysHidden,
     OverlayHidden,
     ClickThrough,
     ClickThroughAll,
 }
 
-/// <summary>A notice's buttons; the first-run notice has none, since a click on it opens the window.</summary>
+/// <summary>A notice's buttons.</summary>
 [Flags]
 public enum NoticeButtons
 {
@@ -35,18 +31,11 @@ public sealed record Notice(NoticeKind Kind, NoticeButtons Buttons)
     public IReadOnlyList<int> Overlays { get; init; } = [];
 }
 
-/// <summary>
-/// What the notices are decided from: the settings, the hide flag, whether the window made the last change, and whether
-/// this is thermi's first start, which lasts until the window first opens.
-/// </summary>
-public sealed record NoticeInput(ThermiConfig Config, bool HideOverlays, bool FromWindow, bool FirstStart)
-{
-    /// <summary>Whether thermi's driver may be missing, as the CPU reads zero; null until the sensors are first read.</summary>
-    public bool? DriverMissing { get; init; } = false;
-}
+/// <summary>What the notices are decided from: the settings, the hide flag, and whether the window made the last change.</summary>
+public sealed record NoticeInput(ThermiConfig Config, bool HideOverlays, bool FromWindow);
 
 /// <summary>
-/// When thermi's icon shows a notice: on the first start; the first time overlays are hidden from outside the window,
+/// When thermi's icon shows a notice: the first time overlays are hidden from outside the window,
 /// since the window's list already says so; and each time click-through turns on, whatever turned it on, since an
 /// overlay that ignores the mouse traps the user the same way. A notice goes when what it is about ends, and a new one
 /// takes its place, as Windows shows one at a time.
@@ -54,7 +43,6 @@ public sealed record NoticeInput(ThermiConfig Config, bool HideOverlays, bool Fr
 public sealed class Notices
 {
     private NoticeInput? _last;
-    private bool _firstRunTold;
     private bool _hiddenTold;
 
     /// <summary>The notice still showing, or null once what it was about ended.</summary>
@@ -70,7 +58,7 @@ public sealed class Notices
             Showing = null;
         }
 
-        var notice = FirstRun(input) ?? ClickThrough(before, input) ?? Hidden(before, input);
+        var notice = ClickThrough(before, input) ?? Hidden(before, input);
         Showing = notice ?? Showing;
         return notice;
     }
@@ -81,24 +69,11 @@ public sealed class Notices
 
     private static bool Ended(Notice notice, NoticeInput input) => notice.Kind switch
     {
-        NoticeKind.FirstRun or NoticeKind.FirstRunDriver => !input.FirstStart,
         NoticeKind.ClickThrough or NoticeKind.ClickThroughAll =>
             !notice.Overlays.Any(overlay => overlay < input.Config.Overlays.Count && input.Config.Overlays[overlay].ClickThrough),
         NoticeKind.OverlaysHidden or NoticeKind.OverlayHidden => !input.HideOverlays && !input.Config.Overlays.Any(overlay => overlay.Hidden),
         _ => true,
     };
-
-    // It waits for the first reading, so a PC without the driver is offered it at once, where the window's bar installs it.
-    private Notice? FirstRun(NoticeInput input)
-    {
-        if (!input.FirstStart || _firstRunTold || input.DriverMissing is not { } driver)
-        {
-            return null;
-        }
-
-        _firstRunTold = true;
-        return new Notice(driver ? NoticeKind.FirstRunDriver : NoticeKind.FirstRun, NoticeButtons.None);
-    }
 
     private static Notice? ClickThrough(NoticeInput? before, NoticeInput input)
     {

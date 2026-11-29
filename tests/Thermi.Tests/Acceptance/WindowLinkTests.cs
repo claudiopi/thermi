@@ -31,7 +31,8 @@ public sealed class WindowLinkTests : IDisposable
         var end = new OverlayEnd(channel, settings, new ItemHistory(_folder.Clock), () => paints++);
         var light = new OverlayConfig { Style = new StyleConfig { Pills = PillTheme.Light } };
         var moved = new Gesture(GestureKind.Move, "before", "after");
-        end.Start(firstStart: true);
+        // An install with the sensors alone, whose first start opens no welcome.
+        end.Start(firstStart: true, sensorsOnly: true);
 
         end.Selected(new Select(1, Metrics.CpuLoad.Id, SelectHow.Click));
         end.Point(0, Metrics.CpuLoad.Id);
@@ -126,6 +127,6 @@ public sealed class WindowLinkTests : IDisposable
             return Running;
         }
 
-        public void Open(int overlay, string? item, bool sizeRow) => Opened.Add((overlay, item, sizeRow));
+        public void Open(int overlay, string? item, bool sizeRow, bool welcome) => Opened.Add((overlay, item, sizeRow));
     }
 }

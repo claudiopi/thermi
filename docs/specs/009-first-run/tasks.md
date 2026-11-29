@@ -25,9 +25,9 @@
 
 ## B5. The welcome and the tips
 
-- [ ] T10. The presets in Core, and the first start that opens the window on the welcome, with the first-start notices gone. (R10, R11)
-- [ ] T11. The welcome's view in the page. (R10–R12)
-- [ ] T12. The tips' bubbles and drawings, their mark in the settings, and "Show tips again" in About. (R13–R15)
+- [x] T10. The presets in Core, and the first start that opens the window on the welcome, with the first-start notices gone. (R10, R11)
+- [x] T11. The welcome's view in the page. (R10–R12)
+- [x] T12. The tips' bubbles and drawings, their mark in the settings, and "Show tips again" in About. (R13–R15)
 
 ## B6. Closing
 

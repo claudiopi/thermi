@@ -61,7 +61,9 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     public bool Overlay() => SessionBus.HasOwner(ShellLink.Name);
 
     /// <summary>The sensors' package alone has no overlay's unit for the session to start.</summary>
-    public bool SensorsOnly() => UserUnit.File is null;
+    public static bool InstalledSensorsOnly() => UserUnit.File is null;
+
+    public bool SensorsOnly() => InstalledSensorsOnly();
 
     // Root writes into the user's folders would leave files the user cannot change, so as root it only reads.
     public bool Raised() => SocketFeed.OwnUserId() == 0;

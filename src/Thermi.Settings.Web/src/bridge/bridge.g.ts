@@ -126,6 +126,7 @@ export type Edit =
   | { kind: 'deleteOverlay'; overlay: number }
   | { kind: 'nudgeOverlay'; overlay: number; dx: number; dy: number }
   | { kind: 'reset' }
+  | { kind: 'preset'; overlay: number; preset: OverlayPreset }
   | { kind: 'line'; item: string; line: Line; value: number | null }
   | { kind: 'typedLine'; item: string; line: Line; typed: string }
   | { kind: 'addLine'; item: string; line: Line }
@@ -302,6 +303,8 @@ export interface OverlayPlace {
   beside?: boolean;
 }
 
+export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
+
 export type PillLayout = 'pills' | 'each' | 'one';
 
 export type PillTheme = 'system' | 'dark' | 'light';
@@ -314,6 +317,12 @@ export interface PillView {
 export interface Position {
   x: number;
   y: number;
+}
+
+export interface PresetView {
+  preset: OverlayPreset;
+  picture: OverlayPicture;
+  items: string[];
 }
 
 export type Problem = 'broken' | 'newer' | 'locked' | 'missing';
@@ -360,6 +369,7 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  tipsSeen?: boolean;
   overlays: Overlay[];
 }
 
@@ -498,6 +508,8 @@ export interface Bridge {
   gesture(active: boolean): Promise<void>;
   view(): Promise<WindowView>;
   preview(overlay: number, room: number): Promise<OverlayPicture | null>;
+  welcome(room: number): Promise<PresetView[]>;
+  tipsSeen(): Promise<void>;
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;

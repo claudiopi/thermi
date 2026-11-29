@@ -231,6 +231,9 @@ public sealed class UndoTests
                 Texts.English.Of(PillTheme.System)),
             (config => OverlayEdits.Resize(config, 0, 1.5, Orientation.Vertical), ChangedField.Size, null, null, null),
             (config => OverlayEdits.MoveItem(config, Metrics.GpuLoad.Id, null), ChangedField.OverlayAdded, null, null, null),
+
+            // A choice of the welcome is named by the choice, and its undo leaves the selection where it was.
+            (config => OverlayEdits.ApplyPreset(config, 0, OverlayPreset.Gaming), ChangedField.Preset, null, null, null),
         ];
         var time = new FakeTimeProvider();
 
@@ -245,6 +248,7 @@ public sealed class UndoTests
             // QA round 5 (P7): an item added or removed is named with its name, as "Add item “GPU temperature”".
             var named = field == ChangedField.ItemAdded ? Say(UndoText.Named, Say(field), Texts.English.Of(MetricName.GpuTemperature))
                 : field == ChangedField.ItemRemoved ? Say(UndoText.Named, Say(field), cpuPower)
+                : field == ChangedField.Preset ? Texts.English.Of(OverlayPreset.Gaming)
                 : Say(field);
 
             Assert.Equal(new UndoSteps(StepTexts.Of(undoName, InEnglish), null), offered);
@@ -252,6 +256,7 @@ public sealed class UndoTests
             // The window shows what the undo changed back: an item still there, else an overlay, never both.
             Assert.True(shown.Item is null || restored.Overlays.Any(overlay => overlay.Items.Any(item => item.Id == shown.Item)));
             Assert.True(shown.Item is null || shown.Overlay is null);
+            Assert.True(field != ChangedField.Preset || (shown.Item, shown.Overlay) is (null, null));
             Assert.Equal(StepTexts.Undone(undoName, InEnglish), shown.Said);
             Assert.Equal(undoName, history.RedoName);
             Assert.Equal(

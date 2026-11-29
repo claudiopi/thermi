@@ -72,6 +72,36 @@ export function installFakePictures(): void {
     return paint(runsOf(runs, one.style ?? {}), one.style ?? {}, one.size ?? 1, onTaskbar ? '#1C1C1C' : null, room);
   };
 
+  // C#'s welcome as the state holds it: each choice drawn as pills of the items it names, found by their names in the
+  // settings; one they lack shows as one not read yet.
+  const labels: Record<string, string> = {
+    cpu: 'MetricLabel.Cpu',
+    fan: 'MetricLabel.Cpu',
+    gpu: 'MetricLabel.Gpu',
+    ram: 'MetricLabel.Ram',
+  };
+  bridge.welcome = async (room) => {
+    const view = await bridge.view();
+    const first = state.settings.overlays[0];
+    const style = first?.style ?? {};
+    const all = state.settings.overlays.flatMap((overlay) => overlay.items);
+    return state.welcome.map(({ preset, items }) => {
+      const runs: Run[] = [];
+      for (const name of items) {
+        const item = all.find((one) => one.name === name);
+        const label = state.texts[labels[item?.metric?.split('.')[0] ?? ''] ?? ''] ?? '';
+        const value = (item === undefined ? undefined : view.items[item.id]?.value) ?? '—';
+        const last = runs.at(-1);
+        if (last?.label === label) {
+          last.values.push(value);
+        } else {
+          runs.push({ label, values: [value] });
+        }
+      }
+      return { preset, picture: paint(runsOf(runs, style), style, first?.size ?? 1, '#1C1C1C', room), items };
+    });
+  };
+
   // As Core's LookSample: the CPU's temperature and load, the GPU's load and the RAM in use, side by side in the look.
   bridge.lookSamples = async (scale) => {
     const view = await bridge.view();

@@ -104,7 +104,8 @@ public sealed class UndoRulesTests
         Assert.True(skipped is null || skipped == undone.Skipped, $"{undone.Skipped} changes skipped, not {skipped}");
     }
 
-    // A property no field of ConfigFields tracks makes no undo step: the window could change it and never take it back.
+    // A property no field of ConfigFields tracks makes no undo step: the window could change it and never take it back. That
+    // the tips showed is none of the person's choices, so no undo takes it back.
     [Fact]
     public void EverySettingCanBeUndone()
     {
@@ -136,7 +137,7 @@ public sealed class UndoRulesTests
         var overlay = new OverlayConfig { Items = [item] };
 
         AssertNone(
-            Untracked(new ThermiConfig { Overlays = [overlay] }, everything, config => config, ["Version", "Overlays"])
+            Untracked(new ThermiConfig { Overlays = [overlay] }, everything, config => config, ["Version", "Overlays", "TipsSeen"])
             .Concat(Untracked(
                 overlay,
                 everything.Overlays[0] with { Position = everything.Overlays[1].Position },

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { FakeState, Item, Overlay } from '../bridgeTypes';
 import { recording, text, texts } from '../pageChecks';
 
@@ -13,6 +14,12 @@ function defaultItems(): Item[] {
     { id: 'ram.used', name: text('MetricName.RamUsed'), metric: 'ram.used', warnBy: { metric: 'ram.load' } },
   ];
 }
+
+/**
+ * The welcome as C# shows it on the admin recording, its pictures aside, which Thermi.Tests' WelcomeTests holds to C#: a
+ * start that opened the window on the welcome sets it as the state's.
+ */
+export const welcomed = JSON.parse(readFileSync(new URL('../oracle/welcome.json', import.meta.url), 'utf8')) as FakeState['welcome'];
 
 /** The second monitor's EDID id; the primary one is left out of a snap. */
 export const secondMonitor = 'DEL-A1B2-7XQ9K13';
@@ -78,6 +85,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     finderPick: null,
     texts: texts(),
     languages: (['en', 'es'] as const).map((code) => ({ code, name: texts(code)['UiText.LanguageName'] ?? code })),
+    welcome: [],
     start: null,
     editing: null,
     lateReplies: false,

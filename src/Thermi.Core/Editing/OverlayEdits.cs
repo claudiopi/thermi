@@ -80,6 +80,20 @@ public static class OverlayEdits
                 ],
             });
 
+    /// <summary>
+    /// The overlay shows what <paramref name="preset"/> holds, in its order, each item it has of the same metric kept as it
+    /// is: one step, named by the choice.
+    /// </summary>
+    public static EditResult ApplyPreset(ThermiConfig config, int overlay, OverlayPreset preset)
+    {
+        var applied = ConfigEdits.OnOverlay(config, overlay, () => ConfigEdits.Apply(config, current => ConfigEdits.WithItems(
+            current,
+            overlay,
+            [.. OverlayConfig.Preset(preset)
+                .Select(made => current.Overlays[overlay].Items.FirstOrDefault(item => item.Metric == made.Metric) ?? made with { Id = "" })])));
+        return applied with { Step = new StepName(ChangedField.Preset, null, preset) };
+    }
+
     /// <summary>A copy of an overlay right after it, at the first free corner, its items with ids of their own; a name the user typed is not copied.</summary>
     public static EditResult Duplicate(ThermiConfig config, int overlay) =>
         ConfigEdits.OnOverlay(config, overlay, () =>

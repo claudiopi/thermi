@@ -133,6 +133,12 @@ public sealed record OverlayPicture(
 /// <summary>Each look's tile sample: Default's, and each saved look's by its name.</summary>
 public sealed record LookSamples(OverlayPicture Default, IReadOnlyDictionary<string, OverlayPicture> Saved);
 
+/// <summary>
+/// A choice of the welcome: what it shows, painted as the first overlay would show it on this PC, and the names of the
+/// items painted, which it is read with.
+/// </summary>
+public sealed record PresetView(OverlayPreset Preset, OverlayPicture Picture, IReadOnlyList<string> Items);
+
 /// <summary>Why a chart has no readings to draw: the service stopped, a CPU sensor needs thermi's driver, or none yet.</summary>
 public enum ChartEmpty
 {

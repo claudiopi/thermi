@@ -153,10 +153,16 @@ public static class WindowFacts
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from
     /// <paramref name="before"/> to <paramref name="after"/>: the first item it changed that is still there, else the
-    /// first overlay it changed.
+    /// first overlay it changed; neither for a choice of the welcome, which leaves the selection where it was.
     /// </summary>
     public static Undone UndoneOf(StepName step, ThermiConfig before, ThermiConfig after, ValueFormat format, bool redo = false)
     {
+        // A choice of the welcome changed the whole overlay, which no one row stands for: the selection stays.
+        if (step.Field == ChangedField.Preset)
+        {
+            return new Undone(redo ? StepTexts.Redone(step, format) : StepTexts.Undone(step, format), null, null);
+        }
+
         var was = before.Overlays.SelectMany(overlay => overlay.Items).ToDictionary(item => item.Id, StringComparer.Ordinal);
         var item = after.Overlays.SelectMany(overlay => overlay.Items)
             .FirstOrDefault(each => !was.TryGetValue(each.Id, out var old) || !Equals(old, each))?.Id;

@@ -162,7 +162,7 @@ internal static class Program
         var feed = new PingFeed(new SystemFeed(sensors, time), new PingReader(new IcmpEcho(), time, logs.CreateLogger<PingReader>()));
         using var stop = new CancellationTokenSource();
         var reading = Task.Run(() => feed.RunAsync(stop.Token), stop.Token);
-        // No settings file yet is thermi's first start, which its first notice and the values' tooltips speak to.
+        // No settings file yet is thermi's first start, which opens the welcome and the values' tooltips speak to.
         var firstStart = !File.Exists(ConfigStore.DefaultPath);
         OverlayHost? running = null;
         feed.Received += (_, _) => running?.Arrived();
@@ -267,6 +267,7 @@ internal static class Program
         using var logs = ThermiLog.Create(ThermiLog.WindowPath, time, request.Trace);
         return await ThermiLog.RunLoggedAsync(
             logs.CreateLogger("Thermi.Ui"),
-            () => WindowProcess.RunAsync(request.Overlay, WindowEnvironment.Of(logs, time), request.Pseudo, time, request.Item, request.SizeRow));
+            () => WindowProcess.RunAsync(
+                request.Overlay, WindowEnvironment.Of(logs, time), request.Pseudo, time, request.Item, (request.SizeRow, request.Welcome)));
     }
 }

@@ -58,5 +58,7 @@ A person who installs thermi should see real numbers at once, and learn what it 
   | No text names the driver's product | ADR 0010: the name means nothing to most people, and in thermi's words it would read as if thermi made it. |
   | A click on the lock, not a double-click | A double-click opens the window everywhere else on the overlay; the lock is the one thing a single click does, and Windows' own prompt stands between it and any change. |
   | The tips live in the page alone | The overlay is a surface of each OS's own; the page is one for all of them. |
+  | The tips follow the welcome only, so an upgrade shows them only from About | Someone who already uses thermi knows what they show, and tips that came by themselves after an update would stand between them and what they opened the window for; that they showed is kept only so a page loaded again shows neither twice. |
+  | On Linux, a sensors-only install is one with no overlay unit file | The packages install the overlay's user unit with the overlay itself, so its file is the one sign the overlay is there; a copy run from a build without it opens no welcome, as `thermi-cli` already reads it. |
 
 - **Rejected**: a Burn bundle with a themed UI of its own, as many installers have. It looks more modern, but it is an `.exe` around the MSI: the updater, the manifest, the per-user fix that runs the machine MSI and its UAC prompt naming thermi (`docs/adr/0016-admin-on-demand.md`) all take MSIs, and the bundle would be one more signed file to build, check and trust.

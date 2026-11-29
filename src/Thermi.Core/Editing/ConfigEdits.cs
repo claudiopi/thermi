@@ -132,6 +132,9 @@ public sealed record EditResult(ThermiConfig Config, Refusal? Refused = null, st
 {
     /// <summary>Why it was refused, as its text's key: a refused hotkey's own reason, as another hotkey using it, before the refusal.</summary>
     public string? RefusalKey => Hotkey is { } why ? Texts.Key(why) : Refused is { } refused ? Texts.Key(refused) : null;
+
+    /// <summary>What its undo step is called where no field it changed says it, as a choice of the welcome; null to name it by them.</summary>
+    public StepName? Step { get; init; }
 }
 
 /// <summary>

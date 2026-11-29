@@ -62,7 +62,7 @@ internal sealed class ThermiDesk : IDisposable
             Settle = parts.Settle,
             OpenSettings = () => parts.OpenSettings(0, null, OverlayMenu.Now),
         };
-        Notices = new ThermiNotices(notices, told, parts.Time, start.FirstStart);
+        Notices = new ThermiNotices(notices, told, parts.Time);
     }
 
     public DesktopTray Tray { get; }

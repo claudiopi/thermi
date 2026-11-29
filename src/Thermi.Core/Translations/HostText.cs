@@ -22,15 +22,6 @@ public enum HostText
     /// <summary>thermi's menu with several overlays.</summary>
     LockAll,
 
-    /// <summary>The first-run notice's title.</summary>
-    FirstRunTitle,
-
-    /// <summary>The first-run notice: what to do first; a click on it opens the window.</summary>
-    FirstRun,
-
-    /// <summary>The first-run notice where the CPU reads zero: the driver it needs; a click on it opens the window, whose bar installs it.</summary>
-    FirstRunDriver,
-
     /// <summary>The title of the notice after "Hide overlays" hid several.</summary>
     OverlaysHiddenTitle,
 
@@ -123,7 +114,7 @@ public enum HostText
     /// <summary>The button that closes a notice and does nothing else.</summary>
     NoticeGotIt,
 
-    /// <summary>The first-run notice's button where a desktop's notices have buttons: it opens the window.</summary>
+    /// <summary>The button of the notice that the window failed, where a desktop's notices have buttons: it opens the window again.</summary>
     NoticeOpenSettings,
 
     /// <summary>The title of the notice that the settings window ended with an error, as it opened or later.</summary>

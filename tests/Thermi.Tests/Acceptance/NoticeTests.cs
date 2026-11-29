@@ -15,18 +15,15 @@ public sealed class NoticeTests
     private const string ItemId = "cpu.temperature";
 
     // Events, each then = and what follows it: a new notice as its kind and buttons, . for none new while one still shows,
-    // ~ for none showing. first: thermi's first start; open: the window opens; flag and show: "Hide overlays" set and
-    // cleared from outside the window; hide1 and show1: overlay 1 hidden on its own and shown; win: the next change comes
-    // from the window; ct0, ctall and clicks: click-through on for overlay 0, for all, and off for all. first? is the first
-    // start before the sensors are read, and first! one where the CPU reads zero, the driver missing (cold review 4, G7).
-    [Theory] // Rows: each notice kind, the driver's first start, and a change from the window, which shows none
-    [InlineData(2, "first=FirstRun:None open=~ flag=OverlaysHidden:ShowThem+GotIt show=~ flag=~ show=~")]
-    [InlineData(1, "first?=~ first!=FirstRunDriver:None first!=. open=~")]
+    // ~ for none showing. flag and show: "Hide overlays" set and cleared from outside the window; hide1 and show1: overlay 1
+    // hidden on its own and shown; win: the next change comes from the window; ct0, ctall and clicks: click-through on for
+    // overlay 0, for all, and off for all.
+    [Theory] // Rows: each notice kind, and a change from the window, which shows none
+    [InlineData(2, "flag=OverlaysHidden:ShowThem+GotIt show=~ flag=~ show=~")]
     [InlineData(1, "flag=OverlaysHidden:ShowIt+GotIt show=~")]
     [InlineData(2, "hide1=OverlayHidden:ShowIt+GotIt show1=~ hide1=~ show1=~")]
     [InlineData(2, "win hide1=~ show1=~ win flag=~ show=~")]
     [InlineData(2, "ct0=ClickThrough:Undo+GotIt clicks=~ ct0=ClickThrough:Undo+GotIt ctall=ClickThroughAll:Undo+GotIt clicks=~")]
-    [InlineData(1, "first=FirstRun:None ct0=ClickThrough:Undo+GotIt clicks=~")]
     public void NoticesShowOnceAndGoWhenDone(int overlays, string steps)
     {
         var notices = new Notices();
@@ -43,11 +40,7 @@ public sealed class NoticeTests
             var (what, expected) = (step[..step.IndexOf('=', StringComparison.Ordinal)], step[(step.IndexOf('=', StringComparison.Ordinal) + 1)..]);
             desktop.Apply(what);
             var config = Config(desktop.Hidden, desktop.Through);
-            var shown = notices.Update(
-                new NoticeInput(config, desktop.Flag, desktop.FromWindow, FirstStart: what.StartsWith("first", StringComparison.Ordinal))
-                {
-                    DriverMissing = what == "first?" ? null : what == "first!",
-                });
+            var shown = notices.Update(new NoticeInput(config, desktop.Flag, desktop.FromWindow));
             // Every OS's notice says it with each blank filled, the toggle hotkey's too.
             foreach (var hotkeys in shown is null ? [] : new HotkeysConfig?[] { null, new() { Toggle = "Ctrl+Alt+H" } })
             {

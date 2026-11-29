@@ -8,14 +8,16 @@ namespace Thermi.Cli.Commands;
 internal sealed record OverlayRequest(bool Trace) : IThermiRequest;
 
 /// <summary>
-/// <c>thermi settings [--overlay n] [--item id | --size]</c>: the window, on an overlay counted from 1, or 0 for none, and
-/// an item to select or the overlay's Size row.
+/// <c>thermi settings [--overlay n] [--item id | --size | --welcome]</c>: the window, on an overlay counted from 1, or 0 for
+/// none, and an item to select or the overlay's Size row; or on the welcome, as thermi's first start opens it.
 /// </summary>
 internal sealed record SettingsRequest(int Overlay, bool Trace, bool Pseudo) : IThermiRequest
 {
     public string? Item { get; init; }
 
     public bool SizeRow { get; init; }
+
+    public bool Welcome { get; init; }
 }
 
 /// <summary>
@@ -42,6 +44,8 @@ internal static class ThermiCommandLine
     public const string ItemOption = "--item";
 
     public const string SizeOption = "--size";
+
+    public const string WelcomeOption = "--welcome";
 
     // A preview's picture grows with the square of its scale: past 8 it is 64 times the overlay's pixels for no reader's
     // gain, and under a quarter its text is a few pixels high.
@@ -92,12 +96,15 @@ internal static class ThermiCommandLine
         };
         var item = new Option<string?>(ItemOption) { Description = "The id of the item to select." };
         var size = new Option<bool>(SizeOption) { Description = "Goes to the overlay's Size row." };
+
+        var welcome = new Option<bool>(WelcomeOption) { Hidden = true };
         request = it => new SettingsRequest(it.GetValue(overlay), it.GetValue(trace), it.GetValue(pseudo))
         {
             Item = it.GetValue(item),
             SizeRow = it.GetValue(size),
+            Welcome = it.GetValue(welcome),
         };
-        return new Command("settings", "Opens the settings window.") { overlay, item, size };
+        return new Command("settings", "Opens the settings window.") { overlay, item, size, welcome };
     }
 
     private static Command Preview(out Func<ParseResult, IThermiRequest> request)

@@ -72,6 +72,7 @@ internal sealed class WindowEditor
     {
         _log.Input(input);
         var result = Problem is null ? edit(Config) : new EditResult(Config, Refusal.SettingsBroken);
+        var step = result.Step;
         if (result.Refused is null)
         {
             result = Settle(Config, result.Config);
@@ -79,7 +80,7 @@ internal sealed class WindowEditor
 
         if (result.Refused is null)
         {
-            _history.Record(Config, result.Config);
+            _history.Record(Config, result.Config, step);
             Show(result.Config);
         }
 
@@ -121,6 +122,20 @@ internal sealed class WindowEditor
     {
         EndGesture();
         return Step("redo", CanRedo ? _history.Redo(Config) : null);
+    }
+
+    /// <summary>The tips showed, which the settings keep outside undo: no step of the person's showed them.</summary>
+    public void SeeTips()
+    {
+        if (Problem is not null || Config.TipsSeen)
+        {
+            return;
+        }
+
+        _log.Input("tips seen");
+        Config = Config with { TipsSeen = true };
+        _settings.Edit(config => config with { TipsSeen = true });
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Keeps the broken file beside it and writes the last settings read well, which then show as any outside change.</summary>
