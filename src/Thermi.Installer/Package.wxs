@@ -10,6 +10,8 @@
   Either puts its folder, where thermi-cli is, on PATH: the machine's, or the user's own. Per machine, SENSORSONLY=1 leaves
   out the overlay's feature, its Start menu entry and its start at sign-in, and gets the driver during setup instead of
   from the window; an upgrade keeps that choice, and SENSORSONLY=0 installs the overlay over it (docs/specs/003-agents).
+  Per machine, ADDDRIVER=1 brings the driver, as the first page's box does for a person who installs by hand
+  (docs/adr/0022-the-installer-brings-the-driver.md).
 -->
 <?if $(var.Scope) = "perUser" ?>
   <?define UpgradeCode = "{E64A26FA-E001-4EDF-A31C-40957EC23FAB}" ?>
@@ -29,6 +31,7 @@
                   DowngradeErrorMessage="A newer thermi is installed. Uninstall it from Installed apps first." />
     <MediaTemplate EmbedCab="yes" />
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <UIRef Id="ThermiPages" />
 <?if $(var.Scope) = "perUser" ?>
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="programsfolder" Name="Programs">
@@ -159,9 +162,11 @@
       <Custom Action="Undo" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="Adopt" After="Undo" Condition="NOT REMOVE" />
       <Custom Action="Forget" After="Adopt" Condition="NOT REMOVE" />
-      <!-- A first install alone, which always needs an administrator's consent: a repair sets Installed. -->
+      <!-- An install, never a repair, which sets Installed. With the UI, ADDDRIVER comes only from a first install's box,
+           so an upgrade by hand brings no driver (Pages.wxs). Last of the deferred actions, so no rollback follows it while
+           the driver's setup runs as SYSTEM. -->
 <?if $(var.Scope) = "perMachine" ?>
-      <Custom Action="InstallDriver" After="Forget" Condition="NOT Installed AND (ADDDRIVER = 1 OR SENSORSONLY = 1)" />
+      <Custom Action="InstallDriver" Before="InstallFinalize" Condition="NOT Installed AND (ADDDRIVER = 1 OR SENSORSONLY = 1)" />
 <?endif?>
       <Custom Action="StartOverlay" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 3 AND NOT SENSORSONLY = 1" />
     </InstallExecuteSequence>

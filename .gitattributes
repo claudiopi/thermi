@@ -2,6 +2,7 @@
 * text=auto eol=crlf
 
 *.png binary
+*.bmp binary
 *.ico binary
 *.gif binary
 *.jpg binary

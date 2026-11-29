@@ -21,5 +21,7 @@
   <ItemGroup>
     <!-- WixQuietExec and WixUnelevatedShellExec, which run the MSI's programs with no console window. -->
     <PackageReference Include="WixToolset.Util.wixext" />
+    <!-- WiX's error, cancel and files-in-use pages, which Pages.wxs shows between thermi's own. -->
+    <PackageReference Include="WixToolset.UI.wixext" />
   </ItemGroup>
 </Project>

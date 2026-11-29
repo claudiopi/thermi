@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The MSIs' own pages: a first page, the progress, a last page and the ends
+  of a cancelled or failed install, with WiX's error, cancel, files-in-use and disk prompts over them, all on the
+  pictures scripts/mark-icon.ps1 draws. An install with no UI shows none of them, so the driver comes from the box only
+  to a person who saw it, and otherwise from ADDDRIVER=1 or SENSORSONLY=1 (docs/adr/0022-the-installer-brings-the-driver.md).
+  Every page and both pictures are the dialogs' own gray, which a checkbox paints behind its text whatever lies under it,
+  so no second surface or line shows. The texts are English, as a package carries one language.
+-->
+<?if $(var.Scope) = "perMachine" ?>
+  <?define Shield = "yes" ?>
+<?else?>
+  <?define Shield = "no" ?>
+<?endif?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)thermi-banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)thermi-page.bmp" />
+
+<?if $(var.Scope) = "perMachine" ?>
+    <!-- Where the driver's own setup lists it, as the sensor library and the elevated service find it: any version there
+         reads the sensors, and is left as it is. -->
+    <Property Id="DRIVERFOUND">
+      <RegistrySearch Id="DriverFound" Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO" Name="DisplayVersion" Type="raw"
+                      Bitness="always64" />
+    </Property>
+    <!-- The box's, checked; only the first page's Install turns it into ADDDRIVER. -->
+    <Property Id="DriverBox" Value="1" />
+<?endif?>
+
+    <UI Id="ThermiPages">
+      <!-- WiX's pages name the first three. -->
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI Semibold" Size="9" />
+      <TextStyle Id="ThermiFont_Name" FaceName="Segoe UI Semibold" Size="24" />
+      <TextStyle Id="ThermiFont_Heading" FaceName="Segoe UI Semibold" Size="15" />
+      <TextStyle Id="ThermiFont_Note" FaceName="Segoe UI" Size="9" Red="96" Green="96" Blue="96" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="CancelDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="OutOfDiskDlg" />
+
+      <Dialog Id="ThermiFirstDlg" Width="370" Height="270" Title="[ProductName]">
+        <!-- First, so Install has the focus. -->
+        <Control Id="Install" Type="PushButton" X="228" Y="243" Width="66" Height="17" Default="yes" ElevationShield="$(var.Shield)" Text="Install">
+<?if $(var.Scope) = "perMachine" ?>
+          <!-- Set from the box as it shows, and cleared otherwise, so an unchecked box, or one an upgrade hides, brings no
+               driver whatever the command line said. -->
+          <Publish Property="ADDDRIVER" Value="1" Condition="DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED" />
+          <Publish Property="ADDDRIVER" Value="{}" Condition="NOT (DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED)" />
+<?endif?>
+          <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="OutOfDiskSpace = 1" />
+          <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Mark" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="Name" Type="Text" X="135" Y="62" Width="220" Height="36" Transparent="yes" NoPrefix="yes" Text="{\ThermiFont_Name}thermi" />
+        <Control Id="Line" Type="Text" X="135" Y="100" Width="220" Height="14" Transparent="yes" NoPrefix="yes"
+                 Text="A light hardware monitor that stays on top." />
+<?if $(var.Scope) = "perMachine" ?>
+        <!-- Only on a first install with no driver there: an upgrade keeps the choice made before, and the lock and the
+             window offer the driver later. A sensors-only install brings it anyway, so it shows the line alone. -->
+        <Control Id="Driver" Type="CheckBox" X="135" Y="134" Width="220" Height="14" Property="DriverBox" CheckBoxValue="1"
+                 Text="Read CPU temperature, power and clocks" HideCondition="DRIVERFOUND OR WIX_UPGRADE_DETECTED OR SENSORSONLY = 1" />
+        <Control Id="DriverNote" Type="Text" X="148" Y="150" Width="207" Height="26" Transparent="yes" NoPrefix="yes"
+                 Text="{\ThermiFont_Note}Installs a small signed driver that only reads sensors. Some anti-cheat software refuses to run beside it."
+                 HideCondition="DRIVERFOUND OR WIX_UPGRADE_DETECTED" />
+<?endif?>
+      </Dialog>
+
+      <Dialog Id="ThermiProgressDlg" Width="370" Height="270" Title="[ProductName]" Modeless="yes">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="Installing" Type="Text" X="20" Y="11" Width="280" Height="26" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Heading}Installing thermi" ShowCondition="REMOVE &lt;&gt; &quot;ALL&quot;" />
+        <Control Id="Removing" Type="Text" X="20" Y="11" Width="280" Height="26" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Heading}Removing thermi" ShowCondition="REMOVE = &quot;ALL&quot;" />
+        <Control Id="Action" Type="Text" X="20" Y="54" Width="330" Height="13" Transparent="yes" NoPrefix="yes" Text="Getting ready">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="Progress" Type="ProgressBar" X="20" Y="70" Width="330" Height="10" ProgressBlocks="yes" Text="Progress">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <!-- The overlay is up by now: StartOverlay ran after InstallFinalize, so Finish only closes the page. -->
+      <Dialog Id="ThermiLastDlg" Width="370" Height="270" Title="[ProductName]">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Finish">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Mark" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="Running" Type="Text" X="135" Y="62" Width="225" Height="72" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Name}thermi is running." ShowCondition="ACTION = &quot;INSTALL&quot; AND REMOVE &lt;&gt; &quot;ALL&quot; AND NOT SENSORSONLY = 1" />
+        <Control Id="SensorsRunning" Type="Text" X="135" Y="62" Width="225" Height="72" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Name}thermi's sensors are running." ShowCondition="ACTION = &quot;INSTALL&quot; AND REMOVE &lt;&gt; &quot;ALL&quot; AND SENSORSONLY = 1" />
+        <Control Id="Removed" Type="Text" X="135" Y="62" Width="225" Height="72" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Name}thermi was removed." ShowCondition="REMOVE = &quot;ALL&quot;" />
+        <!-- msiexec /a, which only unpacks the files for a network share. -->
+        <Control Id="Unpacked" Type="Text" X="135" Y="62" Width="225" Height="72" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\ThermiFont_Name}thermi's files are ready." ShowCondition="ACTION = &quot;ADMIN&quot;" />
+      </Dialog>
+
+      <Dialog Id="ThermiCancelledDlg" Width="370" Height="270" Title="[ProductName]">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Finish">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Mark" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="Title" Type="Text" X="135" Y="62" Width="225" Height="36" Transparent="yes" NoPrefix="yes"
+                 Text="{\ThermiFont_Name}Setup cancelled." />
+        <Control Id="Text" Type="Text" X="135" Y="100" Width="220" Height="14" Transparent="yes" NoPrefix="yes" Text="Nothing changed on this PC." />
+      </Dialog>
+
+      <Dialog Id="ThermiFailedDlg" Width="370" Height="270" Title="[ProductName]">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Finish">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Mark" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="Title" Type="Text" X="135" Y="62" Width="225" Height="36" Transparent="yes" NoPrefix="yes"
+                 Text="{\ThermiFont_Name}Setup failed." />
+        <Control Id="Text" Type="Text" X="135" Y="100" Width="220" Height="60" Transparent="yes" NoPrefix="yes"
+                 Text="Nothing changed on this PC. Try again, or run msiexec /i &quot;[OriginalDatabase]&quot; /l*v setup.log to see why." />
+      </Dialog>
+
+      <ProgressText Action="Adopt" Message="Setting up thermi" />
+      <ProgressText Action="TakeOff" Message="Taking thermi off this PC" />
+      <ProgressText Action="StartOverlay" Message="Starting thermi" />
+<?if $(var.Scope) = "perMachine" ?>
+      <ProgressText Action="InstallDriver" Message="Getting the driver" />
+<?endif?>
+      <UIRef Id="WixUI_ErrorProgressText" />
+
+      <InstallUISequence>
+        <Show Dialog="ThermiFirstDlg" After="CostFinalize" Condition="NOT Installed" />
+        <Show Dialog="ThermiProgressDlg" Before="ExecuteAction" />
+        <Show Dialog="ThermiLastDlg" OnExit="success" />
+        <Show Dialog="ThermiCancelledDlg" OnExit="cancel" />
+        <Show Dialog="ThermiFailedDlg" OnExit="error" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="ThermiLastDlg" OnExit="success" />
+        <Show Dialog="ThermiCancelledDlg" OnExit="cancel" />
+        <Show Dialog="ThermiFailedDlg" OnExit="error" />
+      </AdminUISequence>
+    </UI>
+
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

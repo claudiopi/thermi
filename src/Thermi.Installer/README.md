@@ -11,8 +11,11 @@ The MSI owns almost nothing. It carries a bootstrap, the version it ships, and r
 | Prompt | one UAC prompt | none |
 | Sensors | the `thermi-sensors` service, as SYSTEM | the user's own host, without admin rights (`docs/adr/0016-admin-on-demand.md`) |
 | Start at sign-in | Active Setup, once in each profile | the first install's `--adopt --user` |
-| Options | `ADDDRIVER=1` installs the driver; `SENSORSONLY=1` the sensors and `thermi-cli` alone | none |
+| First page | the mark, Install with the administrator's shield, and the box that brings the driver, checked, on a first install with no driver there | the mark and Install |
+| Options | `ADDDRIVER=1` installs the driver, as the box does; `SENSORSONLY=1` the sensors and `thermi-cli` alone, with the driver | none |
 
 Both put `thermi-cli` on `PATH`. Every program they run goes through WiX's util extension, so no console window shows, and the overlay after an install by hand starts unelevated through Explorer.
 
-`Package.wxs` is the package; `Thermi.Installer.wixproj` builds it.
+An install by hand shows thermi's pages: the first, the progress, and a last that says thermi is running, which it already is, or that the install was cancelled or failed and changed nothing. With the UI, only that first page's box sets `ADDDRIVER`, and an upgrade shows no box and brings no driver. An install with no UI, as an administrator's deployment, brings the driver only when asked, with `ADDDRIVER=1` or `SENSORSONLY=1` (`docs/adr/0022-the-installer-brings-the-driver.md`). The pages are English, as a package carries one language.
+
+`Package.wxs` is the package and `Pages.wxs` its pages, on the pictures of the mark `scripts/mark-icon.ps1` draws, `thermi-banner.bmp` and `thermi-page.bmp`; `Thermi.Installer.wixproj` builds it.

@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using Thermi.Core.Look;
 using Thermi.Core.Tray;
@@ -6,10 +7,10 @@ using Thermi.Windows.Tray;
 
 namespace Thermi.Windows.Tests;
 
-/// <summary>thermi's mark as the program's icon and the README's logo, each file drawn by the tray's painter.</summary>
+/// <summary>thermi's mark as the program's icon, the README's logo and the installer's pictures, each drawn by the tray's painter.</summary>
 public sealed class ProgramIconTests
 {
-    // Set to 1, the test draws the icon and the logos into their files first: scripts/mark-icon.ps1.
+    // Set to 1, the test draws the icon, the logos and the installer's pictures into their files first: scripts/mark-icon.ps1.
     private const string IconWriting = "THERMI_WRITE_ICON";
 
     // Every size Windows shows a program's icon at, from 100 % to 250 % and Explorer's largest view.
@@ -21,19 +22,34 @@ public sealed class ProgramIconTests
     // The README's logo, with its line in GitHub's text color for each theme.
     private static readonly (string File, Rgb Ink)[] Logos = [("thermi-light.png", Rgb.Parse("#1F2328")), ("thermi-dark.png", Rgb.Parse("#F0F6FC"))];
 
+    // The MSIs' banner and their first and last pages' picture, at the sizes WiX's pages stretch them to, on the gray
+    // Windows draws every page and checkbox on: the banner's mark on the right, where WiX's pages leave their titles room,
+    // and the page's large on the left, beside the texts (src/Thermi.Installer/Pages.wxs).
+    private static readonly (string File, Size Size, Rectangle Mark)[] InstallerPictures =
+        [("thermi-banner.bmp", new(493, 58), new(437, 9, 40, 40)), ("thermi-page.bmp", new(493, 312), new(26, 92, 128, 128))];
+
+    private static readonly Color DialogGray = Color.FromArgb(240, 240, 240);
+
+    // The line under the mark on that gray, as dark as the README's on a light page.
+    private static readonly Rgb InstallerInk = Rgb.Parse("#1F2328");
+
     // The program's icon is the mark in its app form, drawn by the tray's painter at each size Windows asks of an icon,
-    // hand-placed pixels included, and so is the README's logo; `pwsh scripts/mark-icon.ps1` draws them again after the
-    // mark changes. Another Windows may smooth the vector's edges a little differently, so a channel may differ by a little.
+    // hand-placed pixels included, and so are the README's logo and the installer's pictures; `pwsh scripts/mark-icon.ps1`
+    // draws them again after the mark changes. Another Windows may smooth the vector's edges a little differently, so a
+    // channel may differ by a little.
     [Fact]
     public void TheProgramsIconIsTheMark()
     {
         var file = Path.Combine(TestRecordings.RepoRoot(), "src", "Thermi.Windows", "thermi.ico");
         var painted = ProgramIconSizes.Select(size => Mark(ProgramIconInk, size)).ToList();
-        var logos = Logos.Select(logo => (Path: Path.Combine(TestRecordings.RepoRoot(), "docs", "images", logo.File), Picture: Mark(logo.Ink, 256))).ToList();
+        var logos = Logos.Select(logo => (Path: Path.Combine(TestRecordings.RepoRoot(), "docs", "images", logo.File), Picture: Mark(logo.Ink, 256)))
+            .Concat(InstallerPictures.Select(picture =>
+                (Path: Path.Combine(TestRecordings.RepoRoot(), "src", "Thermi.Installer", picture.File), Picture: Installer(picture.Size, picture.Mark))))
+            .ToList();
         if (Environment.GetEnvironmentVariable(IconWriting) == "1")
         {
             File.WriteAllBytes(file, IconFile(painted));
-            logos.ForEach(logo => logo.Picture.Save(logo.Path, ImageFormat.Png));
+            logos.ForEach(logo => logo.Picture.Save(logo.Path, logo.Path.EndsWith(".bmp", StringComparison.Ordinal) ? ImageFormat.Bmp : ImageFormat.Png));
         }
 
         var icon = File.ReadAllBytes(file);
@@ -56,6 +72,18 @@ public sealed class ProgramIconTests
     }
 
     private static Bitmap Mark(Rgb ink, int size) => TrayPainter.Paint(new TrayIcon(Guid.Empty, null, null, ink, "") { Mark = MarkState.App }, size);
+
+    // Opaque, as a page's picture is: Windows Installer draws its bitmaps with no alpha.
+    private static Bitmap Installer(Size size, Rectangle mark)
+    {
+        var picture = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb);
+        using var g = Graphics.FromImage(picture);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.Clear(DialogGray);
+        MarkPainter.Draw(g, MarkState.App, InstallerInk, mark);
+        return picture;
+    }
 
     private static void AssertSame(Bitmap painted, Bitmap stored)
     {

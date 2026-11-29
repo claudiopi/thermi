@@ -43,15 +43,12 @@ internal interface IDriverInstaller
 internal sealed record DriverParts(
     DriverSetup Setup, Func<string?> Folder, IDriverDownload Download, IDriverInstaller Installer, IServiceManager Services, Func<string?> Installed)
 {
-    // Where its setup lists it, as LibreHardwareMonitor finds it.
-    private const string PawnIoKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
-
     public static DriverParts Windows(IServiceManager services, ILogger log) =>
         new(DriverSetup.Pinned, DriverFolder.Prepare, new HttpDownload(log), new WindowsInstaller(), services, InstalledVersion);
 
     private static string? InstalledVersion()
     {
-        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(PawnIoKey);
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(DriverVersion.UninstallKey);
         return key?.GetValue("DisplayVersion") as string;
     }
 }

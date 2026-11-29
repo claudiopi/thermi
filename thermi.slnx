@@ -28,7 +28,10 @@
        scripts/updates.ps1 builds it. -->
   <Folder Name="/src/Thermi.Installer/">
     <File Path="src/Thermi.Installer/Package.wxs" />
+    <File Path="src/Thermi.Installer/Pages.wxs" />
     <File Path="src/Thermi.Installer/README.md" />
+    <File Path="src/Thermi.Installer/thermi-banner.bmp" />
+    <File Path="src/Thermi.Installer/thermi-page.bmp" />
     <File Path="src/Thermi.Installer/Thermi.Installer.wixproj" />
   </Folder>
   <!-- The settings page is an npm project, which the .NET build of Thermi.Windows builds; its top files are here, and

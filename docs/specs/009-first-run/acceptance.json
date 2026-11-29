@@ -1,0 +1,61 @@
+{
+  "spec": "009-first-run",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1"],
+      "description": "Given snapshots of an AMD CPU whose temperatures read zero, an Intel CPU whose temperatures read nothing and whose clocks read one fixed frequency, the same CPUs with the driver, a per-user host's and Linux's, when the overlay, the window's bar and thermi-cli status are asked about the driver, then they say it may be missing exactly for the first two on Windows, and the Intel's clocks read nothing while it may be.",
+      "check": "TheDriverMayBeMissingWhenACpuTemperatureReadsNothing",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R2", "R3"],
+      "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows once per pill with the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a drag from the lock moves the overlay and runs nothing, and the values replace the lock.",
+      "check": "TheLockInstallsTheDriverWithOneClick",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R4"],
+      "description": "Given a desktop's recording with its fans and a laptop's without fans or a GPU, with and without the driver, and a fan picked by hand that stops reading, when the default overlay is laid out, then the laptop with the driver shows no fan or GPU item and no empty pill, without the driver its fan shows the lock, the desktop shows every item, and the fan picked by hand shows as missing.",
+      "check": "WhatThisPcDoesNotReportTakesNoRoom",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R5"],
+      "description": "Given the window on a laptop's snapshot without fans, when the overlay's list shows its items, then the fan's row and the GPU's are dimmed and say this PC does not report them, and the others read as usual.",
+      "check": "AnItemThisPcDoesNotReportSaysSo",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R6", "R7", "R8", "R9"],
+      "description": "Given both MSIs' sources, when their UI and sequences are read, then the machine MSI's first page is thermi's with the box checked, hidden while the driver's uninstall key is there, and setting ADDDRIVER from the UI alone, no license page shows, a silent install leaves ADDDRIVER unset, the per-user MSI's first page has no box, every page carries thermi's bitmaps, and no text names the driver's product.",
+      "check": "TheInstallerOffersTheDriverChecked",
+      "passes": true
+    },
+    {
+      "id": "A6",
+      "covers": ["R10", "R11"],
+      "description": "Given a first start with no settings file, a start with a file, and a sensors-only install, when the overlay's process starts, then only the first opens the window on the welcome, with the presets drawn from this PC's snapshot and what it does not report left out, and shows neither first-start notice.",
+      "check": "TheFirstStartOpensTheWelcome",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R10", "R11", "R12"],
+      "description": "Given the window on the welcome, when the person moves with the arrows, picks Gaming with Enter, undoes it, opens it again and presses Esc, then the first overlay holds Gaming's items, Ctrl+Z brings back Standard, Esc keeps Standard, each goes on to the tips, and axe finds no violation.",
+      "check": "TheWelcomeAppliesAChoiceAsOneStep",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R13", "R14", "R15"],
+      "description": "Given the tips after the welcome, on Windows' and macOS's hosts and with reduced motion, when the person goes through them with the keyboard, skips them, reopens the window and chooses Show tips again in About, then each bubble takes the focus with its one line and drawing, still with reduced motion and naming ⌘Z on macOS, the focus comes back after the last, they never show by themselves again, and About shows them from the first.",
+      "check": "TheTipsShowOnceAndComeBackFromAbout",
+      "passes": false
+    }
+  ]
+}

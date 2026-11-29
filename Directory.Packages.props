@@ -34,7 +34,8 @@
   </ItemGroup>
 
   <ItemGroup Label="Installer">
-    <!-- The same release as the WiX SDK in src/Thermi.Installer, whose version its Sdk attribute pins. -->
+    <!-- The same release as the WiX SDK in src/Thermi.Installer, whose version its Sdk attribute pins, both of them. -->
+    <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />
     <PackageVersion Include="WixToolset.Util.wixext" Version="5.0.2" />
   </ItemGroup>
 

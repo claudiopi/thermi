@@ -48,10 +48,11 @@ The overlay and the settings window.
 
 ## The MSIs
 
-The custom actions each MSI carries and runs while it installs.
+The custom actions each MSI carries and runs while it installs, and the pages it shows.
 
 | Library | License | Source |
 | --- | --- | --- |
+| WixToolset.UI.wixext | MS-RL | https://github.com/wixtoolset/wix |
 | WixToolset.Util.wixext | MS-RL | https://github.com/wixtoolset/wix |
 
 ## The settings window's page
@@ -152,7 +153,7 @@ Built into thermi.exe; only what the page imports ends up in it.
 | tslib | 0BSD | https://www.npmjs.com/package/tslib |
 | use-sync-external-store | MIT | https://www.npmjs.com/package/use-sync-external-store |
 
-thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the window installs it (`docs/adr/0010-driver-and-service-from-the-window.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`).
+thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`).
 
 ## License texts
 
@@ -1467,7 +1468,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ### MS-RL
 
-WixToolset.Util.wixext, whose package holds no license file
+WixToolset.UI.wixext, whose package holds no license file; WixToolset.Util.wixext, whose package holds no license file
 
 ````text
 Copyright (c) .NET Foundation and contributors. All rights reserved.

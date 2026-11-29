@@ -9,8 +9,8 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own.
-$windowsReads = @('scripts/install.ps1')
+# Read by the Windows tests as files, beside their projects' own: the install script, and the MSIs' pictures of the mark.
+$windowsReads = @('scripts/install.ps1', 'src/Thermi.Installer/*.bmp')
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
 # is, the levers' script, the script that packs what they install, the recorded trees they replay and the settings files
 # they read.

@@ -215,10 +215,10 @@ $text = @(
     ''
     Format-Table 'thermi-sensors' 'The sensor service.' $sensors
     Format-Table 'thermi' 'The overlay and the settings window.' $thermi
-    Format-Table 'The MSIs' 'The custom actions each MSI carries and runs while it installs.' $msis
+    Format-Table 'The MSIs' 'The custom actions each MSI carries and runs while it installs, and the pages it shows.' $msis
     Format-Table 'The settings window''s page' 'Built into thermi.exe; only what the page imports ends up in it.' $page
     ('thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release ' +
-        'when the window installs it (`docs/adr/0010-driver-and-service-from-the-window.md`), ' +
+        'when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), ' +
         'and the runtime with Windows or from Microsoft (`scripts/install.ps1`).')
     ''
     Format-Texts @(Get-Sorted $shipped.Keys | ForEach-Object { $shipped[$_] })
