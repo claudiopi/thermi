@@ -33,7 +33,12 @@
 
   <Target Name="InstallSettingsWeb" AfterTargets="WriteBridgeTypes" Condition="'$(DesignTimeBuild)' != 'true'"
           Inputs="$(SettingsWeb)package-lock.json" Outputs="$(SettingsWeb)node_modules/.package-lock.json">
-    <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" WorkingDirectory="$(SettingsWeb)" />
+    <!-- Once more when it fails: npm's cache rename flakes on Windows with EEXIST. The first exit code is read, as a
+         ContinueOnError warning would fail the build, warnings being errors. -->
+    <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" WorkingDirectory="$(SettingsWeb)" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="NpmInstallExit" />
+    </Exec>
+    <Exec Condition="'$(NpmInstallExit)' != '0'" Command="npm ci --ignore-scripts --no-audit --no-fund" WorkingDirectory="$(SettingsWeb)" />
   </Target>
 
   <Target Name="BuildSettingsWeb" AfterTargets="InstallSettingsWeb" Condition="'$(DesignTimeBuild)' != 'true'"
