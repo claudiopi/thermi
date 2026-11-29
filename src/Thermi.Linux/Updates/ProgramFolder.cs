@@ -21,7 +21,11 @@ internal sealed class ProgramFolder : IDisposable
         try
         {
             _monitor = Gio.FileHelper.NewForPath(AppContext.BaseDirectory).MonitorDirectory(Gio.FileMonitorFlags.WatchMoves, null);
-            _monitor.OnChanged += (_, _) => _changed = _time.GetTimestamp();
+            _monitor.OnChanged += (_, _) =>
+            {
+                _changed = _time.GetTimestamp();
+                Changed?.Invoke(this, EventArgs.Empty);
+            };
         }
         catch (GLib.GException)
         {
@@ -29,6 +33,9 @@ internal sealed class ProgramFolder : IDisposable
             _monitor = null;
         }
     }
+
+    /// <summary>Raised on the loop for each file that changes.</summary>
+    public event EventHandler? Changed;
 
     /// <summary>How long ago a file of the program's folder last changed, or null when none did since the process started.</summary>
     public TimeSpan? SinceChange => _changed is { } at ? _time.GetElapsedTime(at) : null;

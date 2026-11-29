@@ -52,6 +52,28 @@ public sealed partial class PackageTests
         Assert.Equal(version, (string?)about["version"]);
     }
 
+    [Fact(Timeout = Bound.Test)]
+    public async Task TheWindowClosesWhenAPackageRemovesThermiOnLinux()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [new TestMonitor(1920, 1080)], cancel);
+        var session = desktop.Session;
+        var installed = Path.Combine(session.Home, "installed");
+        await InstallAsync(session, Built.Packages, installed, replace: false, cancel);
+        // The window as a launcher's action starts it, in no unit the removal stops.
+        var window = await session.StartAsync(Path.Combine(installed, "thermi"), ["settings", "--trace"], cancel: cancel);
+        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
+
+        // A removal deletes the program's files one by one, as dpkg and rpm do, and no overlay comes back.
+        foreach (var file in Directory.GetFiles(installed))
+        {
+            File.Delete(file);
+        }
+
+        await window.WaitForExitAsync(cancel);
+        Assert.Equal(0, window.ExitCode);
+    }
+
     // Both packages' program files from the packed tarball in <paramref name="packages"/>, as they install them in
     // /usr/lib/thermi, put in <paramref name="to"/>; replacing what is there, each renamed over its old one, as dpkg does.
     private static async Task InstallAsync(OwnSession session, string packages, string to, bool replace, CancellationToken cancel)

@@ -79,10 +79,10 @@ On Linux, with the same tools on an amd64 or arm64 PC, pack thermi's packages in
 
 ```
 pwsh scripts/linux-packages.ps1
-sudo apt install ./artifacts/linux/thermi-sensors_<version>_amd64.deb ./artifacts/linux/thermi_<version>_amd64.deb
+sudo apt install ./artifacts/linux/thermi_<version>_amd64.deb
 ```
 
-`thermi-sensors` alone gives the service and `thermi-cli`, for a box with no screen; `thermi` adds the overlay, the settings window and the GNOME Shell extension. On Fedora, install the `.rpm` files with `dnf`. A build from source never updates itself: pack and install it again.
+`thermi` is the one package a desktop needs: the service, `thermi-cli`, the overlay, the settings window and the GNOME Shell extension. `thermi-sensors` alone gives the service and `thermi-cli`, for a box with no screen. On Fedora, install the `.rpm` with `dnf`. A build from source never updates itself: pack and install it again.
 
 ## Build and test
 

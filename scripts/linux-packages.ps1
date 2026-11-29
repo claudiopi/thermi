@@ -10,7 +10,9 @@ src/Thermi.Sensors.Linux/Packaging; thermi's, with the overlay's launcher, its u
 src/Thermi.Linux/Packaging, the icons of src/Thermi.Windows/thermi.ico and the GNOME Shell extension of src/Thermi.Gnome.
 The tarball, thermi-<version>-linux-<processor>.tar.gz, is both trees and, in packaging/, each package's nfpm.yaml and
 scripts, and the .deb's AppArmor profile; nfpm (scripts/nfpm.ps1) packs each package from it with them, and signs the .rpm, which dnf checks
-(docs/adr/0019-linux.md). A rollback packs a tarball again with the packaging it holds, as that version shipped.
+(docs/adr/0019-linux.md). The .deb's and the .rpm's thermi hold both trees, a desktop's one file, and thermi-sensors
+the service's alone (docs/adr/0023-one-linux-package-for-the-desktop.md); the AUR's thermi-bin needs thermi-sensors-bin.
+A rollback packs a tarball again with the packaging it holds, as that version shipped.
 
 .PARAMETER Version
 The build's version, as Directory.Build.props writes it; a beta's "-beta.<n>" packs as "~beta.<n>", which sorts before
@@ -156,19 +158,56 @@ $repository = if ($NoRepository) { '' } else { "${UpdatesFrom}linux/" }
 
 function Get-Script([string]$Path) { (Get-Content $Path -Raw).Replace('@REPOSITORY@', $repository).Replace('@CHANNEL@', $Channel) }
 
+# The .deb's and the .rpm's thermi holds the service too (docs/adr/0023-one-linux-package-for-the-desktop.md): each of
+# its scripts runs the service's and the overlay's, but a removal stops the overlay before the service it reads.
+$thermiSteps = [ordered]@{
+    'postinstall.sh' = 'Thermi.Sensors.Linux', 'Thermi.Linux'
+    'preremove.sh' = 'Thermi.Linux', 'Thermi.Sensors.Linux'
+    'postremove.sh' = 'Thermi.Sensors.Linux', 'Thermi.Linux'
+}
+
 function New-Inputs([string]$Stage, [string]$Files) {
     Write-Text (Get-PublicKey $Key) (Join-Path $Stage 'key' 'thermi.asc')
-    foreach ($package in $packages) {
-        Get-ChildItem (Join-Path $Files 'packaging' $package.Project) -Filter '*.sh' | ForEach-Object {
-            Write-Text (Get-Script $_.FullName) (Join-Path $Stage 'scripts' $package.Name $_.Name) '755'
+    Get-ChildItem (Join-Path $Files 'packaging' 'Thermi.Sensors.Linux') -Filter '*.sh' | ForEach-Object {
+        Write-Text (Get-Script $_.FullName) (Join-Path $Stage 'scripts' 'thermi-sensors' $_.Name) '755'
+    }
+    foreach ($step in $thermiSteps.GetEnumerator()) {
+        $parts = @(foreach ($project in $step.Value) {
+                $script = Join-Path $Files 'packaging' $project $step.Key
+                if (Test-Path $script) { Get-Script $script }
+            })
+        # One shell runs them in turn, so only the first keeps its shebang.
+        $joined = for ($at = 0; $at -lt $parts.Count; $at++) { $at -eq 0 ? $parts[$at] : ($parts[$at] -replace '\A#![^\n]*\n', '') }
+        Write-Text ($joined -join "`n") (Join-Path $Stage 'scripts' 'thermi' $step.Key) '755'
+    }
+}
+
+# The lines of a list in a package's nfpm.yaml at a path of keys, as overrides.deb.depends.
+function Get-ListItems([string]$Yaml, [string]$Path) {
+    $keys = [Collections.Generic.List[object]]::new()
+    $items, $at = [Collections.Generic.List[string]]::new(), -1
+    foreach ($line in $Yaml -split "`r?`n") {
+        $indent = $line.Length - $line.TrimStart().Length
+        if ($at -ge 0) {
+            if ($line.Trim() -and $indent -le $at) { break }
+            $items.Add($line)
+        }
+        elseif ($line -match '^ *([a-z_]+):\s*$') {
+            while ($keys.Count -and $keys[$keys.Count - 1].Indent -ge $indent) { $keys.RemoveAt($keys.Count - 1) }
+            $keys.Add(@{ Indent = $indent; Key = $Matches[1] })
+            if ((@($keys | ForEach-Object { $_.Key }) -join '.') -eq $Path) { $at = $indent }
         }
     }
+    if ($at -lt 0) { throw "thermi-sensors' nfpm.yaml has no $Path." }
+    ($items -join "`n").TrimEnd()
 }
 
 function Invoke-Nfpm([string]$Stage, [string]$Files, [string]$Arch) {
     $tokens = @{ THERMI_VERSION = $PackageVersion; THERMI_ARCH = $Arch; THERMI_STAGE = $Stage; THERMI_FILES = $Files; THERMI_KEY = $Key }
+    $sensors = Get-Content (Join-Path $Files 'packaging' 'Thermi.Sensors.Linux' 'nfpm.yaml') -Raw
     foreach ($package in $packages) {
         $config = Get-Content (Join-Path $Files 'packaging' $package.Project 'nfpm.yaml') -Raw
+        $config = [regex]::Replace($config, "(?m)^ *# thermi-sensors' ([a-z.]+)\r?$", { param($found) Get-ListItems $sensors $found.Groups[1].Value })
         foreach ($token in $tokens.GetEnumerator()) { $config = $config.Replace("`${$($token.Key)}", $token.Value) }
         $yaml = Join-Path $Stage "$($package.Name).yaml"
         Write-Text $config $yaml

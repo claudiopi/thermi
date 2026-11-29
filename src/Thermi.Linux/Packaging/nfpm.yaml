@@ -1,7 +1,7 @@
-# The thermi package, .deb and .rpm (docs/adr/0019-linux.md): the overlay and its settings window, which run
-# thermi-sensors' thermi.dll, their user unit, the launcher's entry and its icons, and the GNOME Shell extension.
-# scripts/linux-packages.ps1 runs nfpm on it with the ${THERMI_...} below in place: the version, the processor, the key,
-# and the folders it staged the build in.
+# The thermi package, .deb and .rpm (docs/adr/0023-one-linux-package-for-the-desktop.md): a desktop's one file, holding the
+# service as thermi-sensors does. scripts/linux-packages.ps1 fills the ${THERMI_...} below, replaces each
+# "# thermi-sensors' <list>" line with that list from thermi-sensors' nfpm.yaml, and runs its scripts before or after
+# this package's own.
 name: thermi
 version: ${THERMI_VERSION}
 version_schema: none
@@ -19,6 +19,7 @@ description: |-
   with a settings window to shape it. AI agents read it and configure it through thermi-cli and MCP.
 
 contents:
+  # thermi-sensors' contents
   - src: ${THERMI_FILES}/thermi/usr/lib/thermi/thermi
     dst: /usr/lib/thermi/thermi
   - src: /usr/lib/thermi/thermi
@@ -52,13 +53,14 @@ contents:
 scripts:
   postinstall: ${THERMI_STAGE}/scripts/thermi/postinstall.sh
   preremove: ${THERMI_STAGE}/scripts/thermi/preremove.sh
+  postremove: ${THERMI_STAGE}/scripts/thermi/postremove.sh
 
-# The same version of the sensors, whose thermi.dll the overlay runs; GTK 4, WebKitGTK, Cairo and Pango, which it draws
-# and shows the window with; and gtk4-layer-shell, which its surface needs on KDE Plasma, Hyprland and Sway alone.
+# gtk4-layer-shell is needed on KDE Plasma, Hyprland and Sway alone. It replaces thermi-sensors: apt swaps them, dnf needs
+# --allowerasing.
 overrides:
   deb:
     depends:
-      - thermi-sensors (= ${THERMI_VERSION})
+      # thermi-sensors' overrides.deb.depends
       - libgtk-4-1
       - libwebkitgtk-6.0-4
       - libpangocairo-1.0-0
@@ -66,9 +68,15 @@ overrides:
       - libglib2.0-0t64 | libglib2.0-0
     recommends:
       - libgtk4-layer-shell0
+    provides:
+      - thermi-sensors (= ${THERMI_VERSION})
+    conflicts:
+      - thermi-sensors
+    replaces:
+      - thermi-sensors
   rpm:
     depends:
-      - thermi-sensors = ${THERMI_VERSION}
+      # thermi-sensors' overrides.rpm.depends
       - gtk4
       - webkitgtk6.0
       - pango
@@ -76,6 +84,10 @@ overrides:
       - glib2
     recommends:
       - gtk4-layer-shell
+    provides:
+      - thermi-sensors = ${THERMI_VERSION}
+    conflicts:
+      - thermi-sensors
 
 rpm:
   group: Applications/System

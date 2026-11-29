@@ -10,12 +10,13 @@ public sealed partial class PackageTests
         // never runs as root.
         private const string Aur = "/home/builder/aur";
 
-        // What each tool says of the package that holds a file, of the packages thermi's two depend on or recommend, and of
+        // What each tool says of the package that holds a file, of the packages the installed thermi depends on or recommends,
+        // which on Arch are thermi-bin's and thermi-sensors-bin's, and of
         // what a package provides besides its name, which only pacman's dependencies on a library's name need.
         private const string DebClaims = """
             owner() { { dpkg -S "$1" || dpkg -S "$(realpath "$1")"; } 2>/dev/null | head -n 1 | cut -d: -f1; }
             provides() { :; }
-            declared=$(echo thermi; echo thermi-sensors; dpkg-query -W -f '${Depends}, ${Recommends}, ' thermi-sensors thermi \
+            declared=$(echo thermi; echo thermi-sensors; dpkg-query -W -f '${Depends}, ${Recommends}, ' thermi \
                 | tr ',|' '\n\n' | sed 's/(.*//; s/[[:space:]]//g')
 
             """;
@@ -23,7 +24,7 @@ public sealed partial class PackageTests
         private const string RpmClaims = """
             owner() { rpm -qf --qf '%{NAME}\n' "$1" "$(realpath "$1")" 2>/dev/null | grep -v ' ' | head -n 1; }
             provides() { :; }
-            needs=$(rpm -q --requires thermi-sensors thermi; rpm -q --recommends thermi-sensors thermi)
+            needs=$(rpm -q --requires thermi; rpm -q --recommends thermi)
             declared=$(echo thermi; echo thermi-sensors; for need in $needs; do rpm -q --whatprovides --qf '%{NAME}\n' "$need" 2>/dev/null; done)
 
             """;
@@ -128,13 +129,30 @@ public sealed partial class PackageTests
         };
 
         // Debian names a package's architecture amd64, Fedora x86_64; a file, with its libraries from the distribution's
-        // repositories, or from what the PC already holds once its network is cut.
+        // repositories, or from what the PC already holds once its network is cut. thermi takes thermi-sensors' place,
+        // which apt does by itself and dnf once allowed to remove a package that conflicts.
         public string Install(string package, bool offline = false) => Format switch
         {
             "deb" => $"DEBIAN_FRONTEND=noninteractive apt-get install -y $(ls {Container.Packages}/{package}_[0-9]*_amd64.deb)",
-            "rpm" => $"dnf install -y {(offline ? "--disablerepo='*' " : "")}$(ls {Container.Packages}/{package}-[0-9]*.x86_64.rpm)",
+            "rpm" => $"dnf install -y --allowerasing {(offline ? "--disablerepo='*' " : "")}$(ls {Container.Packages}/{package}-[0-9]*.x86_64.rpm)",
             _ => $"pacman -U --noconfirm $(ls {Aur}/{Package(package)}-[0-9]*-x86_64.pkg.tar.zst)",
         };
+
+        /// <summary>
+        /// thermi for a desktop as a person installs it from files: the one file of the .deb's or the .rpm's thermi, or on
+        /// Arch both packages the AUR's helper builds from one <c>PKGBUILD</c>.
+        /// </summary>
+        public string InstallDesktop(bool offline = false) =>
+            Format == "pkg.tar.zst" ? $"{Install("thermi-sensors", offline)} && {Install("thermi", offline)}" : Install("thermi", offline);
+
+        public string Reinstall() => Format switch
+        {
+            "deb" => $"DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall $(ls {Container.Packages}/thermi_[0-9]*_amd64.deb)",
+            "rpm" => $"dnf reinstall -y $(ls {Container.Packages}/thermi-[0-9]*.x86_64.rpm)",
+            _ => InstallDesktop(),
+        };
+
+        private string Desktop => Format == "pkg.tar.zst" ? $"{Package("thermi")} {Package("thermi-sensors")}" : "thermi";
 
         /// <summary>A version of a package from the files the levers put in the channel, as the first install from thermi's site.</summary>
         public string InstallFromChannel(string package, string version) => Format == "deb"
@@ -144,20 +162,20 @@ public sealed partial class PackageTests
         // A removal that leaves the libraries the packages brought, as apt's and pacman's do, so they install again offline.
         public string Remove() => Format switch
         {
-            "deb" => "apt-get remove -y thermi thermi-sensors",
-            "rpm" => "dnf remove -y --setopt=clean_requirements_on_remove=False thermi thermi-sensors",
-            _ => $"pacman -R --noconfirm {Package("thermi")} {Package("thermi-sensors")}",
+            "deb" => $"apt-get remove -y {Desktop}",
+            "rpm" => $"dnf remove -y --setopt=clean_requirements_on_remove=False {Desktop}",
+            _ => $"pacman -R --noconfirm {Desktop}",
         };
 
         // A removal of everything the packages wrote outside each person's home, which only apt tells from a removal.
-        public string Purge() => Format == "deb" ? "apt-get purge -y thermi thermi-sensors" : Remove();
+        public string Purge() => Format == "deb" ? $"apt-get purge -y {Desktop}" : Remove();
 
-        // The files a package installed, its folders aside, which the tools list too.
-        public string Files(string package) => Format switch
+        // The files the desktop's packages installed, their folders aside, which the tools list too.
+        public string Files() => Format switch
         {
-            "deb" => $"dpkg -L {package}",
-            "rpm" => $"rpm -ql {package}",
-            _ => $"pacman -Qlq {Package(package)}",
+            "deb" => $"dpkg -L {Desktop}",
+            "rpm" => $"rpm -ql {Desktop}",
+            _ => $"pacman -Qlq {Desktop}",
         } + " | while read -r file; do if [ -f \"$file\" ]; then echo \"$file\"; fi; done";
 
         // The repository a package added names a key a package installed, which the system checks each update against;
@@ -176,13 +194,13 @@ public sealed partial class PackageTests
                 + " && apparmor_parser -Q -K /etc/apparmor.d/thermi"
             : "! test -e /etc/apparmor.d/thermi";
 
-        // The same build packed for arm64 too, at the same version; Arch's PKGBUILD builds for both.
+        // The same build packed for arm64 too, both packages at the installed one's version; Arch's PKGBUILD builds for both.
         public string Arm64() => Format switch
         {
             "deb" => $"for p in thermi thermi-sensors; do [ \"$(dpkg-deb -f {Container.Packages}/${{p}}_*_arm64.deb Architecture Version)\" = "
-                + "\"$(printf 'Architecture: arm64\\nVersion: %s' $(dpkg-query -W -f '${Version}' $p))\" ] || exit 1; done",
+                + "\"$(printf 'Architecture: arm64\\nVersion: %s' $(dpkg-query -W -f '${Version}' thermi))\" ] || exit 1; done",
             "rpm" => $"for p in thermi thermi-sensors; do [ \"$(rpm -qp --qf '%{{ARCH}} %{{VERSION}}' {Container.Packages}/$p-[0-9]*.aarch64.rpm)\" = "
-                + "\"aarch64 $(rpm -q --qf '%{VERSION}' $p)\" ] || exit 1; done",
+                + "\"aarch64 $(rpm -q --qf '%{VERSION}' thermi)\" ] || exit 1; done",
             _ => $"grep -q aarch64 {Container.Packages}/aur/PKGBUILD",
         };
 

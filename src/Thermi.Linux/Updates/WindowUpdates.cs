@@ -22,12 +22,16 @@ internal sealed partial class WindowUpdates
 
     private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(100);
 
+    // Seconds: pacman may unlink the program in an update and write it again at once.
+    private const uint Removed = 1;
+
     /// <summary>Whether the window closed to hand over, and starts its successor as it ends.</summary>
     public bool HandsOver { get; private set; }
 
     /// <summary>
     /// Watches the window's program's files while <paramref name="app"/> runs, which it quits, once, to hand over as the
-    /// overlay <paramref name="host"/> links to comes back after a package changed them. Made and let go on GTK's loop.
+    /// overlay <paramref name="host"/> links to comes back after a package changed them, or to close once a package removed
+    /// the program, as the removal stops the overlay's units but not the window. Made and let go on GTK's loop.
     /// </summary>
     public IDisposable Follow(Gtk.Application app, LinuxHost host, TimeProvider time, ILogger log)
     {
@@ -38,6 +42,26 @@ internal sealed partial class WindowUpdates
             {
                 HandsOver = true;
                 app.Quit();
+            }
+        };
+        // Looked for again after Removed, as a missing program may be pacman's update mid-rewrite.
+        var program = Environment.ProcessPath;
+        uint looking = 0;
+        folder.Changed += (_, _) =>
+        {
+            if (looking == 0 && program is not null && !File.Exists(program))
+            {
+                looking = GLib.Functions.TimeoutAddSeconds(GLib.Constants.PRIORITY_DEFAULT, Removed, () =>
+                {
+                    looking = 0;
+                    if (!HandsOver && !File.Exists(program))
+                    {
+                        Gone(log, program);
+                        app.Quit();
+                    }
+
+                    return false;
+                });
             }
         };
         return folder;
@@ -77,6 +101,9 @@ internal sealed partial class WindowUpdates
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A package changed thermi's files: the settings window handed over to {Program}")]
     private static partial void HandedOver(ILogger logger, string program);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A package removed {Program}: the settings window closes")]
+    private static partial void Gone(ILogger logger, string program);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The settings window could not start {Program} to hand over to it")]
     private static partial void NotHandedOver(ILogger logger, string program, Exception error);

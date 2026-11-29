@@ -28,6 +28,10 @@ public sealed partial class PackageTests
         SignInEntry, SwaySignIn,
     ];
 
+    // The person's own: the link that starts the overlay at sign-in, and the extension the Shell installs for them.
+    private const string StartsAtSignIn = "/home/person/.config/systemd/user/graphical-session.target.wants/thermi.service";
+    private const string Extension = "/home/person/.local/share/gnome-shell/extensions/thermi@claudiopi.github.io";
+
     private const string SignInEntry = "/etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop";
     private const string SwaySignIn = "/etc/sway/config.d/60-thermi.conf";
 
@@ -84,7 +88,9 @@ public sealed partial class PackageTests
         await pc.MustAsync(tool.Install("thermi-sensors"), cancel);
         var cli = await pc.RunAsync("useradd -m person && su person -c 'thermi-cli status --schema 1'", cancel);
         await pc.MustAsync($"{tool.Sessions()} && {Greeter}", cancel);
-        await pc.MustAsync(tool.Install("thermi"), cancel);
+        // The desktop's one file, which takes the place of a box's thermi-sensors, its service listening through the swap.
+        await pc.MustAsync(tool.InstallDesktop(), cancel);
+        var swapped = await pc.RunAsync("su person -c 'thermi-cli status --schema 1'", cancel);
         // The overlay starts in a person's graphical session alone: a system user's never ran it.
         var greeter = await pc.RunAsync("systemctl --user --machine=greeter@ show -p ExecMainStartTimestampMonotonic --value thermi.service", cancel);
         // The overlay's surface on KDE Plasma, Hyprland and Sway, which thermi loads by name: what the package manager
@@ -96,20 +102,26 @@ public sealed partial class PackageTests
         await File.WriteAllTextAsync(Path.Combine(session.Home, "asked.awk"), Tool.Asked, cancel);
         var loaded = await pc.RunAsync(Tool.Load(), cancel);
         var unclaimed = await pc.MustAsync(tool.Unclaimed(), cancel);
-        var files = (await pc.MustAsync($"{tool.Files("thermi-sensors")} && {tool.Files("thermi")}", cancel)).Split('\n');
+        var files = (await pc.MustAsync(tool.Files(), cancel)).Split('\n');
         var signed = await pc.RunAsync(tool.SignedRepository(), cancel);
         var arm64 = await pc.RunAsync(tool.Arm64(), cancel);
         var profile = await pc.RunAsync(tool.AppArmor(), cancel);
         // The overlay as the window starts it where no graphical session came, as on Xfce or Sway: a unit of its own, which
         // a removal stops as it does thermi.service, never left running on deleted files.
         await pc.MustAsync($"{Lingers} && systemd-run --user --machine=person@ --unit={Fallback} /usr/bin/sleep infinity", cancel);
+        // What thermi makes in the person's home: start at sign-in turned on, and the extension the Shell installed from
+        // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
+        await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
+        await pc.MustAsync(tool.Reinstall(), cancel);
+        var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
         // Installed again with the network cut, once its libraries are on the PC, it downloads nothing.
         await pc.MustAsync(tool.Remove(), cancel);
         var left = await pc.RunAsync("systemctl is-active thermi-sensors.socket thermi-sensors.service || true; pgrep -x thermi-sensors || true", cancel);
         var fallback = await pc.RunAsync($"systemctl --user --machine=person@ is-active {Fallback}", cancel);
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
+        var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension} 2>/dev/null || true", cancel);
         await pc.OfflineAsync(cancel);
-        await pc.MustAsync($"{tool.Install("thermi-sensors", offline: true)} && {tool.Install("thermi", offline: true)}", cancel);
+        await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
         await pc.MustAsync("mkdir -p /home/person/.config/thermi && echo '{}' > /home/person/.config/thermi/config.json", cancel);
@@ -121,6 +133,7 @@ public sealed partial class PackageTests
         // Installed by a package, thermi updates with the system, on the stable channel the package added.
         var about = JsonNode.Parse(cli.Out)!;
         Assert.Equal(("stable", "system"), ((string?)about["channel"], (string?)about["updates"]));
+        Assert.True(swapped.Exit == 0, $"thermi-cli once thermi took thermi-sensors' place: {swapped.Out}{swapped.Error}");
         Assert.Equal("0", greeter.Out.Trim());
         // The loader tells a library it cannot preload on stderr, and runs the program all the same.
         Assert.True(surface.Exit == 0 && surface.Error.Length == 0, $"gtk4-layer-shell did not install with thermi: {surface.Error}");
@@ -134,6 +147,9 @@ public sealed partial class PackageTests
         Assert.Equal("inactive", fallback.Out.Trim());
         // Nor does anything start it at the next sign-in: what would, in /etc, is no conffile, which a removal would keep.
         Assert.Equal("", signIn.Out.Trim());
+        // Nor does what the person's home held for thermi stay behind it, which the reinstall kept.
+        Assert.True(made.Exit == 0, $"A reinstall took away what thermi made in the home: {made.Error}");
+        Assert.Equal("", unmade.Out.Trim());
         Assert.Equal("active", listens.Out.Trim());
         Assert.True(signed.Exit == 0, $"No signed repository of thermi's: {signed.Error}");
         Assert.True(arm64.Exit == 0, $"No arm64 package of the same version: {arm64.Error}");

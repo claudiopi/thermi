@@ -1,14 +1,18 @@
 #!/bin/sh
-# thermi-sensors' post-removal, of the .deb, the .rpm and the AUR's package alike: on a removal, the repository the
-# post-install added goes, with the key it names, which left with the package; on the .deb's purge, the socket's link
-# its removal kept. Each person's settings, in their home, stay. The .deb says remove or purge, the .rpm and the AUR's 0
-# left installed.
+# Runs for thermi too, which holds the service as well: while its program is there, the other package holds it and nothing
+# here runs (docs/adr/0023-one-linux-package-for-the-desktop.md). The .deb's remove keeps the socket's enable link until
+# purge, so a reinstall listens as before.
 set -e
-if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = 0 ]; then
-    rm -f /etc/apt/sources.list.d/thermi.sources /etc/yum.repos.d/thermi.repo
-fi
-if [ "$1" = purge ]; then
-    rm -f /etc/systemd/system/sockets.target.wants/thermi-sensors.socket
+if [ ! -e /usr/lib/thermi/thermi-sensors ]; then
+    if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = 0 ]; then
+        rm -f /etc/apt/sources.list.d/thermi.sources /etc/yum.repos.d/thermi.repo
+    fi
+    if [ "$1" = 0 ] && [ -d /run/systemd/system ]; then
+        systemctl stop thermi-sensors.socket thermi-sensors.service || true
+    fi
+    if [ "$1" = purge ] || [ "$1" = 0 ]; then
+        rm -f /etc/systemd/system/sockets.target.wants/thermi-sensors.socket
+    fi
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true

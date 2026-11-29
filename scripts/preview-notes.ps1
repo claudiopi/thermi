@@ -46,10 +46,11 @@ foreach ($processor in 'x64', 'arm64') {
     $msi[$processor] = Find-File "-$processor\.msi$"
     $msi["$processor-user"] = Find-File "-$processor-user\.msi$"
 }
+# A desktop's one file, thermi, which holds the service too; thermi-sensors alone is a box's with no screen.
 $deb = @{ sensors = Find-File '^thermi-sensors_.*_amd64\.deb$'; thermi = Find-File '^thermi_.*_amd64\.deb$' }
-$debArm = @{ sensors = Find-File '^thermi-sensors_.*_arm64\.deb$'; thermi = Find-File '^thermi_.*_arm64\.deb$' }
+$debArm = @{ thermi = Find-File '^thermi_.*_arm64\.deb$' }
 $rpm = @{ sensors = Find-File '^thermi-sensors-.*\.x86_64\.rpm$'; thermi = Find-File '^thermi-[0-9].*\.x86_64\.rpm$' }
-$rpmArm = @{ sensors = Find-File '^thermi-sensors-.*\.aarch64\.rpm$'; thermi = Find-File '^thermi-[0-9].*\.aarch64\.rpm$' }
+$rpmArm = @{ thermi = Find-File '^thermi-[0-9].*\.aarch64\.rpm$' }
 $tarball = @{ x64 = Find-File '-linux-x64\.tar\.gz$'; arm64 = Find-File '-linux-arm64\.tar\.gz$' }
 $dmg = Find-File '-macos-arm64\.dmg$'
 
@@ -66,10 +67,11 @@ $lines = @(
     "| 🪟 Windows | $(Get-Link $msi.x64 'x64') · $(Get-Link $msi.arm64 'Arm64') | Run the ``.msi``. " +
     'SmartScreen warns, as it is unsigned for now: **More info → Run anyway**. ' +
     "Without admin rights: $(Get-Link $msi['x64-user'] 'x64') · $(Get-Link $msi['arm64-user'] 'Arm64') for you alone. |"
-    "| 🐧 Ubuntu 24.04+, Debian 13 | $(Get-Link $deb.thermi 'amd64') · $(Get-Link $debArm.thermi 'arm64'), with ``thermi-sensors`` | " +
-    "``sudo apt install ./$($deb.sensors) ./$($deb.thermi)`` |"
-    "| 🎩 Fedora | $(Get-Link $rpm.thermi 'x86_64') · $(Get-Link $rpmArm.thermi 'aarch64'), with ``thermi-sensors`` | " +
-    "``sudo dnf install ./$($rpm.sensors) ./$($rpm.thermi)`` |"
+    "| 🐧 Ubuntu 24.04+, Debian 13 | $(Get-Link $deb.thermi 'amd64') · $(Get-Link $debArm.thermi 'arm64') | " +
+    "Open ``$($deb.thermi)``, the one file a desktop needs, or ``sudo apt install ./$($deb.thermi)``. " +
+    "For a box with no screen, ``$($deb.sensors)`` alone. |"
+    "| 🎩 Fedora | $(Get-Link $rpm.thermi 'x86_64') · $(Get-Link $rpmArm.thermi 'aarch64') | " +
+    "Open ``$($rpm.thermi)``, or ``sudo dnf install ./$($rpm.thermi)``. For a box with no screen, ``$($rpm.sensors)`` alone. |"
     "| 🏔️ Arch | $(Get-Link $tarball.x64 'x86_64') · $(Get-Link $tarball.arm64 'aarch64') | Below: the AUR's ``thermi-bin`` takes releases only. |"
     # Gatekeeper opens a downloaded app signed ad hoc only once the person allows it, until a Developer ID signs and
     # notarizes thermi: taking the download's quarantine off is one command, where macOS 15's settings take a refused open,
