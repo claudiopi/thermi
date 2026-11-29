@@ -30,9 +30,6 @@ public enum OverlayText
     /// <summary>A missing value's tooltip that knows why, with the item's name and the reason, as a ping's timeout.</summary>
     ReadsWhy,
 
-    /// <summary>A value's tooltip until the window has opened once.</summary>
-    SetUp,
-
     /// <summary>The CPU fan's tooltip while thermi picked it by its input's name: only likely, and how to check.</summary>
     FanUnconfirmed,
 
@@ -70,7 +67,10 @@ public enum OverlayText
     /// </summary>
     LockInstallsDriver,
 
-    /// <summary>As <see cref="LockInstallsDriver"/> in a per-user install, whose fix is thermi installed for everyone.</summary>
+    /// <summary>
+    /// As <see cref="LockInstallsDriver"/> in a per-user install, whose fix is thermi installed for everyone, which brings the
+    /// driver too.
+    /// </summary>
     LockInstallsForEveryone,
 
     /// <summary>The lock's tooltip while its fix runs.</summary>

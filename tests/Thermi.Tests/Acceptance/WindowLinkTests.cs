@@ -41,7 +41,7 @@ public sealed class WindowLinkTests : IDisposable
 
         Assert.Equal((new Select(1, Metrics.CpuLoad.Id, SelectHow.DoubleClick), true), Assert.Single(channel.Sent));
         Assert.Equal((0, Metrics.CpuLoad.Id, false), Assert.Single(channel.Opened));
-        Assert.Equal((false, null, WindowMarks.None), (end.OpenedOnce, end.Editing(2), end.Marks(0, end.Editing(2), light, lightTaskbar: false)));
+        Assert.Equal((null, WindowMarks.None), (end.Editing(2), end.Marks(0, end.Editing(2), light, lightTaskbar: false)));
 
         channel.Running = true;
         channel.Sent.Clear();
@@ -81,7 +81,7 @@ public sealed class WindowLinkTests : IDisposable
 
         channel.Running = false;
         end.LookForWindow();
-        Assert.Equal((true, null, 1), (end.OpenedOnce, end.Editing(2), paints));
+        Assert.Equal((null, 1), (end.Editing(2), paints));
     }
 
     // QA round 5 (R5-07 and the owner): the window's marks guide the person while it shows: minimized, it tells the overlay

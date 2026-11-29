@@ -23,7 +23,7 @@ export interface WelcomeProps {
 }
 
 /**
- * "What should thermi show?": each choice the first overlay holding it, painted by C# as it would show on this PC, which
+ * "What should thermi show?": each choice the first overlay holding it, painted by C# as it would show on this PC now, which
  * a click or Enter applies as one step; Skip, or Esc, keeps what it holds. The arrows move among them, as a radio
  * group's, and the focus stays inside, as a dialog's.
  */
@@ -33,7 +33,9 @@ export function Welcome({ first, onDone }: WelcomeProps) {
   const title = useId();
   const [block, width] = useWidth();
   const room = Math.floor(width * useDevicePixels());
-  const fitted = useBridgeRead(readWelcome, room, 0);
+  // Painted again with each second's readings, so a lock the first start drew before the driver read gives way to the
+  // temperature as on the overlay.
+  const fitted = useBridgeRead(readWelcome, room, 0, true);
   const presets = room > 0 && fitted !== null && fitted.length === first.length ? fitted : first;
   const [focused, setFocused] = useState(0);
   const choices = useRef<(HTMLDivElement | null)[]>([]);

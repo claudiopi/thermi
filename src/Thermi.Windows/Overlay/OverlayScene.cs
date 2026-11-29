@@ -66,20 +66,21 @@ internal sealed record OverlayActions(
     public ItemHistory History { get; init; } = new(Time);
 
     /// <summary>The lock in place of a value the driver would read, whose click runs the driver's fix; none runs without the host's.</summary>
-    public DriverLock Lock { get; init; } = new(Time, TimeSpan.Zero, () => Task.FromResult(DriverInstall.NotInstalled), RequestPaint);
+    public DriverLock Lock { get; init; } = new(Time, TimeSpan.Zero, _ => Task.FromResult(DriverInstall.NotInstalled), RequestPaint);
 
     /// <summary>
     /// The overlay process's lock: its click runs the fix the window's bar runs, with this process's sensors and log, once
-    /// Windows' double-click time passes with no second click; its prompt is <paramref name="owner"/>'s, an overlay's.
+    /// Windows' double-click time passes with no second click; its prompt is the clicked overlay's, whose handle the click
+    /// hands in from the overlay's thread.
     /// </summary>
-    public static DriverLock LockOf(Func<Snapshot?> latest, TimeProvider time, ILogger log, Action changed, Func<HWND> owner) =>
-        new(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()), Fixes(latest, time, log, owner).InstallDriver, changed)
+    public static DriverLock LockOf(Func<Snapshot?> latest, TimeProvider time, ILogger log, Action changed) =>
+        new(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()), owner => Fixes(latest, time, log, (HWND)owner).InstallDriver(), changed)
         {
             ForEveryone = () => SensorPipes.InstallsForEveryone,
         };
 
-    private static WindowFixes Fixes(Func<Snapshot?> latest, TimeProvider time, ILogger log, Func<HWND> owner) =>
-        new(latest, verb => Commands.Elevated.AskAsync(verb, owner()), log, time);
+    private static WindowFixes Fixes(Func<Snapshot?> latest, TimeProvider time, ILogger log, HWND owner) =>
+        new(latest, verb => Commands.Elevated.AskAsync(verb, owner), log, time);
 }
 
 internal sealed record OverlayScene(
@@ -92,9 +93,6 @@ internal sealed record OverlayScene(
     bool WindowOpen)
 {
     public ServiceState Service { get; init; } = ServiceState.Running;
-
-    /// <summary>Whether the window has opened since thermi was first started, after which the tooltips stop offering to set it up.</summary>
-    public bool OpenedOnce { get; init; } = true;
 
     /// <summary>Whether apps are in light mode, which the values' tooltips follow as thermi's menus do.</summary>
     public bool LightApps { get; init; } = true;

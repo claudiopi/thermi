@@ -20,9 +20,10 @@ public sealed class InstallerPagesTests
     // The machine MSI opens on thermi's page, its box checked, hidden once the driver's uninstall key is there or on an
     // upgrade, and with the anti-cheat line still shown in a sensors-only install, which brings the driver anyway. Only that
     // page's Install sets ADDDRIVER, from the box as it shows, and clears it otherwise, so an install with no UI leaves it
-    // as its command line has it; the driver comes last of the deferred actions. The per-user MSI opens on the same page
-    // with no box and no shield. No license page shows, every page stands on thermi's pictures, the progress on its banner
-    // and the others on the mark large, and no text names the driver's product: its uninstall key alone does.
+    // as its command line has it; the driver comes in a commit action, only once the install succeeded, so a Cancel leaves
+    // none. The per-user MSI opens on the same page with no box and no shield. No license page shows, every page stands on
+    // thermi's pictures, the progress on its banner and the others on the mark large, and no text names the driver's
+    // product: its uninstall key alone does.
     [Fact]
     public void TheInstallerOffersTheDriverChecked()
     {
@@ -44,7 +45,8 @@ public sealed class InstallerPagesTests
         Assert.Equal((string?)box.Attribute("CheckBoxValue"), checkedValue);
         Assert.Equal([("Install", "1", shown), ("Install", "{}", $"NOT ({shown})")], DriverSetBy(machine));
         var driver = Elements(machine, "Custom").Single(custom => (string?)custom.Attribute("Action") == "InstallDriver");
-        Assert.Equal("InstallFinalize", (string?)driver.Attribute("Before"));
+        var commits = Elements(machine, "CustomAction").Single(action => Id(action) == "InstallDriver");
+        Assert.Equal(("InstallFinalize", "commit"), ((string?)driver.Attribute("Before"), (string?)commits.Attribute("Execute")));
         Assert.Empty(DriverSetBy(user));
         Assert.DoesNotContain(Elements(user, "Control"), control => (string?)control.Attribute("Type") == "CheckBox");
         Assert.Equal(("yes", "no"), (Shield(machine), Shield(user)));

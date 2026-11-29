@@ -30,7 +30,7 @@ internal static class SnapshotPreview
     /// </summary>
     public static OverlayScene Shown(
         ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar, int overlay = 0, DriverOffer? driver = null) =>
-        ThermiMark.Overlay(config, overlay, InputOf(config, series, baseClock, lightTaskbar) with { Driver = driver }, windowOpenedOnce: true);
+        ThermiMark.Overlay(config, overlay, InputOf(config, series, baseClock, lightTaskbar) with { Driver = driver });
 
     /// <summary>
     /// The tray icon whose <see cref="TrayIcon.Name"/> is <paramref name="id"/>, or else whose item's id it is, as the tray

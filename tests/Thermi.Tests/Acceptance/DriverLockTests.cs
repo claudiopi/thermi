@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Gestures;
+using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Install;
@@ -10,6 +13,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Tests.Agents;
 using Thermi.Tests.Bridge;
 
 namespace Thermi.Tests.Acceptance;
@@ -29,6 +33,9 @@ public sealed class DriverLockTests
     private static readonly DragDistance Distance = new(4, 4);
 
     private static readonly ThermiConfig Config = new() { Overlays = [OverlayConfig.First] };
+
+    // The handle of the overlay clicked, whose window the fix's prompt is.
+    private static readonly nint Owner = 42;
 
     // A1's overlay for A3: the first, with the CPU fan in a pill of its own, a CPU load picked by hand that is gone, the
     // board's CPU temperature picked by hand, and an item of a metric from a newer thermi's.
@@ -76,7 +83,7 @@ public sealed class DriverLockTests
     {
         var os = linux ? HostOs.Linux : HostOs.Windows;
         var snapshot = Recorded(recorded);
-        var scene = ThermiMark.Overlay(Picked, 0, Input(snapshot) with { Driver = linux ? null : DriverOffer.Driver }, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(Picked, 0, Input(snapshot) with { Driver = linux ? null : DriverOffer.Driver });
         var tips = scene.Tooltips;
         var status = WindowFacts.Status(Config, ServiceState.Running, snapshot, false, null, null, new ValueFormat(Texts.English, English));
         var facts = new AgentFacts(ServiceState.Running, Installed: true, Taken: false, snapshot, null) { Os = os };
@@ -112,6 +119,9 @@ public sealed class DriverLockTests
     // click-through overlay runs nothing, nor does a double-click; a click runs the fix once while it runs, dimmed; a
     // refusal changes nothing and says so; a failure, a mode that could not start among them, is told by thermi's icon,
     // whose notice opens the window and goes once the driver reads; and once accepted, the values show in the lock's place.
+    // Where a click installs, the lock warns of anti-cheat software, and a click installs only once that tooltip showed; a
+    // driver that reads only once Windows restarts says so, and a click then does nothing. Each prompt is the clicked
+    // overlay's, and the window's preview draws the lock as the overlay does.
     [Theory] // Rows: each install's fix
     [InlineData(false)]
     [InlineData(true)]
@@ -125,23 +135,18 @@ public sealed class DriverLockTests
         var at = drawn.Items.ToList().FindIndex(item => item.Lock is not null);
         var press = new Press(new Position(10, 10), new Position(0, 0));
 
-        Assert.Equal(Said(forEveryone ? OverlayText.LockInstallsForEveryone : OverlayText.LockInstallsDriver), Tip(without, driver, at));
-        Assert.False(Click(driver, drawn.Items[at], press, new Position(30, 10)));
-        Assert.False(Click(driver, drawn.Items[at + 1], press, press.Cursor));
-        Assert.False(driver.Released(OverlayConfig.First with { ClickThrough = true }, drawn.Items[at], press, press.Cursor, Distance));
-        Assert.True(Click(driver, drawn.Items[at], press, press.Cursor));
-        driver.DoubleClicked();
-        time.Advance(DoubleClick);
-        Assert.Equal(0, fix.Runs);
+        Assert.Equal(Marks(drawn.Items), Marks(await PreviewedAsync(without)));
+        Assert.Equal(WithAntiCheat(Said(forEveryone ? OverlayText.LockInstallsForEveryone : OverlayText.LockInstallsDriver)), Tip(without, driver, at));
+        NothingRuns(driver, fix, drawn.Items, at, press, time);
 
         var running = Clicked(driver, drawn.Items[at], press, time);
-        Assert.True(Click(driver, drawn.Items[at], press, press.Cursor));
+        Assert.Equal(LockClick.Taken, Click(driver, drawn.Items[at], press, press.Cursor));
         time.Advance(DoubleClick);
         Assert.Equal((1, DriverFixState.Running), (fix.Runs, Scene(without, driver).Items[at].Lock));
         Assert.Equal(Said(OverlayText.InstallingDriver), Tip(without, driver, at));
         await fix.End(forEveryone ? DriverFixes.OfMachineInstall(MachineInstallOutcome.Refused) : DriverFixes.OfElevated(null), running);
         Assert.Equal((DriverFixState.Refused, null), (driver.Offer.State, driver.TakeFailure()));
-        Assert.Equal(Said(OverlayText.DriverRefused), Tip(without, driver, at));
+        Assert.Equal(WithAntiCheat(Said(OverlayText.DriverRefused)), Tip(without, driver, at));
 
         // The elevated mode's 1 is the one that could not start, as when Windows will not start it.
         var failed = forEveryone ? DriverFixes.OfMachineInstall(MachineInstallOutcome.Failed) : DriverFixes.OfElevated(1);
@@ -161,6 +166,56 @@ public sealed class DriverLockTests
         Assert.Null(Told(notices, Read(TestRecordings.IntelAdmin)));
         var read = Scene(Read(TestRecordings.IntelAdmin), driver).Items;
         Assert.Equal((3, true), (fix.Runs, read[at].Value != ReadingFormatter.Missing && read.All(item => item.Lock is null)));
+
+        await AsksForARestartAsync(driver, fix, (without, at), press, time);
+        Assert.Equal([Owner, Owner, Owner, Owner], fix.Owners);
+    }
+
+    // A drag from the lock, a click on a value or on a click-through overlay, and a double-click on the lock run nothing. Only
+    // the lock's tooltip shown on this overlay in this hover lets a click install: before it, as after a quick click, a tap,
+    // a tooltip held quiet or another's, a click warns again, and a pointer on another value, here or on another overlay,
+    // ends the hover.
+    private static void NothingRuns(DriverLock driver, Fix fix, IReadOnlyList<OverlayItem> items, int at, Press press, FakeTimeProvider time)
+    {
+        var (other, onLock) = (Owner + 1, press.Cursor);
+        Assert.Equal(LockClick.NotTheLock, Click(driver, items[at], press, new Position(30, 10)));
+        Assert.Equal(LockClick.NotTheLock, Click(driver, items[at + 1], press, onLock));
+        Assert.Equal(LockClick.NotTheLock, driver.Released(OverlayConfig.First with { ClickThrough = true }, items[at], press, onLock, Distance, Owner));
+        Assert.Equal(LockClick.Warned, Click(driver, items[at], press, onLock));
+        time.Advance(DoubleClick);
+        Assert.Equal(LockClick.Warned, Click(driver, items[at], press, onLock));
+        driver.TipShown(other, items[at]);
+        driver.TipShown(Owner, items[at + 1]);
+        Assert.Equal(LockClick.Warned, Click(driver, items[at], press, onLock));
+        driver.TipShown(Owner, items[at]);
+        driver.Pointed(other, null);
+        driver.Pointed(Owner, items[at].Id);
+        Assert.Equal(LockClick.Taken, Click(driver, items[at], press, onLock));
+        driver.DoubleClicked();
+        time.Advance(DoubleClick);
+        Assert.Equal(0, fix.Runs);
+
+        driver.Pointed(other, items[at].Id);
+        Assert.Equal(LockClick.Warned, Click(driver, items[at], press, onLock));
+        driver.TipShown(Owner, items[at]);
+        driver.Pointed(Owner, items[at + 1].Id);
+        Assert.Equal(LockClick.Warned, Click(driver, items[at], press, onLock));
+        driver.TipShown(Owner, items[at]);
+    }
+
+    // The elevated mode's 8: installed, and loaded once Windows restarts, which another install would not hasten, so the
+    // lock says so and a click runs nothing.
+    private static async Task AsksForARestartAsync(DriverLock driver, Fix fix, (Snapshot Without, int At) locked, Press press, FakeTimeProvider time)
+    {
+        var (without, at) = locked;
+        var on = Scene(without, driver).Items[at];
+        await fix.End(DriverFixes.OfElevated(DriverFixes.RestartNeeded), Clicked(driver, on, press, time));
+        Assert.Equal((DriverFixState.RestartWindows, DriverInstall.RestartWindows), (Scene(without, driver).Items[at].Lock, driver.TakeFailure()));
+        Assert.Equal(Texts.English.Of(WindowText.DriverRestart), Tip(without, driver, at));
+        var runs = fix.Runs;
+        Assert.Equal(LockClick.Taken, Click(driver, on, press, press.Cursor));
+        time.Advance(DoubleClick);
+        Assert.Equal(runs, fix.Runs);
     }
 
     private static Snapshot Read(string recording) => SystemSensors.With(TestRecordings.Read(recording), Facts);
@@ -212,25 +267,56 @@ public sealed class DriverLockTests
     private static TrayInput Input(Snapshot snapshot) => new(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "");
 
     private static OverlayScene Scene(Snapshot snapshot, DriverLock driver) =>
-        ThermiMark.Overlay(Config, 0, Input(snapshot) with { Driver = driver.Offer }, windowOpenedOnce: true);
+        ThermiMark.Overlay(Config, 0, Input(snapshot) with { Driver = driver.Offer });
 
     private static string Tip(Snapshot snapshot, DriverLock driver, int at)
     {
         var input = Input(snapshot) with { Driver = driver.Offer };
-        return ValueTooltips.Text(Config, 0, input, ThermiMark.Overlay(Config, 0, input, windowOpenedOnce: true).Tooltips[at]);
+        return ValueTooltips.Text(Config, 0, input, ThermiMark.Overlay(Config, 0, input).Tooltips[at]);
     }
 
     private static string Said(OverlayText text) => Texts.English.Format(English, text, Texts.English.Of(Metrics.CpuTemperature.Name));
 
-    private static bool Click(DriverLock driver, OverlayItem on, Press press, Position cursor) =>
-        driver.Released(OverlayConfig.First, on, press, cursor, Distance);
+    private static string WithAntiCheat(string said) => string.Join('\n', said, Texts.English.Of(WindowText.DriverAntiCheat));
+
+    // What each item shows in its value's place: the lock and its state, or what it reads.
+    private static List<(string Id, DriverFixState? Lock, bool Locked)> Marks(IReadOnlyList<OverlayItem> items) =>
+        [.. items.Select(item => (item.Id, item.Lock, item.Value == ThermiMark.Lock))];
+
+    // The window's preview of the first overlay on the snapshot, as the window paints it on Windows' desktop.
+    private static async Task<IReadOnlyList<OverlayItem>> PreviewedAsync(Snapshot snapshot)
+    {
+        using var folder = new SettingsFolder();
+        await using var settings = await folder.LoadedAsync(Config);
+        var feed = new RecordedFeed([snapshot]);
+        using var stop = new CancellationTokenSource();
+        var reading = feed.RunAsync(stop.Token);
+        var start = new PageStart(1, Texts.English, folder.Clock, feed, folder.File, NullLogger.Instance) { Load = _ => { } };
+        var turn = new ConcurrentQueue<Action>();
+        var host = new DesktopHost(HostDesktop.Windows);
+        using var bridge = new PageBridge(
+            host, start, new WindowEditor(settings, turn.Enqueue, folder.Log, folder.Clock), new ChartHistory(folder.Clock), turn.Enqueue);
+        bridge.Arrived();
+        while (turn.TryDequeue(out var action))
+        {
+            action();
+        }
+
+        await bridge.Preview(0, 0);
+        await stop.CancelAsync();
+        await reading;
+        return host.Painted[^1];
+    }
+
+    private static LockClick Click(DriverLock driver, OverlayItem on, Press press, Position cursor) =>
+        driver.Released(OverlayConfig.First, on, press, cursor, Distance, Owner);
 
 #pragma warning disable VSTHRD003 // The lock's run and the fix's prompt, each begun by the test's own click, on no UI's thread.
 
     // A click, and the double-click time passing with no second one: the fix's run, which ends as the test says.
     private static Task Clicked(DriverLock driver, OverlayItem on, Press press, FakeTimeProvider time)
     {
-        Assert.True(Click(driver, on, press, press.Cursor));
+        Assert.Equal(LockClick.Taken, Click(driver, on, press, press.Cursor));
         time.Advance(DoubleClick);
         return driver.Pending;
     }
@@ -240,11 +326,14 @@ public sealed class DriverLockTests
     {
         private TaskCompletionSource<DriverInstall>? _prompt;
 
-        public int Runs { get; private set; }
+        public int Runs => Owners.Count;
 
-        public Task<DriverInstall> Run()
+        /// <summary>The window each run's prompt was given, as the click handed it.</summary>
+        public List<nint> Owners { get; } = [];
+
+        public Task<DriverInstall> Run(nint owner)
         {
-            Runs++;
+            Owners.Add(owner);
             _prompt = new TaskCompletionSource<DriverInstall>();
             return _prompt.Task;
         }

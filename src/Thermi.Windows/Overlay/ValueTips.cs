@@ -47,16 +47,29 @@ internal sealed class ValueTips : IDisposable
     private Func<int, string> _textOf = _ => "";
     private bool _on;
 
-    // Kept alive as long as the tooltip, which calls it.
+    // Kept alive as long as the tooltip and the overlay, which call them.
     private readonly SUBCLASSPROC _placed;
+    private readonly SUBCLASSPROC _notified;
     private bool? _dark;
 
     // What holds the tooltips quiet, as every OS's overlay holds them.
     private readonly TipQuiet _quiet = new();
 
-    public unsafe ValueTips(HWND owner)
+    private readonly Action<int> _shown;
+
+    // A tooltip to show at once, pinned, as soon as the press that asked for it lets the tooltips speak again; and whether
+    // the one showing is pinned, until the pointer leaves its value.
+    private bool _pin;
+    private bool _pinned;
+
+    /// <summary>
+    /// The overlay <paramref name="owner"/>'s tooltips, <paramref name="shown"/> with a tool's index, the painted item's, each
+    /// time one shows.
+    /// </summary>
+    public unsafe ValueTips(HWND owner, Action<int> shown)
     {
         _owner = owner;
+        _shown = shown;
         var controls = new INITCOMMONCONTROLSEX { dwSize = (uint)sizeof(INITCOMMONCONTROLSEX), dwICC = INITCOMMONCONTROLSEX_ICC.ICC_WIN95_CLASSES };
         PInvoke.InitCommonControlsEx(controls);
         fixed (char* name = "tooltips_class32")
@@ -78,9 +91,11 @@ internal sealed class ValueTips : IDisposable
 
         PInvoke.SendMessage(_tips, PInvoke.TTM_SETMAXTIPWIDTH, 0, MaxWidth);
         _placed = Placed;
+        _notified = Notified;
         if (!_tips.IsNull)
         {
             PInvoke.SetWindowSubclass(_tips, _placed, 0, 0);
+            PInvoke.SetWindowSubclass(_owner, _notified, 0, 0);
 
             // Rounded and roomy as Windows 11's own flyouts are, not as the common control's tight box; Windows 10 refuses
             // the corners and keeps them square.
@@ -141,7 +156,30 @@ internal sealed class ValueTips : IDisposable
     public void On(bool on)
     {
         _on = on;
+        Unpin();
         Texts();
+    }
+
+    /// <summary>Whether the press now ending asks for the tooltip under the pointer at once, pinned, as the lock's warning.</summary>
+    public void Pin(bool pin) => _pin = pin;
+
+    // Shown at once where the last mouse message was, and kept for about half a minute, the longest the control takes, not
+    // Windows' few seconds, or until the pointer leaves the value.
+    private void Popped()
+    {
+        _pin = false;
+        _pinned = true;
+        PInvoke.SendMessage(_tips, PInvoke.TTM_SETDELAYTIME, PInvoke.TTDT_AUTOPOP, short.MaxValue);
+        PInvoke.SendMessage(_tips, PInvoke.TTM_POPUP, 0, 0);
+    }
+
+    private void Unpin()
+    {
+        if (_pinned && !_tips.IsNull)
+        {
+            _pinned = false;
+            PInvoke.SendMessage(_tips, PInvoke.TTM_SETDELAYTIME, PInvoke.TTDT_AUTOPOP, -1);
+        }
     }
 
     private void Texts()
@@ -183,6 +221,10 @@ internal sealed class ValueTips : IDisposable
     {
         _quiet.Quiet(why, quiet);
         Activate();
+        if (_pin && Speaks && !_tips.IsNull)
+        {
+            Popped();
+        }
     }
 
     /// <summary>
@@ -217,6 +259,8 @@ internal sealed class ValueTips : IDisposable
 
     public void Left()
     {
+        _pin = false;
+        Unpin();
         if (_quiet.Left())
         {
             PInvoke.KillTimer(_owner, QuietTimer);
@@ -239,6 +283,7 @@ internal sealed class ValueTips : IDisposable
         PInvoke.KillTimer(_owner, QuietTimer);
         if (!_tips.IsNull)
         {
+            PInvoke.RemoveWindowSubclass(_owner, _notified, 0);
             PInvoke.RemoveWindowSubclass(_tips, _placed, 0);
             PInvoke.DestroyWindow(_tips);
         }
@@ -257,6 +302,18 @@ internal sealed class ValueTips : IDisposable
                 ? pos->cy
                 : (PInvoke.GetWindowRect(window, out var tip) ? tip.bottom - tip.top : 0);
             pos->y = OverlayTips.Top(new PixelRect(overlay.left, overlay.top, overlay.right, overlay.bottom), height, ScreenTop(overlay));
+        }
+
+        return PInvoke.DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    // The tooltip tells the overlay it holds the tool in when it shows, which is how the lock knows its warning was seen.
+    private unsafe LRESULT Notified(HWND window, uint message, WPARAM wParam, LPARAM lParam, nuint id, nuint data)
+    {
+        if (message == PInvoke.WM_NOTIFY && (NMHDR*)lParam.Value is var header && header->hwndFrom == _tips
+            && header->code == PInvoke.TTN_SHOW)
+        {
+            _shown((int)header->idFrom);
         }
 
         return PInvoke.DefSubclassProc(window, message, wParam, lParam);

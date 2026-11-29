@@ -80,7 +80,7 @@ internal sealed partial class OverlayHost : IDisposable
             JoinAt = (overlay, cursor, alone) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, alone) : new DropTarget(overlay, null),
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
             Menu = (overlay, item) => Tray?.Menu(overlay, item: item),
-            Lock = OverlayActions.LockOf(latest, time, log, RequestPaint, () => _overlays.Count > 0 ? _overlays[0].Hwnd : HWND.Null),
+            Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
         };
         _settings.Changed += SettingsChanged;
         _watcher = settings.Watch(log);
@@ -98,10 +98,7 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>The tray icons, their notices and both menus, once started.</summary>
     internal ThermiTray? Tray { get; private set; }
 
-    /// <summary>
-    /// Whether this is thermi's first start, which lasts until the window first opens: the window opens on the welcome, and the
-    /// values' tooltips offer to set thermi up.
-    /// </summary>
+    /// <summary>Whether this is thermi's first start, which found no settings file: the window opens on the welcome.</summary>
     internal bool FirstStart { get; init; }
 
     /// <summary>Windows woke from sleep or hibernation: the sensors are read again at once.</summary>
@@ -392,7 +389,6 @@ internal sealed partial class OverlayHost : IDisposable
             Service = Service(),
             Animate = _desktop.Animations(),
             LightApps = _desktop.LightApps(),
-            OpenedOnce = _link.OpenedOnce,
             Cpu = _cpu,
         };
 }

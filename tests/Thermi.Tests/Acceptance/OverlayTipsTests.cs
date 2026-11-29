@@ -131,13 +131,13 @@ public sealed class OverlayTipsTests
     private static string Text(TrayInput input, int at)
     {
         var config = new ThermiConfig();
-        return ValueTooltips.Text(config, 0, input, ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true).Tooltips[at]);
+        return ValueTooltips.Text(config, 0, input, ThermiMark.Overlay(config, 0, input).Tooltips[at]);
     }
 
     // The first overlay's items side by side, 100 px each.
     private static void Update(OverlayTips tips, ThermiConfig config, TrayInput input)
     {
-        var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(config, 0, input);
         tips.Update(config, 0, input, scene, [.. scene.Tooltips.Select((_, at) => new PaintedItem($"item{at}", new PillBox(at * 100, 0, 100, 40), default))]);
     }
 

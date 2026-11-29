@@ -37,7 +37,10 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public HighContrastColors? HighContrast() => null;
 
-    public IOverlayPainter Painter() => new Measuring();
+    /// <summary>The items of each picture its painters painted, as a preview shows them, the last last.</summary>
+    public List<IReadOnlyList<OverlayItem>> Painted { get; } = [];
+
+    public IOverlayPainter Painter() => new Measuring(Painted);
 
     public double? BaseClock() => null;
 
@@ -92,7 +95,7 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
     private static NotSupportedException Refused() => new("A test's desktop host reaches no desktop.");
 
     /// <summary>A painter that only measures, an item 40 px wide and 20 high, for an overlay no monitor shows, and paints no pixel.</summary>
-    private sealed class Measuring : IOverlayPainter
+    private sealed class Measuring(List<IReadOnlyList<OverlayItem>> painted) : IOverlayPainter
     {
         public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
 
@@ -101,6 +104,7 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
         public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale)
         {
+            painted.Add(items);
             var size = Measure(items, look, scale);
             return new PaintedPicture([], size.Width, size.Height);
         }

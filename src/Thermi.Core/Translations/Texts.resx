@@ -1638,9 +1638,6 @@
   <data name="OverlayText.ReadsWhy" xml:space="preserve">
     <value>{0} {1}.</value>
   </data>
-  <data name="OverlayText.SetUp" xml:space="preserve">
-    <value>Double-click to set up · drag to move</value>
-  </data>
   <data name="OverlayText.UndoMove" xml:space="preserve">
     <value>Undo move</value>
   </data>
@@ -2443,7 +2440,7 @@
     <value>{0} needs thermi's driver. Click to install.</value>
   </data>
   <data name="OverlayText.LockInstallsForEveryone" xml:space="preserve">
-    <value>{0} needs thermi installed for everyone. Click to install.</value>
+    <value>{0} needs thermi and its driver installed for everyone. Click to install.</value>
   </data>
   <data name="OverlayText.InstallingDriver" xml:space="preserve">
     <value>Installing the driver…</value>

@@ -42,9 +42,6 @@ internal sealed class WindowLink : IWindowChannel
 
     public bool WindowOpen => _end.WindowOpen;
 
-    /// <summary>False from thermi's first start until the window first opens.</summary>
-    public bool OpenedOnce => _end.OpenedOnce;
-
     /// <summary>Each message from the window, decoded, on the host's thread, after the host has acted on it.</summary>
     public Action<WindowMessage>? Received { get; set; }
 

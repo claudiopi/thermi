@@ -50,21 +50,26 @@ public static class ValueTooltips
             : texts.Format(input.Numbers, TrayText.AtLevel, value, texts.Of(tooltip.Level == Level.Critical ? TrayText.Critical : TrayText.Warning));
         var minMax = texts.Format(input.Numbers, OverlayText.MinAndMax, Value(ItemStat.Min), Value(ItemStat.Max));
         var lines = snapshot is null ? [first, minMax] : About(item, (shown, snapshot), (first, minMax), tooltip.Level, config, input);
-        lines.Add(texts.Of(tooltip.Hint == ValueHint.SetUp ? OverlayText.SetUp : OverlayText.DoubleClickToEdit));
+        lines.Add(texts.Of(OverlayText.DoubleClickToEdit));
         return string.Join('\n', lines);
     }
 
-    // Why a value is missing and what to do; the lock's, what its click installs, that it is installing, or that its prompt
-    // was refused.
+    // Why a value is missing and what to do; the lock's, what its click installs, that it is installing, that its prompt
+    // was refused, or that Windows must restart. Where a click installs, the lock is where the choice is made, so it warns
+    // of anti-cheat software as the window's driver dialog does (docs/adr/0022-the-installer-brings-the-driver.md).
     private static string Missing(ValueHint hint, string name, TrayInput input) => (hint, input.Driver) switch
     {
         (ValueHint.InstallsDriver, { State: DriverFixState.Running }) => input.Texts.Of(OverlayText.InstallingDriver),
-        (ValueHint.InstallsDriver, { State: DriverFixState.Refused }) => input.Texts.Of(OverlayText.DriverRefused),
-        (ValueHint.InstallsDriver, { ForEveryone: true }) => input.Texts.Format(input.Numbers, OverlayText.LockInstallsForEveryone, name),
-        (ValueHint.InstallsDriver or ValueHint.NeedsDriver, _) =>
-            input.Texts.Format(input.Numbers, hint == ValueHint.NeedsDriver ? OverlayText.NeedsDriver : OverlayText.LockInstallsDriver, name),
+        (ValueHint.InstallsDriver, { State: DriverFixState.RestartWindows }) => input.Texts.Of(WindowText.DriverRestart),
+        (ValueHint.InstallsDriver, { State: DriverFixState.Refused }) => WithAntiCheat(input.Texts.Of(OverlayText.DriverRefused), input.Texts),
+        (ValueHint.InstallsDriver, { ForEveryone: true }) =>
+            WithAntiCheat(input.Texts.Format(input.Numbers, OverlayText.LockInstallsForEveryone, name), input.Texts),
+        (ValueHint.InstallsDriver, _) => WithAntiCheat(input.Texts.Format(input.Numbers, OverlayText.LockInstallsDriver, name), input.Texts),
+        (ValueHint.NeedsDriver, _) => input.Texts.Format(input.Numbers, OverlayText.NeedsDriver, name),
         _ => input.Texts.Format(input.Numbers, OverlayText.ReadsNothing, name),
     };
+
+    private static string WithAntiCheat(string line, Texts texts) => string.Join('\n', line, texts.Of(WindowText.DriverAntiCheat));
 
     // The value, the model of the CPU or GPU it is read from, its minimum and maximum, and why it may be high.
     private static List<string> About(

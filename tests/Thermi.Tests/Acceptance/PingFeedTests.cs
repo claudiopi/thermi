@@ -77,7 +77,7 @@ public sealed class PingFeedTests
         Assert.InRange(Volatile.Read(ref received), sending ? 2 : 3, sending ? 2 : echo.Sent.Count);
         var input = new TrayInput(
             feed.Shown, sending ? ServiceState.Running : ServiceState.Stopped, CultureInfo.InvariantCulture, Texts.English, LightTaskbar: false, "");
-        Assert.Equal("9 ms", ThermiMark.Overlay(Pinging, 0, input, windowOpenedOnce: true).Items[0].Value);
+        Assert.Equal("9 ms", ThermiMark.Overlay(Pinging, 0, input).Items[0].Value);
     }
 
     // A new host starts the window's chart of a ping item again, with none of the old host's round trips the window read;

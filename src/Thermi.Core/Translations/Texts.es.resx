@@ -1665,9 +1665,6 @@
     <value>{0} {1}.</value>
     <comment>A name and its reason, in the order Spanish shares.</comment>
   </data>
-  <data name="OverlayText.SetUp" xml:space="preserve">
-    <value>Doble clic para configurar · arrastra para mover</value>
-  </data>
   <data name="OverlayText.UndoMove" xml:space="preserve">
     <value>Deshacer mover</value>
   </data>
@@ -2491,7 +2488,7 @@
     <value>{0} necesita el driver de thermi. Haz clic para instalarlo.</value>
   </data>
   <data name="OverlayText.LockInstallsForEveryone" xml:space="preserve">
-    <value>{0} necesita thermi instalado para todos. Haz clic para instalarlo.</value>
+    <value>{0} necesita thermi y su driver instalados para todos. Haz clic para instalarlos.</value>
   </data>
   <data name="OverlayText.InstallingDriver" xml:space="preserve">
     <value>Instalando el driver…</value>

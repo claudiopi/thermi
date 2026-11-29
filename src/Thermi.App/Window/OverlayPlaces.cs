@@ -60,7 +60,7 @@ internal static class OverlayPlaces
         var on = screens();
         bool Shrinks(OverlayConfig overlay, int at)
         {
-            var items = ThermiMark.Overlay(config, at, input, windowOpenedOnce: true).Items;
+            var items = ThermiMark.Overlay(config, at, input).Items;
             var scale = ScaleOf(Dpi, overlay, on);
             return painterOf(at).Fitting(items, OverlayLook.Of(overlay.Style, input.LightTaskbar), scale, Snaps.Most(overlay, on)) < scale;
         }
@@ -83,7 +83,7 @@ internal static class OverlayPlaces
     private static OverlayFit Fit(IOverlayPainter painter, ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens) => (at, room) =>
     {
         var overlay = config.Overlays[at];
-        var items = ThermiMark.Overlay(config, at, input, windowOpenedOnce: true).Items;
+        var items = ThermiMark.Overlay(config, at, input).Items;
         var look = OverlayLook.Of(overlay.Style, input.LightTaskbar);
         var scale = painter.Fitting(items, look, ScaleOf(Dpi, overlay, screens), Snaps.Most(overlay, screens));
         var size = painter.Measure(items, look, room is null ? scale : painter.Within(items, look, scale, room));

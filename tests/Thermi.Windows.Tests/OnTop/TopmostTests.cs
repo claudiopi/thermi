@@ -27,7 +27,7 @@ public sealed class TopmostTests
 
         OnTop((overlay, _, other) =>
         {
-            using var tips = new Thermi.Windows.Overlay.ValueTips(overlay);
+            using var tips = new Thermi.Windows.Overlay.ValueTips(overlay, _ => { });
             var tip = Owned(overlay);
             for (var round = 0; round < 2; round++)
             {

@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Thermi.Core.Bridge;
 using Thermi.Core.Install;
@@ -121,7 +120,9 @@ internal sealed class WindowFixes(Func<Snapshot?> latest, Func<string, Task<int?
 
             return code;
         }
-        catch (Win32Exception ex)
+#pragma warning disable CA1031 // A prompt that could not be shown, for any reason, is a fix that failed, logged with its error.
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
             log.ElevatedFailed(verb, ex);
             return StartSensors.Failed;

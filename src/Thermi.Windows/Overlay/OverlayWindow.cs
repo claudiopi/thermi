@@ -69,7 +69,8 @@ internal sealed partial class OverlayWindow : IDisposable
         _clock = new OverlayClock(actions.Time);
         Hwnd = TopLevelWindow.Create(ClassName, ExStyle, WINDOW_STYLE.WS_POPUP);
         _topmost = new Topmost(Hwnd);
-        _tips = new ValueTips(Hwnd);
+        _tips = new ValueTips(Hwnd, tool =>
+            _actions.Lock.TipShown((nint)Hwnd, Painted?.Items.FirstOrDefault(each => each.Id == _painter.Places.ElementAtOrDefault(tool)?.Id)));
         _fade = new OverlayFade(Hwnd, actions.Cursor);
         _gestures = new OverlayGestures(index, settings, actions, Hwnd);
     }
@@ -93,9 +94,8 @@ internal sealed partial class OverlayWindow : IDisposable
     };
 
     /// <summary>
-    /// The scale the overlay is drawn at, times the size it shows at: the monitor's it is about to show on among
-    /// <paramref name="screens"/>, so a snap to a monitor of another scale paints right at once, or its window's,
-    /// <paramref name="dpi"/>, while it knows none.
+    /// The scale the overlay is drawn at, times the size it shows at: the monitor's it is about to show on among <paramref name="screens"/>,
+    /// so a snap to a monitor of another scale paints right at once, or its window's, <paramref name="dpi"/>, while it knows none.
     /// </summary>
     internal static float ScaleOf(uint dpi, OverlayConfig overlay, IReadOnlyList<Screen> screens) =>
         App.Window.OverlayPlaces.ScaleOf(dpi, overlay, screens);
@@ -183,7 +183,7 @@ internal sealed partial class OverlayWindow : IDisposable
         var heldAt = _gestures.HeldAt(_mouse.Dragged);
         var texts = Texts.For(scene.Config.Language, CultureInfo.CurrentUICulture);
         var input = InputOf(scene, texts);
-        var shown = ThermiMark.Overlay(scene.Config, _index, input, scene.OpenedOnce);
+        var shown = ThermiMark.Overlay(scene.Config, _index, input);
         var marks = Marks;
         TopLevelWindow.ClickThrough(Hwnd, overlay.ClickThrough);
         var look = marks.Applied(OverlayLook.Of(overlay.Style, scene.LightTaskbar, scene.HighContrast), held: heldAt is not null);
@@ -325,7 +325,9 @@ internal sealed partial class OverlayWindow : IDisposable
     private bool Clicked(Press press, OverlayConfig overlay)
     {
         var (cursor, item) = (_actions.Cursor(), ItemAt(_actions.Cursor()));
-        if (_actions.Lock.Released(overlay, Painted?.Items.FirstOrDefault(each => each.Id == item), press, cursor, DragDistance()))
+        var click = _actions.Lock.Released(overlay, Painted?.Items.FirstOrDefault(each => each.Id == item), press, cursor, DragDistance(), (nint)Hwnd);
+        _tips.Pin(click == App.Gestures.LockClick.Warned);
+        if (click != App.Gestures.LockClick.NotTheLock)
         {
             return true;
         }
@@ -348,6 +350,7 @@ internal sealed partial class OverlayWindow : IDisposable
         }
 
         _actions.Point(_index, item);
+        _actions.Lock.Pointed((nint)Hwnd, item);
         if (item is not null)
         {
             var track = new TRACKMOUSEEVENT { cbSize = (uint)sizeof(TRACKMOUSEEVENT), dwFlags = TRACKMOUSEEVENT_FLAGS.TME_LEAVE, hwndTrack = Hwnd };

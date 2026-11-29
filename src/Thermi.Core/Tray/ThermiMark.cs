@@ -21,7 +21,7 @@ public enum MarkState
     App,
 }
 
-/// <summary>What a value's tooltip adds: why it is missing and what to do, or the first-run hint.</summary>
+/// <summary>What a value's tooltip adds: why it is missing and what to do.</summary>
 public enum ValueHint
 {
     None,
@@ -30,7 +30,6 @@ public enum ValueHint
     InstallsDriver,
     SensorsStopped,
     ReadsNothing,
-    SetUp,
 }
 
 /// <summary>A value's tooltip: the item it is of, or null for the "Sensors stopped" pill, its level, and its hint.</summary>
@@ -94,10 +93,9 @@ public static class ThermiMark
     /// Where frames are never read, as on Linux, their items take no room, even while the window is open, and so do the
     /// items this PC does not report, as <see cref="OverlayLayout.Unreported"/> tells them.
     /// A missing value says why: the driver where the host offers its fix and the driver may be missing, else that it reads
-    /// nothing; a value the driver would read shows a lock that offers it. Until the window has opened once, a value's
-    /// tooltip offers to set thermi up.
+    /// nothing; a value the driver would read shows a lock that offers it.
     /// </summary>
-    public static OverlayScene Overlay(ThermiConfig config, int overlay, TrayInput input, bool windowOpenedOnce)
+    public static OverlayScene Overlay(ThermiConfig config, int overlay, TrayInput input)
     {
         var all = config.Overlays[overlay];
         var stopped = input.Service == ServiceState.Stopped;
@@ -115,7 +113,7 @@ public static class ThermiMark
             OverlayLayout.LevelOf(item, OverlayLayout.MeterOf(item, readings)),
             snapshot is null && !SystemSensors.Reads(item)
                 ? ValueHint.SensorsStopped
-                : HintOf(OverlayLayout.ReadingOf(item, readings), driver, windowOpenedOnce))).ToList();
+                : HintOf(OverlayLayout.ReadingOf(item, readings), driver))).ToList();
         var items = OncePerPill(
             [.. built.Select((drawn, at) => snapshot is null ? drawn : Marked(drawn, configs[at], tooltips[at].Hint, throttled, snapshot, input.Driver))],
             built,
@@ -164,10 +162,10 @@ public static class ThermiMark
         return [.. marked.Select((item, at) => item.Lock is not null && !said.Add(pillOf[at]) ? built[at] : item)];
     }
 
-    private static ValueHint HintOf(Reading? reading, bool driverMissing, bool windowOpenedOnce) =>
-        reading?.Usable is null ? (driverMissing ? ValueHint.NeedsDriver : ValueHint.ReadsNothing)
-        : windowOpenedOnce ? ValueHint.None
-        : ValueHint.SetUp;
+    private static ValueHint HintOf(Reading? reading, bool driverMissing) =>
+        reading?.Usable is not null ? ValueHint.None
+        : driverMissing ? ValueHint.NeedsDriver
+        : ValueHint.ReadsNothing;
 
     /// <summary>
     /// thermi's own tooltip, which is also its name for Narrator: the hottest value with its level, or why there is none,

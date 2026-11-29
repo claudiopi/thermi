@@ -4,7 +4,9 @@ import {
   fakeState,
   faultsInEveryMode,
   openWindow,
+  recording,
   selectedRow,
+  setFake,
   settingsOf,
   startingWith,
   test,
@@ -25,7 +27,8 @@ const moves = (bubble: Locator): Promise<boolean> =>
   bubble.evaluate((element) => element.getAnimations({ subtree: true }).some((animation) => animation.playState === 'running'));
 
 // A7. The choices are a radio group the arrows move in, whose focused one Enter applies as one step Ctrl+Z undoes; Esc
-// keeps what the first overlay holds, and either goes on to the tips.
+// keeps what the first overlay holds, and either goes on to the tips. Each choice is painted again with new readings, as
+// when the driver comes to read after the first start drew its lock.
 test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName }) => {
   const start = fakeState({ welcome: welcomed });
   await openWindow(page, start);
@@ -33,6 +36,10 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   const welcome = page.getByRole('dialog', { name: text('WindowText.WelcomeTitle') });
   await expect(page.getByRole('radio', { name: text('OverlayPreset.Standard') })).toBeFocused();
   expect(await faultsInEveryMode(page, browserName)).toEqual([]);
+  const picture = page.getByRole('radio', { name: text('OverlayPreset.Standard') }).locator('img');
+  const drawn = (await picture.getAttribute('src')) ?? '';
+  await setFake(page, { sensors: recording('admin').map((sensor) => ({ ...sensor, value: sensor.value === null ? null : sensor.value + 1 })) });
+  await expect(picture).not.toHaveAttribute('src', drawn);
 
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('radio', { name: text('OverlayPreset.Gaming') })).toBeFocused();

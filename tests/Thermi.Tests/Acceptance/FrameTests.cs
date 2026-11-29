@@ -122,7 +122,7 @@ public sealed partial class FrameTests
         foreach (var (snapshot, shows) in new[] { (GameSensors.With(Desktop, null), 3), (TestRecordings.Series(TestRecordings.Linux)[0], 0) })
         {
             var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { WindowOpen = true };
-            var scene = ThermiMark.Overlay(new ThermiConfig { Overlays = [withLows] }, 0, input, windowOpenedOnce: true);
+            var scene = ThermiMark.Overlay(new ThermiConfig { Overlays = [withLows] }, 0, input);
             Assert.Equal(shows, scene.Items.Count(item => item.Id == Metrics.Fps.Id || LowIds.Contains(item.Id)));
         }
 

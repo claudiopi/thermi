@@ -33,7 +33,7 @@ internal sealed record WindowMarks(EditFade Fade, string? Selected, string? Poin
 
 /// <summary>
 /// The overlay's end of its link with the settings window (docs/adr/0009-overlay-and-window-messages.md) on every OS:
-/// whether the window is open, and has been since thermi's first start; what it edits, which marks the overlays while it
+/// whether the window is open; what it edits, which marks the overlays while it
 /// is open; the ten minutes it asks for as it opens; and what the desktop selects, points at, opens or does, which only an
 /// open window takes. The channel carries it.
 /// </summary>
@@ -47,16 +47,12 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
 
     public bool WindowOpen { get; private set; }
 
-    /// <summary>False from thermi's first start until the window first opens.</summary>
-    public bool OpenedOnce { get; private set; } = true;
-
     /// <summary>
     /// Starts the link. thermi's first start, which found no settings file, opens the window on the welcome, which so shows
     /// once, unless the install has the sensors alone, which shows no overlay to set up.
     /// </summary>
     public void Start(bool firstStart, bool sensorsOnly)
     {
-        OpenedOnce = !firstStart;
         LookForWindow();
         if (firstStart && !sensorsOnly)
         {
@@ -76,7 +72,6 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     public void LookForWindow()
     {
         WindowOpen = channel.WindowOpen();
-        OpenedOnce |= WindowOpen;
         if (!WindowOpen)
         {
             _edited = null;

@@ -23,8 +23,9 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
 {
     private readonly Lazy<double?> _baseClock = new(host.BaseClock);
 
-    // The page asks for each preview every second; one that shows what it showed last is not painted and encoded again.
-    private readonly Dictionary<int, (Drawn Drawn, OverlayPicture Picture)> _last = [];
+    // The page asks for each preview, and while the welcome shows each of its choices, every second; one that shows what it
+    // showed last is not painted and encoded again. By overlay, and for a choice, the first overlay holding it.
+    private readonly Dictionary<(int Overlay, OverlayPreset? Preset), (Drawn Drawn, OverlayPicture Picture)> _last = [];
 
     /// <summary>
     /// The overlay at its own monitor's scale, or at the smaller one at which it is <paramref name="room"/> pixels wide when
@@ -38,15 +39,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
             return null;
         }
 
-        var drawn = DrawnOf(config, overlay, room, texts);
-        if (_last.TryGetValue(overlay, out var last) && last.Drawn.Shows(drawn))
-        {
-            return last.Picture;
-        }
-
-        var shown = Picture(drawn);
-        _last[overlay] = (drawn, shown);
-        return shown;
+        return Kept((overlay, null), DrawnOf(config, overlay, room, texts));
     }
 
     /// <summary>
@@ -61,9 +54,21 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
             var drawn = DrawnOf(holding, 0, room, texts);
             var names = Names.OfItems(holding, known, texts);
             var shown = drawn.Items.Select(item => item.Id).Distinct().Where(names.ContainsKey);
-            return new PresetView(preset, Picture(drawn), [.. shown.Select(id => names[id])]);
+            return new PresetView(preset, Kept((0, preset), drawn), [.. shown.Select(id => names[id])]);
         }),
     ];
+
+    private OverlayPicture Kept((int Overlay, OverlayPreset? Preset) key, Drawn drawn)
+    {
+        if (_last.TryGetValue(key, out var last) && last.Drawn.Shows(drawn))
+        {
+            return last.Picture;
+        }
+
+        var shown = Picture(drawn);
+        _last[key] = (drawn, shown);
+        return shown;
+    }
 
     public LookSamples Samples(IReadOnlyDictionary<string, StyleConfig> looks, Texts texts, double scale)
     {
@@ -74,7 +79,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
         OverlayPicture Sample(StyleConfig look)
         {
             var sample = LookSample.Of(look);
-            var scene = ThermiMark.Overlay(editor.Config with { Overlays = [sample] }, 0, input, windowOpenedOnce: true);
+            var scene = ThermiMark.Overlay(editor.Config with { Overlays = [sample] }, 0, input);
             var picture = Painted(painter, scene.Items, scene.SensorsStopped, OverlayLook.Of(sample.Style, light, contrast), (float)scale, texts);
             return PictureOf(picture, taskbar: null);
         }
@@ -86,7 +91,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
     {
         var one = config.Overlays[overlay];
         var light = host.LightTaskbar();
-        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light), windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light));
         IReadOnlyList<OverlayItem> items =
             [.. scene.Items.Select(item => item.Graph is null ? item : item with { Graph = charts.Graph(one.Items.First(each => each.Id == item.Id)) })];
         return new Drawn(one, host.Screens(), items, scene.SensorsStopped, OverlayLook.Of(one.Style, light, host.HighContrast()), light, texts)
@@ -121,6 +126,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
             History = charts.Own,
             WindowOpen = true,
             BaseClock = _baseClock.Value,
+            Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
         };
 
     private static PaintedPicture Painted(IOverlayPainter painter, IReadOnlyList<OverlayItem> items, bool stopped, OverlayLook look, float scale, Texts texts)

@@ -58,7 +58,7 @@ public sealed class PingTests
 
         var snapshot = PingSensors.With(TestRecordings.Read(TestRecordings.Admin), latest);
         var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "");
-        var scene = ThermiMark.Overlay(Pinging, 0, input, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(Pinging, 0, input);
         var tooltip = ValueTooltips.Text(Pinging, 0, input, scene.Tooltips[0]);
         var device = SensorCatalog.Build(snapshot).Single(each => each.Sensors.Any(row => row.Sensor.Id == PingSensors.Id));
         var read = Assert.Single(AgentReads.Read([snapshot], Pinging, [Metrics.Ping.Id]).Values);

@@ -124,7 +124,7 @@ internal static class Elevated
     /// </summary>
     internal static async Task<int?> PromptAsync(string verb, HWND owner)
     {
-        if (Launch(verb, owner) is not { } process)
+        if (await LaunchOnStaAsync(verb, owner).ConfigureAwait(false) is not { } process)
         {
             return null;
         }
@@ -140,6 +140,34 @@ internal static class Elevated
         }
     }
 
+    // ShellExecuteEx asks for COM in a single-threaded apartment, which no pool thread the caller may be on is, so it runs on
+    // a thread of its own that is, as Process.Start runs it; that thread lives only until the prompt closes. Whatever fails
+    // there goes back to the caller, which logs it as a failed fix, since an exception escaping that thread ends the process.
+    private static Task<HANDLE?> LaunchOnStaAsync(string verb, HWND owner)
+    {
+        var launched = new TaskCompletionSource<HANDLE?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                launched.SetResult(Launch(verb, owner));
+            }
+#pragma warning disable CA1031 // Not caught here, it would end the process; the caller logs it and the fix fails.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                launched.SetException(ex);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "thermi's UAC prompt",
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return launched.Task;
+    }
+
     // sc.exe from Windows' own folder, as Windows reports it, never from a PATH; its process, or null when the prompt was
     // refused.
     private static unsafe HANDLE? Launch(string verb, HWND owner)
@@ -150,7 +178,8 @@ internal static class Elevated
             var info = new SHELLEXECUTEINFOW
             {
                 cbSize = (uint)sizeof(SHELLEXECUTEINFOW),
-                fMask = PInvoke.SEE_MASK_NOCLOSEPROCESS,
+                // The thread ends as soon as the call returns, so none of the shell's work may be left on it.
+                fMask = PInvoke.SEE_MASK_NOCLOSEPROCESS | PInvoke.SEE_MASK_NOASYNC,
                 hwnd = owner,
                 lpVerb = runas,
                 lpFile = file,

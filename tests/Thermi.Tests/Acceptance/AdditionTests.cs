@@ -48,7 +48,7 @@ public sealed class AdditionTests
             LightTaskbar: false,
             "");
 
-        var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(config, 0, input);
 
         Assert.Equal(["UP", "IP", "TIME"], scene.Items.Select(item => item.Label));
         Assert.Equal(shown, string.Join('|', scene.Items.Select(item => item.Value)));
@@ -85,7 +85,7 @@ public sealed class AdditionTests
             Driver = DriverOffer.Driver,
         };
 
-        var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(config, 0, input);
         var lines = ValueTooltips.Text(config, 0, input, scene.Tooltips[0]).Split('\n');
 
         if (adds == "driver")
@@ -94,7 +94,7 @@ public sealed class AdditionTests
             Assert.Equal(ValueHint.InstallsDriver, scene.Tooltips[0].Hint);
 
             // Cold review 4 (G7): a pill shows it once, at its first value the driver reads, its others missing as any.
-            var defaults = ThermiMark.Overlay(new ThermiConfig(), 0, input, windowOpenedOnce: true).Items;
+            var defaults = ThermiMark.Overlay(new ThermiConfig(), 0, input).Items;
             Assert.Equal([1, 0, 0], OverlayLayout.Groups(defaults).Select(pill => pill.Count(each => each.Lock is not null)));
             Assert.Contains(defaults, each => each is { Value: ReadingFormatter.Missing, Label: null });
             return;
@@ -150,7 +150,7 @@ public sealed class AdditionTests
         var known = baseClock == "unknown" ? (double?)null : double.Parse(baseClock, CultureInfo.InvariantCulture);
         var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { BaseClock = known };
 
-        var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true);
+        var scene = ThermiMark.Overlay(config, 0, input);
         var tooltip = ValueTooltips.Text(config, 0, input, scene.Tooltips[1]);
 
         Assert.Equal([throttles, throttles, false, false, throttles, throttles, false, false, false], scene.Items.Select(item => item.Throttled));

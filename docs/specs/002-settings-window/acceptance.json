@@ -495,7 +495,7 @@
         "R139",
         "R140"
       ],
-      "description": "Given the overlay in each state (each level, a missing driver or a sensor reading nothing, the service stopped or stale, overlays hidden or click-through, high contrast, before and after the window first opens), when the overlay, its tooltips, thermi's tooltip and thermi's mark are decided, then each shows its parts, the mark its state, one pill stands in while the sensors are stopped, and thermi's tooltip stays within 127 characters.",
+      "description": "Given the overlay in each state (each level, a missing driver or a sensor reading nothing, the service stopped or stale, overlays hidden or click-through, high contrast), when the overlay, its tooltips, thermi's tooltip and thermi's mark are decided, then each shows its parts, the mark its state, one pill stands in while the sensors are stopped, and thermi's tooltip stays within 127 characters.",
       "check": "TheOverlayAndThermisIconSayWhatTheyShow",
       "passes": true
     },

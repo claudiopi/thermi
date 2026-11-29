@@ -95,7 +95,7 @@ internal sealed class DesktopOverlay : IDisposable
         var overlay = Pointer.Drag?.Shown(config.Overlays[_index]) ?? config.Overlays[_index];
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(config, _index, scene.Input, _parts.Window.OpenedOnce);
+        var drawn = ThermiMark.Overlay(config, _index, scene.Input);
         var texts = scene.Input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
         var marks = _parts.Window.Marks(_index, _parts.Window.Editing(config.Overlays.Count), overlay, _parts.Look.LightPanels);
@@ -152,7 +152,7 @@ internal sealed class DesktopOverlay : IDisposable
     // Its size as it shows with the window closed, without the items only the open window shows, in thermi's pixels.
     private (int Width, int Height) Closed(OverlayPaint scene, OverlayLook look, (double Scale, double ToThermi) at)
     {
-        var shut = ThermiMark.Overlay(scene.Config, _index, scene.Input with { WindowOpen = false }, _parts.Window.OpenedOnce);
+        var shut = ThermiMark.Overlay(scene.Config, _index, scene.Input with { WindowOpen = false });
         var size = _measure.Measure(shut.WithProblem(scene.Problem, scene.Input.Texts), look, (float)at.Scale);
         return Thermi((size.Width, size.Height), at.ToThermi);
     }
@@ -289,7 +289,7 @@ internal sealed class DesktopOverlay : IDisposable
     {
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(scene.Config, _index, scene.Input, _parts.Window.OpenedOnce);
+        var drawn = ThermiMark.Overlay(scene.Config, _index, scene.Input);
         var look = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         (double Scale, double ToThermi) at = (monitor * Snaps.SizeShown(overlay, screens), scene.Screens.Scale / monitor);
         var size = _measure.Measure(drawn.Items, look, Fit((drawn.Items, look), at, room, Snaps.Most(overlay, screens)));

@@ -238,11 +238,11 @@ public sealed class TrayTextTests
 
     // A state's words: the CPU temperature at warning or critical, the recording without the driver, the CPU fan reading
     // nothing, the service stopped or stale, an overlay hidden, click-through, high contrast, an overlay with nothing to
-    // show, four overlays all critical, the window never opened yet, and the PC asleep past the stale limit, then woken by
+    // show, four overlays all critical, and the PC asleep past the stale limit, then woken by
     // a fresh snapshot, and a clock among the items, which Windows reads with no service at all, and while the service runs
     // but has sent nothing yet, which the game's sensors every reader adds do not stand in for, nor the ping the overlay
     // sends itself, which shows on. The hint is the first value tooltip's that has one.
-    [Theory] // Rows: each a state its steps name: levels, no driver, reading nothing, stopped, stale, asleep and woken, contrast, first run
+    [Theory] // Rows: each a state its steps name: levels, no driver, reading nothing, stopped, stale, asleep and woken, contrast
     [InlineData("", MarkState.Calm, false, ValueHint.None)]
     [InlineData("warning", MarkState.Warm, false, ValueHint.None)]
     [InlineData("critical", MarkState.Hot, false, ValueHint.None)]
@@ -255,7 +255,6 @@ public sealed class TrayTextTests
     [InlineData("critical high-contrast", MarkState.HighContrast, false, ValueHint.None)]
     [InlineData("empty", MarkState.Calm, false, ValueHint.None)]
     [InlineData("four critical hidden click-through", MarkState.Hot, false, ValueHint.None)]
-    [InlineData("first-run", MarkState.Calm, false, ValueHint.SetUp)]
     [InlineData("critical asleep", MarkState.Stopped, false, ValueHint.SensorsStopped)]
     [InlineData("critical asleep woken", MarkState.Hot, false, ValueHint.None)]
     public void TheOverlayAndThermisIconSayWhatTheyShow(string state, MarkState mark, bool stoppedPill, ValueHint hint)
@@ -264,7 +263,7 @@ public sealed class TrayTextTests
         var (config, input) = SceneOf(words);
 
         var thermi = Icon(TrayScene.Of(config, input), null);
-        var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: !words.Contains("first-run"));
+        var scene = ThermiMark.Overlay(config, 0, input);
 
         Assert.Equal(mark, ThermiMark.Of(config, input, highContrast: words.Contains("high-contrast")));
         Assert.InRange(thermi.Tooltip.Length, 1, TrayTexts.MaxTooltip);
@@ -285,10 +284,12 @@ public sealed class TrayTextTests
     }
 
     // A value's tooltip says its name and value, the CPU's or GPU's model it is read from, its minimum and maximum, and how
-    // to edit it; a missing one only why and what to do. The CPU fan thermi picked by its input's name says it is only
-    // likely, until the finder or a hand picks it (cold review 4, G3).
+    // to edit it; a missing one only why and what to do, and the lock that installs the driver the anti-cheat software that
+    // may mind it. The CPU fan thermi picked by its input's name says it is only likely, until the finder or a hand picks it
+    // (cold review 4, G3).
     private static int TooltipLines(ValueTooltip tooltip) =>
-        tooltip.Hint is ValueHint.SensorsStopped or ValueHint.NeedsDriver or ValueHint.InstallsDriver or ValueHint.ReadsNothing ? 1
+        tooltip.Hint is ValueHint.InstallsDriver ? 2
+        : tooltip.Hint is ValueHint.SensorsStopped or ValueHint.NeedsDriver or ValueHint.ReadsNothing ? 1
         : tooltip.ItemId is { } id
             && (id.StartsWith("cpu.", StringComparison.Ordinal) || id.StartsWith("gpu.", StringComparison.Ordinal) || id == Metrics.CpuFan.Id) ? 4
         : 3;

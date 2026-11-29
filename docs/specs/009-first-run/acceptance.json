@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R2", "R3"],
-      "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a failure is told by thermi's icon until the driver reads, a drag from the lock moves the overlay and runs nothing, and the values replace the lock.",
+      "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a failure is told by thermi's icon until the driver reads, a drag from the lock moves the overlay and runs nothing, the values replace the lock, the tooltip warns of anti-cheat software wherever a click installs, a driver that loads once Windows restarts says so and takes no click, each prompt is the clicked overlay's, the window's preview draws the lock as the overlay does, and a click before the lock's tooltip showed in this hover shows it and installs nothing, as does every click until it showed, on that overlay, in that hover.",
       "check": "TheLockInstallsTheDriverWithOneClick",
       "passes": true
     },
@@ -32,7 +32,7 @@
     {
       "id": "A5",
       "covers": ["R6", "R7", "R8", "R9"],
-      "description": "Given both MSIs' sources, when their UI and sequences are read, then the machine MSI's first page is thermi's with the box checked, hidden while the driver's uninstall key is there, and setting ADDDRIVER from the UI alone, no license page shows, a silent install leaves ADDDRIVER unset, the per-user MSI's first page has no box, every page carries thermi's bitmaps, and no text names the driver's product.",
+      "description": "Given both MSIs' sources, when their UI and sequences are read, then the machine MSI's first page is thermi's with the box checked, hidden while the driver's uninstall key is there, and setting ADDDRIVER from the UI alone, no license page shows, a silent install leaves ADDDRIVER unset, the per-user MSI's first page has no box, every page carries thermi's bitmaps, the driver comes in a commit action, only once the install succeeded, and no text names the driver's product.",
       "check": "TheInstallerOffersTheDriverChecked",
       "passes": true
     },
@@ -46,7 +46,7 @@
     {
       "id": "A7",
       "covers": ["R10", "R11", "R12"],
-      "description": "Given the window on the welcome, when the person moves with the arrows, picks Gaming with Enter, undoes it, opens it again and presses Esc, then the first overlay holds Gaming's items, Ctrl+Z brings back Standard, Esc keeps Standard, each goes on to the tips, and axe finds no violation.",
+      "description": "Given the window on the welcome, when the person moves with the arrows, picks Gaming with Enter, undoes it, opens it again and presses Esc, then the first overlay holds Gaming's items, Ctrl+Z brings back Standard, Esc keeps Standard, each goes on to the tips, the choices are painted again as new readings come, and axe finds no violation.",
       "check": "TheWelcomeAppliesAChoiceAsOneStep",
       "passes": true
     },

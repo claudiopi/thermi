@@ -33,7 +33,7 @@ sequenceDiagram
     Broadcast->>Client: 3. one JSON line on the pipe "thermi-sensors"
     Host->>Client: 4. Latest, as each reading arrives: a snapshot under 3 s old, or none
     Host->>Window: Repaint(scene)
-    Window->>Mark: Overlay(config, overlay, input, openedOnce)
+    Window->>Mark: Overlay(config, overlay, input)
     Mark->>Map: 5. Read(snapshot, overlay)
     Map-->>Mark: cpu.temperature = 64 °C
     Mark->>Layout: 6. Build(overlay, readings, ...): text and Level

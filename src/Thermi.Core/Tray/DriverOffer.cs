@@ -1,6 +1,9 @@
 namespace Thermi.Core.Tray;
 
-/// <summary>Where the overlay's lock is: offering the driver's fix, running it behind its one prompt, or after a refused prompt.</summary>
+/// <summary>
+/// Where the overlay's lock is: offering the driver's fix, running it behind its one prompt, after a refused prompt, or
+/// waiting for Windows to restart.
+/// </summary>
 public enum DriverFixState
 {
     Offered,
@@ -8,6 +11,9 @@ public enum DriverFixState
 
     /// <summary>The prompt was refused, which changed nothing: a click tries again.</summary>
     Refused,
+
+    /// <summary>The driver installed and reads once Windows restarts: a click would only install it again, so it does nothing.</summary>
+    RestartWindows,
 }
 
 /// <summary>

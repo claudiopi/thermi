@@ -142,11 +142,12 @@
     <CustomAction Id="TakeOff" BinaryRef="$(var.UtilCA)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="$(var.Impersonate)"
                   Return="check" />
     <!-- The driver comes through the thermi-elevated service, as the window's fix does (docs/adr/0010-driver-and-service-from-the-window.md),
-         never from the install itself; a driver that fails leaves thermi installed and the fix offered. -->
+         never from the install itself; a driver that fails leaves thermi installed and the fix offered. A commit action, it
+         runs only once the install has succeeded, so a Cancel or a failure that rolls thermi back never leaves the driver. -->
 <?if $(var.Scope) = "perMachine" ?>
     <SetProperty Id="InstallDriver" Before="InstallDriver" Sequence="execute"
                  Value="&quot;[System64Folder]sc.exe&quot; start thermi-elevated install-driver" />
-    <CustomAction Id="InstallDriver" BinaryRef="$(var.UtilCA)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no"
+    <CustomAction Id="InstallDriver" BinaryRef="$(var.UtilCA)" DllEntry="WixQuietExec" Execute="commit" Impersonate="no"
                   Return="ignore" />
 <?endif?>
     <!-- The overlay of the person who ran the MSI by hand, started by Explorer, which runs unelevated as that person, so
@@ -163,8 +164,7 @@
       <Custom Action="Adopt" After="Undo" Condition="NOT REMOVE" />
       <Custom Action="Forget" After="Adopt" Condition="NOT REMOVE" />
       <!-- An install, never a repair, which sets Installed. With the UI, ADDDRIVER comes only from a first install's box,
-           so an upgrade by hand brings no driver (Pages.wxs). Last of the deferred actions, so no rollback follows it while
-           the driver's setup runs as SYSTEM. -->
+           so an upgrade by hand brings no driver (Pages.wxs). -->
 <?if $(var.Scope) = "perMachine" ?>
       <Custom Action="InstallDriver" Before="InstallFinalize" Condition="NOT Installed AND (ADDDRIVER = 1 OR SENSORSONLY = 1)" />
 <?endif?>
