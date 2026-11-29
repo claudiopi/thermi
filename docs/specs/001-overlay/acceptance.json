@@ -151,7 +151,7 @@
       "covers": [
         "R12"
       ],
-      "description": "Given an echo that replies in 23 ms, gets no reply, finds its host unreachable or its name unknown, finds no network or a system that refuses its socket, outlasts its second in the name's lookup or throws what no ping names, before it ends, and no item that reads the ping, when the overlay, the catalog and an agent read it, then the item shows 23 ms or missing, never 0, and each says why it has no value.",
+      "description": "Given an echo that replies in 23 ms, gets no reply, finds its host unreachable or its name unknown, finds no network or a system that refuses its socket, outlasts its second in the name's lookup or throws what no ping names, even as its second runs out, before it ends, and no item that reads the ping, when the overlay, the catalog and an agent read it, then the item shows 23 ms or missing, never 0, and each says why it has no value.",
       "check": "APingShowsItsRoundTripOrWhyItHasNone",
       "passes": true
     },

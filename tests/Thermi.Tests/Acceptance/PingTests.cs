@@ -37,7 +37,8 @@ public sealed class PingTests
     };
 
     // What the echo did, as the system's ping says it, or a lookup that never answers, or an error no ping names, here the
-    // network's own check; then what the item shows and why it has no value, and one log line however many seconds it lasts.
+    // network's own check, even as its second runs out; then what the item shows and why it has no value, and one log line
+    // however many seconds it lasts.
     // Before the first echo ends it waits, logging nothing, and with no ping item nothing is sent.
     [Theory] // Rows: each a way an echo ends, an arm of the status and error tests, the wait, and nothing sent
     [InlineData("reply", "23 ms", null)]
@@ -48,12 +49,19 @@ public sealed class PingTests
     [InlineData("no network", ReadingFormatter.Missing, NoValue.PingNoNetwork)]
     [InlineData("slow lookup", ReadingFormatter.Missing, NoValue.PingTimedOut)]
     [InlineData("throws", ReadingFormatter.Missing, NoValue.PingUnreachable)]
+    [InlineData("throws late", ReadingFormatter.Missing, NoValue.PingUnreachable)]
     [InlineData("refused", ReadingFormatter.Missing, NoValue.PingRefused)]
     [InlineData("waiting", ReadingFormatter.Missing, NoValue.PingWaiting)]
     [InlineData("no item", ReadingFormatter.Missing, NoValue.PingOff)]
     public async Task APingShowsItsRoundTripOrWhyItHasNone(string echo, string shown, NoValue? why)
     {
-        var fake = new FakeEcho(Answer(echo)) { Up = echo != "no network", UpThrows = echo == "throws" };
+        var fake = new FakeEcho(Answer(echo))
+        {
+            Up = echo != "no network",
+            UpThrows = echo is "throws" or "throws late",
+            ThrowsLate = echo == "throws late",
+            Clock = new FakeTimeProvider(),
+        };
         var log = new ListLogger();
         var latest = await ReplyAsync(fake, echo == "no item" ? new ThermiConfig() : Pinging, log, waits: echo != "waiting");
 
@@ -203,7 +211,7 @@ public sealed class PingTests
     // The reader's reply once three echoes ended, or with waits false, at once.
     private static async Task<EchoReply?> ReplyAsync(FakeEcho echo, ThermiConfig config, ListLogger log, bool waits)
     {
-        var time = new FakeTimeProvider();
+        var time = (FakeTimeProvider)echo.Clock;
         var reader = new PingReader(echo, time, log);
         var answered = 0;
         reader.Answered += (_, _) => Interlocked.Increment(ref answered);
@@ -243,13 +251,24 @@ public sealed class PingTests
 
         public bool UpThrows { get; init; }
 
+        // The echo's second runs out as the check throws, as when the clock moves on from another thread meanwhile.
+        public bool ThrowsLate { get; init; }
+
         public TimeProvider Clock { get; init; } = TimeProvider.System;
 
         public volatile bool Hangs;
 
         public IReadOnlyList<(string Host, TimeSpan Timeout, DateTimeOffset At)> Sent => [.. _sent];
 
-        public bool NetworkUp() => UpThrows ? throw new NetworkInformationException(5) : Up;
+        public bool NetworkUp()
+        {
+            if (ThrowsLate)
+            {
+                ((FakeTimeProvider)Clock).Advance(PingReader.Period);
+            }
+
+            return UpThrows ? throw new NetworkInformationException(5) : Up;
+        }
 
         public async Task<(IPStatus Status, long RoundTrip)> SendAsync(string host, TimeSpan timeout, CancellationToken stop)
         {

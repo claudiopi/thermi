@@ -109,11 +109,11 @@ internal sealed class PingReader(IEcho echo, TimeProvider time, ILogger log)
             var (status, roundTrip) = await echo.SendAsync(host, Period, either.Token).WaitAsync(either.Token);
             return (status == IPStatus.Success ? EchoReply.Of(roundTrip) : EchoReply.Failed(FailureOf(status)), null);
         }
-        catch (PingException error) when (!either.IsCancellationRequested)
+        catch (PingException error) when (error.InnerException is not OperationCanceledException)
         {
             return (EchoReply.Failed(FailureOf(error)), null);
         }
-        catch (UnauthorizedAccessException error) when (!either.IsCancellationRequested)
+        catch (UnauthorizedAccessException error)
         {
             return (EchoReply.Failed(PingFailure.Refused), error);
         }
@@ -121,7 +121,10 @@ internal sealed class PingReader(IEcho echo, TimeProvider time, ILogger log)
         catch (Exception error)
 #pragma warning restore CA1031
         {
-            return timeout.IsCancellationRequested ? (EchoReply.Failed(PingFailure.TimedOut), null) : (EchoReply.Failed(PingFailure.Unreachable), error);
+            // Only the cancellation itself is a timeout: another error may be thrown just as the second runs out.
+            return timeout.IsCancellationRequested && error is OperationCanceledException or PingException { InnerException: OperationCanceledException }
+                ? (EchoReply.Failed(PingFailure.TimedOut), null)
+                : (EchoReply.Failed(PingFailure.Unreachable), error);
         }
     }
 
