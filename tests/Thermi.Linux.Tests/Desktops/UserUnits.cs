@@ -16,6 +16,29 @@ internal sealed partial class UserUnits
     // The scope each manager runs in, by the test process's id: thermi-tests-<pid>-<guid>.scope.
     private const string Scope = "thermi-tests-";
 
+    // GLib from Python hears the manager's jobs of a unit: says "listening" once it does, then "done <result>" once the
+    // first job of the unit queued from then on ends. The manager tells its jobs on the bus only while a client there
+    // subscribed, and systemctl takes the manager's own socket.
+    private const string Jobs = """
+        import sys
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        loop, queued = GLib.MainLoop(), set()
+        def heard(connection, sender, path, interface, signal, args):
+            number, _, unit = args.unpack()[:3]
+            if unit != sys.argv[1]: return
+            if signal == 'JobNew': queued.add(number)
+            elif number in queued:
+                print('done', args.unpack()[3], flush=True)
+                loop.quit()
+        for signal in ('JobNew', 'JobRemoved'):
+            bus.signal_subscribe(None, 'org.freedesktop.systemd1.Manager', signal, '/org/freedesktop/systemd1', None, Gio.DBusSignalFlags.NONE, heard)
+        bus.call_sync('org.freedesktop.systemd1', '/org/freedesktop/systemd1', 'org.freedesktop.systemd1.Manager', 'Subscribe',
+                      None, None, Gio.DBusCallFlags.NONE, -1, None)
+        print('listening', flush=True)
+        loop.run()
+        """;
+
     private readonly OwnSession _session;
 
     private UserUnits(OwnSession session, Lines trace)
@@ -88,11 +111,42 @@ internal sealed partial class UserUnits
         (await _session.RunAsync("systemctl", ["--user", .. args], cancel: cancel).ConfigureAwait(false)).Out.Trim();
 
     /// <summary>
-    /// Starts the overlay's unit, and returns what ends once systemd says the unit went inactive: <c>systemctl --wait</c>,
-    /// which follows the unit's own state.
+    /// Starts the overlay's unit, and returns, once the manager ran the start, what ends once systemd says the unit went
+    /// inactive: <c>systemctl --wait</c>, which follows the unit's own state. Returned earlier, its start could land after the
+    /// test ended the unit, start it again and wait on that one.
     /// </summary>
-    public Task<SessionProcess> StartWaitingAsync(CancellationToken cancel) =>
-        _session.StartAsync("systemctl", ["--user", "start", "--wait", "thermi.service"], cancel: cancel);
+    public async Task<SessionProcess> StartWaitingAsync(CancellationToken cancel)
+    {
+        var script = Path.Combine(_session.Home, "jobs.py");
+        await File.WriteAllTextAsync(script, Jobs, cancel).ConfigureAwait(false);
+        var jobs = await _session.StartAsync("python3", [script, "thermi.service"], cancel: cancel).ConfigureAwait(false);
+        _ = await jobs.ReadyAsync(cancel).ConfigureAwait(false) == "listening"
+            ? 0
+            : throw new InvalidOperationException($"The manager's jobs are not heard: {jobs.Error.Text}");
+        var waiting = await _session.StartAsync("systemctl", ["--user", "start", "--wait", "thermi.service"], cancel: cancel).ConfigureAwait(false);
+        using var done = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var ran = jobs.Out.ReadLineAsync(done.Token);
+        // A systemctl that ends first, as one refused, queued nothing to wait for.
+        var first = await Task.WhenAny(ran, waiting.WaitForExitAsync(done.Token)).ConfigureAwait(false);
+        await done.CancelAsync().ConfigureAwait(false);
+        jobs.Kill();
+        try
+        {
+            Heard(first == ran ? await ran.ConfigureAwait(false) : "done", jobs);
+        }
+        catch (TimeoutException late)
+        {
+            throw new TimeoutException($"thermi.service's start was never heard to end: {late.Message}", late);
+        }
+
+        return waiting;
+    }
+
+    // A listener that ended before it heard the start end heard nothing, and the race this wait closes would pass unseen.
+    private static void Heard(string? said, SessionProcess jobs) =>
+        _ = said?.StartsWith("done", StringComparison.Ordinal) == true
+            ? 0
+            : throw new InvalidOperationException($"The manager's jobs ended before thermi.service's start did: {jobs.Error.Text}");
 
     /// <summary>
     /// A program of the desktop's, as its system monitor, that the units find first on their PATH: once started, it takes its
