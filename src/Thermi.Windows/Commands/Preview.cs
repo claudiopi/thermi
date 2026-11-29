@@ -6,6 +6,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 using Thermi.Windows.Painting;
 using Thermi.Windows.Tray;
 using Thermi.Windows.Updates;
@@ -42,7 +43,7 @@ internal static class Preview
 
         var overlay = config.Overlays[0];
         using var painter = new Painter();
-        var shown = SnapshotPreview.Shown(config, series, CpuWatch.ReadBaseClock(), Desktop.LightTaskbar());
+        var shown = SnapshotPreview.Shown(config, series, CpuWatch.ReadBaseClock(), Desktop.LightTaskbar(), DriverOffer.Driver);
         var look = OverlayLook.Of(overlay.Style, Desktop.LightTaskbar(), Desktop.HighContrast());
         var scale = request.Scale * (float)overlay.Size;
         using var bitmap = shown.SensorsStopped
@@ -52,7 +53,7 @@ internal static class Preview
     }
 
     internal static IReadOnlyList<OverlayItem> Shown(ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock) =>
-        SnapshotPreview.Shown(config, series, baseClock, Desktop.LightTaskbar()).Items;
+        SnapshotPreview.Shown(config, series, baseClock, Desktop.LightTaskbar(), DriverOffer.Driver).Items;
 
     /// <summary>Why goes to <paramref name="said"/>, the terminal's error output when none is given.</summary>
     internal static Task<int> WriteAsync(string path, Action<Stream> save, TextWriter? said = null) => SnapshotPreview.WriteAsync(path, save, said ?? Said());

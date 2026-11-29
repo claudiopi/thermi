@@ -9,7 +9,7 @@ public enum FanFinderRefusal
     /// <summary>Only the GPUs report fans: the board reports none.</summary>
     NoBoardFans,
 
-    /// <summary>Only the GPUs report fans, and the CPU temperature reads zero: the PawnIO driver may be missing.</summary>
+    /// <summary>Only the GPUs report fans, and the CPU temperature reads nothing or zero: the PawnIO driver may be missing.</summary>
     DriverMayBeMissing,
 }
 

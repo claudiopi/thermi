@@ -39,6 +39,9 @@ public sealed record OverlayItem(string? Label, string Value, Level Level, strin
 
     /// <summary>Whether the value is marked as the CPU throttling, a dashed line over it, at any level.</summary>
     public bool Throttled { get; init; }
+
+    /// <summary>Where the driver's fix is when the value is the lock that offers it, dimmed while it runs; null for any other value.</summary>
+    public Tray.DriverFixState? Lock { get; init; }
 }
 
 /// <summary>A pill: its label and the indexes of its first and last item.</summary>

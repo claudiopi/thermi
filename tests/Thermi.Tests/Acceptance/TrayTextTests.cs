@@ -246,7 +246,7 @@ public sealed class TrayTextTests
     [InlineData("", MarkState.Calm, false, ValueHint.None)]
     [InlineData("warning", MarkState.Warm, false, ValueHint.None)]
     [InlineData("critical", MarkState.Hot, false, ValueHint.None)]
-    [InlineData("no-driver", MarkState.Calm, false, ValueHint.NeedsDriver)]
+    [InlineData("no-driver", MarkState.Calm, false, ValueHint.InstallsDriver)]
     [InlineData("reads-nothing", MarkState.Calm, false, ValueHint.ReadsNothing)]
     [InlineData("critical stopped clock", MarkState.Stopped, true, ValueHint.SensorsStopped)]
     [InlineData("critical stopped clock ping", MarkState.Stopped, true, ValueHint.SensorsStopped)]
@@ -288,7 +288,7 @@ public sealed class TrayTextTests
     // to edit it; a missing one only why and what to do. The CPU fan thermi picked by its input's name says it is only
     // likely, until the finder or a hand picks it (cold review 4, G3).
     private static int TooltipLines(ValueTooltip tooltip) =>
-        tooltip.Hint is ValueHint.SensorsStopped or ValueHint.NeedsDriver or ValueHint.ReadsNothing ? 1
+        tooltip.Hint is ValueHint.SensorsStopped or ValueHint.NeedsDriver or ValueHint.InstallsDriver or ValueHint.ReadsNothing ? 1
         : tooltip.ItemId is { } id
             && (id.StartsWith("cpu.", StringComparison.Ordinal) || id.StartsWith("gpu.", StringComparison.Ordinal) || id == Metrics.CpuFan.Id) ? 4
         : 3;
@@ -296,7 +296,8 @@ public sealed class TrayTextTests
     private static (ThermiConfig Config, TrayInput Input) SceneOf(string[] words)
     {
         var service = words.Contains("stopped") ? ServiceState.Stopped : words.Contains("stale") ? ServiceState.Stale : ServiceState.Running;
-        var input = Input(service, snapshot: SnapshotOf(words));
+        // Windows' host, which offers the driver.
+        var input = Input(service, snapshot: SnapshotOf(words)) with { Driver = DriverOffer.Driver };
         if (words.Contains("asleep"))
         {
             // The last snapshot came before the PC slept; on waking, the clock has run far past the stale limit.

@@ -18,7 +18,7 @@ public enum OverlayText
 
     DoubleClickToEdit,
 
-    /// <summary>A missing value's tooltip when a CPU temperature reads zero, with the item's name.</summary>
+    /// <summary>A missing value's tooltip when a CPU temperature reads nothing or zero, with the item's name.</summary>
     NeedsDriver,
 
     /// <summary>A value's tooltip while the sensor service is stopped or its readings are stale.</summary>
@@ -64,8 +64,20 @@ public enum OverlayText
     /// <summary>The value of that entry.</summary>
     ConfigError,
 
-    /// <summary>In place of a CPU value that reads nothing while thermi's driver may be missing.</summary>
-    Driver,
+    /// <summary>
+    /// The tooltip of the lock in place of a value the driver would read while it may be missing, with the item's name: a
+    /// click installs the driver.
+    /// </summary>
+    LockInstallsDriver,
+
+    /// <summary>As <see cref="LockInstallsDriver"/> in a per-user install, whose fix is thermi installed for everyone.</summary>
+    LockInstallsForEveryone,
+
+    /// <summary>The lock's tooltip while its fix runs.</summary>
+    InstallingDriver,
+
+    /// <summary>The lock's tooltip once its prompt was refused, which changed nothing.</summary>
+    DriverRefused,
 
     /// <summary>A value's tooltip while the CPU throttles: its clock, its base clock and its temperature.</summary>
     Throttling,

@@ -79,20 +79,23 @@ public sealed class AdditionTests
         var config = new ThermiConfig { Overlays = [new OverlayConfig { Items = [item] }] };
         var snapshot = TestRecordings.Read(words[0] == "admin" ? TestRecordings.Admin : TestRecordings.NoAdmin);
         var busy = busiest.Length == 0 ? null : new Busiest(new BusyProcess("chrome", 23), new BusyProcess("game", 61));
-        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { Busiest = busy };
+        var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
+        {
+            Busiest = busy,
+            Driver = DriverOffer.Driver,
+        };
 
         var scene = ThermiMark.Overlay(config, 0, input, windowOpenedOnce: true);
         var lines = ValueTooltips.Text(config, 0, input, scene.Tooltips[0]).Split('\n');
 
         if (adds == "driver")
         {
-            Assert.Equal(Texts.English.Of(OverlayText.Driver), scene.Items[0].Value);
-            Assert.Equal(scene.Items[0].Value, scene.Items[0].Room);
-            Assert.Equal(ValueHint.NeedsDriver, scene.Tooltips[0].Hint);
+            Assert.Equal((ThermiMark.Lock, ThermiMark.Lock), (scene.Items[0].Value, scene.Items[0].Room));
+            Assert.Equal(ValueHint.InstallsDriver, scene.Tooltips[0].Hint);
 
-            // Cold review 4 (G7): a pill says it once, at its first value the driver reads, its others missing as any.
+            // Cold review 4 (G7): a pill shows it once, at its first value the driver reads, its others missing as any.
             var defaults = ThermiMark.Overlay(new ThermiConfig(), 0, input, windowOpenedOnce: true).Items;
-            Assert.Equal([1, 0, 0], OverlayLayout.Groups(defaults).Select(pill => pill.Count(each => each.Value == scene.Items[0].Value)));
+            Assert.Equal([1, 0, 0], OverlayLayout.Groups(defaults).Select(pill => pill.Count(each => each.Lock is not null)));
             Assert.Contains(defaults, each => each is { Value: ReadingFormatter.Missing, Label: null });
             return;
         }

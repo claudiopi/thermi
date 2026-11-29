@@ -1,13 +1,19 @@
 using System.Globalization;
-using Thermi.Core.Translations;
+using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Windows.Install;
+using Thermi.Windows.Ui.Views;
 using Thermi.Windows.Win32;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using Select = Thermi.Core.Messages.Select;
 
 namespace Thermi.Windows.Overlay;
@@ -58,6 +64,22 @@ internal sealed record OverlayActions(
 
     /// <summary>Every overlay's items' last minute and running statistics, by item, which the tray icons show too.</summary>
     public ItemHistory History { get; init; } = new(Time);
+
+    /// <summary>The lock in place of a value the driver would read, whose click runs the driver's fix; none runs without the host's.</summary>
+    public DriverLock Lock { get; init; } = new(Time, TimeSpan.Zero, () => Task.FromResult(DriverInstall.NotInstalled), RequestPaint);
+
+    /// <summary>
+    /// The overlay process's lock: its click runs the fix the window's bar runs, with this process's sensors and log, once
+    /// Windows' double-click time passes with no second click; its prompt is <paramref name="owner"/>'s, an overlay's.
+    /// </summary>
+    public static DriverLock LockOf(Func<Snapshot?> latest, TimeProvider time, ILogger log, Action changed, Func<HWND> owner) =>
+        new(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()), Fixes(latest, time, log, owner).InstallDriver, changed)
+        {
+            ForEveryone = () => SensorPipes.InstallsForEveryone,
+        };
+
+    private static WindowFixes Fixes(Func<Snapshot?> latest, TimeProvider time, ILogger log, Func<HWND> owner) =>
+        new(latest, verb => Commands.Elevated.AskAsync(verb, owner()), log, time);
 }
 
 internal sealed record OverlayScene(
@@ -95,7 +117,10 @@ internal sealed record OverlayScene(
     /// </summary>
     public EditResult Settled(ThermiConfig before, ThermiConfig after, CultureInfo culture, IReadOnlyList<PixelRect?> shown)
     {
-        var input = new TrayInput(Snapshot, Service, culture, Texts.For(after.Language, CultureInfo.CurrentUICulture), LightTaskbar, "");
+        var input = new TrayInput(Snapshot, Service, culture, Texts.For(after.Language, CultureInfo.CurrentUICulture), LightTaskbar, "")
+        {
+            Driver = DriverOffer.Driver,
+        };
         using var painter = new Painting.Painter();
         return App.Window.OverlayPlaces.Settled(before, after, input, Screens, shown, painter);
     }

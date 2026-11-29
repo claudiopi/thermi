@@ -1260,6 +1260,18 @@
   <data name="HostText.LockAll" xml:space="preserve">
     <value>Lock all overlays</value>
   </data>
+  <data name="HostText.DriverFailedTitle" xml:space="preserve">
+    <value>The driver did not install</value>
+  </data>
+  <data name="HostText.DriverFailed" xml:space="preserve">
+    <value>Its download or its install failed, and nothing changed. Click here for details.</value>
+  </data>
+  <data name="HostText.ForEveryoneFailed" xml:space="preserve">
+    <value>thermi could not be installed for everyone, and nothing changed. Click here for details.</value>
+  </data>
+  <data name="HostText.DriverRestartTitle" xml:space="preserve">
+    <value>The driver is installed</value>
+  </data>
   <data name="HostText.OverlaysHiddenTitle" xml:space="preserve">
     <value>Overlays hidden</value>
   </data>
@@ -2418,8 +2430,17 @@
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copy as image</value>
   </data>
-  <data name="OverlayText.Driver" xml:space="preserve">
-    <value>Driver</value>
+  <data name="OverlayText.LockInstallsDriver" xml:space="preserve">
+    <value>{0} needs thermi's driver. Click to install.</value>
+  </data>
+  <data name="OverlayText.LockInstallsForEveryone" xml:space="preserve">
+    <value>{0} needs thermi installed for everyone. Click to install.</value>
+  </data>
+  <data name="OverlayText.InstallingDriver" xml:space="preserve">
+    <value>Installing the driver…</value>
+  </data>
+  <data name="OverlayText.DriverRefused" xml:space="preserve">
+    <value>Windows did not get permission, so nothing changed. Click to try again.</value>
   </data>
   <data name="OverlayText.Throttling" xml:space="preserve">
     <value>Throttling: {0}, under its {1} base clock, at {2}.</value>
@@ -2506,10 +2527,10 @@
     <value>Ask the person to restart the PC, or to close the program that took the pipe's name.</value>
   </data>
   <data name="AgentText.DriverMissingCause" xml:space="preserve">
-    <value>The CPU's temperature, power and clock read zero: the driver that reads them may be missing.</value>
+    <value>The CPU's temperature, power and clock read nothing or zero: the driver that reads them may be missing.</value>
   </data>
   <data name="AgentText.DriverMissingFix" xml:space="preserve">
-    <value>Ask the person to open thermi's settings, where it offers to install the driver, with administrator rights once.</value>
+    <value>Ask the person to click the lock on thermi's overlay, or to open thermi's settings, which offer to install the driver, with administrator rights once.</value>
   </data>
   <data name="AgentText.SettingsBrokenCause" xml:space="preserve">
     <value>thermi's settings file cannot be used, so no change can be written to it.</value>

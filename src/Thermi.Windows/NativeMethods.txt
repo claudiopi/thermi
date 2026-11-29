@@ -34,6 +34,11 @@ IsIconic
 GetForegroundWindow
 SetForegroundWindow
 AllowSetForegroundWindow
+ShellExecuteEx
+SEE_MASK_NOCLOSEPROCESS
+WaitForSingleObject
+INFINITE
+GetExitCodeProcess
 ASFW_ANY
 GetWindowThreadProcessId
 UpdateLayeredWindow
@@ -144,6 +149,7 @@ DISPLAY_DEVICE_STATE_FLAGS
 GetDpiForWindow
 GetDpiForMonitor
 GetSystemMetricsForDpi
+GetDoubleClickTime
 SystemParametersInfo
 HIGHCONTRASTW
 GetSysColor

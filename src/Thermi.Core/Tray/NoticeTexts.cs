@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
@@ -22,6 +23,7 @@ public static class NoticeTexts
                 hotkey is null ? texts.Of(HostText.OverlaysHidden) : texts.Format(numbers, HostText.OverlaysHiddenHotkey, hotkey)),
             NoticeKind.OverlayHidden => (texts.Format(numbers, HostText.OverlayHiddenTitle, one), texts.Of(HostText.OverlayHidden)),
             NoticeKind.ClickThrough or NoticeKind.ClickThroughAll => (texts.Of(HostText.ClickThroughOnTitle), texts.Of(HostText.ClickThroughOnText)),
+            NoticeKind.DriverFailed => DriverFailed(notice, texts),
             _ => throw new ArgumentOutOfRangeException(nameof(notice), notice.Kind, null),
         };
     }
@@ -42,4 +44,12 @@ public static class NoticeTexts
             ? (texts.Format(numbers, HostText.CriticalWhilePlayingTitle, name), texts.Format(numbers, HostText.CriticalWhilePlaying, name, value, length))
             : (texts.Format(numbers, HostText.CriticalTitle, name), texts.Format(numbers, HostText.Critical, value, length));
     }
+
+    // A driver that reads once Windows restarts is installed, which the window's bar says in the same words.
+    private static (string Title, string Text) DriverFailed(Notice notice, Texts texts) => notice.Fix switch
+    {
+        (DriverInstall.RestartWindows, _) => (texts.Of(HostText.DriverRestartTitle), texts.Of(WindowText.DriverRestart)),
+        (_, true) => (texts.Of(HostText.DriverFailedTitle), texts.Of(HostText.ForEveryoneFailed)),
+        _ => (texts.Of(HostText.DriverFailedTitle), texts.Of(HostText.DriverFailed)),
+    };
 }

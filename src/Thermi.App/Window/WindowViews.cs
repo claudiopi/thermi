@@ -119,7 +119,11 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
     }
 
     private TrayInput Input(Texts texts) =>
-        new(sensors.Latest, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "") { WindowOpen = true };
+        new(sensors.Latest, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
+        {
+            WindowOpen = true,
+            Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
+        };
 
     /// <summary>Numbers in the regional format, texts in the window's language, temperatures in the unit the settings choose.</summary>
     public ValueFormat Format(Texts texts) => new(texts, CultureInfo.CurrentCulture, editor.Config.Temperature) { Known = readings.Known(sensors.Latest) };

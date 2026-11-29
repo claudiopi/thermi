@@ -24,6 +24,9 @@ public static class SensorMap
     /// <summary>The end of the name the library gives an Intel core's distance to TjMax, after the core's own.</summary>
     public const string DistanceToTjMax = "Distance to TjMax";
 
+    /// <summary>The name of an Intel CPU's bus clock, at about 100 MHz, which is no core's.</summary>
+    public const string BusSpeed = "Bus Speed";
+
     // The library's types that thermi reads as one of its own under another name.
     private static readonly Dictionary<string, SensorKind> LibraryTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -61,7 +64,7 @@ public static class SensorMap
         [Metrics.CpuLoad.Id] = new(["Cpu"], "Load", ["CPU Total"]),
         [Metrics.CpuPower.Id] = new(["Cpu"], "Power", ["Package", "CPU Package", "package-0"]),
         // An Intel CPU reports its bus's clock first, at about 100 MHz: never a core's.
-        [Metrics.CpuClock.Id] = new(["Cpu"], "Clock", ["Cores (Average)", "Core #1", "P-Core #1", "CPU Core #1"], SkipName: "Bus Speed"),
+        [Metrics.CpuClock.Id] = new(["Cpu"], "Clock", ["Cores (Average)", "Core #1", "P-Core #1", "CPU Core #1"], SkipName: BusSpeed),
         [Metrics.GpuTemperature.Id] = new(Gpus, "Temperature", ["GPU Core", "edge", "pkg"]),
         [Metrics.GpuLoad.Id] = new(Gpus, "Load", ["GPU Core"]),
         [Metrics.GpuPower.Id] = new(Gpus, "Power", ["GPU Package", "GPU Power", "PPT"]),
@@ -178,9 +181,16 @@ public static class SensorMap
     public static bool IsDistanceToTjMax(RawSensor sensor) =>
         sensor.Type == nameof(SensorKind.Temperature) && sensor.Name.EndsWith(DistanceToTjMax, StringComparison.Ordinal);
 
-    /// <summary>Whether thermi's driver seems missing: a CPU temperature reads zero, and so the board's sensors may not be read either.</summary>
-    public static bool DriverMayBeMissing(Snapshot snapshot) =>
-        snapshot.Sensors.Any(sensor => sensor.Type == nameof(SensorKind.Temperature) && ZeroIsMissing(sensor));
+    /// <summary>
+    /// Whether thermi's driver seems missing, and so the board's sensors may not be read either: a CPU temperature reads
+    /// zero, as an AMD CPU's do without it, or none reads at all, as an Intel CPU's, whose temperatures the library keeps
+    /// with no value. One core's reading lost, as a read that failed once, is no sign of it.
+    /// </summary>
+    public static bool DriverMayBeMissing(Snapshot snapshot)
+    {
+        var temperatures = snapshot.Sensors.Where(sensor => sensor is { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature) }).ToList();
+        return temperatures.Exists(ZeroIsMissing) || (temperatures.Count > 0 && temperatures.TrueForAll(sensor => sensor.Value is null));
+    }
 
     public static bool HasCpuTemperature(Snapshot snapshot) =>
         snapshot.Sensors.Any(sensor => sensor is { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature) });

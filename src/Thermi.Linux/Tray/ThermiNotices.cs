@@ -121,7 +121,7 @@ internal sealed class ThermiNotices
         }
 
         var button = action == Body ? NoticeChoices.Clicked(notice) : Buttons.FirstOrDefault(each => each.Action == action).Button;
-        if (NoticeChoices.Choose(notice, button, _notices.Showing, _host.Settings, _host.Visibility, _host.Settle))
+        if (NoticeChoices.Choose(notice, button, _notices.Showing, _host.Settings, _host.Visibility, _host.Settle, _host.OpenSettings))
         {
             _host.RequestPaint();
         }

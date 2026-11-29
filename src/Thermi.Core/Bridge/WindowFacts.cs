@@ -88,6 +88,9 @@ public enum DriverInstall
     Installed,
     NotInstalled,
     RestartWindows,
+
+    /// <summary>Windows' prompt was refused: nothing changed, and the fix is offered again.</summary>
+    Refused,
 }
 
 /// <summary>What "Open in editor", the agents' log link and About's links open, outside the window.</summary>

@@ -31,7 +31,7 @@ The settings window edits the same file, in a process of its own that closes wit
 | **Separate processes.** `thermi-sensors` reads hardware, with admin rights when it is a Windows service; the overlay draws; the window edits; `thermi-cli` answers AI agents. | Each does one job, nothing an agent talks to is elevated, and a crash in one never takes another down. |
 | **Core knows no OS.** Which metric is which sensor, how a value reads, what the overlay shows: all in Core, for Windows and Linux alike. | It is tested without hardware, and for Linux it learned only the kernel's sensor names and what its chips report. |
 | **Recordings, not mocks.** Tests replay snapshots recorded on real PCs, with and without admin rights. | Fakes kinder than real hardware hide the bugs users hit. |
-| **Missing is not zero.** Without its driver, a CPU reports 0 °C. thermi treats that as missing. | No running chip is at 0 °C. |
+| **Missing is not zero.** Without its driver, an AMD CPU reports 0 °C, and an Intel CPU no temperature and the same clock for every core. thermi treats them as missing. | No running chip is at 0 °C, or at one clock on every core. |
 | **Your file is sacred.** thermi never overwrites it while it is broken, and keeps what you wrote. | Losing someone's settings loses their trust. |
 | **Updates are invisible, and undone when they fail.** On Windows each version has a folder of its own, and the service goes back to the one that worked. On Linux the system's own updater brings each version, from thermi's signed repository. | An update must never leave a PC without its overlay. |
 

@@ -63,7 +63,7 @@ internal static class InstallDriver
     public const string Verb = "install-driver";
 
     /// <summary>The exit code when the driver installed and the sensor service runs again.</summary>
-    public const int Installed = 0;
+    public const int Installed = DriverFixes.Installed;
 
     /// <summary>The exit code when the driver installed but the sensor service did not run again in time.</summary>
     public const int SensorsFailed = StartSensors.Failed;
@@ -86,7 +86,7 @@ internal static class InstallDriver
     public const int FolderUnsafe = 7;
 
     /// <summary>The exit code when the driver installed but loads only once Windows restarts.</summary>
-    public const int RestartNeeded = 8;
+    public const int RestartNeeded = DriverFixes.RestartNeeded;
 
     public const string FileName = "driver-setup.exe";
 

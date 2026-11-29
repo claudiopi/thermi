@@ -22,6 +22,18 @@ public enum HostText
     /// <summary>thermi's menu with several overlays.</summary>
     LockAll,
 
+    /// <summary>The title of the notice that the fix the overlay's lock ran did not install the driver.</summary>
+    DriverFailedTitle,
+
+    /// <summary>That notice when the driver's download or install failed; a click on it opens the window, whose bar says more.</summary>
+    DriverFailed,
+
+    /// <summary>That notice in a per-user install, when thermi could not be installed for everyone.</summary>
+    ForEveryoneFailed,
+
+    /// <summary>The title of the notice that the lock's fix installed the driver, which reads once Windows restarts.</summary>
+    DriverRestartTitle,
+
     /// <summary>The title of the notice after "Hide overlays" hid several.</summary>
     OverlaysHiddenTitle,
 

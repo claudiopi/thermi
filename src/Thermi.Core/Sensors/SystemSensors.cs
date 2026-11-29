@@ -36,14 +36,16 @@ public static class SystemSensors
     private static readonly IPEndPoint Beyond = new(IPAddress.Parse("192.0.2.1"), 9);
 
     /// <summary>
-    /// The snapshot with the PC's sensors added, and while thermi's driver may be missing, each core's VID read as 0, so as
-    /// missing: the library then reads the same VID for every core, 1.55 V on a Ryzen 9 9950X, which no core asks for at rest.
+    /// The snapshot with the PC's sensors added. While thermi's driver may be missing, what the library then reads but no
+    /// CPU reports is read as 0, so as the driver's to read: each core's VID, the same for every core, 1.55 V on a Ryzen 9
+    /// 9950X, which no core asks for at rest; each core's clock, when every core reads the same one, as an Intel CPU reports
+    /// its time stamp counter's fixed frequency for each; and a CPU temperature with no value, as an Intel CPU's all are.
     /// </summary>
     public static Snapshot With(Snapshot snapshot, SystemFacts facts) => snapshot with
     {
         Sensors =
         [
-            .. SensorMap.DriverMayBeMissing(snapshot) ? snapshot.Sensors.Select(Unread) : snapshot.Sensors,
+            .. SensorMap.DriverMayBeMissing(snapshot) ? Unread(snapshot) : snapshot.Sensors,
             Sensor(SensorKind.Duration, "duration", Uptime, facts.Uptime is { } uptime ? Math.Floor(uptime.TotalSeconds) : null),
             Sensor(SensorKind.Address, "address", LocalIp, facts.Address),
             Sensor(SensorKind.Time, "time", Clock, facts.LocalNow is { } now ? Math.Floor(now.TimeOfDay.TotalSeconds) : null),
@@ -104,10 +106,27 @@ public static class SystemSensors
     // An id as the library makes them, its device, its type and its index, so its type is known from it alone.
     private static bool IsOwn(RawSensor sensor) => sensor.HardwareType == HardwareType || PingSensors.Is(sensor);
 
-    private static RawSensor Unread(RawSensor sensor) =>
-        sensor is { HardwareType: "Cpu", Type: nameof(SensorKind.Voltage) } && sensor.Name.EndsWith(" VID", StringComparison.Ordinal)
-            ? sensor with { Value = 0 }
-            : sensor;
+    private static IEnumerable<RawSensor> Unread(Snapshot snapshot)
+    {
+        var fixedClock = FixedClock(snapshot);
+        return snapshot.Sensors.Select(sensor => sensor switch
+        {
+            { HardwareType: "Cpu", Type: nameof(SensorKind.Voltage) } when sensor.Name.EndsWith(" VID", StringComparison.Ordinal) => sensor with { Value = 0 },
+            { HardwareType: "Cpu", Type: nameof(SensorKind.Clock) } when fixedClock is not null && sensor.Value.Equals(fixedClock) => sensor with { Value = 0 },
+            { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature), Value: null } when !SensorMap.IsDistanceToTjMax(sensor) => sensor with { Value = 0 },
+            _ => sensor,
+        });
+    }
+
+    // The one clock every core reads, its bus's aside, or null when they differ or there is one alone to judge by.
+    private static double? FixedClock(Snapshot snapshot)
+    {
+        var clocks = snapshot.Sensors
+            .Where(sensor => sensor is { HardwareType: "Cpu", Type: nameof(SensorKind.Clock), Value: not null } && sensor.Name != SensorMap.BusSpeed)
+            .Select(sensor => sensor.Value)
+            .ToList();
+        return clocks.Count > 1 && clocks.TrueForAll(clock => clock.Equals(clocks[0])) ? clocks[0] : null;
+    }
 
     private static RawSensor Sensor(SensorKind kind, string type, string name, double? value) =>
         new($"{Device}/{type}/0", HardwareType, Hardware, kind.ToString(), name, value);

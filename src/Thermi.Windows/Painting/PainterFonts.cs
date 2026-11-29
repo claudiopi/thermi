@@ -10,6 +10,14 @@ namespace Thermi.Windows.Painting;
 /// </summary>
 internal sealed class PainterFonts : IDisposable
 {
+    // Windows 11's icon font, and Windows 10's, which hold the lock at the same code point.
+    private static readonly Lazy<string> IconFace = new(() => Family(["Segoe Fluent Icons", "Segoe MDL2 Assets"]));
+
+    // An icon fills its em, where a digit stands about seven tenths of it.
+    private const float IconShare = 0.75f;
+
+    private Font? _icon;
+
     public PainterFonts(StyleFont font, TextStyle label, TextStyle value, float scale)
     {
         Key = (font, label, value, scale);
@@ -45,11 +53,15 @@ internal sealed class PainterFonts : IDisposable
 
     public Font Tag { get; }
 
+    /// <summary>The values' icons, as the lock in place of a value the driver would read, made the first time one shows.</summary>
+    public Font Icon => _icon ??= new Font(IconFace.Value, Value.Size * IconShare, FontStyle.Regular, GraphicsUnit.Pixel);
+
     public void Dispose()
     {
         Label.Dispose();
         Value.Dispose();
         Tag.Dispose();
+        _icon?.Dispose();
     }
 
     private static Font Make(StyleFont font, TextStyle text, float scale)

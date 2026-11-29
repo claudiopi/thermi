@@ -1276,6 +1276,18 @@
   <data name="HostText.LockAll" xml:space="preserve">
     <value>Bloquear todas las superposiciones</value>
   </data>
+  <data name="HostText.DriverFailedTitle" xml:space="preserve">
+    <value>El driver no se instaló</value>
+  </data>
+  <data name="HostText.DriverFailed" xml:space="preserve">
+    <value>Falló su descarga o su instalación, y nada cambió. Haz clic aquí para ver los detalles.</value>
+  </data>
+  <data name="HostText.ForEveryoneFailed" xml:space="preserve">
+    <value>No se pudo instalar thermi para todos, y nada cambió. Haz clic aquí para ver los detalles.</value>
+  </data>
+  <data name="HostText.DriverRestartTitle" xml:space="preserve">
+    <value>El driver está instalado</value>
+  </data>
   <data name="HostText.OverlaysHiddenTitle" xml:space="preserve">
     <value>Superposiciones ocultas</value>
   </data>
@@ -2466,9 +2478,17 @@
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copiar como imagen</value>
   </data>
-  <data name="OverlayText.Driver" xml:space="preserve">
-    <value>Driver</value>
-    <comment>The word the rest of the Spanish texts use for the driver.</comment>
+  <data name="OverlayText.LockInstallsDriver" xml:space="preserve">
+    <value>{0} necesita el driver de thermi. Haz clic para instalarlo.</value>
+  </data>
+  <data name="OverlayText.LockInstallsForEveryone" xml:space="preserve">
+    <value>{0} necesita thermi instalado para todos. Haz clic para instalarlo.</value>
+  </data>
+  <data name="OverlayText.InstallingDriver" xml:space="preserve">
+    <value>Instalando el driver…</value>
+  </data>
+  <data name="OverlayText.DriverRefused" xml:space="preserve">
+    <value>Windows no recibió permiso, así que nada cambió. Haz clic para intentarlo de nuevo.</value>
   </data>
   <data name="OverlayText.Throttling" xml:space="preserve">
     <value>Limitando su velocidad: {0}, bajo su reloj base de {1}, a {2}.</value>
@@ -2555,10 +2575,10 @@
     <value>Pedile a la persona que reinicie la PC, o que cierre el programa que tomó ese nombre.</value>
   </data>
   <data name="AgentText.DriverMissingCause" xml:space="preserve">
-    <value>La temperatura, el consumo y la frecuencia de la CPU dan cero: puede faltar el driver que los lee.</value>
+    <value>La temperatura, el consumo y la frecuencia de la CPU no se leen o dan cero: puede faltar el driver que los lee.</value>
   </data>
   <data name="AgentText.DriverMissingFix" xml:space="preserve">
-    <value>Pedile a la persona que abra la configuración de thermi, que ofrece instalar el driver con permisos de administrador una vez.</value>
+    <value>Pedile a la persona que haga clic en el candado del overlay de thermi, o que abra la configuración de thermi, que ofrecen instalar el driver con permisos de administrador una vez.</value>
   </data>
   <data name="AgentText.SettingsBrokenCause" xml:space="preserve">
     <value>No se puede usar el archivo de configuración de thermi, así que no se le puede escribir ningún cambio.</value>

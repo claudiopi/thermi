@@ -42,13 +42,14 @@ public sealed class TrayClickTests
         Assert.Equal(hidden && answer != nameof(TrayAnswer.Paint), visibility.HideOverlays);
     }
 
-    // Each button does what its notice is about while that notice still shows; one whose matter ended, as another notice
-    // took its place, does nothing.
+    // Each button does what its notice is about while that notice still shows, the failed driver's fix's details opening
+    // the window; one whose matter ended, as another notice took its place, does nothing.
     [Theory]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowThem, true, "shown")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowIt, true, "shown")]
     [InlineData(NoticeKind.OverlayHidden, NoticeButtons.ShowIt, true, "unhidden")]
     [InlineData(NoticeKind.ClickThrough, NoticeButtons.Undo, true, "clicks")]
+    [InlineData(NoticeKind.DriverFailed, NoticeButtons.Details, true, "window")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.GotIt, true, "")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowThem, false, "")]
     [InlineData(NoticeKind.ClickThrough, NoticeButtons.Undo, false, "")]
@@ -79,13 +80,16 @@ public sealed class TrayClickTests
         settings.Edit(config => config with { Overlays = [config.Overlays[0] with { Hidden = true, ClickThrough = true }] });
         var visibility = new OverlayVisibility { HideOverlays = true };
 
-        var changed = NoticeChoices.Choose(notice, notice.Buttons, showing ? notice : null, settings, visibility, (_, after) => new EditResult(after));
+        var opened = false;
+        var changed = NoticeChoices.Choose(
+            notice, notice.Buttons, showing ? notice : null, settings, visibility, (_, after) => new EditResult(after), () => opened = true);
 
         string[] did =
         [
             !visibility.HideOverlays ? "shown" : "",
             !settings.Config.Overlays[0].Hidden ? "unhidden" : "",
             !settings.Config.Overlays[0].ClickThrough ? "clicks" : "",
+            opened ? "window" : "",
         ];
         return (string.Concat(did), changed);
     }

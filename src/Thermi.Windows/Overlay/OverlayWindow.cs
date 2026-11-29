@@ -223,6 +223,7 @@ internal sealed partial class OverlayWindow : IDisposable
             WindowOpen = scene.WindowOpen,
             BaseClock = scene.Cpu?.BaseClock,
             Busiest = scene.Cpu?.Busiest,
+            Driver = _actions.Lock.Offer,
         };
 
     // Each value's tooltip where the painter drew its item, the "Sensors stopped" pill's over the whole pill.
@@ -257,7 +258,7 @@ internal sealed partial class OverlayWindow : IDisposable
                 return true;
             case MouseAction.Release:
                 PInvoke.ReleaseCapture();
-                var dropped = step.Moved || !Clicked(step.Press!, overlay.Locked);
+                var dropped = step.Moved || !Clicked(step.Press!, overlay);
                 _gestures.Release(step.Press!, DragDistance());
                 Dropped(dropped);
                 return true;
@@ -267,9 +268,11 @@ internal sealed partial class OverlayWindow : IDisposable
                 Dropped(false);
                 return true;
             case MouseAction.Open when !_gestures.DoubleClickedCorner(overlay, Painted, WindowPosition()):
+                _actions.Lock.DoubleClicked();
                 _actions.OpenSettings(_index, ItemAt(_actions.Cursor()));
                 return true;
             case MouseAction.Open:
+                _actions.Lock.DoubleClicked();
                 return true;
             case MouseAction.None when message == PInvoke.WM_MOUSEMOVE:
                 Point(ItemAt(_actions.Cursor()));
@@ -318,14 +321,21 @@ internal sealed partial class OverlayWindow : IDisposable
         }
     }
 
-    private bool Clicked(Press press, bool locked)
+    // A click on the lock is the lock's, which runs the driver's fix; any other selects what it is on in the open window.
+    private bool Clicked(Press press, OverlayConfig overlay)
     {
-        if (Snaps.Dragged(press, _actions.Cursor(), DragDistance(), locked) is not null)
+        var (cursor, item) = (_actions.Cursor(), ItemAt(_actions.Cursor()));
+        if (_actions.Lock.Released(overlay, Painted?.Items.FirstOrDefault(each => each.Id == item), press, cursor, DragDistance()))
+        {
+            return true;
+        }
+
+        if (Snaps.Dragged(press, cursor, DragDistance(), overlay.Locked) is not null)
         {
             return false;
         }
 
-        _actions.Select(new Select(_index + 1, ItemAt(_actions.Cursor()), SelectHow.Click));
+        _actions.Select(new Select(_index + 1, item, SelectHow.Click));
         return true;
     }
 

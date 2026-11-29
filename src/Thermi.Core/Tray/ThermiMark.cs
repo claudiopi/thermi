@@ -26,6 +26,8 @@ public enum ValueHint
 {
     None,
     NeedsDriver,
+
+    InstallsDriver,
     SensorsStopped,
     ReadsNothing,
     SetUp,
@@ -56,6 +58,12 @@ public sealed record OverlayScene(IReadOnlyList<OverlayItem> Items, bool Sensors
 /// </summary>
 public static class ThermiMark
 {
+    /// <summary>
+    /// The lock a value the driver would read shows in its place: the Lock of Windows' own icon font, Segoe Fluent Icons,
+    /// which the overlay's painter draws it in.
+    /// </summary>
+    public const string Lock = "\uE72E";
+
     private const string Name = "thermi";
     private const string Separator = " · ";
 
@@ -84,8 +92,9 @@ public static class ThermiMark
     /// An overlay's scene. While the service is stopped, one pill stands in for the items it reads; while its data is
     /// stale, they show as missing. The items that read only what Windows itself says, as the clock, show live either way.
     /// Where frames are never read, as on Linux, their items take no room, even while the window is open.
-    /// A missing value says why: the driver when a CPU temperature reads zero, else that it reads nothing. Until the window
-    /// has opened once, a value's tooltip offers to set thermi up.
+    /// A missing value says why: the driver where the host offers its fix and the driver may be missing, else that it reads
+    /// nothing; a value the driver would read shows a lock that offers it. Until the window has opened once, a value's
+    /// tooltip offers to set thermi up.
     /// </summary>
     public static OverlayScene Overlay(ThermiConfig config, int overlay, TrayInput input, bool windowOpenedOnce)
     {
@@ -97,7 +106,7 @@ public static class ThermiMark
         var snapshot = Live(input);
         var readings = Readable(shown, input);
         var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, input.WindowOpen);
-        var driver = snapshot is not null && SensorMap.DriverMayBeMissing(snapshot);
+        var driver = snapshot is not null && input.Driver is not null && SensorMap.DriverMayBeMissing(snapshot);
         var throttled = snapshot is not null && Throttling.Of(snapshot, shown, input.BaseClock) is not null;
         var configs = built.Select(drawn => shown.Items.First(item => item.Id == drawn.Id)).ToList();
         var tooltips = configs.Select(item => new ValueTooltip(
@@ -107,12 +116,12 @@ public static class ThermiMark
                 ? ValueHint.SensorsStopped
                 : HintOf(OverlayLayout.ReadingOf(item, readings), driver, windowOpenedOnce))).ToList();
         var items = OncePerPill(
-            [.. built.Select((drawn, at) => snapshot is null ? drawn : Marked(drawn, configs[at], tooltips[at].Hint, throttled, snapshot, input.Texts))],
+            [.. built.Select((drawn, at) => snapshot is null ? drawn : Marked(drawn, configs[at], tooltips[at].Hint, throttled, snapshot, input.Driver))],
             built,
-            shown.Style,
-            input.Texts);
+            shown.Style);
+        var tips = tooltips.Select((tip, at) => items[at].Lock is null ? tip : tip with { Hint = ValueHint.InstallsDriver }).ToList();
         var standsIn = stopped && (all.Items.Count == 0 || shown.Items.Count < all.Items.Count);
-        return new OverlayScene([.. items], standsIn, standsIn ? [new ValueTooltip(null, Level.Normal, ValueHint.SensorsStopped), .. tooltips] : tooltips);
+        return new OverlayScene([.. items], standsIn, standsIn ? [new ValueTooltip(null, Level.Normal, ValueHint.SensorsStopped), .. tips] : tips);
     }
 
     /// <summary>
@@ -123,8 +132,8 @@ public static class ThermiMark
         SensorMap.Read(Live(input) ?? SystemSensors.Only(input.Snapshot), overlay);
 
     /// <summary>
-    /// Whether an item reads what thermi's driver reads: one of the CPU's temperatures, powers or clocks, which read zero
-    /// without it, or the CPU fan, whose board chip is not read at all without it.
+    /// Whether an item reads what thermi's driver reads: one of the CPU's temperatures, powers or clocks, which read nothing or
+    /// zero without it, or the CPU fan, whose board chip is not read at all without it.
     /// </summary>
     internal static bool ReadsWithTheDriver(ItemConfig item, Snapshot snapshot) =>
         (Metrics.Find(item.Metric ?? item.Auto) is { } metric
@@ -132,23 +141,22 @@ public static class ThermiMark
             && metric.Kind is SensorKind.Temperature or SensorKind.Power or SensorKind.Clock or SensorKind.Fan or SensorKind.Control)
         || (item.Sensor is { } id && SensorMap.Find(snapshot, id) is { } sensor && SensorMap.ZeroIsMissing(sensor));
 
-    // A value the driver would read says so in its place, in only the room of the word: it stays missing until the driver
+    // A value the driver would read shows the lock in its place, in only the lock's room: it stays missing until the driver
     // comes, which lays the overlay out anew. The CPU's temperature and clock show it throttling.
-    private static OverlayItem Marked(OverlayItem drawn, ItemConfig item, ValueHint hint, bool throttled, Snapshot snapshot, Texts texts) =>
-        hint == ValueHint.NeedsDriver && ReadsWithTheDriver(item, snapshot)
-            ? drawn with { Value = texts.Of(OverlayText.Driver), Room = texts.Of(OverlayText.Driver) }
+    private static OverlayItem Marked(OverlayItem drawn, ItemConfig item, ValueHint hint, bool throttled, Snapshot snapshot, DriverOffer? offer) =>
+        hint == ValueHint.NeedsDriver && offer is not null && ReadsWithTheDriver(item, snapshot)
+            ? drawn with { Value = Lock, Room = Lock, Lock = offer.State }
         : throttled && Throttling.Shows(item, snapshot) ? drawn with { Throttled = true }
         : drawn;
 
-    // A pill says "Driver" once, at its first value the driver reads, so a pill of four reads one fix and not four; its other
-    // such values show as missing, as they are.
-    private static IReadOnlyList<OverlayItem> OncePerPill(IReadOnlyList<OverlayItem> marked, IReadOnlyList<OverlayItem> built, StyleConfig style, Texts texts)
+    // A pill shows the lock once, at its first value the driver reads, so a pill of four offers one fix and not four; its
+    // other such values show as missing, as they are.
+    private static IReadOnlyList<OverlayItem> OncePerPill(IReadOnlyList<OverlayItem> marked, IReadOnlyList<OverlayItem> built, StyleConfig style)
     {
-        var driver = texts.Of(OverlayText.Driver);
         var said = new HashSet<int>();
         var pills = OverlayLayout.Groups(marked, style.Layout, !style.NoLabels);
         var pillOf = pills.SelectMany((pill, at) => pill.Select(_ => at)).ToList();
-        return [.. marked.Select((item, at) => item.Value == driver && !said.Add(pillOf[at]) ? built[at] : item)];
+        return [.. marked.Select((item, at) => item.Lock is not null && !said.Add(pillOf[at]) ? built[at] : item)];
     }
 
     private static ValueHint HintOf(Reading? reading, bool driverMissing, bool windowOpenedOnce) =>

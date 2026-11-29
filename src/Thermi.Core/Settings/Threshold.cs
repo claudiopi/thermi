@@ -176,10 +176,10 @@ public sealed record Threshold
     };
 
     // An Intel CPU reports how far each core is under its limit, TjMax, so the limit is a temperature plus its distance:
-    // the sensor's own, or the CPU's first.
+    // the sensor's own, or the CPU's first. A temperature of 0 is the driver's missing one, which has no limit to add to.
     private static double CpuLimit(RawSensor? sensor, Snapshot snapshot)
     {
-        if (sensor is not { HardwareType: "Cpu", Value: { } value })
+        if (sensor is not { HardwareType: "Cpu", Value: { } value } || value.Equals(0d))
         {
             return DefaultCpuLimit;
         }

@@ -4,14 +4,14 @@
     {
       "id": "A1",
       "covers": ["R1"],
-      "description": "Given snapshots of an AMD CPU whose temperatures read zero, an Intel CPU whose temperatures read nothing and whose clocks read one fixed frequency, the same CPUs with the driver, a per-user host's and Linux's, when the overlay, the window's bar and thermi-cli status are asked about the driver, then they say it may be missing exactly for the first two on Windows, and the Intel's clocks read nothing while it may be.",
+      "description": "Given snapshots of an AMD CPU whose temperatures read zero, an Intel CPU whose temperatures read nothing and whose clocks read one fixed frequency, the Intel with the driver, with some temperatures empty or none at all, and Linux's host, when the overlay, the window's bar and thermi-cli status are asked about the driver, then they say it may be missing exactly for the first two on Windows, the Intel's clocks read nothing while it may be, and a CPU temperature added keeps the lines of a CPU whose limit is not known.",
       "check": "TheDriverMayBeMissingWhenACpuTemperatureReadsNothing",
       "passes": false
     },
     {
       "id": "A2",
       "covers": ["R2", "R3"],
-      "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows once per pill with the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a drag from the lock moves the overlay and runs nothing, and the values replace the lock.",
+      "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a failure is told by thermi's icon until the driver reads, a drag from the lock moves the overlay and runs nothing, and the values replace the lock.",
       "check": "TheLockInstallsTheDriverWithOneClick",
       "passes": false
     },

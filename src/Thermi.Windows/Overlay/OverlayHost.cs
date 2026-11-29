@@ -80,6 +80,7 @@ internal sealed partial class OverlayHost : IDisposable
             JoinAt = (overlay, cursor, alone) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, alone) : new DropTarget(overlay, null),
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
             Menu = (overlay, item) => Tray?.Menu(overlay, item: item),
+            Lock = OverlayActions.LockOf(latest, time, log, RequestPaint, () => _overlays.Count > 0 ? _overlays[0].Hwnd : HWND.Null),
         };
         _settings.Changed += SettingsChanged;
         _watcher = settings.Watch(log);
@@ -115,8 +116,7 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>Whether an overlay process runs, without asking it anything.</summary>
     public static bool Running() => !PInvoke.FindWindowEx(HWND.Null, HWND.Null, ClassName, null).IsNull;
 
-    /// <summary>Asks the running overlay which hotkeys it could not register, as the window does: <see cref="Hotkeys.Trusted"/>'s answer.</summary>
-    /// <returns>The hotkeys refused, or null for none.</returns>
+    /// <summary>The hotkeys the running overlay could not register (<see cref="Hotkeys.Trusted"/>'s answer), or null.</summary>
     public static long? AskHotkeyStatus() => HiddenWindow.Ask(ClassName, HotkeyStatusMessage);
 
     /// <summary>A fresh snapshot came, or with none an echo ended, on any thread: each overlay adds it to its history on the window's thread.</summary>

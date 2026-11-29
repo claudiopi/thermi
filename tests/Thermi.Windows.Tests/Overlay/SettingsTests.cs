@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.SettingsFile;
@@ -6,7 +5,6 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 using Thermi.Windows.Commands;
 
 namespace Thermi.Windows.Tests.Overlay;
@@ -292,8 +290,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(0, painted);
         Assert.True(File.Exists(png));
         Assert.False(File.Exists(_folder.File));
-        var driver = Texts.For(null, CultureInfo.CurrentUICulture).Of(OverlayText.Driver);
-        Assert.Contains(Preview.Shown(new ThermiConfig(), [TestRecordings.Read(TestRecordings.NoAdmin)], baseClock: null), item => item.Value == driver);
+        Assert.Contains(Preview.Shown(new ThermiConfig(), [TestRecordings.Read(TestRecordings.NoAdmin)], baseClock: null), item => item.Lock is not null);
     }
 
     [Fact]

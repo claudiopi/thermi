@@ -1,9 +1,13 @@
 using System.ComponentModel;
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Cli.Commands;
 using Thermi.Windows.Logging;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Thermi.Windows.Commands;
 
@@ -25,7 +29,10 @@ internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceMana
 /// <summary>What asking for a fix reaches, which tests replace: the UAC prompt for sc.exe, and the elevated service's state.</summary>
 internal sealed record ElevatedAsk(Func<string, Task<int?>> Prompt, IServiceManager Service)
 {
-    public static ElevatedAsk Windows { get; } = new(Elevated.PromptAsync, new WindowsServices(Elevated.Service));
+    public static ElevatedAsk Windows { get; } = Owned(HWND.Null);
+
+    /// <summary>Windows' own, its prompt <paramref name="owner"/>'s, the window that asked.</summary>
+    public static ElevatedAsk Owned(HWND owner) => new(verb => Elevated.PromptAsync(verb, owner), new WindowsServices(Elevated.Service));
 }
 
 /// <summary>
@@ -71,6 +78,9 @@ internal static class Elevated
     /// </summary>
     public static Task<int?> AskAsync(string verb) => AskAsync(verb, ElevatedAsk.Windows, TimeProvider.System);
 
+    /// <summary>As <see cref="AskAsync(string)"/>, its prompt <paramref name="owner"/>'s.</summary>
+    public static Task<int?> AskAsync(string verb, HWND owner) => AskAsync(verb, ElevatedAsk.Owned(owner), TimeProvider.System);
+
     /// <summary>
     /// No code of thermi's is elevated from the user's environment, which any of their programs can set to load code
     /// into .NET before Main: the prompt is for Windows' sc.exe, which starts the <see cref="Service"/> with the verb, and
@@ -109,32 +119,57 @@ internal static class Elevated
 
     /// <summary>
     /// Asks Windows, behind one UAC prompt, to start the <see cref="Service"/> with <paramref name="verb"/>: sc.exe's exit
-    /// code, or null when the prompt was refused.
+    /// code, or null when the prompt was refused. The prompt is <paramref name="owner"/>'s, the window that asked, and may
+    /// take the foreground, so it comes to the front over an overlay that never holds it instead of flashing on the taskbar.
     /// </summary>
-    internal static async Task<int?> PromptAsync(string verb)
+    internal static async Task<int?> PromptAsync(string verb, HWND owner)
     {
-        // From Windows' own folder, as Windows reports it, never from a PATH.
-        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe"))
-        {
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden,
-            ArgumentList = { "start", Service, verb },
-        };
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-            {
-                return null;
-            }
-
-            await process.WaitForExitAsync().ConfigureAwait(false);
-            return process.ExitCode;
-        }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == Cancelled)
+        if (Launch(verb, owner) is not { } process)
         {
             return null;
         }
+
+        try
+        {
+            await Task.Run(() => PInvoke.WaitForSingleObject(process, PInvoke.INFINITE)).ConfigureAwait(false);
+            return ExitCode(process);
+        }
+        finally
+        {
+            PInvoke.CloseHandle(process);
+        }
+    }
+
+    // sc.exe from Windows' own folder, as Windows reports it, never from a PATH; its process, or null when the prompt was
+    // refused.
+    private static unsafe HANDLE? Launch(string verb, HWND owner)
+    {
+        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+        fixed (char* runas = "runas", file = Path.Combine(Environment.SystemDirectory, "sc.exe"), arguments = $"start {Service} {verb}")
+        {
+            var info = new SHELLEXECUTEINFOW
+            {
+                cbSize = (uint)sizeof(SHELLEXECUTEINFOW),
+                fMask = PInvoke.SEE_MASK_NOCLOSEPROCESS,
+                hwnd = owner,
+                lpVerb = runas,
+                lpFile = file,
+                lpParameters = arguments,
+                nShow = (int)SHOW_WINDOW_CMD.SW_HIDE,
+            };
+            if (PInvoke.ShellExecuteEx(ref info))
+            {
+                return info.hProcess;
+            }
+
+            var error = Marshal.GetLastPInvokeError();
+            return error == Cancelled ? null : throw new Win32Exception(error);
+        }
+    }
+
+    private static unsafe int ExitCode(HANDLE process)
+    {
+        uint code;
+        return PInvoke.GetExitCodeProcess(process, &code) ? (int)code : StartSensors.Failed;
     }
 }

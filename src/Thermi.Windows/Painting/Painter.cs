@@ -6,6 +6,7 @@ using Thermi.App.Painting;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Settings;
+using Thermi.Core.Tray;
 
 namespace Thermi.Windows.Painting;
 
@@ -106,6 +107,7 @@ internal sealed class Painter(bool reuse = false) : IOverlayPainter
         {
             TextRole.Label => fonts.Label,
             TextRole.Tag => fonts.Tag,
+            TextRole.Value when text == ThermiMark.Lock => fonts.Icon,
             TextRole.Value or _ => fonts.Value,
         };
         return g.MeasureString(text, font, 0, PainterFonts.Typographic).Width;
@@ -236,7 +238,15 @@ internal sealed class Painter(bool reuse = false) : IOverlayPainter
             PainterShapes.Meter(g, lit, look.MeterColor(item.Level), look, new PointF((float)drawn.MeterX, y), scale);
         }
 
-        DrawValue(g, item, fonts.Value, look, new PointF((float)drawn.ValueX, y), scale);
+        if (item.Lock is { } fix)
+        {
+            DrawLock(g, item, fix, look, new PointF((float)drawn.ValueX, y), scale);
+        }
+        else
+        {
+            DrawValue(g, item, fonts.Value, look, new PointF((float)drawn.ValueX, y), scale);
+        }
+
         if (item.Tag is { } tag)
         {
             DrawTag(g, tag, fonts, look, new PointF((float)drawn.TagX, y), scale);
@@ -282,6 +292,13 @@ internal sealed class Painter(bool reuse = false) : IOverlayPainter
             var line = new RectangleF(text.Left, text.Top + Ascent(font) + (PaintSizes.UnderlineGap * scale), text.Width, PaintSizes.UnderlineHeight * scale);
             PainterShapes.Underline(g, mark.Color, line);
         }
+    }
+
+    // The lock is a glyph of Windows' icon font in the value's color, and halfway to the pill's while its fix runs.
+    private void DrawLock(Graphics g, OverlayItem item, DriverFixState fix, OverlayLook look, PointF at, float scale)
+    {
+        var color = look.ValueColorOf(item).Color;
+        DrawText(g, item.Value, _fonts!.Icon, fix == DriverFixState.Running ? color.Toward(look.Pills.Outer, 0.5) : color, at, look, scale);
     }
 
     private void DrawStopped(Bitmap bitmap, string text, RectangleF box, OverlayLook look, float scale)

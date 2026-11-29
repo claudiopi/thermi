@@ -158,8 +158,9 @@ public static class AgentStatus
             { Service: ServiceState.Stale } => [AgentProblem.ServiceStale],
             _ => [],
         });
-        // On Linux a CPU whose module is not loaded has no temperature at all, where Windows' reads zero without its driver.
-        if (facts.Latest is { } latest && (SensorMap.DriverMayBeMissing(latest) || (facts.Os == HostOs.Linux && !SensorMap.HasCpuTemperature(latest))))
+        // On Linux a CPU whose module is not loaded has no temperature at all, where Windows' reads zero or nothing without its driver.
+        if (facts.Latest is { } latest
+            && (facts.Os == HostOs.Linux ? !SensorMap.HasCpuTemperature(latest) : SensorMap.DriverMayBeMissing(latest)))
         {
             problems.Add(AgentProblem.DriverMissing);
         }

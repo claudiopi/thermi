@@ -105,7 +105,7 @@ export interface DesktopPick {
 
 export type DeviceKind = 'cpu' | 'gpu' | 'ram' | 'board' | 'ssd' | 'network' | 'battery' | 'system' | 'game';
 
-export type DriverInstall = 'installed' | 'not-installed' | 'restart-windows';
+export type DriverInstall = 'installed' | 'not-installed' | 'restart-windows' | 'refused';
 
 export type Edit =
   | { kind: 'thermi'; field: string; value: Value }

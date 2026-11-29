@@ -25,10 +25,11 @@ internal static class SnapshotPreview
 
     /// <summary>
     /// The first overlay as it shows after it read a series, a second each: its graphs drawing the series, the driver's
-    /// marker and throttling included. No snapshot at all is the service stopped.
+    /// marker and throttling included, and the lock of <paramref name="driver"/>, the host's, where one offers it. No snapshot
+    /// at all is the service stopped.
     /// </summary>
-    public static OverlayScene Shown(ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar) =>
-        ThermiMark.Overlay(config, 0, InputOf(config, series, baseClock, lightTaskbar), windowOpenedOnce: true);
+    public static OverlayScene Shown(ThermiConfig config, IReadOnlyList<Snapshot> series, double? baseClock, bool lightTaskbar, DriverOffer? driver = null) =>
+        ThermiMark.Overlay(config, 0, InputOf(config, series, baseClock, lightTaskbar) with { Driver = driver }, windowOpenedOnce: true);
 
     /// <summary>
     /// The tray icon whose <see cref="TrayIcon.Name"/> is <paramref name="id"/>, or else whose item's id it is, as the tray

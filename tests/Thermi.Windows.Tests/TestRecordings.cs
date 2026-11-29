@@ -16,6 +16,13 @@ internal static class TestRecordings
     /// </summary>
     public const string IntelAdmin = "i9-12900k-rtx-5050-admin.json";
 
+    /// <summary>
+    /// Derived from <see cref="IntelAdmin"/>, not recorded: the same desktop as LibreHardwareMonitor 0.9.6 reads it without
+    /// thermi's driver, every CPU temperature with no value, no power, each core's clock the time stamp counter's one fixed
+    /// frequency, and no board chip or memory module temperatures.
+    /// </summary>
+    public const string IntelNoDriverDerived = "i9-12900k-rtx-5050-no-driver-derived.json";
+
     /// <summary>A snapshot a second on the Intel desktop, as administrator, while the CPU ran a 30 s load the board's fan answers.</summary>
     public const string IntelCpuLoad = "i9-12900k-rtx-5050-cpu-load-fans.jsonl";
 

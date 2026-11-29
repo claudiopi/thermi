@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
@@ -12,6 +13,9 @@ public enum NoticeKind
     OverlayHidden,
     ClickThrough,
     ClickThroughAll,
+
+    /// <summary>The fix the overlay's lock ran did not install the driver, or it reads only once Windows restarts: a click opens the window.</summary>
+    DriverFailed,
 }
 
 /// <summary>A notice's buttons.</summary>
@@ -23,16 +27,25 @@ public enum NoticeButtons
     ShowIt = 2,
     Undo = 4,
     GotIt = 8,
+
+    Details = 16,
 }
 
 public sealed record Notice(NoticeKind Kind, NoticeButtons Buttons)
 {
     /// <summary>The overlays it is about, in their order: those hidden, or those whose click-through its Undo turns off.</summary>
     public IReadOnlyList<int> Overlays { get; init; } = [];
+
+    /// <summary>How the driver's fix ended, and whether it was thermi installed for everyone, for the notice that it did not install.</summary>
+    public (DriverInstall End, bool ForEveryone)? Fix { get; init; }
 }
 
 /// <summary>What the notices are decided from: the settings, the hide flag, and whether the window made the last change.</summary>
-public sealed record NoticeInput(ThermiConfig Config, bool HideOverlays, bool FromWindow);
+public sealed record NoticeInput(ThermiConfig Config, bool HideOverlays, bool FromWindow)
+{
+    /// <summary>Whether thermi's driver may be missing, as the CPU reads nothing or zero; null until the sensors are first read.</summary>
+    public bool? DriverMissing { get; init; } = false;
+}
 
 /// <summary>
 /// When thermi's icon shows a notice: the first time overlays are hidden from outside the window,
@@ -63,6 +76,16 @@ public sealed class Notices
         return notice;
     }
 
+    /// <summary>
+    /// The notice that the driver's fix the overlay's lock ran did not install it, in place of any showing: it goes once the
+    /// driver reads.
+    /// </summary>
+    public Notice DriverFailed(DriverInstall end, bool forEveryone)
+    {
+        Showing = new Notice(NoticeKind.DriverFailed, NoticeButtons.Details) { Fix = (end, forEveryone) };
+        return Showing;
+    }
+
     /// <summary>A click-through notice's Undo: click-through off on the overlays it was about, those still there.</summary>
     public static ThermiConfig Undo(ThermiConfig config, Notice notice) =>
         notice.Overlays.Aggregate(config, (current, overlay) => OverlayEdits.SetClickThrough(current, overlay, on: false).Config);
@@ -72,6 +95,7 @@ public sealed class Notices
         NoticeKind.ClickThrough or NoticeKind.ClickThroughAll =>
             !notice.Overlays.Any(overlay => overlay < input.Config.Overlays.Count && input.Config.Overlays[overlay].ClickThrough),
         NoticeKind.OverlaysHidden or NoticeKind.OverlayHidden => !input.HideOverlays && !input.Config.Overlays.Any(overlay => overlay.Hidden),
+        NoticeKind.DriverFailed => input.DriverMissing == false,
         _ => true,
     };
 

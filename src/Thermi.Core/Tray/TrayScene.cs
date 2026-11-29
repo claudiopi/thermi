@@ -80,6 +80,12 @@ public sealed record TrayInput(Snapshot? Snapshot, ServiceState Service, IFormat
 
     /// <summary>What is busiest on the CPU and on the GPU now, which a critical value's tooltip names; null when not read.</summary>
     public Busiest? Busiest { get; init; }
+
+    /// <summary>
+    /// The driver's fix a value the driver would read offers in its place while the driver may be missing, and where its run
+    /// is; null where the host offers none, as Linux, whose kernel reads the CPU with no driver of thermi's.
+    /// </summary>
+    public DriverOffer? Driver { get; init; }
 }
 
 /// <summary>A process by its name, and its share, 0 to 100, of a CPU's logical processors or of a GPU's busiest engine.</summary>

@@ -29,7 +29,7 @@ public static class ValueTooltips
         }
 
         var name = NameOf(config, item, input.Snapshot, texts);
-        if (tooltip.Hint is ValueHint.NeedsDriver or ValueHint.ReadsNothing)
+        if (tooltip.Hint is ValueHint.InstallsDriver or ValueHint.NeedsDriver or ValueHint.ReadsNothing)
         {
             return Unread(item, tooltip.Hint, input, name);
         }
@@ -53,6 +53,18 @@ public static class ValueTooltips
         lines.Add(texts.Of(tooltip.Hint == ValueHint.SetUp ? OverlayText.SetUp : OverlayText.DoubleClickToEdit));
         return string.Join('\n', lines);
     }
+
+    // Why a value is missing and what to do; the lock's, what its click installs, that it is installing, or that its prompt
+    // was refused.
+    private static string Missing(ValueHint hint, string name, TrayInput input) => (hint, input.Driver) switch
+    {
+        (ValueHint.InstallsDriver, { State: DriverFixState.Running }) => input.Texts.Of(OverlayText.InstallingDriver),
+        (ValueHint.InstallsDriver, { State: DriverFixState.Refused }) => input.Texts.Of(OverlayText.DriverRefused),
+        (ValueHint.InstallsDriver, { ForEveryone: true }) => input.Texts.Format(input.Numbers, OverlayText.LockInstallsForEveryone, name),
+        (ValueHint.InstallsDriver or ValueHint.NeedsDriver, _) =>
+            input.Texts.Format(input.Numbers, hint == ValueHint.NeedsDriver ? OverlayText.NeedsDriver : OverlayText.LockInstallsDriver, name),
+        _ => input.Texts.Format(input.Numbers, OverlayText.ReadsNothing, name),
+    };
 
     // The value, the model of the CPU or GPU it is read from, its minimum and maximum, and why it may be high.
     private static List<string> About(
@@ -146,7 +158,7 @@ public static class ValueTooltips
         PingSensors.Shows(item) && input.Snapshot is { } snapshot && SensorMap.Find(snapshot, PingSensors.Id) is { } sensor
         && SensorMap.ReadingOf(sensor)?.Usable is null
             ? input.Texts.Format(input.Numbers, OverlayText.ReadsWhy, name, input.Texts.Of(PingSensors.WhyOf(sensor)))
-            : input.Texts.Format(input.Numbers, hint == ValueHint.NeedsDriver ? OverlayText.NeedsDriver : OverlayText.ReadsNothing, name);
+            : Missing(hint, name, input);
 
     // A metric's item under its default name is named in the language shown; any other by its own name, or as the window
     // names it when it has none.

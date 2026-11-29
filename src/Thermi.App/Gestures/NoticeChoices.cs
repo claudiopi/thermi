@@ -14,8 +14,9 @@ internal static class NoticeChoices
 
     /// <summary>
     /// Does what <paramref name="button"/> of <paramref name="notice"/> says: the hidden overlays show, the overlay hidden on
-    /// its own shows where it was, or click-through goes off; "Got it" does nothing. A notice that is no longer the one
-    /// <paramref name="showing"/> does nothing either, as on Windows, where it is gone. True when it changed anything.
+    /// its own shows where it was, click-through goes off, or the driver's details open the window; "Got it" does
+    /// nothing. A notice that is no longer the one <paramref name="showing"/> does nothing either, as on Windows, where it
+    /// is gone. True when it changed anything.
     /// </summary>
     public static bool Choose(
         Notice notice,
@@ -23,7 +24,8 @@ internal static class NoticeChoices
         Notice? showing,
         Settings settings,
         OverlayVisibility visibility,
-        Func<ThermiConfig, ThermiConfig, EditResult> settle)
+        Func<ThermiConfig, ThermiConfig, EditResult> settle,
+        Action openSettings)
     {
         var kind = notice.Kind;
         if (notice != showing)
@@ -31,7 +33,11 @@ internal static class NoticeChoices
             return false;
         }
 
-        if (kind == NoticeKind.OverlaysHidden && button is NoticeButtons.ShowIt or NoticeButtons.ShowThem)
+        if (kind == NoticeKind.DriverFailed && button == NoticeButtons.Details)
+        {
+            openSettings();
+        }
+        else if (kind == NoticeKind.OverlaysHidden && button is NoticeButtons.ShowIt or NoticeButtons.ShowThem)
         {
             visibility.HideOverlays = false;
         }
