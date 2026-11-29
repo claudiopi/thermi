@@ -141,9 +141,10 @@ internal static class UserMode
 
     private static async Task WhileReadAsync(SensorPipeServer server, Func<bool> installing, TimeProvider time, CancellationTokenSource done)
     {
+        // The start is read once the timer runs, so every second the clock moves after it is one the watch handles.
+        using var timer = new PeriodicTimer(Tick, time);
         var started = time.GetTimestamp();
         var read = false;
-        using var timer = new PeriodicTimer(Tick, time);
         try
         {
             while (await timer.WaitForNextTickAsync(done.Token))

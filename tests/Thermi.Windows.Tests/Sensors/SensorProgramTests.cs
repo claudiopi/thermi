@@ -157,8 +157,9 @@ public sealed class SensorProgramTests : IAsyncDisposable
     public async Task AUsersHostServesItsUserUntilTheLastClientLeaves()
     {
         using var user = WindowsIdentity.GetCurrent();
+        var pipe = _pipeName + "-" + user.User!.Value;
         var serving = RunAsync(["--user"]);
-        await using var client = new NamedPipeClientStream(".", _pipeName + "-" + user.User!.Value, PipeDirection.In, PipeOptions.Asynchronous);
+        await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.In, PipeOptions.Asynchronous);
         await client.ConnectAsync(Patience, TestContext.Current.CancellationToken);
         var snapshot = await PipeReading.NextSnapshotAsync(client, _clock, Patience);
         var security = client.GetAccessControl();
@@ -168,9 +169,9 @@ public sealed class SensorProgramTests : IAsyncDisposable
         // A second the host's watch handles with the client in, from which its linger counts once the client leaves.
         await PassAsync(TimeSpan.FromSeconds(1), serving);
         await client.DisposeAsync();
-        var lingered = await PassAsync(UserMode.Linger - TimeSpan.FromSeconds(1), serving, _pipeName + "-" + user.User.Value);
+        var lingered = await PassAsync(UserMode.Linger - TimeSpan.FromSeconds(1), serving, pipe);
         await PassAsync(TimeSpan.FromSeconds(4), serving);
-        var served = await serving.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        var served = await EndedAsync(serving, pipe);
 
         var lonely = RunAsync(["--user"]);
         var early = await PassAsync(UserMode.FirstClient - TimeSpan.FromSeconds(1), lonely);
