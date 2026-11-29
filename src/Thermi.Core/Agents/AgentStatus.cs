@@ -26,13 +26,13 @@ public enum AgentProblem
     /// <summary>A per-user install whose own host serves the sensors only while thermi runs, and none runs.</summary>
     NotRunning,
 
-    /// <summary>An OS whose games' frames thermi does not read, as Linux: FPS and frame time read missing.</summary>
+    /// <summary>An OS whose games' frames thermi does not read, as Linux and macOS: FPS and frame time read missing.</summary>
     FramesNotRead,
 
     /// <summary>A desktop where no overlay can show, as GNOME without thermi's extension.</summary>
     OverlayCannotShow,
 
-    /// <summary>No overlay runs to tell the monitors, which on Linux only the overlay measures, as <c>monitors</c> says.</summary>
+    /// <summary>No overlay runs to tell the monitors, which on Linux and macOS only the overlay measures, as <c>monitors</c> says.</summary>
     OverlayNotRunning,
 }
 
@@ -90,6 +90,14 @@ public enum AgentText
     OverlayCannotShowFixLayerShell,
     OverlayCannotShowCauseSignIn,
     OverlayCannotShowFixSignIn,
+    ServiceMissingFixMac,
+    ServiceStoppedCauseMac,
+    ServiceStoppedFixMac,
+    ServiceStaleFixMac,
+    PipeTakenFixMac,
+    FramesNotReadCauseMac,
+    OverlayNotRunningCauseMac,
+    OverlayNotRunningFixMac,
 }
 
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
@@ -168,7 +176,7 @@ public static class AgentStatus
             problems.Add(AgentProblem.SettingsBroken);
         }
 
-        if (facts.Os == HostOs.Linux)
+        if (facts.Os != HostOs.Windows)
         {
             problems.Add(AgentProblem.FramesNotRead);
         }
@@ -194,12 +202,20 @@ public static class AgentStatus
             or AgentProblem.ServiceStopped or AgentProblem.ServiceStale);
 
     /// <summary>
-    /// A problem's cause and fix; with the sensors alone installed, a fix sends the person to no menu or window, and on
-    /// Linux to systemd and the package rather than to Windows; an overlay that cannot show, to what <paramref name="noOverlay"/> lacks.
+    /// A problem's cause and fix; with the sensors alone installed, a fix sends the person to no menu or window, on Linux to
+    /// systemd and the package rather than to Windows, and on macOS to launchd, Login Items and thermi's app; an overlay that
+    /// cannot show, to what <paramref name="noOverlay"/> lacks.
     /// </summary>
     public static ProblemAnswer Said(AgentProblem problem, bool sensorsOnly = false, HostOs os = HostOs.Windows, NoOverlayCause? noOverlay = null)
     {
-        var (cause, fix) = (os == HostOs.Linux ? OnLinux(problem, sensorsOnly, noOverlay) : null) ?? problem switch
+        var own = os switch
+        {
+            HostOs.Linux => OnLinux(problem, sensorsOnly, noOverlay),
+            HostOs.MacOS => OnMac(problem),
+            HostOs.Windows => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(os), os, "Unknown OS."),
+        };
+        var (cause, fix) = own ?? problem switch
         {
             AgentProblem.ServiceMissing => (AgentText.ServiceMissingCause, AgentText.ServiceMissingFix),
             AgentProblem.ServiceStopped when sensorsOnly => (AgentText.ServiceStoppedCause, AgentText.ServiceStoppedFixSensorsOnly),
@@ -233,6 +249,22 @@ public static class AgentStatus
         // Said as on Windows: they name nothing of Windows', or never happen on Linux, as a per-user install's.
         AgentProblem.ServiceMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.FramesNotRead
             or AgentProblem.OverlayCannotShow or AgentProblem.OverlayNotRunning => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
+    };
+
+    // A socket launchd holds answers even while the service it starts fails, so one that does not answer is one launchd
+    // no longer holds: Login Items keeps thermi's agents out of it, or someone took the service's out.
+    private static (AgentText Cause, AgentText Fix)? OnMac(AgentProblem problem) => problem switch
+    {
+        AgentProblem.ServiceMissing => (AgentText.ServiceMissingCause, AgentText.ServiceMissingFixMac),
+        AgentProblem.ServiceStopped => (AgentText.ServiceStoppedCauseMac, AgentText.ServiceStoppedFixMac),
+        AgentProblem.ServiceStale => (AgentText.ServiceStaleCause, AgentText.ServiceStaleFixMac),
+        AgentProblem.PipeTaken => (AgentText.PipeTakenCauseLinux, AgentText.PipeTakenFixMac),
+        AgentProblem.FramesNotRead => (AgentText.FramesNotReadCauseMac, AgentText.FramesNotReadFix),
+        AgentProblem.OverlayNotRunning => (AgentText.OverlayNotRunningCauseMac, AgentText.OverlayNotRunningFixMac),
+        // Said as on Windows: they name nothing of Windows', or never happen on a Mac, which has no driver, no install for
+        // one person apart from a service, and no desktop that cannot show the overlay.
+        AgentProblem.DriverMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.OverlayCannotShow => null,
         _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
     };
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Thermi.Core.Editing;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -12,6 +13,10 @@ public enum HostOs
 
     /// <summary>Where thermi reads no game's frames, and systemd keeps the service.</summary>
     Linux,
+
+    /// <summary>Where thermi reads no game's frames either, and launchd keeps the service as the person's own agent.</summary>
+    [JsonStringEnumMemberName("macos")]
+    MacOS,
 }
 
 /// <summary>Where thermi's GNOME Shell extension, which shows the overlay in a GNOME session, is in it.</summary>
@@ -138,10 +143,11 @@ public sealed record HostDesktop(
     /// <summary>
     /// Whether what reads the CPU may be missing, so what it would read is unread rather than not on this PC: on Windows
     /// thermi's driver, as <see cref="SensorMap.DriverMayBeMissing"/> tells, and on Linux the CPU's module, k10temp or
-    /// coretemp, without which the CPU has no temperature at all. <c>thermi-cli status</c> says it as the driver missing.
+    /// coretemp, without which the CPU has no temperature at all. A Mac's service needs no driver, and sends no CPU
+    /// temperature under 5 °C, so nothing is ever missing there. <c>thermi-cli status</c> says it as the driver missing.
     /// </summary>
     public static bool DriverMissing(HostOs os, Snapshot snapshot) =>
-        os == HostOs.Linux ? !SensorMap.HasCpuTemperature(snapshot) : SensorMap.DriverMayBeMissing(snapshot);
+        os != HostOs.MacOS && (os == HostOs.Linux ? !SensorMap.HasCpuTemperature(snapshot) : SensorMap.DriverMayBeMissing(snapshot));
 
     /// <summary>Why the fan finder cannot start, as this desktop says it: where no driver is offered, the board shows no fans.</summary>
     public FanFinderRefusal? FinderRefusal(FanFinderRefusal? refusal) =>

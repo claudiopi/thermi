@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Thermi.App.SettingsFile;
@@ -10,7 +9,6 @@ using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.Tests.Agents;
-using Thermi.Tests.Contract;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -18,7 +16,7 @@ namespace Thermi.Tests.Acceptance;
 /// <c>thermi-cli</c>'s commands as an agent runs them (<c>docs/specs/003-agents/spec.md</c>): one JSON document or nothing
 /// on stdout, why on stderr, an exit code for each way a command ends, and edits written as the window writes them.
 /// </summary>
-public sealed class AgentCommandTests : IDisposable
+public sealed partial class AgentCommandTests : IDisposable
 {
     private const string TooHigh = """{"kind":"threshold","item":"cpu.temperature","warning":95,"critical":90}""";
 
@@ -147,45 +145,51 @@ public sealed class AgentCommandTests : IDisposable
         }
     }
 
-    // On Linux no frame is read, a CPU with no temperature lacks the kernel's module for it, as a virtual machine's always
-    // does, and a session the overlay cannot show in says so, in status and in monitors, which no overlay measured; the
-    // missing module's cause and fix are Linux's own, as are GNOME's when its Shell reads thermi's extension only at the next
-    // sign-in. An overlay that ended where gtk4-layer-shell is missing, so none runs to measure the monitors, has a cause
-    // and fix of its own: the desktop could show it once the library is there.
-    [Theory] // Rows: a desktop that shows the overlay, one that shows none, one that lacks the library alone, and one to sign in again.
-    [InlineData(true, null)]
-    [InlineData(false, NoOverlayCause.Desktop)]
-    [InlineData(true, NoOverlayCause.LayerShellMissing)]
-    [InlineData(true, NoOverlayCause.SignInAgain)]
-    public async Task StatusOnLinuxSaysWhatLinuxLacks(bool cpuTemperature, NoOverlayCause? cannotShow)
+    // On Linux and macOS no frame is read, and with no overlay running no monitor is measured. On Linux a CPU with no
+    // temperature lacks the kernel's module for it, as a virtual machine's always does, and a session the overlay cannot
+    // show in says so, in status and in monitors; the missing module's cause and fix are Linux's own, as are GNOME's when its
+    // Shell reads thermi's extension only at the next sign-in. An overlay that ended where gtk4-layer-shell is missing, so
+    // none runs to measure the monitors, has a cause and fix of its own: the desktop could show it once the library is there.
+    // A Mac's virtual machine gives no CPU temperature, and the Mac needs no driver for one; the Mac says each problem of its
+    // service, its frames and its monitors in words of its own, never Windows' or Linux's. The Mac's rows, spec 008's R22,
+    // sit in no step's budget: A9 runs its commands end to end with its service serving, where no such problem is staged.
+    [Theory] // Rows: Linux's desktops, which show, show none, lack the library or sign in again; a Mac's VM, and each problem of its service.
+    [InlineData(HostOs.Linux, true, null, null)]
+    [InlineData(HostOs.Linux, false, NoOverlayCause.Desktop, null)]
+    [InlineData(HostOs.Linux, true, NoOverlayCause.LayerShellMissing, null)]
+    [InlineData(HostOs.Linux, true, NoOverlayCause.SignInAgain, null)]
+    [InlineData(HostOs.MacOS, false, null, null)]
+    [InlineData(HostOs.MacOS, false, null, AgentProblem.ServiceMissing)]
+    [InlineData(HostOs.MacOS, false, null, AgentProblem.ServiceStopped)]
+    [InlineData(HostOs.MacOS, false, null, AgentProblem.ServiceStale)]
+    [InlineData(HostOs.MacOS, false, null, AgentProblem.PipeTaken)]
+    public async Task StatusSaysWhatEachOsLacks(HostOs os, bool cpuTemperature, NoOverlayCause? cannotShow, AgentProblem? service)
     {
-        var admin = TestRecordings.Read(TestRecordings.Admin);
-        var snapshot = cpuTemperature
-            ? admin
-            : admin with { Sensors = [.. admin.Sensors.Where(sensor => sensor is not { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature) })] };
-        _rig.Sensors = () => new RecordedFeed([snapshot]);
+        Serve(os, cpuTemperature, service);
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-        _rig.Os = HostOs.Linux;
+        _rig.Os = os;
         _rig.OverlayCannotShow = cannotShow;
-        _rig.Screens = cannotShow is null ? _rig.Screens : [];
-        _rig.WhyNoScreens = cannotShow switch
+        _rig.Screens = os == HostOs.Linux && cannotShow is null ? _rig.Screens : [];
+        _rig.WhyNoScreens = (os, cannotShow) switch
         {
-            null => null,
-            NoOverlayCause.Desktop or NoOverlayCause.SignInAgain => AgentProblem.OverlayCannotShow,
-            NoOverlayCause.LayerShellMissing => AgentProblem.OverlayNotRunning,
-            _ => throw new ArgumentOutOfRangeException(nameof(cannotShow)),
+            (HostOs.Linux, null) => null,
+            (_, NoOverlayCause.Desktop or NoOverlayCause.SignInAgain) => AgentProblem.OverlayCannotShow,
+            _ => AgentProblem.OverlayNotRunning,
         };
 
         var problems = (await _rig.RunAsync("status")).Json["problems"]!.AsArray().Select(problem => problem!.AsObject()).ToList();
         var monitors = (await _rig.RunAsync("monitors")).Json;
 
         string[] expected =
-            [.. cpuTemperature ? [] : new[] { "driver-missing" }, "frames-not-read", .. cannotShow is null ? [] : new[] { "overlay-cannot-show" }];
+        [
+            .. service is { } unserved ? [Code(unserved)] : Array.Empty<string>(),
+            .. os == HostOs.Linux && !cpuTemperature ? ["driver-missing"] : Array.Empty<string>(),
+            "frames-not-read",
+            .. cannotShow is null ? [] : new[] { "overlay-cannot-show" },
+        ];
         Assert.Equal(expected, problems.Select(problem => (string)problem["code"]!));
-        Assert.Equal(
-            _rig.WhyNoScreens is { } why ? System.Text.Json.JsonNamingPolicy.KebabCaseLower.ConvertName(why.ToString()) : null,
-            (string?)monitors["problem"]?["code"]);
-        Assert.Equal(cannotShow is null ? 1 : 0, monitors["monitors"]!.AsArray().Count);
+        Assert.Equal(_rig.WhyNoScreens is { } why ? Code(why) : null, (string?)monitors["problem"]?["code"]);
+        Assert.Equal(_rig.Screens.Count, monitors["monitors"]!.AsArray().Count);
         var windows = AgentStatus.Said(AgentProblem.DriverMissing);
         Assert.All(problems.Where(problem => (string)problem["code"]! == "driver-missing"),
             problem => Assert.Equal((false, false), ((string)problem["cause"]! == windows.Cause, (string)problem["fix"]! == windows.Fix)));
@@ -194,36 +198,36 @@ public sealed class AgentCommandTests : IDisposable
             problem => Assert.Equal(
                 (cannotShow == NoOverlayCause.Desktop, cannotShow == NoOverlayCause.Desktop),
                 ((string)problem["cause"]! == desktop.Cause, (string)problem["fix"]! == desktop.Fix)));
+        List<JsonObject> mac = os == HostOs.MacOS ? [.. problems, monitors["problem"]!.AsObject()] : [];
+        Assert.All(mac, SaidAsTheMacSays);
     }
 
-    // The host paints; the command chooses what: the overlay asked, of the settings as read, for the snapshot of now, at the
-    // scale asked, or at the largest that keeps it within the longest side an agent gets, which an overlay of the largest
-    // size at the largest scale is past, measuring again where a margin does not shrink with it. The smallest scale is one
-    // to ask. It only reads, so agents that only read see it too.
-    [Theory]
-    [InlineData(2, 0.25f, 0, 0.25f)]
-    [InlineData(4, 8f, 0, 5f)]
-    [InlineData(4, 8f, 4, 4.98877f)]
-    public async Task AgentsSeeTheOverlay(double size, float asked, int margin, float used)
+    // The service as each row has it: a Mac's virtual machine, the PC's recording with or without its CPU's temperature, or
+    // one of the service's problems, which sends nothing.
+    private void Serve(HostOs os, bool cpuTemperature, AgentProblem? service)
     {
-        var two = OverlayEdits.Add(new ThermiConfig()).Config;
-        var config = two with { Overlays = [two.Overlays[0], two.Overlays[1] with { Size = size }], Agents = AgentAccess.Read };
-        _rig.Folder.Write(ThermiConfigJson.Write(config));
-        _rig.Margin = margin;
-
-        var end = await _rig.RunAsync("preview", "--overlay", "1", "--scale", asked.ToString(CultureInfo.InvariantCulture));
-
-        Assert.Equal(0, end.Exit);
-        var scale = (float)end.Json["scale"]!;
-        Assert.Equal(used, scale, 0.0001f);
-        var painted = AgentRig.Painted(config, 1, TestRecordings.Read(TestRecordings.Admin), scale, margin);
-        Assert.InRange(Math.Max(painted.Width, painted.Height), 1, 2000);
-        Assert.Equal(
-            (1, painted.Width, painted.Height, Convert.ToBase64String(painted.Png)),
-            ((int?)end.Json["overlay"], (int?)end.Json["width"], (int?)end.Json["height"], (string?)end.Json["png"]));
-        var schema = Path.Combine(TestFiles.Root, "docs", "agents", "schema", "preview.schema.json");
-        Assert.Empty(SchemaCheck.Findings(JsonNode.Parse(await File.ReadAllTextAsync(schema, TestContext.Current.CancellationToken))!, end.Json, "preview"));
+        var admin = TestRecordings.Read(TestRecordings.Admin);
+        IReadOnlyList<Snapshot> snapshots = (os, service) switch
+        {
+            (_, not null) => [],
+            (HostOs.MacOS, _) => TestRecordings.Series(TestRecordings.MacVm),
+            _ when cpuTemperature => [admin],
+            _ => [admin with { Sensors = [.. admin.Sensors.Where(sensor => sensor is not { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature) })] }],
+        };
+        var state = service == AgentProblem.ServiceStale ? ServiceState.Stale : ServiceState.Stopped;
+        _rig.Sensors = () => new RecordedFeed(snapshots, state, taken: service == AgentProblem.PipeTaken);
+        _rig.Installed = service != AgentProblem.ServiceMissing;
     }
+
+    // A problem in the Mac's own words, which name neither Windows' nor Linux's menus, tools, services or OS.
+    private static void SaidAsTheMacSays(JsonObject problem)
+    {
+        var code = Enum.GetValues<AgentProblem>().Single(each => Code(each) == (string)problem["code"]!);
+        var said = new ProblemAnswer(code, (string)problem["cause"]!, (string)problem["fix"]!);
+        Assert.DoesNotContain(said, new[] { AgentStatus.Said(code), AgentStatus.Said(code, os: HostOs.Linux) });
+    }
+
+    private static string Code(AgentProblem problem) => System.Text.Json.JsonNamingPolicy.KebabCaseLower.ConvertName(problem.ToString());
 
     [Fact]
     public async Task ReadSamplesGiveMinMaxAverage()

@@ -65,6 +65,17 @@ public static class MonitorIds
     }
 
     /// <summary>
+    /// The id of a Mac's monitor from the maker, model and serial numbers CoreGraphics reads from its EDID, as
+    /// <see cref="Of"/> names a monitor whose EDID has a serial number and no serial text: "DEL-A1B2-12345"; without a
+    /// serial, its <paramref name="place"/> among the monitors in its place, as "DEL-A1B2@2".
+    /// </summary>
+    public static string OfMac(uint vendor, uint model, uint serial, string place)
+    {
+        var named = string.Create(CultureInfo.InvariantCulture, $"{Maker((ushort)vendor)}-{model & 0xFFFF:X4}");
+        return serial == 0 ? $"{named}@{place}" : string.Create(CultureInfo.InvariantCulture, $"{named}-{serial}");
+    }
+
+    /// <summary>
     /// The ids of the monitors in Windows' order, from each one's <see cref="Of"/> and connection: a monitor whose id an
     /// earlier one already has, as two of one model that report the same serial, adds its connection to it.
     /// </summary>
@@ -75,11 +86,9 @@ public static class MonitorIds
     }
 
     // Three letters of five bits each, 1 being A, in a big-endian word.
-    private static string Maker(ReadOnlySpan<byte> edid)
-    {
-        var word = BinaryPrimitives.ReadUInt16BigEndian(edid[8..]);
-        return new string([Letter(word >> 10), Letter(word >> 5), Letter(word)]);
-    }
+    private static string Maker(ReadOnlySpan<byte> edid) => Maker(BinaryPrimitives.ReadUInt16BigEndian(edid[8..]));
+
+    private static string Maker(ushort word) => new([Letter(word >> 10), Letter(word >> 5), Letter(word)]);
 
     private static char Letter(int bits) => (char)('@' + (bits & 0x1F));
 

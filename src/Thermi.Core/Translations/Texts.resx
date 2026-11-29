@@ -2610,6 +2610,30 @@
   <data name="AgentText.OverlayCannotShowFixSignIn" xml:space="preserve">
     <value>Ask the person to sign out and in again. Do not restart GNOME Shell yourself. The sensors still read.</value>
   </data>
+  <data name="AgentText.ServiceMissingFixMac" xml:space="preserve">
+    <value>Ask the person to install thermi from https://github.com/claudiopi/thermi/releases or with its Homebrew cask, and to open it once, which registers its sensor service with no prompt.</value>
+  </data>
+  <data name="AgentText.ServiceStoppedCauseMac" xml:space="preserve">
+    <value>thermi&apos;s sensor service is installed, but launchd does not serve it: thermi is off under Allow in the Background in Login Items, or its agent was taken out of launchd.</value>
+  </data>
+  <data name="AgentText.ServiceStoppedFixMac" xml:space="preserve">
+    <value>Ask the person to allow thermi in the background in System Settings, General, Login Items &amp; Extensions, then to open thermi, which loads its service again with no prompt. Do not start it yourself.</value>
+  </data>
+  <data name="AgentText.ServiceStaleFixMac" xml:space="preserve">
+    <value>Wait a few seconds and read again; if it stays stuck, ask the person to run /Applications/thermi.app/Contents/MacOS/thermi register, which starts the service again.</value>
+  </data>
+  <data name="AgentText.PipeTakenFixMac" xml:space="preserve">
+    <value>Ask the person to stop the program that serves ~/Library/Application Support/thermi/sensors.sock, then to run /Applications/thermi.app/Contents/MacOS/thermi register.</value>
+  </data>
+  <data name="AgentText.FramesNotReadCauseMac" xml:space="preserve">
+    <value>FPS and frame time are not read on macOS: their items read as missing and take no room in the overlay.</value>
+  </data>
+  <data name="AgentText.OverlayNotRunningCauseMac" xml:space="preserve">
+    <value>thermi&apos;s overlay isn&apos;t running in this session, and on macOS only the overlay measures the monitors.</value>
+  </data>
+  <data name="AgentText.OverlayNotRunningFixMac" xml:space="preserve">
+    <value>Ask the person to open thermi on the Mac they are signed in to. Do not start it yourself. The sensors still read.</value>
+  </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>This build does not update itself</value>
   </data>

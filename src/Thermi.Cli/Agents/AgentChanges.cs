@@ -157,7 +157,8 @@ internal sealed partial class AgentCommands
                 "This install is thermi's sensors alone: there is no overlay to start.");
         }
 
-        // systemctl --user has no manager to reach from cron or a container: refuse with why, not crash.
+        // An OS that will not take the switch refuses with why, not a crash: systemctl --user with no manager to reach from cron
+        // or a container, or a Mac whose launchd holds no agent of the overlay's, which only the person loads again.
         try
         {
             if (on is { } set)

@@ -2658,6 +2658,30 @@
   <data name="AgentText.OverlayCannotShowFixSignIn" xml:space="preserve">
     <value>Pedile a la persona que cierre sesión y vuelva a entrar. No reinicies GNOME Shell vos. Los sensores se siguen leyendo.</value>
   </data>
+  <data name="AgentText.ServiceMissingFixMac" xml:space="preserve">
+    <value>Pedile a la persona que instale thermi desde https://github.com/claudiopi/thermi/releases o con su cask de Homebrew, y que lo abra una vez, lo que registra su servicio de sensores sin pedir nada.</value>
+  </data>
+  <data name="AgentText.ServiceStoppedCauseMac" xml:space="preserve">
+    <value>El servicio de sensores de thermi está instalado, pero launchd no lo sirve: thermi está apagado en Permitir en segundo plano de los ítems de inicio, o alguien sacó su agente de launchd.</value>
+  </data>
+  <data name="AgentText.ServiceStoppedFixMac" xml:space="preserve">
+    <value>Pedile a la persona que permita thermi en segundo plano en Ajustes del Sistema, General, Ítems de inicio y extensiones, y que después abra thermi, que vuelve a cargar su servicio sin pedir nada. No lo inicies vos.</value>
+  </data>
+  <data name="AgentText.ServiceStaleFixMac" xml:space="preserve">
+    <value>Esperá unos segundos y volvé a leer; si sigue trabado, pedile a la persona que corra /Applications/thermi.app/Contents/MacOS/thermi register, que vuelve a iniciar el servicio.</value>
+  </data>
+  <data name="AgentText.PipeTakenFixMac" xml:space="preserve">
+    <value>Pedile a la persona que detenga el programa que sirve ~/Library/Application Support/thermi/sensors.sock, y que después corra /Applications/thermi.app/Contents/MacOS/thermi register.</value>
+  </data>
+  <data name="AgentText.FramesNotReadCauseMac" xml:space="preserve">
+    <value>Los FPS y el tiempo de cuadro no se leen en macOS: sus ítems se leen como faltantes y no ocupan lugar en el overlay.</value>
+  </data>
+  <data name="AgentText.OverlayNotRunningCauseMac" xml:space="preserve">
+    <value>El overlay de thermi no está corriendo en esta sesión, y en macOS solo el overlay mide los monitores.</value>
+  </data>
+  <data name="AgentText.OverlayNotRunningFixMac" xml:space="preserve">
+    <value>Pedile a la persona que abra thermi en la Mac en la que tiene la sesión abierta. No lo inicies vos. Los sensores se siguen leyendo.</value>
+  </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>Esta compilación no se actualiza sola</value>
   </data>

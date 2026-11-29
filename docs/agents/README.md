@@ -1,6 +1,6 @@
 # thermi for AI agents and other programs
 
-`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
+`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`; on a Mac it is in `thermi.app`, which Homebrew's cask links into its `bin`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves; on a Mac, launchd does, from the person's own LaunchAgent, over SSH too. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
 
 ## As an MCP server
 
@@ -30,12 +30,12 @@ The tools are the commands below, with `find_cpu_fan` and `start_with_windows` s
 | `watch [ids]` | `read`'s document, one line a second, until its stdin closes, or until the service goes quiet, which ends it with exit 3. |
 | `sensors [--search text] [--type t]` | Every sensor the service reads, by device, found as the settings window's search finds; an address's text only with `--type address`. |
 | `config` | The settings as thermi reads them. |
-| `monitors` | The monitors, their bounds and taskbars, in Windows' pixels. On Linux, as the running overlay places its overlays on them; with none running, or none that can show, no monitor and a `problem`, as status says one, `overlay-not-running` or `overlay-cannot-show`. |
-| `preview [--overlay n] [--scale s]` | An overlay, the first when none, painted as it draws the readings of now on the taskbar's color, or high contrast's, at its size times s, 0.25 to 8, or the largest that keeps it within 2000 px a side, which may be under 0.25: the PNG in base64 as `png`, with its `width` and `height` in pixels and the `scale` used. One it could not paint ends with 1 and nothing on stdout; on Windows, `preview <snapshot> <png>` writes a saved snapshot's picture to its file and ends with 0, with nothing on stdout. It is one reading: a graph shows one second, a minimum, maximum, average or smoothed value the value of now, an item naming the busiest process none, and an item shown only on alert only if it alerts now. On Linux, `thermi-cli` paints none, for the readings of now or a saved snapshot: it ends with 1, saying so on stderr, with nothing on stdout. |
+| `monitors` | The monitors, their bounds and taskbars, in Windows' pixels. On Linux and macOS, as the running overlay places its overlays on them; with none running, or none that can show, no monitor and a `problem`, as status says one, `overlay-not-running` or `overlay-cannot-show`. |
+| `preview [--overlay n] [--scale s]` | An overlay, the first when none, painted as it draws the readings of now on the taskbar's color, or high contrast's, at its size times s, 0.25 to 8, or the largest that keeps it within 2000 px a side, which may be under 0.25: the PNG in base64 as `png`, with its `width` and `height` in pixels and the `scale` used. One it could not paint ends with 1 and nothing on stdout; on Windows, `preview <snapshot> <png>` writes a saved snapshot's picture to its file and ends with 0, with nothing on stdout. It is one reading: a graph shows one second, a minimum, maximum, average or smoothed value the value of now, an item naming the busiest process none, and an item shown only on alert only if it alerts now. On Linux and macOS, `thermi-cli` paints none, for the readings of now or a saved snapshot: it ends with 1, saying so on stderr, with nothing on stdout. |
 | `looks`, `look wear/save/rename/delete/export/import` | The saved looks, with the settings window's rules; a look file goes in and out as text. |
 | `edit <json>` | One change of the settings, by the settings window's rules. |
 | `find-cpu-fan [--use]` | Loads every core for up to 30 s, at idle priority, and says which fan answered; it runs one at a time with the other changes, and a run starts at most once in 2 minutes, from any process, a run sooner or at once refused with `runsAgainIn` seconds; with `--use`, it becomes the first overlay's CPU fan, or the answer says which fan it found and the refusal's key. |
-| `start-with-windows [on\|off]` | Says or sets whether the overlay starts at sign-in. |
+| `start-with-windows [on\|off]` | Says or sets whether the overlay starts at sign-in: on a Mac, Open at login, which reads off, and `on` is refused with why, while someone is signed in at the screen and launchd holds no agent of the overlay's in their session: as Login Items leaves it when thermi is off under Allow in the Background, which only the person turns on, or when its agent was not loaded since it was registered. With no one signed in at the screen, it reads only the agent's plist. |
 
 An overlay is counted from 0 here, as in `config`, where `thermi settings --overlay` counts from 1. In Git Bash, which rewrites an argument that starts with `/` into a Windows path, run a command that names a sensor id as `MSYS_NO_PATHCONV=1 thermi-cli read /lpc/...`; PowerShell, cmd and MCP pass ids as they are.
 
@@ -51,7 +51,7 @@ An edit is a JSON object with its `kind`; its fields are in `src/Thermi.Core/Bri
 | `threshold` | `{"kind": "threshold", "item", "warning", "critical"}` sets an item's lines at once; null takes one out, and one left out stays. |
 | `place` | `{"kind": "place", "overlay", "x", "y"}` leaves an overlay where a drag let go at that point would. |
 
-An edit made while the overlay or the window writes the file keeps both changes. Each change an agent makes goes to `%LOCALAPPDATA%\thermi\thermi-agents.log`, on Linux `~/.local/state/thermi/thermi-agents.log`, and the settings as they were before its last change stay beside them, in `config.before-agent.json`.
+An edit made while the overlay or the window writes the file keeps both changes. Each change an agent makes goes to `%LOCALAPPDATA%\thermi\thermi-agents.log`, on Linux `~/.local/state/thermi/thermi-agents.log` and on a Mac `~/Library/Logs/thermi/thermi-agents.log`, and the settings as they were before its last change stay beside them, in `config.before-agent.json`.
 
 ## The contract
 
@@ -71,5 +71,5 @@ Within a schema, fields are only added. A change that removes, renames or change
 
 ## Libraries
 
-- .NET: `src/Thermi.Client`, the `Thermi.Client` package, MIT and of .NET alone, which starts `thermi-cli`.
+- .NET: `src/Thermi.Client`, the `Thermi.Client` package, MIT and of .NET alone, which starts `thermi-cli`, found on the `PATH` or where each OS's install puts it.
 - Node and Python: later, each as thin, on this contract.

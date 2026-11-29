@@ -7,7 +7,9 @@ namespace Thermi.App.Finder;
 /// The CPU load of the window's fan finder and of <c>thermi cpu-load</c>, which records the fans' answer for tests: a
 /// thread per logical core, each spinning until the token is cancelled, in a process of idle priority, so the sensor
 /// service, the overlay, the window and whatever the person is doing, all above it, keep running under it, while the
-/// cores still stay busy enough for the fans to answer. The window runs it
+/// cores still stay busy enough for the fans to answer. On a Mac that priority is a nice of 19, which macOS still runs on
+/// the performance cores, where a background thread's would keep it on the efficiency cores alone: measured on a Mac mini
+/// M4, its ten threads kept 9.8 of its ten cores busy. The window runs it
 /// as a <c>thermi cpu-load</c> of its own, never in its own process: spinning threads there would share its runtime's
 /// pauses and stall the readings the finder waits on. Tests give the finder a load of their own and never run this one.
 /// </summary>

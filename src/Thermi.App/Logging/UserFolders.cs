@@ -2,7 +2,8 @@ namespace Thermi.App.Logging;
 
 /// <summary>
 /// The user's application data folders, the environment's first, so a test or a person trying a build gives that thermi a
-/// profile of its own and never touches the installed thermi's settings or logs.
+/// profile of its own and never touches the installed thermi's settings or logs. A Mac keeps both application data folders
+/// in the home's <c>Library/Application Support</c>, where .NET would answer Linux's, and its logs apart.
 /// </summary>
 internal static class UserFolders
 {
@@ -15,6 +16,16 @@ internal static class UserFolders
         ? named
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
 
+    /// <summary>
+    /// Where a Mac keeps a program's logs, which Console shows: <c>~/Library/Logs</c>, or <c>$LOCALAPPDATA</c>, where Windows'
+    /// logs go too, when the environment names it.
+    /// </summary>
+    public static string MacLogs => Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } named
+        ? named
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs");
+
     private static string Of(string variable, Environment.SpecialFolder folder) =>
-        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } named ? named : Environment.GetFolderPath(folder);
+        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } named ? named
+        : OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
+        : Environment.GetFolderPath(folder);
 }

@@ -1,0 +1,85 @@
+{
+  "version": 6,
+  "hotkeys": {
+    "toggle": "Win+Alt+T",
+    "clickThrough": "Ctrl+Alt+C"
+  },
+  "language": "es",
+  "windowTheme": "light",
+  "sensorNames": {
+    "/asusec/platform/asus-ec-sensors/temperature/4": "VRM"
+  },
+  "overlays": [
+    {
+      "size": 1.5,
+      "name": "Top bar",
+      "snap": {
+        "spot": "taskbar",
+        "monitor": "AUS-27A1-0000A1B2",
+        "offset": 1200
+      },
+      "visibility": "only-in-fullscreen",
+      "fade": true,
+      "style": {
+        "gap": 6,
+        "units": true,
+        "layout": "one",
+        "opacity": {
+          "background": 0.8,
+          "overlay": 1
+        },
+        "pills": "dark"
+      },
+      "items": [
+        {
+          "id": "cpu.temperature",
+          "name": "CCD 1",
+          "sensor": "/cpu/0/temperature/2",
+          "auto": "cpu.temperature",
+          "tray": true,
+          "threshold": {
+            "warning": 75,
+            "critical": 90
+          }
+        },
+        {
+          "id": "/asusec/platform/asus-ec-sensors/fan/0",
+          "name": "CPU fan",
+          "sensor": "/asusec/platform/asus-ec-sensors/fan/0",
+          "label": "FAN"
+        },
+        {
+          "id": "gpu.temperature",
+          "name": "GPU temperature",
+          "metric": "gpu.temperature",
+          "notify": true
+        }
+      ]
+    },
+    {
+      "size": 1,
+      "name": "Corner",
+      "snap": {
+        "spot": "top-right",
+        "monitor": "AUS-27A1-0000A1B2"
+      },
+      "style": {
+        "gap": 0,
+        "units": true,
+        "preset": "compact",
+        "opacity": {
+          "background": 0,
+          "overlay": 1
+        },
+        "pills": "dark"
+      },
+      "items": [
+        {
+          "id": "ram.used",
+          "name": "Memory",
+          "metric": "ram.used"
+        }
+      ]
+    }
+  ]
+}

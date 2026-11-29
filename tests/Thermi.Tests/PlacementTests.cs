@@ -125,6 +125,25 @@ public sealed class PlacementTests
         Assert.Equal(ids.Split(';'), MonitorIds.Unique([.. read]));
     }
 
+    // The Mac's menu bar, a top bar with no room for an overlay, its whole length the part no overlay covers: one snapped to
+    // it shows below it at its own size, which a bar it cannot sit on never caps to the bar's height.
+    [Fact]
+    public void BesideABarWithNoRoomAnOverlayShowsAtItsOwnSize()
+    {
+        var bar = new PixelRect(0, 0, 1280, 24);
+        var mac = new Screen("main", true, new PixelRect(0, 0, 1280, 800), new PixelRect(0, 24, 1280, 800), 1) { Taskbar = bar, Start = bar };
+
+        Assert.Equal(2, Snaps.SizeShown(new OverlayConfig(2) { Snap = new SnapConfig(SnapSpot.Taskbar) }, [mac]));
+    }
+
+    // On a Mac, a monitor is known by the maker, model and serial numbers CoreGraphics gives, the maker's three letters
+    // as in its EDID, and without a serial by its place among the monitors.
+    [Theory]
+    [InlineData(0x10AC, 0xA1B2, 12345, "DEL-A1B2-12345")]
+    [InlineData(0x0610, 0xA050, 0, "APP-A050@2")]
+    public void OnAMacAMonitorIsKnownByCoreGraphicsNumbers(uint vendor, uint model, uint serial, string id) =>
+        Assert.Equal(id, MonitorIds.OfMac(vendor, model, serial, "2"));
+
     // Off GNOME, a Linux desktop names a monitor from its EDID as Mutter does, which GNOME's snaps saved: the product's
     // name with its spaces, else its code, and the serial's text, else its number, each code in hex; no EDID, no name,
     // which the desktop's own then gives.

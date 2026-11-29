@@ -165,7 +165,7 @@ export interface Found {
 
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
 
-export type HostOs = 'windows' | 'linux';
+export type HostOs = 'windows' | 'linux' | 'macos';
 
 export type HotkeyRole = 'toggle' | 'nextStyle' | 'clickThrough' | 'resetMinMax';
 

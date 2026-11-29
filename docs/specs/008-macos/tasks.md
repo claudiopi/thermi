@@ -1,0 +1,57 @@
+# 008-macos: Tasks
+
+**Status**: approved; 16 of 33 tasks; current block B4.
+
+## B1. The ground
+
+- [x] T1. ADR 0021 accepted, and the rules of `AGENTS.md` that name Windows extended to macOS: a `*.MacOS` project's files use a macOS-only API, the native calls declared by hand are listed with why, macOS's window tests run only in a session made for tests. (R9, R16)
+- [x] T2. The macOS job in `.github/workflows/ci.yml`, required by `CI gate`, running Core's tests on macOS first, and the solution building `Thermi.MacOS` as nothing off macOS. (R1)
+- [x] T3. The acceptance tests, written red and skipped. (all)
+
+## B2. The sensors
+
+- [x] T4. The recordings of the Mac mini M4 with `--raw`, at rest and under load, and of the CI's virtual machine, and their snapshots. (R8)
+- [x] T5. `Thermi.Sensors.MacOS`'s readers over a recorded source: the SMC, the HID sensors, IOReport, the GPU, the Mach counters, drives, adapters, the battery, the uptime, local IP and clock. (R5)
+- [x] T6. Apple silicon's names in Core's `SensorMap`, by chip family, M1 to M4, from Stats' keys and the M4's recording. (R6)
+- [x] T7. The socket's server and client under launchd, with the peer check. (R7)
+- [x] T8. `thermi register` and `thermi unregister`, the app's first start, which registers as they do and leaves the overlay to its agent, or from the `.dmg` runs it alone, and the agents' plists. (R1, R7, R14)
+
+## B3. thermi-cli
+
+- [x] T9. `Thermi.MacOS.Cli`'s `IAgentEnvironment` and `thermi-cli`, the SDK finding it, and `find-cpu-fan`'s load on the performance cores. (R2, R22)
+- [x] T10. A settings file from Windows and Linux, and FPS missing on macOS. (R23)
+
+## B4. The overlay
+
+- [x] T11. The painter on CoreGraphics and CoreText, each monitor at its own scale, Increase contrast and Reduce motion, and `thermi preview`; and A10's row of the FPS items taking no room in what it paints. (R10, R23)
+- [x] T12. The session made for tests: on the CI's runner and the test Mac's user, the screen read back through its capture. (R9)
+- [x] T13. The `NSPanel` per overlay: its level, above the Dock and below menus, Spaces, full screen and Only in full screen, clicks through, no focus, and no element VoiceOver stops at. (R9)
+- [x] T14. Dragging and snaps to the visible frame, the Dock's moves, monitors known by vendor, model and serial, and monitor changes; and `thermi-cli`'s monitors as the running overlay places its overlays, A9's row of the overlay on a Retina monitor. (R11, R22)
+- [x] T15. The menu bar as a taskbar with no room: a snap below it, a drop on it refused, the band it keeps hiding, and "Match menu bar". (R24)
+- [x] T16. The desktop gestures, ⌘ and the wheel, a pinch, and Fade near the pointer; spec 002's drag distance, ⌥, a drag taken by the system ending as Esc, the resize corner, click-through and the cursors. (R13)
+- [ ] T17. The menu, beside the overlay, with Copy as image and Open Activity Monitor, and its Undo of a gesture, which A8 skips until then; and the overlay's agent: Open at login, its restart and Exit thermi. (R12, R14)
+- [ ] T18. The values' tooltips, a still pointer under an overlay shown again, and Busiest now: the pointer seeded from `NSEvent`'s place at start, so a click on a pill before any move takes it. (R25)
+- [ ] T19. Sleep and wake, the main loop's watchdog, and the second's beat: App Nap and timer coalescing held off, the tick's, the press watch's and the look's timers on the thread pool among them, with every overlay hidden too, and the service's agent not taken for background work. (R14, R26, R29)
+- [ ] T20. How thermi ends: a Quit event, logout, SSH and root; Open at login kept by `thermi register` and Undo, and Login Items' switch. (R27, R28) `thermi register` keeps Open at login, and A25's row of a register again runs.
+- [ ] T21. The link between the overlay and the window, over a socket only the person opens. (R31)
+
+## B5. The settings window
+
+- [ ] T22. The window's process with WKWebView, opened every way, a faded overlay's double-click among them, which A8 skips until then, with its previews painted by CoreGraphics, and the page's Playwright tests on WebKit in the macOS job. (R17) The app opened from the Finder while an overlay runs then opens the window, as the first start now only leaves the overlay to its agent and ends.
+- [ ] T23. The Mac's appearance, accent, contrast and Reduce motion, the overlay's mark in the accent, Open at login, the Mac's words, and macOS's fixes, the overlay's start and the notifications among them, in every translation. (R18)
+- [ ] T24. The window as a Mac's: its traffic lights, zoom, full screen and tiling, its first place, the Dock, ⌘-Tab and its own menu bar, ⌘Q, its level while in front, and ⌘ in the shortcuts and fields. (R30)
+
+## B6. Menu bar, hotkeys and notices
+
+- [ ] T25. thermi's icon and the items' tray icons as menu bar items, with their menus: the template icon, its VoiceOver name, a click that shows hidden overlays, Control-F8, and an item's click opening its overlay's menu. (R19)
+- [ ] T26. The hotkeys through Carbon's hot keys, and Core's rules of the Mac's combinations. (R20)
+- [ ] T27. The notices through UserNotifications, spec 002's and the window's failure among them: a click running the first button, a notice going with its subject, Notify me waiting out full screen, and notifications declined. (R21)
+
+## B7. Packing and updates
+
+- [ ] T28. The app bundle, signed with the hardened runtime, the `.dmg` and the Homebrew cask, built and opened in the CI. (R1, R16) The `.dmg`, signed ad hoc, is built, opened and started in the CI by `scripts/macos-app.ps1` and ships in the preview; the hardened runtime with the Developer ID and the cask remain. Untested until then: that `com.apple.security.cs.allow-jit` alone lets .NET's runtime and the two single-file helpers run under the hardened runtime, and that the helpers get it. The cask's reinstall runs `thermi unregister` before `thermi register`, which then finds no overlay's agent and turns Open at login on again: the cask's uninstall must keep the plist, or register must read the choice from elsewhere.
+- [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4)
+- [ ] T30. The service's updater: the manifest's Mac app, the code signature's team ID and notarization, the swap and going back. (R3)
+- [ ] T31. The hand-over to a new version at the quiet moment, from every window of thermi's, one opened from the Finder too, which `thermi unregister` also ends; and About's check and Restart to update. (R1, R3)
+- [ ] T32. The levers on the Mac's app. (R4)
+- [ ] T33. The macOS release checks run on the test Mac, with real captures of the overlay, the macOS tests among them, whose Retina and two-monitor rows pass there alone. (R1, R3, R10, R11, R12, R13, R14, R15, R17, R18, R19, R22, R24, R25, R26, R27, R30)

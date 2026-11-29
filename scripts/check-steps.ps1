@@ -97,7 +97,7 @@ function Show-Errors([string[]]$Output) {
         $key = $line -replace '\(\d+,\d+\)', ''
         if ($seen.Contains($key)) { $seen[$key].Count++ } else { $seen[$key] = @{ First = $line; Count = 1 } }
     }
-    $seen.Values | Select-Object -First 20 | ForEach-Object {
+    $seen.Values | Select-Object -First 60 | ForEach-Object {
         $more = if ($_.Count -gt 1) { " (+$($_.Count - 1) more like it)" } else { '' }
         Write-Host "  $($_.First)$more"
     }

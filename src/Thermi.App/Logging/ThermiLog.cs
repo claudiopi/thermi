@@ -9,8 +9,9 @@ using Serilog.Extensions.Logging;
 namespace Thermi.App.Logging;
 
 /// <summary>
-/// The logs of the overlay, the window and the agents' commands in the user's local folder,
-/// <c>%LOCALAPPDATA%\thermi</c> on Windows: <c>thermi.log</c>, <c>thermi-window.log</c> and <c>thermi-agents.log</c>,
+/// The logs of the overlay, the window and the agents' commands in the user's own folder, <c>%LOCALAPPDATA%\thermi</c> on
+/// Windows, <c>~/.local/state/thermi</c> on Linux and <c>~/Library/Logs/thermi</c> on a Mac, where Console finds them:
+/// <c>thermi.log</c>, <c>thermi-window.log</c> and <c>thermi-agents.log</c>,
 /// which the agents' many short processes share. A process an administrator runs writes none there, nor do the
 /// services, which log to the OS's own log. Each rolls at 1 MB into numbered files, the three newest kept, so a burst
 /// of errors never wipes what came before. Information and up always; with <c>--trace</c>, the debug events too.
@@ -27,7 +28,8 @@ internal static class ThermiLog
     private const string Line =
         "{Time:yyyy-MM-dd HH:mm:ss.fff zzz} {Counter:l} {ProcessId} {Level:u3} {SourceContext:l}: {Message:lj}{NewLine}{Exception}";
 
-    public static string Folder { get; } = Path.Combine(OperatingSystem.IsLinux() ? UserFolders.State : UserFolders.Local, "thermi");
+    public static string Folder { get; } = Path.Combine(
+        OperatingSystem.IsLinux() ? UserFolders.State : OperatingSystem.IsMacOS() ? UserFolders.MacLogs : UserFolders.Local, "thermi");
 
     // A file per process: two processes rolling one shared file by its size race to rename it, and lose lines or files.
     public static string OverlayPath { get; } = Path.Combine(Folder, "thermi.log");

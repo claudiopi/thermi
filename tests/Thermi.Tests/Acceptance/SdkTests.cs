@@ -37,8 +37,9 @@ public sealed class SdkTests
         }
     }
 
-    // Spec 003, R22: thermi-cli on PATH first, else where an install for everyone or for one person alone puts it; and on
-    // Linux, spec 006's R15, where the packages put it.
+    // Spec 003, R22: thermi-cli on PATH first, else where an install for everyone or for one person alone puts it; on
+    // Linux, spec 006's R15, where the packages put it; and on a Mac, spec 008's R22, where the cask and the window's fix
+    // link it, then in the app.
     [Fact]
     public void TheSdkFindsThermiCliWhereEitherInstallPutsIt()
     {
@@ -69,11 +70,17 @@ public sealed class SdkTests
                 }
 
                 var path = onPath + Path.PathSeparator + Path.Combine(root, "none");
-                found.Add(ThermiClient.OnPathOr(path, ThermiClient.InstallsOn(windows: true, programFiles, local)));
+                found.Add(ThermiClient.OnPathOr(path, ThermiClient.InstallsOn(CliHost.Windows, programFiles, local, root)));
             }
 
             Assert.Equal([null, .. installs.Reverse().Select(folder => Path.Combine(folder, name))], found);
-            Assert.Equal([ThermiClient.LinuxInstall], ThermiClient.InstallsOn(windows: false, programFiles, local));
+            Assert.Equal([ThermiClient.LinuxInstall], ThermiClient.InstallsOn(CliHost.Linux, programFiles, local, root));
+            Assert.Equal(
+                [
+                    Path.Combine("/Applications", "thermi.app", "Contents", "MacOS"), Path.Combine(root, "Applications", "thermi.app", "Contents", "MacOS"),
+                    ThermiClient.HomebrewInstall, ThermiClient.LinkedInstall,
+                ],
+                ThermiClient.InstallsOn(CliHost.MacOS, programFiles, local, root));
         }
         finally
         {

@@ -75,10 +75,11 @@ public static class Snaps
 
     /// <summary>
     /// The size an overlay shows at: its own, but on a taskbar at most what keeps it within the taskbar's height, as a pill
-    /// <see cref="OverlayLook.HeightOf"/> pixels high at 100 % grows with it, so it is never cut.
+    /// <see cref="OverlayLook.HeightOf"/> pixels high at 100 % grows with it, so it is never cut. A taskbar with no room
+    /// at all, as the Mac's menu bar, holds none: the overlay shows beside it at its own size.
     /// </summary>
     public static double SizeShown(OverlayConfig overlay, IReadOnlyList<Screen> screens) =>
-        OnTaskbar(overlay, screens) is var (screen, bar)
+        SitsOn(overlay, screens) is var (screen, bar)
             ? Math.Min(overlay.Size, (bar.Height - 0.01) / (OverlayLook.HeightOf(overlay.Style) * screen.Scale))
             : overlay.Size;
 
@@ -88,7 +89,7 @@ public static class Snaps
     /// keeps it within the taskbar's height, or with no monitor.
     /// </summary>
     public static (int Width, int Height)? Most(OverlayConfig overlay, IReadOnlyList<Screen> screens) =>
-        OnTaskbar(overlay, screens) is null && ScreenOf(overlay, screens) is { } screen && Clear(screen) is var work && Scaled(Margin, screen) is var margin
+        SitsOn(overlay, screens) is null && ScreenOf(overlay, screens) is { } screen && Clear(screen) is var work && Scaled(Margin, screen) is var margin
             ? (Math.Max(1, work.Width - (2 * margin)), Math.Max(1, work.Height - (2 * margin)))
             : null;
 
@@ -99,6 +100,9 @@ public static class Snaps
         && TaskbarOf(screen) is { } bar
             ? (screen, bar)
             : null;
+
+    private static (Screen Screen, PixelRect Bar)? SitsOn(OverlayConfig overlay, IReadOnlyList<Screen> screens) =>
+        OnTaskbar(overlay, screens) is var (screen, bar) && BarParts.Fits(screen, bar, 1) ? (screen, bar) : null;
 
     /// <summary>The monitor a snap shows on: the one it names, or the primary one when it names none or one not connected; null with none.</summary>
     public static Screen? ScreenOf(SnapConfig snap, IReadOnlyList<Screen> screens) =>

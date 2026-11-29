@@ -21,6 +21,10 @@ public sealed class ThermiClient
     // Where Linux's packages put thermi-cli.
     internal const string LinuxInstall = "/usr/bin";
 
+    // Where a Mac's installs link thermi-cli: Homebrew's cask on Apple silicon, and the window's fix for an app from the .dmg.
+    internal const string HomebrewInstall = "/opt/homebrew/bin";
+    internal const string LinkedInstall = "/usr/local/bin";
+
     private readonly Func<string?> _find;
     private readonly ICli _cli;
 
@@ -104,17 +108,29 @@ public sealed class ThermiClient
     private static string? Locate() => OnPathOr(
         Environment.GetEnvironmentVariable("PATH"),
         InstallsOn(
-            OperatingSystem.IsWindows(),
+            OperatingSystem.IsWindows() ? CliHost.Windows : OperatingSystem.IsMacOS() ? CliHost.MacOS : CliHost.Linux,
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
 
     /// <summary>
     /// Where thermi's installs put thermi-cli: on Windows, an install for everyone under <paramref name="programFiles"/>,
     /// then one for one person alone under <paramref name="localAppData"/>; on Linux, the packages' <c>/usr/bin</c>, which
-    /// a login shell's PATH holds and a service's or an editor's may not.
+    /// a login shell's PATH holds and a service's or an editor's may not; on a Mac, which a program started from the Dock or
+    /// by launchd gives no PATH to, the app itself, in Applications or in the <paramref name="home"/>'s own, then the links
+    /// Homebrew's cask and the window's fix make: Homebrew's folder is its installer's to write, who may be another
+    /// account, so its thermi-cli comes only after the app's.
     /// </summary>
-    internal static string[] InstallsOn(bool windows, string programFiles, string localAppData) =>
-        windows ? [Path.Combine(programFiles, "thermi"), Path.Combine(localAppData, "Programs", "thermi")] : [LinuxInstall];
+    internal static string[] InstallsOn(CliHost host, string programFiles, string localAppData, string home) => host switch
+    {
+        CliHost.Windows => [Path.Combine(programFiles, "thermi"), Path.Combine(localAppData, "Programs", "thermi")],
+        CliHost.MacOS => [AppPrograms("/Applications"), AppPrograms(Path.Combine(home, "Applications")), HomebrewInstall, LinkedInstall],
+        CliHost.Linux => [LinuxInstall],
+        _ => throw new ArgumentOutOfRangeException(nameof(host), host, "Unknown OS."),
+    };
+
+    // thermi, thermi-cli and thermi-sensors sit side by side in the app.
+    private static string AppPrograms(string applications) => Path.Combine(applications, "thermi.app", "Contents", "MacOS");
 
     /// <summary>thermi-cli on <paramref name="path"/>, else in the first of <paramref name="installs"/> that holds it.</summary>
     internal static string? OnPathOr(string? path, params string[] installs) =>
@@ -122,6 +138,14 @@ public sealed class ThermiClient
             .Concat(installs)
             .Select(folder => Path.Combine(folder, Cli))
             .FirstOrDefault(File.Exists);
+}
+
+/// <summary>The OS whose installs <see cref="ThermiClient"/> looks in for <c>thermi-cli</c>.</summary>
+internal enum CliHost
+{
+    Windows,
+    Linux,
+    MacOS,
 }
 
 /// <summary>

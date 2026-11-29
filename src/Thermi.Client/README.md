@@ -1,6 +1,6 @@
 # Thermi.Client
 
-The .NET SDK of thermi's agents' contract (`docs/agents/README.md`), published to NuGet as `Thermi.Client`. It reads a PC's sensors, on Windows or Linux, through thermi by starting `thermi-cli` and reading its JSON, so it depends on nothing beyond .NET 10, has no native code, and installs nothing. MIT.
+The .NET SDK of thermi's agents' contract (`docs/agents/README.md`), published to NuGet as `Thermi.Client`. It reads a PC's sensors, on Windows, Linux or macOS, through thermi by starting `thermi-cli` and reading its JSON, so it depends on nothing beyond .NET 10, has no native code, and installs nothing. MIT.
 
 ```csharp
 var thermi = new ThermiClient();
@@ -11,7 +11,7 @@ await foreach (var line in thermi.WatchAsync(["cpu.temperature"], stop)) { }
 
 It needs thermi installed, whole or its sensors alone. Without `thermi-cli`, every call throws a `ThermiException` that says how to install thermi; with no sensor service, `StatusAsync` says so and every read throws why.
 
-- `ThermiClient.cs`: the calls, `status`, `read`, `sensors` and `watch`, and where `thermi-cli` is found.
+- `ThermiClient.cs`: the calls, `status`, `read`, `sensors` and `watch`, and where `thermi-cli` is found: on the `PATH`, or where each OS's install puts it, on a Mac `thermi.app` in `/Applications` or `~/Applications`, then the links in Homebrew's `bin` and `/usr/local/bin`.
 - `ThermiAnswers.cs`: the contract's documents as records. A word a later thermi adds still reads.
 - `ThermiCli.cs`: `thermi-cli` run as a process without a window.
 

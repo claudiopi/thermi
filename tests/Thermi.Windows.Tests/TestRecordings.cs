@@ -67,6 +67,9 @@ internal static class TestRecordings
     /// <summary>What Linux's service made of the Ryzen 9 5900X and RTX 3060 desktop's recorded tree, a snapshot a second.</summary>
     public const string Linux = "Trees/ryzen-5900x-rtx-3060-service.json";
 
+    /// <summary>What the Mac's service made of the CI's virtual machine, a snapshot a second: no CPU temperature, no fans, no GPU.</summary>
+    public const string MacVm = "Mac/macos-vm.json";
+
     public static string Path(string name) => System.IO.Path.Combine(AppContext.BaseDirectory, "Recordings", name);
 
     public static Snapshot Read(string name) =>
