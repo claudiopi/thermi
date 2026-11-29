@@ -216,6 +216,7 @@ export interface ItemView {
   offer?: SensorOffer;
   tag?: string;
   label?: string;
+  unreported?: string;
 }
 
 export interface Language {
@@ -261,7 +262,7 @@ export interface Monitor {
 
 export type NameFrom = 'library' | 'likely' | 'own';
 
-export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused';
+export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
 
 export interface Opacity {
   background?: number;

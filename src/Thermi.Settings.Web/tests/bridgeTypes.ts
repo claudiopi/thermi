@@ -47,6 +47,11 @@ export interface FakeState {
   looks: Record<string, Style>;
   /** The look each overlay wears, as C# decides it from the settings and the saved looks. */
   worn: (WornLook | null)[];
+  /**
+   * What each item's row says in place of its value while the PC reports nothing for it, by the item's id, as C# says it
+   * in the item's view; Core decides which and tests it, so the fake only carries it.
+   */
+  unreported: Record<string, string>;
   exported: string | null;
   /** The text of the look file Windows' dialog picks for an import, or null when it is cancelled. */
   importFile: string | null;

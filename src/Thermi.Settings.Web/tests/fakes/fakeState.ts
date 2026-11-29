@@ -68,6 +68,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     looks: { Night: { pills: 'dark', opacity: { background: 0.4 }, font: 'bahnschrift', corners: 'soft' } },
     // C#'s, from the oracle's start.
     worn: [],
+    unreported: {},
     exported: null,
     importFile: null,
     clipboard: null,

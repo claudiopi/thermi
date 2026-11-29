@@ -84,6 +84,7 @@
               "ping-no-network",
               "ping-waiting",
               "ping-refused",
+              "unreported",
               null
             ]
           },

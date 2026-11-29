@@ -1,6 +1,6 @@
 # 009. The first run
 
-**Status**: draft
+**Status**: done
 
 **Budget**: 18 .NET and 4 page cases
 
@@ -17,7 +17,7 @@ A person who installs thermi should see real numbers at once, and learn what it 
 
 ### What the PC does not report
 
-- R4. An item whose sensor is picked by its metric, not by hand, takes no room in the overlay while the sensors serve, the driver is not missing (R1), and this PC has no sensor for that metric, as a laptop whose fans its board does not report, or a PC with no GPU. A pill left with nothing shows nothing. The item comes back once such a sensor reads, as a GPU plugged in. A sensor picked by hand that stops reading still shows `–`, since that is a fault.
+- R4. An item whose sensor is picked by its metric, not by hand, takes no room in the overlay while the sensors serve, the driver is not missing (R1), and this PC has no sensor for that metric, as a laptop whose fans its board does not report, or a PC with no GPU. A pill left with nothing shows nothing. The item comes back once such a sensor reads, as a GPU plugged in. A sensor picked by hand that stops reading still shows `–`, since that is a fault. `thermi-cli` and MCP give such an item's value the reason `unreported`.
 - R5. The window's list keeps such an item, dimmed, and its row says "This PC doesn't report its fans" for a fan, and "This PC doesn't report it" for any other.
 
 ### The installer

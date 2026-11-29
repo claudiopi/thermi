@@ -31,7 +31,7 @@ A light, always-on-top hardware monitor for Windows and Linux. CPU, GPU, RAM, fa
 ## What it does
 
 - Shows the values you pick, such as temperatures, loads, power, clocks, voltages, memory, fan speeds and, on Windows, the game's FPS, in small pills that stay on top, the taskbar and the desktop's panels included.
-- Colors a value at its warning and critical thresholds, and shows `–` for one it cannot read: never a zero, never an old number that looks live.
+- Colors a value at its warning and critical thresholds, and shows `–` for one it cannot read: never a zero, never an old number that looks live. What the PC does not report at all, as a laptop's fans, takes no room.
 - A settings window, "Settings…" in the overlay's menu or `thermi settings`, picks the values, the look, the place, the thresholds and the hotkeys, with undo. The same window on both systems, in English and Spanish.
 - Reads the sensors in `thermi-sensors`, so the overlay and the window never run as administrator. On Windows, installed for everyone, it is a small Windows service. Installed for one user without admin rights, it runs as that user and reads what those rights allow: no CPU temperature, power or clocks, board fans, drive health or FPS. On Linux it is a systemd service that runs as a user of its own, with no root and no driver, and starts when something first reads it.
 - On Windows, the CPU's temperature, power and clocks need a small signed driver. The installer brings it by default; otherwise, when they read nothing, the overlay shows a lock in their place, whose click installs it behind one Windows prompt, as the settings window offers. Linux's kernel reads them itself.

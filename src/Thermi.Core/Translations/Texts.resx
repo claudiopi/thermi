@@ -906,6 +906,12 @@
   <data name="UiText.OverlayHidden" xml:space="preserve">
     <value>Hidden</value>
   </data>
+  <data name="UiText.UnreportedFans" xml:space="preserve">
+    <value>This PC doesn&apos;t report its fans</value>
+  </data>
+  <data name="UiText.Unreported" xml:space="preserve">
+    <value>This PC doesn&apos;t report it</value>
+  </data>
   <data name="UiText.ItemMoved" xml:space="preserve">
     <value>{0} moved, {1} of {2}, in the {3} pill</value>
   </data>
@@ -1592,6 +1598,9 @@
   </data>
   <data name="NoValue.NoLows" xml:space="preserve">
     <value>can't read the lows: the sensor service is from before them, so update thermi</value>
+  </data>
+  <data name="NoValue.Unreported" xml:space="preserve">
+    <value>this PC doesn&apos;t report it</value>
   </data>
   <data name="Orientation.Horizontal" xml:space="preserve">
     <value>Horizontal</value>

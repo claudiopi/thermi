@@ -125,7 +125,10 @@ public static class AgentReads
         // A reader of no frames, as Linux's, sends neither the game's sensors nor the slots they are made of, so nothing of the
         // item's says why it reads nothing.
         var unread = GameSensors.Unread(last) && !last.Sensors.Any(FrameSlots.Is);
-        return valued.Value is null && OverlayLayout.ReadsFrames(item) && unread ? valued with { Why = NoValue.FramesUnread } : valued;
+        return valued.Value is not null ? valued
+            : OverlayLayout.ReadsFrames(item) && unread ? valued with { Why = NoValue.FramesUnread }
+            : OverlayLayout.Unreported(overlay, last).Contains(item.Id) ? valued with { Why = NoValue.Unreported }
+            : valued;
     }
 
     private static ValueAnswer Valued(ValueAnswer answer, List<Reading?> readings, RawSensor? sensor)

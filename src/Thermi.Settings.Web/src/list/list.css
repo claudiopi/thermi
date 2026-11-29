@@ -119,7 +119,8 @@
   gap: 6px;
 }
 
-/* A hidden overlay, which shows only in the window: its name dimmed, and "Hidden" where an item shows its value. */
+/* A hidden overlay, and an item this PC reports nothing for, which show only in the window: the name dimmed, and what
+   it is where an item shows its value. */
 .t-row-hidden .t-name,
 .t-hidden-mark {
   color: var(--thermi-text3);

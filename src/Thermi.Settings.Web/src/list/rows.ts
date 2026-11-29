@@ -26,6 +26,8 @@ export interface Row {
   /** What an item's value is when not the value now, as "avg", said after it. */
   tag?: string | null;
   alert?: Level | null;
+  /** What an item's row says in place of its value while this PC reports nothing for it, which the overlay leaves out. */
+  unreported?: string | null;
 }
 
 /** The key of the Settings row, below the list. */
@@ -103,6 +105,7 @@ export function rowsOf(settings: Settings, view: WindowView, folded: ReadonlySet
           value: shows?.value ?? null,
           tag: shows?.tag ?? null,
           alert: shows?.level ?? null,
+          unreported: shows?.unreported ?? null,
         });
       }
     }

@@ -91,7 +91,8 @@ public static class ThermiMark
     /// <summary>
     /// An overlay's scene. While the service is stopped, one pill stands in for the items it reads; while its data is
     /// stale, they show as missing. The items that read only what Windows itself says, as the clock, show live either way.
-    /// Where frames are never read, as on Linux, their items take no room, even while the window is open.
+    /// Where frames are never read, as on Linux, their items take no room, even while the window is open, and so do the
+    /// items this PC does not report, as <see cref="OverlayLayout.Unreported"/> tells them.
     /// A missing value says why: the driver where the host offers its fix and the driver may be missing, else that it reads
     /// nothing; a value the driver would read shows a lock that offers it. Until the window has opened once, a value's
     /// tooltip offers to set thermi up.
@@ -100,11 +101,11 @@ public static class ThermiMark
     {
         var all = config.Overlays[overlay];
         var stopped = input.Service == ServiceState.Stopped;
+        var snapshot = Live(input);
         var shown = stopped ? all with { Items = [.. all.Items.Where(SystemSensors.Reads)] }
             : GameSensors.Unread(input.Snapshot) ? all with { Items = [.. all.Items.Where(item => !OverlayLayout.ReadsFrames(item))] }
             : all;
-        var snapshot = Live(input);
-        var readings = Readable(shown, input);
+        var readings = ReadingsOf(shown, input, snapshot);
         var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, input.WindowOpen);
         var driver = snapshot is not null && input.Driver is not null && SensorMap.DriverMayBeMissing(snapshot);
         var throttled = snapshot is not null && Throttling.Of(snapshot, shown, input.BaseClock) is not null;
@@ -130,6 +131,10 @@ public static class ThermiMark
     /// </summary>
     internal static IReadOnlyDictionary<string, Reading> Readable(OverlayConfig overlay, TrayInput input) =>
         SensorMap.Read(Live(input) ?? SystemSensors.Only(input.Snapshot), overlay);
+
+    // What the overlay shows reads, what this PC does not report marked, which takes no room.
+    private static IReadOnlyDictionary<string, Reading> ReadingsOf(OverlayConfig shown, TrayInput input, Snapshot? snapshot) =>
+        snapshot is null ? Readable(shown, input) : OverlayLayout.WithUnreported(Readable(shown, input), shown, snapshot);
 
     /// <summary>
     /// Whether an item reads what thermi's driver reads: one of the CPU's temperatures, powers or clocks, which read nothing or
@@ -203,8 +208,8 @@ public static class ThermiMark
         return TrayTexts.Fit([string.Join(Separator, parts)]);
     }
 
-    // The snapshot when it can be shown: fresh, from a service that runs, and holding what the service read.
-    internal static Snapshot? Live(TrayInput input) =>
+    /// <summary>The snapshot when it can be shown: fresh, from a service that runs, and holding what the service read.</summary>
+    public static Snapshot? Live(TrayInput input) =>
         input.Service == ServiceState.Running && input.Snapshot is { } snapshot && SystemSensors.HasServiceSensors(snapshot) ? snapshot : null;
 
     // The value at the worst level, a temperature before any other and the hottest of them first, as its overlay shows it.

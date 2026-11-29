@@ -55,7 +55,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
             var runs = OverlayLayout.Runs(overlay, texts);
             var labels = runs.Select(run => LabelOf(ItemsOf(overlay, run), run, shown)).ToList();
             pills.Add([.. runs.Select((run, at) => new PillView(labels[at] ?? "", [.. ItemsOf(overlay, run).Select(item => item.Id)]))]);
-            var chosen = readings.ChosenOf(known, overlay);
+            var (chosen, unreported) = (readings.ChosenOf(known, overlay), Unreported(overlay, texts));
             foreach (var (run, at) in runs.Select((run, at) => (run, at)))
             {
                 foreach (var item in ItemsOf(overlay, run))
@@ -64,6 +64,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
                     {
                         Tag = OverlayLayout.TagOf(item, CultureInfo.CurrentCulture, texts),
                         Label = labels[at] ?? OverlayLayout.LabelOf(item, texts),
+                        Unreported = unreported.Contains(item.Id) ? UnreportedNote(item, texts) : null,
                     };
                 }
             }
@@ -166,6 +167,14 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
             .SelectMany(device => device.Sensors)
             .Where(sensor => sensor.Reading.Usable is not null)
             .ToDictionary(sensor => sensor.Id, sensor => Text(sensor.Reading, format), StringComparer.Ordinal);
+
+    // What the overlay leaves out as this PC does not report it: nothing while the sensors do not serve.
+    private IReadOnlySet<string> Unreported(OverlayConfig overlay, Texts texts) =>
+        ThermiMark.Live(Input(texts)) is { } live ? OverlayLayout.Unreported(overlay, live) : new HashSet<string>(StringComparer.Ordinal);
+
+    // A fan's row names the fans, which a laptop's board often does not report; any other item's says the PC reports it not.
+    private static string UnreportedNote(ItemConfig item, Texts texts) =>
+        texts.Of(Metrics.Find(item.Metric)?.Kind is SensorKind.Fan or SensorKind.Control ? UiText.UnreportedFans : UiText.Unreported);
 
     private static IEnumerable<ItemConfig> ItemsOf(OverlayConfig overlay, Run run) => overlay.Items.Skip(run.First).Take(run.Last - run.First + 1);
 

@@ -65,9 +65,12 @@ function alertOf(row: Row): 'warning' | 'critical' | null {
   return row.alert === 'warning' || row.alert === 'critical' ? row.alert : null;
 }
 
-/** The value as the overlay shows it, then what it is when not the value now, as "39.5 GB avg"; empty while it reads nothing. */
+/**
+ * The value as the overlay shows it, then what it is when not the value now, as "39.5 GB avg"; empty while it reads nothing,
+ * or what the row says in its place while this PC reports nothing for it.
+ */
 function valueText(row: Row): string {
-  return row.value == null || row.tag == null ? (row.value ?? '') : `${row.value} ${row.tag}`;
+  return row.unreported ?? (row.value == null || row.tag == null ? (row.value ?? '') : `${row.value} ${row.tag}`);
 }
 
 /** What a screen reader hears after an item's name: its value and, past a line, the level. */
@@ -140,23 +143,27 @@ function ListRowDrawn({
   );
 }
 
-/** At the row's end, an item's value in its level's color, or "Hidden" on a hidden overlay's row; Narrator hears it as the description. */
+/**
+ * At the row's end, an item's value in its level's color, "Hidden" on a hidden overlay's row, or what an item's says while
+ * this PC reports nothing for it; Narrator hears it as the description.
+ */
 function RowValue({ row }: { row: Row }) {
   if (row.kind === 'pill' || (row.kind === 'overlay' && row.value === undefined)) {
     return null;
   }
   const alert = alertOf(row);
-  const mark = row.kind === 'overlay' ? ' t-hidden-mark' : alert === null ? '' : ` t-${alert}`;
+  const mark = row.kind === 'overlay' || row.unreported != null ? ' t-hidden-mark' : alert === null ? '' : ` t-${alert}`;
   return (
     <span className={`t-value${mark}`} aria-hidden="true">
-      {row.value ?? ''}
+      {row.unreported ?? row.value ?? ''}
       {row.value != null && row.tag != null && <span className="t-tag">{row.tag}</span>}
     </span>
   );
 }
 
 function classOf(row: Row, selected: boolean, pointed: boolean): string {
-  const hidden = row.kind === 'overlay' && row.value !== undefined;
+  // A hidden overlay, and an item this PC reports nothing for, show only here, so their names are dimmed.
+  const hidden = (row.kind === 'overlay' && row.value !== undefined) || row.unreported != null;
   return `t-row t-row-${row.kind}${selected ? ' t-selected' : ''}${pointed ? ' t-pointed' : ''}${hidden ? ' t-row-hidden' : ''}`;
 }
 

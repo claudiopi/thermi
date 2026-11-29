@@ -178,12 +178,14 @@ export function installFakeViews(): void {
   };
   const itemView = (item: Item): ItemView => {
     const read = sensorOf(item);
+    const unreported = state.unreported[item.id];
     const value = live(read);
     const missing = value === null || (value === 0 && read?.hardwareType === 'Cpu' && read.type !== 'Load');
     const type = read?.type ?? 'Temperature';
     const tag = tagOf(item);
     return {
       ...(tag === undefined ? {} : { tag }),
+      ...(unreported === undefined ? {} : { unreported }),
       label: labelOf(item),
       offer: offerOf(read, type),
       value: missing ? null : format(type, value),

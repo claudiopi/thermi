@@ -16,7 +16,7 @@ People who care about their PC want to see its temperatures, loads and fans whil
 6. **It stays on top.** Windows lifts the taskbar over everything when it is clicked. The overlay notices at once and goes back on top. Each Linux desktop keeps a window on top its own way, so thermi shows there through each one's: on GNOME, a small Shell extension of thermi's; elsewhere, a layer surface or an X11 dock.
 7. **It stays where you put it.** Dropped on the taskbar or a panel, it stays where you let go, clear of the clock and the tray icons. Near a corner it snaps. Two overlays on one taskbar never cover each other. Hold a pill still for half a second and you can drag it off into an overlay of its own. Anything you change can be undone.
 
-If a value cannot be read, thermi shows `–`. Never a zero, and never an old number that looks live.
+If a value cannot be read, thermi shows `–`. Never a zero, and never an old number that looks live. What the PC does not report at all, as the fans of a laptop whose board reports none, takes no room, and the settings window says so in its list.
 
 ## The journey of a setting
 

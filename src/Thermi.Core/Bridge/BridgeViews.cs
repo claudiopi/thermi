@@ -88,6 +88,12 @@ public sealed record ItemView(
 
     /// <summary>The label the overlay draws for the run of labels the item is in, its own when it starts one; null for none.</summary>
     public string? Label { get; init; }
+
+    /// <summary>
+    /// What its row says in place of its value while this PC reports no sensor for it, as "This PC doesn't report its fans",
+    /// and the overlay leaves it out; null otherwise.
+    /// </summary>
+    public string? Unreported { get; init; }
 }
 
 /// <summary>A reading an item can warn by, null for its own, with the name its Warn by dropdown shows.</summary>

@@ -73,8 +73,8 @@ public static class OverlayLayout
     {
         var items = new List<OverlayItem>();
         var labels = RunLabels(overlay.Items, texts);
-        var starts = Runs(overlay.Items, overlay.Style.Layout, texts).Select(run => run.First).ToHashSet();
-        string? shownLabel = null;
+        var runOf = Runs(overlay.Items, overlay.Style.Layout, texts).SelectMany((run, at) => Enumerable.Repeat(at, run.Last - run.First + 1)).ToList();
+        int? shownRun = null;
         for (var index = 0; index < overlay.Items.Count; index++)
         {
             var item = overlay.Items[index];
@@ -87,13 +87,14 @@ public static class OverlayLayout
             var meter = MeterOf(item, readings);
             var level = LevelOf(item, meter);
             var label = labels[index];
-            if (!windowOpen && ((item.AlertOnly && level == Level.Normal) || NoFrames(item, reading)))
+            if (LeftOut(item, reading) || (!windowOpen && ((item.AlertOnly && level == Level.Normal) || NoFrames(item, reading))))
             {
                 continue;
             }
 
-            // A pill whose first item is left out, shown only on alert, is labeled at its first item shown.
-            var labeled = starts.Contains(index) || label != shownLabel;
+            // A pill whose first item is left out, as one shown only on alert, is labeled at its first item shown, and stays a
+            // pill of its own.
+            var labeled = runOf[index] != shownRun;
             var drawn = DrawnOf(overlay, item);
             items.Add(new OverlayItem(labeled ? label : null, value, level, room)
             {
@@ -103,7 +104,7 @@ public static class OverlayLayout
                 Graph = drawn == GraphStyle.Line ? GraphOf(item, meter, history) : null,
                 Lit = drawn == GraphStyle.Bars ? LitOf(meter) : null,
             });
-            shownLabel = label;
+            shownRun = runOf[index];
         }
 
         return items;
@@ -183,6 +184,53 @@ public static class OverlayLayout
 
     /// <summary>Whether an item shows the game's frames, FPS or frame time.</summary>
     public static bool ReadsFrames(ItemConfig item) => Threshold.KindOf(item) is SensorKind.FrameRate or SensorKind.FrameTime;
+
+    /// <summary>
+    /// The ids of the items picked by a metric that no sensor of <paramref name="snapshot"/> is for, as a laptop's fans or
+    /// a GPU it does not have. None while the driver may be missing, which leaves unread what it would read; a sensor
+    /// picked by hand that is gone is a fault, and shows as missing.
+    /// </summary>
+    public static IReadOnlySet<string> Unreported(OverlayConfig overlay, Snapshot snapshot)
+    {
+        if (SensorMap.DriverMayBeMissing(snapshot))
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        // What another item names for the metric by hand reads in its place, so both the overlay's pick and the PC's must be none.
+        var read = SensorMap.Chosen(snapshot, overlay);
+        var found = SensorMap.Chosen(snapshot, overlay with { Items = [] });
+        return overlay.Items
+            .Where(item => item is { Metric: { } metric, Sensor: null, Sensors: null }
+                && Metrics.Find(metric) is not null
+                && !ReadsFrames(item)
+                && read.GetValueOrDefault(metric) is null
+                && found.GetValueOrDefault(metric) is null)
+            .Select(item => item.Id)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// <paramref name="readings"/> with the metrics of the items <see cref="Unreported(OverlayConfig, Snapshot)"/> tells
+    /// marked, so those items take no room while each pill keeps its place.
+    /// </summary>
+    public static IReadOnlyDictionary<string, Reading> WithUnreported(IReadOnlyDictionary<string, Reading> readings, OverlayConfig overlay, Snapshot snapshot)
+    {
+        var unreported = Unreported(overlay, snapshot);
+        var marked = new Dictionary<string, Reading>(readings, StringComparer.Ordinal);
+        foreach (var metric in overlay.Items.Where(item => unreported.Contains(item.Id)).Select(item => item.Metric).OfType<string>())
+        {
+            if (marked.TryGetValue(metric, out var reading))
+            {
+                marked[metric] = reading with { Unreported = true };
+            }
+        }
+
+        return marked;
+    }
+
+    // Only an item picked by its metric reads the metric's own reading; one picked by hand reads its sensor's.
+    private static bool LeftOut(ItemConfig item, Reading? reading) => reading is { Unreported: true } && item is { Sensor: null, Sensors: null };
 
     /// <summary>
     /// What an item reads now, its sensors combined and its offset added, or null when it names sensors the snapshot lacks.

@@ -34,6 +34,7 @@ const reasons: Record<NoValue, TextKey> = {
   'ping-no-network': 'CatalogText.RowPingNoNetwork',
   'ping-waiting': 'CatalogText.RowPingWaiting',
   'ping-refused': 'CatalogText.RowPingRefused',
+  unreported: 'UiText.Unreported',
 };
 
 // A drive, an adapter or a battery is named under its group, as "Network · Intel I226-V".

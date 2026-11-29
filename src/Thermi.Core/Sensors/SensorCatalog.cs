@@ -88,6 +88,12 @@ public enum NoValue
 
     /// <summary>The system lets this user send no echo.</summary>
     PingRefused,
+
+    /// <summary>
+    /// An item picked by its metric that no sensor of this PC is for, as a laptop's fans its board does not report: the
+    /// overlay leaves it out.
+    /// </summary>
+    Unreported,
 }
 
 /// <summary>

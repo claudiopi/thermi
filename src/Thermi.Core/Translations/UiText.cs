@@ -278,6 +278,12 @@ public enum UiText
     /// <summary>A hidden overlay's mark in the list and on the map, the only places it shows while it is hidden.</summary>
     OverlayHidden,
 
+    /// <summary>A fan item's mark in the list while this PC reports no sensor for it, so the overlay leaves it out.</summary>
+    UnreportedFans,
+
+    /// <summary>Any other item's mark in the list while this PC reports no sensor for it.</summary>
+    Unreported,
+
     /// <summary>What Narrator hears once an item moved: its name, its place and count in its pill, and the pill's label.</summary>
     ItemMoved,
 

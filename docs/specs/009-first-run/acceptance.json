@@ -6,28 +6,28 @@
       "covers": ["R1"],
       "description": "Given snapshots of an AMD CPU whose temperatures read zero, an Intel CPU whose temperatures read nothing and whose clocks read one fixed frequency, the Intel with the driver, with some temperatures empty or none at all, and Linux's host, when the overlay, the window's bar and thermi-cli status are asked about the driver, then they say it may be missing exactly for the first two on Windows, the Intel's clocks read nothing while it may be, and a CPU temperature added keeps the lines of a CPU whose limit is not known.",
       "check": "TheDriverMayBeMissingWhenACpuTemperatureReadsNothing",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A2",
       "covers": ["R2", "R3"],
       "description": "Given the default overlay on a snapshot without the driver, in a machine and a per-user install, when it is drawn, its lock is clicked, the prompt is refused, clicked again and accepted, and the driver's snapshot arrives, then the lock shows the fix's tooltip, the click runs that install's fix once while it runs, a refusal changes nothing and says so, a failure is told by thermi's icon until the driver reads, a drag from the lock moves the overlay and runs nothing, and the values replace the lock.",
       "check": "TheLockInstallsTheDriverWithOneClick",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A3",
       "covers": ["R4"],
-      "description": "Given a desktop's recording with its fans and a laptop's without fans or a GPU, with and without the driver, and a fan picked by hand that stops reading, when the default overlay is laid out, then the laptop with the driver shows no fan or GPU item and no empty pill, without the driver its fan shows the lock, the desktop shows every item, and the fan picked by hand shows as missing.",
-      "check": "WhatThisPcDoesNotReportTakesNoRoom",
-      "passes": false
+      "description": "Given A1's snapshots, the Intel with the driver as a laptop's without fans or a GPU, a fan in a pill of its own, and a CPU load picked by hand that stops reading, when a new file's first overlay is laid out and the window and thermi-cli read it, then what the PC does not report while the driver is not missing takes no room and leaves no empty pill, and what follows the fan keeps a pill of its own, without the driver the fan and every value the driver reads stay, the load picked by hand and the one it stands for show as missing, FPS is never taken for unreported, and the window's list and thermi-cli say unreported for exactly the items left out.",
+      "check": "TheDriverMayBeMissingWhenACpuTemperatureReadsNothing",
+      "passes": true
     },
     {
       "id": "A4",
       "covers": ["R5"],
       "description": "Given the window on a laptop's snapshot without fans, when the overlay's list shows its items, then the fan's row and the GPU's are dimmed and say this PC does not report them, and the others read as usual.",
       "check": "AnItemThisPcDoesNotReportSaysSo",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A5",
@@ -62,7 +62,7 @@
       "covers": ["R16", "R17"],
       "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, and that place is written as the person's own, which more apps opening later never changes.",
       "check": "TheFirstPlaceCoversNothingOnTheTaskbar",
-      "passes": false
+      "passes": true
     }
   ]
 }

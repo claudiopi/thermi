@@ -1,12 +1,6 @@
-using System.Collections.Concurrent;
-using Microsoft.Extensions.Logging.Abstractions;
-using Thermi.App.Window;
 using Thermi.Core.Bridge;
-using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
-using Thermi.Tests.Agents;
 
 namespace Thermi.Tests.Bridge;
 
@@ -20,26 +14,11 @@ public sealed class DriverTests
     [InlineData(HostOs.Linux, false)]
     public async Task OnlyADesktopThatOffersTheDriverSaysItMayBeMissing(HostOs os, bool said)
     {
-        using var folder = new SettingsFolder();
-        await using var settings = await folder.LoadedAsync(ThermiConfig.New);
-        var feed = new RecordedFeed([TestRecordings.Read(TestRecordings.NoAdmin)]);
-        using var stop = new CancellationTokenSource();
-        _ = feed.RunAsync(stop.Token);
-        var start = new PageStart(1, Texts.English, folder.Clock, feed, folder.File, NullLogger.Instance) { Load = _ => { } };
-        var turn = new ConcurrentQueue<Action>();
-        using var bridge = new PageBridge(
-            new DesktopHost(new HostDesktop(os)), start, new WindowEditor(settings, turn.Enqueue, folder.Log, folder.Clock),
-            new ChartHistory(folder.Clock), turn.Enqueue);
-        bridge.Arrived();
-        while (turn.TryDequeue(out var action))
-        {
-            action();
-        }
-
-        var catalog = await bridge.Catalog("", [], all: true);
-        var chart = await bridge.Chart(Metrics.CpuTemperature.Id);
-        var finder = await bridge.Finder();
-        await stop.CancelAsync();
+        var (catalog, chart, finder) = await RecordedBridge.AskAsync(
+            ThermiConfig.New,
+            TestRecordings.Read(TestRecordings.NoAdmin),
+            os,
+            async bridge => (await bridge.Catalog("", [], all: true), await bridge.Chart(Metrics.CpuTemperature.Id), await bridge.Finder()));
 
         Assert.Equal(
             (said, said, said),
