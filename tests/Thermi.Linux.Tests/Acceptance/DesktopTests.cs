@@ -188,11 +188,28 @@ public sealed partial class DesktopTests
         await desktop.Input.PressAsync("Control_L+Shift_L+j", cancel);
         await hiding;
         var hidden = await desktop.ScreenshotAsync(cancel);
+        var letGo = row == Hotkeys.X11 ? await LetGoAsync(desktop, thermi, cancel) : "key j";
 
         Assert.NotEqual(before.Overlays[0].Style, after.Overlays[0].Style);
         Assert.True(after.Overlays[0].ClickThrough);
         Assert.NotEqual(0, reset);
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, shown, hidden, OnWindow, cancel));
+        Assert.Equal("key j", letGo);
+    }
+
+    // On X11, a hotkey changed in the settings lets its old combination go, which then reaches the window in front. One
+    // that no hotkey holds follows it, so the window's first key says whether the old one reached it.
+    private static async Task<string?> LetGoAsync(TestDesktop desktop, SessionProcess thermi, CancellationToken cancel)
+    {
+        var now = await Settings.ReadAsync(desktop.Session, cancel);
+        var edited = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
+        await desktop.WriteSettingsAsync(now with { Hotkeys = now.Hotkeys! with { Toggle = "Ctrl+Shift+Y" } }, cancel);
+        await edited;
+        var window = await TestWindow.OpenAsync(desktop.Session, fullScreen: false, cancel);
+        await Accessible.ActiveAsync(desktop.Session, TestWindow.Title, cancel);
+        await desktop.Input.PressAsync("Control_L+Shift_L+j", cancel);
+        await desktop.Input.PressAsync("Control_L+Shift_L+q", cancel);
+        return await window.NextAsync(cancel);
     }
 
     // An edit as an agent makes it, which thermi-cli says it wrote.

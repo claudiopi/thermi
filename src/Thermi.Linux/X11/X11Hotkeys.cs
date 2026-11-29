@@ -48,17 +48,21 @@ internal sealed partial class X11Hotkeys : IHotkeyGrab
 
     public Action Moved { get; set; } = () => { };
 
+    // What is taken is grabbed before what goes is let go: the X server lets a client grab again what it holds, so a
+    // combination kept stays held throughout. A new keyboard map, which the first key of another keyboard brings, takes
+    // them again as its next keys come, which a gap would hand to the window in front.
     public Task<IReadOnlyList<bool>> Take(IReadOnlyList<Hotkey?> hotkeys)
     {
-        foreach (var (code, modifiers) in _taken.OfType<(byte, ushort)>())
+        var codes = Keycodes();
+        var before = _taken;
+        _taken = [.. hotkeys.Select(hotkey => hotkey is { } wanted && codes.TryGetValue(KeyNames.Keysym(wanted.Key), out var code)
+            ? Grab(code, ModifiersOf(wanted.Modifiers))
+            : null)];
+        foreach (var (code, modifiers) in before.OfType<(byte, ushort)>().Except(_taken.OfType<(byte, ushort)>()))
         {
             Array.ForEach(Locks, locks => _ = UngrabKey(_x.Handle, code, _x.Root, (ushort)(modifiers | locks)));
         }
 
-        var codes = Keycodes();
-        _taken = [.. hotkeys.Select(hotkey => hotkey is { } wanted && codes.TryGetValue(KeyNames.Keysym(wanted.Key), out var code)
-            ? Grab(code, ModifiersOf(wanted.Modifiers))
-            : null)];
         _x.Flush();
         return Task.FromResult<IReadOnlyList<bool>>([.. hotkeys.Select((hotkey, at) => hotkey is null || _taken[at] is not null)]);
     }

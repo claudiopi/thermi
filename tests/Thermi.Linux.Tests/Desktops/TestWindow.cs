@@ -2,7 +2,8 @@ namespace Thermi.Linux.Tests.Desktops;
 
 /// <summary>
 /// A window of another program, as a person's, that fills its monitor's work area or the whole monitor, and says on its
-/// standard output when it shows and each click it gets: what lies under the overlay, to see a click pass through it.
+/// standard output when it shows, each click it gets and each letter it gets with Ctrl held: what lies under the overlay, to
+/// see a click pass through it, and the window in front, to see a combination no hotkey holds reach it.
 /// </summary>
 internal sealed class TestWindow
 {
@@ -11,7 +12,7 @@ internal sealed class TestWindow
     private const string Code = """
         import sys, gi
         gi.require_version('Gtk', '4.0')
-        from gi.repository import Gio, GLib, Gtk
+        from gi.repository import Gdk, Gio, GLib, Gtk
 
         def activate(app):
             window = Gtk.ApplicationWindow(application=app, title=sys.argv[2])
@@ -19,6 +20,14 @@ internal sealed class TestWindow
             click = Gtk.GestureClick(button=0)
             click.connect('pressed', lambda gesture, n, x, y: print(f'click {gesture.get_current_button()}', flush=True))
             area.add_controller(click)
+            keys = Gtk.EventControllerKey()
+            def key(controller, keyval, code, state):
+                name = Gdk.keyval_name(Gdk.keyval_to_lower(keyval)) or ''
+                if state & Gdk.ModifierType.CONTROL_MASK and len(name) == 1:
+                    print(f'key {name}', flush=True)
+                return False
+            keys.connect('key-pressed', key)
+            window.add_controller(keys)
             window.set_child(area)
             full = sys.argv[1] == 'full'
             said = []
@@ -83,6 +92,6 @@ internal sealed class TestWindow
         await _process.Input.FlushAsync(cancel).ConfigureAwait(false);
     }
 
-    /// <summary>The next thing the window says that the test has not read yet, as <c>click 1</c>, or null once it closed.</summary>
+    /// <summary>The next thing the window says that the test has not read yet, as <c>click 1</c> or <c>key j</c>, or null once it closed.</summary>
     public Task<string?> NextAsync(CancellationToken cancel) => _process.Out.ReadLineAsync(cancel);
 }
