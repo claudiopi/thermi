@@ -235,6 +235,15 @@
       "description": "Given a settings window that read seconds of a ping item pinging 1.1.1.1, when its host is emptied, then the chart keeps them, the same host; when it changes to another, then the chart starts again, with none of the old host's round trips.",
       "check": "AWindowsChartStartsAgainOnlyForAnotherHost",
       "passes": true
+    },
+    {
+      "id": "A36",
+      "covers": [
+        "R14"
+      ],
+      "description": "Given overlays on two monitors that always show, when the window in front is a table of: Remote Desktop full screen, the Windows App maximized over a monitor, Remote Desktop in a window or minimized, or a game full screen, then only a remote-session client that covers a monitor hides that monitor's overlays.",
+      "check": "ARemoteSessionInFrontHidesTheOverlaysOfItsMonitor",
+      "passes": true
     }
   ]
 }

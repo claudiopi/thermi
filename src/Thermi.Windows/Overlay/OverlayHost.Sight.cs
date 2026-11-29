@@ -53,7 +53,7 @@ internal sealed partial class OverlayHost
         SightChanged(seen);
         if (!Seen)
         {
-            FullScreen(_settings.Config, _desktop.Screens());
+            FullScreen(_settings.Config, _desktop.Screens(), _environment.Foreground());
         }
         else if (seen)
         {
@@ -63,11 +63,18 @@ internal sealed partial class OverlayHost
 
     private bool InputSince(long at, TimeSpan sinceInput) => _actions.Time.GetElapsedTime(at) - sinceInput > KeyLetGo;
 
-    private IReadOnlyList<bool> FullScreen(ThermiConfig config, IReadOnlyList<Screen> screens)
+    private IReadOnlyList<bool> FullScreen(ThermiConfig config, IReadOnlyList<Screen> screens, ForegroundWindow? foreground)
     {
-        var fullScreen = OverlayVisibility.FullScreen(config, screens, _environment.Foreground(), _state);
+        var fullScreen = OverlayVisibility.FullScreen(config, screens, foreground, _state);
         _fullScreen = fullScreen.Any(full => full);
         return fullScreen;
+    }
+
+    // One read of the window in front tells both what covers each overlay's monitor: a full-screen app, or a remote session.
+    private (IReadOnlyList<bool> FullScreen, IReadOnlyList<bool> Remote) Covered(ThermiConfig config, IReadOnlyList<Screen> screens)
+    {
+        var foreground = _environment.Foreground();
+        return (FullScreen(config, screens, foreground), OverlayVisibility.RemoteSession(config, screens, foreground));
     }
 
     // True when the message said the session locked or unlocked, or its display went off, came back or dimmed.

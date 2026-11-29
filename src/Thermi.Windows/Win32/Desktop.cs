@@ -33,6 +33,8 @@ internal static class Desktop
     // A monitor's id by its device instance: its EDID is read once per monitor plugged, not at every paint.
     private static readonly ConcurrentDictionary<string, string> Ids = new(StringComparer.OrdinalIgnoreCase);
 
+    private static FrontProcess? _front;
+
     /// <summary>The system's accent color, Windows' default blue when it has none to give.</summary>
     public static Rgb Accent() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM", "AccentColor", null) is int abgr
@@ -63,7 +65,10 @@ internal static class Desktop
         return !PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETCLIENTAREAANIMATION, 0, &on, default) || on;
     }
 
-    /// <summary>The window in front, with its monitor's bounds when Windows can tell them, for the full-screen rule; null when there is none.</summary>
+    /// <summary>
+    /// The window in front, with its monitor's bounds when Windows can tell them and its process's executable, for the
+    /// full-screen and remote-session rules; null when there is none.
+    /// </summary>
     public static ForegroundWindow? Foreground()
     {
         var window = PInvoke.GetForegroundWindow();
@@ -79,8 +84,24 @@ internal static class Desktop
             Monitor = MonitorInfo(PInvoke.MonitorFromWindow(window, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONULL)) is { } monitor
                 ? Pixels(monitor.monitorInfo.rcMonitor)
                 : null,
+            Process = PInvoke.GetWindowThreadProcessId(window, out var process) != 0 ? ProcessOf(process) : null,
         };
     }
+
+    // The same process is in front nearly every tick, so only another one in front opens a process.
+    private static string? ProcessOf(uint id)
+    {
+        if (_front is not { } front || front.Id != id)
+        {
+            front = new FrontProcess(id, HiddenWindow.PathOf(id) is { } path ? Path.GetFileName(path) : null);
+            _front = front;
+        }
+
+        return front.Name;
+    }
+
+    // One reference, swapped whole, so a read on another thread never pairs one process's id with another's name.
+    private sealed record FrontProcess(uint Id, string? Name);
 
     /// <summary>
     /// How long the session has gone without a key or the mouse. Windows counts it in its tick count, which no

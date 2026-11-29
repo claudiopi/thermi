@@ -208,19 +208,17 @@ internal static class HiddenWindow
     internal static bool SameProgram(HWND window) => PInvoke.GetWindowThreadProcessId(window, out var id) != 0 && SameProgram(id);
 
     /// <summary>Whether the process is a thermi like this one: this process, or another of the same program.</summary>
-    internal static bool SameProgram(uint id)
-    {
-        if (id == (uint)Environment.ProcessId)
-        {
-            return true;
-        }
+    internal static bool SameProgram(uint id) => id == (uint)Environment.ProcessId || (PathOf(id) is { } path && ThermiPaths.IsThermi(path));
 
+    /// <summary>The full path of the process's executable, or null when it is gone or Windows will not say.</summary>
+    internal static string? PathOf(uint id)
+    {
         using var process = PInvoke.OpenProcess_SafeHandle(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, id);
         Span<char> path = stackalloc char[1024];
         var length = (uint)path.Length;
-        return !process.IsInvalid
-            && PInvoke.QueryFullProcessImageName(process, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, path, ref length)
-            && ThermiPaths.IsThermi(new string(path[..(int)length]));
+        return !process.IsInvalid && PInvoke.QueryFullProcessImageName(process, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, path, ref length)
+            ? new string(path[..(int)length])
+            : null;
     }
 
     internal static string ClassOf(HWND window)

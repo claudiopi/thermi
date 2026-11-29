@@ -352,8 +352,8 @@ internal sealed partial class OverlayHost : IDisposable
         var screens = _desktop.Screens();
         var scene = Scene(config, screens);
         var editing = _link.Editing(config.Overlays.Count);
-        var fullScreen = FullScreen(config, screens);
-        var shown = _visibility.Decide(config, fullScreen);
+        var (fullScreen, remote) = Covered(config, screens);
+        var shown = _visibility.Decide(config, fullScreen, remote);
         for (var at = 0; at < _overlays.Count; at++)
         {
             if (shown[at] == OverlayShown.Shown)

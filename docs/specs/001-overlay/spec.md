@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 91 .NET and 0 page cases
+**Budget**: 96 .NET and 0 page cases
 
 A service reads the PC's sensors with administrator rights from boot, and an overlay, running as the user, shows them in a strip above the taskbar or anywhere on screen, refreshed every second. thermi began as the one program to replace two monitoring tools and the scheduled tasks that kept them above the taskbar, so it has to be trusted all day: a value it cannot read shows as missing, nothing it reads can crash it, and it costs next to nothing at rest.
 
@@ -38,18 +38,24 @@ A service reads the PC's sensors with administrator rights from boot, and an ove
 - R10. While the session is locked, behind its screen saver, or its display is off (dimmed still shows), the overlay paints nothing and still reads the sensors, so its history, "Notify me" and the agents stay right; as soon as it is unlocked or the display comes back, or within a second once a screen saver ends, it draws once, the last reading, without waiting for the next.
   Release check: On top, hidden and shown.
 - R11. The overlay paints only when what it shows changes: a value, a level, a line's point, its look, scale, place, opacity or the window's marks. A glow and a drag paint every frame they need, and a value that changes shows within the second it comes.
+- R14. On Windows, while a remote-session client in front covers a whole monitor, full screen or maximized over it, the overlays of that monitor hide, whatever their "When to show": the desktop shown there is another PC's, so this PC's values over it only cover it. They show again within a second once it leaves full screen, closes or another window comes to the front. The clients are a short list of process names: Remote Desktop's `mstsc.exe`, the Windows App's and the Remote Desktop app's `msrdc.exe`, and the VNC viewers' `vncviewer.exe` (RealVNC, TigerVNC, UltraVNC) and `tvnviewer.exe` (TightVNC), which only ever show another desktop. A full-screen game keeps the overlay, for its FPS, and so do game-streaming clients, as Parsec and Moonlight, whose stream is a game the person may want this PC's values beside, and anything else not on the list.
+  Release check: On top, hidden and shown.
 
 ## Design
 
 | Where | What |
 | --- | --- |
 | `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, which reads the sensors and serves them on a named pipe (`docs/adr/0003-sensor-service.md`). |
-| `src/Thermi.Core` | Sensor mapping, settings, layout and the pipe's line format, all tested without Windows; and `OverlayFrame`, what one draw shows, which says whether the next one would show anything else, for the Windows overlay's layered window. |
+| `src/Thermi.Core` | Sensor mapping, settings, layout and the pipe's line format, all tested without Windows; and `OverlayFrame`, what one draw shows, which says whether the next one would show anything else, for the Windows overlay's layered window; and `OverlayVisibility`, which tells a remote-session client in front by its process's name. |
 | `src/Thermi.App` | `PingReader`, the ping each process of the user's sends while an item reads it, which its tests drive with a fake echo. |
 | `src/Thermi.Windows` | The overlay: a layered Win32 window painted with GDI+, kept above the taskbar as `docs/adr/0004-above-the-taskbar.md` says. |
 | `scripts/install.ps1` | Builds as the user, then installs and registers the service with one UAC prompt. |
 
 Rejected: a WPF window for the overlay. It costs about 60 MB and a slower start for something that only paints a strip of text.
+
+Rejected: hiding under any full-screen window in front, as "When to show" can already be set to: a game keeps the overlay by default, for its FPS, so the remote-session rule names its clients by their process, which the window in front gives with no cost of its own past the one read each tick already makes.
+
+Rejected: telling a remote session by its window class: Remote Desktop's classes are undocumented and the Windows App's change with its versions, while a client's executable keeps its name.
 
 Rejected: comparing each paint's pixels with the last one's. It saves Windows' copy of the picture but not the drawing, which costs most; comparing what draws them saves both.
 

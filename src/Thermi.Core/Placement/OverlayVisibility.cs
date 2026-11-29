@@ -7,6 +7,9 @@ public sealed record ForegroundWindow(string ClassName, PixelRect Bounds, bool M
 {
     /// <summary>The bounds of the monitor it is on, or null when Windows cannot tell.</summary>
     public PixelRect? Monitor { get; init; }
+
+    /// <summary>The file name of its process's executable, as <c>mstsc.exe</c>, or null when it cannot be read.</summary>
+    public string? Process { get; init; }
 }
 
 /// <summary>What Windows says the user is doing, as far as the full-screen rule and the overlay's paints care.</summary>
@@ -52,6 +55,9 @@ public sealed class OverlayVisibility
             "ForegroundStaging",
         ];
 
+    // Clients that only ever show another PC's desktop; game-streaming ones, as Parsec's and Moonlight's, stay off it.
+    private static readonly string[] RemoteClients = ["mstsc.exe", "msrdc.exe", "vncviewer.exe", "tvnviewer.exe"];
+
     /// <summary>"Hide overlays": a flag in memory, never saved, that hides every overlay until showing clears it.</summary>
     public bool HideOverlays { get; set; }
 
@@ -71,6 +77,20 @@ public sealed class OverlayVisibility
             && ((app is not null && app.Bounds.Contains(screen.Bounds)) || (quiet && (front is null || front == screen))))];
     }
 
+    /// <summary>
+    /// Whether a remote-session client in front covers each overlay's monitor, which hides the overlay whatever its "When to
+    /// show", since what shows there is another PC's desktop. Maximized counts too, as some clients maximize their full-screen
+    /// window, and one maximized beside a taskbar that shows leaves the monitor uncovered.
+    /// </summary>
+    public static IReadOnlyList<bool> RemoteSession(ThermiConfig config, IReadOnlyList<Screen> screens, ForegroundWindow? foreground)
+    {
+        var client = foreground is { Minimized: false, Process: { } process } && RemoteClients.Contains(process, StringComparer.OrdinalIgnoreCase)
+            ? foreground
+            : null;
+        return [.. config.Overlays.Select(overlay =>
+            client is not null && Snaps.ScreenOf(overlay, screens) is { } screen && client.Bounds.Contains(screen.Bounds))];
+    }
+
     /// <summary>The hide hotkey: sets "Hide overlays", or clears it when set.</summary>
     public void PressHotkey() => HideOverlays = !HideOverlays;
 
@@ -82,10 +102,14 @@ public sealed class OverlayVisibility
         return wasSet;
     }
 
-    /// <summary>How each overlay shows, given whether a full-screen app covers its monitor: as its Hide, the flag and its "When to show" say.</summary>
-    public IReadOnlyList<OverlayShown> Decide(ThermiConfig config, IReadOnlyList<bool> fullScreen) =>
+    /// <summary>
+    /// How each overlay shows, given whether a full-screen app covers its monitor: as its Hide, the flag and its "When to
+    /// show" say, and never under a remote session, as <see cref="RemoteSession"/> tells it.
+    /// </summary>
+    public IReadOnlyList<OverlayShown> Decide(ThermiConfig config, IReadOnlyList<bool> fullScreen, IReadOnlyList<bool>? remoteSession = null) =>
         [.. config.Overlays.Select((overlay, at) =>
-            !overlay.Hidden && !HideOverlays && ByVisibility(overlay.Visibility, at < fullScreen.Count && fullScreen[at])
+            !overlay.Hidden && !HideOverlays && remoteSession?.ElementAtOrDefault(at) != true
+            && ByVisibility(overlay.Visibility, at < fullScreen.Count && fullScreen[at])
                 ? OverlayShown.Shown
                 : OverlayShown.Hidden)];
 
