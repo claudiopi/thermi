@@ -4,6 +4,8 @@ using Thermi.Core.Bridge;
 using Thermi.App.Ping;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Sensors;
+using Thermi.Core.Settings;
 
 namespace Thermi.Cli.Agents;
 
@@ -11,7 +13,7 @@ namespace Thermi.Cli.Agents;
 /// What an agent's command reaches outside thermi's own logic, which each OS's host answers and tests replace: the
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
-/// monitors, the keys AltGr types with, and the fan finder's load and the file that says when it last ran.
+/// monitors, the keys AltGr types with, the fan finder's load and the file that says when it last ran, and the painter.
 /// </summary>
 internal interface IAgentEnvironment
 {
@@ -65,4 +67,18 @@ internal interface IAgentEnvironment
 
     /// <summary>What About says of the version, the channel and the updates, which status says too where the host gives it.</summary>
     AboutFacts About() => AboutFacts.None;
+
+    /// <summary>
+    /// Overlay <paramref name="overlay"/> of <paramref name="settings"/>, counted from 0, painted as it draws
+    /// <paramref name="snapshot"/>, at its size times <paramref name="scale"/>, with the OS's own painter, laid on the
+    /// taskbar's color of the theme now, or high contrast's; an <see cref="InvalidOperationException"/> says why the host
+    /// could not paint it, or paints none.
+    /// </summary>
+    OverlayPng Paint(ThermiConfig settings, int overlay, Snapshot snapshot, float scale);
+
+    /// <summary>The size <see cref="Paint"/> would paint at, in pixels, without painting.</summary>
+    (int Width, int Height) Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale);
 }
+
+/// <summary>A picture as a PNG file holds it, <see cref="Width"/> by <see cref="Height"/> pixels.</summary>
+internal sealed record OverlayPng(byte[] Png, int Width, int Height);

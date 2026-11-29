@@ -32,6 +32,12 @@ public sealed record Taskbar(Rgb Background, Rgb Text, Rgb Gray, Rgb Normal, Rgb
 
     public static Taskbar Of(bool light) => light ? Light : Dark;
 
+    /// <summary>
+    /// The color a picture of the overlay is laid on, as the taskbar it shows over: the taskbar's of the mode
+    /// <paramref name="light"/> says, or high contrast's window color while it is on, as the overlay paints in its colors.
+    /// </summary>
+    public static Rgb Behind(bool light, HighContrastColors? highContrast) => highContrast?.Window ?? Of(light).Background;
+
     /// <summary>A level's chosen color, or this taskbar's own for that level when the chosen one reads under 3:1 on it.</summary>
     public Rgb Readable(Rgb chosen, Level level) =>
         chosen.ContrastWith(Background) >= OverlayLook.MinContrast ? chosen

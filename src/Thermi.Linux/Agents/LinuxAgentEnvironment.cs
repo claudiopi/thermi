@@ -8,6 +8,7 @@ using Thermi.Core.Agents;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
+using Thermi.Core.Settings;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
@@ -26,6 +27,9 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 {
     /// <summary>The GNOME Shell extension that shows the overlay on GNOME.</summary>
     public const string Extension = "thermi@claudiopi.github.io";
+
+    /// <summary>Why <c>thermi-cli</c> paints no overlay on Linux, for the readings of now or a saved snapshot.</summary>
+    public const string NoPainter = "thermi-cli paints no overlay on Linux; thermi preview <snapshot> <png> paints a saved snapshot's.";
 
     // flock's EWOULDBLOCK, which .NET gives as the error's code when another process holds the file.
     private const int WouldBlock = 11;
@@ -105,6 +109,13 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
         };
 
     public AboutFacts About() => LinuxAbout.Read();
+
+    // Its painter needs Cairo and Pango, which only the overlay's package brings, where thermi-cli comes with the sensors'
+    // alone too; thermi preview paints a saved snapshot's picture where the overlay is installed.
+    public OverlayPng Paint(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) => throw new InvalidOperationException(NoPainter);
+
+    public (int Width, int Height) Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) =>
+        throw new InvalidOperationException(NoPainter);
 
     // An extension a package put in place after the person signed in is one the running Shell knows nothing of: it reads
     // it at the next sign-in, which alone shows the overlays.

@@ -46,6 +46,8 @@ internal static class Program
             BuiltInRequest builtIn => await builtIn.Parsed.InvokeAsync(new InvocationConfiguration { Output = door ? Console.Error : Console.Out }),
             // The fan finder's load, which the sensors' package alone runs through thermi-cli, as it has no thermi.
             CpuLoadRequest cpu => await CpuLoad.RunAsync(cpu.Seconds, time),
+            // The door paints no saved snapshot either, as it paints no agent's picture, and says why as the agents' preview does.
+            PreviewRequest when door => await UnpaintedAsync(),
             _ when door => await HelpAsync(),
             PreviewRequest preview => await Preview.RunAsync(Painted(preview), time),
             OverlayRequest overlay => await OverlayStart.RunAsync(overlay, time),
@@ -83,6 +85,12 @@ internal static class Program
         return await ThermiLog.RunLoggedAsync(
             environment.Log,
             () => AgentRun.RunAsync(request, environment, new AgentConsole(input, output, Console.Error), logs, time));
+    }
+
+    private static async Task<int> UnpaintedAsync()
+    {
+        await Console.Error.WriteLineAsync($"The overlay could not be painted: {LinuxAgentEnvironment.NoPainter}");
+        return 1;
     }
 
     // The console door runs no overlay: with no command, it says what it does, as a mistyped command does, and exits with 2.

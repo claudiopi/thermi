@@ -102,7 +102,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
         using var painter = host.Painter();
         var scale = painter.Fitting(items, drawn.Look, OverlayPlaces.ScaleOf(OverlayPlaces.Dpi, one, drawn.Screens), Snaps.Most(one, drawn.Screens));
         var (size, picture) = Sized(painter, drawn, scale);
-        var taskbar = OnTaskbar(one, drawn.Screens, size) ? Taskbar.Of(light).Background.ToString() : null;
+        var taskbar = OnTaskbar(one, drawn.Screens, size) ? Taskbar.Behind(light, host.HighContrast()).ToString() : null;
 
         // The overlay paints itself smaller beside another; rounding up may leave a pixel over, which another round takes off.
         // Rounds measure, not paint: the page asks each second, and a picture made only for its size is encoded for nothing.

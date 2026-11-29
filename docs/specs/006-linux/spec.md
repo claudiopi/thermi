@@ -76,6 +76,7 @@ thermi runs on Linux, all of it but FPS: a service reads the sensors the kernel 
 
 - R15. Every command and MCP tool of spec 003 answers on Linux with the same JSON and schemas: `status` says whether the service is installed and serving, whether an overlay runs, and on a desktop where the overlay cannot show, that it cannot; `monitors` gives the desktop's monitors with their panels, as the running overlay places its overlays on them, and with none running says so, so `thermi-cli` needs no display; `start-with-windows` keeps its name, as the contract does, and sets the start at sign-in; `find-cpu-fan` loads the CPU at the scheduler's idle priority. The .NET SDK finds `thermi-cli` on Linux.
   Exception: The service is started by its socket (R5), so a `thermi-cli` read starts it, as any client's does, even one a person stopped, where spec 003's R4 says nothing `thermi-cli` does starts it; `thermi-cli` still starts nothing itself.
+  Exception: `preview`, spec 003's R33, paints no overlay on Linux: `thermi-cli` comes with the sensors' package alone too, which has no painter, so it ends with 1, saying so on stderr, with nothing on stdout, for the readings of now and for a saved snapshot alike; `thermi preview` paints a saved snapshot's where the overlay is installed.
 
 ### FPS
 

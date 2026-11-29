@@ -4,6 +4,7 @@ using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
 using Thermi.Tests.Contract;
@@ -226,7 +227,7 @@ public sealed class AgentTests
     }
 
     // Over SSH, with no display and no overlay, as where the sensors' package is alone: status answers as it does with no
-    // overlay, and monitors says none runs, which alone measures them.
+    // overlay, monitors says none runs, which alone measures them, and preview paints nothing and says why.
     private static async Task OverSshAsync(CancellationToken cancel)
     {
         await using var session = new OwnSession();
@@ -235,8 +236,14 @@ public sealed class AgentTests
 
         var status = await session.RunAsync("thermi-cli", ["status", "--schema", "1"], ssh, cancel);
         var monitors = await session.RunAsync("thermi-cli", ["monitors"], ssh, cancel);
+        var preview = await session.RunAsync("thermi-cli", ["preview"], ssh, cancel);
+
+        // Any file the parser finds stands for the saved snapshot, which the door refuses before it reads it.
+        var saved = await session.RunAsync("thermi-cli", ["preview", Path.Combine(Built.Root, "README.md"), "never.png"], ssh, cancel);
 
         Assert.Equal((0, 0), (status.Exit, monitors.Exit));
+        Assert.Equal((1, "", 1, ""), (preview.Exit, preview.Out, saved.Exit, saved.Out));
+        Assert.All([preview.Error, saved.Error], said => Assert.Contains(LinuxAgentEnvironment.NoPainter, said, StringComparison.Ordinal));
         var said = JsonNode.Parse(status.Out)!;
         Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], said));
         Assert.Equal(("running", false), ((string?)said["service"], (bool)said["overlay"]!));

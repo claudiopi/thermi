@@ -1,6 +1,5 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
-using System.Globalization;
 
 namespace Thermi.Cli.Commands;
 
@@ -46,12 +45,6 @@ internal static class ThermiCommandLine
     public const string SizeOption = "--size";
 
     public const string WelcomeOption = "--welcome";
-
-    // A preview's picture grows with the square of its scale: past 8 it is 64 times the overlay's pixels for no reader's
-    // gain, and under a quarter its text is a few pixels high.
-    public const float MinScale = 0.25f;
-
-    public const float MaxScale = 8;
 
     /// <summary>
     /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense, as System.CommandLine
@@ -107,14 +100,18 @@ internal static class ThermiCommandLine
         return new Command("settings", "Opens the settings window.") { overlay, item, size, welcome };
     }
 
+    // A saved snapshot's picture into a PNG file; with none named, the agents' picture of the readings now, whose options it
+    // takes, so thermi and thermi-cli have one preview.
     private static Command Preview(out Func<ParseResult, IThermiRequest> request)
     {
         var snapshot = new Argument<FileInfo>("snapshot")
         {
-            Description = "A snapshot saved with thermi-sensors --dump, or a series saved with --seconds; an empty file paints the sensors stopped.",
+            Arity = ArgumentArity.ZeroOrOne,
+            Description = "A snapshot saved with thermi-sensors --dump, or a series saved with --seconds; an empty file paints the sensors "
+                + "stopped, and none the readings of now.",
         }.AcceptExistingOnly();
-        var png = new Argument<string>("png") { Description = "Where the picture goes." };
-        var scale = new Argument<float>("scale") { Arity = ArgumentArity.ZeroOrOne, CustomParser = Scale, DefaultValueFactory = _ => 1 };
+        var png = new Argument<string>("png") { Arity = ArgumentArity.ZeroOrOne, Description = "Where the picture goes." };
+        var scale = new Argument<float>("scale") { Arity = ArgumentArity.ZeroOrOne, CustomParser = AgentCommandLine.Scale, DefaultValueFactory = _ => 1 };
 
         // A settings file that is not there paints the defaults, and is not created.
         var file = new Argument<string?>("settings") { Arity = ArgumentArity.ZeroOrOne, Description = "A settings file other than the user's." };
@@ -122,30 +119,39 @@ internal static class ThermiCommandLine
         {
             Description = "Paints thermi's own tray icon for \"thermi\", or an item's for \"item:\" and its id, or its id alone.",
         };
-        request = it => new PreviewRequest(it.GetValue(snapshot)!.FullName, it.GetValue(png)!, it.GetValue(scale), it.GetValue(file))
+        var preview = new Command("preview", "Paints an overlay for a saved snapshot into a PNG, without showing it, or as it draws the readings now.")
         {
-            Icon = it.GetValue(icon),
+            snapshot, png, scale, file, icon, AgentCommandLine.PreviewOverlay, AgentCommandLine.PreviewScale,
         };
-        return new Command("preview", "Paints the overlay for a saved snapshot, without showing it.") { snapshot, png, scale, file, icon };
+        preview.Validators.Add(result => OfSaved(result, snapshot, png, icon));
+        request = it => it.GetValue(snapshot) is { } saved
+            ? new PreviewRequest(saved.FullName, it.GetValue(png)!, it.GetValue(scale), it.GetValue(file)) { Icon = it.GetValue(icon) }
+            : AgentCommandLine.Previewed(it);
+        return preview;
     }
 
-    private static float Scale(ArgumentResult result)
+    // A saved snapshot's picture goes into its png, at the scale after it, as its tray icon may; the options are those of
+    // the picture of now.
+    private static void OfSaved(CommandResult result, Argument<FileInfo> snapshot, Argument<string> png, Option<string?> icon)
     {
-        if (result.Tokens is [])
+        if (result.GetResult(snapshot) is not { Tokens.Count: > 0 })
         {
-            return 1;
+            if (result.GetResult(icon) is { Implicit: false })
+            {
+                result.AddError("--icon paints a saved snapshot's tray icon, which needs the snapshot and its png.");
+            }
+
+            return;
         }
 
-        // The range also leaves out NaN and the infinities, which every comparison with them refuses.
-        if (result.Tokens is [var token]
-            && float.TryParse(token.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-            && value >= MinScale
-            && value <= MaxScale)
+        if (result.GetResult(png) is not { Tokens.Count: > 0 })
         {
-            return value;
+            result.AddError("A saved snapshot's picture needs the png it goes to.");
         }
 
-        result.AddError(string.Create(CultureInfo.InvariantCulture, $"scale takes a number from {MinScale} to {MaxScale}, such as 1.5."));
-        return 1;
+        if (result.GetResult(AgentCommandLine.PreviewOverlay) is { Implicit: false } || result.GetResult(AgentCommandLine.PreviewScale) is { Implicit: false })
+        {
+            result.AddError("--overlay and --scale paint the readings of now; a saved snapshot's scale follows its png.");
+        }
     }
 }

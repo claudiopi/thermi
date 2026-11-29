@@ -53,18 +53,26 @@ public sealed class CommandLineTests
         Assert.Equal(new PreviewRequest(Snapshot, "o.png", scale, settings) { Icon = icon }, Parse(["preview", Snapshot, .. args], out _));
     }
 
-    // A comma is no decimal point, and a scale past 8 or under a quarter is a typo, never a picture worth painting.
+    // A saved snapshot's picture needs its png and takes no more than its scale and settings after it, nor the options of
+    // the picture of now; a bad scale is the parser's, tested where it lives (AgentCommandTests).
     [Theory]
-    [InlineData("o.png", "1,5")]
-    [InlineData("o.png", "NaN")]
-    [InlineData("o.png", "0.2")]
-    [InlineData("o.png", "8.5")]
     [InlineData("o.png", "1", "c.json", "more")]
+    [InlineData("o.png", "--scale", "2")]
     [InlineData]
-    public void APreviewWithoutItsFilesOrWithABadScaleExitsWithTwo(params string[] args)
+    public void APreviewWithoutItsFilesOrWithTheOptionsOfNowExitsWithTwo(params string[] args)
     {
         Assert.Null(Parse(["preview", Snapshot, .. args], out var errors));
         Assert.NotEmpty(errors);
+    }
+
+    // thermi and thermi-cli have one preview: with no snapshot, it is the agents' picture of the readings now, which has no
+    // tray icon to paint.
+    [Fact]
+    public void ThermiAndThermiCliHaveOnePreview()
+    {
+        var now = Assert.IsType<AgentRequest>(Parse(["preview", "--overlay", "1", "--scale", "2"], out _));
+        Assert.Equal((AgentVerb.Preview, 1, 2f), (now.Verb, now.Overlay, now.Scale));
+        Assert.Null(Parse(["preview", "--icon", "thermi"], out _));
     }
 
     // Every OS's command line, with no command of a host's own and none it refuses.

@@ -86,6 +86,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.Config => ConfigAsync(),
         AgentVerb.Monitors => Task.FromResult(Monitors()),
         AgentVerb.Looks => Task.FromResult(Looks()),
+        AgentVerb.Preview => PreviewAsync(request, stop),
         AgentVerb.Edit => EditAsync(request.Text ?? "", stop),
         AgentVerb.Look => OneAtATimeAsync(() => LookAsync(request), stop),
         AgentVerb.FindCpuFan => FindCpuFanAsync(request.Switch == true, stop),

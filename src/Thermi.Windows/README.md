@@ -7,7 +7,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | Folder | What lives there |
 | --- | --- |
 | `Overlay` | The overlay process: its hidden host window, one layered window per overlay, the mouse, the hotkeys and the pipe's client. |
-| `Painting` | Draws what Core's `OverlayLook` says with GDI+, for the screen, `thermi preview`, "Copy as image" and the window's preview alike. |
+| `Painting` | Draws what Core's `OverlayLook` says with GDI+, for the screen, `thermi preview` and `thermi-cli preview`, "Copy as image" and the window's preview alike. |
 | `Gestures` | An overlay's gestures on Windows around `Thermi.App`'s decisions: the hold's timer, Esc while pressed, the window moved, and what a drag shows, its ghost, snap marks and cursor. |
 | `Tray` | The tray icons, their painter and the overlay's menus. |
 | `Win32` | Thin wrappers over Win32 calls: monitors and taskbars, staying on top, hidden windows, the app in front, crash restart. |
@@ -16,8 +16,8 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | `Install` | Which sensor pipe to trust, the per-user sensor host, and the move to a machine install. |
 | `Updates` | The overlay's and the window's side of an update: the quiet moment, the hand-over, About's check. |
 | `Logging` | The events of Windows' own code, each a `[LoggerMessage]`, and the Event Log the elevated mode writes to. |
-| `Commands` | Windows' own command beside `src/Thermi.Cli`'s shared command line, the elevated mode with its two fixes, and how Windows runs `thermi preview`. |
-| `Agents` | What `thermi-cli`'s commands, `src/Thermi.Cli`'s, reach on Windows: the pipe, the service's registration, the overlay's mutex, the Run key, the monitors. |
+| `Commands` | Windows' own command beside `src/Thermi.Cli`'s shared command line, the elevated mode with its two fixes, and how Windows runs `thermi preview`, whose painting `thermi-cli preview` shares. |
+| `Agents` | What `thermi-cli`'s commands, `src/Thermi.Cli`'s, reach on Windows: the pipe, the service's registration, the overlay's mutex, the Run key, the monitors, and `thermi preview`'s painting. |
 | `Ui` | The settings window's process, its beacon, "Start with Windows" and the elevation check. |
 | `Ui/Web` | The Win32 window that hosts the page in WebView2, and what the bridge every OS shares asks of Windows. |
 | `Ui/Views` | What the window answers only on Windows: the AI agents section and the two fixes behind UAC. |

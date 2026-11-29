@@ -267,6 +267,20 @@ public sealed class StyleTests
         Assert.Equal(style.Pills, sample.Style.Pills);
     }
 
+    // A picture of the overlay, as an agent's, is laid on the taskbar it shows over: the dark one's, or high contrast's
+    // window color, which replaces the taskbar's light one too.
+    [Theory]
+    [InlineData(false, null, "#1C1C1C")]
+    [InlineData(true, "#000000", "#000000")]
+    public void APictureIsLaidOnTheTaskbarsColorOrHighContrasts(bool light, string? highContrast, string behind)
+    {
+        var contrast = highContrast is { } window
+            ? new HighContrastColors(Rgb.Parse(window), Rgb.Parse("#FFFFFF"), Rgb.Parse("#1AEBFF"), Rgb.Parse("#FFFF00"))
+            : null;
+
+        Assert.Equal(behind, Core.Tray.Taskbar.Behind(light, contrast).ToString());
+    }
+
     // Each level on dark, light and high contrast pills, and the mark its value carries; percentages held between 0 and
     // 100; and only a graph item holds a meter, since a pill draws no bar.
     [Fact]

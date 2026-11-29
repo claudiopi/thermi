@@ -12,7 +12,7 @@ What the overlay and the settings window decide beyond Core that needs a package
 | `Overlay` | What an overlay decides beyond its gestures, which a desktop only draws: its value tooltips, their waits and their quiet, where Windows' tooltip control is missing, its own clock, for the critical glow's frames and OLED care's steps, and when it hands over to the files a package changed, where the system's updater changes them; and the first overlay's first place, written on thermi's first start. |
 | `Link` | Each end of the link between the overlay and the settings window: what the window is told and what it tells back, as `docs/adr/0009-overlay-and-window-messages.md` says, whatever carries it, Windows' hidden windows or Linux's session bus. |
 | `Window` | The settings window's bridge, which answers the page alike on every OS and asks its host, `IWindowHost`, for the rest: its edits and undo, the sensors' readings and charts it keeps, the views, previews, places and looks. |
-| `Painting` | What every OS's overlay painter answers the window, `IOverlayPainter`, and how an overlay is fitted to a room or its monitor. |
+| `Painting` | What every OS's overlay painter answers the window, `IOverlayPainter`, and how an overlay is fitted to a room or its monitor, or an agent's picture to its longest side. |
 | `Preview` | What `thermi preview` does around each OS's painter: the settings and snapshots it reads, the items it paints, the PNG written whole or not at all. |
 | `Logging` | The user's logs in their local folder, the agents' log read back for the window, the events of what lives here, each a `[LoggerMessage]`, the user's folders, and the events `--trace` writes for a test to wait on. |
 
