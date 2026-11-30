@@ -1,6 +1,6 @@
 # Thermi.Settings.Web
 
-The settings window's page, in React and Fluent UI with strict TypeScript. The window hosts it in WebView2 on Windows (`docs/adr/0007-settings-window-in-webview2-and-react.md`) and in WebKitGTK on Linux, so it looks and works the same on any PC. Vite builds it into `dist`, which `thermi.exe` embeds and Linux's `thermi` keeps beside it as `web`.
+The settings window's page, in React and Fluent UI with strict TypeScript. The window hosts it in WebView2 on Windows (`docs/adr/0007-settings-window-in-webview2-and-react.md`), in WebKitGTK on Linux, and in WKWebView in the macOS build, which is not released yet, so it looks and works the same on any PC. Vite builds it into `dist`, which `thermi.exe` and the Mac's `thermi` embed and Linux's `thermi` keeps beside it as `web`.
 
 The page holds no logic of its own. It asks C# what to show and hands every change back through one typed bridge, whose TypeScript the build writes from Core. It loads nothing from the network: its Content Security Policy in `index.html` allows only its own files.
 

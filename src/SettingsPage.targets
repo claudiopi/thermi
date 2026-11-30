@@ -3,7 +3,7 @@
   <!-- The settings window's page (docs/adr/0007-settings-window-in-webview2-and-react.md), in each host that shows it.
        src/Thermi.Settings.Types writes the bridge's TypeScript and the agents' JSON Schemas (docs/agents/README.md) and
        installs and builds the page, once for every host of a build; a host only takes its dist. On Windows the dist is
-       embedded, served to WebView2 from a virtual host; on Linux, where SettingsWebFiles is true, it is copied beside
+       embedded, served to WebView2 from a virtual host, and on a Mac to WKWebView on a scheme of thermi's own; on Linux, where SettingsWebFiles is true, it is copied beside
        thermi as web/, which the install's folder keeps and WebKitGTK is served from. -->
 
   <PropertyGroup>

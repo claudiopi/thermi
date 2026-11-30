@@ -196,6 +196,223 @@ jobs:
           path: TestResults/app/*.json
           if-no-files-found: ignore
 
+  # Thermi.Tests on macOS, on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths,
+  # cultures and files its own way, on a file system that ignores case.
+  macos-core:
+    name: 🍎 Thermi.Tests on macOS
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore
+      # What the job measured, for the 📊 Stats dashboard.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-macos-core
+          path: TestResults/stats
+          if-no-files-found: ignore
+
+  # The tests that need macOS, and the build of thermi.app with .NET for macOS, which needs Xcode. The runner is a session
+  # made for tests: a user of its own, whose screen and launchd no person uses, as THERMI_TEST_SESSION tells the tests.
+  macos:
+    name: 🍎 macOS tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # The workload set 10.0.401 pins .NET for macOS 26.5.10318, which builds only with Xcode 26.6: both are pinned together,
+      # as the image's default Xcode moves on, and the workload's later sets need an Xcode the image does not have yet.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      # thermi's build builds the settings window's page, with the Node the page's own jobs use.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - run: echo "THERMI_TEST_SESSION=$(id -un)" >> "$GITHUB_ENV"
+      # The rows over SSH log in to this Mac as its user, as a person reaches a Mac with no one signed in: Remote Login on,
+      # with a key of the job's own.
+      - name: SSH to this Mac
+        run: |
+          sudo launchctl enable system/com.openssh.sshd
+          sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+          # Remote Login admits only the members of this group, where it is set to some users alone.
+          if dscl . -read /Groups/com.apple.access_ssh > /dev/null 2>&1; then
+            sudo dseditgroup -o edit -a "$USER" -t user com.apple.access_ssh
+          fi
+          # sshd reads a key only from a home and a folder no one else may write.
+          chmod go-w ~
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys
+          for _ in $(seq 20); do ssh-keyscan -t ed25519 localhost >> ~/.ssh/known_hosts 2>/dev/null && break; sleep 1; done
+          ssh -o BatchMode=yes localhost true || { ssh -v -o BatchMode=yes localhost true; exit 1; }
+      # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
+      - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS
+      # The page's tests in WebKit on a Mac, the engine its window shows the page in, as Linux's job runs them in WebKitGTK's.
+      - name: The page in WebKit
+        working-directory: src/Thermi.Settings.Web
+        env:
+          CI: 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npx playwright install webkit
+          npx playwright test --project webkit
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-captures
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+      # What the job measured, for the 📊 Stats dashboard.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-macos
+          path: TestResults/stats
+          if-no-files-found: ignore
+      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-macos
+          path: TestResults/app/*.json
+          if-no-files-found: ignore
+
+  # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed ad hoc until thermi has a Developer
+  # ID, then opened and copied out as a person would, and each program started from the copy. The test Mac runs only the
+  # .dmg the CI built. A job of its own, beside the macOS tests, whose failures it never waits on.
+  macos-app:
+    name: 🍎 macOS app · .dmg
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Xcode and the workload set pinned together, as the macOS tests' job says why.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      # thermi's build builds the settings window's page, with the Node the page's own jobs use.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - run: pwsh -NoProfile -File scripts/macos-app.ps1 -Output artifacts/macos
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thermi-macos-arm64
+          path: artifacts/macos/*.dmg
+          if-no-files-found: ignore
+      - name: Open the .dmg and start thermi
+        shell: pwsh
+        run: |
+          $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          # Under /Volumes, as a person's Mac mounts it, which is how thermi knows it runs from the .dmg.
+          $attached = hdiutil attach -nobrowse -readonly "artifacts/macos/thermi-$version-macos-arm64.dmg"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+          if (-not (Test-Path "$mounted/Applications")) { '::error::The .dmg has no link to /Applications.'; exit 1 }
+          # Opened from the .dmg, as a person may before dragging it out, thermi runs the overlay itself and registers no
+          # agent, which would start nothing once the .dmg is ejected.
+          $agent = "$HOME/Library/LaunchAgents/io.github.claudiopi.thermi.plist"
+          $own = "$mounted/thermi.app/Contents/MacOS/thermi"
+          open "$mounted/thermi.app"
+          $ran = $false
+          foreach ($try in 1..40) { pgrep -f $own > $null; if ($LASTEXITCODE -eq 0) { $ran = $true; break }; Start-Sleep -Milliseconds 500 }
+          pkill -f $own
+          foreach ($try in 1..40) { pgrep -f $own > $null; if ($LASTEXITCODE -ne 0) { break }; Start-Sleep -Milliseconds 500 }
+          if (-not $ran -or (Test-Path $agent)) { "::error::Opened from the .dmg, thermi ran: $ran; it registered an agent: $(Test-Path $agent)."; exit 1 }
+          $app = Join-Path (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'Applications')) 'thermi.app'
+          ditto "$mounted/thermi.app" $app
+          hdiutil detach $mounted
+          codesign --verify --deep --strict --verbose=2 $app
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $icon = "$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")".Trim()
+          if (-not (Test-Path "$app/Contents/Resources/$icon.icns")) { "::error::thermi.app has no icon '$icon.icns'."; exit 1 }
+          # thermi-cli writes its version on stderr, as its stdout carries JSON alone.
+          foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
+            $said = "$(& "$app/Contents/MacOS/$program" --version 2>&1)".Trim()
+            if ($LASTEXITCODE -ne 0 -or $said -ne $version) { "::error::$program --version said '$said' and exited with $LASTEXITCODE."; exit 1 }
+          }
+          $png = Join-Path $env:RUNNER_TEMP 'preview.png'
+          # .NET for macOS's launcher leaves the shell's folder before Main runs, so thermi reads no relative path as the shell meant it.
+          & "$app/Contents/MacOS/thermi" preview (Resolve-Path tests/Thermi.Tests/Recordings/Mac/macos-vm.json).Path $png
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $png)) { "::error::thermi preview exited with $LASTEXITCODE."; exit 1 }
+          # What thermi-sensors reads on this virtual Mac, which tests/Thermi.Tests/Recordings/Mac keeps as the macOS VM's
+          # recording, scrubbed as every recording is.
+          New-Item -ItemType Directory artifacts/mac-recording | Out-Null
+          $read = 'artifacts/mac-recording/macos-vm.json'
+          & "$app/Contents/MacOS/thermi-sensors" --raw artifacts/mac-recording/macos-vm --dump $read --seconds 5
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $read)) { "::error::thermi-sensors --raw exited with $LASTEXITCODE."; exit 1 }
+          # Opened through Launch Services, as a person opens it from Applications, thermi registers its agents and leaves the
+          # overlay to its own, which thermi-cli finds running beside the service; unregister leaves this Mac as it was.
+          open -W $app
+          if ($LASTEXITCODE -ne 0) { "::error::open exited with $LASTEXITCODE."; exit 1 }
+          $status = $null
+          foreach ($try in 1..40) {
+            $status = & "$app/Contents/MacOS/thermi-cli" status 2>$null | ConvertFrom-Json
+            if ($status.overlay -and $status.service -eq 'running') { break }
+            Start-Sleep -Milliseconds 500
+          }
+          & "$app/Contents/MacOS/thermi" unregister
+          if (-not ($status.overlay -and $status.service -eq 'running')) {
+            "::error::After the first start, status said $($status | ConvertTo-Json -Compress)."
+            exit 1
+          }
+      # The .dmg's window as Finder opens it and thermi.app's Get Info, for a person to see the look with no Mac at hand. A
+      # picture alone, which a slow Finder may miss: the step before checks the .dmg itself, so this one fails nothing.
+      - name: Capture the .dmg's window
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          New-Item -ItemType Directory -Force artifacts/dmg-captures | Out-Null
+          $attached = hdiutil attach -readonly "artifacts/macos/thermi-$version-macos-arm64.dmg"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+          open $mounted
+          Start-Sleep -Seconds 5
+          screencapture -x artifacts/dmg-captures/dmg-window.png
+          osascript -e "tell application `"Finder`" to open information window of (POSIX file `"$mounted/thermi.app`" as alias)"
+          Start-Sleep -Seconds 3
+          screencapture -x artifacts/dmg-captures/get-info.png
+          osascript -e 'tell application "Finder" to close every window'
+          hdiutil detach $mounted
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg-captures
+          path: artifacts/dmg-captures
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-recording
+          path: artifacts/mac-recording
+          if-no-files-found: ignore
+
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
   # and the page's tests with axe in the Edge that Windows ships, so no browser is downloaded.
   web:
@@ -314,7 +531,7 @@ jobs:
   stats:
     name: 📊 Stats dashboard
     if: ${{ !cancelled() }}
-    needs: [core, windows, windows-alone, linux-core, linux, web, web-linux, msi, pr-title, security]
+    needs: [core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -360,14 +577,15 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [core, windows, windows-alone, linux-core, linux, web, web-linux, msi, pr-title, security, stats]
+    needs: [core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       # Only when it fails, its own table of each job's result, as the dashboard may be the job that failed.
       - if: >-
           needs.core.result != 'success' || needs.windows.result != 'success' || needs.windows-alone.result != 'success' ||
-          needs.linux-core.result != 'success' || needs.linux.result != 'success' || needs.web.result != 'success' ||
+          needs.linux-core.result != 'success' || needs.linux.result != 'success' || needs.macos-core.result != 'success' ||
+          needs.macos.result != 'success' || needs.macos-app.result != 'success' || needs.web.result != 'success' ||
           needs.web-linux.result != 'success' ||
           needs.msi.result != 'success' || needs.security.result != 'success' || needs.stats.result != 'success' ||
           (github.event_name == 'pull_request' && needs.pr-title.result != 'success')

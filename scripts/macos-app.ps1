@@ -1,0 +1,221 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+Packs thermi for Apple silicon on a Mac, with Xcode and .NET's macos workload: thermi.app with thermi-sensors and
+thermi-cli beside thermi in Contents/MacOS, signed and checked, in thermi-<version>-macos-arm64.dmg, beside a link to
+/Applications to drag it onto.
+
+.DESCRIPTION
+The app is the build of src/Thermi.MacOS; thermi-sensors and thermi-cli are each one self-contained file, as
+Contents/MacOS holds code alone: codesign takes any other file there for code, which it cannot sign. Every piece of code in the
+bundle is signed before what holds it, as a signature seals what is inside: codesign's --deep signs only what sits where
+Apple puts nested code, and .NET's runtime sits in Contents/MonoBundle.
+
+The .dmg's window is laid out by Finder, driven through osascript, and its volume's icon marked with SetFile: the script
+runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH.
+
+.PARAMETER Version
+The build's version, as Directory.Build.props writes it.
+
+.PARAMETER Identity
+What codesign signs with: "-", ad hoc, until thermi has a Developer ID, which signs with the hardened runtime, the one
+entitlement .NET's JIT needs and a secure timestamp, as notarizing asks (docs/adr/0021-macos.md).
+
+.PARAMETER Output
+Where the .dmg goes.
+#>
+param(
+    [string]$Version,
+    [string]$Identity = '-',
+    [string]$Output = (Join-Path $PSScriptRoot '..' 'artifacts' 'macos')
+)
+
+$ErrorActionPreference = 'Stop'
+if (-not $IsMacOS) { throw 'thermi.app is packed on a Mac, where Xcode builds it and codesign signs it.' }
+
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not $Version) {
+    $Version = @(([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+}
+New-Item -ItemType Directory -Force $Output | Out-Null
+$Output = (Resolve-Path $Output).Path
+$stage = Join-Path $root 'artifacts' 'macos-build' $Version
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+$image = New-Item -ItemType Directory -Force (Join-Path $stage 'image')
+$app = Join-Path $image 'thermi.app'
+$programs = Join-Path $app 'Contents' 'MacOS'
+$locked = @('--locked-mode', '--nologo', '-v', 'quiet')
+
+function Invoke-Native([string]$What, [scriptblock]$Run) {
+    & $Run
+    if ($LASTEXITCODE -ne 0) { throw "$What failed with $LASTEXITCODE." }
+}
+
+function Build-App {
+    $project = Join-Path $root 'src' 'Thermi.MacOS'
+    Invoke-Native 'Restoring Thermi.MacOS' { dotnet restore $project @locked }
+    Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" }
+    $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
+    # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
+    Invoke-Native 'Copying thermi.app' { ditto $built $app }
+}
+
+# Restored apart, with the processor and self-contained, as a publish's own restore would rewrite the lock files.
+function Publish-Helpers {
+    $properties = "-p:Version=$Version", '-p:PublishSingleFile=true', '-p:DebugType=none', '-p:PublishDocumentationFile=false',
+        '-p:PublishReferencesDocumentationFiles=false'
+    foreach ($project in 'Thermi.Sensors.MacOS', 'Thermi.MacOS.Cli') {
+        $path = Join-Path $root 'src' $project
+        $published = Join-Path $stage $project
+        Invoke-Native "Restoring $project" { dotnet restore $path @locked -p:SelfContained=true }
+        Invoke-Native "Publishing $project" {
+            dotnet publish $path -c Release -r osx-arm64 --self-contained --no-restore -o $published --nologo -v quiet @properties
+        }
+        foreach ($file in Get-ChildItem $published -File) {
+            if (-not (Test-MachO $file.FullName)) { throw "$project published $($file.Name), which is no code for Contents/MacOS." }
+            $into = Join-Path $programs $file.Name
+            # Both helpers carry the same runtime's files, which one copy serves; a file of the same name that differs
+            # would leave one of them with the other's.
+            if ((Test-Path $into) -and (Get-FileHash $into).Hash -ne (Get-FileHash $file.FullName).Hash) {
+                throw "$project's $($file.Name) differs from the one already in Contents/MacOS."
+            }
+            Copy-Item $file.FullName $into -Force
+        }
+    }
+    # Exactly the three programs: anything else there would be signed and shipped as thermi's code.
+    $held = @(Get-ChildItem $programs | ForEach-Object Name)
+    if (Compare-Object @('thermi', 'thermi-sensors', 'thermi-cli') $held) { throw "thermi.app's Contents/MacOS holds $($held -join ', ')." }
+}
+
+function Test-MachO([string]$Path) {
+    $head = [byte[]]::new(4)
+    $stream = [IO.File]::OpenRead($Path)
+    try { $read = $stream.Read($head, 0, 4) } finally { $stream.Dispose() }
+    # A 64-bit, a 32-bit or a universal Mach-O, of 32-bit or 64-bit offsets, as its first bytes are on disk.
+    $read -eq 4 -and [Convert]::ToHexString($head) -in 'CFFAEDFE', 'CEFAEDFE', 'CAFEBABE', 'CAFEBABF'
+}
+
+function Invoke-Sign([string]$Path, [switch]$Program) {
+    $options = @('--force', '--sign', $Identity)
+    if ($Identity -eq '-') { $options += '--timestamp=none' }
+    else {
+        $options += '--timestamp', '--options', 'runtime'
+        if ($Program) { $options += '--entitlements', $entitlements }
+    }
+    Invoke-Native "Signing $Path" { codesign @options $Path }
+}
+
+# Inside out: a longer path is never what holds a shorter one, so each piece is signed before what seals it, and the
+# bundle, with thermi, last.
+function Invoke-SignApp {
+    $main = Join-Path $programs 'thermi'
+    $bundles = '.framework', '.bundle', '.app', '.appex', '.xpc'
+    $nested = Get-ChildItem (Join-Path $app 'Contents') -Recurse |
+        Where-Object { -not $_.LinkType -and $_.FullName -ne $main } |
+        Where-Object { if ($_.PSIsContainer) { $_.Extension -in $bundles } else { Test-MachO $_.FullName } } |
+        Sort-Object { $_.FullName.Length } -Descending
+    foreach ($item in $nested) { Invoke-Sign $item.FullName -Program:((Split-Path $item.FullName) -eq $programs) }
+    Invoke-Sign $app -Program
+    Invoke-Native 'Checking thermi.app''s signature' { codesign --verify --deep --strict --verbose=2 $app }
+}
+
+# hdiutil fails now and then with "Resource busy" while the Mac indexes what it reads, and Finder's scripting times out
+# while it starts; again each passes.
+function Invoke-Retried([string]$What, [scriptblock]$Run) {
+    foreach ($try in 1..3) {
+        & $Run
+        if ($LASTEXITCODE -eq 0) { return }
+        if ($try -eq 3) { throw "$What failed with $LASTEXITCODE." }
+        Start-Sleep -Seconds 5
+    }
+}
+
+# The window a person sees on opening the .dmg, as the background's arrow and ProgramIconTests place it: thermi.app at
+# (170, 190) and Applications at (470, 190), in a window of 640 by 400 points with no toolbar, sidebar or status bar, below
+# its title bar. Finder alone writes that into the volume's .DS_Store, as create-dmg has it do, so the image is made
+# writable, laid out, then compressed.
+$layout = @'
+on run argv
+    tell application "Finder"
+        tell disk (item 1 of argv)
+            open
+            set current view of container window to icon view
+            set toolbar visible of container window to false
+            set statusbar visible of container window to false
+            set the bounds of container window to {200, 120, 840, 548}
+            set viewOptions to the icon view options of container window
+            set arrangement of viewOptions to not arranged
+            set icon size of viewOptions to 128
+            set text size of viewOptions to 13
+            set background picture of viewOptions to file ".background:background.tiff"
+            set position of item "thermi.app" of container window to {170, 190}
+            set position of item "Applications" of container window to {470, 190}
+            close
+            open
+            update without registering applications
+            delay 2
+            close
+        end tell
+    end tell
+end run
+'@
+
+function Set-Look([string]$Mounted) {
+    $script = Join-Path $stage 'layout.applescript'
+    [IO.File]::WriteAllText($script, $layout)
+    Invoke-Retried 'Laying out the .dmg''s window' { osascript $script (Split-Path $Mounted -Leaf) }
+    foreach ($try in 1..40) { if (Test-Path (Join-Path $Mounted '.DS_Store')) { break }; Start-Sleep -Milliseconds 500 }
+    if (-not (Test-Path (Join-Path $Mounted '.DS_Store'))) { throw 'Finder wrote no .DS_Store for the .dmg''s window.' }
+    # The volume shows thermi's icon, its .VolumeIcon.icns, once its root says it has a custom icon. Both are set on the
+    # mounted volume, as hdiutil leaves a .VolumeIcon.icns of its source folder out, and after the layout, as Finder
+    # rewrites the root's flags when it saves the window.
+    Copy-Item (Join-Path $root 'src' 'Thermi.MacOS' 'thermi.icns') (Join-Path $Mounted '.VolumeIcon.icns')
+    Invoke-Native 'Marking the volume''s icon' { SetFile -c icnC (Join-Path $Mounted '.VolumeIcon.icns') }
+    Invoke-Native 'Marking the volume''s icon' { SetFile -a C $Mounted }
+    Remove-Item (Join-Path $Mounted '.fseventsd') -Recurse -Force -ErrorAction SilentlyContinue
+    sync
+}
+
+function New-Image([string]$Dmg) {
+    Invoke-Native 'Linking /Applications' { ln -s /Applications (Join-Path $image 'Applications') }
+    $art = Join-Path $root 'src' 'Thermi.MacOS'
+    $background = New-Item -ItemType Directory -Force (Join-Path $image '.background')
+    # One picture of both sizes, which Finder draws sharp on a Retina screen.
+    Invoke-Native 'Joining the background' {
+        $sizes = (Join-Path $art 'Dmg' 'background.png'), (Join-Path $art 'Dmg' 'background@2x.png')
+        tiffutil -cathidpicheck @sizes -out (Join-Path $background 'background.tiff')
+    }
+    $writable = Join-Path $stage 'thermi-rw.dmg'
+    # Room for the .DS_Store Finder writes.
+    $megabytes = [int]((du -sm $image) -split '\s+')[0] + 32
+    Invoke-Retried "Making $writable" { hdiutil create -volname thermi -srcfolder $image -fs HFS+ -format UDRW -size "${megabytes}m" -ov $writable }
+    $attached = hdiutil attach -readwrite -noverify -noautoopen $writable
+    if ($LASTEXITCODE -ne 0) { throw "hdiutil could not attach $writable." }
+    $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+    try { Set-Look $mounted }
+    finally { Invoke-Retried "Ejecting $mounted" { hdiutil detach $mounted } }
+    Remove-Item $Dmg -Force -ErrorAction SilentlyContinue
+    # LZMA, which macOS reads since 10.15, makes the .dmg smaller than zlib does.
+    Invoke-Retried "Compressing $Dmg" { hdiutil convert $writable -format ULMO -o $Dmg -ov }
+    if ($Identity -ne '-') { Invoke-Native "Signing $Dmg" { codesign --force --sign $Identity --timestamp $Dmg } }
+}
+
+# What .NET's runtime needs under the hardened runtime: its JIT writes code into memory it maps.
+$entitlements = Join-Path $stage 'thermi.entitlements'
+[IO.File]::WriteAllText($entitlements, @'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.cs.allow-jit</key>
+	<true/>
+</dict>
+</plist>
+'@)
+
+Build-App
+Publish-Helpers
+Invoke-SignApp
+$dmg = Join-Path $Output "thermi-$Version-macos-arm64.dmg"
+New-Image $dmg
+Write-Host "Packed thermi $Version into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB"
