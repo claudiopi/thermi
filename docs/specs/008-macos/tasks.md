@@ -1,6 +1,35 @@
 # 008-macos: Tasks
 
-**Status**: approved; 16 of 33 tasks; current block B4.
+**Status**: approved; 16 of 33 tasks; current block B4. Paused on 29/11/2026: 0.9.0 ships Windows and Linux, and the Mac says "coming soon" until every row below is done, checked with a real pointer on the owner's Mac, and signed with thermi's Developer ID.
+
+## Parity with Windows, on 29/11/2026
+
+The first preview on a real Mac showed the overlay's drags doing nothing with a real pointer, though the CI's posted events passed them. So each row of input counts as done only once a person tried it by hand.
+
+| Area | State |
+| --- | --- |
+| Sensors: SMC, HID, IOReport, with no root | done |
+| `thermi-cli` and MCP | done; `preview` paints none, as on Linux |
+| Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; not yet seen at Retina or on two monitors |
+| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | broken with a real pointer; its cause is being found |
+| A double-click opens the settings window | missing: the window is B5 |
+| The overlay's menu, Copy as image, Undo (T17) | missing |
+| Tooltips and Busiest now (T18) | missing |
+| Sleep and wake, the watchdog, App Nap (T19) | missing |
+| How thermi ends, Open at login kept, Login Items (T20) | partial: `thermi register`, `unregister` and the first start; registering only once is in progress |
+| The overlay and window's link (T21) | missing |
+| The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | missing |
+| thermi's menu bar icon and the items' icons, with their menus (T25) | missing |
+| Hotkeys (T26) | missing |
+| Notices (T27) | missing |
+| The icon's Show overlays, Hide overlays and Settings, and a reopen (spec 002's R215 to R217) | missing |
+| Spec 009's first place, from the menu bar's items | missing: the Mac answers unknown |
+| The app's icon, the `.dmg`'s window and the name "thermi" | in progress |
+| The `.dmg` signed ad hoc | done; Gatekeeper blocks it until it is signed |
+| Signing and notarizing with the Developer ID (T29) | missing: waits on the owner's certificate |
+| The Homebrew cask (T28) | missing |
+| The updater, the hand-over and the levers (T30 to T32) | missing |
+| The release checks on the owner's Mac, with real input, Retina and two monitors (T33) | missing |
 
 ## B1. The ground
 
