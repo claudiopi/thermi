@@ -323,7 +323,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: thermi-macos-arm64
-          path: artifacts/macos/*.dmg
+          path: |
+            artifacts/macos/*.dmg
+            artifacts/macos/*.zip
           if-no-files-found: ignore
       - name: Open the .dmg and start thermi
         shell: pwsh
@@ -381,6 +383,49 @@ jobs:
             "::error::After the first start, status said $($status | ConvertTo-Json -Compress)."
             exit 1
           }
+      # The cask as Homebrew installs it, from a tap of the job's own: the app in Applications, thermi-cli linked onto the
+      # PATH and thermi register run; a reinstall, which unregisters and registers again, keeps Open at login off as the
+      # person left it; and the uninstall takes both agents out. Signed ad hoc, the app runs only unquarantined, until a
+      # notarized one passes Gatekeeper as it is.
+      - name: Install thermi with its cask
+        shell: pwsh
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_ANALYTICS: '1'
+        run: |
+          brew tap-new --no-git thermi/ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $casks = New-Item -ItemType Directory -Force (Join-Path "$(brew --repository thermi/ci)".Trim() 'Casks')
+          Copy-Item artifacts/macos/tap/Casks/thermi.rb $casks
+          brew install --cask --no-quarantine thermi/ci/thermi
+          if ($LASTEXITCODE -ne 0) { '::error::brew install --cask failed.'; exit 1 }
+          $cli = (Get-Command thermi-cli -ErrorAction SilentlyContinue).Source
+          $linked = if ($cli) { "$((Get-Item $cli).ResolvedTarget)" } else { '' }
+          $agents = "$HOME/Library/LaunchAgents"
+          $overlay = "$agents/io.github.claudiopi.thermi.plist"
+          $first = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
+          $status = $null
+          foreach ($try in 1..40) {
+            $status = & thermi-cli status 2>$null | ConvertFrom-Json
+            if ($status.service -eq 'running') { break }
+            Start-Sleep -Milliseconds 500
+          }
+          & thermi-cli start-with-windows off
+          brew reinstall --cask --no-quarantine thermi/ci/thermi
+          $reinstalled = $LASTEXITCODE
+          $kept = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
+          brew uninstall --cask thermi/ci/thermi
+          $removed = $LASTEXITCODE
+          $left = foreach ($label in 'io.github.claudiopi.thermi', 'io.github.claudiopi.thermi.sensors') {
+            launchctl print "gui/$(id -u)/$label" *> $null
+            if ($LASTEXITCODE -eq 0 -or (Test-Path "$agents/$label.plist")) { $label }
+          }
+          brew untap thermi/ci
+          if ($linked -notlike '/Applications/thermi.app/*') { "::error::thermi-cli on the PATH, '$cli', leads to '$linked'."; exit 1 }
+          if ($first -ne 'true') { "::error::The cask's first install left Open at login '$first'."; exit 1 }
+          if ($status.service -ne 'running') { "::error::After the cask's install, status said $($status | ConvertTo-Json -Compress)."; exit 1 }
+          if ($reinstalled -ne 0 -or $kept -ne 'false') { "::error::The reinstall exited with $reinstalled and left Open at login '$kept'."; exit 1 }
+          if ($removed -ne 0 -or $left) { "::error::The uninstall exited with $removed and left the agents $($left -join ', ')."; exit 1 }
       # The .dmg's window as Finder opens it and thermi.app's Get Info, for a person to see the look with no Mac at hand. A
       # picture alone, which a slow Finder may miss: the step before checks the .dmg itself, so this one fails nothing.
       - name: Capture the .dmg's window

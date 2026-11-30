@@ -43,8 +43,8 @@ internal static class Registration
         }
     }
 
-    /// <summary>Open at login as the person left it, and on where the overlay's agent was never registered.</summary>
-    public static bool KeptOpenAtLogin => !LaunchAgents.Registered || LaunchAgents.OpensAtLogin();
+    /// <summary>Open at login as the person left it, even across an unregister, and on where it was never registered.</summary>
+    public static bool KeptOpenAtLogin => LaunchAgents.Registered ? LaunchAgents.OpensAtLogin() : !LaunchAgents.KeptOff;
 
     /// <summary>
     /// Writes both agents where they are missing or differ, and loads each that launchd does not hold, holds from a plist
@@ -57,6 +57,7 @@ internal static class Registration
     public static async Task<int> RegisterAsync(bool openAtLogin, TextWriter error, TimeProvider time, CancellationToken cancel)
     {
         var (serviceWritten, overlayWritten) = LaunchAgents.WriteBoth(openAtLogin);
+        LaunchAgents.ForgetKeptOff();
         if (await LoadAsync(Launchctl.UserDomain, LaunchAgents.ServiceLabel, serviceWritten, time, cancel) is { } service)
         {
             await error.WriteLineAsync($"launchd did not load thermi's sensor service: {service}");
@@ -72,9 +73,10 @@ internal static class Registration
     }
 
     // Both agents out of launchd and their plists away, once their processes ended, and every other process of thermi's
-    // ended too, a window opened from the Finder among them; the person's settings stay.
+    // ended too, a window opened from the Finder among them; the person's settings stay, and Open at login off with them.
     private static async Task<int> UnregisterAsync(TextWriter error, TimeProvider time, CancellationToken cancel)
     {
+        LaunchAgents.KeepOff();
         foreach (var (domain, label) in new[] { (Launchctl.GuiDomain, LaunchAgents.OverlayLabel), (Launchctl.UserDomain, LaunchAgents.ServiceLabel) })
         {
             await Launchctl.RunAsync(["bootout", $"{domain}/{label}"], cancel);

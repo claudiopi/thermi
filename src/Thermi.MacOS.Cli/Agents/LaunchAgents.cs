@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using Thermi.App.SettingsFile;
 using Thermi.Core.Sensors;
 
 namespace Thermi.MacOS.Cli.Agents;
@@ -69,6 +70,29 @@ internal static class LaunchAgents
 
     public static bool Registered => File.Exists(PlistOf(OverlayLabel));
 
+    /// <summary>Whether an unregister found Open at login off: the cask's reinstall unregisters, then registers, with no plist left to say so.</summary>
+    public static bool KeptOff => File.Exists(KeptOffPath);
+
+    // An agent that says on forgets an off kept by an unregister before it, as the person turned it on since.
+    public static void KeepOff()
+    {
+        if (!Registered)
+        {
+            return;
+        }
+
+        if (OpensAtLogin())
+        {
+            ForgetKeptOff();
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(KeptOffPath)!);
+        File.WriteAllBytes(KeptOffPath, []);
+    }
+
+    public static void ForgetKeptOff() => File.Delete(KeptOffPath);
+
     /// <summary>
     /// Whether both agents read as this app writes them, with Open at login as it is: a person who moved the app, or opened
     /// another copy or version of it, has agents that start a program elsewhere or in another shape, or none.
@@ -87,6 +111,9 @@ internal static class LaunchAgents
         Registered
         && await Launchctl.HoldsAsync(Launchctl.GuiDomain, cancel)
         && !await Launchctl.HoldsAsync($"{Launchctl.GuiDomain}/{OverlayLabel}", cancel);
+
+    // Beside the settings, which an unregister keeps too.
+    private static string KeptOffPath => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "open-at-login-off");
 
     // thermi, thermi-cli and thermi-sensors sit side by side in the app, which the cask's link on the PATH leads into: .NET's
     // ProcessPath follows every link to the program itself.

@@ -66,7 +66,6 @@ internal static class Cask
     /// </summary>
     public static string? Write(string tap, ChannelHistory stable)
     {
-        var file = Path.Combine(tap, "Casks", Name);
         if (stable.Current is null or { Disabled: true })
         {
             return null;
@@ -74,6 +73,7 @@ internal static class Cask
 
         if (stable.MacApp is not var (version, app))
         {
+            var file = Path.Combine(tap, "Casks", Name);
             if (!File.Exists(file))
             {
                 return null;
@@ -83,8 +83,14 @@ internal static class Cask
             return $"Deleted {file}: stable offers no Mac app it has not withdrawn.";
         }
 
+        return Write(tap, version, app);
+    }
+
+    public static string Write(string tap, ReleaseVersion version, Package app)
+    {
+        var file = Path.Combine(tap, "Casks", Name);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, Of(version, app).ReplaceLineEndings("\n"));
-        return $"Wrote {file} for stable's Mac app, {version}.";
+        return $"Wrote {file} for the Mac's app {version}.";
     }
 }

@@ -3,7 +3,8 @@
 .SYNOPSIS
 Packs thermi for Apple silicon on a Mac, with Xcode and .NET's macos workload: thermi.app with thermi-sensors and
 thermi-cli beside thermi in Contents/MacOS, signed and checked, in thermi-<version>-macos-arm64.dmg, beside a link to
-/Applications to drag it onto.
+/Applications to drag it onto; and the same app in thermi-<version>-macos-arm64.zip, as an update carries it, with a tap
+of the build's own in tap/, whose cask installs that zip.
 
 .DESCRIPTION
 The app is the build of src/Thermi.MacOS; thermi-sensors and thermi-cli are each one self-contained file, as
@@ -22,7 +23,7 @@ What codesign signs with: "-", ad hoc, until thermi has a Developer ID, which si
 entitlement .NET's JIT needs and a secure timestamp, as notarizing asks (docs/adr/0021-macos.md).
 
 .PARAMETER Output
-Where the .dmg goes.
+Where the .dmg, the zip and the tap go.
 #>
 param(
     [string]$Version,
@@ -213,9 +214,22 @@ $entitlements = Join-Path $stage 'thermi.entitlements'
 </plist>
 '@)
 
+# The app zipped as an update and the cask carry it, with ditto, which keeps its modes and leaves out the resource forks
+# and extended attributes a zip would hold as files of their own, inside the sealed bundle. Beside it, a tap of the
+# build's own whose cask installs that zip, as thermi's tap's installs the release's.
+function New-Zip([string]$Zip) {
+    Remove-Item $Zip -Force -ErrorAction SilentlyContinue
+    Invoke-Native "Zipping $app" { ditto -c -k --norsrc --noextattr --keepParent $app $Zip }
+    $tap = Join-Path $Output 'tap'
+    Invoke-Native 'Writing the cask' {
+        pwsh -NoProfile -File (Join-Path $PSScriptRoot 'updates.ps1') cask --version $Version --app $Zip --url ([Uri]::new($Zip).AbsoluteUri) --tap $tap
+    }
+}
+
 Build-App
 Publish-Helpers
 Invoke-SignApp
 $dmg = Join-Path $Output "thermi-$Version-macos-arm64.dmg"
 New-Image $dmg
-Write-Host "Packed thermi $Version into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB"
+New-Zip (Join-Path $Output "thermi-$Version-macos-arm64.zip")
+Write-Host "Packed thermi $Version into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB, and its zip and cask beside it"

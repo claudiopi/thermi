@@ -13,6 +13,7 @@
 | `revoke` | Names the release key as revoked, signed with the backup key. |
 | `unrevoke` | Clears a channel's revocation, once PCs run a build with the new release key. |
 | `status` | Shows each channel. |
+| `cask` | Writes the cask of a build's own app, which no channel offers, as the CI installs what it packed. |
 | `serve` | Answers a channels folder over HTTP on this PC, for a test build. |
 
 Given `--tap <folder>`, each lever also writes thermi's Homebrew cask into that tap's `Casks`, for the Mac's app the stable channel then offers.

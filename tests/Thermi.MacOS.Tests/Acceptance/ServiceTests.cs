@@ -198,6 +198,10 @@ public sealed partial class ServiceTests
         var off = await session.RunAsync(Built.Thermi, ["register", "--open-at-login", "off"], cancel: cancel);
         // launchd starts an agent that runs at load as it loads it, so a second later one that does not has never run.
         var overlayOff = await session.RunAsync("/bin/sh", ["-c", $"sleep 1; launchctl print {gui}/{Launchd.OverlayLabel}"], cancel: cancel);
+        // The cask's reinstall: its uninstall unregisters, then its install registers again, with no choice given.
+        var reinstalled = (await session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel)).Exit
+            + (await session.RunAsync(Built.Thermi, ["register"], cancel: cancel)).Exit;
+        var kept = await PackageTests.PlistAsync(session, Path.Combine(agents, $"{Launchd.OverlayLabel}.plist"), cancel);
 
         // Both loaded with no prompt, each in its session: the service started by its socket and every 4 hours to check for
         // updates; the overlay kept alive when it crashes, and not once it exits, as Exit thermi does.
@@ -220,6 +224,9 @@ public sealed partial class ServiceTests
         // login: loading it is what a login does.
         Assert.Equal(0, overlayOff.Exit);
         Assert.Contains("runs = 0", overlayOff.Out, StringComparison.Ordinal);
+        // A reinstall keeps it off, as the person left it.
+        Assert.Equal(0, reinstalled);
+        Assert.False((bool)kept["RunAtLoad"]!);
     }
 
     // thermi register from a shell; or thermi.app opened as the Finder opens it, by a person with no agents, or with the

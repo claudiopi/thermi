@@ -39,6 +39,7 @@ internal static class Program
         root.Subcommands.Add(Revoke());
         root.Subcommands.Add(Lever("unrevoke", "Clears the channel's revocation, once PCs run a build with the new release key.", Levers.Unrevoke));
         root.Subcommands.Add(Status());
+        root.Subcommands.Add(BuildCask());
         root.Subcommands.Add(Serve());
         return root;
     }
@@ -156,6 +157,25 @@ internal static class Program
                 Console.WriteLine(history.Current is { } current ? Describe(channel, current) : $"{channel}: nothing published");
             }
 
+            return 0;
+        });
+        return command;
+    }
+
+    // No channel offers the app of a build, which the CI installs as it packed it.
+    private static Command BuildCask()
+    {
+        var version = new Option<string>("--version") { Description = "The app's version.", Required = true };
+        var app = new Option<FileInfo>("--app") { Description = "The Mac's thermi.app, zipped with ditto -c -k --keepParent.", Required = true };
+        var url = new Option<string>("--url") { Description = "Where the cask downloads that zip from.", Required = true };
+        var tap = new Option<DirectoryInfo>("--tap") { Description = "The tap whose Casks it writes into.", Required = true };
+        var command = new Command("cask", "Writes the cask of a build's app, which no channel offers.") { version, app, url, tap };
+        command.SetAction(parsed =>
+        {
+            var release = ReleaseVersion.Parse(parsed.GetValue(version)) ?? throw new InvalidOperationException("--version is not a release version.");
+            using var zip = File.OpenRead(parsed.GetValue(app)!.FullName);
+            var package = new Package(new Uri(parsed.GetValue(url)!), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip)));
+            Console.WriteLine(Cask.Write(parsed.GetValue(tap)!.FullName, release, package));
             return 0;
         });
         return command;

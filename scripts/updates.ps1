@@ -17,6 +17,7 @@ a channels folder laid out as the server is:
   rollback | disable | refresh | unrevoke --folder <channels> --channel stable
   revoke --folder <channels> --channel stable --release-key <release.pub.pem> --backup-key <backup.key.pem>
   status --folder <channels>
+  cask --version <version> --app <the Mac's thermi.app, zipped> --url <where the cask downloads it> --tap <folder>
   serve --folder <channels> [--port 8765]
 The levers sign with --key <private PEM>, or the PEM in THERMI_UPDATES_KEY, and open the signed histories with the public
 keys in --trust <folder>, release.pub.pem and backup.pub.pem, or THERMI_UPDATES_RELEASE_PUB and THERMI_UPDATES_BACKUP_PUB.
@@ -28,7 +29,7 @@ They sign with --key <armored OpenPGP secret key>, or the key in THERMI_REPOSITO
 --trust <armored public key>, or THERMI_REPOSITORY_PUB; a build's own key, which its packages trust, from --packages.
 #>
 # No param block: PowerShell would read the tool's --options as its own.
-if ($args.Count -lt 1) { throw 'Give a command: pack, keys, publish, promote, rollback, disable, refresh, revoke, unrevoke, status or serve.' }
+if ($args.Count -lt 1) { throw 'Give a command: pack, keys, publish, promote, rollback, disable, refresh, revoke, unrevoke, status, cask or serve.' }
 $Command = [string]$args[0]
 [string[]]$Rest = @($args | Select-Object -Skip 1)
 
