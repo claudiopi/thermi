@@ -149,7 +149,7 @@ public sealed partial class PackageTests
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
-        var app = row == Probed.Serves ? Built.App : EndingApp(session);
+        var app = row == Probed.Serves ? ServingApp(session) : EndingApp(session);
         var socket = Path.Combine(Path.GetDirectoryName(session.Socket)!, "probe.sock");
 
         var refused = await ServiceProbe.RefusalAsync(app, socket, session.Variables, TimeProvider.System, cancel);
@@ -158,6 +158,16 @@ public sealed partial class PackageTests
         // as what the app holds, and leaves no socket behind.
         Assert.True(row == Probed.Serves ? refused is null : refused is { ForTheApp: true }, refused?.Why);
         Assert.False(File.Exists(socket));
+    }
+
+    // An app of the build's service, which the build of src/Thermi.MacOS leaves out of its app: linked in from beside the
+    // tests, as only scripts/macos-app.ps1 packs it.
+    private static string ServingApp(OwnSession session)
+    {
+        var app = Path.Combine(session.Temporary, "thermi.app");
+        var programs = Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")).FullName;
+        File.CreateSymbolicLink(Path.Combine(programs, "thermi-sensors"), Built.Program("thermi-sensors"));
+        return app;
     }
 
     // An app whose thermi-sensors ends at once with 1, as a version that cannot start does.
