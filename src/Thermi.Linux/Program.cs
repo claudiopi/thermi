@@ -27,7 +27,8 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
-        var request = Parse(args, out var errors);
+        var door = Path.GetFileName(Environment.ProcessPath) == ConsoleDoor;
+        var request = Parse(args, door, out var errors);
         if (request is null)
         {
             foreach (var error in errors)
@@ -39,7 +40,6 @@ internal static class Program
         }
 
         var time = TimeProvider.System;
-        var door = Path.GetFileName(Environment.ProcessPath) == ConsoleDoor;
         return request switch
         {
             AgentRequest agent => await RunAgentAsync(agent, time),
@@ -61,14 +61,14 @@ internal static class Program
     }
 
     // Linux's own command, which the sign-in alone runs, beside every OS's.
-    private static IThermiRequest? Parse(IReadOnlyList<string> args, out IReadOnlyList<string> errors)
+    private static IThermiRequest? Parse(IReadOnlyList<string> args, bool door, out IReadOnlyList<string> errors)
     {
         var signIn = new Command(SignIn.Command, "Starts the overlay at sign-in where the desktop starts no graphical session for systemd.")
         {
             Hidden = true,
         };
         var own = new Dictionary<Command, Func<ParseResult, IThermiRequest>> { [signIn] = _ => new SignInRequest() };
-        return ThermiCommandLine.Parse(args, own, _ => [], out errors);
+        return ThermiCommandLine.Parse(args, own, _ => [], door, out errors);
     }
 
     // GirCore binds each library when its module starts, and nothing of theirs runs before; only what paints loads them,
@@ -99,7 +99,7 @@ internal static class Program
     // The console door runs no overlay: with no command, it says what it does, as a mistyped command does, and exits with 2.
     private static async Task<int> HelpAsync()
     {
-        if (Parse(["--help"], out _) is BuiltInRequest help)
+        if (Parse(["--help"], door: true, out _) is BuiltInRequest help)
         {
             await help.Parsed.InvokeAsync(new InvocationConfiguration { Output = Console.Error });
         }

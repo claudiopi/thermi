@@ -15,8 +15,11 @@ internal static class ThermiCommands
     public static bool IsConsoleDoor(string? processPath) =>
         string.Equals(Path.GetFileNameWithoutExtension(processPath), ConsoleDoor, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The request, or null with <paramref name="errors"/> saying why the arguments make no sense.</summary>
-    public static IThermiRequest? Parse(IReadOnlyList<string> args, out IReadOnlyList<string> errors)
+    /// <summary>
+    /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense; <paramref name="door"/>
+    /// says <c>thermi-cli</c> was started.
+    /// </summary>
+    public static IThermiRequest? Parse(IReadOnlyList<string> args, bool door, out IReadOnlyList<string> errors)
     {
         var verb = new Argument<string>("verb").AcceptOnlyFromAmong([.. Elevated.Verbs]);
         var elevated = ElevatedCommand(verb);
@@ -24,7 +27,7 @@ internal static class ThermiCommands
         {
             [elevated] = it => new ElevatedRequest(it.GetValue(verb)!),
         };
-        return ThermiCommandLine.Parse(args, own, parsed => OnlyItsVerb(parsed, elevated, args), out errors);
+        return ThermiCommandLine.Parse(args, own, parsed => OnlyItsVerb(parsed, elevated, args), door, out errors);
     }
 
     // The mode thermi starts behind a UAC prompt, with its verb and nothing else (docs/adr/0010-driver-and-service-from-the-window.md).

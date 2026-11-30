@@ -58,12 +58,14 @@ internal static class ThermiCommandLine
 
     /// <summary>
     /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense, as System.CommandLine
-    /// or <paramref name="refused"/> finds; <paramref name="own"/> are the host's commands and the requests they make.
+    /// or <paramref name="refused"/> finds; <paramref name="own"/> are the host's commands and the requests they make, and
+    /// <paramref name="door"/> says <c>thermi-cli</c> was started.
     /// </summary>
     public static IThermiRequest? Parse(
         IReadOnlyList<string> args,
         IReadOnlyDictionary<Command, Func<ParseResult, IThermiRequest>> own,
         Func<ParseResult, IEnumerable<string>> refused,
+        bool door,
         out IReadOnlyList<string> errors)
     {
         var trace = new Option<bool>(TraceOption) { Recursive = true, Description = "Logs each paint, input and the window's first frame too." };
@@ -80,6 +82,12 @@ internal static class ThermiCommandLine
             [Ask(Launches.ShowCommand, "Shows the overlays that are hidden, or starts thermi.", LaunchAsk.Show, trace, out var show)] = show,
             [Ask(Launches.HideCommand, "Hides the overlays of the thermi that runs.", LaunchAsk.Hide, trace, out var hide)] = hide,
         };
+
+        // thermi-cli starts no overlay and no window, so its help lists none of their commands, which it answers with its help.
+        foreach (var command in requests.Keys.Where(it => it.Name is Launches.SettingsCommand or Launches.ShowCommand or Launches.HideCommand))
+        {
+            command.Hidden = door;
+        }
         foreach (var (command, request) in own)
         {
             requests[command] = request;

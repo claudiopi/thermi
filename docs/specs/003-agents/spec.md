@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 69 .NET and 1 page cases
+**Budget**: 70 .NET and 1 page cases
 
 thermi exists because AI agents running for hours cooked their owner's PC, so an agent can ask how hot the PC is, back off when it runs hot, and set thermi up for the person. `thermi-cli` gives it the sensors and the settings from a command line or as an MCP server, with or without an overlay on screen, and the person decides in Settings whether agents may change anything. Other programs, a terminal's status bar, an orchestrator that throttles its agents, a desktop widget, read the same sensors through a contract that stays stable, also with the sensors installed alone. The decisions are in `docs/adr/0013-agents-cli-and-mcp.md`.
 
@@ -10,7 +10,7 @@ thermi exists because AI agents running for hours cooked their owner's PC, so an
 
 ### The door
 
-- R1. `thermi-cli` runs from PowerShell, cmd and Git Bash once thermi is installed: the shell waits for it, it prints to that shell, and it exits with its code. With no command it prints its help; it never starts an overlay.
+- R1. `thermi-cli` runs from PowerShell, cmd and Git Bash once thermi is installed: the shell waits for it, it prints to that shell, and it exits with its code. With no command it prints its help; it never starts an overlay. Its help lists only what it runs: none of the overlay's and the window's commands, `settings`, `show` and `hide`, which it answers with its help and 2.
 - R2. A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but a `preview` the OS could not paint, which ends with 1, and, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, print nothing there; one that ends with 2, 3 or 4 prints only what it had printed before, as a watch's lines, or `config`'s settings as read. Errors and help go to stderr. Exit codes: 0 done, 1 refused by thermi's rules, 2 bad arguments, 3 the sensor service unreachable, stopped or stale, 4 the settings file broken, newer or locked, or a write of it or of a saved look's file refused by Windows.
 - R3. Every command works the same with no overlay and no settings window running.
 - R4. Nothing `thermi-cli` does runs elevated, asks for administrator rights, starts the sensor service or installs the driver.
