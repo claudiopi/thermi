@@ -153,18 +153,18 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
     private static string? OthersMayChange(string cli, uint person)
     {
         var real = Paths.Real(Path.GetDirectoryName(cli)!) is { } above ? Path.Combine(above, Path.GetFileName(cli)) : cli;
-        for (var part = real; ; part = Path.GetDirectoryName(part)!)
+        var part = real;
+        while (Paths.Status(part) is { } status && Closed(status, person))
         {
-            if (Paths.Status(part) is not { } status || !Closed(status, person))
-            {
-                return part;
-            }
-
             if (part == "/")
             {
                 return null;
             }
+
+            part = Path.GetDirectoryName(part)!;
         }
+
+        return part;
     }
 
     private static bool Closed(PathStatus status, uint person) =>

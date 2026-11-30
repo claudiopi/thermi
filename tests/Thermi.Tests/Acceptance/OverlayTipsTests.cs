@@ -168,7 +168,7 @@ public sealed class OverlayTipsTests
     {
         var cancel = TestContext.Current.CancellationToken;
         using var go = new ManualResetEventSlim();
-        var reader = new Blocking(go);
+        using var reader = new Blocking(go);
         using var sampler = new BusiestSampler(() => reader);
 
         sampler.Sample(wanted: true);
