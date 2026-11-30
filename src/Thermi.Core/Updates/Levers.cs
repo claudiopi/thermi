@@ -97,6 +97,12 @@ public static class Levers
             return new LeverResult(channels, "The rollout is a percentage, from 0 to 100.");
         }
 
+        // A version's files never change, so one that left out a platform the channel offers could never add it after.
+        if (current is { } before && Dropped(before, files) is { } platform)
+        {
+            return new LeverResult(channels, $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers.");
+        }
+
         var next = Next(current, channel, now) with
         {
             Version = version,
@@ -207,4 +213,9 @@ public static class Levers
 
     private static bool Same(IReadOnlyDictionary<string, Package> one, IReadOnlyDictionary<string, Package> other) =>
         one.Count == other.Count && one.All(package => other.TryGetValue(package.Key, out var same) && same == package.Value);
+
+    private static string? Dropped(Manifest offered, VersionFiles files) =>
+        offered.Packages.Count > 0 && files.Zips.Count == 0 ? "Windows'"
+            : offered.Mac is not null && files.Mac is null ? "the Mac's"
+            : null;
 }

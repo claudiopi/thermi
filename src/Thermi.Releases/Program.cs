@@ -71,7 +71,7 @@ internal static class Program
             Description = "processor=path of each zip, x64 and arm64.",
             AllowMultipleArgumentsPerToken = true,
         };
-        var app = new Option<FileInfo?>("--app") { Description = "The Mac's thermi.app, zipped with ditto -c -k --norsrc --noextattr --keepParent." };
+        var app = new Option<FileInfo?>("--app") { Description = $"The Mac's thermi.app, zipped with {ChannelFolder.MacZip}." };
         var msis = new Option<string[]>("--msi")
         {
             Description = "processor=path of each machine MSI, which a per-user install runs to install for everyone.",
@@ -166,13 +166,14 @@ internal static class Program
     private static Command BuildCask()
     {
         var version = new Option<string>("--version") { Description = "The app's version.", Required = true };
-        var app = new Option<FileInfo>("--app") { Description = "The Mac's thermi.app, zipped with ditto -c -k --keepParent.", Required = true };
+        var app = new Option<FileInfo>("--app") { Description = $"The Mac's thermi.app, zipped with {ChannelFolder.MacZip}.", Required = true };
         var url = new Option<string>("--url") { Description = "Where the cask downloads that zip from.", Required = true };
         var tap = new Option<DirectoryInfo>("--tap") { Description = "The tap whose Casks it writes into.", Required = true };
         var command = new Command("cask", "Writes the cask of a build's app, which no channel offers.") { version, app, url, tap };
         command.SetAction(parsed =>
         {
             var release = ReleaseVersion.Parse(parsed.GetValue(version)) ?? throw new InvalidOperationException("--version is not a release version.");
+            ChannelFolder.CheckMac(parsed.GetValue(app)!.FullName);
             using var zip = File.OpenRead(parsed.GetValue(app)!.FullName);
             var package = new Package(new Uri(parsed.GetValue(url)!), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip)));
             Console.WriteLine(Cask.Write(parsed.GetValue(tap)!.FullName, release, package));

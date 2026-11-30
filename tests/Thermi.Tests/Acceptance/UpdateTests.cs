@@ -23,7 +23,7 @@ public sealed partial class UpdateTests
     // manifest as "channel sequence version rollout expiry", its withdrawn versions and whether it is off; the expiry is in
     // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past. The
     // answer: kind and version.
-    [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence or expiry at its edge
+    [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence, expiry or platform at its edge
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "", false, "Nothing")]
     [InlineData("1.2.0 - - 1.3.0 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
@@ -51,6 +51,8 @@ public sealed partial class UpdateTests
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 now", "", false, "Download 1.3.0")]
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 far", "", false, "Refuse")]
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 near", "", false, "Download 1.3.0")]
+    [InlineData("1.2.0 - - - 10 1 mac", "stable 2 1.3.0 100 mac", "", false, "Download 1.3.0")]
+    [InlineData("1.2.0 - - - 10 1 mac", "stable 2 1.3.0 100", "", false, "Nothing")]
     public void TheUpdaterNeverGoesBackButToItsOwnPrevious(string state, string manifest, string withdrawn, bool disabled, string plan)
     {
         var s = state.Split(' ');
@@ -70,10 +72,11 @@ public sealed partial class UpdateTests
             Sequence = long.Parse(m[1], System.Globalization.CultureInfo.InvariantCulture),
             Version = V(m[2]),
             Packages = new Dictionary<string, Package>(StringComparer.Ordinal) { ["x64"] = Zip },
+            Mac = m[^1] == "mac" ? Zip : null,
             Rollout = int.Parse(m[3], System.Globalization.CultureInfo.InvariantCulture),
             Withdrawn = [.. withdrawn.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(V)],
             Disabled = disabled,
-            Expires = m.Length < 5 ? Now.AddDays(30) : m[4] switch
+            Expires = m.Length < 5 || m[4] == "mac" ? Now.AddDays(30) : m[4] switch
             {
                 "far" => Now.AddDays(46).AddMinutes(1),
                 "near" => Now.AddDays(46),
@@ -82,7 +85,7 @@ public sealed partial class UpdateTests
             },
         };
 
-        var decided = UpdatePlan.Decide(before, new ManifestRead(offered, null), Manifest.Stable, "x64", Now);
+        var decided = UpdatePlan.Decide(before, new ManifestRead(offered, null), Manifest.Stable, s.Length > 6 ? Manifest.MacApp : "x64", Now);
 
         Assert.Equal(plan, decided.Version is { } version ? $"{decided.Kind} {version}" : decided.Kind.ToString());
     }
@@ -198,19 +201,17 @@ public sealed partial class UpdateTests
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
 
-        // The Mac's app a new install takes is the newest stable published and has not taken back.
+        // A new Mac takes stable's newest app not taken back; a version without a platform the channel offers is refused.
         Assert.Null(channels[Manifest.Stable].MacApp);
         var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
         Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
-        macs = Done(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), zips, 100, urgent: false, Now));
-        Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
-        Assert.Null(Done(Levers.RollBack(Done(Levers.RollBack(macs, Manifest.Stable, Now)), Manifest.Stable, Now))[Manifest.Stable].MacApp);
+        Assert.All((VersionFiles[])[zips, zips with { Zips = new Dictionary<string, Package>(), Mac = Zip }], dropped =>
+            Assert.NotNull(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), dropped, 100, urgent: false, Now).Refused));
+        macs = Done(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
+        var back = Done(Levers.RollBack(macs, Manifest.Stable, Now));
+        Assert.Equal((V("1.2.0"), Zip), back[Manifest.Stable].MacApp);
+        Assert.Null(Done(Levers.RollBack(back, Manifest.Stable, Now))[Manifest.Stable].MacApp);
         Assert.Null(Done(Levers.Disable(macs, Manifest.Stable, Now))[Manifest.Stable].MacApp);
-
-        // A Mac takes a version only when it offers the Mac's app.
-        var mac = new UpdateState { Installed = V("1.1.0"), Bucket = 10 };
-        Assert.Equal(Zip, UpdatePlan.Decide(mac, new(macs[Manifest.Stable].Published[^2], null), Manifest.Stable, Manifest.MacApp, Now).Package);
-        Assert.Equal(PlanKind.Nothing, UpdatePlan.Decide(mac, new(macs[Manifest.Stable].Current, null), Manifest.Stable, Manifest.MacApp, Now).Kind);
 
         // A rollback withdraws the version and offers the one before it; a channel off keeps its version.
         channels = Done(Levers.RollBack(channels, Manifest.Stable, Now));

@@ -11,6 +11,9 @@ namespace Thermi.Releases;
 /// </summary>
 internal sealed class ChannelFolder(string root, byte[] release, byte[] backup)
 {
+    /// <summary>How a release zips the Mac's app: no resource forks or extended attributes, which a Mac's unpacking refuses.</summary>
+    public const string MacZip = "ditto -c -k --norsrc --noextattr --keepParent";
+
     public string Root => root;
 
     /// <summary>Each channel's history; throws for one neither key signed, which no lever wrote, so none signs over it.</summary>
@@ -83,17 +86,19 @@ internal sealed class ChannelFolder(string root, byte[] release, byte[] backup)
     /// </summary>
     public Package AddMac(ReleaseVersion version, string file, Uri baseUrl)
     {
-        using (var zip = ZipFile.OpenRead(file))
-        {
-            var app = Path.Combine(root, "thermi.app");
-            if (zip.Entries.FirstOrDefault(entry => ZipEntries.AppTarget(app, entry.FullName, entry.ExternalAttributes) is null) is { } refused)
-            {
-                throw new InvalidOperationException(
-                    $"{file} holds {refused.FullName}, which a Mac refuses: zip thermi.app with ditto -c -k --norsrc --noextattr --keepParent.");
-            }
-        }
-
+        CheckMac(file);
         return Add($"zips/{version}/thermi-{version}-macos-arm64.zip", file, baseUrl);
+    }
+
+    /// <summary>Throws unless <paramref name="file"/> unpacks as a Mac's updater and Homebrew take an app: thermi.app alone, whole.</summary>
+    public static void CheckMac(string file)
+    {
+        using var zip = ZipFile.OpenRead(file);
+        var app = Path.Combine(Path.GetTempPath(), "thermi.app");
+        if (zip.Entries.FirstOrDefault(entry => ZipEntries.AppTarget(app, entry.FullName, entry.ExternalAttributes) is null) is { } refused)
+        {
+            throw new InvalidOperationException($"{file} holds {refused.FullName}, which a Mac refuses: zip thermi.app with {MacZip}.");
+        }
     }
 
     private Package Add(string name, string file, Uri baseUrl)

@@ -18,8 +18,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Thermi.Tests" />
-    <!-- thermi on a Mac, whose window's fix links thermi-cli where the SDK looks for it. -->
-    <InternalsVisibleTo Include="thermi" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
