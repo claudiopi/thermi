@@ -56,6 +56,7 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `lifted` | A hold lifted a value or a pill, and its ghost is on screen under the pointer. |
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
 | `window-shown <item>` | The settings window showed or came to the front, about the item it shows, or about nothing. The window writes it. |
+| `extension-fix <fix>` | The settings window first showed, offering the GNOME Shell extension's fix, as `next-sign-in`, or none. The window writes it just before its first `window-shown`. |
 
 Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the Shell serves it; a test matches their buttons by action id, never by text. Core's notices, the hidden overlays' and click-through's, also take `default`, a click on the notice past its buttons, which does what a click on Windows' does.
 

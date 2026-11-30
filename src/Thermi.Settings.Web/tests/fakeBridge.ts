@@ -204,12 +204,14 @@ function installFake(initial: FakeState): void {
       changed(true);
       return true;
     },
-    // An extension of another version takes the Shell's update only at the next sign-in, so it stays as it was.
+    // An extension of another version takes the Shell's update only at the next sign-in, so it stays as it was, as does one
+    // the Shell has yet to read, whose fix asks GNOME to sign out.
     installExtension: async () => {
       if (state.extensionAnswer === 'refused') {
         return false;
       }
-      state.extension = state.extension === 'other-version' ? state.extension : 'enabled';
+      state.signOuts += state.extension === 'next-sign-in' ? 1 : 0;
+      state.extension = state.extension === 'other-version' || state.extension === 'next-sign-in' ? state.extension : 'enabled';
       changed();
       return true;
     },

@@ -159,7 +159,8 @@ public sealed partial class OverlayTests
     // With no extension, thermi asks the Shell to install its own from extensions.gnome.org, which GNOME confirms itself,
     // and its notice offers to ask again. With its files in place that the running Shell has not read, as right after a
     // package put them there, it asks the same; the Shell, offline, installs nothing, so its notice says to sign in again,
-    // with no button, and the person's settings turn the copy on for that sign-in.
+    // with no button, the person's settings turn the copy on for that sign-in, and the settings window offers that sign-in
+    // alone, never a second install of what the package installed.
     private static async Task NoneIsInstalledFromTheStoreAsync(CancellationToken cancel)
     {
         await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [Monitor], extension: null, cancel);
@@ -186,7 +187,10 @@ public sealed partial class OverlayTests
         Assert.Equal(uuid, await again);
         await told;
         var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var window = await desktop.Session.StartAsync(Built.Program("thermi"), ["settings", "--trace"], cancel: cancel);
+        var fix = await Traced.FirstAsync(window.Error, Traced.ExtensionFix, cancel);
         Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal);
+        Assert.Equal("next-sign-in", fix.About);
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again

@@ -9,6 +9,7 @@ import { itemKey, overlayKey, overlayName, settingsKey } from '../list/rows';
 import { overlayOutcome } from '../overlay/overlayEdits';
 import { Bars } from '../status/Bars';
 import { BrokenPage } from '../status/BrokenPage';
+import { SignInFirst } from '../status/SignInFirst';
 import { NewsProvider, useWindowNews } from '../status/useNews';
 import { TextsProvider, useText, type TextKey } from '../texts/Texts';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -300,6 +301,7 @@ function Window({ data }: { data: WindowData }) {
 /**
  * The settings window's page: the title row's content, the list and the pane, once the bridge gave its data; the welcome
  * comes over them once C# says the window opened on it, so an answer of its that is late or lost never holds the window.
+ * While C# says only a sign-in shows the overlay, the page says that alone.
  */
 export function App() {
   const data = useWindowData();
@@ -317,6 +319,8 @@ export function App() {
         <BrokenPage problem={data.problem} line={data.status.problem} />
       </div>
     );
+  } else if (data?.status.extension === 'next-sign-in') {
+    shown = <SignInFirst mark={data.view.mark} caption={data.status.caption} />;
   } else if (data !== null) {
     shown = (
       <FirstRun welcome={welcome} os={data.status.os}>

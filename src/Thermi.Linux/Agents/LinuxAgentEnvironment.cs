@@ -117,10 +117,13 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     public (int Width, int Height) Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) =>
         throw new InvalidOperationException(NoPainter);
 
-    // An extension a package put in place after the person signed in is one the running Shell knows nothing of: it reads
-    // it at the next sign-in, which alone shows the overlays.
-    private static NoOverlayCause NotShown() =>
-        ExtensionInfo() is { } info && info.NChildren() == 0 && ShellLink.OnDisk() ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
+    /// <summary>
+    /// Whether thermi's extension is one a package put in place after the person signed in, which the running Shell knows
+    /// nothing of: it reads it at the next sign-in, which alone shows the overlays.
+    /// </summary>
+    public static bool ExtensionUnread() => ExtensionInfo() is { } info && info.NChildren() == 0 && ShellLink.OnDisk();
+
+    private static NoOverlayCause NotShown() => ExtensionUnread() ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
 
     private static bool ExtensionOn() => ExtensionInfo() is { } info && SessionBus.Lookup(info, "state")?.GetDouble() is { } shown && (int)shown == Active;
 

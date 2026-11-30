@@ -3,8 +3,9 @@ using Thermi.Linux.Agents;
 namespace Thermi.Linux.Window;
 
 /// <summary>
-/// What the window starts on Linux: the overlay, as the person's user unit, and the stopped sensor service, whose socket
-/// polkit's prompt starts. thermi itself never runs as root; GNOME's extension is the Shell's, through <see cref="Gnome.ShellLink"/>.
+/// What the window starts on Linux: the overlay, as the person's user unit, the stopped sensor service, whose socket
+/// polkit's prompt starts, and GNOME's sign-out, which its own dialog confirms. thermi itself never runs as root; GNOME's
+/// extension is the Shell's, through <see cref="Gnome.ShellLink"/>.
 /// </summary>
 internal static class LinuxFixes
 {
@@ -40,6 +41,14 @@ internal static class LinuxFixes
 
     /// <summary>Starts the sensor service's socket behind polkit's prompt: false when the person declined or it failed.</summary>
     public static Task<bool> StartService() => RunAsync(Pkexec, [UserUnit.Systemctl, "start", "thermi-sensors.socket"]);
+
+    /// <summary>
+    /// Asks GNOME's session to sign out, which the Shell's own dialog confirms with the person, as its menu's Log Out does
+    /// (mode 0): false when no session answered.
+    /// </summary>
+    public static Task<bool> SignOut() => RunAsync("/usr/bin/gdbus", [
+        "call", "--session", "--dest", "org.gnome.SessionManager", "--object-path", "/org/gnome/SessionManager",
+        "--method", "org.gnome.SessionManager.Logout", "0"]);
 
     // Unbounded: polkit's prompt waits on the person, as long as they take.
     private static async Task<bool> RunAsync(string program, IReadOnlyList<string> args) =>

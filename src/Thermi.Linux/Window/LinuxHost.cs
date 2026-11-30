@@ -41,9 +41,6 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     private WindowTheme _theme;
     private bool? _dark;
     private ExtensionState? _extension;
-
-    // The Shell did not install the extension whose files are in place: only the next sign-in shows the overlay.
-    private bool _installRefused;
     private bool? _signIn;
 
     public LinuxHost(ILogger log, TimeProvider time)
@@ -271,15 +268,19 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     public Task<bool> StartService() => LinuxFixes.StartService();
 
     /// <summary>
-    /// Installs the extension behind GNOME's prompt, turns it on, or asks the Shell for its update, which it applies at the
-    /// next sign-in: true once it runs, or the update was asked; false when the person declined or the Shell failed.
+    /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, where the Shell has yet to read the
+    /// package's copy, signs out behind GNOME's own dialog: true once it runs or was asked; false when declined or failed.
     /// </summary>
     public async Task<bool> InstallExtension()
     {
-        // Read by the Shell only at the next sign-in, the extension is the person's to apply.
-        if (_link is null || _extension is not { } fix || fix == ExtensionState.NextSignIn)
+        if (_link is null || _extension is not { } fix)
         {
             return false;
+        }
+
+        if (fix == ExtensionState.NextSignIn)
+        {
+            return await LinuxFixes.SignOut();
         }
 
         try
@@ -297,7 +298,6 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             // Declined or offline: what the Shell has now says which.
         }
 
-        _installRefused = fix == ExtensionState.Missing && _link.State() == Gnome.ShellExtensionState.Unread;
         _extension = ExtensionOf();
         return fix == ExtensionState.OtherVersion || _extension == ExtensionState.Enabled;
     }
@@ -381,7 +381,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         : _link.State() switch
         {
             Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
-            Gnome.ShellExtensionState.Unread => _installRefused ? ExtensionState.NextSignIn : ExtensionState.Missing,
+            // The package's copy, which the Shell reads at the next sign-in: a copy from extensions.gnome.org would be a second.
+            Gnome.ShellExtensionState.Unread => ExtensionState.NextSignIn,
             Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
             Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
             // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.

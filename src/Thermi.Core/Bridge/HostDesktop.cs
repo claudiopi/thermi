@@ -125,12 +125,9 @@ public sealed record HostDesktop(
 
     /// <summary>
     /// The extension's fix: installing it while it is missing, turning it on while it is off, updating one of another version,
-    /// signing in again while the Shell has not read it, or none.
+    /// signing out and back in while the Shell has not read it, which GNOME's own dialog confirms, or none.
     /// </summary>
     public ExtensionState? ExtensionFix => Os == HostOs.Linux && Extension is not (null or ExtensionState.Enabled) ? Extension : null;
-
-    /// <summary>Whether the window can apply the extension's fix itself: signing in again is the person's to do.</summary>
-    public bool ExtensionFixApplies => ExtensionFix is not (null or ExtensionState.NextSignIn);
 
     /// <summary>The caption buttons the page draws: none on Windows, which draws its own over the page.</summary>
     public WindowCaption? Caption => Os == HostOs.Windows ? null : new WindowCaption(Maximized);

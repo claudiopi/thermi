@@ -98,6 +98,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     bar: 'taskbar',
     extension: null,
     extensionAnswer: 'accepted',
+    signOuts: 0,
     ...change,
   };
 }

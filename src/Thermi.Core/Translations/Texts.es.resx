@@ -2208,10 +2208,10 @@
     <value>GNOME aplica su actualización en tu próximo inicio de sesión.</value>
   </data>
   <data name="WindowText.ExtensionNextSignIn" xml:space="preserve">
-    <value>GNOME lee la extensión de thermi para GNOME Shell en tu próximo inicio de sesión.</value>
+    <value>Cierra la sesión y vuelve a entrar una vez para ver el overlay.</value>
   </data>
-  <data name="WindowText.ExtensionNextSignInMore" xml:space="preserve">
-    <value>Ya está instalada: cierra la sesión y vuelve a entrar, y el overlay aparece.</value>
+  <data name="WindowText.SignOut" xml:space="preserve">
+    <value>Cerrar sesión</value>
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Activarla</value>

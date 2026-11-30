@@ -39,6 +39,19 @@ test('TheBridgeAnswersOverWebKit', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { got: string[] }).got)).toEqual(events);
 });
 
+// Spec 006, R9: while GNOME's Shell has yet to read the extension the package put in place, the window says only that a
+// sign-in shows the overlay, with GNOME's own sign-out: no settings, readings or welcome look as if thermi worked.
+test('TheWindowAsksOnlyForTheSignInThatShowsTheOverlay', async ({ page }) => {
+  await openWindow(page, fakeState({ os: 'linux', extension: 'next-sign-in' }));
+
+  await expect(page.getByRole('heading', { name: text('WindowText.ExtensionNextSignIn') })).toBeVisible();
+  // Nothing to press but the caption the page draws on Linux and the sign-out.
+  const pressed = await page.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent));
+  expect(pressed).toEqual([text('WindowText.Minimize'), text('WindowText.Maximize'), text('UiText.Close'), text('WindowText.SignOut')]);
+  await page.getByRole('button', { name: text('WindowText.SignOut') }).click();
+  await expect.poll(async () => (await fakeOf(page)).signOuts).toBe(1);
+});
+
 // Spec 006, A17: the page as Linux's host serves it, in each scheme the desktop may have, with a stopped service and a
 // GNOME session whose thermi extension is missing, off or of another version, each with its own fix.
 test.describe('TheWindowFollowsTheLinuxDesktop', () => {

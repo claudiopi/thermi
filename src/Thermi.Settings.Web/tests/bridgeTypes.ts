@@ -93,6 +93,8 @@ export interface FakeState {
   extension: string | null;
   /** What GNOME's prompt for the extension answers. */
   extensionAnswer: 'accepted' | 'refused';
+  /** How many times the page asked GNOME to sign out, which leaves the extension unread until the next sign-in. */
+  signOuts: number;
 }
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */

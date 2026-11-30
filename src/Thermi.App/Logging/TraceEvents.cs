@@ -42,6 +42,9 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 
+    /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
+    public const string ExtensionFix = "extension-fix";
+
     /// <summary>
     /// Held while a whole line goes to the standard error, by the trace and by the log's echo alike, so neither lands
     /// inside the other's.

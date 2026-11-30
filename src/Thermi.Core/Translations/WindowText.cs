@@ -67,8 +67,7 @@ public enum WindowText
     StartIt,
 
     /// <summary>
-    /// The GNOME Shell extension's bar, while it is missing, off, of another version or not read yet by the Shell, and when
-    /// GNOME did not fix it.
+    /// The GNOME Shell extension's bar, while it is missing, off or of another version, and when GNOME did not fix it.
     /// </summary>
     ExtensionMissing,
     ExtensionMissingMore,
@@ -78,9 +77,14 @@ public enum WindowText
     EnableExtension,
     ExtensionOtherVersion,
     ExtensionOtherVersionMore,
-    ExtensionNextSignIn,
-    ExtensionNextSignInMore,
     ExtensionRefused,
+
+    /// <summary>
+    /// What the window shows alone while the Shell has not read the extension a package put in place, which only the next
+    /// sign-in reads, and its button, which asks GNOME to sign out.
+    /// </summary>
+    ExtensionNextSignIn,
+    SignOut,
 
     /// <summary>The overlay's bar, once its Start started nothing.</summary>
     OverlayNotStarted,

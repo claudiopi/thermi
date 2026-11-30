@@ -67,8 +67,7 @@ internal static class OverlayStart
                 new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
-            // A first start is one that found no settings, which thermi then writes.
-            var start = new ThermiStart(kind, !File.Exists(ConfigStore.DefaultPath), unit, request.Ask);
+            var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);
             int code;
@@ -93,6 +92,26 @@ internal static class OverlayStart
     {
         Gio.Module.Initialize();
         return SessionBus.HasOwner(ShellLink.Name);
+    }
+
+    // A first start is one that found no settings, which thermi then writes. One in a GNOME session whose Shell has not read
+    // the extension yet, as when the package came after the person signed in, shows only that a sign-in is owed: the
+    // welcome waits for the start after it, which shows the overlay.
+    private static bool FirstStart(SurfaceKind kind)
+    {
+        var owed = Path.Combine(UserFolders.State, "thermi", "welcome-owed");
+        var first = !File.Exists(ConfigStore.DefaultPath) || File.Exists(owed);
+        if (first && kind == SurfaceKind.Shell && LinuxAgentEnvironment.ExtensionUnread())
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(owed)!);
+            File.WriteAllText(owed, "");
+        }
+        else if (File.Exists(owed))
+        {
+            File.Delete(owed);
+        }
+
+        return first;
     }
 
     // Only GNOME's extension tells where its panel's things end, and the overlay keeps clear of them there on every paint;

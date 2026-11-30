@@ -2170,10 +2170,10 @@
     <value>GNOME applies its update at your next sign-in.</value>
   </data>
   <data name="WindowText.ExtensionNextSignIn" xml:space="preserve">
-    <value>GNOME reads thermi&apos;s GNOME Shell extension at your next sign-in.</value>
+    <value>Sign out and back in once to show the overlay.</value>
   </data>
-  <data name="WindowText.ExtensionNextSignInMore" xml:space="preserve">
-    <value>It is installed: sign out and back in, and the overlay shows.</value>
+  <data name="WindowText.SignOut" xml:space="preserve">
+    <value>Sign out</value>
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Turn it on</value>

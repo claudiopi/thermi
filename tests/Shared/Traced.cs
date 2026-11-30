@@ -41,6 +41,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 
+    /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
+    public const string ExtensionFix = "extension-fix";
+
     /// <summary>A hotkey thermi could not take, as another program holds it, about its role as the settings name it.</summary>
     public const string HotkeyRefused = "hotkey-refused";
 

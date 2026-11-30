@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Window;
@@ -28,6 +29,7 @@ internal sealed class SettingsWindow : IDisposable
     private readonly WebKit.WebView _view;
     private readonly IWindowBridge _bridge;
     private readonly Action<WindowTheme> _theme;
+    private readonly Func<HostDesktop> _desktop;
     private readonly ILogger _log;
     private readonly TraceEvents? _trace;
     private readonly string? _item;
@@ -46,6 +48,7 @@ internal sealed class SettingsWindow : IDisposable
     {
         _bridge = bridge;
         _theme = host.Theme;
+        _desktop = () => host.Desktop;
         _log = log;
         _trace = trace;
         _item = item;
@@ -295,6 +298,7 @@ internal sealed class SettingsWindow : IDisposable
                 return true;
             }
 
+            _trace?.Write(TraceEvents.ExtensionFix, _desktop().ExtensionFix is { } fix ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{fix}") : null);
             _trace?.Write(TraceEvents.WindowShown, _item);
             return false;
         });
