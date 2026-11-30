@@ -354,6 +354,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
 
         private DeviceUpdates? _updates;
         private TimeProvider _clock = TimeProvider.System;
+        private int _begun;
 
         public FakeSensors Open(TimeProvider clock, TimeSpan patience)
         {
@@ -376,9 +377,11 @@ public sealed class SensorProgramTests : IAsyncDisposable
         /// </summary>
         public async Task ReadCountAsync(int count)
         {
-            while (Reads < count)
+            // Counted from the update's own signal, not from Reads, which a read counts before its update puts the delay on.
+            while (_begun < count)
             {
-                Assert.True(await _read.WaitAsync(Patience, TestContext.Current.CancellationToken), $"Read {count} never came: {Reads} so far.");
+                Assert.True(await _read.WaitAsync(Patience, TestContext.Current.CancellationToken), $"Read {count} never came: {_begun} so far.");
+                _begun++;
             }
         }
 
