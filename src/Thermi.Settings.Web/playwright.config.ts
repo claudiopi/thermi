@@ -13,7 +13,8 @@ if (process.env['TEST_WORKER_INDEX'] !== undefined) {
 }
 
 // The engines of the web views that host the page: on Windows, WebView2's, in the Edge that Windows ships, so no browser
-// is downloaded; on Linux, WebKitGTK's, and Chromium's beside it, so the page holds on both.
+// is downloaded; elsewhere WebKit's, as Linux's WebKitGTK and the Mac's WKWebView show it, and Chromium's beside it, so the
+// page holds on both.
 const engines: Project[] =
   process.platform === 'win32'
     ? [{ name: 'edge', use: { channel: 'msedge', launchOptions: edge } }]

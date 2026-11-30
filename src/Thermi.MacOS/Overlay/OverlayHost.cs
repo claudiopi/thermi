@@ -12,6 +12,7 @@ using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Desktop;
+using Thermi.MacOS.Link;
 using Thermi.MacOS.Logging;
 using Thermi.MacOS.Overlay.Pointer;
 
@@ -33,6 +34,7 @@ internal sealed class OverlayHost : IDisposable
     private readonly List<DesktopOverlay> _overlays = [];
     private readonly TraceEvents _trace;
     private readonly PressWatch _press;
+    private readonly WindowChannel _window;
     private readonly List<NSObject> _heard = [];
     private MacScreens _screens = MacScreens.None;
     private IReadOnlySet<string> _full = new HashSet<string>();
@@ -50,9 +52,10 @@ internal sealed class OverlayHost : IDisposable
     {
         _feed = feed;
         _trace = trace;
+        _window = new WindowChannel(log, trace.Time, trace.On, Post);
         _parts = new OverlayParts(settings, trace.Time, CultureInfo.CurrentCulture, log)
         {
-            Channel = new NoWindow(log),
+            Channel = _window,
             Escape = new EscapeKey(log, () => Post(Escaped)),
             RequestPaint = () => Post(Repaint),
             Post = Post,
@@ -66,6 +69,19 @@ internal sealed class OverlayHost : IDisposable
             Holding = held => _press!.Holding(held),
         };
         _press = new PressWatch(_parts, _overlays);
+        _window.Changed = () =>
+        {
+            _parts.Window.LookForWindow();
+            Repaint();
+        };
+        _window.Heard = message =>
+        {
+            if (_parts.Window.Heard(message))
+            {
+                Post(_parts.Window.SendHistory);
+            }
+        };
+        _window.Quit = Stop;
     }
 
     private Settings Settings => _parts.Settings;
@@ -85,6 +101,7 @@ internal sealed class OverlayHost : IDisposable
         }
 
         _parts.Window.Start(firstStart: false, sensorsOnly: false);
+        _window.Listen(app);
         Listen();
         _feed.Received += (_, _) => Post(Record);
         Settings.Changed += (_, _) => Post(SettingsChanged);
@@ -116,6 +133,7 @@ internal sealed class OverlayHost : IDisposable
         }
 
         _press.Dispose();
+        _window.Dispose();
         _overlays.ForEach(overlay => overlay.Dispose());
         _parts.Escape.Dispose();
     }

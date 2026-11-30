@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Text;
 using Thermi.Core.Messages;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -21,18 +23,29 @@ public sealed partial class DesktopTests
         NoOverlay,
     }
 
-    // Connects to each socket its arguments name and writes to it the bytes of the file it is given, as any program may.
+    // Connects to each socket its arguments name and writes to it the bytes of the first file it is given, or to the window's
+    // the second's, as any program may, then reads until the link hangs up, so what it wrote is read before it leaves.
     private const string Writer = """
         import socket, sys
-        payload = open(sys.argv[1], 'rb').read()
-        for path in sys.argv[2:]:
+        for path in sys.argv[3:]:
+            payload = open(sys.argv[2 if path.endswith('thermi-window.sock') else 1], 'rb').read()
             try:
                 with socket.socket(socket.AF_UNIX) as link:
+                    link.settimeout(5)
                     link.connect(path)
                     link.sendall(payload)
+                    while link.recv(4096):
+                        pass
             except OSError:
                 pass  # A link that hangs up on a program not thermi's is what the test wants.
         """;
+
+    // The link's frames, as thermi's ends write them: a kind, whether the window comes in front, the payload's length in four
+    // bytes, little-endian, and the payload; and the kinds, Hello, a message of Core's, a start's arguments, and a quit.
+    private const byte Hello = 0;
+    private const byte Message = 1;
+    private const byte Launch = 2;
+    private const byte Quit = 3;
 
     [Theory(Timeout = Bound.Test)]
     [InlineData(MacWindow.FirstOpening, Skip = "Waiting for its code")]
@@ -139,7 +152,7 @@ public sealed partial class DesktopTests
     [Theory(Timeout = Bound.Test)]
     [InlineData(Look.Dark)]
     [InlineData(Look.IncreaseContrast)]
-    [InlineData(Look.OtherAccent, Skip = "Waiting for the settings window, which selects a value (T22)")]
+    [InlineData(Look.OtherAccent, Skip = "Waiting for the overlay's mark in the Mac's accent (T23)")]
     public async Task TheOverlayFollowsTheMacsLook(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -167,7 +180,7 @@ public sealed partial class DesktopTests
         Assert.True(row != Look.Dark || changed.Brightness() < light.Brightness(), "The pills stayed light for the dark menu bar.");
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task TheLinkHearsOnlyThermiOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -180,32 +193,46 @@ public sealed partial class DesktopTests
         var window = await WindowAsync(mac, thermi, cancel);
         var before = ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel));
 
-        // What thermi's own ends would send: a click on a value, a gesture's edit of the file, and a raise on another item.
-        var file = Path.Combine(mac.Session.Temporary, "messages.bin");
+        // What thermi's own ends would write, framed as theirs: to the overlay, the window's hello, a click on a value, a
+        // gesture's edit of the file, a raise on another item, a start's and the window's Exit thermi; to the window, a start's.
         var edited = ThermiConfigJson.Write(ThermiConfig.New with { Overlays = [] });
         WindowMessage[] messages = [new Select(1, "cpu.load", SelectHow.Click), new Gesture(GestureKind.Resize, before, edited), new Raise(1, "cpu.load")];
-        var bytes = new List<byte>();
-        foreach (var message in messages)
-        {
-            bytes.AddRange(WindowMessages.Encode(message));
-        }
-
-        await File.WriteAllBytesAsync(file, [.. bytes], cancel);
+        var start = Encoding.UTF8.GetBytes(string.Join('\0', "settings", "--overlay", "1", "--item", "cpu.load"));
+        byte[][] toOverlay =
+            [Framed(Hello, []), .. messages.Select(message => Framed(Message, WindowMessages.Encode(message))), Framed(Launch, start), Framed(Quit, [])];
+        var (overlayFile, windowFile) = (Path.Combine(mac.Session.Temporary, "overlay.bin"), Path.Combine(mac.Session.Temporary, "window.bin"));
+        await File.WriteAllBytesAsync(overlayFile, [.. toOverlay.SelectMany(frame => frame)], cancel);
+        await File.WriteAllBytesAsync(windowFile, Framed(Launch, start), cancel);
         var script = Path.Combine(mac.Session.Temporary, "writer.py");
         await File.WriteAllTextAsync(script, Writer, cancel);
+        var links = await LinksAsync(mac, [thermi.Id, window], cancel);
         var other = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
-        await mac.Session.RunAsync("python3", [script, file, .. await LinksAsync(mac, [thermi.Id, window], cancel)], cancel: cancel);
+        await mac.Session.RunAsync("python3", [script, overlayFile, windowFile, .. links], cancel: cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 3);
 
+        Assert.Contains(links, link => link.EndsWith("/thermi-overlay.sock", StringComparison.Ordinal));
+        Assert.Contains(links, link => link.EndsWith("/thermi-window.sock", StringComparison.Ordinal));
         Assert.False(other.IsCompleted, "The window showed another item for a program not thermi's.");
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
+        Assert.Equal(new[] { thermi.Id, window }.Order(), await ThermisAsync(mac, cancel));
     }
 
-    // The Unix sockets thermi's processes listen on, but the service's: their link, wherever it is.
+    private static byte[] Framed(byte kind, byte[] payload)
+    {
+        var frame = new byte[6 + payload.Length];
+        frame[0] = kind;
+        frame[1] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(2), payload.Length);
+        payload.CopyTo(frame, 6);
+        return frame;
+    }
+
+    // The Unix sockets thermi's processes listen on, but the service's and .NET's diagnostics': their link, wherever it is.
     private static async Task<string[]> LinksAsync(TestMac mac, int[] pids, CancellationToken cancel)
     {
         var listed = await mac.Session.RunAsync("lsof", ["-a", "-U", "-Fn", "-p", string.Join(',', pids)], cancel: cancel);
         return [.. listed.Out.Split('\n').Where(line => line.StartsWith("n/", StringComparison.Ordinal)).Select(line => line[1..])
-            .Where(path => path != mac.Session.Socket).Distinct(StringComparer.Ordinal)];
+            .Where(path => path != mac.Session.Socket && !Path.GetFileName(path).StartsWith("dotnet-diagnostic-", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)];
     }
 }

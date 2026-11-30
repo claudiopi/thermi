@@ -22,6 +22,7 @@ internal static class Input
     public const int C = 8;
     public const int V = 9;
     public const int Q = 12;
+    public const int W = 13;
     public const int N = 45;
     public const int P = 35;
     public const int U = 32;

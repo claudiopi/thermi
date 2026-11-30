@@ -78,13 +78,14 @@ public sealed partial class RepoRulesTests
     {
         ["Thermi.MacOS.Cli/Agents/LaunchAgents.cs"] = "the plists of thermi's LaunchAgents, which only a Mac's launchd reads",
         ["Thermi.MacOS.Cli/Agents/MacAgentEnvironment.cs"] = "the Mac's answers to the agents' commands, each through a file of its project that calls macOS",
+        ["Thermi.MacOS.Cli/Agents/OpenAtLogin.cs"] = "Open at login, as the overlay's LaunchAgent and the person's launchd keep it",
         ["Thermi.MacOS.Cli/Agents/OverlayState.cs"] = "the monitors the running overlay places its overlays on, which it tells thermi-cli on a Mac",
         ["Thermi.MacOS.Cli/Sensors/MacSocketFeed.cs"] =
             "the service's socket in the person's Library, trusted when the Mac's kernel says the person serves it, or launchd from a file of theirs",
         ["Thermi.MacOS/Agents/Registration.cs"] = "thermi register and unregister, which load the agents into the person's launchd and take them out",
         ["Thermi.MacOS/Desktop/FullScreen.cs"] = "an app full screen on a Mac's monitor, as the window server lists its windows",
+        ["Thermi.MacOS/Link/OverlayLink.cs"] = "the window's end of its link with the overlay, over the sockets of a file of its folder that calls macOS",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
-        ["Thermi.MacOS/Overlay/NoWindow.cs"] = "the overlay's link with a settings window where the Mac's build has none",
         ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
@@ -120,7 +121,8 @@ public sealed partial class RepoRulesTests
         ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
         ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
         ["/usr/lib/libSystem.B.dylib"] =
-            "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, and lstat's owner of a file and realpath, which .NET does not wrap",
+            "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
+            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, and setsid, which .NET does not wrap",
     };
 
     // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS

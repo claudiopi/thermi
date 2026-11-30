@@ -287,6 +287,10 @@ public sealed partial class OverlayTests
         var faded = Traced.NextAsync(thermi.Error, Traced.Faded, cancel);
         await Input.MoveAsync(mac.Session, onSecond.X - 30, onSecond.Y - 30, cancel);
         await faded;
+        // Faded, it still takes a double-click on a value, which opens the window on it.
+        var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
+        await Input.ClickAsync(mac.Session, onSecond.X, onSecond.Y, cancel, times: 2);
+        await shown;
 
         var moved = first.Items.Count - joined.Overlays[0].Items.Count;
         Assert.InRange(moved, 1, first.Items.Count - 1);
@@ -296,7 +300,7 @@ public sealed partial class OverlayTests
         Assert.Equal(ThermiConfigJson.Write(separated), ThermiConfigJson.Write(kept));
         Assert.Equal($"key {Input.Space}", key);
         Assert.Equal(1 + OverlaySizes.Step, grown.Overlays[0].Size, 6);
-        Assert.Skip("Undo, from the overlay's menu, waits for T17, and the faded overlay's double-click, which opens the window, for T22.");
+        Assert.Skip("Undo, from the overlay's menu, waits for T17.");
     }
 
     private static async Task<ThermiConfig> HoldAndDropAsync(

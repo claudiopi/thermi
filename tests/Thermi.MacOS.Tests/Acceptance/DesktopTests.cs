@@ -23,7 +23,7 @@ public sealed partial class DesktopTests
         ThemeChosen,
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task TheSettingsWindowWorksOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -35,8 +35,8 @@ public sealed partial class DesktopTests
         var other = (main.X + 400, main.Y + 100, 600, 400);
 
         // Every way a person opens it, first with it closed and then behind another app's window: one window, in front and
-        // focused, which once closed leaves no process.
-        foreach (var way in WaysToOpen(mac, thermi, pill, cancel))
+        // focused, which once closed leaves no process. The menus' ways come with the menus.
+        foreach (var way in WaysToOpen(mac, thermi, pill, cancel)[MenuWays..])
         {
             await OpensInFrontAsync(mac, thermi, other, way, cancel);
         }
@@ -54,6 +54,10 @@ public sealed partial class DesktopTests
 
         Assert.NotEqual(before, (await mac.ReadSettingsAsync(cancel)).Overlays[0].Size);
         Assert.Equal(new[] { thermi.Id }, await ThermisAsync(mac, cancel));
+        thermi.Kill();
+        await thermi.WaitForExitAsync(cancel);
+        await OutlivesTheOverlayAsync(mac, cancel);
+        Assert.Skip("The overlay's menu waits for T17, and thermi's item in the menu bar for T25.");
     }
 
     [Theory(Timeout = Bound.Test)]
@@ -85,6 +89,9 @@ public sealed partial class DesktopTests
         Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain) > 0);
         Assert.Equal("running", (string?)status["service"]);
     }
+
+    // The ways of WaysToOpen that a menu opens, which come first.
+    private const int MenuWays = 2;
 
     // The overlay's menu, thermi's in the menu bar, a double-click on the overlay, thermi settings, and opening the app.
     private static Func<Task>[] WaysToOpen(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
@@ -144,12 +151,49 @@ public sealed partial class DesktopTests
     private static async Task<int> WindowAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel) =>
         Assert.Single(await ThermisAsync(mac, cancel), pid => pid != thermi.Id);
 
-    // Esc closes the window in front, whose process ends.
+    // ⌘W closes the window in front, whose process ends.
     private static async Task ClosedAsync(TestMac mac, int window, CancellationToken cancel)
     {
         using var process = Process.GetProcessById(window);
-        await Input.KeyAsync(mac.Session, Input.Escape, cancel);
+        await Input.KeyAsync(mac.Session, Input.W, cancel, Input.Command);
         await process.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
+    }
+
+    // The window the overlay's agent starts outlives the overlay's end, where launchd ends the rest of the agent's process
+    // group, so it can show the overlay stopped and offer to start it.
+    private static async Task OutlivesTheOverlayAsync(TestMac mac, CancellationToken cancel)
+    {
+        await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
+        var overlay = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
+        // An overlay that is not traced tells neither when it listens nor when it started the window.
+        await LooksAsync(mac, $"lsof -a -U -Fn -p {overlay} | grep -q thermi-overlay.sock", cancel);
+        await mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel);
+        var child = await LooksAsync(mac, $"pgrep -P {overlay} -x thermi", cancel);
+        using var window = Process.GetProcessById(int.Parse(child, CultureInfo.InvariantCulture));
+        try
+        {
+            var (gui, _) = await mac.Session.DomainsAsync(cancel);
+            await mac.Session.RunAsync("kill", ["-TERM", $"{overlay}"], cancel: cancel);
+            await Launchd.EndedAsync(mac.Session, gui, Launchd.OverlayLabel, cancel);
+            // launchd ends what is left of the agent's group as it sees its process end; the window still runs a second later.
+            string[] watch = ["-c", $"for i in $(seq 10); do kill -0 {window.Id} || exit 1; sleep 0.1; done"];
+            var lives = await mac.Session.RunAsync("/bin/sh", watch, cancel: cancel);
+
+            Assert.Equal(0, lives.Exit);
+        }
+        finally
+        {
+            // No process of the session's started it, so the session would leave it running.
+            window.Kill();
+        }
+    }
+
+    // What the shell's command writes once it succeeds, which it tries every tenth of a second, for a line's bound.
+    private static async Task<string> LooksAsync(TestMac mac, string command, CancellationToken cancel)
+    {
+        string[] tries = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do {command} && exit 0; sleep 0.1; done; exit 1"];
+        var ran = await mac.Session.RunAsync("/bin/sh", tries, cancel: cancel);
+        return ran.Exit == 0 ? ran.Out.Trim() : throw new TimeoutException($"{command} did not succeed in {Bound.Line.TotalSeconds:0} s.");
     }
 
     // thermi's processes in the session, by their pids: the overlay's, and the window's while it is open.

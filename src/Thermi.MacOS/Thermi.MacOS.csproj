@@ -18,17 +18,18 @@
     <!-- The bundle's version, which the Finder shows and macOS takes as numbers alone: a preview's without its suffix. -->
     <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Replace($(Version), '-.*', ''))</ApplicationDisplayVersion>
     <ApplicationVersion>$(ApplicationDisplayVersion)</ApplicationVersion>
-    <!-- LibraryImport's generated marshalling of geteuid, in the file it shares with thermi-cli. -->
+    <!-- LibraryImport's generated marshalling of geteuid, in the file it shares with thermi-cli, and of proc_pidpath and proc_pidpath_audittoken. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- thermi register writes the agents' plists as thermi-cli writes and reads them, and loads them as the person whose id
-       thermi-cli asks; the overlay reads the person's service's socket as thermi-cli does, with the same checks of who
+       thermi-cli asks; the window sets Open at login as thermi-cli does; the overlay reads the person's service's socket as thermi-cli does, with the same checks of who
        serves it, and writes what thermi-cli reads of its monitors: the files are thermi-cli's, built into both, so neither
        program loads the other. -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <Compile Include="..\Thermi.MacOS.Cli\Agents\LaunchAgents.cs" Link="Agents\LaunchAgents.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Agents\Launchctl.cs" Link="Agents\Launchctl.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Agents\OpenAtLogin.cs" Link="Agents\OpenAtLogin.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Agents\OverlayState.cs" Link="Agents\OverlayState.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Native\Paths.cs" Link="Native\Paths.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Native\User.cs" Link="Native\User.cs" />
@@ -38,6 +39,9 @@
     <ProjectReference Include="..\Thermi.Cli\Thermi.Cli.csproj" />
     <ProjectReference Include="..\Thermi.Core\Thermi.Core.csproj" />
   </ItemGroup>
+
+  <!-- The settings window's page, embedded in thermi as on Windows, which WKWebView is served from. -->
+  <Import Project="..\SettingsPage.targets" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
 
   <!-- .NET for macOS builds only on a Mac with Xcode, and Windows and Linux build the whole solution too: there this project
        is plain net10.0 with no code and no package, so it builds nothing of thermi's and has nothing to lock. The lock file

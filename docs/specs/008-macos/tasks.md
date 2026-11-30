@@ -33,11 +33,11 @@
 - [ ] T18. The values' tooltips, a still pointer under an overlay shown again, and Busiest now: the pointer seeded from `NSEvent`'s place at start, so a click on a pill before any move takes it. (R25)
 - [ ] T19. Sleep and wake, the main loop's watchdog, and the second's beat: App Nap and timer coalescing held off, the tick's, the press watch's and the look's timers on the thread pool among them, with every overlay hidden too, and the service's agent not taken for background work. (R14, R26, R29) A3's row of the person's `thermi-cli` read no line in its first 5 s once on the CI, as launchd started the service, a background agent, with no log to tell why: it is skipped until then, which runs it again.
 - [ ] T20. How thermi ends: a Quit event, logout, SSH and root; Open at login kept by `thermi register` and Undo, and Login Items' switch. (R27, R28) `thermi register` keeps Open at login, and A25's row of a register again runs.
-- [ ] T21. The link between the overlay and the window, over a socket only the person opens. (R31)
+- [x] T21. The link between the overlay and the window, over a socket only the person opens. (R31)
 
 ## B5. The settings window
 
-- [ ] T22. The window's process with WKWebView, opened every way, a faded overlay's double-click among them, which A8 skips until then, with its previews painted by CoreGraphics, and the page's Playwright tests on WebKit in the macOS job. (R17) The app opened from the Finder while an overlay runs then opens the window, as the first start now only leaves the overlay to its agent and ends.
+- [x] T22. The window's process with WKWebView, opened every way, a faded overlay's double-click among them, which A8 skips until then, with its previews painted by CoreGraphics, and the page's Playwright tests on WebKit in the macOS job. (R17) The app opened from the Finder while an overlay runs then opens the window, as the first start now only leaves the overlay to its agent and ends.
 - [ ] T23. The Mac's appearance, accent, contrast and Reduce motion, the overlay's mark in the accent, Open at login, the Mac's words, and macOS's fixes, the overlay's start and the notifications among them, in every translation. (R18)
 - [ ] T24. The window as a Mac's: its traffic lights, zoom, full screen and tiling, its first place, the Dock, ⌘-Tab and its own menu bar, ⌘Q, its level while in front, and ⌘ in the shortcuts and fields. (R30)
 

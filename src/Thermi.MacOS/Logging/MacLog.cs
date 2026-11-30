@@ -26,9 +26,6 @@ internal static partial class MacLog
     [LoggerMessage(Level = LogLevel.Debug, Message = "While a press holds, the windows above the overlay at the pointer are {Windows}")]
     public static partial void WindowsAbove(this ILogger logger, string windows);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "This build has no settings window to open, on overlay {Overlay}")]
-    public static partial void NoWindow(this ILogger logger, int overlay);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "What the overlay tells agents could not be written to {Path}")]
     public static partial void StateNotWritten(this ILogger logger, string path, Exception error);
 

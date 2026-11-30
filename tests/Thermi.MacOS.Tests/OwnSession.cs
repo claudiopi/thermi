@@ -168,6 +168,9 @@ internal sealed class OwnSession : IAsyncDisposable
                 await RunAsync("launchctl", ["bootout", user, plist]).ConfigureAwait(false);
             }
 
+            // The window the overlay's agent started outlives it, in a session of its own, and would hear the next test's
+            // overlay: what of this build's thermi still runs ends, which never names the person's own.
+            await RunAsync("pkill", ["-f", $"^{Built.Thermi}"]).ConfigureAwait(false);
             await EndStartedAsync().ConfigureAwait(false);
         }
 
