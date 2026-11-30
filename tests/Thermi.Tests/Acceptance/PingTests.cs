@@ -246,12 +246,14 @@ public sealed class PingTests
     internal sealed class FakeEcho(Func<CancellationToken, Task<(IPStatus Status, long RoundTrip)>> answer) : IEcho
     {
         private readonly ConcurrentQueue<(string Host, TimeSpan Timeout, DateTimeOffset At)> _sent = new();
+        private bool _lateDone;
 
         public bool Up { get; init; } = true;
 
         public bool UpThrows { get; init; }
 
-        // The echo's second runs out as the check throws, as when the clock moves on from another thread meanwhile.
+        // The first echo's second runs out as the check throws, as when the clock moves on from another thread meanwhile. Only
+        // the first: an echo that ends late is sent again at once, so moving the clock on each would age every answer past stale.
         public bool ThrowsLate { get; init; }
 
         public TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -262,8 +264,9 @@ public sealed class PingTests
 
         public bool NetworkUp()
         {
-            if (ThrowsLate)
+            if (ThrowsLate && !_lateDone)
             {
+                _lateDone = true;
                 ((FakeTimeProvider)Clock).Advance(PingReader.Period);
             }
 
