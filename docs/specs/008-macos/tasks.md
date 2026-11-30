@@ -11,24 +11,24 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | Sensors: SMC, HID, IOReport, with no root | done |
 | `thermi-cli` and MCP | done; `preview` paints none, as on Linux |
 | Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; not yet seen at Retina or on two monitors |
-| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | broken with a real pointer; its cause is being found |
-| A double-click opens the settings window | missing: the window is B5 |
-| The overlay's menu, Copy as image, Undo (T17) | missing |
-| Tooltips and Busiest now (T18) | missing |
-| Sleep and wake, the watchdog, App Nap (T19) | missing |
-| How thermi ends, Open at login kept, Login Items (T20) | partial: `thermi register`, `unregister` and the first start; registering only once is in progress |
-| The overlay and window's link (T21) | missing |
-| The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | missing |
-| thermi's menu bar icon and the items' icons, with their menus (T25) | missing |
-| Hotkeys (T26) | missing |
-| Notices (T27) | missing |
-| The icon's Show overlays, Hide overlays and Settings, and a reopen (spec 002's R215 to R217) | missing |
+| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | each press logged, drags paced as a person's in the tests; waits for a person's pointer |
+| A double-click opens the settings window | built; waits for a person's pointer |
+| The overlay's menu, Copy as image, Undo (T17) | built; waits for a person's pointer |
+| Tooltips and Busiest now (T18) | built; waits for a person's pointer |
+| Sleep and wake, the watchdog, App Nap (T19) | built; waits for a person's sleep and wake |
+| How thermi ends, Open at login kept, Login Items (T20) | built; waits for a person's logout and Login Items |
+| The overlay and window's link (T21) | done |
+| The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | built; the page's tests pass in WebKit; waits for a person's keyboard |
+| thermi's menu bar icon and the items' icons, with their menus (T25) | built; waits for a person's pointer |
+| Hotkeys (T26) | built; waits for a person's keyboard |
+| Notices (T27) | built; waits for a session with Notification Center |
+| The icon's Show overlays, Hide overlays and Settings, and a reopen (spec 002's R215 to R217) | built; waits for a person's pointer |
 | Spec 009's first place, from the menu bar's items | missing: the Mac answers unknown |
 | The app's icon, the `.dmg`'s window and the name "thermi" | in progress |
 | The `.dmg` signed ad hoc | done; Gatekeeper blocks it until it is signed |
 | Signing and notarizing with the Developer ID (T29) | missing: waits on the owner's certificate |
-| The Homebrew cask (T28) | missing |
-| The updater, the hand-over and the levers (T30 to T32) | missing |
+| The Homebrew cask (T28) | built, with its `binary` stanza, as the person; installed by the CI's job |
+| The updater, the hand-over and the levers (T30 to T32) | the updater and the levers built, waiting on T29's team; the hand-over missing |
 | The release checks on the owner's Mac, with real input, Retina and two monitors (T33) | missing |
 
 ## B1. The ground
