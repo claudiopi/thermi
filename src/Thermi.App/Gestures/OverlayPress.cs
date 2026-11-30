@@ -72,9 +72,6 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     /// <summary>The corner of a floating overlay that resizes it, in pixels at 100 %, square.</summary>
     public const float CornerSize = 14;
 
-    // What a drag that lifted nothing lands within: no pill, as the whole overlay joins before one.
-    private static readonly IReadOnlySet<string> NoPill = new HashSet<string>(StringComparer.Ordinal);
-
     // When the press began, on the injected clock, which says whether it held long enough.
     private long _pressed;
 
@@ -170,11 +167,11 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         return written;
     }
 
-    // What a drag lifted may land within a pill of its label, which only the overlay under it can tell.
+    // A drag may land within a pill of its label, which only the overlay under it can tell.
     private DropTarget Target(Position cursor, Position? dragged) =>
         dragged is { } at && Drag is { } drag
         && DesktopGestures.JoinTarget(host.Shown(), Self, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
-            ? host.JoinAt(onto, point, drag is { Lifted: true, Carried: { } carried } ? DesktopGestures.Within(settings.Config, carried, onto) : NoPill)
+            ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Lifted ? drag.Carried : null, onto))
             : default;
 
     /// <summary>

@@ -34,8 +34,8 @@ public static class DesktopGestures
     /// was dropped on. What the press <see cref="Lifts"/>, <paramref name="carried"/>, joins the overlay it was dropped onto
     /// where the <paramref name="target"/> says, its own included, where it moves to that place, or becomes an overlay of its
     /// own where it was dropped; an item alone dropped on its own pill moves within it. Without one, the overlay merges into
-    /// the overlay it was dropped onto at that place too, or goes where it was dropped. A hold at the cap of overlays lifted
-    /// nothing, so its drop is refused wherever it lands.
+    /// the overlay it was dropped onto at that place too, within a pill as its one pill would, or goes where it was dropped.
+    /// A hold at the cap of overlays lifted nothing, so its drop is refused wherever it lands.
     /// </summary>
     public static DesktopDrop Release(ThermiConfig config, int overlay, Carried? carried, Position dropped, DropTarget target, SnapConfig? mark)
     {
@@ -55,7 +55,8 @@ public static class DesktopGestures
                 : new DesktopDrop(GestureKind.DragOff, OverlayEdits.DragOff(config, off.Item, dropped, mark, off.Alone));
         }
 
-        return target.Onto is { } onto && onto != overlay ? new DesktopDrop(GestureKind.Merge, OverlayEdits.Merge(config, overlay, onto, target.Before))
+        return target.Onto is { } onto && onto != overlay
+            ? new DesktopDrop(GestureKind.Merge, OverlayEdits.Merge(config, overlay, onto, target.Before, target.Within))
             : new DesktopDrop(GestureKind.Move, mark is { } snap ? OverlayEdits.Snap(config, overlay, snap) : OverlayEdits.Drop(config, overlay, dropped));
     }
 
@@ -190,10 +191,20 @@ public static class DesktopGestures
     }
 
     /// <summary>
-    /// The items of the overlay <paramref name="onto"/> whose pills a drop of <paramref name="carried"/> lands within, so it
-    /// joins them: every pill of its label, its own for an item carried alone, never its own for a pill, which stays put.
+    /// The items of the overlay <paramref name="onto"/> whose pills a drag of <paramref name="overlay"/> lands within, so it
+    /// joins them: what a hold <paramref name="lifted"/>, or else the whole overlay when it is one pill, since that pill
+    /// moves its overlay and joins as it would lifted; an overlay of several pills lands within none.
     /// </summary>
-    public static IReadOnlySet<string> Within(ThermiConfig config, Carried carried, int onto)
+    public static IReadOnlySet<string> Within(ThermiConfig config, int overlay, Carried? lifted, int onto) =>
+        (lifted ?? OnePill(config, overlay)) is { } carried ? Within(config, carried, onto) : new HashSet<string>(StringComparer.Ordinal);
+
+    private static Carried? OnePill(ThermiConfig config, int overlay) =>
+        ConfigEdits.HasOverlay(config, overlay) && config.Overlays[overlay].Items is [var first, ..] && !IsPart(config, overlay, first.Id)
+            ? new Carried(first.Id)
+            : null;
+
+    // Every pill of its label, its own for an item carried alone, never its own for a pill, which stays put.
+    private static HashSet<string> Within(ThermiConfig config, Carried carried, int onto)
     {
         if (ConfigEdits.Find(config, carried.Item) is not var (from, index) || !ConfigEdits.HasOverlay(config, onto))
         {

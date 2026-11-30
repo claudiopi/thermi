@@ -192,7 +192,7 @@ public sealed class OverlayEditTests
         var grip = DesktopGestures.Grip(config, on == "edge" ? null : on.Replace("value:", "", StringComparison.Ordinal), onLabel: !value);
         var carried = DesktopGestures.Holds(config, overlay, grip, time.GetElapsedTime(pressed)) ? grip : null;
         var pill = words.Length > 7 ? words[7] == "in" ? grip?.Item : words[7][3..] : null;
-        var landsIn = carried is not null && onto is { } joined && pill is not null && DesktopGestures.Within(config, carried, joined).Contains(pill);
+        var landsIn = onto is { } joined && pill is not null && DesktopGestures.Within(config, overlay, carried, joined).Contains(pill);
         var within = landsIn ? pill : null;
         var target = new DropTarget(onto, words.Length > 6 && words[6] != "-" ? words[6] : null, within);
         return DesktopGestures.Release(config, overlay, carried, dropped, target, mark).Result;
