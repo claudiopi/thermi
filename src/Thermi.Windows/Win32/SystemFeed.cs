@@ -44,6 +44,8 @@ internal sealed class SystemFeed(ISensorFeed sensors, TimeProvider time) : ISens
 
     public bool Taken => _sensors.Taken;
 
+    public bool PipeDenied => _sensors.PipeDenied;
+
     public async Task RunAsync(CancellationToken stop)
     {
         NetworkChange.NetworkAddressChanged += AddressChanged;

@@ -32,7 +32,8 @@
               "not-running",
               "frames-not-read",
               "overlay-cannot-show",
-              "overlay-not-running"
+              "overlay-not-running",
+              "service-refused"
             ]
           },
           "cause": {

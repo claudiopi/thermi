@@ -32,8 +32,8 @@ internal sealed partial class AgentCommands
         }
 
         var feed = environment.Sensors();
-        var (samples, state, taken) = await AgentSamples.TakeAsync(feed, 1, time, stop);
-        return samples is [var snapshot] ? Painted(settings.Config, overlay, snapshot, request.Scale) : (Unread(state, taken, null), null);
+        var (samples, state, taken, denied) = await AgentSamples.TakeAsync(feed, 1, time, stop);
+        return samples is [var snapshot] ? Painted(settings.Config, overlay, snapshot, request.Scale) : (Unread(state, taken, denied, null), null);
     }
 
     private async Task<AgentReply> PreviewAsync(AgentRequest request, CancellationToken stop) => (await PictureAsync(request, stop)).Reply;

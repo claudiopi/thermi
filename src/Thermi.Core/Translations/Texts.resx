@@ -2634,6 +2634,12 @@
   <data name="AgentText.OverlayNotRunningFixMac" xml:space="preserve">
     <value>Ask the person to open thermi on the Mac they are signed in to. Do not start it yourself. The sensors still read.</value>
   </data>
+  <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
+    <value>A sensor pipe of thermi's answered but refused this logon: it serves only sessions signed in at this PC, and one from the network, as over SSH, is not. On a per-user install, the pipe is the person's own thermi.</value>
+  </data>
+  <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
+    <value>Run thermi-cli in a session signed in at this PC, the only kind the sensors serve, or ask the person to read them there.</value>
+  </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>This build does not update itself</value>
   </data>

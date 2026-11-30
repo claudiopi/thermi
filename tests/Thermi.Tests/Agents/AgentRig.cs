@@ -35,6 +35,8 @@ internal sealed class RecordedFeed(
 
     public bool Taken => taken;
 
+    public bool PipeDenied => false;
+
     public async Task RunAsync(CancellationToken stop)
     {
         try

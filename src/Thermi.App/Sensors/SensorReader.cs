@@ -26,6 +26,9 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
     // The last connection reached was not the service's.
     private bool _taken;
 
+    // The last try to connect was refused by the system, as the service's pipe refuses a logon from the network.
+    private bool _denied;
+
     // When the last snapshot came, on the reader's thread alone; null before the first of a connection.
     private long? _heardAt;
 
@@ -36,6 +39,8 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
     public ServiceState State => _latest.State;
 
     public bool Taken => Volatile.Read(ref _taken) && State == ServiceState.Stopped;
+
+    public bool PipeDenied => Volatile.Read(ref _denied) && State == ServiceState.Stopped;
 
     protected TimeProvider Time => time;
 
@@ -182,9 +187,24 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
         }
     }
 
+    private async Task<(Stream Connection, bool Ours)> ReachAsync(CancellationToken stop)
+    {
+        try
+        {
+            var reached = await ConnectAsync(stop);
+            Volatile.Write(ref _denied, false);
+            return reached;
+        }
+        catch (Exception ex)
+        {
+            Volatile.Write(ref _denied, ex is UnauthorizedAccessException);
+            throw;
+        }
+    }
+
     private async Task ReadAsync(CancellationToken stop)
     {
-        var (connection, ours) = await ConnectAsync(stop);
+        var (connection, ours) = await ReachAsync(stop);
         await using (connection)
         {
             Volatile.Write(ref _taken, !ours);

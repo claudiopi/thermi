@@ -174,6 +174,8 @@ public sealed class PingFeedTests
 
         public ServiceState State => Latest is null ? ServiceState.Stopped : ServiceState.Running;
 
+        public bool PipeDenied => false;
+
         public void Send() => Received?.Invoke(this, EventArgs.Empty);
 
         public Task RunAsync(CancellationToken stop) =>

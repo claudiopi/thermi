@@ -34,6 +34,12 @@ public enum AgentProblem
 
     /// <summary>No overlay runs to tell the monitors, which on Linux and macOS only the overlay measures, as <c>monitors</c> says.</summary>
     OverlayNotRunning,
+
+    /// <summary>
+    /// A sensor pipe answered but refused this logon, as Windows refuses one from the network, as over SSH; on a per-user
+    /// install, the pipe can be the user's own host.
+    /// </summary>
+    ServiceRefused,
 }
 
 /// <summary>Why no overlay can show on a desktop, which the person fixes in different ways.</summary>
@@ -98,6 +104,8 @@ public enum AgentText
     FramesNotReadCauseMac,
     OverlayNotRunningCauseMac,
     OverlayNotRunningFixMac,
+    ServiceRefusedCause,
+    ServiceRefusedFix,
 }
 
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
@@ -131,6 +139,9 @@ public sealed record AgentFacts(ServiceState Service, bool Installed, bool Taken
 
     public bool SensorsOnly { get; init; }
 
+    /// <summary>Whether a sensor pipe answered but refused this logon, which tells a pipe that is there from a service that stopped.</summary>
+    public bool PipeDenied { get; init; }
+
     /// <summary>Whether this is a per-user install, which has no service: the user's own host serves while thermi runs.</summary>
     public bool PerUser { get; init; }
 
@@ -161,6 +172,7 @@ public static class AgentStatus
         {
             { Installed: false, PerUser: false } => [AgentProblem.ServiceMissing],
             { Taken: true } => [AgentProblem.PipeTaken],
+            { PipeDenied: true } => [AgentProblem.ServiceRefused],
             { Service: ServiceState.Stopped, PerUser: true } => [AgentProblem.NotRunning],
             { Service: ServiceState.Stopped } => [AgentProblem.ServiceStopped],
             { Service: ServiceState.Stale } => [AgentProblem.ServiceStale],
@@ -199,7 +211,7 @@ public static class AgentStatus
     /// <summary>The problem that keeps the service's readings from a read, or null when they are fresh.</summary>
     public static ProblemAnswer? Unread(AgentFacts facts) =>
         Of(facts).Problems.FirstOrDefault(problem => problem.Code is AgentProblem.ServiceMissing or AgentProblem.PipeTaken or AgentProblem.NotRunning
-            or AgentProblem.ServiceStopped or AgentProblem.ServiceStale);
+            or AgentProblem.ServiceStopped or AgentProblem.ServiceStale or AgentProblem.ServiceRefused);
 
     /// <summary>
     /// A problem's cause and fix; with the sensors alone installed, a fix sends the person to no menu or window, on Linux to
@@ -230,6 +242,7 @@ public static class AgentStatus
             AgentProblem.FramesNotRead => (AgentText.FramesNotReadCause, AgentText.FramesNotReadFix),
             AgentProblem.OverlayCannotShow => (AgentText.OverlayCannotShowCause, AgentText.OverlayCannotShowFix),
             AgentProblem.OverlayNotRunning => (AgentText.OverlayNotRunningCause, AgentText.OverlayNotRunningFix),
+            AgentProblem.ServiceRefused => (AgentText.ServiceRefusedCause, AgentText.ServiceRefusedFix),
             _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
         };
         return new ProblemAnswer(problem, Texts.English.Of(cause), Texts.English.Of(fix));
@@ -248,7 +261,7 @@ public static class AgentStatus
         AgentProblem.SettingsBroken when sensorsOnly => (AgentText.SettingsBrokenCause, AgentText.SettingsBrokenFixLinuxSensorsOnly),
         // Said as on Windows: they name nothing of Windows', or never happen on Linux, as a per-user install's.
         AgentProblem.ServiceMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.FramesNotRead
-            or AgentProblem.OverlayCannotShow or AgentProblem.OverlayNotRunning => null,
+            or AgentProblem.OverlayCannotShow or AgentProblem.OverlayNotRunning or AgentProblem.ServiceRefused => null,
         _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
     };
 
@@ -264,7 +277,8 @@ public static class AgentStatus
         AgentProblem.OverlayNotRunning => (AgentText.OverlayNotRunningCauseMac, AgentText.OverlayNotRunningFixMac),
         // Said as on Windows: they name nothing of Windows', or never happen on a Mac, which has no driver, no install for
         // one person apart from a service, and no desktop that cannot show the overlay.
-        AgentProblem.DriverMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.OverlayCannotShow => null,
+        AgentProblem.DriverMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.OverlayCannotShow
+            or AgentProblem.ServiceRefused => null,
         _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
     };
 }

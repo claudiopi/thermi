@@ -28,6 +28,8 @@ internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFe
 
     public bool Taken => inner.Taken;
 
+    public bool PipeDenied => inner.PipeDenied;
+
     /// <summary>Follows the settings <paramref name="settings"/> gives, as <see cref="PingReader.Follow"/> does.</summary>
     public void Follow(Func<ThermiConfig?>? settings) => reader.Follow(settings);
 

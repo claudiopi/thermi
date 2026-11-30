@@ -110,7 +110,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
             {
                 if (snapshot is null)
                 {
-                    return Unread(feed.State, feed.Taken, snapshot);
+                    return Unread(feed.State, feed.Taken, feed.PipeDenied, snapshot);
                 }
 
                 // A sensor of the first line that drops out of a later one reads as missing, never as a name of nothing.
@@ -136,18 +136,19 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     private async Task<AgentReply> StatusAsync(CancellationToken stop)
     {
         var feed = environment.Sensors();
-        var (samples, state, taken) = await AgentSamples.TakeAsync(feed, 1, time, stop);
+        var (samples, state, taken, denied) = await AgentSamples.TakeAsync(feed, 1, time, stop);
         var settings = await SettingsAsync();
-        return new AgentReply(AgentExit.Done, AgentJson.Write(AgentStatus.Of(Facts(state, taken, samples.Count > 0 ? samples[^1] : null, settings.Problem))));
+        var facts = Facts(state, taken, samples.Count > 0 ? samples[^1] : null, settings.Problem) with { PipeDenied = denied };
+        return new AgentReply(AgentExit.Done, AgentJson.Write(AgentStatus.Of(facts)));
     }
 
     private async Task<AgentReply> ReadAsync(AgentRequest request, CancellationToken stop)
     {
         var settings = (await SettingsAsync()).Config;
-        var (samples, state, taken) = await AgentSamples.TakeAsync(Sensors(() => settings), request.Seconds, time, stop);
+        var (samples, state, taken, denied) = await AgentSamples.TakeAsync(Sensors(() => settings), request.Seconds, time, stop);
         if (samples.Count == 0)
         {
-            return Unread(state, taken, null);
+            return Unread(state, taken, denied, null);
         }
 
         var answer = AgentReads.Read(samples, settings, request.Ids, environment.Os);
@@ -157,10 +158,10 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     private async Task<AgentReply> SensorsAsync(AgentRequest request, CancellationToken stop)
     {
         var settings = (await SettingsAsync()).Config;
-        var (samples, state, taken) = await AgentSamples.TakeAsync(Sensors(() => settings), 1, time, stop);
+        var (samples, state, taken, denied) = await AgentSamples.TakeAsync(Sensors(() => settings), 1, time, stop);
         return samples is [var snapshot]
             ? new AgentReply(AgentExit.Done, AgentJson.Write(AgentViews.Sensors(snapshot, settings, request.Search, request.Types)))
-            : Unread(state, taken, null);
+            : Unread(state, taken, denied, null);
     }
 
     // What an edit reads with the service stopped: no sensor but the ping's, which needs no service, where the host pings.
@@ -211,9 +212,10 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
             About = environment.About(),
         };
 
-    private AgentReply Unread(Core.Tray.ServiceState state, bool taken, Snapshot? latest)
+    private AgentReply Unread(Core.Tray.ServiceState state, bool taken, bool denied, Snapshot? latest)
     {
-        var problem = AgentStatus.Unread(Facts(state, taken, latest, settings: null)) ?? AgentStatus.Said(AgentProblem.ServiceStale, os: environment.Os);
+        var facts = Facts(state, taken, latest, settings: null) with { PipeDenied = denied };
+        var problem = AgentStatus.Unread(facts) ?? AgentStatus.Said(AgentProblem.ServiceStale, os: environment.Os);
         return new AgentReply(AgentExit.NoSensors, Error: $"{problem.Cause} {problem.Fix}");
     }
 

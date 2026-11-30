@@ -19,7 +19,7 @@ internal static class AgentSamples
     public static readonly TimeSpan NextWait = TimeSpan.FromSeconds(3);
 
     /// <summary>The first <paramref name="count"/> snapshots, or fewer when the service went quiet first, with how it stands.</summary>
-    public static async Task<(IReadOnlyList<Snapshot> Samples, ServiceState State, bool Taken)> TakeAsync(
+    public static async Task<(IReadOnlyList<Snapshot> Samples, ServiceState State, bool Taken, bool PipeDenied)> TakeAsync(
         ISensorFeed feed,
         int count,
         TimeProvider time,
@@ -40,7 +40,7 @@ internal static class AgentSamples
             }
         }
 
-        return (samples, samples.Count > 0 ? ServiceState.Running : feed.State, feed.Taken);
+        return (samples, samples.Count > 0 ? ServiceState.Running : feed.State, feed.Taken, feed.PipeDenied);
     }
 
     /// <summary>

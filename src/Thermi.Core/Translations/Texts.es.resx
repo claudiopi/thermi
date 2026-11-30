@@ -2682,6 +2682,12 @@
   <data name="AgentText.OverlayNotRunningFixMac" xml:space="preserve">
     <value>Pedile a la persona que abra thermi en la Mac en la que tiene la sesión abierta. No lo inicies vos. Los sensores se siguen leyendo.</value>
   </data>
+  <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
+    <value>Un canal de sensores de thermi respondió pero rechazó este inicio de sesión: solo atiende sesiones abiertas en esta PC, y una que viene de la red, como por SSH, no lo es. En una instalación para una sola persona, el canal es el propio thermi de esa persona.</value>
+  </data>
+  <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
+    <value>Corré thermi-cli en una sesión abierta en esta PC, la única que atienden los sensores, o pedile a la persona que los lea ahí.</value>
+  </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>Esta compilación no se actualiza sola</value>
   </data>

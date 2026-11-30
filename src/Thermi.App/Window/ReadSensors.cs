@@ -43,6 +43,8 @@ internal sealed class ReadSensors(ISensorFeed feed, ILogger log) : ISensorFeed
 
     public bool Taken => feed.Taken;
 
+    public bool PipeDenied => feed.PipeDenied;
+
     public Task RunAsync(CancellationToken stop) => feed.RunAsync(stop);
 
     /// <summary>

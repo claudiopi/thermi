@@ -102,7 +102,7 @@ internal sealed partial class AgentCommands
             }
         }
 
-        return ResultOf(finder, gate) is { } result ? await FoundAsync(result, last!, use) : Unread(feed.State, feed.Taken, last);
+        return ResultOf(finder, gate) is { } result ? await FoundAsync(result, last!, use) : Unread(feed.State, feed.Taken, feed.PipeDenied, last);
     }
 
     private static FanFinderResult? ResultOf(FinderRun finder, Lock gate)

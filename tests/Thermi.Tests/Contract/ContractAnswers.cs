@@ -54,5 +54,6 @@ internal static class ContractAnswers
 
         var perUser = new AgentFacts(ServiceState.Stopped, Installed: false, Taken: false, Latest: null, ConfigProblem.Missing) { PerUser = true };
         yield return ("status", AgentJson.Write(AgentStatus.Of(perUser)));
+        yield return ("status", AgentJson.Write(AgentStatus.Of(perUser with { PerUser = false, Installed = true, PipeDenied = true })));
     }
 }

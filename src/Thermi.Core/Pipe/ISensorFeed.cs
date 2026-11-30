@@ -24,5 +24,11 @@ public interface ISensorFeed
     /// <summary>Whether, the service stopped, a program other than it holds a pipe of its name, which the service then waits out.</summary>
     bool Taken => false;
 
+    /// <summary>
+    /// Whether, the service out of reach, a sensor pipe or socket answered but the system refused this logon its
+    /// connection, as Windows refuses one from the network: it is there, so it is no stopped service.
+    /// </summary>
+    bool PipeDenied { get; }
+
     Task RunAsync(CancellationToken stop);
 }

@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 65 .NET and 1 page cases
+**Budget**: 66 .NET and 1 page cases
 
 thermi exists because AI agents running for hours cooked their owner's PC, so an agent can ask how hot the PC is, back off when it runs hot, and set thermi up for the person. `thermi-cli` gives it the sensors and the settings from a command line or as an MCP server, with or without an overlay on screen, and the person decides in Settings whether agents may change anything. Other programs, a terminal's status bar, an orchestrator that throttles its agents, a desktop widget, read the same sensors through a contract that stays stable, also with the sensors installed alone. The decisions are in `docs/adr/0013-agents-cli-and-mcp.md`.
 
@@ -19,6 +19,7 @@ thermi exists because AI agents running for hours cooked their owner's PC, so an
 ### Reading
 
 - R5. `status` says whether the sensor service runs and its data is fresh, whether the driver looks missing, whether an overlay runs, and why the settings file cannot be used, if it cannot; each problem says, for an agent, its cause and what a person does to fix it.
+- R35. When a sensor pipe answers but Windows refuses it to `thermi-cli`'s logon, as the service's refuses one from the network such as over SSH, since it serves only sessions signed in at the PC, `status` says `service-refused`, never that the service stopped, and a command that reads ends with 3 and says the same.
 - R6. `read` with no ids gives every metric and every item of every overlay but network addresses, which only an id asks for; with ids, those alone, each a metric (`cpu.temperature`), a sensor id or an item id. A metric reads as the first overlay maps it, the CPU fan it was given included. Each value has its unit, and one that cannot be read is null with why, never 0.
 - R7. `read --seconds n`, n from 1 to 60, samples once a second for n seconds and gives each value's minimum, maximum, average and number of samples, beside the last.
 - R8. Each item read gives its level as the overlay judges it: normal, warning or critical, with the thresholds that decide it.

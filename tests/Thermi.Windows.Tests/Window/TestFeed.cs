@@ -16,6 +16,8 @@ internal sealed class TestFeed : ISensorFeed
 
     public ServiceState State { get; set; } = ServiceState.Running;
 
+    public bool PipeDenied => false;
+
     public Task RunAsync(CancellationToken stop)
     {
         Received?.Invoke(this, EventArgs.Empty);

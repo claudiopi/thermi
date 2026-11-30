@@ -264,6 +264,15 @@
       "description": "Given a recording and settings with two overlays of different sizes, when Windows paints an agent's picture of the second at a scale, then it is a PNG that decodes to the size the overlay's painter measures for that overlay at its size times the scale, the size the agents' measure says, laid on the taskbar's color, or high contrast's.",
       "check": "AnAgentsPictureIsTheOverlayOnTheTaskbar",
       "passes": true
+    },
+    {
+      "id": "A33",
+      "covers": [
+        "R35"
+      ],
+      "description": "Given a real pipe whose DACL admits SYSTEM alone, read through the feeds the agents' environment stacks, as the service's refuses a logon over SSH, when status and read run, then status says service-refused and not service-stopped, and read ends with 3 saying its cause and fix.",
+      "check": "APipeThatRefusesThisLogonIsNoStoppedService",
+      "passes": true
     }
   ]
 }

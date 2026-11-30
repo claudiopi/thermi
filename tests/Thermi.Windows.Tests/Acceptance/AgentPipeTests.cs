@@ -1,6 +1,8 @@
 extern alias sensors;
 
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -106,6 +108,60 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
+    // A pipe that admits SYSTEM alone refuses the test as the service's refuses a logon from the network, as over SSH:
+    // thermi-cli, through the feeds the agents' environment stacks, says so, never that the service stopped.
+    [Fact]
+    public async Task APipeThatRefusesThisLogonIsNoStoppedService()
+    {
+        _folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
+        var system = new PipeSecurity();
+        system.AddAccessRule(
+            new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
+        using var server = NamedPipeServerStreamAcl.Create(
+            _pipe, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, system);
+        using var stop = new CancellationTokenSource();
+        var listening = server.WaitForConnectionAsync(stop.Token);
+        var ticking = Seconds(stop.Token);
+        var environment = new AgentEnvironment(
+            _folder.File,
+            () => new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new FixedPipe(_pipe, _ => true)), _clock),
+            new StartWithWindows(@"Software\thermi-tests\unused", @"Software\thermi-tests\unused", "thermi.exe"),
+            NullLogger.Instance)
+        {
+            Echo = null,
+            Installed = () => true,
+            PerUser = () => false,
+            Overlay = () => false,
+            SensorsOnly = () => false,
+        };
+        using var commands = new AgentCommands(environment, _clock);
+        try
+        {
+            var status = await Within(commands.RunAsync(new AgentRequest(AgentVerb.Status), stop.Token));
+            var read = await Within(commands.RunAsync(new AgentRequest(AgentVerb.Read), stop.Token));
+
+            var said = AgentStatus.Said(AgentProblem.ServiceRefused);
+            Assert.Equal(["service-refused"], JsonNode.Parse(status.Json!)!["problems"]!.AsArray().Select(problem => (string)problem!["code"]!));
+            Assert.Equal((AgentExit.NoSensors, $"{said.Cause} {said.Fix}"), (read.Exit, read.Error));
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await listening.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            await ticking.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        }
+    }
+
+    // The agents' clock, a second each few milliseconds, so a read's wait for its first snapshot ends soon.
+    private async Task Seconds(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
     // A wait the real clock bounds, as the agents' clock stands still while a feed hears nothing.
     private static Task<T> Within<T>(Task<T> work) => work.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
 
@@ -191,6 +247,8 @@ public sealed class AgentPipeTests : IDisposable
             public ServiceState State => feed.State;
 
             public bool Taken => feed.Taken;
+
+            public bool PipeDenied => feed.PipeDenied;
 
             public async Task RunAsync(CancellationToken stop)
             {
