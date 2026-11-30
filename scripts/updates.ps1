@@ -12,7 +12,7 @@ Every other command goes to thermi-releases (src/Thermi.Releases), which writes 
 a channels folder laid out as the server is:
   keys --out <folder>
   publish --folder <channels> --channel beta --version 0.9.1 --zip x64=<zip> arm64=<zip> [--msi x64=<msi> arm64=<msi>] --base-url <url>
-          [--rollout 10] [--urgent]
+          [--app <the Mac's thermi.app, zipped>] [--rollout 10] [--urgent]
   promote --folder <channels> [--from beta --to stable] [--rollout 100]
   rollback | disable | refresh | unrevoke --folder <channels> --channel stable
   revoke --folder <channels> --channel stable --release-key <release.pub.pem> --backup-key <backup.key.pem>
@@ -20,6 +20,7 @@ a channels folder laid out as the server is:
   serve --folder <channels> [--port 8765]
 The levers sign with --key <private PEM>, or the PEM in THERMI_UPDATES_KEY, and open the signed histories with the public
 keys in --trust <folder>, release.pub.pem and backup.pub.pem, or THERMI_UPDATES_RELEASE_PUB and THERMI_UPDATES_BACKUP_PUB.
+Given --tap <folder>, a lever also writes the Homebrew tap's Casks/thermi.rb for the Mac's app stable then offers.
 With --repository, on Linux, the levers act on the Linux repositories in that folder instead (scripts/repository.ps1):
   publish <version> --packages <folder of scripts/linux-packages.ps1> | promote [--from beta --to stable] | rollback
   | disable | sign | restore --before-last | status, each with --repository <folder> --channel stable|beta

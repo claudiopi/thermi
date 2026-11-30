@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using Thermi.Core.Updates;
 
@@ -73,9 +74,30 @@ internal sealed class ChannelFolder(string root, byte[] release, byte[] backup)
     /// folder, where it is served from <paramref name="baseUrl"/>: a file already there must be the same bytes, since a
     /// version's files never change.
     /// </summary>
-    public Package Add(ReleaseVersion version, string processor, string file, Uri baseUrl, bool msi = false)
+    public Package Add(ReleaseVersion version, string processor, string file, Uri baseUrl, bool msi = false) =>
+        Add(msi ? $"msis/{version}/thermi-{version}-{processor}.msi" : $"zips/{version}/thermi-{version}-{processor}.zip", file, baseUrl);
+
+    /// <summary>
+    /// Copies the Mac's zip of <paramref name="version"/> as <see cref="Add(ReleaseVersion, string, string, Uri, bool)"/>
+    /// does, once every entry is one a Mac unpacks: a zip it would refuse is refused here, before any Mac sees it.
+    /// </summary>
+    public Package AddMac(ReleaseVersion version, string file, Uri baseUrl)
     {
-        var name = msi ? $"msis/{version}/thermi-{version}-{processor}.msi" : $"zips/{version}/thermi-{version}-{processor}.zip";
+        using (var zip = ZipFile.OpenRead(file))
+        {
+            var app = Path.Combine(root, "thermi.app");
+            if (zip.Entries.FirstOrDefault(entry => ZipEntries.AppTarget(app, entry.FullName, entry.ExternalAttributes) is null) is { } refused)
+            {
+                throw new InvalidOperationException(
+                    $"{file} holds {refused.FullName}, which a Mac refuses: zip thermi.app with ditto -c -k --norsrc --noextattr --keepParent.");
+            }
+        }
+
+        return Add($"zips/{version}/thermi-{version}-macos-arm64.zip", file, baseUrl);
+    }
+
+    private Package Add(string name, string file, Uri baseUrl)
+    {
         var target = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar));
         var bytes = File.ReadAllBytes(file);
         if (File.Exists(target) && !File.ReadAllBytes(target).AsSpan().SequenceEqual(bytes))

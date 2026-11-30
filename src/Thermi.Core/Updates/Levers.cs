@@ -15,6 +15,19 @@ public sealed record ChannelHistory(IReadOnlyList<Manifest> Published)
     public Manifest? Current => Published.Count > 0 ? Published[^1] : null;
 
     /// <summary>
+    /// The Mac's app a new install takes, as the cask installs it: the newest the channel published, up to the version it
+    /// offers now and not withdrawn since, so a rollback to a version that had none falls back to an earlier one, never
+    /// to the one taken back. Null when there is none, or the channel is off.
+    /// </summary>
+    public (ReleaseVersion Version, Package App)? MacApp =>
+        Current is { Version: { } offered, Disabled: false } current
+            ? Published.Reverse()
+                .Where(manifest => manifest is { Version: { } version, Mac: not null } && version <= offered && !current.Withdrawn.Contains(version))
+                .Select(manifest => ((ReleaseVersion, Package)?)(manifest.Version!, manifest.Mac!))
+                .FirstOrDefault()
+            : null;
+
+    /// <summary>
     /// The history <paramref name="sealedOne"/> holds when the release or the backup key signed it; empty for none; null
     /// for one neither signed, or that is no history. An older one signed replays: a lever then signs a sequence PCs have
     /// passed, which they refuse, so it only withholds updates, as whoever holds the server can anyway.
@@ -74,7 +87,7 @@ public static class Levers
             return new LeverResult(channels, $"{channel} offers {offered}, above {version}: a channel never goes back; use rollback.");
         }
 
-        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis)))
+        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis) && current.Mac == files.Mac))
         {
             return new LeverResult(channels, $"{version} was published with other files: a version's files never change; publish a new version.");
         }
@@ -89,6 +102,7 @@ public static class Levers
             Version = version,
             Packages = files.Zips,
             Msis = files.Msis,
+            Mac = files.Mac,
             Rollout = rollout,
             Urgent = urgent,
             Disabled = false,
@@ -102,6 +116,7 @@ public static class Levers
                 Version = version,
                 Packages = files.Zips,
                 Msis = files.Msis,
+                Mac = files.Mac,
                 Rollout = 100,
                 Urgent = urgent,
                 Disabled = false,
@@ -142,6 +157,7 @@ public static class Levers
             Version = before.Version,
             Packages = before.Packages,
             Msis = before.Msis,
+            Mac = before.Mac,
             Rollout = 100,
             Urgent = false,
             Disabled = false,

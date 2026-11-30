@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
 using Thermi.Core.Translations;
 using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Acceptance;
 
 /// <summary>What spec 004's updates decide without Windows: what a PC takes, when it switches, if that worked, the levers, About.</summary>
-public sealed class UpdateTests
+public sealed partial class UpdateTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 21, 0, 0, TimeSpan.Zero);
 
@@ -193,10 +192,20 @@ public sealed class UpdateTests
         channels = Done(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), zips, 100, urgent: false, Now));
         Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.0.5"), zips, 100, urgent: false, Now).Refused);
         Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), other, 100, urgent: false, Now).Refused);
+        Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), zips with { Mac = Zip }, 100, urgent: false, Now).Refused);
 
         channels = Done(Levers.Promote(channels, Manifest.Beta, Manifest.Stable, rollout: 10, urgent: null, Now));
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
+
+        // The Mac's app a new install takes is the newest stable published and has not taken back.
+        Assert.Null(channels[Manifest.Stable].MacApp);
+        var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
+        Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
+        macs = Done(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), zips, 100, urgent: false, Now));
+        Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
+        Assert.Null(Done(Levers.RollBack(Done(Levers.RollBack(macs, Manifest.Stable, Now)), Manifest.Stable, Now))[Manifest.Stable].MacApp);
+        Assert.Null(Done(Levers.Disable(macs, Manifest.Stable, Now))[Manifest.Stable].MacApp);
 
         // A rollback withdraws the version and offers the one before it; a channel off keeps its version.
         channels = Done(Levers.RollBack(channels, Manifest.Stable, Now));
@@ -289,10 +298,13 @@ public sealed class UpdateTests
             good with { Packages = Zips("x64", Zip with { Size = ManifestEnvelope.MaxPackage + 1 }) },
             good with { Packages = Zips("x64", Zip with { Sha256 = new string('A', 64) }) },
             good with { Packages = Zips("x64", Zip with { Sha256 = "ab" }) },
+            good with { Mac = Zip with { Url = new Uri("http://updates.thermi.app/z.zip") } },
         ];
 
         Assert.All(refused, manifest =>
             Assert.Equal(ManifestProblem.Invalid, ManifestEnvelope.Open(ManifestEnvelope.Seal(manifest, key), release, release).Problem));
+        // A Mac's app beside Windows' zips opens on every PC.
+        Assert.Equal(Zip, ManifestEnvelope.Open(ManifestEnvelope.Seal(good with { Mac = Zip }, key), release, release).Manifest!.Mac);
         var local = good with { Packages = Zips("arm64", Zip with { Url = new Uri("http://127.0.0.1:8765/v1/z.zip") }) };
         Assert.Null(ManifestEnvelope.Open(ManifestEnvelope.Seal(local, key), release, release).Problem);
         // A package signed without its hash or its address is no package either.
@@ -372,26 +384,5 @@ public sealed class UpdateTests
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
             Assert.Equal(ready is not null, said.Contains(ready ?? "-", StringComparison.Ordinal));
         });
-    }
-
-    private static string? None(string text) => text == "-" ? null : text;
-
-    private static IReadOnlyDictionary<string, ChannelHistory> Done(LeverResult result)
-    {
-        Assert.Null(result.Refused);
-        return result.Channels;
-    }
-
-    private static string Offers(IReadOnlyDictionary<string, ChannelHistory> channels) =>
-        $"{channels[Manifest.Stable].Current?.Version} {channels[Manifest.Beta].Current?.Version}";
-
-    // The envelope of the manifest's JSON without its x64 package's field, signed by the key all the same.
-    private static byte[] Without(Manifest manifest, string field, ECDsa key)
-    {
-        var body = JsonNode.Parse(Convert.FromBase64String((string)JsonNode.Parse(ManifestEnvelope.Seal(manifest, key))!["manifest"]!))!;
-        body["packages"]!["x64"]!.AsObject().Remove(field);
-        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
-        var signature = Convert.ToBase64String(key.SignData(bytes, HashAlgorithmName.SHA256));
-        return Encoding.UTF8.GetBytes(new JsonObject { ["manifest"] = Convert.ToBase64String(bytes), ["signature"] = signature }.ToJsonString());
     }
 }

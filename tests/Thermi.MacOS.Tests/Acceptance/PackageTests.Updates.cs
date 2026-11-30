@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
 
 namespace Thermi.MacOS.Tests.Acceptance;
@@ -42,8 +43,9 @@ public sealed partial class PackageTests
         var session = mac.Session;
         var installed = await InstallAsync(session, cancel);
         var levers = new Levers(session);
-        await levers.RunAsync(["publish", "--channel", "stable", "--version", "1.1.0", "--app", Path.Combine(AppOf(row), "thermi.app.zip")], cancel);
-        var (checkedIt, before, after, status) = await CheckAsync(session, installed, levers.Url, row == Offered.CannotWrite, cancel);
+        var app = Path.Combine(AppOf(row), "thermi.app.zip");
+        await levers.PullAsync(["publish", "--channel", "stable", "--version", "1.1.0", "--app", app, "--base-url", Levers.Url], cancel);
+        var (checkedIt, before, after, status) = await CheckAsync(session, installed, Levers.Url, row == Offered.CannotWrite, cancel);
         var previous = Path.Combine(session.Home, "Library", "Application Support", "thermi", "previous", "thermi.app");
         var log = string.Concat(Directory.EnumerateFiles(Path.Combine(session.Home, "Library", "Logs", "thermi")).Select(File.ReadAllText));
 
@@ -117,49 +119,52 @@ public sealed partial class PackageTests
         Assert.Equal(0, after.Differing(shown));
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task TheLeversPublishTheMacApp()
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
         var levers = new Levers(session);
-        var newer = await AppZipAsync(Path.Combine(Packed, "newer", "thermi.app.zip"), cancel);
-        // The build's own app, as an earlier version that stable offers first, for the rollback to go back to.
-        var zipped = Path.Combine(session.Temporary, "thermi.app.zip");
-        Assert.Equal(0, (await session.RunAsync("ditto", ["-c", "-k", "--keepParent", Built.App, zipped], cancel: cancel)).Exit);
-        var earlier = await AppZipAsync(zipped, cancel);
-        await levers.RunAsync(["publish", "--channel", "stable", "--version", "1.0.0", "--app", zipped], cancel);
+        // The build's own app as the version stable offers first, for the rollback to go back to, and as the newer one the
+        // same app zipped into other bytes, compressed less: a lever signs what a zip is, never what its app is.
+        var earlier = await AppZipAsync(session, "9", cancel);
+        var newer = await AppZipAsync(session, "1", cancel);
+        await levers.PullAsync(["publish", "--channel", "stable", "--version", "1.0.0", "--app", earlier.Path, "--base-url", Levers.Url], cancel);
 
-        // What each lever leaves its channel offering, and stable's in the tap's cask; disabled, a channel offers nothing new.
-        (string[] Lever, string Channel, string Version, AppZip? App)[] pulled =
+        // What each lever leaves its channel offering, and stable's in the tap's cask, which a channel turned off leaves be.
+        (string[] Lever, string Channel, string Version, AppZip App, bool Disabled)[] pulled =
         [
-            (["publish", "--channel", "beta", "--version", "1.1.0", "--app", newer.Path], "beta", "1.1.0", newer),
-            (["promote", "--from", "beta", "--to", "stable"], "stable", "1.1.0", newer),
-            (["rollback", "--channel", "stable"], "stable", "1.0.0", earlier),
-            (["disable", "--channel", "stable"], "stable", "1.0.0", null),
+            (["publish", "--channel", "beta", "--version", "1.1.0", "--app", newer.Path, "--base-url", Levers.Url], "beta", "1.1.0", newer, false),
+            (["promote", "--from", "beta", "--to", "stable"], "stable", "1.1.0", newer, false),
+            (["rollback", "--channel", "stable"], "stable", "1.0.0", earlier, false),
+            (["disable", "--channel", "stable"], "stable", "1.0.0", earlier, true),
         ];
 
-        foreach (var (lever, channel, version, app) in pulled)
+        foreach (var (lever, channel, version, app, disabled) in pulled)
         {
-            await levers.RunAsync(lever, cancel);
-            var manifest = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(levers.Channels, channel, "manifest.json"), cancel))!;
+            await levers.PullAsync(lever, cancel);
+            // Each manifest opens as a Mac opens it, with the keys a build holds, and offers the Mac's app.
+            var manifest = levers.Offered(channel);
             var cask = await File.ReadAllTextAsync(Path.Combine(levers.Tap, "Casks", "thermi.rb"), cancel);
-            // Each manifest is signed as on Windows, and names the Mac's app while a release is out.
-            Assert.Equal(0, (await levers.VerifyAsync(channel, cancel)).Exit);
-            Assert.True(app is null || Offers(manifest["release"], version, app), $"{lever[0]} wrote {manifest}");
-            Assert.True(app is null || channel != "stable" || (cask.Contains($"version \"{version}\"", StringComparison.Ordinal)
+            Assert.True(
+                manifest is { Version: { } offered, Mac: { } mac } && offered.ToString() == version && mac.Size == app.Size && mac.Sha256 == app.Sha
+                    && manifest.Disabled == disabled,
+                $"{lever[0]} left {channel} offering {manifest?.Version} with {manifest?.Mac}");
+            Assert.True(channel != "stable" || (cask.Contains($"version \"{version}\"", StringComparison.Ordinal)
                 && cask.Contains($"sha256 \"{app.Sha}\"", StringComparison.Ordinal)), $"{lever[0]} left the cask {cask}");
         }
     }
 
-    private static bool Offers(JsonNode? release, string version, AppZip app) =>
-        (string?)release?["version"] == version && (long?)release?["mac"]?["size"] == app.Size && (string?)release?["mac"]?["sha256"] == app.Sha;
-
-    // A zipped app, as a manifest and the cask name it: its size and SHA-256.
-    private static async Task<AppZip> AppZipAsync(string path, CancellationToken cancel)
+    // The build's app zipped as a release zips it, at a compression level, with its size and SHA-256, as a manifest and the
+    // cask name it.
+    private static async Task<AppZip> AppZipAsync(OwnSession session, string level, CancellationToken cancel)
     {
-        await using var zip = File.OpenRead(path);
-        return new AppZip(path, zip.Length, Convert.ToHexStringLower(await SHA256.HashDataAsync(zip, cancel)));
+        var zipped = Path.Combine(session.Temporary, $"{Guid.NewGuid():N}.zip");
+        string[] pack = ["-c", "-k", "--norsrc", "--noextattr", "--zlibCompressionLevel", level, "--keepParent", Built.App, zipped];
+        var ditto = await session.RunAsync("ditto", pack, cancel: cancel);
+        Assert.True(ditto.Exit == 0, ditto.Error);
+        await using var zip = File.OpenRead(zipped);
+        return new AppZip(zipped, zip.Length, Convert.ToHexStringLower(await SHA256.HashDataAsync(zip, cancel)));
     }
 
     private sealed record AppZip(string Path, long Size, string Sha);
@@ -201,37 +206,54 @@ public sealed partial class PackageTests
     private static async Task<string> VersionAsync(OwnSession session, string app, CancellationToken cancel) =>
         (string)(await PlistAsync(session, Path.Combine(app, "Contents", "Info.plist"), cancel))["CFBundleShortVersionString"]!;
 
-    /// <summary>The owner's levers of spec 004 on a channels folder of the session's, with keys of its own and a tap.</summary>
+    /// <summary>
+    /// The owner's levers of spec 004, as <c>scripts/updates.ps1</c> pulls them, on a channels folder of the session's,
+    /// with keys of its own and a tap.
+    /// </summary>
     private sealed class Levers(OwnSession session)
     {
+        /// <summary>Where the channels are served on this Mac, as <c>scripts/updates.ps1 serve</c> answers them.</summary>
+        public const string Url = "http://127.0.0.1:8765/v1/";
+
         public string Channels { get; } = Path.Combine(session.Home, "channels");
 
         public string Tap { get; } = Path.Combine(session.Home, "tap");
 
-        public string Url => new Uri(Channels).AbsoluteUri;
-
         private string Keys => Path.Combine(session.Home, "keys");
-
-        public async Task RunAsync(IEnumerable<string> args, CancellationToken cancel)
-        {
-            if (!Directory.Exists(Keys))
-            {
-                await PullAsync(["keys", "--out", Keys], cancel);
-            }
-
-            await PullAsync(
-                [.. args, "--folder", Channels, "--tap", Tap, "--base-url", Url, "--key", Path.Combine(Keys, "release.key.pem"), "--trust", Keys], cancel);
-        }
-
-        public Task<Ran> VerifyAsync(string channel, CancellationToken cancel) =>
-            session.RunAsync("pwsh", ["-NoProfile", "-File", Script, "status", "--folder", Channels, "--channel", channel, "--trust", Keys], cancel: cancel);
 
         private static string Script => Path.Combine(Built.Root, "scripts", "updates.ps1");
 
-        private async Task PullAsync(string[] args, CancellationToken cancel)
+        /// <summary>Pulls <paramref name="lever"/> on the session's channels and tap, signed with its release key.</summary>
+        public async Task PullAsync(IEnumerable<string> lever, CancellationToken cancel)
         {
-            var pulled = await session.RunAsync("pwsh", ["-NoProfile", "-File", Script, .. args], cancel: cancel);
-            Assert.True(pulled.Exit == 0, pulled.Error);
+            if (!Directory.Exists(Keys))
+            {
+                await RunAsync(["keys", "--out", Keys], cancel);
+            }
+
+            await RunAsync([.. lever, "--folder", Channels, "--tap", Tap, "--key", Path.Combine(Keys, "release.key.pem"), "--trust", Keys], cancel);
+        }
+
+        /// <summary>What <paramref name="channel"/> offers, opened with the public keys as a build that holds them opens it.</summary>
+        public Manifest? Offered(string channel) =>
+            ManifestEnvelope.Open(File.ReadAllBytes(Path.Combine(Channels, $"{channel}.json")), Public("release"), Public("backup")).Manifest;
+
+        private byte[] Public(string name)
+        {
+            using var key = ECDsa.Create();
+            key.ImportFromPem(File.ReadAllText(Path.Combine(Keys, $"{name}.pub.pem")));
+            return key.ExportSubjectPublicKeyInfo();
+        }
+
+        // updates.ps1 builds the levers, which restore from the tests' own package folder, not one in the session's home.
+        private async Task RunAsync(string[] args, CancellationToken cancel)
+        {
+            var packages = Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } set
+                ? set
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+            var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["NUGET_PACKAGES"] = packages };
+            var pulled = await session.RunAsync("pwsh", ["-NoProfile", "-File", Script, .. args], environment, cancel);
+            Assert.True(pulled.Exit == 0, $"{args[0]} exited with {pulled.Exit}: {pulled.Error}{pulled.Out}");
         }
     }
 }

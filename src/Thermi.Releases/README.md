@@ -5,7 +5,7 @@
 | Lever | Does |
 | --- | --- |
 | `keys` | Makes the release and backup key pairs. |
-| `publish` | Puts a build's zips on a channel, with a rollout and an urgent flag. |
+| `publish` | Puts a build's zips and the Mac's app on a channel, with a rollout and an urgent flag. |
 | `promote` | Takes beta's version to stable. |
 | `rollback` | Withdraws a channel's version. |
 | `disable` | Turns a channel off. |
@@ -15,9 +15,12 @@
 | `status` | Shows each channel. |
 | `serve` | Answers a channels folder over HTTP on this PC, for a test build. |
 
+Given `--tap <folder>`, each lever also writes thermi's Homebrew cask into that tap's `Casks`, for the Mac's app the stable channel then offers.
+
 | File | What it is |
 | --- | --- |
 | `Program.cs` | The levers' command line. |
 | `ChannelFolder.cs` | A folder laid out as the update server is: each channel's signed manifest, the zips, and each channel's history. |
 | `KeyFiles.cs` | The release and backup key pairs, as PEM files, never written over one there. |
 | `Server.cs` | `serve`. |
+| `Cask.cs` | thermi's Homebrew cask, for the Mac's app stable offers. |

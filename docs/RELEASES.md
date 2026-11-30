@@ -21,7 +21,7 @@ What such a release is:
 | **Signing** | None yet: Windows' SmartScreen may warn. | Each `.rpm` is signed with a key of the run's own, which nothing else trusts. |
 | **Updates** | None: the build names no update channel, so the service never checks one. A person installs the next MSI over it. | None: the packages add no repository. A person installs the next package over it. |
 
-The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, so it runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH. Each CI run builds it, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. It is signed ad hoc, so Gatekeeper refuses it until the person allows it: the script signs with a Developer ID and the hardened runtime when given one as `-Identity`, and notarizing and the cask are still to come.
+The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, so it runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH. Each CI run builds it, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. It is signed ad hoc, so Gatekeeper refuses it until the person allows it: the script signs with a Developer ID and the hardened runtime when given one as `-Identity`, and notarizing is still to come; the levers write the cask of the Mac app stable offers into the tap `--tap` names.
 
 ## Turning on signing, updates, the repositories and the AUR
 
@@ -39,7 +39,7 @@ The update server is static files: each channel's signed envelope, `stable.json`
 
 | Lever | What PCs do |
 | --- | --- |
-| `publish --channel beta --version <v> --zip x64=<zip> arm64=<zip> [--msi x64=<msi> arm64=<msi>] --base-url <url> [--rollout 10] [--urgent]` | Take the version as their rollout number allows. Urgent skips waiting for idle time. The machine MSIs are what a per-user install runs to install for everyone (`docs/adr/0016-admin-on-demand.md`). |
+| `publish --channel beta --version <v> --zip x64=<zip> arm64=<zip> [--msi x64=<msi> arm64=<msi>] [--app <zip>] --base-url <url> [--rollout 10] [--urgent]` | Take the version as their rollout number allows. Urgent skips waiting for idle time. The machine MSIs are what a per-user install runs to install for everyone (`docs/adr/0016-admin-on-demand.md`). `--app` is the Mac's `thermi.app`, zipped with `ditto -c -k --norsrc --noextattr --keepParent`, which Macs take, and a zip with anything else beside the app, as the `._` files of its extended attributes, is refused; a version's files are published together, as they never change once out. |
 | `promote [--from beta --to stable] [--rollout 100]` | Stable takes beta's version. |
 | `rollback --channel stable` | The version is withdrawn: PCs on it go back to the version they kept, and the one before is offered. |
 | `disable --channel stable` | PCs stop taking anything until the next publish. |
@@ -48,6 +48,8 @@ The update server is static files: each channel's signed envelope, `stable.json`
 | `status` | What each channel offers. |
 
 A version that fails on a Windows PC is never taken there again: its service served nothing within 120 polls, or its second run ended without stopping within 10 minutes.
+
+Given `--tap <folder>`, a clone of thermi's Homebrew tap, each lever also writes its `Casks/thermi.rb` for the Mac's app stable then offers: the version, the zip's address on the update server and its SHA-256. That is the newest Mac app stable published, up to its version and not withdrawn, so a rollback to a version without one goes back to an earlier one; with none left, the lever deletes the cask rather than name a version taken back. A turned-off channel leaves the cask as it was.
 
 #### On Linux
 
