@@ -116,7 +116,7 @@ public sealed partial class ServiceTests
     // shares; another user's server stands where the service's socket would be, or where THERMI_SENSORS_SOCKET points, and
     // one whose socket launchd holds, as root, where it points.
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Client.Person, Skip = "thermi-cli read no line in 5 s once on the CI as launchd started the service, with no known cause: spec 008's T19")]
+    [InlineData(Client.Person)]
     [InlineData(Client.OverSsh)]
     [InlineData(Client.AnotherUsersServer)]
     [InlineData(Client.AnotherUsersHeldServer)]
@@ -187,8 +187,10 @@ public sealed partial class ServiceTests
         // Opened again as the agent's overlay runs, the app leaves it be and has it open the settings window, its child, which
         // is no overlay.
         var again = await OpenAsync(session, cancel);
-        var notWindows = $"for p in $(pgrep -U {gui.Split('/')[1]} -x thermi); do [ \"$(ps -o ppid= -p $p | tr -d ' ')\" = {overlayPid} ] || echo $p; done";
-        var overlays = (await session.RunAsync("/bin/sh", ["-c", notWindows], cancel: cancel)).Out.Trim();
+        const StringSplitOptions Split = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+        var thermis = (await session.RunAsync("pgrep", ["-U", gui.Split('/')[1], "-x", "thermi"], cancel: cancel)).Out.Split('\n', Split);
+        var windows = (await session.RunAsync("pgrep", ["-P", $"{overlayPid}", "-x", "thermi"], cancel: cancel)).Out.Split('\n', Split);
+        var overlays = string.Join('\n', thermis.Except(windows, StringComparer.Ordinal));
         var unregistered = await session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
         var left = Directory.Exists(agents) ? Directory.GetFiles(agents) : [];
         string?[] gone =
@@ -201,7 +203,8 @@ public sealed partial class ServiceTests
         // updates; the overlay kept alive when it crashes, and not once it exits, as Exit thermi does.
         Assert.Equal((0, 0, 0, 0), (registered.Exit, again.Exit, unregistered.Exit, off.Exit));
         Assert.NotNull(service);
-        Assert.Contains("spawn type = background", service, StringComparison.Ordinal);
+        // Run as apps are, never as background work, which macOS holds back behind the person's own.
+        Assert.Contains("spawn type = interactive", service, StringComparison.Ordinal);
         Assert.Contains("sensors.sock", service, StringComparison.Ordinal);
         Assert.Contains("run interval = 14400 seconds", service, StringComparison.Ordinal);
         Assert.NotNull(overlay);

@@ -69,6 +69,11 @@
   app-region: no-drag;
 }
 
+/* A Mac's title bar draws its three buttons over the row's start, which leaves them room, and the page draws none. */
+.t-title.t-lights {
+  padding: 0 16px 0 84px;
+}
+
 /* The caption buttons the page draws where the OS draws none, in the room Windows' own take, as Windows draws them. */
 .t-caption {
   position: absolute;
@@ -121,6 +126,10 @@ body:has([data-modal]) .t-title::after {
   inset: 0 var(--thermi-caption-width, 138px) 0 0;
   background: rgba(0, 0, 0, 0.4);
   pointer-events: none;
+}
+
+body:has([data-modal]) .t-title.t-lights::after {
+  inset: 0 0 0 84px;
 }
 
 /* High contrast draws no smoke: it would take the canvas's color and hide the row. */

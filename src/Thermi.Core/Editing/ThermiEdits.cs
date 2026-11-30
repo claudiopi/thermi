@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -16,12 +17,13 @@ public static class ThermiEdits
 
     /// <summary>
     /// Sets a hotkey as the file writes it, or turns it off with null; a combination <see cref="Hotkeys.Judge"/> refuses,
-    /// with the keys the active layout types through AltGr, is refused with its reason. With all of them off, the file
+    /// with the keys the active layout types through AltGr and the OS's own rules, is refused with its reason. With all of them off, the file
     /// holds no hotkeys.
     /// </summary>
-    public static EditResult SetHotkey(ThermiConfig config, HotkeyRole role, string? combination, IReadOnlySet<int> altGrKeys)
+    public static EditResult SetHotkey(
+        ThermiConfig config, HotkeyRole role, string? combination, IReadOnlySet<int> altGrKeys, HostOs os)
     {
-        if (combination is not null && Hotkeys.Judge(combination, role, config.Hotkeys, altGrKeys) is { } refusal)
+        if (combination is not null && Hotkeys.Judge(combination, role, config.Hotkeys, altGrKeys, os) is { } refusal)
         {
             return new EditResult(config, Refusal.Hotkey, Hotkey: refusal);
         }

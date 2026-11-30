@@ -64,10 +64,11 @@ internal static class Screen
     /// <summary>The screen saver's level, where a cursor highlighter or a keystroke overlay draws above everything.</summary>
     public const int ScreenSaverLevel = 1000;
 
-    // How many windows of the app of a pid VoiceOver finds, through the accessibility of System Events.
+    // The roles of what VoiceOver finds of the app of a pid, through the accessibility of System Events: its windows, and its
+    // menu bar and menus, one line each.
     private const string Accessible = """
         function run([pid]) {
-          return Application('System Events').processes.whose({ unixId: Number(pid) })[0].windows.length;
+          return Application('System Events').processes.whose({ unixId: Number(pid) })[0].uiElements().map(each => each.role()).join('\n');
         }
         """;
 
@@ -96,14 +97,14 @@ internal static class Screen
             .Select(n => (n[0], (n[1], n[2], n[3], n[4])))];
     }
 
-    /// <summary>The windows of the app of <paramref name="pid"/> that VoiceOver finds, as a person moves through the screen with it.</summary>
-    public static async Task<int> AccessibleWindowsAsync(OwnSession session, int pid, CancellationToken cancel)
+    /// <summary>The roles of what VoiceOver finds of the app of <paramref name="pid"/>, as a person moves through the screen with it.</summary>
+    public static async Task<string[]> AccessibleRolesAsync(OwnSession session, int pid, CancellationToken cancel)
     {
         var script = Path.Combine(session.Temporary, "accessible.js");
         await File.WriteAllTextAsync(script, Accessible, cancel).ConfigureAwait(false);
         var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}"], cancel: cancel).ConfigureAwait(false);
         return told.Exit == 0
-            ? int.Parse(told.Out.Trim(), CultureInfo.InvariantCulture)
+            ? told.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : throw new InvalidOperationException($"System Events found no app: {told.Error}");
     }
 
@@ -146,10 +147,10 @@ internal static class Screen
     // How many pictures the tests kept, which numbers each in the order they were taken.
     private static int _kept;
 
-    /// <summary>A copy of the picture at <paramref name="path"/> where <see cref="Kept"/> names a folder, for a person to see.</summary>
-    public static void Keep(string path, string what)
+    /// <summary>A copy of the picture, or another file, at <paramref name="path"/> where <see cref="Kept"/> names a folder, for a person to see.</summary>
+    public static void Keep(string path, string what, string extension = ".png")
     {
-        if (KeptAs(what) is { } kept)
+        if (KeptAs(what, extension) is { } kept)
         {
             File.Copy(path, kept);
         }

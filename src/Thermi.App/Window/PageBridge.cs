@@ -116,7 +116,7 @@ internal class PageBridge : IWindowBridge, IDisposable
 
         var snapshot = _sensors.Latest ?? new Snapshot([]);
         var (made, said) = edit is TypedEdit typed ? TypedNumbers.Read(_editor.Config, typed, _views.Format(_texts))
-            : new TypedAnswer(PageEdits.Of(edit, snapshot, _texts, _host.AltGrKeys), null);
+            : new TypedAnswer(PageEdits.Of(edit, snapshot, _texts, _host.AltGrKeys, _host.Desktop.Os), null);
         var result = made is null ? null : _editor.Edit(edit.GetType().Name, made);
         return Task.FromResult(result?.RefusalKey ?? said);
     }
@@ -313,6 +313,13 @@ internal class PageBridge : IWindowBridge, IDisposable
         return installed;
     }
 
+    public async Task<bool> Fix(HostFix fix)
+    {
+        var done = await _host.Fix(fix);
+        Tell();
+        return done;
+    }
+
     public Task<bool> HotkeyHeld(string combination) => Task.FromResult(_host.HotkeyHeld(combination, _editor.Config.Hotkeys));
 
     public Task RestHotkeys(bool rest)
@@ -365,13 +372,7 @@ internal class PageBridge : IWindowBridge, IDisposable
     private WindowStatus StatusNow()
     {
         var status = WindowFacts.Status(
-            _editor.Config,
-            _sensors.State,
-            _sensors.Latest,
-            _looks.AnySaved,
-            _watch.Hotkeys,
-            _editor.Problem,
-            _views.Format(_texts));
+            _editor.Config, _sensors.State, _sensors.Latest, _looks.AnySaved, _watch.Hotkeys, _editor.Problem, _views.Format(_texts));
         return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone });
     }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ExtensionState } from '../bridge/bridge.g';
 import { bridge, type WindowData } from '../bridge/useWindow';
 import { Button, Dialog, Icon, InfoBar, LinkButton, Progress } from '../kit';
-import { useText } from '../texts/Texts';
+import { type TextKey, useText } from '../texts/Texts';
 import './status.css';
 
 /**
@@ -175,16 +175,45 @@ function ServiceBar({ data }: { data: WindowData }) {
  * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
  * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
  */
-function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
+/** What a fix bar says: offered, and once its fix was refused. */
+interface FixWords {
+  title: TextKey;
+  message: TextKey;
+  button: TextKey;
+  refused: TextKey;
+  refusedMore: TextKey;
+}
+
+/**
+ * A fix the desktop may ask the person about and they may refuse: one ask at a time, its button off while the desktop
+ * asks; refused or failed, the bar says so and offers it again.
+ */
+function FixBar({ words, take }: { words: FixWords; take: () => Promise<boolean> | undefined }) {
   const t = useText();
-  const [refused, setRefused] = useState(false);
+  const [step, setStep] = useState<'offered' | 'asking' | 'refused'>('offered');
+  const ask = async (): Promise<void> => {
+    setStep('asking');
+    setStep(((await take()?.catch(() => false)) ?? false) ? 'offered' : 'refused');
+  };
+  const refused = step === 'refused';
+  return (
+    <InfoBar
+      intent={refused ? 'error' : 'warning'}
+      title={t(refused ? words.refused : words.title)}
+      message={t(refused ? words.refusedMore : words.message)}
+      actions={
+        <Button ref={refused ? focusOnMount : null} disabled={step === 'asking'} onClick={() => void ask()}>
+          {t(refused ? 'WindowText.TryAgain' : words.button)}
+        </Button>
+      }
+    />
+  );
+}
+
+function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   if (fix === null || fix === 'enabled' || fix === 'next-sign-in') {
     return null;
   }
-  const install = async (): Promise<void> => {
-    setRefused(false);
-    setRefused(!((await bridge()?.installExtension().catch(() => false)) ?? false));
-  };
   const words = {
     missing: ['WindowText.ExtensionMissing', 'WindowText.ExtensionMissingMore', 'WindowText.InstallExtension'],
     disabled: ['WindowText.ExtensionDisabled', 'WindowText.ExtensionDisabledMore', 'WindowText.EnableExtension'],
@@ -192,15 +221,31 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   } as const;
   const [title, message, button] = words[fix];
   return (
+    <FixBar
+      words={{ title, message, button, refused: 'WindowText.ExtensionRefused', refusedMore: message }}
+      take={() => bridge()?.installExtension()}
+    />
+  );
+}
+
+/** A Mac's thermi-cli on no PATH: linked into /usr/local/bin behind macOS's prompt for an administrator. */
+const cliWords: FixWords = {
+  title: 'WindowText.CliOffPath',
+  message: 'WindowText.CliOffPathMore',
+  button: 'WindowText.AddCliToPath',
+  refused: 'WindowText.CliRefused',
+  refusedMore: 'WindowText.CliRefusedMore',
+};
+
+/** thermi's notifications, declined on a Mac, which only the person turns on again, in System Settings. */
+function NoticesBar() {
+  const t = useText();
+  return (
     <InfoBar
-      intent={refused ? 'error' : 'warning'}
-      title={t(refused ? 'WindowText.ExtensionRefused' : title)}
-      message={t(message)}
-      actions={
-        <Button ref={refused ? focusOnMount : null} onClick={() => void install()}>
-          {t(refused ? 'WindowText.TryAgain' : button)}
-        </Button>
-      }
+      intent="warning"
+      title={t('WindowText.NoticesOff')}
+      message={t('WindowText.NoticesOffMore')}
+      actions={<Button onClick={() => void bridge()?.fix('turn-notices-on')}>{t('WindowText.TurnNoticesOn')}</Button>}
     />
   );
 }
@@ -233,7 +278,8 @@ export interface BarsProps {
 
 /**
  * The bars under the title row, for what keeps the window from working fully, each with its fix: the overlay not
- * running, the sensor service stopped or late, the GNOME Shell extension missing or off, and the CPU's driver.
+ * running, the sensor service stopped or late, the GNOME Shell extension missing or off, the CPU's driver, and on a Mac
+ * thermi-cli off the PATH and thermi's notifications declined.
  */
 export function Bars({ data, onDriverInstalled }: BarsProps) {
   return (
@@ -242,6 +288,8 @@ export function Bars({ data, onDriverInstalled }: BarsProps) {
       <ServiceBar data={data} />
       <ExtensionBar fix={data.status.extension} />
       <DriverBar needed={data.status.driver} forEveryone={data.status.forEveryone} onInstalled={onDriverInstalled} />
+      {!data.status.cliOnPath && <FixBar words={cliWords} take={() => bridge()?.fix('add-cli-to-path')} />}
+      {data.status.notices === 'declined' && <NoticesBar />}
     </div>
   );
 }

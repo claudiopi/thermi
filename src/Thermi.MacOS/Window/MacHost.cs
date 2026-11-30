@@ -26,16 +26,18 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
     private readonly OverlayLink _overlay;
     private readonly ILogger _log;
     private readonly OpenAtLogin _openAtLogin = new();
+    private readonly MacFixes _fixes;
     private readonly List<NSObject> _heard = [];
     private WindowEnd? _windowEnd;
 
     private static string Text => NSPasteboardType.String.GetConstant()!.ToString();
 
-    public MacHost(OverlayLink overlay, ILogger log)
+    public MacHost(OverlayLink overlay, ILogger log, TimeProvider time)
     {
-        (_overlay, _log) = (overlay, log);
+        (_overlay, _log, _fixes) = (overlay, log, new MacFixes(log, time, () => DesktopChanged?.Invoke()));
         var center = NSNotificationCenter.DefaultCenter;
         _heard.Add(center.AddObserver(NSApplication.DidChangeScreenParametersNotification, _ => DesktopChanged?.Invoke()));
+        _heard.Add(center.AddObserver(NSApplication.DidBecomeActiveNotification, _ => _fixes.Refresh()));
         _heard.Add(NSWorkspace.SharedWorkspace.NotificationCenter.AddObserver(
             NSWorkspace.DisplayOptionsDidChangeNotification, _ => DesktopChanged?.Invoke()));
     }
@@ -51,7 +53,11 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
         {
             var look = MacLook.Now();
             var accent = string.Create(CultureInfo.InvariantCulture, $"#{look.Accent.R:x2}{look.Accent.G:x2}{look.Accent.B:x2}");
-            return new HostDesktop(HostOs.MacOS, accent, Contrast: look.HighContrast is not null, Maximized: Window?.IsZoomed ?? false);
+            return new HostDesktop(HostOs.MacOS, accent, Contrast: look.HighContrast is not null, Bar: DesktopBar.MenuBar, Maximized: Window?.IsZoomed ?? false)
+            {
+                CliOnPath = _fixes.CliOnPath,
+                Notices = _fixes.Notices,
+            };
         }
     }
 
@@ -123,7 +129,7 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
             case CaptionAction.Move:
                 break;
             case CaptionAction.TitleDoubleClick:
-                Window?.PerformZoom(null);
+                TitleDoubleClicked();
                 break;
             case CaptionAction.Minimize:
                 Window?.PerformMiniaturize(null);
@@ -182,6 +188,8 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public Task<bool> InstallExtension() => Task.FromResult(false);
 
+    public Task<bool> Fix(HostFix fix) => _fixes.Take(fix);
+
     public UpdateLine Updates() => new(UpdateLineKind.NotUpdating, Beta: false);
 
     public void CheckUpdates()
@@ -208,6 +216,22 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
         foreach (var heard in _heard)
         {
             heard.Dispose();
+        }
+    }
+
+    // As Desktop & Dock's "Double-click a window's title bar to" says; zoom, unset, stands for Fill too, which AppKit offers no call of.
+    private void TitleDoubleClicked()
+    {
+        switch (NSUserDefaults.StandardUserDefaults.StringForKey("AppleActionOnDoubleClick"))
+        {
+            case "Minimize":
+                Window?.PerformMiniaturize(null);
+                break;
+            case "None":
+                break;
+            default:
+                Window?.PerformZoom(null);
+                break;
         }
     }
 

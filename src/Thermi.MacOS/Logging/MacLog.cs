@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.Core.Tray;
 
 namespace Thermi.MacOS.Logging;
 
@@ -10,6 +11,9 @@ internal static partial class MacLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The pointer on an overlay could not be handled")]
     public static partial void PointerFailed(this ILogger logger, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The overlay's menu could not do {Entry}")]
+    public static partial void MenuFailed(this ILogger logger, MenuEntry entry, Exception error);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Another overlay runs for this person: this one ends")]
     public static partial void AlreadyRunning(this ILogger logger);

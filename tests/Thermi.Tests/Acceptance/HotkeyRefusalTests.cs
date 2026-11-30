@@ -1,11 +1,13 @@
 using Thermi.Core;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Settings;
 
 namespace Thermi.Tests.Acceptance;
 
 /// <summary>
-/// A hotkey never takes a combination that belongs to Windows, to the apps, to the window or to another hotkey.
+/// A hotkey never takes a combination that belongs to the OS, to the apps, to the window or to another hotkey: Windows' by
+/// Windows' rules, a Mac's by the Mac's.
 /// </summary>
 public sealed class HotkeyRefusalTests
 {
@@ -14,8 +16,9 @@ public sealed class HotkeyRefusalTests
 
     private static readonly HotkeysConfig Others = new() { NextStyle = "Ctrl+Alt+H" };
 
-    // A combination for a hotkey, the hide one unless the row says, and why the edit refuses it, or null when it is set as
-    // written; turning off the only hotkey left leaves the file with none.
+    // A combination for a hotkey, the hide one unless the row says, on Windows unless the row says, and why the edit refuses
+    // it, or null when it is set as written; turning off the only hotkey left leaves the file with none. On a Mac, Win is ⌘
+    // and Alt is ⌥.
     [Theory] // Rows: each proves an entry of a static key table or rule, or the rules' order, which Stryker leaves out
     [InlineData("Win+T", HotkeyRefusal.WithWin)]
     [InlineData("Ctrl+Win+T", HotkeyRefusal.WithWin)]
@@ -44,12 +47,21 @@ public sealed class HotkeyRefusalTests
     [InlineData("Ctrl+Ctrl+T", HotkeyRefusal.Unreadable)]
     [InlineData("Ctrl+Alt+H", null, HotkeyRole.NextStyle)]
     [InlineData(null, null, HotkeyRole.NextStyle)]
-    public void HotkeysThatBelongToWindowsOrOtherAppsAreRefused(string? combination, HotkeyRefusal? refused, HotkeyRole role = HotkeyRole.Toggle)
+    [InlineData("Win+Shift+3", HotkeyRefusal.MacOsKeys, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Ctrl+Left", HotkeyRefusal.MacOsKeys, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("K", HotkeyRefusal.NeedsMacModifier, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Shift+K", HotkeyRefusal.NeedsMacModifier, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Alt+Shift+K", HotkeyRefusal.TypesCharacter, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Win+Shift+K", HotkeyRefusal.CommonShortcut, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Alt+Left", HotkeyRefusal.WindowShortcut, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Ctrl+K", null, HotkeyRole.Toggle, HostOs.MacOS)]
+    public void HotkeysThatBelongToWindowsOrOtherAppsAreRefused(
+        string? combination, HotkeyRefusal? refused, HotkeyRole role = HotkeyRole.Toggle, HostOs os = HostOs.Windows)
     {
         var before = new ThermiConfig { Hotkeys = Others };
         var set = Hotkeys.With(Others, role, combination);
 
-        var result = ThermiEdits.SetHotkey(before, role, combination, SpanishAltGr);
+        var result = ThermiEdits.SetHotkey(before, role, combination, SpanishAltGr, os);
 
         Assert.Equal(refused, result.Hotkey);
         Assert.Equal(refused is null ? null : Refusal.Hotkey, result.Refused);

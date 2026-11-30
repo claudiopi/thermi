@@ -33,6 +33,7 @@ public sealed partial class OverlayTests
     {
         PointerComesOver,
         StillPointer,
+        CriticalCpu,
     }
 
     [Theory(Skip = "Its rows time out on the CI one at a time with no known cause, as the drags fail on a real Mac: spec 008's T16", Timeout = Bound.Test)]
@@ -155,9 +156,9 @@ public sealed partial class OverlayTests
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Menu.AtTheTop, Skip = "Waiting for its code")]
-    [InlineData(Menu.AtTheBottom, Skip = "Waiting for its code")]
-    [InlineData(Menu.CopyAsImage, Skip = "Waiting for its code")]
+    [InlineData(Menu.AtTheTop)]
+    [InlineData(Menu.AtTheBottom)]
+    [InlineData(Menu.CopyAsImage)]
     public async Task TheOverlaysMenuOpensBesideItOnMacOS(Menu row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -173,7 +174,8 @@ public sealed partial class OverlayTests
 
         if (row == Menu.CopyAsImage)
         {
-            var entries = Menus.OfOverlay(ThermiConfig.New, 0, new MenuState(false, false, ServiceState.Running, null, [], false)).ToList();
+            var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+            var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
             await ChooseAsync(mac, thermi.Id, pill, entries, MenuEntry.CopyImage, cancel);
             var copied = await Screen.ClipboardPictureAsync(mac.Session, cancel);
             Assert.NotNull(copied);
@@ -182,6 +184,8 @@ public sealed partial class OverlayTests
         }
 
         await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
+        // The screen with the menu, kept for a person to see beside the overlay where Screen.Kept names a folder.
+        await Screen.CaptureAsync(mac.Session, (main.Visible.X, main.Visible.Y, main.Visible.Width, main.Visible.Height), cancel);
         var menu = await MenuReader.BoundsAsync(mac.Session, thermi.Id, cancel);
         await Input.KeyAsync(mac.Session, Input.Escape, cancel);
 
@@ -191,39 +195,58 @@ public sealed partial class OverlayTests
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Tip.PointerComesOver, Skip = "Waiting for its code")]
-    [InlineData(Tip.StillPointer, Skip = "Waiting for its code")]
+    [InlineData(Tip.PointerComesOver)]
+    [InlineData(Tip.StillPointer)]
+    [InlineData(Tip.CriticalCpu)]
     public async Task ValueTooltipsShowOnMacOS(Tip row)
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
         var main = (await mac.MonitorsAsync(cancel))[0];
         var at = new Position(main.Visible.X + 200, main.Visible.Y + 300);
-        var hotkeys = new HotkeysConfig { Toggle = "Ctrl+Alt+F9" };
-        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Position = at }], Hotkeys = hotkeys }, cancel);
+        // Every value critical, the CPU's under it, with thermi's load on every core the busiest program.
+        var critical = row == Tip.CriticalCpu;
+        List<ItemConfig> items = [.. OverlayConfig.First.Items.Select(item => critical ? item with { Threshold = new Threshold(0, 0) } : item)];
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Position = at, Items = items }] }, cancel);
         await Input.MoveAsync(mac.Session, at.X - 100, at.Y - 100, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
+        var named = critical
+            ? thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Busiest, About: "thermi" }, "thermi named busiest", cancel) : null;
+        _ = critical ? mac.Session.Start(Built.Thermi, ["cpu-load", "30"]) : null;
         var shown = await OverlayBoundsAsync(mac, thermi, cancel);
         var windows = await Screen.WindowsAsync(mac.Session, thermi.Id, cancel);
-        await Input.MoveAsync(mac.Session, at.X + 8, at.Y + 8, cancel);
-        if (row == Tip.StillPointer)
-        {
-            // Hidden and shown again by the hotkey, under a pointer that never moves.
-            var back = Traced.NextAsync(thermi.Error, Traced.Shown, cancel, count: 1);
-            await Input.KeyAsync(mac.Session, Input.F9, cancel, Input.ControlOption);
-            await Input.KeyAsync(mac.Session, Input.F9, cancel, Input.ControlOption);
-            await back;
-        }
-
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        await PointAtAValueAsync(mac, thermi, row, at, cancel);
+        // The critical CPU's tooltip names what is busiest on it, as the person's own programs show it.
+        await (named ?? Task.CompletedTask);
         var tip = Assert.Single((await Screen.WindowsAsync(mac.Session, thermi.Id, cancel)).Except(windows));
+        var gone = Traced.NextAsync(thermi.Error, Traced.TipGone, cancel);
         await Input.MoveAsync(mac.Session, at.X - 100, at.Y - 100, cancel);
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        await gone;
 
         // Whole on its monitor and above the overlay; gone once the pointer leaves.
         Assert.True(Inside(tip.Bounds, main.Frame), $"The tooltip at {tip.Bounds} is not whole on {main.Frame}.");
         Assert.True(tip.Bounds.Y + tip.Bounds.Height <= shown.Y, $"The tooltip at {tip.Bounds} is not above the overlay at {shown}.");
         Assert.Equal(windows, await Screen.WindowsAsync(mac.Session, thermi.Id, cancel));
+    }
+
+    // The pointer rests on the overlay's first value until its tooltip shows: come over it, or still on it as an agent hides
+    // the overlay and shows it again.
+    private static async Task PointAtAValueAsync(TestMac mac, SessionProcess thermi, Tip row, Position at, CancellationToken cancel)
+    {
+        var over = row == Tip.StillPointer ? null : Traced.NextAsync(thermi.Error, Traced.TipShown, cancel);
+        await Input.MoveAsync(mac.Session, at.X + 8, at.Y + 8, cancel);
+        if (row == Tip.StillPointer)
+        {
+            foreach (var hidden in new[] { "true", "false" })
+            {
+                var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
+                over = hidden == "false" ? Traced.NextAsync(thermi.Error, Traced.TipShown, cancel) : null;
+                await mac.Session.RunAsync("thermi-cli", ["edit", $$"""{"kind":"overlay","overlay":0,"field":"hidden","value":{{hidden}}}"""], cancel: cancel);
+                await applied;
+            }
+        }
+
+        await over!;
     }
 
     // Where the overlay's window is on the screen: thermi's one window that is not in the menu bar.

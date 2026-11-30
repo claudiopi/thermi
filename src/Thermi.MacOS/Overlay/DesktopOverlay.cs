@@ -1,4 +1,5 @@
 using Thermi.App.Gestures;
+using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.Painting;
@@ -10,6 +11,7 @@ using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Overlay.Pointer;
+using Thermi.MacOS.Overlay.Tips;
 using Thermi.MacOS.Painting;
 
 namespace Thermi.MacOS.Overlay;
@@ -23,8 +25,8 @@ internal sealed record PaintedLook(IReadOnlyList<OverlayItem> Items, OverlayLook
 /// <summary>
 /// One overlay in its own <see cref="OverlayPanel"/>: it paints with CoreGraphics at its monitor's backing scale, in the
 /// monitor's color space, places itself where Core's snaps and the taskbar row say, in points, takes the pointer only
-/// where it draws, and fades near the pointer. Its pointer's gestures are <see cref="OverlayPointer"/>'s, and its glow
-/// its own <see cref="OverlayClock"/>'s.
+/// where it draws, and fades near the pointer. Its pointer's gestures are <see cref="OverlayPointer"/>'s, its value
+/// tooltips App's <see cref="OverlayTips"/>, and its glow its own <see cref="OverlayClock"/>'s.
 /// </summary>
 internal sealed class DesktopOverlay : IDisposable
 {
@@ -37,10 +39,12 @@ internal sealed class DesktopOverlay : IDisposable
     private readonly FitPainter _measure = new(Picture.Srgb);
     private readonly OverlayClock _clock;
     private readonly OverlayPanel _panel;
+    private readonly TipShow _tip;
     private ITimer? _frame;
     private IReadOnlyList<PillBox> _clicks = [];
     private double _opacity = 1;
     private double _fadeScale = 1;
+    private bool _pointed;
 
     public DesktopOverlay(int index, OverlayParts parts)
     {
@@ -48,9 +52,13 @@ internal sealed class DesktopOverlay : IDisposable
         _clock = new OverlayClock(parts.Time);
         Pointer = new OverlayPointer(index, parts, this);
         _panel = new OverlayPanel(Pointer);
+        _tip = new TipShow(parts, this);
+        Tips = new OverlayTips(_tip, TimeSpan.FromSeconds(NSEvent.DoubleClickInterval));
     }
 
     public OverlayPointer Pointer { get; }
+
+    public OverlayTips Tips { get; }
 
     /// <summary>Where the overlay shows, in points; null while hidden.</summary>
     public PixelRect? Box { get; private set; }
@@ -83,7 +91,7 @@ internal sealed class DesktopOverlay : IDisposable
         var drawn = ThermiMark.Overlay(config, _index, scene.Input);
         var texts = scene.Input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
-        var marks = _parts.Window.Marks(_index, _parts.Window.Editing(config.Overlays.Count), overlay, _parts.Look.LightMenuBar);
+        var marks = _parts.Window.Marks(_index, Edited(config.Overlays.Count), overlay, _parts.Look.LightMenuBar);
         var plain = OverlayLook.Of(overlay.Style, _parts.Look.LightMenuBar, scene.HighContrast);
         var look = EditLooks.Applied(plain, marks.Fade, Pointer.HeldAt is not null);
         var toThermi = 1 / backing;
@@ -96,21 +104,38 @@ internal sealed class DesktopOverlay : IDisposable
             : _painter.Paint(items, look, scale, glow);
 #pragma warning restore CA2000
         Painted = drawn.SensorsStopped ? null : new PaintedLook(items, look, scale, toThermi);
-        Mark(picture, look, scale);
+        Mark(picture, look, scale, (items, marks));
         Monitor = backing;
         Size = ((int)Math.Round(picture.Width * toThermi), (int)Math.Round(picture.Height * toThermi));
         var at = Pointer.HeldAt
             ?? TaskbarRow.Locate(config.Overlays, _index, screens, Size, shown, _parts.Time.GetElapsedTime(_parts.Started))
             ?? new Position(0, 0);
         At = at;
+        var appeared = Box is null;
         Box = new PixelRect(at.X, at.Y, at.X + Size.Width, at.Y + Size.Height);
         _fadeScale = scale * toThermi;
         _clicks = Clicks(overlay, picture, scale);
         Next();
+        Tips.Update(config, _index, scene.Input, drawn, Places);
         using var image = picture.Image();
         _panel.Show(image, scene.Screens.Cocoa(at.X, at.Y, picture.Width * toThermi, picture.Height * toThermi), backing);
-        Over(_parts.Cursor);
+        // Shown under a still pointer, as after Hide overlays, it takes it as just come; a repaint is no move, so a hushed tooltip waits.
+        Over(_parts.Cursor, moved: appeared);
         Fade(overlay);
+        Tips.After(_parts.Quiet);
+    }
+
+    // The overlay the open window edits, from 0, which rises above the window while the others stay under it.
+    private int? Edited(int count)
+    {
+        var editing = _parts.Window.Editing(count);
+        var level = editing == _index ? OverlayPanel.EditedLevel : OverlayPanel.OverlayLevel;
+        if (_panel.Level != level)
+        {
+            _panel.Level = level;
+        }
+
+        return editing;
     }
 
     // The scale it paints at, as Windows' overlay fits itself: within the room the others beside it on its taskbar leave,
@@ -183,14 +208,32 @@ internal sealed class DesktopOverlay : IDisposable
     /// <summary>
     /// The pointer at <paramref name="cursor"/>, in points: the panel takes it only over what it draws to click, or while a
     /// press holds it, and lets it through to what is under it anywhere else, as AppKit hands a window every click on it.
+    /// When the pointer <paramref name="moved"/>, a value it rests on shows its tooltip.
     /// </summary>
-    public void Over(Position? cursor)
+    public void Over(Position? cursor, bool moved = true)
     {
-        var takes = Pointer.Holds || (cursor is { } at && OnPicture(at) is var (x, y) && _clicks.Any(box => box.Contains(x, y)));
+        var on = cursor is { } at ? OnPicture(at) : null;
+        var takes = Pointer.Holds || (on is var (x, y) && _clicks.Any(box => box.Contains(x, y)));
         if (_panel.IgnoresMouseEvents == takes)
         {
             _panel.IgnoresMouseEvents = !takes;
         }
+
+        if (!moved)
+        {
+            return;
+        }
+
+        if (on is var (pointX, pointY))
+        {
+            Tips.Point(pointX, pointY);
+        }
+        else if (_pointed)
+        {
+            Tips.Left();
+        }
+
+        _pointed = on is not null;
     }
 
     // The overlay paints again for its own clock alone, a glow's next frame, as the readings' second paints it otherwise.
@@ -229,6 +272,8 @@ internal sealed class DesktopOverlay : IDisposable
         }
 
         Box = null;
+        Tips.Left();
+        _pointed = false;
         _frame?.Dispose();
         _frame = null;
         Pointer.Let();
@@ -286,9 +331,44 @@ internal sealed class DesktopOverlay : IDisposable
         return painter.Paint(items, look, painted.Scale / Monitor * monitor.Backing);
     }
 
+    /// <summary>What the overlay shows now as a PNG, without its marks or glow, as "Copy as image" puts it; none while stopped.</summary>
+    public byte[]? Png()
+    {
+        if (Painted is not { } painted)
+        {
+            return null;
+        }
+
+        using var painter = new Painter(_painter.Space);
+        using var picture = painter.Paint(painted.Items, painted.Look, painted.Scale);
+        return picture.Png();
+    }
+
+    /// <summary>"Separate" from the menu: the pill of <paramref name="pill"/> made an overlay of its own beside this one.</summary>
+    public void Separate(string pill)
+    {
+        if (Box is not { } shown || Painted is not { } painted)
+        {
+            return;
+        }
+
+        if (DropWrite.Separate(_parts.Settings, (_index, pill), shown, Measured, _parts.Screens().Screens, _parts.Settle, _parts.Gestures))
+        {
+            _parts.RequestPaint();
+        }
+
+        (int Width, int Height) Measured(Func<string, bool> keep)
+        {
+            var size = _measure.Measure([.. painted.Items.Where(each => keep(each.Id))], painted.Look, (float)painted.Scale);
+            return Thermi((size.Width, size.Height), painted.ToThermi);
+        }
+    }
+
     public void Dispose()
     {
         Pointer.Dispose();
+        Tips.Dispose();
+        _tip.Dispose();
         _frame?.Dispose();
         _panel.Hide();
         _panel.Close();
@@ -297,13 +377,15 @@ internal sealed class DesktopOverlay : IDisposable
         _measure.Dispose();
     }
 
-    private void Mark(Picture picture, OverlayLook look, double scale)
+    // The open window's marks on the values it edits, the gap a lifted pill leaves, and where a drop onto this overlay joins it.
+    private void Mark(Picture picture, OverlayLook look, double scale, (IReadOnlyList<OverlayItem> Items, WindowMarks Window) marks)
     {
         if (Painted is null)
         {
             return;
         }
 
+        EditBars.Draw(picture, Places, marks.Items, (marks.Window.Selected, marks.Window.Pointed), _parts.Look.Accent, scale);
         if (Pointer.Drag is { Lifted: true } drag)
         {
             DropMarks.Gap(picture, new PillBox(drag.Gap.X, drag.Gap.Y, drag.Gap.Width, drag.Gap.Height), scale);

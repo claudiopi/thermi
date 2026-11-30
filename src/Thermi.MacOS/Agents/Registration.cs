@@ -34,7 +34,7 @@ internal static class Registration
             case ["register", "--open-at-login", "off"]:
                 return await RegisterAsync(openAtLogin: false, error, time, cancel);
             case ["unregister"]:
-                return await UnregisterAsync(time, cancel);
+                return await UnregisterAsync(error, time, cancel);
             case ["register" or "unregister", ..]:
                 await error.WriteLineAsync("Usage: thermi register [--open-at-login on|off], or thermi unregister.");
                 return 2;
@@ -71,8 +71,9 @@ internal static class Registration
         return 0;
     }
 
-    // Both agents out of launchd and their plists away, once their processes ended; the person's settings stay.
-    private static async Task<int> UnregisterAsync(TimeProvider time, CancellationToken cancel)
+    // Both agents out of launchd and their plists away, once their processes ended, and every other process of thermi's
+    // ended too, a window opened from the Finder among them; the person's settings stay.
+    private static async Task<int> UnregisterAsync(TextWriter error, TimeProvider time, CancellationToken cancel)
     {
         foreach (var (domain, label) in new[] { (Launchctl.GuiDomain, LaunchAgents.OverlayLabel), (Launchctl.UserDomain, LaunchAgents.ServiceLabel) })
         {
@@ -83,6 +84,11 @@ internal static class Registration
             }
 
             File.Delete(LaunchAgents.PlistOf(label));
+        }
+
+        if (await Running.EndOthersAsync(time, cancel) is > 0 and var killed)
+        {
+            await error.WriteLineAsync($"thermi killed {killed} of its processes, still running {Running.Patience.TotalSeconds:0} s after it asked.");
         }
 
         return 0;

@@ -246,18 +246,14 @@ internal sealed class DesktopOverlay : IDisposable
             return;
         }
 
-        var settings = _parts.Settings;
-        var ids = DesktopGestures.PillItems(settings.Config, pill);
-        var drop = DesktopGestures.Separate(
-            settings.Config, _index, pill, shown, Measured(each => ids.Contains(each.Id)), Measured(each => !ids.Contains(each.Id)), screens.Screens);
-        if (DropWrite.Write(settings, _index, drop, _parts.Settle, move: null, _parts.Gestures, OverlayText.UndoSeparate))
+        if (DropWrite.Separate(_parts.Settings, (_index, pill), shown, Measured, screens.Screens, _parts.Settle, _parts.Gestures))
         {
             _parts.RequestPaint();
         }
 
-        (int Width, int Height) Measured(Func<OverlayItem, bool> keep)
+        (int Width, int Height) Measured(Func<string, bool> keep)
         {
-            var (width, height) = _painter.Measure([.. painted.Items.Where(keep)], painted.Look, painted.Scale);
+            var (width, height) = _painter.Measure([.. painted.Items.Where(each => keep(each.Id))], painted.Look, painted.Scale);
             return ((int)Math.Round(width * painted.ToThermi), (int)Math.Round(height * painted.ToThermi));
         }
     }

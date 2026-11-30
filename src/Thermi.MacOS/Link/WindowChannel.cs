@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.Cli.Commands;
@@ -14,8 +15,9 @@ namespace Thermi.MacOS.Link;
 /// <summary>
 /// The overlay's side of its link with the settings window on a Mac: App's <see cref="OverlayEnd"/> decides what is told,
 /// and this carries it. The window runs while its connection to the overlay's socket is open; a second start of
-/// <c>thermi settings</c>, or the app opened again from the Finder, asks here for the window, which opens as a process of its
-/// own, its standard error passed on as the overlay's, so one reader hears both under <c>--trace</c>.
+/// <c>thermi settings</c> asks here for the window, which opens as a process of its own, its standard error passed on as the
+/// overlay's, so one reader hears both under <c>--trace</c>. A start of <c>thermi show</c> or <c>thermi hide</c>, or the app
+/// opened again, asks what <see cref="Asked"/> does.
 /// </summary>
 internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 {
@@ -31,9 +33,6 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     private Socket? _listener;
     private LinkConnection? _window;
 
-    // AppKit holds its delegate weakly.
-    private Reopen? _reopen;
-
     public WindowChannel(ILogger log, TimeProvider time, bool traced, Action<Action> post)
     {
         (_log, _time, _traced, _post) = (log, time, traced, post);
@@ -45,13 +44,18 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     /// <summary>A message of the window's, on AppKit's thread.</summary>
     public Action<WindowMessage> Heard { get; set; } = _ => { };
 
+    /// <summary>A start's ask that thermi's menu answers, on AppKit's thread.</summary>
+    public Action<LaunchAsk> Asked { get; set; } = _ => { };
+
     /// <summary>The window's "Exit thermi", on AppKit's thread.</summary>
     public Action Quit { get; set; } = () => { };
 
-    /// <summary>Listens for the window and for starts that ask for it, and for the app opened again from the Finder.</summary>
-    public void Listen(NSApplication app)
+    /// <summary>The window could not start, or ended with an error, on AppKit's thread.</summary>
+    public Action Failed { get; set; } = () => { };
+
+    /// <summary>Listens for the window and for starts that ask for it.</summary>
+    public void Listen()
     {
-        app.Delegate = _reopen = new Reopen(() => _post(() => Launched(["settings"])));
         try
         {
             _listener = LinkSockets.Listen(LinkSockets.OverlayPath);
@@ -79,24 +83,30 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         Start(args);
     }
 
+    /// <summary>
+    /// The app opened again from the Finder, the Dock, Launchpad or Spotlight while the overlay runs: Launch Services hands it
+    /// to the running app, which does what a plain start of thermi does while it runs.
+    /// </summary>
+    public void Reopened() => _post(() => Asked(LaunchAsk.Open));
+
     public void Dispose()
     {
-        if (_reopen is not null)
-        {
-            NSApplication.SharedApplication.Delegate = null!;
-        }
-
         _stop.Cancel();
         _listener?.Dispose();
         Volatile.Read(ref _window)?.Dispose();
         _stop.Dispose();
-        _reopen?.Dispose();
     }
 
     // A start's request: the open window picks its overlay and item, or comes in front; with none, it opens on them.
     private void Launched(IReadOnlyList<string> args)
     {
-        if (ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _) is not SettingsRequest asked)
+        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _);
+        if (request is OverlayRequest start)
+        {
+            Asked(start.Ask);
+        }
+
+        if (request is not SettingsRequest asked)
         {
             return;
         }
@@ -176,6 +186,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             StartFailed(_log, program, ex);
+            _post(Failed);
             return;
         }
 
@@ -200,6 +211,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         if (window.ExitCode != 0)
         {
             WindowEnded(_log, window.ExitCode, string.Join('\n', said));
+            _post(Failed);
         }
     }
 
@@ -236,15 +248,4 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The settings window ended with {Code}, after it wrote: {Said}")]
     private static partial void WindowEnded(ILogger logger, int code, string said);
-
-    // The app opened again from the Finder, the Dock, Launchpad or Spotlight while the overlay runs: Launch Services hands it
-    // to the running app, which opens its window.
-    private sealed class Reopen(Action reopened) : NSApplicationDelegate
-    {
-        public override bool ApplicationShouldHandleReopen(NSApplication sender, bool hasVisibleWindows)
-        {
-            reopened();
-            return false;
-        }
-    }
 }

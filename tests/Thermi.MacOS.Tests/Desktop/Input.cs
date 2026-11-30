@@ -38,14 +38,14 @@ internal static class Input
     /// <summary>Carbon's controlKey and optionKey together, as a hot key of Ctrl+Alt registers them.</summary>
     public const int CarbonControlOption = 0x1000 | 0x800;
 
-    // Registers a hot key as any app does through Carbon, which no other app may then register while this one runs, and
+    // Registers a hot key through Carbon exclusively, kEventHotKeyExclusive, as an app that keeps it from others does, and
     // says "held" once it did, or why not; then it runs on, holding it.
     private const string Hold = """
         ObjC.import('Carbon');
         ObjC.import('Cocoa');
         function run([code, modifiers]) {
           const hotKey = Ref();
-          const held = $.RegisterEventHotKey(Number(code), Number(modifiers), { signature: 0x74686d74, id: 1 }, $.GetApplicationEventTarget(), 0, hotKey);
+          const held = $.RegisterEventHotKey(Number(code), Number(modifiers), { signature: 0x74686d74, id: 1 }, $.GetApplicationEventTarget(), 1, hotKey);
           console.log(held === 0 ? 'held' : `refused ${held}`);
           $.NSRunLoop.currentRunLoop.run;
         }

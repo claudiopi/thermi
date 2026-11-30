@@ -1,4 +1,4 @@
-import { availableParallelism, constants, setPriority } from 'node:os';
+import { availableParallelism, constants, getPriority, setPriority } from 'node:os';
 import { defineConfig, type Project } from '@playwright/test';
 import { edge } from './tests/edge';
 
@@ -7,8 +7,10 @@ const port = Number(process.env['THERMI_WEB_PORT'] ?? 4173);
 
 // A check runs at idle, all it starts with it, and a browser there waits behind the .NET half's builds and test hosts
 // until the page's waits run out. Each worker, and the Edge it starts, goes to below normal: ahead of the check's idle
-// work, and still behind every app the user runs.
-if (process.env['TEST_WORKER_INDEX'] !== undefined) {
+// work, and still behind every app the user runs. A Mac or Linux lets no one but root raise a priority, as from a run
+// under nice, so there a worker only ever lowers its own.
+const lowers = process.platform === 'win32' || getPriority() < constants.priority.PRIORITY_BELOW_NORMAL;
+if (process.env['TEST_WORKER_INDEX'] !== undefined && lowers) {
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 }
 

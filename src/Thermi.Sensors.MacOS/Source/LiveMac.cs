@@ -75,6 +75,7 @@ internal sealed class LiveMac(TimeProvider time) : IMac, IDisposable
         var address = SystemSensors.DefaultRouteAddress() is { } route
             ? new IPAddress([(byte)(route >> 24), (byte)(route >> 16), (byte)(route >> 8), (byte)route]).ToString()
             : null;
+        // .NET's clock stops while the Mac sleeps, so no rate is computed across the time asleep.
         return new Moment((double)time.GetTimestamp() / time.TimestampFrequency, now, (now.ToUnixTimeMilliseconds() / 1e3) - booted, address);
     }
 

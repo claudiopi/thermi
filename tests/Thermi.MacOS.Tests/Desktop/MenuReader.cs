@@ -8,15 +8,27 @@ namespace Thermi.MacOS.Tests.Desktop;
 /// </summary>
 internal static class MenuReader
 {
-    // Lists the titles of the menu the app of a pid has open, its overlay's or its menu bar item's, "-" for a separator;
-    // clicks the entry at an index, or the app's item in the menu bar at an index, the first thermi's own.
+    // Lists the titles of the menu the app of a pid has open, its overlay's or one of its menu bar items', "-" for a
+    // separator; clicks the entry at an index. A menu opens as the app takes the click, which tells no one, so it is looked
+    // for every tenth of a second, as many times as given. A menu found nowhere says what the accessibility lists of the app
+    // instead, for the test that waited for it to say.
     private const string Read = """
-        function run([pid, choose, item]) {
+        function run([pid, looks, choose]) {
           const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
-          const status = app.menuBars.length > 1 ? app.menuBars[1].menuBarItems[Number(item ?? 0)] : null;
-          if (choose === 'status') { status.click(); return ''; }
-          const menu = app.menus.length > 0 ? app.menus[0] : status && status.menus.length > 0 ? status.menus[0] : null;
-          if (menu === null) { return ''; }
+          const open = () => {
+            if (app.menus.length > 0) { return app.menus[0]; }
+            const popped = app.uiElements.whose({ role: 'AXMenu' });
+            if (popped.length > 0) { return popped[0]; }
+            const items = app.menuBars.length > 1 ? app.menuBars[1].menuBarItems() : [];
+            const status = items.find(each => each.menus.length > 0);
+            return status === undefined ? null : status.menus[0];
+          };
+          let menu = open();
+          for (let look = 1; menu === null && look < Number(looks); look++) { delay(0.1); menu = open(); }
+          if (menu === null) {
+            const roles = app.uiElements().map(each => { try { return each.role(); } catch (e) { return '?'; } });
+            return `none: in front ${app.frontmost()}, elements ${roles.join(',')}`;
+          }
           if (choose === 'bounds') { return [...menu.position(), ...menu.size()].join(' '); }
           const items = menu.menuItems();
           if (choose !== undefined) { items[Number(choose)].click(); return ''; }
@@ -24,35 +36,44 @@ internal static class MenuReader
         }
         """;
 
-    /// <summary>The titles of the entries of the menu <paramref name="pid"/> has open, separators left out; none when it has none.</summary>
-    public static async Task<IReadOnlyList<string>> EntriesAsync(OwnSession session, int pid, CancellationToken cancel)
+    // A line's bound, in looks a tenth of a second apart.
+    private static readonly string Looks = $"{Bound.LineSeconds}0";
+
+    // What the script says where it found no menu.
+    private const string None = "none:";
+
+    /// <summary>
+    /// The titles of the entries of the menu <paramref name="pid"/> has open, separators left out; none when it has none, or,
+    /// where it is <paramref name="opening"/>, once it opened.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> EntriesAsync(OwnSession session, int pid, CancellationToken cancel, bool opening = false)
     {
-        var told = await RunAsync(session, [$"{pid}"], cancel).ConfigureAwait(false);
-        return [.. told.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(title => title != "-")];
+        var told = await RunAsync(session, [$"{pid}", opening ? Looks : "1"], cancel).ConfigureAwait(false);
+        return told.StartsWith(None, StringComparison.Ordinal) ? [] : [.. told.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(title => title != "-")];
     }
 
     /// <summary>Chooses the entry at <paramref name="index"/> of the menu <paramref name="pid"/> has open, separators counted out.</summary>
     public static async Task ChooseAsync(OwnSession session, int pid, int index, CancellationToken cancel)
     {
-        var told = await RunAsync(session, [$"{pid}"], cancel).ConfigureAwait(false);
-        var at = told.Split('\n').Select((title, each) => (title, each)).Where(entry => entry.title != "-").ElementAt(index).each;
-        await RunAsync(session, [$"{pid}", $"{at}"], cancel).ConfigureAwait(false);
+        var told = await RunAsync(session, [$"{pid}", Looks], cancel).ConfigureAwait(false);
+        var entries = told.StartsWith(None, StringComparison.Ordinal)
+            ? []
+            : told.Split('\n').Select((title, each) => (title, each)).Where(entry => entry.title is not ("-" or "")).ToList();
+        var at = index >= 0 && index < entries.Count
+            ? entries[index].each
+            : throw new InvalidOperationException($"System Events read no entry {index} of thermi's menu: {told}");
+        await RunAsync(session, [$"{pid}", "1", $"{at}"], cancel).ConfigureAwait(false);
     }
 
     /// <summary>Where the menu <paramref name="pid"/> has open is on the screen, in points from the main monitor's top left.</summary>
     public static async Task<Area> BoundsAsync(OwnSession session, int pid, CancellationToken cancel)
     {
-        var told = await RunAsync(session, [$"{pid}", "bounds"], cancel).ConfigureAwait(false);
-        var n = told.Trim().Split(' ').Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray();
+        var told = await RunAsync(session, [$"{pid}", Looks, "bounds"], cancel).ConfigureAwait(false);
+        var n = told.StartsWith(None, StringComparison.Ordinal)
+            ? []
+            : told.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray();
         return n.Length == 4 ? new Area(n[0], n[1], n[2], n[3]) : throw new InvalidOperationException($"System Events placed no menu: {told}");
     }
-
-    /// <summary>
-    /// Clicks thermi's item in the menu bar at <paramref name="item"/>, its own icon first, whose menu <see cref="EntriesAsync"/>
-    /// then reads.
-    /// </summary>
-    public static Task OpenStatusItemAsync(OwnSession session, int pid, CancellationToken cancel, int item = 0) =>
-        RunAsync(session, [$"{pid}", "status", $"{item}"], cancel);
 
     private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel)
     {

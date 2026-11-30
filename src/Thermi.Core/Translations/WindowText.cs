@@ -194,4 +194,61 @@ public enum WindowText
     PresetsMenu,
     PresetsTitle,
     PresetsReplace,
+
+    /// <summary>The window's menu bar on a Mac: its app menu's Quit, which closes the window alone.</summary>
+    QuitWindow,
+
+    /// <summary>Its Edit menu and the entries a text field of the page takes, as every Mac app's.</summary>
+    EditMenu,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+
+    /// <summary>Its Window menu, which minimizes, zooms and closes the window, and where macOS adds its own entries.</summary>
+    WindowMenu,
+    Zoom,
+
+    /// <summary>The Mac's words for the theme that follows Windows.</summary>
+    ThemeFromMac,
+
+    /// <summary>The Mac's words for <see cref="HotkeysSet"/> and <see cref="HotkeysOff"/>.</summary>
+    HotkeysSetOnMac,
+
+    HotkeysOffOnMac,
+
+    /// <summary>The Mac's words for a paste or drop Windows would not hand over.</summary>
+    PasteFailedOnMac,
+
+    /// <summary>The Mac's words for a combination Windows keeps for itself.</summary>
+    HotkeyKeptByMac,
+
+    /// <summary>The Mac's words for the texts that name Ctrl+Z and Ctrl+Y, where ⌘Z undoes and ⇧⌘Z redoes.</summary>
+    UndoOnMac,
+
+    RedoOnMac,
+
+    UndoStepOnMac,
+
+    RedoStepOnMac,
+
+    OverlayDeletedOnMac,
+
+    /// <summary>The Mac's fix for a shell that does not find thermi-cli: linked into /usr/local/bin behind macOS's prompt.</summary>
+    CliOffPath,
+
+    CliOffPathMore,
+
+    AddCliToPath,
+
+    CliRefused,
+
+    CliRefusedMore,
+
+    /// <summary>The Mac's fix for thermi's notifications the person declined: their switch in System Settings.</summary>
+    NoticesOff,
+
+    NoticesOffMore,
+
+    TurnNoticesOn,
 }

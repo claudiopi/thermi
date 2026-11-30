@@ -109,7 +109,9 @@ test('StartFromAPresetBringsTheChoicesBack', async ({ page }) => {
 // A8. Each tip takes the focus with its line and a drawing that moves, still with reduced motion, and the focus goes back
 // once they end. They show once: a window opened later shows none by itself, and About shows them from the first.
 test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName }) => {
-  test.fixme(process.platform === 'darwin', "WebKit on a Mac gives a clicked button no focus to come back to, as T24's window settles");
+  // WebKit on a Mac, as Safari, gives a clicked button no focus, so About's Show tips again has none to get back once the
+  // tips end; the window's own WKWebView is checked by hand, by the release check of VoiceOver on macOS.
+  test.fixme(process.platform === 'darwin', 'WebKit on a Mac focuses no clicked button');
   await openWindow(page, fakeState({ welcome: welcomed }));
   await page.keyboard.press('Escape');
   const home = selectedRow(page);
@@ -135,7 +137,7 @@ test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName 
     }
   });
   await expect(later.getByRole('dialog')).toHaveCount(0);
-  await later.keyboard.press('Control+Comma');
+  await later.keyboard.press('Meta+Comma');
   await later.getByRole('main').getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false }).click();
   const again = later.getByRole('button', { name: text('WindowText.ShowTipsAgain') });
   await again.click();

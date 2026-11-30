@@ -18,7 +18,7 @@ internal enum LaunchAsk
 /// <summary>
 /// What a start of thermi does, on every OS: in the overlay that already runs, the row of thermi's menu it chooses, which
 /// the menu's own code then does; where none runs, what the overlay it starts shows; and the entries thermi's own icon
-/// offers, Windows' jump list, Linux's launcher actions and the Mac's Dock menu.
+/// offers, Windows' jump list and Linux's launcher actions, which a Mac's menu bar item finds in thermi's own menu.
 /// </summary>
 internal static class Launches
 {

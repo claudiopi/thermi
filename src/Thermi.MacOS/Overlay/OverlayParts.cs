@@ -43,13 +43,16 @@ internal sealed record OverlayParts(Settings Settings, TimeProvider Time, Cultur
     /// <summary>Esc, taken while a press holds an overlay.</summary>
     public required EscapeKey Escape { get; init; }
 
-    /// <summary>Where the pointer was last told, in thermi's pixels; none until the first move.</summary>
+    /// <summary>Where the pointer was last told, in thermi's pixels, from where AppKit put it as thermi started.</summary>
     public Position? Cursor { get; set; }
 
     /// <summary>The Mac's look now, which every paint reads.</summary>
     public MacLook Look { get; set; } = MacLook.Now();
 
     public Action RequestPaint { get; init; } = () => { };
+
+    /// <summary>thermi's notices, while AppKit's loop runs.</summary>
+    public MacNotices? Notices { get; set; }
 
     /// <summary>Runs on the main thread once it is free, from any thread.</summary>
     public Action<Action> Post { get; init; } = action => action();

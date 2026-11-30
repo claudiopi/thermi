@@ -1,16 +1,19 @@
 # Thermi.MacOS
 
-`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, `thermi preview`, and `thermi settings`, the settings window, the page in WKWebView in a process of its own. The menu bar's items and the overlay's menu are still to come, as `docs/specs/008-macos/spec.md` says. It is not released: 0.9 ships Windows and Linux only.
+`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It is not released: 0.9 ships Windows and Linux only.
 
 | Folder | What lives there |
 | --- | --- |
-| `Agents` | `thermi register` and `thermi unregister`, which load the person's two LaunchAgents into launchd, or take them out, before AppKit starts; and the app opened from the Finder, which registers as they do and leaves the overlay to its agent, or from the `.dmg` runs it itself. |
+| `Agents` | `thermi register` and `thermi unregister`, which load the person's two LaunchAgents into launchd, or take them out and end every other process of thermi's, before AppKit starts; and the app opened from the Finder, which registers as they do and leaves the overlay to its agent, or from the `.dmg` runs it itself. |
 | `Commands` | `thermi preview`, painted as the main monitor shows it. |
-| `Desktop` | What the Mac tells of its screen: the monitors as Core's screens, with the menu bar as a taskbar with no room, the windows the window server lists, an app full screen, and the Mac's look. |
-| `Link` | The link between the overlay and its window, over a socket of each in the person's temporary folder, which each end takes only from thermi's own program: what the window edits, what the overlay picks, and a second start of `thermi settings` or the app opened again from the Finder, which asks for the window. |
+| `Desktop` | What the Mac tells of its screen: the monitors as Core's screens, with the menu bar as a taskbar with no room, the windows the window server lists, an app full screen, and the Mac's look; thermi's notices, as the Mac's own notifications; and macOS's Quit, as at logout, which the overlay and the window answer once what waits is written. |
+| `Hotkeys` | The four hotkeys and Esc while a press holds, through Carbon's hot keys, which reach thermi, never the active app, with no permission asked; and Core's combinations as a Mac's keys. |
+| `Link` | The link between the overlay and its window, over a socket of each in the person's temporary folder, which each end takes only from thermi's own program: what the window edits, what the overlay picks, and a start of `thermi show`, `thermi hide` or `thermi settings`, or the app opened again from the Finder, which the running overlay does as thermi's menu would. |
 | `Logging` | The overlay's events on a Mac. |
-| `Overlay` | The overlays' panels, each overlay painted and placed in its own, and the host on AppKit's main thread. |
+| `MenuBar` | thermi's icon and the items' tray icons as the menu bar's items, and thermi's menu and an overlay's as the Mac's own menus, from the menu bar or a right-click on an overlay. |
+| `Overlay` | The overlays' panels, each overlay painted and placed in its own, the host on AppKit's main thread, with its watchdog, and its second, which App Nap and timer coalescing never hold back and a wake from sleep reads again; and what macOS asks of the app: to quit, or for the window again. |
 | `Overlay/Pointer` | The pointer's gestures on the panels, its moves anywhere, a drag's ghost and snap marks, Esc while a press holds, and what tells that the system took the pointer away. |
+| `Overlay/Tips` | The values' tooltips, each in a panel of its own above the overlay. |
 | `Painting` | The overlay's painter on CoreGraphics and CoreText, its snap marks, and the picture both paint on. |
 | `Window` | `thermi settings`: one window per person, with the page in WKWebView, served from the files embedded in thermi, its menu bar, and the bridge's host on a Mac: the Mac's look, the person's agents, which start the overlay and the service with no prompt, Open at login, and AppKit's clipboard and file panels. |
 

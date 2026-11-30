@@ -39,6 +39,15 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>An overlay with Fade near the pointer shows at its faded look.</summary>
     public const string Faded = "faded";
 
+    /// <summary>A value's tooltip is on screen.</summary>
+    public const string TipShown = "tip-shown";
+
+    /// <summary>The value's tooltip on screen went.</summary>
+    public const string TipGone = "tip-gone";
+
+    /// <summary>What is busiest on the CPU was read, while a value is critical, about the program's name, or about none.</summary>
+    public const string Busiest = "busiest";
+
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 

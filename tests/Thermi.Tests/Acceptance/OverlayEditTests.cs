@@ -256,7 +256,7 @@ public sealed class OverlayEditTests
         };
         var history = new UndoHistory();
 
-        var result = PageEdits.Of(edit, TestRecordings.Read(TestRecordings.Admin), Texts.English, () => new HashSet<int>())(before);
+        var result = PageEdits.Of(edit, TestRecordings.Read(TestRecordings.Admin), Texts.English, () => new HashSet<int>(), HostOs.Windows)(before);
         if (result.Refused is { } refused)
         {
             Assert.Equal((expected, File(before)), (refused.ToString(), File(result.Config)));

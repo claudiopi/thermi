@@ -409,6 +409,9 @@
   <data name="CatalogText.FanRising" xml:space="preserve">
     <value>{0} está acelerando: +{1:N0} RPM, +{2:N0} %</value>
   </data>
+  <data name="CatalogText.CatalogEmptyHintOnMac" xml:space="preserve">
+    <value>Puede que aún esté arrancando. Si sigue así, vuelve a abrir thermi, que lo inicia.</value>
+  </data>
   <data name="UiText.MonitorMap" xml:space="preserve">
     <value>Posición</value>
   </data>
@@ -1354,6 +1357,15 @@
   </data>
   <data name="HotkeyRefusal.AltGrCharacter" xml:space="preserve">
     <value>En tu teclado, Ctrl+Alt con esta tecla escribe un carácter.</value>
+  </data>
+  <data name="HotkeyRefusal.NeedsMacModifier" xml:space="preserve">
+    <value>Agrega ⌘, ⌃ u ⌥: una tecla sola, o con ⇧, escribe en todas las aplicaciones. F13 a F24 funcionan solas.</value>
+  </data>
+  <data name="HotkeyRefusal.TypesCharacter" xml:space="preserve">
+    <value>⌥ con una letra o un dígito escribe un carácter.</value>
+  </data>
+  <data name="HotkeyRefusal.MacOsKeys" xml:space="preserve">
+    <value>macOS se reserva esta combinación.</value>
   </data>
   <data name="HotkeyRefusal.OtherHotkey" xml:space="preserve">
     <value>Otro atajo ya usa esta combinación.</value>
@@ -2369,6 +2381,9 @@
   <data name="SheetText.ItsCorner" xml:space="preserve">
     <value>Su esquina</value>
   </data>
+  <data name="SheetText.AnywhereOnTheMac" xml:space="preserve">
+    <value>En cualquier parte de la Mac · se eligen en Configuración</value>
+  </data>
   <data name="MetricLabel.Up" xml:space="preserve">
     <value>ENC</value>
   </data>
@@ -2561,6 +2576,12 @@
   </data>
   <data name="UiText.PingHostHint" xml:space="preserve">
     <value>Un nombre o una dirección IP, para todos los elementos de ping; vacío hace ping a 1.1.1.1</value>
+  </data>
+  <data name="UiText.OpenAtLogin" xml:space="preserve">
+    <value>Abrir al iniciar sesión</value>
+  </data>
+  <data name="UiText.LanguageFromMac" xml:space="preserve">
+    <value>Idioma de la Mac · {0}</value>
   </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>El servicio de sensores de thermi no está instalado en esta PC, así que nada lee los sensores.</value>
@@ -2828,6 +2849,9 @@
   <data name="NameText.BottomEdge" xml:space="preserve">
     <value>Borde inferior</value>
   </data>
+  <data name="NameText.MenuBar" xml:space="preserve">
+    <value>Barra de menús</value>
+  </data>
   <data name="PlaceText.OnTopBar" xml:space="preserve">
     <value>en la barra superior</value>
   </data>
@@ -2836,6 +2860,9 @@
   </data>
   <data name="PlaceText.AtBottomEdge" xml:space="preserve">
     <value>en el borde inferior</value>
+  </data>
+  <data name="PlaceText.BelowMenuBar" xml:space="preserve">
+    <value>bajo la barra de menús</value>
   </data>
   <data name="OverlayPageText.TopBarHint" xml:space="preserve">
     <value>Arrástrala a cualquier lugar de la barra superior</value>
@@ -2894,6 +2921,21 @@
   <data name="OverlayPageText.NoRoomAtBottomEdge" xml:space="preserve">
     <value>En ese borde no hay espacio para esta superposición a su tamaño.</value>
   </data>
+  <data name="OverlayPageText.MenuBarHint" xml:space="preserve">
+    <value>Arrástrala a cualquier lugar bajo la barra de menús</value>
+  </data>
+  <data name="OverlayPageText.MatchMenuBar" xml:space="preserve">
+    <value>Como la barra de menús</value>
+  </data>
+  <data name="OverlayPageText.SizeBelowMenuBar" xml:space="preserve">
+    <value>Bajo la barra de menús nunca queda más alta que una barra.</value>
+  </data>
+  <data name="OverlayPageText.NoRoomOnMenuBar" xml:space="preserve">
+    <value>La barra de menús no tiene espacio para una superposición.</value>
+  </data>
+  <data name="OverlayPageText.BelowMenuBar" xml:space="preserve">
+    <value>Bajo la barra de menús (no hay espacio en ella)</value>
+  </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>El host de un ping es un nombre como example.com o la dirección IP de un solo host, de hasta 253 caracteres.</value>
   </data>
@@ -2944,6 +2986,86 @@
   </data>
   <data name="WindowText.ShowTipsAgain" xml:space="preserve">
     <value>Mostrar los consejos otra vez</value>
+  </data>
+  <data name="WindowText.QuitWindow" xml:space="preserve">
+    <value>Salir de thermi</value>
+  </data>
+  <data name="WindowText.EditMenu" xml:space="preserve">
+    <value>Edición</value>
+  </data>
+  <data name="WindowText.Cut" xml:space="preserve">
+    <value>Cortar</value>
+  </data>
+  <data name="WindowText.Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="WindowText.Paste" xml:space="preserve">
+    <value>Pegar</value>
+  </data>
+  <data name="WindowText.SelectAll" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="WindowText.WindowMenu" xml:space="preserve">
+    <value>Ventana</value>
+  </data>
+  <data name="WindowText.Zoom" xml:space="preserve">
+    <value>Zoom</value>
+    <comment>macOS's own word for it in Spanish.</comment>
+  </data>
+  <data name="WindowText.ThemeFromMac" xml:space="preserve">
+    <value>macOS</value>
+    <comment>macOS's own name.</comment>
+  </data>
+  <data name="WindowText.HotkeysSetOnMac" xml:space="preserve">
+    <value>{0} activos · funcionan en toda la Mac</value>
+  </data>
+  <data name="WindowText.HotkeysOffOnMac" xml:space="preserve">
+    <value>Todos desactivados · funcionan en toda la Mac</value>
+  </data>
+  <data name="WindowText.PasteFailedOnMac" xml:space="preserve">
+    <value>macOS no entregó lo que se pegó o se soltó. Vuelve a intentarlo en un momento.</value>
+  </data>
+  <data name="WindowText.HotkeyKeptByMac" xml:space="preserve">
+    <value>macOS se reserva esta combinación.</value>
+  </data>
+  <data name="WindowText.UndoOnMac" xml:space="preserve">
+    <value>Deshacer (⌘Z)</value>
+  </data>
+  <data name="WindowText.RedoOnMac" xml:space="preserve">
+    <value>Rehacer (⇧⌘Z)</value>
+  </data>
+  <data name="WindowText.UndoStepOnMac" xml:space="preserve">
+    <value>Deshacer {0} (⌘Z)</value>
+  </data>
+  <data name="WindowText.RedoStepOnMac" xml:space="preserve">
+    <value>Rehacer {0} (⇧⌘Z)</value>
+  </data>
+  <data name="WindowText.OverlayDeletedOnMac" xml:space="preserve">
+    <value>Se eliminó {0}. ⌘Z la recupera.</value>
+  </data>
+  <data name="WindowText.CliOffPath" xml:space="preserve">
+    <value>Los agentes de IA no encuentran thermi-cli.</value>
+  </data>
+  <data name="WindowText.CliOffPathMore" xml:space="preserve">
+    <value>No está en el PATH. macOS pide un administrador una vez para enlazarlo en /usr/local/bin.</value>
+  </data>
+  <data name="WindowText.AddCliToPath" xml:space="preserve">
+    <value>Agregar al PATH</value>
+  </data>
+  <data name="WindowText.CliRefused" xml:space="preserve">
+    <value>thermi-cli no se agregó al PATH.</value>
+  </data>
+  <data name="WindowText.CliRefusedMore" xml:space="preserve">
+    <value>macOS no obtuvo permiso, así que nada cambió.</value>
+  </data>
+  <data name="WindowText.NoticesOff" xml:space="preserve">
+    <value>Las notificaciones de thermi están desactivadas.</value>
+  </data>
+  <data name="WindowText.NoticesOffMore" xml:space="preserve">
+    <value>Los valores críticos y las superposiciones ocultas no pueden avisarte hasta que las permitas.</value>
+  </data>
+  <data name="WindowText.TurnNoticesOn" xml:space="preserve">
+    <value>Activar en Configuración del Sistema</value>
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>Lo que muestra la superposición</value>

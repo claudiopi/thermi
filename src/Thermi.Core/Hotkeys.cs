@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Serialization;
+using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
@@ -81,6 +82,15 @@ public enum HotkeyRefusal
     /// <summary>Ctrl+Alt is AltGr, so the key types a character on the active layout.</summary>
     AltGrCharacter,
 
+    /// <summary>On a Mac, a key alone, or with ⇧ alone, which every app types; F13 to F24 aside.</summary>
+    NeedsMacModifier,
+
+    /// <summary>On a Mac, ⌥ or ⌥⇧ with a letter or a digit types a character.</summary>
+    TypesCharacter,
+
+    /// <summary>On a Mac, ⌃ with an arrow, ⇧⌘3 to 5, ⌃⌘Q, ⌘Tab, ⌥⌘Esc, ⌘Space and ⌃Space, which macOS keeps for itself.</summary>
+    MacOsKeys,
+
     OtherHotkey,
 
     /// <summary>A combination written by hand that names no key thermi knows.</summary>
@@ -104,6 +114,7 @@ public static class Hotkeys
     private const int F24 = 0x87;
     private const int F4 = 0x73;
     private const int Tab = 0x09;
+    private const int Space = 0x20;
     private const int Escape = 0x1B;
     private const int Delete = 0x2E;
 
@@ -122,7 +133,7 @@ public static class Hotkeys
 
     private static readonly Dictionary<string, int> NamedKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Space"] = 0x20,
+        ["Space"] = Space,
         ["PageUp"] = 0x21,
         ["PageDown"] = 0x22,
         ["End"] = 0x23,
@@ -142,6 +153,17 @@ public static class Hotkeys
     [
         new(KeyModifiers.Alt, F4), new(KeyModifiers.Alt, Tab), new(KeyModifiers.Alt | KeyModifiers.Shift, Tab),
         new(KeyModifiers.Ctrl | KeyModifiers.Alt, Delete), new(KeyModifiers.Ctrl | KeyModifiers.Shift, Escape),
+    ];
+
+    // macOS's own: the screenshots, the lock screen, the app switcher, Force Quit, the input sources and Spotlight. ⌘ is
+    // Win in the file, the key in its place on Windows' keyboards, so a file crosses between them.
+    private static readonly Hotkey[] MacCombinations =
+    [
+        new(KeyModifiers.Win | KeyModifiers.Shift, '3'), new(KeyModifiers.Win | KeyModifiers.Shift, '4'),
+        new(KeyModifiers.Win | KeyModifiers.Shift, '5'), new(KeyModifiers.Ctrl | KeyModifiers.Win, 'Q'),
+        new(KeyModifiers.Win, Tab), new(KeyModifiers.Win | KeyModifiers.Shift, Tab), new(KeyModifiers.Alt | KeyModifiers.Win, Escape),
+        new(KeyModifiers.Ctrl, Space), new(KeyModifiers.Ctrl | KeyModifiers.Alt, Space),
+        new(KeyModifiers.Win, Space), new(KeyModifiers.Win | KeyModifiers.Alt, Space),
     ];
 
     private static readonly int[] CommonKeys = ['C', 'V', 'X', 'Z', 'Y', 'A', 'S', 'F', 'N', 'W', 'T'];
@@ -234,11 +256,12 @@ public static class Hotkeys
         (uint)(status >>> 32) == Hash(shown) ? (HotkeyFailures)(status & FailureBits) : null;
 
     /// <summary>
-    /// Why a combination cannot be the hotkey of <paramref name="role"/>, or null when it can: Windows', a common shortcut's
+    /// Why a combination cannot be the hotkey of <paramref name="role"/>, or null when it can: the OS's, a common shortcut's
     /// or the window's own, one another hotkey of <paramref name="hotkeys"/> has, or one whose Ctrl+Alt types a character
-    /// with AltGr on the active layout, whose keys that do are <paramref name="altGrKeys"/>.
+    /// with AltGr on the active layout, whose keys that do are <paramref name="altGrKeys"/>; on a Mac, by the Mac's rules.
     /// </summary>
-    public static HotkeyRefusal? Judge(string combination, HotkeyRole role, HotkeysConfig? hotkeys, IReadOnlySet<int> altGrKeys)
+    public static HotkeyRefusal? Judge(
+        string combination, HotkeyRole role, HotkeysConfig? hotkeys, IReadOnlySet<int> altGrKeys, HostOs os)
     {
         if (Split(combination, JudgedKeys) is not var (modifiers, key))
         {
@@ -246,13 +269,30 @@ public static class Hotkeys
         }
 
         var hotkey = new Hotkey(modifiers, key);
-        return Refused(hotkey, altGrKeys)
+        return Refused(hotkey, altGrKeys, os == HostOs.MacOS ? MacRules : Rules)
             ?? (Roles.Where(other => other != role).Any(other => Parse(Of(hotkeys, other)) == hotkey) ? HotkeyRefusal.OtherHotkey : null);
     }
 
     // The first rule a combination breaks, in this order, gives the reason.
-    private static HotkeyRefusal? Refused(Hotkey hotkey, IReadOnlySet<int> altGrKeys) =>
-        Rules.FirstOrDefault(rule => rule.Breaks(hotkey, hotkey.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt), altGrKeys)).Reason;
+    private static HotkeyRefusal? Refused(
+        Hotkey hotkey, IReadOnlySet<int> altGrKeys, (Func<Hotkey, KeyModifiers, IReadOnlySet<int>, bool> Breaks, HotkeyRefusal? Reason)[] rules) =>
+        rules.FirstOrDefault(rule => rule.Breaks(hotkey, hotkey.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt), altGrKeys)).Reason;
+
+    private static KeyModifiers Unshifted(Hotkey hotkey) => hotkey.Modifiers & ~KeyModifiers.Shift;
+
+    private static bool IsCharacter(int key) => key is (>= 'A' and <= 'Z') or (>= '0' and <= '9');
+
+    // A Mac's: ⌘ joins Ctrl and Alt as a key that types nothing, ⌥ with a character types one, ⌘ with one is an app's
+    // command, ⌃ with a letter is no app's shortcut, and no layout has AltGr; Shift changes none of that.
+    private static readonly (Func<Hotkey, KeyModifiers, IReadOnlySet<int>, bool> Breaks, HotkeyRefusal? Reason)[] MacRules =
+    [
+        ((hotkey, _, _) => MacCombinations.Contains(hotkey) || (hotkey.Modifiers == KeyModifiers.Ctrl && Arrows.Contains(hotkey.Key)), HotkeyRefusal.MacOsKeys),
+        ((hotkey, _, _) => hotkey.Key is Tab or Escape, HotkeyRefusal.Unreadable),
+        ((hotkey, _, _) => (hotkey.Modifiers & NotTyping) == KeyModifiers.None && hotkey.Key is < F13 or > F24, HotkeyRefusal.NeedsMacModifier),
+        ((hotkey, _, _) => Unshifted(hotkey) == KeyModifiers.Alt && IsCharacter(hotkey.Key), HotkeyRefusal.TypesCharacter),
+        ((hotkey, _, _) => Unshifted(hotkey) == KeyModifiers.Win && IsCharacter(hotkey.Key), HotkeyRefusal.CommonShortcut),
+        ((hotkey, _, _) => Unshifted(hotkey) == KeyModifiers.Alt && Arrows.Contains(hotkey.Key), HotkeyRefusal.WindowShortcut),
+    ];
 
     private static readonly (Func<Hotkey, KeyModifiers, IReadOnlySet<int>, bool> Breaks, HotkeyRefusal? Reason)[] Rules =
     [

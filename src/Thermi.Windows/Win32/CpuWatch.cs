@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using Thermi.App.Overlay;
 using Thermi.Core.Tray;
 using Windows.Win32;
 using Windows.Win32.System.Performance;
@@ -10,89 +11,26 @@ namespace Thermi.Windows.Win32;
 
 /// <summary>
 /// What the CPU's and the GPU's tooltips say of them beyond the sensors: the CPU's base clock, read once from what Windows
-/// found at boot, and what is busiest on each, read from Windows' performance counters, which need no admin rights.
+/// found at boot, and what is busiest on each, read from Windows' performance counters, which need no admin rights, about
+/// 12 ms of CPU each read.
 /// </summary>
 internal sealed class CpuWatch : IDisposable
 {
     private const string Processes = @"\Process(*)\% Processor Time";
     private const string GpuEngines = @"\GPU Engine(*)\Utilization Percentage";
 
-    private readonly Lock _gate = new();
-    private PdhQuery? _query;
-    private bool _wanted;
-    private bool _started;
-    private int _samples;
-    private Task _reading = Task.CompletedTask;
-    private volatile Busiest? _busiest;
+    private readonly BusiestSampler _sampler = new(() => new CounterReader());
 
     /// <summary>The CPU's base clock in MHz, or null where Windows does not say it.</summary>
     public double? BaseClock { get; } = ReadBaseClock();
 
     /// <summary>The busiest process on the CPU and on the GPU, each over the last 2 s; null while not read.</summary>
-    public Busiest? Busiest => _busiest;
+    public Busiest? Busiest => _sampler.Now;
 
-    /// <summary>
-    /// Called once a second: while <paramref name="wanted"/>, the counters are read every other call, about 12 ms of CPU each,
-    /// and the busiest found once two readings make a rate; else they are closed, so they cost nothing while no value is critical.
-    /// </summary>
-    public void Sample(bool wanted)
-    {
-        if (!wanted)
-        {
-            Dispose();
-            return;
-        }
+    /// <summary>Called once a second: while <paramref name="wanted"/>, the counters are read every other call; else they are closed.</summary>
+    public void Sample(bool wanted) => _sampler.Sample(wanted);
 
-        // Read on the pool, never on the window's thread, whose paints its 12 ms would hold up.
-        lock (_gate)
-        {
-            _wanted = true;
-        }
-
-        if (++_samples % 2 == 1 && _reading.IsCompleted)
-        {
-            _reading = Task.Run(Read);
-        }
-    }
-
-    public void Dispose()
-    {
-        lock (_gate)
-        {
-            _wanted = false;
-            _started = false;
-            _query?.Dispose();
-            _query = null;
-            _busiest = null;
-        }
-
-        _samples = 0;
-    }
-
-    // Each read spans the 2 s since the last; the first only sets where the rate starts from.
-    private void Read()
-    {
-        lock (_gate)
-        {
-            if (!_wanted)
-            {
-                return;
-            }
-
-            _query ??= PdhQuery.Open(Processes, GpuEngines);
-            if (_query is not { } query || !query.Collect())
-            {
-                return;
-            }
-
-            if (_started)
-            {
-                _busiest = new Busiest(BusiestCpu(query.Values(0)), BusiestGpu(query.Values(1)));
-            }
-
-            _started = true;
-        }
-    }
+    public void Dispose() => _sampler.Dispose();
 
     // The "~MHz" Windows writes at boot for the first logical processor, the CPU's nominal speed.
     internal static double? ReadBaseClock()
@@ -149,6 +87,27 @@ internal sealed class CpuWatch : IDisposable
             // Gone since the counters were read.
             return null;
         }
+    }
+
+    // The processes' and the GPU engines' counters, opened once for as long as a value is critical.
+    private sealed class CounterReader : IBusiestReader
+    {
+        private readonly PdhQuery? _query = PdhQuery.Open(Processes, GpuEngines);
+        private bool _started;
+
+        public Busiest? Read()
+        {
+            if (_query is not { } query || !query.Collect())
+            {
+                return null;
+            }
+
+            var busiest = _started ? new Busiest(BusiestCpu(query.Values(0)), BusiestGpu(query.Values(1))) : null;
+            _started = true;
+            return busiest;
+        }
+
+        public void Dispose() => _query?.Dispose();
     }
 
     /// <summary>A query of Windows' performance counters, each a wildcard of instances, read as doubles.</summary>

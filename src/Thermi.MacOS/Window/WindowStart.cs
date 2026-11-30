@@ -159,7 +159,7 @@ internal static partial class WindowStart
         var editor = new WindowEditor(settings, OnMain, start.Log, start.Time);
         var chart = new ChartHistory(start.Time);
         using var link = new OverlayLink(start.Time, OnMain, start.Log);
-        using var host = new MacHost(link, start.Log);
+        using var host = new MacHost(link, start.Log, start.Time);
         using var bridge = new PageBridge(host, start, editor, chart, OnMain);
         using var window = new SettingsWindow(bridge, host, config, (start.Log, trace, start.Item), Stop) { Written = settings.SyncAsync };
         SettingsWindow.Menu(start.Texts);

@@ -47,7 +47,10 @@ internal static class LaunchAgents
         ("Label", new XElement("string", ServiceLabel)),
         ("ProgramArguments", new XElement("array", new XElement("string", program))),
         ("LimitLoadToSessionType", new XElement("string", "Background")),
-        ("ProcessType", new XElement("string", "Background")),
+        // As apps run, not as background work, which launchd.plist(5) runs at the lowest priority with its disk throttled,
+        // behind the person's own work on every core; as a Background agent it once served thermi-cli no line in its first
+        // 5 s on the CI's busy runner, with no log to say why.
+        ("ProcessType", new XElement("string", "Interactive")),
         ("StartInterval", new XElement("integer", UpdateCheck)),
         ("Sockets", Dictionary((Listener, Dictionary(
             ("SockPathName", new XElement("string", socket)),

@@ -12,8 +12,8 @@ internal readonly record struct ListedWindow(long Number, int Owner, int Level, 
 
 /// <summary>
 /// What only CoreGraphics' C functions tell, which .NET's bindings leave out: the windows on the screen, with no permission
-/// asked, each monitor's maker, model and serial numbers, and the one switch that lets an app that is never active set the
-/// pointer's shape.
+/// asked, each monitor's maker, model and serial numbers, the one switch that lets an app that is never active set the
+/// pointer's shape, and whether there is a window server to show in at all.
 /// </summary>
 internal static partial class WindowServer
 {
@@ -62,6 +62,22 @@ internal static partial class WindowServer
         return SetConnectionProperty(connection, connection, key.Handle, NSNumber.FromBoolean(true).Handle) == 0;
     }
 
+    /// <summary>
+    /// Whether this process's session has the window server to show in: a login over SSH has none, though someone is signed
+    /// in at the screen, and AppKit would end the process as it starts.
+    /// </summary>
+    public static bool Reachable()
+    {
+        var session = CopySession();
+        if (session == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        Runtime.GetNSObject<NSDictionary>(session, owns: true)?.Dispose();
+        return true;
+    }
+
     private static ListedWindow Of(NSDictionary window)
     {
         static double Number(NSDictionary? from, string key)
@@ -80,6 +96,9 @@ internal static partial class WindowServer
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]
     private static partial IntPtr CopyWindowInfo(uint option, uint relativeToWindow);
+
+    [LibraryImport(Library, EntryPoint = "CGSessionCopyCurrentDictionary")]
+    private static partial IntPtr CopySession();
 
     [LibraryImport(Library, EntryPoint = "CGDisplayVendorNumber")]
     private static partial uint VendorNumber(uint display);

@@ -2,9 +2,9 @@ using System.Globalization;
 using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Bridge;
-using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -14,6 +14,7 @@ using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Link;
 using Thermi.MacOS.Logging;
+using Thermi.MacOS.MenuBar;
 using Thermi.MacOS.Overlay.Pointer;
 
 namespace Thermi.MacOS.Overlay;
@@ -24,7 +25,7 @@ namespace Thermi.MacOS.Overlay;
 /// settings shows in its panel as Core's <see cref="OverlayVisibility"/> says, an app full screen being one whose window
 /// covers its monitor, as the window server lists it.
 /// </summary>
-internal sealed class OverlayHost : IDisposable
+internal sealed partial class OverlayHost : IDisposable
 {
     // Readings drift from a second apart, so the tick paints only once they are late, never a second time between two.
     private static readonly TimeSpan Late = TimeSpan.FromSeconds(1.5);
@@ -34,8 +35,10 @@ internal sealed class OverlayHost : IDisposable
     private readonly List<DesktopOverlay> _overlays = [];
     private readonly TraceEvents _trace;
     private readonly PressWatch _press;
+    private readonly BusiestSampler _busiest;
     private readonly WindowChannel _window;
     private readonly List<NSObject> _heard = [];
+    private readonly ThermiBar _bar;
     private MacScreens _screens = MacScreens.None;
     private IReadOnlySet<string> _full = new HashSet<string>();
     private long? _readAt;
@@ -48,7 +51,7 @@ internal sealed class OverlayHost : IDisposable
     private bool _droppedOwed;
     private bool _droppedOnSave;
 
-    public OverlayHost(Settings settings, ISensorFeed feed, TraceEvents trace, ILogger log)
+    public OverlayHost(Settings settings, ISensorFeed feed, TraceEvents trace, ILogger log, App.Gestures.LaunchAsk ask)
     {
         _feed = feed;
         _trace = trace;
@@ -61,14 +64,17 @@ internal sealed class OverlayHost : IDisposable
             Post = Post,
             Screens = () => _screens,
             OpenSettings = (overlay, item) => _parts!.Window.OpenWindow(overlay, item),
+            Menu = (overlay, cursor, item) => _bar!.Menus.Show(overlay, cursor, item),
             Settle = Settle,
             Dropped = Dropped,
             Shown = Boxes,
             JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = name => trace.Write(name),
-            Holding = held => _press!.Holding(held),
+            Holding = Held,
         };
+        _bar = new ThermiBar(_parts, _overlays, feed, trace, _window) { Owed = ask };
         _press = new PressWatch(_parts, _overlays);
+        _busiest = BusiestNow.Sampler(trace.Time, found => trace.Write(TraceEvents.Busiest, found.Cpu?.Name));
         _window.Changed = () =>
         {
             _parts.Window.LookForWindow();
@@ -82,6 +88,7 @@ internal sealed class OverlayHost : IDisposable
             }
         };
         _window.Quit = Stop;
+        _window.Failed = () => _parts.Notices?.WindowFailed();
     }
 
     private Settings Settings => _parts.Settings;
@@ -93,28 +100,31 @@ internal sealed class OverlayHost : IDisposable
     {
         var app = NSApplication.SharedApplication;
         app.ActivationPolicy = NSApplicationActivationPolicy.Accessory;
-        // VoiceOver reaches the values through thermi's menu bar item and its menu, never through the overlays' panels.
-        app.AccessibilityWindows = [];
         if (!WindowServer.SetsCursorInBackground())
         {
             Log.CursorRefused();
         }
 
         _parts.Window.Start(firstStart: false, sensorsOnly: false);
-        _window.Listen(app);
+        _window.Listen();
         Listen();
         _feed.Received += (_, _) => Post(Record);
         Settings.Changed += (_, _) => Post(SettingsChanged);
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         Monitors();
+        // A click on a pill before any move takes it.
+        _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
         using var pointer = new PointerWatch(() => Post(Pointer));
         using var ticks = _parts.Time.CreateTimer(_ => Post(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        using var notices = _parts.Notices = new MacNotices(_parts);
         app.Run();
         _overlays.ForEach(overlay => overlay.Hide());
         OverlayState.Clear();
         return 0;
     }
+
+    public void Reopened() => _window.Reopened();
 
     /// <summary>Ends <see cref="Run"/>'s loop, from any thread.</summary>
     public static void Stop() => DispatchQueue.MainQueue.DispatchAsync(() =>
@@ -132,7 +142,9 @@ internal sealed class OverlayHost : IDisposable
             heard.Dispose();
         }
 
+        _bar.Dispose();
         _press.Dispose();
+        _busiest.Dispose();
         _window.Dispose();
         _overlays.ForEach(overlay => overlay.Dispose());
         _parts.Escape.Dispose();
@@ -246,6 +258,8 @@ internal sealed class OverlayHost : IDisposable
 
         var config = Settings.Config;
         _parts.History.Add(config, snapshot);
+        _busiest.Sample(ValueTooltips.WantsBusiest(config, snapshot));
+        _parts.Notices?.Readings(config, snapshot);
         _readAt = _parts.Time.GetTimestamp();
         Repaint(second: true);
     }
@@ -284,6 +298,7 @@ internal sealed class OverlayHost : IDisposable
         }
 
         var config = Settings.Config;
+        _parts.Notices?.Update(config);
         if (_screens.Monitors.Count == 0)
         {
             // Nothing shows, but the second is thermi's all the same.
@@ -295,19 +310,9 @@ internal sealed class OverlayHost : IDisposable
             return;
         }
 
-        while (_overlays.Count < config.Overlays.Count)
-        {
-            _overlays.Add(new DesktopOverlay(_overlays.Count, _parts));
-        }
-
-        while (_overlays.Count > config.Overlays.Count)
-        {
-            _overlays[^1].Hide();
-            _overlays[^1].Dispose();
-            _overlays.RemoveAt(_overlays.Count - 1);
-        }
-
+        Fit(config.Overlays.Count);
         var scene = SceneOf(config);
+        _bar.Refresh(config, scene.Input);
         // Full screen where each overlay shows, measured only for one shown by it.
         var fullScreen = config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens) is { } screen && _full.Contains(screen.Id)).ToList();
@@ -325,6 +330,22 @@ internal sealed class OverlayHost : IDisposable
         }
 
         Announce(second);
+    }
+
+    // One panel for each overlay of the settings.
+    private void Fit(int count)
+    {
+        while (_overlays.Count < count)
+        {
+            _overlays.Add(new DesktopOverlay(_overlays.Count, _parts));
+        }
+
+        while (_overlays.Count > count)
+        {
+            _overlays[^1].Hide();
+            _overlays[^1].Dispose();
+            _overlays.RemoveAt(_overlays.Count - 1);
+        }
     }
 
     // Each event --trace owes, once the panels show what the paint drew.
@@ -359,36 +380,9 @@ internal sealed class OverlayHost : IDisposable
             HideOverlays = _parts.Visibility.HideOverlays,
             HighContrast = _parts.Look.HighContrast is not null,
             WindowOpen = _parts.Window.WindowOpen,
+            Busiest = _busiest.Now,
             Os = HostOs.MacOS,
         };
         return new OverlayPaint(config, Settings.Problem, _screens, input, _parts.Look.HighContrast);
-    }
-
-    private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
-
-    // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there.
-    private void Pointer()
-    {
-        _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
-        var overlays = Settings.Config.Overlays;
-        for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
-        {
-            _overlays[at].Over(_parts.Cursor);
-            _overlays[at].Fade(overlays[at]);
-        }
-    }
-
-    // The others measured as they show now, each as its painter fits it beside the rest on its taskbar.
-    private EditResult Settle(ThermiConfig before, ThermiConfig after)
-    {
-        var scene = SceneOf(after);
-        return TaskbarRow.Settled(before, after, _screens.Screens, Boxes(), (at, room) => Placed(scene, at, after.Overlays[at], room));
-    }
-
-    private PixelRect Placed(OverlayPaint scene, int at, OverlayConfig overlay, Func<(int Width, int Height), int?>? room = null)
-    {
-        var (width, height) = at < _overlays.Count ? _overlays[at].Measure(scene, overlay, room) : (0, 0);
-        var place = Snaps.Locate(overlay, _screens.Screens, width, height) ?? new Position(0, 0);
-        return new PixelRect(place.X, place.Y, place.X + width, place.Y + height);
     }
 }

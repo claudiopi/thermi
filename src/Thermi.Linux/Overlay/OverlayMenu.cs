@@ -5,7 +5,6 @@ using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.Linux.Gnome;
 
@@ -74,15 +73,8 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     {
         var config = Settings.Config;
         var shown = overlay < Math.Min(config.Overlays.Count, overlays.Count) ? overlay : null;
-        var undo = parts.Gestures.Offered(config);
-        var looks = MenuChoices.Looks(Settings);
-        var state = new MenuState(parts.Visibility.HideOverlays, Settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, looks, false)
-        {
-            Screens = screens().Screens,
-            CanCopy = shown is { } on && overlays[on].Painted is not null,
-        };
-        var texts = Texts.For(config.Language, System.Globalization.CultureInfo.CurrentUICulture);
-        var place = new MenuPlace(config, texts, parts.Culture, shown) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
+        var (now, place) = MenuChoices.Now(Settings, parts.Gestures, parts.Visibility.HideOverlays, service, parts.Culture, known, shown);
+        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[on].Painted is not null };
         var menu = shown is { } at ? Menus.OfOverlay(config, at, state, item, fromTray) : Menus.Thermis(config, state);
         var (all, rows) = Flattened(menu, place, keys: !fromTray && parts.MarksAccessKeys);
         return new ShownMenu(all, rows, shown);

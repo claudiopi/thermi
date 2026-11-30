@@ -84,9 +84,13 @@ public sealed partial class RepoRulesTests
             "the service's socket in the person's Library, trusted when the Mac's kernel says the person serves it, or launchd from a file of theirs",
         ["Thermi.MacOS/Agents/Registration.cs"] = "thermi register and unregister, which load the agents into the person's launchd and take them out",
         ["Thermi.MacOS/Desktop/FullScreen.cs"] = "an app full screen on a Mac's monitor, as the window server lists its windows",
+        ["Thermi.MacOS/Hotkeys/MacHotkeys.cs"] = "the four hotkeys, which Carbon's hot keys of a file of its folder hold on a Mac",
         ["Thermi.MacOS/Link/OverlayLink.cs"] = "the window's end of its link with the overlay, over the sockets of a file of its folder that calls macOS",
+        ["Thermi.MacOS/Link/WindowChannel.cs"] = "the overlay's end of its link with the window, over the sockets of a file of its folder that calls macOS",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
+        ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
         ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",
+        ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
         ["Thermi.Sensors.MacOS/Reading/BatteryReader.cs"] = "a MacBook's battery, as only a Mac's registry holds it, in AppleSmartBattery",
@@ -117,12 +121,13 @@ public sealed partial class RepoRulesTests
             "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings",
         ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
             "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
-            + "server's switch that lets an app never active set the pointer's shape",
+            + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
         ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
         ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
         ["/usr/lib/libSystem.B.dylib"] =
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
-            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, and setsid, which .NET does not wrap",
+            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes, "
+            + "and clock_gettime_nsec_np's clock that counts the time asleep, which .NET does not wrap",
     };
 
     // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS

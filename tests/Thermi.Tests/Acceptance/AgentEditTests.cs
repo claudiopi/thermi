@@ -62,7 +62,7 @@ public sealed class AgentEditTests
         foreach (var (json, refusal) in refused)
         {
             // Said by its key and its English text, whatever the settings' language.
-            var answer = AgentViews.Edited(AgentEdits.Of(json, Admin, Texts.English, () => new HashSet<int>())(config));
+            var answer = AgentViews.Edited(AgentEdits.Of(json, Admin, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config));
             Assert.Equal((false, Texts.Key(refusal), Texts.English.Of(refusal)), (answer.Done, answer.Refusal, answer.Message));
         }
 
@@ -85,7 +85,7 @@ public sealed class AgentEditTests
         var edits = calls.TakeWhile(call => IsAgents(call!)).Where(call => (string)call!["method"]! == "edit").ToList();
         foreach (var call in edits)
         {
-            var edit = AgentEdits.Of(call!["args"]![0]!.ToJsonString(), snapshot, texts, () => new HashSet<int>())(config);
+            var edit = AgentEdits.Of(call!["args"]![0]!.ToJsonString(), snapshot, texts, () => new HashSet<int>(), HostOs.Windows)(config);
             Assert.Equal((string?)call["answer"]!["result"], AgentViews.Edited(edit).Refusal);
             config = edit.Refused is null ? edit.Config : config;
             shown = call["answer"]!["settings"] ?? shown;
@@ -139,7 +139,7 @@ public sealed class AgentEditTests
 
     private static ThermiConfig Edit(string json, ThermiConfig config)
     {
-        var edit = AgentEdits.Of(json, Admin, Texts.English, () => new HashSet<int>())(config);
+        var edit = AgentEdits.Of(json, Admin, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config);
         Assert.Null(edit.Refused);
         return edit.Config;
     }

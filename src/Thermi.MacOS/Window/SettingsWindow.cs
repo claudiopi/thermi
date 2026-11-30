@@ -6,6 +6,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.MacOS.Desktop;
+using Thermi.MacOS.Overlay;
 using WebKit;
 
 namespace Thermi.MacOS.Window;
@@ -47,11 +48,15 @@ internal sealed partial class SettingsWindow : IDisposable
         var screens = MacScreens.Read();
         var place = FirstPlace(config, screens);
         var (least, lowest) = WindowRoom.Minimum(place);
-        const NSWindowStyle Style = NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable;
+        // The page runs under the title bar, whose three buttons sit at the start of the page's title row.
+        const NSWindowStyle Style = NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable
+            | NSWindowStyle.FullSizeContentView;
         var frame = screens.Cocoa(place.Left, place.Top, place.Width, place.Height);
         _window = new NSWindow(frame, Style, NSBackingStore.Buffered, false)
         {
             Title = "thermi",
+            TitleVisibility = NSWindowTitleVisibility.Hidden,
+            TitlebarAppearsTransparent = true,
             MinSize = new CGSize(least, lowest),
         };
         _window.ReleaseWhenClosed(false);
@@ -171,8 +176,19 @@ internal sealed partial class SettingsWindow : IDisposable
         }
     }
 
+    // The key window sits above the overlays but the one it edits, which rises above it, as on Windows; full screen, it is
+    // on a Space of its own, where a level would only take it off it.
+    private void Keyed(bool key)
+    {
+        if (!_window.StyleMask.HasFlag(NSWindowStyle.FullScreenWindow))
+        {
+            _window.Level = key ? OverlayPanel.OverlayLevel : NSWindowLevel.Normal;
+        }
+    }
+
     private void BecameKey()
     {
+        Keyed(true);
         if (_fronted is (true, var item))
         {
             _fronted = (false, null);
@@ -283,12 +299,7 @@ internal sealed partial class SettingsWindow : IDisposable
         public override NSApplicationTerminateReply ApplicationShouldTerminate(NSApplication sender)
         {
             window._window.Close();
-            _ = window.Written().ContinueWith(
-                _ => WindowStart.OnMain(() => sender.ReplyToApplicationShouldTerminate(true)),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
-            return NSApplicationTerminateReply.Later;
+            return Quitting.Later(sender, window.Written, window._log);
         }
     }
 
@@ -296,6 +307,13 @@ internal sealed partial class SettingsWindow : IDisposable
     private sealed class Events(SettingsWindow window) : NSWindowDelegate
     {
         public override void DidBecomeKey(NSNotification notification) => window.BecameKey();
+
+        public override void DidResignKey(NSNotification notification) => window.Keyed(false);
+
+        // Full screen takes a Space of its own, which a level above the Dock's would keep it off; back, it is as key as it is.
+        public override void WillEnterFullScreen(NSNotification notification) => window._window.Level = NSWindowLevel.Normal;
+
+        public override void DidExitFullScreen(NSNotification notification) => window.Keyed(window._window.IsKeyWindow);
 
         public override void WillClose(NSNotification notification) => window._closed();
 

@@ -216,6 +216,16 @@ function installFake(initial: FakeState): void {
       changed();
       return true;
     },
+    // A Mac's fixes: thermi-cli linked onto the PATH, and the notifications' switch opened, which only the person turns on.
+    fix: async (fix) => {
+      if (fix === 'add-cli-to-path' && state.cliAnswer === 'refused') {
+        return false;
+      }
+      state.cliOnPath ||= fix === 'add-cli-to-path';
+      state.noticeSettings += fix === 'turn-notices-on' ? 1 : 0;
+      changed();
+      return true;
+    },
     // The window's own state, which only the maximize button changes in a page; a move or a close is only counted.
     caption: async (action) => {
       state.moves += action === 'move' ? 1 : 0;

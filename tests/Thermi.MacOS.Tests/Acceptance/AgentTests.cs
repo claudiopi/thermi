@@ -153,10 +153,10 @@ public sealed class AgentTests
     // Each as the file writes it, ⌘ as Win so it crosses from Windows and Linux: ⌘⌥F9 types nothing and macOS keeps nothing on
     // it; ⌥ with a letter types a character, ⌘Q quits the app in front, and ⌃↑ is Mission Control's.
     [Theory(Timeout = Bound.Test)]
-    [InlineData(MacHotkey.CommandOption, "Win+Alt+F9", Skip = "Waiting for its code")]
-    [InlineData(MacHotkey.OptionLetter, "Alt+K", Skip = "Waiting for its code")]
-    [InlineData(MacHotkey.CommandQ, "Win+Q", Skip = "Waiting for its code")]
-    [InlineData(MacHotkey.ControlUp, "Ctrl+Up", Skip = "Waiting for its code")]
+    [InlineData(MacHotkey.CommandOption, "Win+Alt+F9")]
+    [InlineData(MacHotkey.OptionLetter, "Alt+K")]
+    [InlineData(MacHotkey.CommandQ, "Win+Q")]
+    [InlineData(MacHotkey.ControlUp, "Ctrl+Up")]
     public async Task HotkeysFollowTheMacsRules(MacHotkey row, string combination)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -171,7 +171,7 @@ public sealed class AgentTests
         Assert.Equal(taken ? 0 : 1, edited.Exit);
         var refusal = taken ? null : (string?)JsonNode.Parse(edited.Out)!["refusal"];
         Assert.True(taken || refusal?.StartsWith($"{nameof(HotkeyRefusal)}.", StringComparison.Ordinal) == true, edited.Out);
-        Assert.Equal(taken ? combination : null, (string?)config["hotkeys"]?["toggle"]);
+        Assert.Equal(taken ? combination : null, (string?)config["settings"]?["hotkeys"]?["toggle"]);
     }
 
     // A command line in zsh or bash on the Mac, or in the person's login over SSH, which finds thermi-cli by its link first

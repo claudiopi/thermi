@@ -102,6 +102,14 @@ export interface FakeState {
   extensionAnswer: 'accepted' | 'refused';
   /** How many times the page asked GNOME to sign out, which leaves the extension unread until the next sign-in. */
   signOuts: number;
+  /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
+  cliOnPath: boolean;
+  /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
+  cliAnswer: 'accepted' | 'refused';
+  /** Whether the person let thermi show its notifications, as macOS says. */
+  notices: 'allowed' | 'declined';
+  /** How many times the page opened thermi's notifications in System Settings, where only the person turns them on. */
+  noticeSettings: number;
 }
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */

@@ -5,6 +5,7 @@ using Thermi.App.Logging;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.MacOS.Cli.Agents;
+using Thermi.MacOS.Cli.Native;
 
 [assembly: SupportedOSPlatform("macos")]
 
@@ -25,7 +26,7 @@ internal static class Program
             await Console.Error.WriteLineAsync(error);
         }
 
-        var time = TimeProvider.System;
+        var time = new MacClock();
         return request switch
         {
             AgentRequest agent => await RunAgentAsync(agent, time),

@@ -95,7 +95,7 @@ export type Combine = 'max' | 'average' | 'sum';
 
 export type CornerStyle = 'round' | 'soft' | 'square';
 
-export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none';
+export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none' | 'menu-bar';
 
 export interface DesktopPick {
   overlay: number;
@@ -164,6 +164,8 @@ export interface Found {
 }
 
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
+
+export type HostFix = 'add-cli-to-path' | 'turn-notices-on';
 
 export type HostOs = 'windows' | 'linux' | 'macos';
 
@@ -263,6 +265,8 @@ export interface Monitor {
 export type NameFrom = 'library' | 'likely' | 'own';
 
 export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+
+export type NoticeState = 'allowed' | 'declined';
 
 export interface Opacity {
   background?: number;
@@ -460,6 +464,7 @@ export interface WarnByChoice {
 
 export interface WindowCaption {
   maximized: boolean;
+  buttons: boolean;
 }
 
 export interface WindowChange {
@@ -486,6 +491,8 @@ export interface WindowStatus {
   contrast: boolean;
   bar: DesktopBar;
   caption: WindowCaption | null;
+  cliOnPath: boolean;
+  notices: NoticeState;
 }
 
 export type WindowTheme = 'system' | 'light' | 'dark';
@@ -549,6 +556,7 @@ export interface Bridge {
   installDriver(): Promise<DriverInstall>;
   startService(): Promise<boolean>;
   installExtension(): Promise<boolean>;
+  fix(fix: HostFix): Promise<boolean>;
   startOverlay(): Promise<boolean>;
   caption(action: CaptionAction): Promise<void>;
   restore(): Promise<void>;

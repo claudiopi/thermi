@@ -402,6 +402,9 @@
   <data name="CatalogText.FanRising" xml:space="preserve">
     <value>{0} is rising: +{1:N0} RPM, +{2:N0} %</value>
   </data>
+  <data name="CatalogText.CatalogEmptyHintOnMac" xml:space="preserve">
+    <value>It may still be starting. If this stays, open thermi again, which starts it.</value>
+  </data>
   <data name="UiText.MonitorMap" xml:space="preserve">
     <value>Position</value>
   </data>
@@ -1337,6 +1340,15 @@
   </data>
   <data name="HotkeyRefusal.AltGrCharacter" xml:space="preserve">
     <value>On your keyboard, Ctrl+Alt with this key types a character.</value>
+  </data>
+  <data name="HotkeyRefusal.NeedsMacModifier" xml:space="preserve">
+    <value>Add ⌘, ⌃ or ⌥: a key alone, or with ⇧, types in every app. F13 to F24 work alone.</value>
+  </data>
+  <data name="HotkeyRefusal.TypesCharacter" xml:space="preserve">
+    <value>⌥ with a letter or a digit types a character.</value>
+  </data>
+  <data name="HotkeyRefusal.MacOsKeys" xml:space="preserve">
+    <value>macOS keeps this combination for itself.</value>
   </data>
   <data name="HotkeyRefusal.OtherHotkey" xml:space="preserve">
     <value>Another hotkey already uses this combination.</value>
@@ -2331,6 +2343,9 @@
   <data name="SheetText.ItsCorner" xml:space="preserve">
     <value>Its corner</value>
   </data>
+  <data name="SheetText.AnywhereOnTheMac" xml:space="preserve">
+    <value>Anywhere on the Mac · set them in Settings</value>
+  </data>
   <data name="MetricLabel.Up" xml:space="preserve">
     <value>UP</value>
   </data>
@@ -2513,6 +2528,12 @@
   </data>
   <data name="UiText.PingHostHint" xml:space="preserve">
     <value>A name or an IP address, for every ping item; empty pings 1.1.1.1</value>
+  </data>
+  <data name="UiText.OpenAtLogin" xml:space="preserve">
+    <value>Open at login</value>
+  </data>
+  <data name="UiText.LanguageFromMac" xml:space="preserve">
+    <value>The Mac's language · {0}</value>
   </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>thermi's sensor service is not installed on this PC, so nothing reads the sensors.</value>
@@ -2778,6 +2799,9 @@
   <data name="NameText.BottomEdge" xml:space="preserve">
     <value>Bottom edge</value>
   </data>
+  <data name="NameText.MenuBar" xml:space="preserve">
+    <value>Menu bar</value>
+  </data>
   <data name="PlaceText.OnTopBar" xml:space="preserve">
     <value>on the top bar</value>
   </data>
@@ -2786,6 +2810,9 @@
   </data>
   <data name="PlaceText.AtBottomEdge" xml:space="preserve">
     <value>at the bottom edge</value>
+  </data>
+  <data name="PlaceText.BelowMenuBar" xml:space="preserve">
+    <value>below the menu bar</value>
   </data>
   <data name="OverlayPageText.TopBarHint" xml:space="preserve">
     <value>Drag it anywhere along the top bar</value>
@@ -2844,6 +2871,21 @@
   <data name="OverlayPageText.NoRoomAtBottomEdge" xml:space="preserve">
     <value>That edge has no room for this overlay at its size.</value>
   </data>
+  <data name="OverlayPageText.MenuBarHint" xml:space="preserve">
+    <value>Drag it anywhere below the menu bar</value>
+  </data>
+  <data name="OverlayPageText.MatchMenuBar" xml:space="preserve">
+    <value>Match menu bar</value>
+  </data>
+  <data name="OverlayPageText.SizeBelowMenuBar" xml:space="preserve">
+    <value>Below the menu bar it never grows taller than a bar.</value>
+  </data>
+  <data name="OverlayPageText.NoRoomOnMenuBar" xml:space="preserve">
+    <value>The menu bar has no room for an overlay.</value>
+  </data>
+  <data name="OverlayPageText.BelowMenuBar" xml:space="preserve">
+    <value>Below the menu bar (no room on it)</value>
+  </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>A ping's host is a name like example.com or the IP address of one host, of up to 253 characters.</value>
   </data>
@@ -2894,6 +2936,84 @@
   </data>
   <data name="WindowText.PresetsReplace" xml:space="preserve">
     <value>Replaces what this overlay shows; Undo takes it back.</value>
+  </data>
+  <data name="WindowText.QuitWindow" xml:space="preserve">
+    <value>Quit thermi</value>
+  </data>
+  <data name="WindowText.EditMenu" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="WindowText.Cut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="WindowText.Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="WindowText.Paste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="WindowText.SelectAll" xml:space="preserve">
+    <value>Select All</value>
+  </data>
+  <data name="WindowText.WindowMenu" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="WindowText.Zoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="WindowText.ThemeFromMac" xml:space="preserve">
+    <value>macOS</value>
+  </data>
+  <data name="WindowText.HotkeysSetOnMac" xml:space="preserve">
+    <value>{0} set · they work anywhere on the Mac</value>
+  </data>
+  <data name="WindowText.HotkeysOffOnMac" xml:space="preserve">
+    <value>All off · they work anywhere on the Mac</value>
+  </data>
+  <data name="WindowText.PasteFailedOnMac" xml:space="preserve">
+    <value>macOS would not hand over what was pasted or dropped. Try again in a moment.</value>
+  </data>
+  <data name="WindowText.HotkeyKeptByMac" xml:space="preserve">
+    <value>macOS keeps this combination for itself.</value>
+  </data>
+  <data name="WindowText.UndoOnMac" xml:space="preserve">
+    <value>Undo (⌘Z)</value>
+  </data>
+  <data name="WindowText.RedoOnMac" xml:space="preserve">
+    <value>Redo (⇧⌘Z)</value>
+  </data>
+  <data name="WindowText.UndoStepOnMac" xml:space="preserve">
+    <value>Undo {0} (⌘Z)</value>
+  </data>
+  <data name="WindowText.RedoStepOnMac" xml:space="preserve">
+    <value>Redo {0} (⇧⌘Z)</value>
+  </data>
+  <data name="WindowText.OverlayDeletedOnMac" xml:space="preserve">
+    <value>Deleted {0}. ⌘Z brings it back.</value>
+  </data>
+  <data name="WindowText.CliOffPath" xml:space="preserve">
+    <value>AI agents can't find thermi-cli.</value>
+  </data>
+  <data name="WindowText.CliOffPathMore" xml:space="preserve">
+    <value>It is not on the PATH. macOS asks for an administrator once to link it into /usr/local/bin.</value>
+  </data>
+  <data name="WindowText.AddCliToPath" xml:space="preserve">
+    <value>Add to PATH</value>
+  </data>
+  <data name="WindowText.CliRefused" xml:space="preserve">
+    <value>thermi-cli was not added to the PATH.</value>
+  </data>
+  <data name="WindowText.CliRefusedMore" xml:space="preserve">
+    <value>macOS did not get permission, so nothing changed.</value>
+  </data>
+  <data name="WindowText.NoticesOff" xml:space="preserve">
+    <value>thermi's notifications are off.</value>
+  </data>
+  <data name="WindowText.NoticesOffMore" xml:space="preserve">
+    <value>Critical values and hidden overlays can't tell you until you allow them.</value>
+  </data>
+  <data name="WindowText.TurnNoticesOn" xml:space="preserve">
+    <value>Turn on in System Settings</value>
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>What the overlay shows</value>

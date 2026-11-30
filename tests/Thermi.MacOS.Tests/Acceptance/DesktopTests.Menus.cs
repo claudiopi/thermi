@@ -13,10 +13,14 @@ namespace Thermi.MacOS.Tests.Acceptance;
 public sealed partial class DesktopTests
 {
     // A temperature past every line the recorded CPU reads, and one below it, so an edit changes the item's level.
-    private const string Calm = """{"kind":"threshold","item":"cpu.temperature","warning":110,"critical":120}""";
+    private const string Calm = """{"kind":"threshold","item":"cpu.temperature","warning":85,"critical":95}""";
     private const string Hot = """{"kind":"threshold","item":"cpu.temperature","warning":1,"critical":2}""";
+    private const string ClickThroughOff = """{"kind":"overlay","overlay":0,"field":"clickThrough","value":false}""";
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    // launchd's job name for the app as Launch Services opens it, by its bundle id, which tells thermi it was opened as an app.
+    private const string OpenedAsApp = "application.io.github.claudiopi.thermi.1";
+
+    [Fact(Timeout = Bound.Test)]
     public async Task MenuBarItemsShowOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -27,18 +31,18 @@ public sealed partial class DesktopTests
         var thermi = await mac.ShowThermiAsync([], cancel);
 
         // thermi's icon and one item for each value, each its own window at the menu bar's level, in its colors.
-        var calm = await MenuBarAsync(mac, thermi.Id, cancel);
+        var calm = await MenuBarAsync(mac, thermi, cancel);
         await mac.Session.RunAsync("thermi-cli", ["edit", Hot], cancel: cancel);
         await TestMac.PaintedAsync(thermi, cancel);
-        var hot = await MenuBarAsync(mac, thermi.Id, cancel);
-        await MenuReader.OpenStatusItemAsync(mac.Session, thermi.Id, cancel);
-        var menu = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel);
+        var hot = await MenuBarAsync(mac, thermi, cancel);
+        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
+        var menu = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
         await Input.KeyAsync(mac.Session, Input.Escape, cancel);
         thermi.Kill();
         await thermi.WaitForExitAsync(cancel);
         thermi = await mac.ShowThermiAsync([], cancel);
         await TestMac.PaintedAsync(thermi, cancel);
-        var back = await MenuBarAsync(mac, thermi.Id, cancel);
+        var back = await MenuBarAsync(mac, thermi, cancel);
 
         Assert.Equal(3, calm.Count);
         Assert.NotEqual(0, calm[1].Differing(hot[1]));
@@ -47,7 +51,7 @@ public sealed partial class DesktopTests
         Assert.Equal(Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [], false)).Count, menu.Count);
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task HotkeysWorkOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -101,27 +105,25 @@ public sealed partial class DesktopTests
         return (await Screen.CaptureAsync(mac.Session, area, cancel)).Differing(highest);
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task NoticesAreTheMacsNotifications()
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
+        Assert.SkipUnless(await NoticeReader.CenterRunsAsync(mac.Session, cancel), NoticeReader.NoCenter);
         var items = OverlayConfig.First.Items.Select(item => item.Metric == Metrics.CpuTemperature.Id ? item with { Notify = true } : item).ToList();
         await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Items = items }] }, cancel);
         await mac.Session.RunAsync("thermi-cli", ["edit", Hot], cancel: cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
 
-        // The first start's notice at once, and the critical item's once it stayed critical for NotifyMe's while, by thermi's
-        // own seconds, and not before: each a notification from thermi.
+        // The critical item's notice once it stayed critical for NotifyMe's while, by thermi's own seconds, and not before:
+        // a notification from thermi with Got it alone, as Windows' has nothing more. macOS asks for thermi's first.
         var early = await NoticesAfterAsync(mac, thermi, (int)NotifyMe.After.TotalSeconds - 2, cancel);
+        await NoticeReader.AllowAsync(mac.Session, cancel);
         var shown = await NoticesAfterAsync(mac, thermi, 4, cancel);
-        var window = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
-        var (_, title, buttons) = shown.First(notice => notice.Buttons.Length > 0);
-        await NoticeReader.ClickAsync(mac.Session, title, buttons[0], cancel);
 
-        Assert.Single(early.Select(notice => notice.Title).Distinct(StringComparer.Ordinal));
-        Assert.Equal(2, shown.Select(notice => notice.Title).Distinct(StringComparer.Ordinal).Count());
-        Assert.NotNull(await window);
+        Assert.Empty(early);
+        Assert.Single(shown, notice => notice.Buttons.Length > 0);
     }
 
     // thermi's notifications on screen once it painted as many more seconds.
@@ -132,15 +134,13 @@ public sealed partial class DesktopTests
         return [.. (await NoticeReader.ShownAsync(mac.Session, cancel)).Where(notice => notice.App == "thermi")];
     }
 
-    // Each of thermi's windows at the menu bar's level, left to right, as the screen shows it.
-    private static async Task<List<Picture>> MenuBarAsync(TestMac mac, int pid, CancellationToken cancel)
+    // Each of thermi's items in the menu bar, its own icon first, as the screen shows it.
+    private static async Task<List<Picture>> MenuBarAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel)
     {
-        var items = (await Screen.WindowsAsync(mac.Session, pid, cancel))
-            .Where(window => window.Level == Screen.MenuBarLevel).OrderBy(window => window.Bounds.X);
         List<Picture> shown = [];
-        foreach (var (_, bounds) in items)
+        foreach (var area in await MenuBarItems.AreasAsync(mac.Session, thermi, cancel))
         {
-            shown.Add(await Screen.CaptureAsync(mac.Session, bounds, cancel));
+            shown.Add(await Screen.CaptureAsync(mac.Session, area, cancel));
         }
 
         return shown;
@@ -154,6 +154,13 @@ public sealed partial class DesktopTests
         WindowFailed,
     }
 
+    public enum Start
+    {
+        Hide,
+        OpenedAgain,
+        ShowWithNoneRunning,
+    }
+
     public enum Icon
     {
         OverlaysHidden,
@@ -165,14 +172,15 @@ public sealed partial class DesktopTests
     private static readonly MenuState Running = new(false, false, ServiceState.Running, null, [], false);
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Notice.OverlaysHidden, Skip = "Waiting for its code")]
-    [InlineData(Notice.ClickThrough, Skip = "Waiting for its code")]
-    [InlineData(Notice.CriticalInFullScreen, Skip = "Waiting for its code")]
-    [InlineData(Notice.WindowFailed, Skip = "Waiting for its code")]
+    [InlineData(Notice.OverlaysHidden)]
+    [InlineData(Notice.ClickThrough)]
+    [InlineData(Notice.CriticalInFullScreen)]
+    [InlineData(Notice.WindowFailed)]
     public async Task TheOverlaysNoticesAreTheMacsToo(Notice row)
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
+        Assert.SkipUnless(await NoticeReader.CenterRunsAsync(mac.Session, cancel), NoticeReader.NoCenter);
         var main = (await mac.MonitorsAsync(cancel))[0].Visible;
         var notify = row == Notice.CriticalInFullScreen;
         var items = OverlayConfig.First.Items.Select(item => item.Metric == Metrics.CpuTemperature.Id ? item with { Notify = notify } : item).ToList();
@@ -183,7 +191,7 @@ public sealed partial class DesktopTests
         var thermi = await mac.ShowThermiAsync([], cancel);
         var before = await NoticesAfterAsync(mac, thermi, 2, cancel);
 
-        Func<Task<string>> happen = row switch
+        Func<Task<string?>> happen = row switch
         {
             Notice.OverlaysHidden => () => TheyHideAsync(mac, thermi, (main.X + 208, main.Y + 208), cancel),
             Notice.ClickThrough => () => ClickThroughTurnsOnAsync(mac, cancel),
@@ -192,63 +200,111 @@ public sealed partial class DesktopTests
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Unknown notice."),
         };
         var awaited = await happen();
+        await NoticeReader.AllowAsync(mac.Session, cancel);
         var told = (await NoticesAfterAsync(mac, thermi, 2, cancel)).ExceptBy(before.Select(notice => notice.Title), notice => notice.Title).ToList();
         var title = Assert.Single(told).Title;
-        // A click on the notice does what its first button does: shows the overlays, turns click-through off, opens the window.
+        if (awaited is null)
+        {
+            return;
+        }
+
+        if (row == Notice.ClickThrough)
+        {
+            // A notice of click-through goes once clicks come back, whatever brought them back, with no click on it.
+            var off = Traced.NextAsync(thermi.Error, awaited, cancel);
+            await mac.Session.RunAsync("thermi-cli", ["edit", ClickThroughOff], cancel: cancel);
+            await off;
+            Assert.DoesNotContain(await NoticesAfterAsync(mac, thermi, 1, cancel), notice => notice.Title == title);
+            return;
+        }
+
+        // A click on the notice does what its first button does: shows the overlays, or opens the window again.
         var done = Traced.NextAsync(thermi.Error, awaited, cancel);
         await NoticeReader.PressAsync(mac.Session, title, cancel);
-        await done;
-
-        var gone = row is Notice.OverlaysHidden or Notice.ClickThrough;
-        Assert.Equal(gone, !(await NoticesAfterAsync(mac, thermi, 2, cancel)).Any(notice => notice.Title == title));
+        Assert.NotNull(await done);
     }
 
     // Hide overlays from the overlay's menu; the notice's click brings them back.
-    private static async Task<string> TheyHideAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
+    private static async Task<string?> TheyHideAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
     {
         var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
         await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
-        var rows = Menus.OfOverlay(ThermiConfig.New, 0, Running).ToList();
+        var rows = Menus.OfOverlay(ThermiConfig.New, 0, Running, OverlayConfig.First.Items[0].Id).ToList();
         await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.HideOverlays), cancel);
         await hidden;
         return Traced.Shown;
     }
 
     // Click-through on, as an agent turns it on; the notice's click turns it off again.
-    private static async Task<string> ClickThroughTurnsOnAsync(TestMac mac, CancellationToken cancel)
+    private static async Task<string?> ClickThroughTurnsOnAsync(TestMac mac, CancellationToken cancel)
     {
         await mac.Session.RunAsync("thermi-cli", ["edit", """{"kind":"overlay","overlay":0,"field":"clickThrough","value":true}"""], cancel: cancel);
         return Traced.EditApplied;
     }
 
     // Critical while an app is full screen in front, past Notify me's while: nothing until the app leaves full screen, and
-    // then one notice; its click opens the window on the item.
-    private static async Task<string> FullScreenEndsAsync(TestMac mac, SessionProcess thermi, SessionProcess full, CancellationToken cancel)
+    // then one notice, whose Got it does nothing, as on Windows.
+    private static async Task<string?> FullScreenEndsAsync(TestMac mac, SessionProcess thermi, SessionProcess full, CancellationToken cancel)
     {
         var during = await NoticesAfterAsync(mac, thermi, (int)NotifyMe.After.TotalSeconds + 4, cancel);
         Assert.DoesNotContain(during, notice => notice.Buttons.Length > 0);
         full.Kill();
         await full.WaitForExitAsync(cancel);
-        return Traced.WindowShown;
+        return null;
     }
 
     // The window ends as a crash ends it; the notice names its log, and its click opens the window again.
-    private static async Task<string> TheWindowFailsAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel)
+    private static async Task<string?> TheWindowFailsAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel)
     {
         var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
         await mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel);
         await shown;
         using var window = Process.GetProcessById(await WindowAsync(mac, thermi, cancel));
-        await mac.Session.RunAsync("kill", ["-SEGV", $"{window.Id}"], cancel: cancel);
+        await mac.Session.RunAsync("kill", ["-KILL", $"{window.Id}"], cancel: cancel);
         await window.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
         return Traced.WindowShown;
     }
 
+    // A start of thermi while its overlay runs goes to it, as on Windows (spec 002's R215 to R217): thermi hide hides the
+    // overlays, and the app opened again, as Launch Services names its job, shows those hidden; thermi show with none running
+    // starts the overlay with the hidden one shown.
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Icon.OverlaysHidden, Skip = "Waiting for its code")]
-    [InlineData(Icon.NoneHidden, Skip = "Waiting for its code")]
-    [InlineData(Icon.IncreaseContrast, Skip = "Waiting for its code")]
-    [InlineData(Icon.AnItemsIcon, Skip = "Waiting for its code")]
+    [InlineData(Start.Hide)]
+    [InlineData(Start.OpenedAgain)]
+    [InlineData(Start.ShowWithNoneRunning)]
+    public async Task StartsGoToTheOverlayOnMacOS(Start row)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
+        var none = row == Start.ShowWithNoneRunning;
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Hidden = none }] }, cancel);
+        if (none)
+        {
+            var started = mac.Session.Start(Built.Thermi, ["--trace", "show"]);
+            await Traced.FirstAsync(started.Error, Traced.EditApplied, cancel);
+            Assert.False((await mac.ReadSettingsAsync(cancel)).Overlays[0].Hidden);
+            return;
+        }
+
+        var thermi = await mac.ShowThermiAsync([], cancel);
+        var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
+        var hide = await mac.Session.RunAsync(Built.Thermi, ["hide"], cancel: cancel);
+        await hidden;
+        Assert.Equal(0, hide.Exit);
+        if (row == Start.OpenedAgain)
+        {
+            var shown = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
+            var again = await mac.Session.RunAsync(Built.Thermi, [], new Dictionary<string, string> { ["XPC_SERVICE_NAME"] = OpenedAsApp }, cancel);
+            await shown;
+            Assert.Equal(0, again.Exit);
+        }
+    }
+
+    [Theory(Timeout = Bound.Test)]
+    [InlineData(Icon.OverlaysHidden)]
+    [InlineData(Icon.NoneHidden)]
+    [InlineData(Icon.IncreaseContrast)]
+    [InlineData(Icon.AnItemsIcon)]
     public async Task ThermisMenuBarItemActsAsOnWindows(Icon row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -264,22 +320,22 @@ public sealed partial class DesktopTests
         switch (row)
         {
             case Icon.OverlaysHidden:
-                // Hidden from the overlay's menu, the overlays come back at a click on thermi's icon, which opens no menu then.
+                // Hidden from thermi's own menu, the overlays come back at a click on its icon, which opens no menu then.
                 var back = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
-                await TheyHideAsync(mac, thermi, (main.X + 208, main.Y + 208), cancel);
-                await MenuReader.OpenStatusItemAsync(mac.Session, thermi.Id, cancel);
+                await HideFromThermisMenuAsync(mac, thermi, config, cancel);
+                await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
                 await back;
                 Assert.Empty(await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel));
                 break;
             case Icon.NoneHidden:
-                await MenuReader.OpenStatusItemAsync(mac.Session, thermi.Id, cancel);
-                Assert.Equal(Menus.Thermis(config, Running).Count, (await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel)).Count);
+                await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
+                Assert.Equal(Menus.Thermis(config, Running).Count, (await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true)).Count);
                 break;
             case Icon.IncreaseContrast:
                 // One color, which macOS tints for the menu bar, though the value is critical.
                 await AppearanceAsync(mac, Look.IncreaseContrast, cancel);
                 await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
-                Assert.Equal(0, Assert.Single(await MenuBarAsync(mac, thermi.Id, cancel)).Colorful());
+                Assert.Equal(0, Assert.Single(await MenuBarAsync(mac, thermi, cancel)).Colorful());
                 break;
             case Icon.AnItemsIcon:
                 await EditsTheItemAsync(mac, thermi, config, cancel);
@@ -289,12 +345,22 @@ public sealed partial class DesktopTests
         }
     }
 
+    // "Hide overlays" chosen in the menu of thermi's icon.
+    private static async Task HideFromThermisMenuAsync(TestMac mac, SessionProcess thermi, ThermiConfig config, CancellationToken cancel)
+    {
+        var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
+        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
+        var rows = Menus.Thermis(config, Running).ToList();
+        await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.HideOverlays), cancel);
+        await hidden;
+    }
+
     // A click on the item's icon opens its overlay's menu, whose Edit entry opens the window on that item.
     private static async Task EditsTheItemAsync(TestMac mac, SessionProcess thermi, ThermiConfig config, CancellationToken cancel)
     {
         var rows = Menus.OfOverlay(config, 0, Running, Metrics.CpuTemperature.Id, fromTray: true).ToList();
-        await MenuReader.OpenStatusItemAsync(mac.Session, thermi.Id, cancel, item: 1);
-        var opened = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel);
+        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel, item: 1);
+        var opened = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
         var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
         await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(each => each.Entry == MenuEntry.EditItem), cancel);
 

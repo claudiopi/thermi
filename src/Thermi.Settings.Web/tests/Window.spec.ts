@@ -46,6 +46,11 @@ test('TheWindowSaysWhatIsWrongAndOffersTheFix', async ({ context }) => {
       { fix: 'WindowText.InstallDriver', then: cpuReadsZero },
       { fix: 'WindowText.TryAgain', answer: { driverAnswer: 'accepted' }, then: (state) => !cpuReadsZero(state) },
     ] },
+    // A Mac's prompt for an administrator, refused: the bar says so and offers it again.
+    { name: 'thermi-cli refused on a Mac, then linked', state: { os: 'macos', cliOnPath: false, cliAnswer: 'refused' }, fixes: [
+      { fix: 'WindowText.AddCliToPath', then: (state) => !state.cliOnPath, shows: 'WindowText.CliRefused' },
+      { fix: 'WindowText.TryAgain', answer: { cliAnswer: 'accepted' }, then: (state) => state.cliOnPath },
+    ] },
     // Installed, but it loads only once Windows restarts: the bar says so.
     { name: 'the driver needs Windows restarted', state: { sensors: recording('no-admin'), driverAnswer: 'restart' }, fixes: [
       { fix: 'WindowText.InstallDriver', then: cpuReadsZero, shows: 'WindowText.DriverRestart' },

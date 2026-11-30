@@ -35,6 +35,7 @@ declare module 'node:child_process' {
 declare module 'node:os' {
   export function availableParallelism(): number;
   export function tmpdir(): string;
+  export function getPriority(): number;
   export function setPriority(priority: number): void;
   export const constants: { priority: { PRIORITY_BELOW_NORMAL: number } };
 }

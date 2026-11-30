@@ -164,4 +164,7 @@ public enum CatalogText
 
     /// <summary>The box that renames a sensor in its row, with the sensor's name.</summary>
     SensorNameBox,
+
+    /// <summary>The Mac's words for <see cref="CatalogEmptyHint"/>, whose service thermi's start loads again.</summary>
+    CatalogEmptyHintOnMac,
 }

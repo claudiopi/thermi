@@ -35,8 +35,8 @@ public sealed partial class DesktopTests
         var other = (main.X + 400, main.Y + 100, 600, 400);
 
         // Every way a person opens it, first with it closed and then behind another app's window: one window, in front and
-        // focused, which once closed leaves no process. The menus' ways come with the menus.
-        foreach (var way in WaysToOpen(mac, thermi, pill, cancel)[MenuWays..])
+        // focused, which once closed leaves no process. thermi's item in the menu bar comes with the menu bar.
+        foreach (var way in WaysToOpen(mac, thermi, pill, cancel).Where((_, at) => at != MenuBarWay))
         {
             await OpensInFrontAsync(mac, thermi, other, way, cancel);
         }
@@ -57,15 +57,15 @@ public sealed partial class DesktopTests
         thermi.Kill();
         await thermi.WaitForExitAsync(cancel);
         await OutlivesTheOverlayAsync(mac, cancel);
-        Assert.Skip("The overlay's menu waits for T17, and thermi's item in the menu bar for T25.");
+        Assert.Skip("thermi's item in the menu bar waits for T25.");
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Look.Light, Skip = "Waiting for its code")]
-    [InlineData(Look.Dark, Skip = "Waiting for its code")]
-    [InlineData(Look.OtherAccent, Skip = "Waiting for its code")]
-    [InlineData(Look.IncreaseContrast, Skip = "Waiting for its code")]
-    [InlineData(Look.ThemeChosen, Skip = "Waiting for its code")]
+    [InlineData(Look.Light)]
+    [InlineData(Look.Dark)]
+    [InlineData(Look.OtherAccent)]
+    [InlineData(Look.IncreaseContrast)]
+    [InlineData(Look.ThemeChosen)]
     public async Task TheWindowFollowsTheMac(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -90,14 +90,15 @@ public sealed partial class DesktopTests
         Assert.Equal("running", (string?)status["service"]);
     }
 
-    // The ways of WaysToOpen that a menu opens, which come first.
-    private const int MenuWays = 2;
+    // The way of WaysToOpen that thermi's item in the menu bar opens.
+    private const int MenuBarWay = 1;
 
     // The overlay's menu, thermi's in the menu bar, a double-click on the overlay, thermi settings, and opening the app.
     private static Func<Task>[] WaysToOpen(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
     {
-        var rows = Menus.OfOverlay(ThermiConfig.New, 0, new MenuState(false, false, ServiceState.Running, null, [], false)).ToList();
-        var thermis = Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [], false)).ToList();
+        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var rows = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
+        var thermis = Menus.Thermis(ThermiConfig.New, state).ToList();
         return
         [
             async () =>
@@ -107,7 +108,7 @@ public sealed partial class DesktopTests
             },
             async () =>
             {
-                await MenuReader.OpenStatusItemAsync(mac.Session, thermi.Id, cancel);
+                await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
                 await MenuReader.ChooseAsync(mac.Session, thermi.Id, thermis.FindIndex(row => row.Entry == MenuEntry.Settings), cancel);
             },
             () => Input.ClickAsync(mac.Session, pill.X, pill.Y, cancel, times: 2),

@@ -48,11 +48,11 @@ public sealed partial class DesktopTests
     private const byte Quit = 3;
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(MacWindow.FirstOpening, Skip = "Waiting for its code")]
-    [InlineData(MacWindow.InTheDock, Skip = "Waiting for its code")]
-    [InlineData(MacWindow.TextField, Skip = "Waiting for its code")]
-    [InlineData(MacWindow.AboveTheOverlays, Skip = "Waiting for its code")]
-    [InlineData(MacWindow.NoOverlay, Skip = "Waiting for its code")]
+    [InlineData(MacWindow.FirstOpening)]
+    [InlineData(MacWindow.InTheDock)]
+    [InlineData(MacWindow.TextField)]
+    [InlineData(MacWindow.AboveTheOverlays)]
+    [InlineData(MacWindow.NoOverlay)]
     public async Task TheWindowIsAMacWindow(MacWindow row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -152,7 +152,7 @@ public sealed partial class DesktopTests
     [Theory(Timeout = Bound.Test)]
     [InlineData(Look.Dark)]
     [InlineData(Look.IncreaseContrast)]
-    [InlineData(Look.OtherAccent, Skip = "Waiting for the overlay's mark in the Mac's accent (T23)")]
+    [InlineData(Look.OtherAccent)]
     public async Task TheOverlayFollowsTheMacsLook(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;

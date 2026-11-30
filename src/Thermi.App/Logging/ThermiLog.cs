@@ -23,8 +23,9 @@ internal static class ThermiLog
 
     public const int Files = 3;
 
-    // Time from the injected clock, then its counter in seconds to the microsecond: the OS's performance counter, the
-    // same in every process, so the time from an input in the window to the overlay's paint reads from their lines.
+    // Time from the injected clock, then its counter in seconds to the microsecond: the OS's performance counter, or on a
+    // Mac the one that counts its sleep too, the same in every process that logs here, so the time from an input in the
+    // window to the overlay's paint reads from their lines.
     private const string Line =
         "{Time:yyyy-MM-dd HH:mm:ss.fff zzz} {Counter:l} {ProcessId} {Level:u3} {SourceContext:l}: {Message:lj}{NewLine}{Exception}";
 

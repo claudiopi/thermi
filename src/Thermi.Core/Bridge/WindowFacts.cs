@@ -60,6 +60,12 @@ public sealed record WindowStatus(
     /// <summary>The caption buttons the page draws, as <see cref="HostDesktop.Caption"/> says, or null where the OS draws them.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public WindowCaption? Caption { get; init; }
+
+    /// <summary>Whether a shell finds <c>thermi-cli</c>: off the PATH, a Mac's window offers <see cref="HostFix.AddCliToPath"/>.</summary>
+    public bool CliOnPath { get; init; } = true;
+
+    /// <summary>Whether thermi may show its notifications: declined, a Mac's window offers <see cref="HostFix.TurnNoticesOn"/>.</summary>
+    public NoticeState Notices { get; init; }
 }
 
 /// <summary>The steps Undo and Redo would take, worded as "Critical 84 → 85 °C", or null when there is none.</summary>

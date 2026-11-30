@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
@@ -41,27 +42,72 @@ internal static class OverlayStart
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
-            int code;
-            try
+            // Once, whether AppKit's loop ended or macOS asked thermi to quit: the first caller starts it, and every caller
+            // waits for the same writes, as a logout's quit must.
+            Task<Task>? ending = null;
+#pragma warning disable VSTHRD003 // The end this process starts once, on the pool or once AppKit's loop ended, so it never waits on AppKit's thread.
+            Task EndOnceAsync()
             {
-                // After what reads and writes on threads of its own, which then never come back to AppKit's thread.
-                NSApplication.Init();
-                using var ending = Ending();
-                var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-                using var host = new OverlayHost(settings, sensors, trace, logs.CreateLogger<OverlayHost>());
-                code = host.Run();
-            }
-            finally
-            {
-                // AppKit's loop has ended: what follows goes on on any thread, as the main one runs no loop to come back to.
-                SynchronizationContext.SetSynchronizationContext(null);
-            }
+                var mine = new Task<Task>(() => EndAsync(settings, stop, reading));
+                if (Interlocked.CompareExchange(ref ending, mine, null) is { } first)
+                {
+                    return first.Unwrap();
+                }
 
-            await settings.DisposeAsync();
-            await stop.CancelAsync();
-            await reading;
+                mine.RunSynchronously(TaskScheduler.Default);
+                return mine.Unwrap();
+            }
+#pragma warning restore VSTHRD003
+
+            var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
+            var code = Show(request.Ask, trace, settings, sensors, logs, EndOnceAsync);
+            await EndOnceAsync();
             return code;
         });
+    }
+
+    // What waits is written, and the readings stop.
+    private static async Task EndAsync(Settings settings, CancellationTokenSource stop, Task reading)
+    {
+        await settings.DisposeAsync();
+        await stop.CancelAsync();
+#pragma warning disable VSTHRD003 // The reader this process started, on the pool, which never comes back to AppKit's thread.
+        await reading;
+#pragma warning restore VSTHRD003
+    }
+
+    // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.
+    private static int Show(LaunchAsk ask, TraceEvents trace, Settings settings, MacSocketFeed sensors, ILoggerFactory logs, Func<Task> end)
+    {
+        try
+        {
+            NSApplication.Init();
+            using var ending = Ending();
+            using var host = new OverlayHost(settings, sensors, trace, logs.CreateLogger<OverlayHost>(), ask);
+            // A wake reads the service again at once; the monitors it wakes with, the host's tick reads within a second.
+            using var beat = new Beat(sensors.Resume);
+            using var watch = new MainLoopWatch(trace.Time, logs.CreateLogger<MainLoopWatch>());
+            // Asked to quit, AppKit ends the process itself once what waits is written, and the overlays leave with it.
+            using var app = OverlayApp.Serve(host.Reopened, QuitAsync, logs.CreateLogger<OverlayApp>());
+            return host.Run();
+
+            async Task QuitAsync()
+            {
+                try
+                {
+                    OverlayState.Clear();
+                }
+                finally
+                {
+                    await end();
+                }
+            }
+        }
+        finally
+        {
+            // AppKit's loop has ended: what follows goes on on any thread, as the main one runs no loop to come back to.
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
     }
 
     // The lock the overlay holds while it runs, which a second start finds held; null where another overlay holds it.

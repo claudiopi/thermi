@@ -27,6 +27,12 @@ internal sealed class OverlayPanel : NSPanel
     /// <summary>The overlays' level: one above the Dock's, below the menu bar's and every menu's.</summary>
     public static readonly NSWindowLevel OverlayLevel = (NSWindowLevel)(DockLevel + 1);
 
+    /// <summary>
+    /// The level of the overlay the settings window edits, one above the others', where the window sits while it is the key
+    /// window, so the edited one shows above it and the others under it.
+    /// </summary>
+    public static readonly NSWindowLevel EditedLevel = (NSWindowLevel)(DockLevel + 2);
+
     // kCGDockWindowLevel, which AppKit's own name of it no longer gives.
     private const long DockLevel = 20;
 
@@ -44,6 +50,7 @@ internal sealed class OverlayPanel : NSPanel
         AnimationBehavior = NSWindowAnimationBehavior.None;
         CollectionBehavior = NSWindowCollectionBehavior.CanJoinAllSpaces | NSWindowCollectionBehavior.FullScreenAuxiliary
             | NSWindowCollectionBehavior.Stationary | NSWindowCollectionBehavior.IgnoresCycle;
+        // VoiceOver reads the values through the menu bar item, not the panels; the app's own windows stay listed, so a popped-up menu is reachable.
         AccessibilityElement = false;
         AccessibilityHidden = true;
         IgnoresMouseEvents = input is null;
