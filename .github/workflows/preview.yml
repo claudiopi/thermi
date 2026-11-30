@@ -1,13 +1,15 @@
-name: "🧪 Preview · a pre-release of every package"
+name: "🧪 Preview · a GitHub release of every package"
 
 # A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, unsigned and with
 # updates off, the Linux packages of both processors, packed with a key of the run's own and no repository, so nothing
 # updates them, and the Mac's .dmg, signed ad hoc until thermi has a Developer ID. A tag v<version>-preview<...> releases
 # its commit; a run by hand releases its branch's head as Directory.Build.props' version with -preview.<run>, or with
-# dry_run only writes the notes to the run's summary.
+# dry_run only writes the notes to the run's summary. A tag v<major>.<minor>.<patch> makes the same files GitHub's latest
+# release instead, for Windows and Linux alone while the Mac is still to come, each also under a name with no version,
+# which /releases/latest/download/<name> links to.
 on:
   push:
-    tags: ['v*-preview*']
+    tags: ['v*-preview*', 'v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -33,6 +35,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      stable: ${{ steps.version.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,12 +52,13 @@ jobs:
           $version = if ($env:EVENT -eq 'push') { $env:TAG.Substring(1) } else {
             "$(@(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0])-preview.$env:RUN"
           }
-          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-preview\.[1-9]\d*$') {
-            "::error::'$version' is no preview's version, as v0.9.0-preview.1 is."
+          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-preview\.[1-9]\d*)?$') {
+            "::error::'$version' is no release's version, as v0.9.0 or v0.9.0-preview.1 is."
             exit 1
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=v$version" >> $env:GITHUB_OUTPUT
+          "stable=$(-not $Matches[4])".ToLowerInvariant() >> $env:GITHUB_OUTPUT
 
   msi:
     name: 📦 Installers · ${{ matrix.processor }}
@@ -125,6 +129,7 @@ jobs:
   macos:
     name: 🍎 macOS app · Apple silicon
     needs: version
+    if: needs.version.outputs.stable != 'true'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -152,6 +157,7 @@ jobs:
   notes:
     name: 📝 Release notes
     needs: [version, msi, linux, macos]
+    if: ${{ !cancelled() && needs.msi.result == 'success' && needs.linux.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.stable == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -168,10 +174,13 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           COMMIT: ${{ github.sha }}
           REPO: ${{ github.repository }}
+          STABLE: ${{ needs.version.outputs.stable }}
         run: |
-          pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md
+          $stable = $env:STABLE -eq 'true'
+          $kind = @(if ($stable) { '-Stable' })
+          pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          @("## 🧪 thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          @("## $($stable ? '🚀' : '🧪') thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
           Move-Item notes.md out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -179,12 +188,12 @@ jobs:
           path: out
           if-no-files-found: error
 
-  # The only job that writes: the pre-release, and on a run by hand its tag, which starts no workflow as the run's token
-  # makes it.
+  # The only job that writes: the release, and on a run by hand its tag, which starts no workflow as the run's token
+  # makes it. It names notes' result, as a release's skipped macOS job would skip it otherwise.
   publish:
-    name: 🚀 Pre-release
+    name: 🚀 Release
     needs: [version, notes]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !cancelled() && !inputs.dry_run && needs.notes.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -200,17 +209,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
           COMMIT: ${{ github.sha }}
+          STABLE: ${{ needs.version.outputs.stable }}
         run: |
           $files = (Get-ChildItem out -File | Where-Object Name -ne 'notes.md').FullName
-          # A run again for the same tag puts its files and notes back on the pre-release it made.
+          $kind = if ($env:STABLE -eq 'true') { @('--prerelease=false', '--latest') } else { @('--prerelease') }
+          $title = "thermi $($env:TAG.Substring(1))$(if ($env:STABLE -ne 'true') { ' · preview' })"
+          # A run again for the same tag puts its files and notes back on the release it made.
           gh release view $env:TAG 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG @files --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release edit $env:TAG --prerelease --notes-file out/notes.md
+            gh release edit $env:TAG @kind --notes-file out/notes.md
           }
           else {
-            gh release create $env:TAG @files --prerelease --target $env:COMMIT --title "thermi $($env:TAG.Substring(1)) · preview" --notes-file out/notes.md
+            gh release create $env:TAG @files @kind --target $env:COMMIT --title $title --notes-file out/notes.md
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "Published [$env:TAG]($env:GITHUB_SERVER_URL/$env:GH_REPO/releases/tag/$env:TAG)." >> $env:GITHUB_STEP_SUMMARY
