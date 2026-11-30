@@ -42,7 +42,8 @@ internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast,
 
     /// <summary>
     /// Serves as the other overload does, but counts no idle time while <paramref name="holding"/> says yes: a process
-    /// that stays up for work of its own answers its socket meanwhile.
+    /// that stays up for work of its own answers its socket meanwhile, and once it lets go waits out the whole of
+    /// <see cref="Idle"/>, as after a client left.
     /// </summary>
     public async Task RunAsync(bool idles, Func<bool> holding, CancellationToken stop)
     {
@@ -96,15 +97,21 @@ internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast,
         }
     }
 
-    // Looks once a second, as the broadcast sees a client gone only when the next write to it fails; once none is left,
-    // waits out the rest of Idle from the moment the last one went.
+    // Looks once a second, as the broadcast sees a client gone only when the next write to it fails, and a hold ends
+    // unannounced; once neither is left, waits out the rest of Idle from the moment the last one went.
     private async Task IdleAsync(Func<bool> holding, CancellationToken stop)
     {
-        var started = time.GetTimestamp();
+        var since = time.GetTimestamp();
         while (true)
         {
+            var held = holding();
+            if (held)
+            {
+                since = time.GetTimestamp();
+            }
+
             var (clients, emptySince) = broadcast.Seats;
-            var left = clients == 0 && !holding() ? Idle - time.GetElapsedTime(emptySince ?? started) : TimeSpan.FromSeconds(1);
+            var left = clients == 0 && !held ? Idle - time.GetElapsedTime(Math.Max(since, emptySince ?? since)) : TimeSpan.FromSeconds(1);
             if (left <= TimeSpan.Zero)
             {
                 return;
