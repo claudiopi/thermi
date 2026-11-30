@@ -11,6 +11,9 @@ Contents/MacOS holds code alone: codesign takes any other file there for code, w
 bundle is signed before what holds it, as a signature seals what is inside: codesign's --deep signs only what sits where
 Apple puts nested code, and .NET's runtime sits in Contents/MonoBundle.
 
+The .dmg's window is laid out by Finder, driven through osascript, and its volume's icon marked with SetFile: the script
+runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH.
+
 .PARAMETER Version
 The build's version, as Directory.Build.props writes it.
 
@@ -116,16 +119,84 @@ function Invoke-SignApp {
     Invoke-Native 'Checking thermi.app''s signature' { codesign --verify --deep --strict --verbose=2 $app }
 }
 
-function New-Image([string]$Dmg) {
-    Invoke-Native 'Linking /Applications' { ln -s /Applications (Join-Path $image 'Applications') }
-    Remove-Item $Dmg -Force -ErrorAction SilentlyContinue
-    # hdiutil fails now and then with "Resource busy" while the Mac indexes the folder it reads; again it passes.
+# hdiutil fails now and then with "Resource busy" while the Mac indexes what it reads, and Finder's scripting times out
+# while it starts; again each passes.
+function Invoke-Retried([string]$What, [scriptblock]$Run) {
     foreach ($try in 1..3) {
-        hdiutil create -volname thermi -srcfolder $image -format UDZO -ov $Dmg
-        if ($LASTEXITCODE -eq 0) { break }
-        if ($try -eq 3) { throw "hdiutil could not make $Dmg." }
+        & $Run
+        if ($LASTEXITCODE -eq 0) { return }
+        if ($try -eq 3) { throw "$What failed with $LASTEXITCODE." }
         Start-Sleep -Seconds 5
     }
+}
+
+# The window a person sees on opening the .dmg, as the background's arrow and ProgramIconTests place it: thermi.app at
+# (170, 190) and Applications at (470, 190), in a window of 640 by 400 points with no toolbar, sidebar or status bar, below
+# its title bar. Finder alone writes that into the volume's .DS_Store, as create-dmg has it do, so the image is made
+# writable, laid out, then compressed.
+$layout = @'
+on run argv
+    tell application "Finder"
+        tell disk (item 1 of argv)
+            open
+            set current view of container window to icon view
+            set toolbar visible of container window to false
+            set statusbar visible of container window to false
+            set the bounds of container window to {200, 120, 840, 548}
+            set viewOptions to the icon view options of container window
+            set arrangement of viewOptions to not arranged
+            set icon size of viewOptions to 128
+            set text size of viewOptions to 13
+            set background picture of viewOptions to file ".background:background.tiff"
+            set position of item "thermi.app" of container window to {170, 190}
+            set position of item "Applications" of container window to {470, 190}
+            close
+            open
+            update without registering applications
+            delay 2
+            close
+        end tell
+    end tell
+end run
+'@
+
+function Set-Look([string]$Mounted) {
+    $script = Join-Path $stage 'layout.applescript'
+    [IO.File]::WriteAllText($script, $layout)
+    Invoke-Retried 'Laying out the .dmg''s window' { osascript $script (Split-Path $Mounted -Leaf) }
+    foreach ($try in 1..40) { if (Test-Path (Join-Path $Mounted '.DS_Store')) { break }; Start-Sleep -Milliseconds 500 }
+    if (-not (Test-Path (Join-Path $Mounted '.DS_Store'))) { throw 'Finder wrote no .DS_Store for the .dmg''s window.' }
+    # The volume shows thermi's icon, its .VolumeIcon.icns, once its root says it has a custom icon. Both are set on the
+    # mounted volume, as hdiutil leaves a .VolumeIcon.icns of its source folder out, and after the layout, as Finder
+    # rewrites the root's flags when it saves the window.
+    Copy-Item (Join-Path $root 'src' 'Thermi.MacOS' 'thermi.icns') (Join-Path $Mounted '.VolumeIcon.icns')
+    Invoke-Native 'Marking the volume''s icon' { SetFile -c icnC (Join-Path $Mounted '.VolumeIcon.icns') }
+    Invoke-Native 'Marking the volume''s icon' { SetFile -a C $Mounted }
+    Remove-Item (Join-Path $Mounted '.fseventsd') -Recurse -Force -ErrorAction SilentlyContinue
+    sync
+}
+
+function New-Image([string]$Dmg) {
+    Invoke-Native 'Linking /Applications' { ln -s /Applications (Join-Path $image 'Applications') }
+    $art = Join-Path $root 'src' 'Thermi.MacOS'
+    $background = New-Item -ItemType Directory -Force (Join-Path $image '.background')
+    # One picture of both sizes, which Finder draws sharp on a Retina screen.
+    Invoke-Native 'Joining the background' {
+        $sizes = (Join-Path $art 'Dmg' 'background.png'), (Join-Path $art 'Dmg' 'background@2x.png')
+        tiffutil -cathidpicheck @sizes -out (Join-Path $background 'background.tiff')
+    }
+    $writable = Join-Path $stage 'thermi-rw.dmg'
+    # Room for the .DS_Store Finder writes.
+    $megabytes = [int]((du -sm $image) -split '\s+')[0] + 32
+    Invoke-Retried "Making $writable" { hdiutil create -volname thermi -srcfolder $image -fs HFS+ -format UDRW -size "${megabytes}m" -ov $writable }
+    $attached = hdiutil attach -readwrite -noverify -noautoopen $writable
+    if ($LASTEXITCODE -ne 0) { throw "hdiutil could not attach $writable." }
+    $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+    try { Set-Look $mounted }
+    finally { Invoke-Retried "Ejecting $mounted" { hdiutil detach $mounted } }
+    Remove-Item $Dmg -Force -ErrorAction SilentlyContinue
+    # LZMA, which macOS reads since 10.15, makes the .dmg smaller than zlib does.
+    Invoke-Retried "Compressing $Dmg" { hdiutil convert $writable -format ULMO -o $Dmg -ov }
     if ($Identity -ne '-') { Invoke-Native "Signing $Dmg" { codesign --force --sign $Identity --timestamp $Dmg } }
 }
 
@@ -147,4 +218,4 @@ Publish-Helpers
 Invoke-SignApp
 $dmg = Join-Path $Output "thermi-$Version-macos-arm64.dmg"
 New-Image $dmg
-Write-Host "Packed thermi $Version into $dmg"
+Write-Host "Packed thermi $Version into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB"

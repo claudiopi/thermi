@@ -7,5 +7,12 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<!-- CFBundleDisplayName comes from the project's ApplicationTitle. -->
+	<key>CFBundleName</key>
+	<string>thermi</string>
+	<!-- Contents/Resources/thermi.icns, which the Finder, Launchpad, Spotlight and Get Info show: an .icns, as no asset
+	     catalog is built, so no CFBundleIconName. scripts/mark-icon.ps1 draws it from the mark. -->
+	<key>CFBundleIconFile</key>
+	<string>thermi</string>
 </dict>
 </plist>
