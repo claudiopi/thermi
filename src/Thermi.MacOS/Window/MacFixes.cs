@@ -22,6 +22,8 @@ internal sealed partial class MacFixes
     // How long macOS's prompt may stay open before the fix counts as refused, so the window never waits on it for good.
     private static readonly TimeSpan Asking = TimeSpan.FromMinutes(2);
 
+    private static readonly string? Team = MacSignature.TeamOf(UpdateCheck.Metadata(typeof(MacFixes).Assembly));
+
     // codesign reads the whole bundle, so what it said is kept for the bundle as it was last changed, across windows.
     private static volatile Signature? _signature;
 
@@ -29,7 +31,6 @@ internal sealed partial class MacFixes
     private readonly TimeProvider _time;
     private readonly Action _changed;
     private readonly CliLink _link;
-    private readonly string? _team = MacSignature.TeamOf(UpdateCheck.Metadata(typeof(MacFixes).Assembly));
 
     // macOS answers on a queue of its own.
     private volatile bool _declined;
@@ -102,8 +103,8 @@ internal sealed partial class MacFixes
     private async Task CheckAsync()
     {
         var changed = Directory.GetLastWriteTimeUtc(Bundle);
-        bool? known = _signature is { } signature && signature.Bundle == Bundle && signature.Changed == changed ? signature.Signed : null;
-        if (Unlinkable is not null || (known ?? await SignedAsync(changed)))
+        bool? known = _signature is { } signature && signature.App == Bundle && signature.Changed == changed ? signature.Holds : null;
+        if (Unlinkable is not null || (known ?? await SignedAsync(_link, changed)))
         {
             return;
         }
@@ -116,7 +117,7 @@ internal sealed partial class MacFixes
     // Asked again at the press, as the app may have changed while the window was open.
     private async Task<FixAnswer> LinkCliAsync()
     {
-        var why = Unlinkable ?? (await SignedAsync(Directory.GetLastWriteTimeUtc(Bundle)) ? null : "its code signature does not hold");
+        var why = Unlinkable ?? (await SignedAsync(_link, Directory.GetLastWriteTimeUtc(Bundle)) ? null : "its code signature does not hold");
         if (why is not null)
         {
             CliNotOurs(_log, Bundle, why);
@@ -132,9 +133,9 @@ internal sealed partial class MacFixes
         return answer;
     }
 
-    private async Task<bool> SignedAsync(DateTime changed)
+    private static async Task<bool> SignedAsync(CliLink link, DateTime changed)
     {
-        var signed = await _link.SignedAsync(Bundle, _team);
+        var signed = await link.SignedAsync(Bundle, Team);
         _signature = new Signature(Bundle, changed, signed);
         return signed;
     }
@@ -206,5 +207,5 @@ internal sealed partial class MacFixes
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Bundle} links its thermi-cli nowhere: {Why}")]
     private static partial void CliNotOurs(ILogger logger, string bundle, string why);
 
-    private sealed record Signature(string Bundle, DateTime Changed, bool Signed);
+    private sealed record Signature(string App, DateTime Changed, bool Holds);
 }

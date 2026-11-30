@@ -50,15 +50,6 @@ public sealed partial class AgentTests
         var mark = Guid.NewGuid().ToString();
         var programs = await ProgramsAsync(row == Link.InAHome ? session.Home : session.Temporary, row, mark, cancel);
         var bundle = Path.GetDirectoryName(Path.GetDirectoryName(programs))!;
-        var cli = Path.Combine(programs, AgentSetup.Program);
-        var running = row switch
-        {
-            Link.FromTheDiskImage => "/Volumes/thermi/thermi.app/Contents/MacOS/thermi",
-            Link.Translocated => "/private/var/folders/zz/T/AppTranslocation/0A/d/thermi.app/Contents/MacOS/thermi",
-            Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.PromptLeftOpen or Link.ByThePerson or Link.Linked
-                or Link.ThroughALink or Link.OpenAbove or Link.AFileThere => Path.Combine(programs, "thermi"),
-            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
-        };
         var owner = int.Parse((await session.RunAsync("id", ["-u"], cancel: cancel)).Out.Trim(), CultureInfo.InvariantCulture);
         var above = Directory.CreateDirectory(Path.Combine(session.Temporary, "local")).FullName;
         var elsewhere = Directory.CreateDirectory(Path.Combine(session.Temporary, "elsewhere")).FullName;
@@ -82,34 +73,47 @@ public sealed partial class AgentTests
             return (ran.Exit, ran.Error);
         });
 
-        var unlinkable = CliLink.Unlinkable(bundle, running, session.Home);
+        var unlinkable = CliLink.Unlinkable(bundle, Running(row, programs), session.Home);
         var signed = row == Link.NotSigned && await link.SignedAsync(bundle, team: null);
         var (answer, said) = row switch
         {
             Link.ByThePerson => await link.LinkAsync(bundle),
-            Link.PromptLeftOpen or Link.Linked or Link.ThroughALink or Link.OpenAbove or Link.AFileThere => await link.AsRootAsync(cli, admin: false),
+            Link.PromptLeftOpen or Link.Linked or Link.ThroughALink or Link.OpenAbove or Link.AFileThere
+                => await link.AsRootAsync(Path.Combine(programs, AgentSetup.Program), admin: false),
             Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned => (FixAnswer.Failed, ""),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
         };
 
         Assert.Equal(row <= Link.AnyoneMayWrite, unlinkable is not null);
         Assert.False(signed);
-        var expected = row switch
-        {
-            Link.PromptLeftOpen => FixAnswer.Refused,
-            Link.ByThePerson or Link.Linked => FixAnswer.Done,
-            Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.ThroughALink
-                or Link.OpenAbove or Link.AFileThere => FixAnswer.Failed,
-            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
-        };
+        var (expected, through) = Expected(row, mark);
         Assert.True(answer == expected, $"{answer}: {said}");
 
         // Read through the link, which root's script makes to the cli's path with no link in it.
-        Assert.Equal(
-            row switch { Link.ByThePerson or Link.Linked => mark, Link.AFileThere => "theirs", _ => null },
-            File.Exists(linkPath) ? await File.ReadAllTextAsync(linkPath, cancel) : null);
+        Assert.Equal(through, File.Exists(linkPath) ? await File.ReadAllTextAsync(linkPath, cancel) : null);
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere));
     }
+
+    // Where each row's app runs from: the disk image, a copy Gatekeeper moved, or where it is.
+    private static string Running(Link row, string programs) => row switch
+    {
+        Link.FromTheDiskImage => "/Volumes/thermi/thermi.app/Contents/MacOS/thermi",
+        Link.Translocated => "/private/var/folders/zz/T/AppTranslocation/0A/d/thermi.app/Contents/MacOS/thermi",
+        Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.PromptLeftOpen or Link.ByThePerson or Link.Linked
+            or Link.ThroughALink or Link.OpenAbove or Link.AFileThere => Path.Combine(programs, "thermi"),
+        _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
+    };
+
+    // What each row's fix answers, and what a shell then reads through the link: the app's thermi-cli, or the file there.
+    private static (FixAnswer Answer, string? Through) Expected(Link row, string mark) => row switch
+    {
+        Link.PromptLeftOpen => (FixAnswer.Refused, null),
+        Link.ByThePerson or Link.Linked => (FixAnswer.Done, mark),
+        Link.AFileThere => (FixAnswer.Failed, "theirs"),
+        Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.ThroughALink
+            or Link.OpenAbove => (FixAnswer.Failed, null),
+        _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
+    };
 
     // The folders each row links into: a link elsewhere, a folder above that others may write, or one that holds a file.
     private static async Task PrepareAsync(Link row, string above, string folder, string elsewhere, CancellationToken cancel)
