@@ -182,7 +182,8 @@ jobs:
           STABLE: ${{ needs.version.outputs.stable }}
         run: |
           $files = (Get-ChildItem out -File | Where-Object Name -ne 'notes.md').FullName
-          $kind = if ($env:STABLE -eq 'true') { @('--prerelease=false', '--latest') } else { @('--prerelease') }
+          # @() keeps a preview's one flag an array: splatted, a lone string goes to gh a character at a time.
+          $kind = @(if ($env:STABLE -eq 'true') { '--prerelease=false'; '--latest' } else { '--prerelease' })
           $title = "thermi $($env:TAG.Substring(1))$(if ($env:STABLE -ne 'true') { ' · preview' })"
           # A run again for the same tag puts its files and notes back on the release it made.
           gh release view $env:TAG 2>$null | Out-Null
