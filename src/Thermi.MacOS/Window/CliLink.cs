@@ -2,6 +2,7 @@ using System.Globalization;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Updates;
+using Thermi.MacOS.Cli.Native;
 
 namespace Thermi.MacOS.Window;
 
@@ -59,15 +60,8 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
         /bin/ln -sfh -- "$cli" "$l"
         """.ReplaceLineEndings("\n");
 
-    // AppleScript that runs the guard as root, its arguments passed on in their quoted form.
-    private static readonly string[] AsRoot =
-    [
-        "on run argv",
-        "do shell script \"/bin/sh -c \" & quoted form of item 1 of argv & \" thermi \" & quoted form of item 2 of argv & \" \""
-            + " & quoted form of item 3 of argv & \" \" & quoted form of item 4 of argv & \" \" & quoted form of item 5 of argv"
-            + " with administrator privileges",
-        "end run",
-    ];
+    // macOS's group of administrators, whose members may write /Applications.
+    private const uint Admin = 80;
 
     /// <summary>Whether the app runs from where it will not stay: the mounted .dmg, or the copy Gatekeeper translocates.</summary>
     public static bool Passing(string? path) =>
@@ -90,16 +84,17 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
 
     /// <summary>
     /// Why the app at <paramref name="bundle"/>, run from <paramref name="running"/>, can never link its <c>thermi-cli</c>,
-    /// or null: one in a home folder, which its person changes with no administrator, or below a folder anyone may change,
-    /// would have root link what they choose. Who owns each folder only root's <see cref="Guard"/> reads.
+    /// or null: one in a home folder, which its person changes with no administrator, or below a folder another than root
+    /// and <paramref name="person"/> may change, would have root link what they choose. It reads the folders as root's
+    /// <see cref="Guard"/> does, so the fix is offered only where the guard lets it through.
     /// </summary>
-    public static string? Unlinkable(string bundle, string? running, string home)
+    public static string? Unlinkable(string bundle, string? running, string home, uint person)
     {
         var cli = Cli(bundle);
         return Passing(running) ? "it runs from the disk image or a copy Gatekeeper moved, whose path goes"
             : bundle.StartsWith(home.TrimEnd('/') + "/", StringComparison.Ordinal) ? "it is in a home folder, which needs no administrator to change"
             : !cli.Exists || cli.LinkTarget is not null ? "its thermi-cli is missing or a link"
-            : AnyoneMayChange(cli) is { } open ? $"anyone may change {open}"
+            : OthersMayChange(cli.FullName, person) is { } open ? $"others than root and its person may change {open}"
             : null;
     }
 
@@ -112,23 +107,27 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
     /// <summary>Whether the app's signature holds, which seals its <c>thermi-cli</c> with it.</summary>
     public async Task<bool> SignedAsync(string bundle, string? team) => (await run("/usr/bin/codesign", Check(bundle, team))).Exit == 0;
 
-    /// <summary>Links the app's <c>thermi-cli</c>: as the person where they may, else as root; and what went wrong.</summary>
+    /// <summary>
+    /// Links the app's <c>thermi-cli</c>: as the person where they may, else as root; never over a file of its own, which
+    /// root's guard refuses too, so the person is not asked for nothing; and what went wrong.
+    /// </summary>
     public async Task<(FixAnswer Answer, string Said)> LinkAsync(string bundle)
     {
         var cli = Cli(bundle).FullName;
-        return Linked(cli) ? (FixAnswer.Done, "") : await AsRootAsync(cli, admin: true);
+        var link = new FileInfo(Path.Combine(folder, AgentSetup.Program));
+        return link.Exists && link.LinkTarget is null ? (FixAnswer.Failed, $"{link.FullName} is a file of its own, which thermi does not replace")
+            : Linked(link, cli) ? (FixAnswer.Done, "")
+            : await AsRootAsync(cli, admin: true);
     }
 
     /// <summary>
-    /// The script that links <paramref name="cli"/>, as root behind the prompt or, for a test, the same as the person,
-    /// with no prompt.
+    /// The script that links <paramref name="cli"/> through AppleScript, as root behind the prompt or, for a test, as the
+    /// person, with no prompt.
     /// </summary>
     public async Task<(FixAnswer Answer, string Said)> AsRootAsync(string cli, bool admin)
     {
         string[] args = [Guard, cli, folder, owner.ToString(CultureInfo.InvariantCulture), person.ToString(CultureInfo.InvariantCulture)];
-        var (exit, said) = admin
-            ? await run("/usr/bin/osascript", [.. AsRoot.SelectMany(line => new[] { "-e", line }), .. args])
-            : await run("/bin/sh", ["-c", Guard, "thermi", .. args[1..]]);
+        var (exit, said) = await run("/usr/bin/osascript", [.. Script(admin).SelectMany(line => new[] { "-e", line }), .. args]);
         return exit switch
         {
             0 => (FixAnswer.Done, ""),
@@ -139,24 +138,42 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
 
     private static FileInfo Cli(string bundle) => new(Path.Combine(bundle, "Contents", "MacOS", AgentSetup.Program));
 
-    // The cli or a folder above it that anyone may write, as /Users/Shared, or null.
-    private static string? AnyoneMayChange(FileSystemInfo cli)
+    // AppleScript that runs the guard, its arguments passed on in their quoted form; as root, behind macOS's prompt.
+    private static string[] Script(bool admin) =>
+    [
+        "on run argv",
+        "do shell script \"/bin/sh -c \" & quoted form of item 1 of argv & \" thermi \" & quoted form of item 2 of argv & \" \""
+            + " & quoted form of item 3 of argv & \" \" & quoted form of item 4 of argv & \" \" & quoted form of item 5 of argv"
+            + (admin ? " with administrator privileges" : ""),
+        "end run",
+    ];
+
+    // The guard's rule for the cli's folders, every link followed: the cli or a folder above it that another than root
+    // and the person may write, as /Users/Shared, or one of a third user's; a root folder of the admin group aside.
+    private static string? OthersMayChange(string cli, uint person)
     {
-        for (FileSystemInfo? part = cli; part is not null; part = Directory.GetParent(part.FullName))
+        var real = Paths.Real(Path.GetDirectoryName(cli)!) is { } above ? Path.Combine(above, Path.GetFileName(cli)) : cli;
+        for (var part = real; ; part = Path.GetDirectoryName(part)!)
         {
-            if (part.UnixFileMode.HasFlag(UnixFileMode.OtherWrite))
+            if (Paths.Status(part) is not { } status || !Closed(status, person))
             {
-                return part.FullName;
+                return part;
+            }
+
+            if (part == "/")
+            {
+                return null;
             }
         }
-
-        return null;
     }
 
+    private static bool Closed(PathStatus status, uint person) =>
+        (status.Owner == 0 || status.Owner == person) && !status.Mode.HasFlag(UnixFileMode.OtherWrite)
+        && (!status.Mode.HasFlag(UnixFileMode.GroupWrite) || (status.Owner == 0 && status.Group == Admin));
+
     // A link the person makes where they may write, replacing only a link, as root's guard does.
-    private bool Linked(string cli)
+    private static bool Linked(FileInfo link, string cli)
     {
-        var link = new FileInfo(Path.Combine(folder, AgentSetup.Program));
         try
         {
             if (link.LinkTarget is not null)

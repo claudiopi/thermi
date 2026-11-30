@@ -13,7 +13,7 @@ public sealed partial class AgentTests
         Translocated,
         InAHome,
         CliALink,
-        AnyoneMayWrite,
+        GroupMayWrite,
         NotSigned,
         PromptLeftOpen,
         ByThePerson,
@@ -25,15 +25,15 @@ public sealed partial class AgentTests
 
     // Spec 008, A38: the window's fix links only the thermi-cli of an app that stays, whose signature holds, and that no
     // one else may change; a prompt left open ends as refused; the person links it with no prompt where they may; and the
-    // script root runs takes the app's path as it is, quotes, a newline, $(…) and all, writes nowhere a link sends it or
-    // others may change, and replaces no file of its own. It runs here as the person, with no prompt, in folders of the
-    // test's own.
+    // script root runs takes the app's path as it is, quotes, a newline, $(…) and all, through AppleScript's quoting, runs
+    // no cli others may change, writes nowhere a link sends it or others may change, and replaces no file of its own. It
+    // runs here as the person, with no prompt, in folders of the test's own.
     [Theory(Timeout = Bound.Test)] // Rows: each a refusal of its own, each way through, or a guard of the script's of its own
     [InlineData(Link.FromTheDiskImage)]
     [InlineData(Link.Translocated)]
     [InlineData(Link.InAHome)]
     [InlineData(Link.CliALink)]
-    [InlineData(Link.AnyoneMayWrite)]
+    [InlineData(Link.GroupMayWrite)]
     [InlineData(Link.NotSigned)]
     [InlineData(Link.PromptLeftOpen)]
     [InlineData(Link.ByThePerson)]
@@ -46,7 +46,7 @@ public sealed partial class AgentTests
         var cancel = TestContext.Current.CancellationToken;
 
         // A shell runs whatever it is told, so only a session made for tests runs root's script.
-        await using var session = row >= Link.Linked ? OwnSession.OnScreen() : new OwnSession();
+        await using var session = row >= Link.Linked || row == Link.GroupMayWrite ? OwnSession.OnScreen() : new OwnSession();
         var mark = Guid.NewGuid().ToString();
         var programs = await ProgramsAsync(row == Link.InAHome ? session.Home : session.Temporary, row, mark, cancel);
         var bundle = Path.GetDirectoryName(Path.GetDirectoryName(programs))!;
@@ -64,7 +64,7 @@ public sealed partial class AgentTests
                 return (CliLink.Late, "");
             }
 
-            if (program == "/usr/bin/osascript")
+            if (args.Any(arg => arg.Contains("administrator privileges", StringComparison.Ordinal)))
             {
                 return (-1, "the person was asked for an administrator");
             }
@@ -73,18 +73,18 @@ public sealed partial class AgentTests
             return (ran.Exit, ran.Error);
         });
 
-        var unlinkable = CliLink.Unlinkable(bundle, Running(row, programs), session.Home);
+        var unlinkable = CliLink.Unlinkable(bundle, Running(row, programs), session.Home, (uint)owner);
         var signed = row == Link.NotSigned && await link.SignedAsync(bundle, team: null);
         var (answer, said) = row switch
         {
             Link.ByThePerson => await link.LinkAsync(bundle),
-            Link.PromptLeftOpen or Link.Linked or Link.ThroughALink or Link.OpenAbove or Link.AFileThere
+            Link.GroupMayWrite or Link.PromptLeftOpen or Link.Linked or Link.ThroughALink or Link.OpenAbove or Link.AFileThere
                 => await link.AsRootAsync(Path.Combine(programs, AgentSetup.Program), admin: false),
-            Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned => (FixAnswer.Failed, ""),
+            Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.NotSigned => (FixAnswer.Failed, ""),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
         };
 
-        Assert.Equal(row <= Link.AnyoneMayWrite, unlinkable is not null);
+        Assert.Equal(row <= Link.GroupMayWrite, unlinkable is not null);
         Assert.False(signed);
         var (expected, through) = Expected(row, mark);
         Assert.True(answer == expected, $"{answer}: {said}");
@@ -99,7 +99,7 @@ public sealed partial class AgentTests
     {
         Link.FromTheDiskImage => "/Volumes/thermi/thermi.app/Contents/MacOS/thermi",
         Link.Translocated => "/private/var/folders/zz/T/AppTranslocation/0A/d/thermi.app/Contents/MacOS/thermi",
-        Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.PromptLeftOpen or Link.ByThePerson or Link.Linked
+        Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned or Link.PromptLeftOpen or Link.ByThePerson or Link.Linked
             or Link.ThroughALink or Link.OpenAbove or Link.AFileThere => Path.Combine(programs, "thermi"),
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
     };
@@ -110,7 +110,7 @@ public sealed partial class AgentTests
         Link.PromptLeftOpen => (FixAnswer.Refused, null),
         Link.ByThePerson or Link.Linked => (FixAnswer.Done, mark),
         Link.AFileThere => (FixAnswer.Failed, "theirs"),
-        Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned or Link.ThroughALink
+        Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned or Link.ThroughALink
             or Link.OpenAbove => (FixAnswer.Failed, null),
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
     };
@@ -124,7 +124,7 @@ public sealed partial class AgentTests
                 Directory.CreateSymbolicLink(folder, elsewhere);
                 break;
             case Link.OpenAbove:
-                File.SetUnixFileMode(above, File.GetUnixFileMode(above) | UnixFileMode.GroupWrite);
+                File.SetUnixFileMode(above, File.GetUnixFileMode(above) | UnixFileMode.OtherWrite);
                 break;
             case Link.ByThePerson:
                 Directory.CreateDirectory(folder);
@@ -133,7 +133,7 @@ public sealed partial class AgentTests
                 Directory.CreateDirectory(folder);
                 await File.WriteAllTextAsync(Path.Combine(folder, AgentSetup.Program), "theirs", cancel);
                 break;
-            case Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.AnyoneMayWrite or Link.NotSigned
+            case Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned
                 or Link.PromptLeftOpen or Link.Linked:
                 break;
             default:
@@ -142,7 +142,7 @@ public sealed partial class AgentTests
     }
 
     // An app's programs in a folder whose name holds what a shell would read as its own, with thermi-cli, which holds
-    // the row's mark, or a link of it; the folder anyone may write, for the row that asks.
+    // the row's mark, or a link of it; the folder its group may write, for the row that asks.
     private static async Task<string> ProgramsAsync(string place, Link row, string mark, CancellationToken cancel)
     {
         var apps = Directory.CreateDirectory(Path.Combine(place, "Apps 'ñ' $(touch x)\n\"")).FullName;
@@ -157,9 +157,9 @@ public sealed partial class AgentTests
             await File.WriteAllTextAsync(cli, mark, cancel);
         }
 
-        if (row == Link.AnyoneMayWrite)
+        if (row == Link.GroupMayWrite)
         {
-            File.SetUnixFileMode(apps, File.GetUnixFileMode(apps) | UnixFileMode.OtherWrite);
+            File.SetUnixFileMode(apps, File.GetUnixFileMode(apps) | UnixFileMode.GroupWrite);
         }
 
         return programs;

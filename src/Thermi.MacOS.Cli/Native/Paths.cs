@@ -12,8 +12,8 @@ internal enum PathKind
     Socket,
 }
 
-/// <summary>A path's owner, its kind and its permissions, a link's own where it is one.</summary>
-internal sealed record PathStatus(uint Owner, PathKind Kind, UnixFileMode Mode);
+/// <summary>A path's owner, its kind, its permissions and its group, a link's own where it is one.</summary>
+internal sealed record PathStatus(uint Owner, PathKind Kind, UnixFileMode Mode, uint Group);
 
 /// <summary>
 /// Who owns a path, by libSystem's <c>lstat</c>, which tells a link apart from where it leads, and where a path leads with
@@ -23,10 +23,11 @@ internal static partial class Paths
 {
     private const string Library = "/usr/lib/libSystem.B.dylib";
 
-    // struct stat on Apple silicon, 144 bytes: st_mode, 16 bits, at 4, and st_uid, 32 bits, at 16.
+    // struct stat on Apple silicon, 144 bytes: st_mode, 16 bits, at 4, then st_uid and st_gid, 32 bits each, at 16 and 20.
     private const int StatSize = 144;
     private const int ModeAt = 4;
     private const int OwnerAt = 16;
+    private const int GroupAt = 20;
 
     // st_mode's kind of file, S_IFMT, and two of its kinds, S_IFDIR and S_IFSOCK; its permissions are UnixFileMode's bits.
     private const int KindBits = 0xF000;
@@ -54,7 +55,8 @@ internal static partial class Paths
             SocketKind => PathKind.Socket,
             _ => PathKind.Other,
         };
-        return new PathStatus(BinaryPrimitives.ReadUInt32LittleEndian(fields[OwnerAt..]), kind, (UnixFileMode)(mode & PermissionBits));
+        var owner = BinaryPrimitives.ReadUInt32LittleEndian(fields[OwnerAt..]);
+        return new PathStatus(owner, kind, (UnixFileMode)(mode & PermissionBits), BinaryPrimitives.ReadUInt32LittleEndian(fields[GroupAt..]));
     }
 
     /// <summary>Where <paramref name="path"/> leads, with every link on its way followed, or null where any of it is missing.</summary>

@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Thermi.Client;
 using Thermi.Core.Bridge;
 using Thermi.Core.Updates;
+using Thermi.MacOS.Cli.Native;
 using UserNotifications;
 
 namespace Thermi.MacOS.Window;
@@ -39,7 +39,7 @@ internal sealed partial class MacFixes
     public MacFixes(ILogger log, TimeProvider time, Action changed)
     {
         (_log, _time, _changed) = (log, time, changed);
-        _link = new CliLink(ThermiClient.LinkedInstall, owner: 0, (int)GetUid(), RunAsync);
+        _link = new CliLink(ThermiClient.LinkedInstall, owner: 0, (int)User.Id, RunAsync);
         Refresh();
         _ = CheckAsync();
     }
@@ -52,7 +52,8 @@ internal sealed partial class MacFixes
 
     private static string Bundle => NSBundle.MainBundle.BundlePath;
 
-    private static string? Unlinkable => CliLink.Unlinkable(Bundle, Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    private static string? Unlinkable =>
+        CliLink.Unlinkable(Bundle, Environment.ProcessPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), User.Id);
 
     /// <summary>Reads both again, at the start and as the app comes to the front; macOS's answer on notifications comes later.</summary>
     public void Refresh()
@@ -197,9 +198,6 @@ internal sealed partial class MacFixes
             $"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id={NSBundle.MainBundle.BundleIdentifier}");
         return NSWorkspace.SharedWorkspace.OpenUrl(url);
     }
-
-    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "getuid")]
-    private static partial uint GetUid();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "thermi-cli was not linked onto the PATH ({Answer}): {Said}")]
     private static partial void CliNotLinked(ILogger logger, FixAnswer answer, string said);
