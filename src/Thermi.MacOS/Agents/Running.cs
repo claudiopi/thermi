@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
@@ -38,12 +39,13 @@ internal static partial class Running
         return ending.Count(process => Signal(process, StillThere) == 0 && Signal(process, Kill) == 0);
     }
 
+    // By the program's path, as the link takes a message only from thermi's own: another program named thermi is not ours.
     private static List<int> Others()
     {
         var processes = Process.GetProcessesByName(Path.GetFileName(Environment.ProcessPath) ?? "thermi");
         try
         {
-            return [.. processes.Select(process => process.Id).Where(id => id != Environment.ProcessId)];
+            return [.. processes.Where(process => process.Id != Environment.ProcessId && Runs(process)).Select(process => process.Id)];
         }
         finally
         {
@@ -51,6 +53,19 @@ internal static partial class Running
             {
                 process.Dispose();
             }
+        }
+    }
+
+    private static bool Runs(Process process)
+    {
+        try
+        {
+            return process.MainModule?.FileName == Environment.ProcessPath;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // Ended meanwhile, or another user's, which this never signals.
+            return false;
         }
     }
 
