@@ -153,7 +153,7 @@
       "covers": ["R13"],
       "description": "Given a session made for tests with an overlay, when a gesture of spec 002 runs (a table of a drag Mission Control takes away, a drag under another program's window that takes no pointer, the resize corner dragged and double-clicked, a drop with ⌥ held, a click-through overlay), then the drag macOS took away puts everything back as Esc does, and the one under the window lands; the corner resizes a step at a time and its double-click takes it back to 100 %; the ⌥ drop lands exactly where it was let go, with no snap; and the click-through overlay neither moves nor resizes, every press reaching the window under it.",
       "check": "GesturesKeepSpec002sRulesOnMacOS",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A23",
