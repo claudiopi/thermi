@@ -18,7 +18,7 @@
 A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows and Linux, with the game's FPS on Windows. Free and open source, with no telemetry and no account.
 
 <p align="center">
-  <img alt="The browser demo of thermi: reordering, splitting and joining pills on the overlay, and a change in the settings window showing on it at once." src="docs/images/gestures-settings.gif" width="880">
+  <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
 </p>
 
 <p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows and Linux · v0.9.0</p>

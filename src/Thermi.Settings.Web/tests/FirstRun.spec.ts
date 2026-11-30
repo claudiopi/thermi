@@ -109,7 +109,6 @@ test('StartFromAPresetBringsTheChoicesBack', async ({ page }) => {
 // A8. Each tip takes the focus with its line and a drawing that moves, still with reduced motion, and the focus goes back
 // once they end. They show once: a window opened later shows none by itself, and About shows them from the first.
 test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName }) => {
-  test.fixme(process.platform === 'darwin', "WebKit on a Mac gives a clicked button no focus to come back to, as T24's window settles");
   await openWindow(page, fakeState({ welcome: welcomed }));
   await page.keyboard.press('Escape');
   const home = selectedRow(page);
