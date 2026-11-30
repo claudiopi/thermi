@@ -186,4 +186,12 @@ public enum WindowText
 
     /// <summary>About's button that shows the tips again from the first.</summary>
     ShowTipsAgain,
+
+    /// <summary>
+    /// An overlay's menu entry that offers the welcome's choices again, the dialog's title, and its line that says what a
+    /// choice replaces.
+    /// </summary>
+    PresetsMenu,
+    PresetsTitle,
+    PresetsReplace,
 }

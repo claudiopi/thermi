@@ -15,11 +15,12 @@ function defaultItems(): Item[] {
   ];
 }
 
-/**
- * The welcome as C# shows it on the admin recording, its pictures aside, which Thermi.Tests' WelcomeTests holds to C#: a
- * start that opened the window on the welcome sets it as the state's.
- */
-export const welcomed = JSON.parse(readFileSync(new URL('../oracle/welcome.json', import.meta.url), 'utf8')) as FakeState['welcome'];
+// The presets as C# offers them on the admin recording, their pictures aside, on the taskbar and in a corner, which
+// Thermi.Tests' WelcomeTests holds to C#.
+const offered = JSON.parse(readFileSync(new URL('../oracle/welcome.json', import.meta.url), 'utf8')) as Record<'taskbar' | 'corner', FakeState['welcome']>;
+
+/** The welcome as C# shows it: a start that opened the window on the welcome sets it as the state's. */
+export const welcomed = offered.taskbar;
 
 /** The second monitor's EDID id; the primary one is left out of a snap. */
 export const secondMonitor = 'DEL-A1B2-7XQ9K13';
@@ -87,6 +88,8 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     texts: texts(),
     languages: (['en', 'es'] as const).map((code) => ({ code, name: texts(code)['UiText.LanguageName'] ?? code })),
     welcome: [],
+    // C#'s: across on the taskbar, upright in the top right corner.
+    presets: [offered.taskbar, offered.corner],
     start: null,
     editing: null,
     lateReplies: false,

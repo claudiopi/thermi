@@ -44,7 +44,7 @@ public static class PageEdits
         DeleteOverlayEdit delete => config => OverlayEdits.Delete(config, delete.Overlay),
         NudgeOverlayEdit nudge => config => OverlayEdits.Nudge(config, nudge.Overlay, nudge.Dx, nudge.Dy),
         ResetEdit => OverlayEdits.Reset,
-        PresetEdit preset => config => OverlayEdits.ApplyPreset(config, preset.Overlay, preset.Preset),
+        PresetEdit preset => config => OverlayEdits.ApplyPreset(config, preset.Overlay, preset.Preset, preset.Orientation),
         ResetLinesEdit reset => config => ItemEdits.ResetThreshold(config, reset.Item, snapshot),
         SensorNameEdit named => config => ThermiEdits.RenameSensor(config, snapshot, named.Sensor, named.Name, texts),
         _ => throw new BridgeCallException($"The window makes no {edit.GetType().Name}."),

@@ -25,7 +25,8 @@ public sealed class WelcomeTests : IDisposable
 
     // A6. Only a first start, which found no settings file, opens the window, on the welcome, and only where the overlay is
     // installed. The welcome offers each choice drawn as the first overlay holding it shows on this PC, what it leaves out
-    // left out, and is read with the names of what it draws, until the tips after it show, which the settings keep.
+    // left out, and is read with the names of what it draws, until the tips after it show, which the settings keep. A10's
+    // "Start from a preset…" is offered the same at any start, after the tips too, for an overlay the settings hold.
     [Theory] // Rows: each start
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
@@ -38,17 +39,27 @@ public sealed class WelcomeTests : IDisposable
         var desktop = TestRecordings.Read(TestRecordings.Admin);
 
         end.Start(firstStart, sensorsOnly);
-        var choices = await ChoicesAsync(settings, desktop, channel.Opened.Exists(opened => opened.Welcome));
+        var (choices, presets, corner) = await ChoicesAsync(settings, desktop, channel.Opened.Exists(opened => opened.Welcome));
 
         Assert.Equal(welcomes ? [(0, null, false, true)] : [], channel.Opened);
-        var shown = JsonSerializer.SerializeToNode(choices, BridgeCalls.Options)!.AsArray();
-        shown.OfType<JsonObject>().ToList().ForEach(choice => choice.Remove("picture"));
-        Assert.True(JsonNode.DeepEquals(welcomes ? Recorded() : new JsonArray(), shown), shown.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(welcomes ? Recorded("taskbar") : new JsonArray(), Shown(choices)), Shown(choices).ToJsonString());
+        Assert.True(JsonNode.DeepEquals(Recorded("taskbar"), Shown(presets)), Shown(presets).ToJsonString());
+        Assert.True(JsonNode.DeepEquals(Recorded("corner"), Shown(corner)), Shown(corner).ToJsonString());
         Assert.True(settings.Config.TipsSeen);
     }
 
-    // The window as the overlay's first start opens it, or as any other start does, on a recording read once.
-    private async Task<IReadOnlyList<PresetView>> ChoicesAsync(App.SettingsFile.Settings settings, Snapshot desktop, bool welcome)
+    // What the page reads of each choice, its picture aside.
+    private static JsonArray Shown(IReadOnlyList<PresetView> choices)
+    {
+        var shown = JsonSerializer.SerializeToNode(choices, BridgeCalls.Options)!.AsArray();
+        shown.OfType<JsonObject>().ToList().ForEach(choice => choice.Remove("picture"));
+        return shown;
+    }
+
+    // The window as the overlay's first start opens it, or as any other start does, on a recording read once: the welcome's
+    // choices, the first overlay's presets once the tips showed, and a copy's in a corner.
+    private async Task<(IReadOnlyList<PresetView> Welcome, IReadOnlyList<PresetView> Presets, IReadOnlyList<PresetView> Corner)> ChoicesAsync(
+        App.SettingsFile.Settings settings, Snapshot desktop, bool welcome)
     {
         var feed = new RecordedFeed([desktop]);
         using var stop = new CancellationTokenSource();
@@ -64,18 +75,24 @@ public sealed class WelcomeTests : IDisposable
             action();
         }
 
-        var choices = await bridge.Welcome(0);
+        var choices = await bridge.Welcome();
         await bridge.TipsSeen();
-        Assert.Empty(await bridge.Welcome(0));
+        Assert.Empty(await bridge.Welcome());
+        var presets = await bridge.Presets(0, 0, null);
+        Assert.Empty(await bridge.Presets(1, 0, null));
+
+        // On the taskbar the presets are offered across; a copy in a corner offers them upright.
+        await bridge.Edit(new DuplicateOverlayEdit(0));
+        var corner = await bridge.Presets(1, 0, null);
         await stop.CancelAsync();
         await reading;
-        return choices;
+        return (choices, presets, corner);
     }
 
-    // What C# shows of each choice on the admin recording, which has no game in front, so no FPS or frame time: the page's
-    // fake answers the welcome with it.
-    private static JsonNode Recorded() =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(TestFiles.Root, "src", "Thermi.Settings.Web", "tests", "oracle", "welcome.json")))!;
+    // What C# shows of each choice on the admin recording, which has no game in front, so no FPS or frame time, on the
+    // taskbar and in a corner: the page's fake answers the welcome and the presets with it.
+    private static JsonNode Recorded(string where) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(TestFiles.Root, "src", "Thermi.Settings.Web", "tests", "oracle", "welcome.json")))![where]!;
 
     private sealed class Channel : IWindowChannel
     {

@@ -1,5 +1,12 @@
-[
-  { "preset": "standard", "items": ["CPU temperature", "CPU fan", "CPU load", "CPU power", "GPU load", "RAM used"] },
-  { "preset": "gaming", "items": ["CPU temperature", "GPU temperature", "GPU load"] },
-  { "preset": "minimal", "items": ["CPU temperature", "GPU temperature"] }
-]
+{
+  "taskbar": [
+    { "preset": "standard", "items": ["CPU temperature", "CPU fan", "CPU load", "CPU power", "GPU load", "RAM used"], "orientation": "horizontal" },
+    { "preset": "gaming", "items": ["CPU temperature", "GPU temperature", "GPU load"], "orientation": "horizontal" },
+    { "preset": "minimal", "items": ["CPU temperature", "GPU temperature"], "orientation": "horizontal" }
+  ],
+  "corner": [
+    { "preset": "standard", "items": ["CPU temperature", "CPU fan", "CPU load", "CPU power", "GPU load", "RAM used"], "orientation": "vertical" },
+    { "preset": "gaming", "items": ["CPU temperature", "GPU temperature", "GPU load"], "orientation": "vertical" },
+    { "preset": "minimal", "items": ["CPU temperature", "GPU temperature"], "orientation": "vertical" }
+  ]
+}

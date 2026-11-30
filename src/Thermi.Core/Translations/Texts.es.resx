@@ -2933,6 +2933,15 @@
   <data name="WindowText.TipsSkip" xml:space="preserve">
     <value>Omitir consejos</value>
   </data>
+  <data name="WindowText.PresetsMenu" xml:space="preserve">
+    <value>Empezar desde un ajuste predefinido…</value>
+  </data>
+  <data name="WindowText.PresetsTitle" xml:space="preserve">
+    <value>Empezar desde un ajuste predefinido</value>
+  </data>
+  <data name="WindowText.PresetsReplace" xml:space="preserve">
+    <value>Reemplaza lo que muestra esta superposición; Deshacer lo revierte.</value>
+  </data>
   <data name="WindowText.ShowTipsAgain" xml:space="preserve">
     <value>Mostrar los consejos otra vez</value>
   </data>

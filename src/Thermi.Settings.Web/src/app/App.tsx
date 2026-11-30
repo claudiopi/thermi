@@ -22,7 +22,7 @@ import { TitleRow } from './TitleRow';
 import { useDesktop } from './useDesktop';
 import { useInputKind } from './useInputKind';
 import { useShortcuts } from './useShortcuts';
-import { useWelcomeDue } from './Welcome';
+import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -77,6 +77,8 @@ function Window({ data }: { data: WindowData }) {
   const folds = narrow && !listOpen;
   // Where the focus goes once React has drawn what an action changed: the pane, the list's button, or a row.
   const [focusAsk, askFocus] = useState<{ to: string; count: number } | null>(null);
+  // The overlay "Start from a preset…" was chosen for, over the whole window as the welcome, and the row it goes back to.
+  const [presetsOf, setPresetsOf] = useState<{ overlay: number; row: string } | null>(null);
   const focusTo = (to: string): void => askFocus((before) => ({ to, count: (before?.count ?? 0) + 1 }));
   const focusDone = useRef(0);
   // A row an edit makes shows only once the data comes back, so the ask waits for it across refreshes.
@@ -271,6 +273,7 @@ function Window({ data }: { data: WindowData }) {
           announce={announce}
           onRemoved={(name) => news.api.show({ message: t('WindowText.Removed', name), undo: true })}
           onOverlayEdit={runOverlayEdit}
+          onPresets={(row) => setPresetsOf({ overlay: row.overlay, row: row.key })}
           pointed={pointedValue}
           onPoint={pointRow}
         />
@@ -292,6 +295,15 @@ function Window({ data }: { data: WindowData }) {
       </div>
       <Catalog data={data} ask={catalog} onClose={() => setCatalog(null)} onAdd={addToOverlay} announce={announce} />
       <ShortcutSheet data={data} open={sheet} onClose={() => setSheet(false)} />
+      {presetsOf !== null && (
+        <OverlayPresets
+          overlay={presetsOf.overlay}
+          onDone={() => {
+            setPresetsOf(null);
+            focusTo(folds ? 'nav' : presetsOf.row);
+          }}
+        />
+      )}
       {news.toast}
     </div>
     </NewsProvider>

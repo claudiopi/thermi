@@ -53,11 +53,18 @@ public interface IWindowBridge
     Task<OverlayPicture?> Preview(int overlay, int room);
 
     /// <summary>
-    /// The welcome's choices, each painted at most <paramref name="room"/> pixels wide, when that is more than 0, as the
-    /// first overlay would show it now; none unless the window opened on the welcome, as on thermi's first start, and
-    /// none once the tips that follow it showed, so a page loaded again never shows it twice.
+    /// The welcome's choices at their own size, as <see cref="Presets"/> paints them for the first overlay, which the page
+    /// then reads to its width; none unless the window opened on the welcome, as on thermi's first start, and none once the
+    /// tips that follow it showed, so a page loaded again never shows it twice.
     /// </summary>
-    Task<IReadOnlyList<PresetView>> Welcome(int room);
+    Task<IReadOnlyList<PresetView>> Welcome();
+
+    /// <summary>
+    /// The presets for the overlay, each painted at most <paramref name="room"/> pixels wide, when that is more than 0, as
+    /// the overlay would show it once applied in <paramref name="orientation"/>, or with none in the one where it sits
+    /// calls for, at any time, as "Start from a preset…" offers them; none for an overlay the settings lack.
+    /// </summary>
+    Task<IReadOnlyList<PresetView>> Presets(int overlay, int room, Orientation? orientation);
 
     /// <summary>The tips showed: the settings keep it, outside undo, so they never show again by themselves.</summary>
     Task TipsSeen();

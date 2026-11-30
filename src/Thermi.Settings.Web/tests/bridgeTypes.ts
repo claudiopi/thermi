@@ -71,6 +71,11 @@ export interface FakeState {
   languages: Language[];
   /** C#'s welcome, its pictures aside, where the window opened on it, as the overlay's first start opens it; else none. */
   welcome: Omit<PresetView, 'picture'>[];
+  /**
+   * C#'s presets for each overlay, their pictures aside, in the orientation it offers where the overlay sits; asked for
+   * the other, C# paints them in it.
+   */
+  presets: Omit<PresetView, 'picture'>[][];
   /** What the window was opened on, as a double-click on a value asks, or null. */
   start: DesktopPick | null;
   /** What the page last told the real overlay it edits: the overlay, the selected item and the item pointed at. */

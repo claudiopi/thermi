@@ -28,6 +28,8 @@ export interface ItemListProps {
   onRemoved: (name: string) => void;
   /** An edit of the overlays themselves, which moves the selection and says so. */
   onOverlayEdit: (edit: Edit) => void;
+  /** "Start from a preset…" from an overlay's row menu. */
+  onPresets: (row: Row) => void;
   /** The item whose value is pointed at on the real overlay, whose row shows it. */
   pointed: string | null;
   /** An item's row pointed at, or none, which marks its value on the real overlay. */
@@ -126,6 +128,7 @@ export function ItemList({
   announce,
   onRemoved,
   onOverlayEdit,
+  onPresets,
   pointed,
   onPoint,
 }: ItemListProps) {
@@ -310,6 +313,7 @@ export function ItemList({
             editLabel: onEditLabel,
             fold: (row, open) => onFold(row.key, open),
             edit: (one) => run(one, menu.row),
+            presets: onPresets,
             displays: shownDisplays,
           })}
           onClose={() => setMenu(null)}

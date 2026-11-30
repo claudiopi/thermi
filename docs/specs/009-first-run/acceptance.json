@@ -38,8 +38,8 @@
     },
     {
       "id": "A6",
-      "covers": ["R10", "R11"],
-      "description": "Given a first start with no settings file, a start with a file, and a sensors-only install, when the overlay's process starts, then only the first opens the window on the welcome, with the presets drawn from this PC's snapshot and what it does not report left out, and shows neither first-start notice.",
+      "covers": ["R10", "R11", "R18", "R19"],
+      "description": "Given a first start with no settings file, a start with a file, and a sensors-only install, when the overlay's process starts, then only the first opens the window on the welcome, with the presets drawn from this PC's snapshot and what it does not report left out, and shows neither first-start notice; at any start the presets for an overlay the settings hold come the same, across on the taskbar and upright in a corner.",
       "check": "TheFirstStartOpensTheWelcome",
       "passes": true
     },
@@ -59,9 +59,16 @@
     },
     {
       "id": "A9",
-      "covers": ["R16", "R17"],
-      "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay, measured with FPS in, as it shows once a game starts, sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, and that place is written as the person's own, which more apps opening later never changes.",
+      "covers": ["R16", "R17", "R19"],
+      "description": "Given recorded taskbars, a centered Windows 11 one with few apps and with so many that no room is left, a left-aligned one whose widgets take the room beside the notification area, one at 150 %, and a host that cannot read its taskbar, as one that never answers or a Linux desktop other than GNOME, when thermi starts for the first time, then the first overlay, measured with FPS in, as it shows once a game starts, sits on the taskbar clear of every item where it fits, nearest the notification area, and in the primary monitor's top right corner otherwise, vertical and measured so, and that place is written as the person's own, which more apps opening later never changes.",
       "check": "TheFirstPlaceCoversNothingOnTheTaskbar",
+      "passes": true
+    },
+    {
+      "id": "A10",
+      "covers": ["R18", "R19"],
+      "description": "Given the window on two overlays, the second in a corner, when the person opens Start from a preset from the second's row menu, presses Esc, opens it again, switches to Horizontal, back to Vertical, then to Horizontal again and picks Gaming before C# paints it, and undoes it, then Esc changes nothing, the dialog starts on Vertical, as C# offers presets in a corner and Horizontal on the taskbar, the pictures are painted again in the orientation chosen and Vertical brings the first picture back, Gaming's items show horizontal, the orientation chosen, on that overlay as one step, the focus goes back to its row, and Ctrl+Z brings back what it held.",
+      "check": "StartFromAPresetBringsTheChoicesBack",
       "passes": true
     }
   ]

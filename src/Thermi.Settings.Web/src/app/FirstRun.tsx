@@ -3,7 +3,7 @@ import type { PresetView } from '../bridge/bridge.g';
 import { focusPane } from './paneFocus';
 import { ShowTips } from './showTips';
 import { Tips } from './Tips';
-import { Welcome } from './Welcome';
+import { PresetDialog } from './PresetDialog';
 import './firstRun.css';
 
 // Where the window's own focus rests: the list's selected row, or the page where the list is folded away.
@@ -43,7 +43,9 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
   return (
     <ShowTips value={again}>
       {children}
-      {stage === 'welcome' && welcome !== null && <Welcome first={welcome} onDone={welcomed} />}
+      {stage === 'welcome' && welcome !== null && (
+        <PresetDialog overlay={0} first={welcome} heading="WindowText.WelcomeTitle" keep="WindowText.WelcomeSkip" onDone={welcomed} />
+      )}
       {stage === 'tips' && <Tips key={shown} os={os} onDone={() => setAfter('done')} />}
     </ShowTips>
   );

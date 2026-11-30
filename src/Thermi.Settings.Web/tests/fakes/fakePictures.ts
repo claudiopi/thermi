@@ -1,4 +1,4 @@
-import type { OverlayPicture, Style } from '../bridgeTypes';
+import type { FakeState, Overlay, OverlayPicture, PresetView, Style } from '../bridgeTypes';
 
 // The C# side's pictures of an overlay and of each look's sample, as the fake gives them. For real, Core's scene is
 // painted by the overlay's own painter, which Thermi.Windows.Tests holds to the overlay's "Copy as image"; the fake
@@ -61,6 +61,10 @@ export function installFakePictures(): void {
     return { png: `data:image/svg+xml,${encodeURIComponent(svg)}`, width: Math.round(w * fitted), height: Math.round(h * fitted), taskbar };
   };
 
+  // The taskbar's color behind an overlay that shows across on it, as C#'s pictures carry it.
+  const behind = (one: Overlay | undefined, orientation: Style['orientation']): string | null =>
+    (one?.snap?.spot ?? (one?.position === undefined ? 'taskbar' : null)) === 'taskbar' && orientation !== 'vertical' ? '#1C1C1C' : null;
+
   bridge.preview = async (overlay, room) => {
     const one = state.settings.overlays[overlay];
     if (one === undefined) {
@@ -68,24 +72,24 @@ export function installFakePictures(): void {
     }
     const view = await bridge.view();
     const runs = (view.pills[overlay] ?? []).map((pill) => ({ label: pill.label, values: pill.items.map((id) => view.items[id]?.value ?? '—') }));
-    const onTaskbar = (one.snap?.spot ?? (one.position === undefined ? 'taskbar' : null)) === 'taskbar' && one.style?.orientation !== 'vertical';
-    return paint(runsOf(runs, one.style ?? {}), one.style ?? {}, one.size ?? 1, onTaskbar ? '#1C1C1C' : null, room);
+    return paint(runsOf(runs, one.style ?? {}), one.style ?? {}, one.size ?? 1, behind(one, one.style?.orientation), room);
   };
 
-  // C#'s welcome as the state holds it: each choice drawn as pills of the items it names, found by their names in the
-  // settings; one they lack shows as one not read yet.
+  // C#'s welcome and presets as the state holds them: each choice drawn as pills of the items it names, found by their
+  // names in the settings, in its orientation on its overlay; one they lack shows as one not read yet.
   const labels: Record<string, string> = {
     cpu: 'MetricLabel.Cpu',
     fan: 'MetricLabel.Cpu',
     gpu: 'MetricLabel.Gpu',
     ram: 'MetricLabel.Ram',
   };
-  bridge.welcome = async (room) => {
+  const choices = async (answered: FakeState['welcome'], overlay: number, room: number): Promise<PresetView[]> => {
     const view = await bridge.view();
-    const first = state.settings.overlays[0];
-    const style = first?.style ?? {};
-    const all = state.settings.overlays.flatMap((overlay) => overlay.items);
-    return state.welcome.map(({ preset, items }) => {
+    const holder = state.settings.overlays[overlay];
+    const all = state.settings.overlays.flatMap((each) => each.items);
+    return answered.map(({ preset, items, orientation }) => {
+      const style = { ...holder?.style, orientation };
+      const taskbar = behind(holder, orientation);
       const runs: Run[] = [];
       for (const name of items) {
         const item = all.find((one) => one.name === name);
@@ -98,9 +102,12 @@ export function installFakePictures(): void {
           runs.push({ label, values: [value] });
         }
       }
-      return { preset, picture: paint(runsOf(runs, style), style, first?.size ?? 1, '#1C1C1C', room), items };
+      return { preset, picture: paint(runsOf(runs, style), style, holder?.size ?? 1, taskbar, room), items, orientation };
     });
   };
+  bridge.welcome = async () => choices(state.welcome, 0, 0);
+  bridge.presets = async (overlay, room, orientation) =>
+    choices((state.presets[overlay] ?? []).map((one) => ({ ...one, orientation: orientation ?? one.orientation })), overlay, room);
 
   // As Core's LookSample: the CPU's temperature and load, the GPU's load and the RAM in use, side by side in the look.
   bridge.lookSamples = async (scale) => {

@@ -36,7 +36,7 @@ public sealed class FirstPlaceTests
     // for all but FPS, so it goes in the room before the centered buttons; so many that they leave none near the
     // notification area, and the room by the widgets is short too, so the corner; aligned left, the widgets alone take
     // the room beside the notification area, and the overlay goes before them; at 150 %, the same few apps leave too
-    // little room for it, so the corner, its margins scaled.
+    // little room for it, so the corner, its margins scaled. In the corner it stands upright, and is measured so.
     [Theory]
     [InlineData("windows-11-centered-few-apps.json", 672 - 8)]
     [InlineData("windows-11-centered-many-apps.json", null)]
@@ -65,6 +65,7 @@ public sealed class FirstPlaceTests
             if (right is null)
             {
                 Assert.Equal(corner.Top, box.Top);
+                Assert.True(box.Height > box.Width, $"{box} lies across in the corner");
             }
             else
             {
@@ -78,6 +79,7 @@ public sealed class FirstPlaceTests
             {
                 var cornered = await WrittenAsync(Path.Combine(folder.FullName, name), unread, layout, time);
                 Assert.Equal(corner, (cornered.X + cornered.Width, cornered.Y));
+                Assert.True(cornered.Height > cornered.Width, $"{name} lies across in the corner");
             }
         }
         finally
@@ -113,12 +115,15 @@ public sealed class FirstPlaceTests
         return null;
     }
 
-    // An overlay 70 px wide an item and 30 high at 100 %.
+    // An overlay 70 px wide an item and 30 high at 100 %, its items one under another when it stands upright.
     private sealed class Wide : IOverlayPainter
     {
         public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
 
-        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => new((int)(70 * items.Count * scale), (int)(30 * scale));
+        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) =>
+            look.Orientation == Orientation.Vertical
+                ? new((int)(70 * scale), (int)(30 * items.Count * scale))
+                : new((int)(70 * items.Count * scale), (int)(30 * scale));
 
         public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => throw new NotSupportedException();
 

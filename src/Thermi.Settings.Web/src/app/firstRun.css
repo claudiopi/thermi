@@ -1,5 +1,5 @@
-/* The welcome: a dialog over the window, under its title row as every dialog, each choice a card whose picture is the
-   first overlay holding it. The card Enter applies wears the accent's edge. */
+/* The presets, on the welcome or from an overlay's menu: a dialog over the window, under its title row as every dialog,
+   each choice a card whose picture is the overlay holding it. The card Enter applies wears the accent's edge. */
 .t-welcome-smoke {
   position: fixed;
   inset: 48px 0 0;
@@ -31,10 +31,37 @@
   font-weight: 600;
 }
 
+.t-welcome-line {
+  margin: -8px 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--thermi-text2);
+}
+
+.t-welcome-direction {
+  margin-bottom: 12px;
+}
+
 .t-welcome-choices {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Upright overlays are tall and narrow, so their cards stand side by side. */
+.t-welcome-choices[data-orientation='vertical'] {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.t-welcome-choices[data-orientation='vertical'] .t-welcome-choice {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.t-welcome-choices[data-orientation='vertical'] .t-welcome-picture {
+  align-items: flex-start;
+  justify-content: center;
 }
 
 .t-welcome-choice {

@@ -89,8 +89,11 @@ public sealed record NudgeOverlayEdit(int Overlay, int Dx, int Dy) : PageEdit;
 
 public sealed record ResetEdit : PageEdit;
 
-/// <summary>What the welcome offers the overlay to show, chosen there.</summary>
-public sealed record PresetEdit(int Overlay, OverlayPreset Preset) : PageEdit;
+/// <summary>
+/// What the welcome or "Start from a preset…" offers the overlay to show, chosen there, in the orientation it was shown in,
+/// or with none the overlay's own.
+/// </summary>
+public sealed record PresetEdit(int Overlay, OverlayPreset Preset, Orientation? Orientation = null) : PageEdit;
 
 /// <summary>An item's line moved to a value, or taken out with none.</summary>
 public sealed record LineEdit(string Item, ChartLine Line, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] double? Value) : PageEdit;

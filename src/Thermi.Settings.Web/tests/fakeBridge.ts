@@ -126,6 +126,7 @@ function installFake(initial: FakeState): void {
     preview: notInstalled,
     lookSamples: notInstalled,
     welcome: notInstalled,
+    presets: notInstalled,
     tipsSeen: async () => {
       await ask('tipsSeen');
     },
@@ -271,7 +272,7 @@ function installLateReplies(): void {
     throw new Error('The fake bridge is not installed.');
   }
   const held: (() => void)[] = [];
-  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog']) {
+  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
     const answer = bridge[method];
     if (answer === undefined) {
       throw new Error(`The fake has no ${method}.`);

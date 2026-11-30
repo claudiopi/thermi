@@ -13,6 +13,8 @@ export interface RowActions {
   editLabel: (item: string) => void;
   fold: (row: Row, open: boolean) => void;
   edit: (edit: Edit) => void;
+  /** "Start from a preset…" for an overlay's row. */
+  presets: (row: Row) => void;
   /** The displays, the main one first, for "Move to display". */
   displays: readonly Monitor[];
 }
@@ -145,6 +147,7 @@ function overlayEntries(row: Row, settings: Settings, say: Say, run: RowActions)
       disabled: overlays.length >= mostOverlays,
       onRun: () => run.edit({ kind: 'duplicateOverlay', overlay: row.overlay }),
     },
+    { kind: 'action', id: 'presets', text: say('WindowText.PresetsMenu'), icon: 'reset', onRun: () => run.presets(row) },
     ...(toDisplays.length > 0
       ? [{ kind: 'submenu' as const, id: 'display', text: say('UiText.MoveToDisplay'), icon: 'monitor' as const, entries: toDisplays }]
       : []),

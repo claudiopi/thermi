@@ -141,10 +141,11 @@ internal class PageBridge : IWindowBridge, IDisposable
 
     public Task<LookSamples> LookSamples(double scale) => Ready(() => _previews.Samples(_looks.Looks(), _texts, scale));
 
-    public Task<IReadOnlyList<PresetView>> Welcome(int room) =>
-        _start.Welcome && !_editor.Config.TipsSeen
-            ? Ready(() => _previews.Presets(room, _texts, _sensors.Latest))
-            : Task.FromResult<IReadOnlyList<PresetView>>([]);
+    public Task<IReadOnlyList<PresetView>> Welcome() =>
+        _start.Welcome && !_editor.Config.TipsSeen ? Presets(0, 0, null) : Task.FromResult<IReadOnlyList<PresetView>>([]);
+
+    public Task<IReadOnlyList<PresetView>> Presets(int overlay, int room, Orientation? orientation) =>
+        Ready(() => _previews.Presets(overlay, room, orientation, _texts, _sensors.Latest));
 
     public Task TipsSeen()
     {
@@ -203,8 +204,7 @@ internal class PageBridge : IWindowBridge, IDisposable
     }
 
     public Task<SensorView> Snapshot() =>
-        Ready(() => SensorView.Of(
-            _sensors.State, _sensors.Latest, _editor.Config.SensorNames, _texts, _sensors.Taken));
+        Ready(() => SensorView.Of(_sensors.State, _sensors.Latest, _editor.Config.SensorNames, _texts, _sensors.Taken));
 
     public Task<IReadOnlyList<double?>> History(string id) => Task.FromResult(_charts.History(id));
 
@@ -212,8 +212,7 @@ internal class PageBridge : IWindowBridge, IDisposable
 
     public Task<IReadOnlyList<OverlayPlace?>> Places() => Task.FromResult(_views.Places(_texts, _host.Screens()));
 
-    public Task<IReadOnlyList<MonitorView>> Monitors() =>
-        Task.FromResult<IReadOnlyList<MonitorView>>([.. _host.Screens().Select(MonitorView.Of)]);
+    public Task<IReadOnlyList<MonitorView>> Monitors() => Task.FromResult<IReadOnlyList<MonitorView>>([.. _host.Screens().Select(MonitorView.Of)]);
 
     public Task Report(string error)
     {

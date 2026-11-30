@@ -82,12 +82,12 @@ public static class OverlayEdits
 
     /// <summary>
     /// The overlay shows what <paramref name="preset"/> holds, in its order, each item it has of the same metric kept as it
-    /// is: one step, named by the choice.
+    /// is, in <paramref name="orientation"/> where one is given: one step, named by the choice.
     /// </summary>
-    public static EditResult ApplyPreset(ThermiConfig config, int overlay, OverlayPreset preset)
+    public static EditResult ApplyPreset(ThermiConfig config, int overlay, OverlayPreset preset, Orientation? orientation = null)
     {
         var applied = ConfigEdits.OnOverlay(config, overlay, () => ConfigEdits.Apply(config, current => ConfigEdits.WithItems(
-            current,
+            StyleEdits.Restyle(current, overlay, style => style with { Orientation = orientation ?? style.Orientation }).Config,
             overlay,
             [.. OverlayConfig.Preset(preset)
                 .Select(made => current.Overlays[overlay].Items.FirstOrDefault(item => item.Metric == made.Metric) ?? made with { Id = "" })])));

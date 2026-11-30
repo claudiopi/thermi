@@ -14,17 +14,17 @@ using Thermi.Core.Tray;
 namespace Thermi.App.Window;
 
 /// <summary>
-/// Each overlay painted for the page's preview as its own window paints it, each look's tile sample, and each choice of the
-/// welcome: Core's scene and look, and the OS's painter of "Copy as image", so neither can differ from what the overlay
-/// draws. A minimum, maximum or average is the window's history's, which takes the overlay's, as the window's own values
-/// are. Used on the window's thread alone.
+/// Each overlay painted for the page's preview as its own window paints it, each look's tile sample, and each preset the
+/// welcome and "Start from a preset…" offer: Core's scene and look, and the OS's painter of "Copy as image", so neither
+/// can differ from what the overlay draws. A minimum, maximum or average is the window's history's, which takes the
+/// overlay's, as the window's own values are. Used on the window's thread alone.
 /// </summary>
 internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, WindowCharts charts, IWindowHost host)
 {
     private readonly Lazy<double?> _baseClock = new(host.BaseClock);
 
-    // The page asks for each preview, and while the welcome shows each of its choices, every second; one that shows what it
-    // showed last is not painted and encoded again. By overlay, and for a choice, the first overlay holding it.
+    // The page asks for each preview, and while the presets show each of them, every second; one that shows what it showed
+    // last is not painted and encoded again. By overlay, and for a preset, the overlay holding it.
     private readonly Dictionary<(int Overlay, OverlayPreset? Preset), (Drawn Drawn, OverlayPicture Picture)> _last = [];
 
     /// <summary>
@@ -43,20 +43,31 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
     }
 
     /// <summary>
-    /// The welcome's choices, each painted as <see cref="Preview"/> paints the first overlay once the choice is applied, with
-    /// the names of the items it shows, as <paramref name="known"/> names their sensors.
+    /// The presets for the overlay, each painted as <see cref="Preview"/> paints it once the preset is applied in
+    /// <paramref name="orientation"/>, or with none in the one where it sits calls for, with the names of the items it shows,
+    /// as <paramref name="known"/> names their sensors; none for one the settings lack.
     /// </summary>
-    public IReadOnlyList<PresetView> Presets(int room, Texts texts, Snapshot? known) =>
-    [
-        .. Enum.GetValues<OverlayPreset>().Select(preset =>
+    public IReadOnlyList<PresetView> Presets(int overlay, int room, Orientation? orientation, Texts texts, Snapshot? known)
+    {
+        if (overlay < 0 || overlay >= editor.Config.Overlays.Count)
         {
-            var holding = OverlayEdits.ApplyPreset(editor.Config, 0, preset).Config;
-            var drawn = DrawnOf(holding, 0, room, texts);
-            var names = Names.OfItems(holding, known, texts);
-            var shown = drawn.Items.Select(item => item.Id).Distinct().Where(names.ContainsKey);
-            return new PresetView(preset, Kept((0, preset), drawn), [.. shown.Select(id => names[id])]);
-        }),
-    ];
+            return [];
+        }
+
+        var shownIn = orientation ?? editor.Config.Overlays[overlay].Fitting;
+
+        return
+        [
+            .. Enum.GetValues<OverlayPreset>().Select(preset =>
+            {
+                var holding = OverlayEdits.ApplyPreset(editor.Config, overlay, preset, shownIn).Config;
+                var drawn = DrawnOf(holding, overlay, room, texts);
+                var names = Names.OfItems(holding, known, texts);
+                var shown = drawn.Items.Select(item => item.Id).Distinct().Where(names.ContainsKey);
+                return new PresetView(preset, Kept((overlay, preset), drawn), [.. shown.Select(id => names[id])], shownIn);
+            }),
+        ];
+    }
 
     private OverlayPicture Kept((int Overlay, OverlayPreset? Preset) key, Drawn drawn)
     {

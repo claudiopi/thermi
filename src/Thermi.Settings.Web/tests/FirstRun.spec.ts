@@ -3,8 +3,10 @@ import {
   expect,
   fakeState,
   faultsInEveryMode,
+  list,
   openWindow,
   recording,
+  releaseReplies,
   selectedRow,
   setFake,
   settingsOf,
@@ -16,7 +18,7 @@ import {
   type WindowStatus,
 } from './fakeBridge';
 
-// Spec 009's welcome and tips: the window as thermi's first start opens it.
+// Spec 009's welcome and tips: the window as thermi's first start opens it, and its presets offered again.
 
 const metricsOf = async (page: Page): Promise<(string | undefined)[]> => (await settingsOf(page)).overlays[0]?.items.map((item) => item.metric) ?? [];
 
@@ -28,13 +30,14 @@ const moves = (bubble: Locator): Promise<boolean> =>
 
 // A7. The choices are a radio group the arrows move in, whose focused one Enter applies as one step Ctrl+Z undoes; Esc
 // keeps what the first overlay holds, and either goes on to the tips. Each choice is painted again with new readings, as
-// when the driver comes to read after the first start drew its lock.
+// when the driver comes to read after the first start drew its lock, across, as the taskbar it sits on calls for.
 test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName }) => {
   const start = fakeState({ welcome: welcomed });
   await openWindow(page, start);
   const standard = await metricsOf(page);
   const welcome = page.getByRole('dialog', { name: text('WindowText.WelcomeTitle') });
   await expect(page.getByRole('radio', { name: text('OverlayPreset.Standard') })).toBeFocused();
+  await expect(welcome.getByRole('radio', { name: text('Orientation.Horizontal') })).toBeChecked();
   expect(await faultsInEveryMode(page, browserName)).toEqual([]);
   const picture = page.getByRole('radio', { name: text('OverlayPreset.Standard') }).locator('img');
   const drawn = (await picture.getAttribute('src')) ?? '';
@@ -55,6 +58,52 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toBeHidden();
   await expect(tip(again, 'WindowText.TipDrag')).toBeVisible();
   expect(await metricsOf(again)).toEqual(standard);
+});
+
+// A10. An overlay's menu offers the presets again, for that overlay: upright where it sits in a corner, as C# offers them
+// there, their pictures painted again in the orientation chosen, which the cards keep still for. Esc keeps what it
+// holds; a choice applies with the orientation chosen as one step Ctrl+Z undoes, and the focus goes back to the row.
+test('StartFromAPresetBringsTheChoicesBack', async ({ page }) => {
+  await openWindow(page);
+  const shownBy = async (): Promise<[(string | undefined)[], string | undefined]> => {
+    const second = (await settingsOf(page)).overlays[1];
+    return [second?.items.map((item) => item.metric) ?? [], second?.style?.orientation ?? 'horizontal'];
+  };
+  const held = await shownBy();
+  const row = list(page).getByRole('treeitem', { name: startingWith('Top right') }).first();
+  const dialog = page.getByRole('dialog', { name: text('WindowText.PresetsTitle') });
+  const open = async (): Promise<void> => {
+    await row.focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByRole('menuitem', { name: text('WindowText.PresetsMenu') }).press('Enter');
+    await expect(dialog.getByRole('radio', { name: text('OverlayPreset.Standard') })).toBeFocused();
+  };
+
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await shownBy()).toEqual(held);
+
+  await open();
+  const upright = dialog.getByRole('radio', { name: text('Orientation.Vertical') });
+  await expect(upright).toBeChecked();
+  const gaming = dialog.getByRole('radio', { name: text('OverlayPreset.Gaming') });
+  const drawn = (await gaming.locator('img').getAttribute('src')) ?? '';
+  const across = dialog.getByRole('radio', { name: text('Orientation.Horizontal') });
+  await across.check();
+  await expect(gaming.locator('img')).not.toHaveAttribute('src', drawn);
+  await upright.check();
+  await expect(gaming.locator('img')).toHaveAttribute('src', drawn);
+  // Chosen while C# has yet to paint it, as a busy PC answers, the orientation chosen applies, never the pictures'.
+  await setFake(page, { lateReplies: true });
+  await across.check();
+  await gaming.click();
+  await releaseReplies(page);
+  await expect(dialog).toBeHidden();
+  await expect(row).toBeFocused();
+  expect(await shownBy()).toEqual([['cpu.temperature', 'gpu.temperature', 'gpu.load', 'game.fps', 'game.frametime'], 'horizontal']);
+  await page.keyboard.press('Control+Z');
+  await expect.poll(shownBy).toEqual(held);
 });
 
 // A8. Each tip takes the focus with its line and a drawing that moves, still with reduced motion, and the focus goes back

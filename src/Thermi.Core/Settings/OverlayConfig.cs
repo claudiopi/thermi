@@ -140,6 +140,10 @@ public sealed record OverlayConfig(double Size = 1)
     [JsonIgnore]
     public SnapConfig? Snapped => Snap ?? (Position is null ? new SnapConfig(SnapSpot.Taskbar) : null);
 
+    /// <summary>The orientation a preset is offered in where the overlay sits, and the first place's corner takes: across in a bar; else upright.</summary>
+    [JsonIgnore]
+    public Orientation Fitting => Snapped is { Spot: SnapSpot.Taskbar } ? Orientation.Horizontal : Orientation.Vertical;
+
     /// <summary>What a later version added here, written back as it came.</summary>
     [JsonExtensionData, JsonInclude]
     public UnknownFields? Unknown { get; internal set; }

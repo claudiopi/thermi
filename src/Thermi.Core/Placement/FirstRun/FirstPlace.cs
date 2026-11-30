@@ -10,15 +10,16 @@ public sealed record TaskbarThings(IReadOnlyList<PixelRect> Spans);
 
 /// <summary>
 /// Where the first overlay goes on thermi's first start: on the primary taskbar, whole, in the free room nearest the
-/// notification area, a margin from everything it holds; else, or where the host cannot tell, the top right corner.
-/// It is written as the person's own place, so it never moves by itself after.
+/// notification area, a margin from everything it holds; else, or where the host cannot tell, the top right corner,
+/// upright there, as <see cref="OverlayConfig.Fitting"/> stands an overlay on the desktop. It is written as the person's own
+/// place, so it never moves by itself after.
 /// </summary>
 public static class FirstPlace
 {
     /// <summary>The settings with their first overlay at its first place; <paramref name="size"/> is what it shows at on the taskbar.</summary>
     public static ThermiConfig Placed(ThermiConfig config, IReadOnlyList<Screen> screens, TaskbarThings? things, (int Width, int Height) size) =>
-        config.Overlays is [var first, ..]
-            ? config with { Overlays = [first with { Snap = Of(screens, things, size), Position = null }, .. config.Overlays.Skip(1)] }
+        config.Overlays is [var first, ..] && (first with { Snap = Of(screens, things, size), Position = null }) is var placed
+            ? config with { Overlays = [placed with { Style = placed.Style with { Orientation = placed.Fitting } }, .. config.Overlays.Skip(1)] }
             : config;
 
     /// <summary>

@@ -126,7 +126,7 @@ export type Edit =
   | { kind: 'deleteOverlay'; overlay: number }
   | { kind: 'nudgeOverlay'; overlay: number; dx: number; dy: number }
   | { kind: 'reset' }
-  | { kind: 'preset'; overlay: number; preset: OverlayPreset }
+  | { kind: 'preset'; overlay: number; preset: OverlayPreset; orientation?: Orientation }
   | { kind: 'line'; item: string; line: Line; value: number | null }
   | { kind: 'typedLine'; item: string; line: Line; typed: string }
   | { kind: 'addLine'; item: string; line: Line }
@@ -324,6 +324,7 @@ export interface PresetView {
   preset: OverlayPreset;
   picture: OverlayPicture;
   items: string[];
+  orientation: Orientation;
 }
 
 export type Problem = 'broken' | 'newer' | 'locked' | 'missing';
@@ -509,7 +510,8 @@ export interface Bridge {
   gesture(active: boolean): Promise<void>;
   view(): Promise<WindowView>;
   preview(overlay: number, room: number): Promise<OverlayPicture | null>;
-  welcome(room: number): Promise<PresetView[]>;
+  welcome(): Promise<PresetView[]>;
+  presets(overlay: number, room: number, orientation: Orientation | null): Promise<PresetView[]>;
   tipsSeen(): Promise<void>;
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
