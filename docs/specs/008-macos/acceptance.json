@@ -259,6 +259,13 @@
       "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, and the one that ends is refused for good.",
       "check": "ANewAppsServiceServesBeforeItIsSwappedIn",
       "passes": false
+    },
+    {
+      "id": "A38",
+      "covers": ["R2"],
+      "description": "Given an app of thermi's whose thermi-cli is on no PATH (a table of an app that cannot stay where it is, one whose signature fails, a prompt left open, a path with quotes, a newline and $(…), and a folder that is a link), when the window's fix links it, then it links only an app that stays, whose signature holds, ends a prompt left open as refused, takes the app's path as it is, and writes nowhere a link sends it.",
+      "check": "ThermiCliIsLinkedOnlyFromThermisOwnApp",
+      "passes": false
     }
   ]
 }

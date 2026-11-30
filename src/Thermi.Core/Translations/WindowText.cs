@@ -245,6 +245,9 @@ public enum WindowText
 
     CliRefusedMore,
 
+    /// <summary>Why thermi-cli is not on the PATH when macOS could not link it, which no prompt's answer changes.</summary>
+    CliFailedMore,
+
     /// <summary>The Mac's fix for thermi's notifications the person declined: their switch in System Settings.</summary>
     NoticesOff,
 

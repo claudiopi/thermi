@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Logging;
+using Thermi.MacOS.Window;
 
 namespace Thermi.MacOS.Agents;
 
@@ -32,9 +33,7 @@ internal static class FirstStart
     /// quarantined app to where it was downloaded. Agents written for it would start nothing once it is gone, so it registers
     /// none and runs the overlay itself.
     /// </summary>
-    public static bool Passing =>
-        Environment.ProcessPath is { } path
-        && (path.StartsWith("/Volumes/", StringComparison.Ordinal) || path.Contains("/AppTranslocation/", StringComparison.Ordinal));
+    public static bool Passing => CliLink.Passing(Environment.ProcessPath);
 
     /// <summary>
     /// 0 where the agent's overlay started or was running. Where launchd starts no agent (Login Items turned off) or the agents

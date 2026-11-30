@@ -3058,6 +3058,9 @@
   <data name="WindowText.CliRefusedMore" xml:space="preserve">
     <value>macOS no obtuvo permiso, así que nada cambió.</value>
   </data>
+  <data name="WindowText.CliFailedMore" xml:space="preserve">
+    <value>macOS no pudo enlazarlo, así que nada cambió. El registro de thermi dice por qué.</value>
+  </data>
   <data name="WindowText.NoticesOff" xml:space="preserve">
     <value>Las notificaciones de thermi están desactivadas.</value>
   </data>

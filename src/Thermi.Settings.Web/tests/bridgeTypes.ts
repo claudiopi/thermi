@@ -105,7 +105,7 @@ export interface FakeState {
   /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
   cliOnPath: boolean;
   /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
-  cliAnswer: 'accepted' | 'refused';
+  cliAnswer: 'done' | 'refused' | 'failed';
   /** Whether the person let thermi show its notifications, as macOS says. */
   notices: 'allowed' | 'declined';
   /** How many times the page opened thermi's notifications in System Settings, where only the person turns them on. */

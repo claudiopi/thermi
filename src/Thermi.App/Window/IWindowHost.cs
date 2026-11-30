@@ -92,8 +92,8 @@ internal interface IWindowHost
     /// <summary>Installs or turns on the desktop's extension the overlay needs, where it needs one.</summary>
     Task<bool> InstallExtension();
 
-    /// <summary>Takes one of a Mac's fixes, which no other OS offers: false when it was refused or failed.</summary>
-    Task<bool> Fix(HostFix fix) => Task.FromResult(false);
+    /// <summary>Takes one of a Mac's fixes, which no other OS offers.</summary>
+    Task<FixAnswer> Fix(HostFix fix) => Task.FromResult(FixAnswer.Failed);
 
     UpdateLine Updates();
 

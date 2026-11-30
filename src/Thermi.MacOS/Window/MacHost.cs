@@ -188,7 +188,7 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public Task<bool> InstallExtension() => Task.FromResult(false);
 
-    public Task<bool> Fix(HostFix fix) => _fixes.Take(fix);
+    public Task<FixAnswer> Fix(HostFix fix) => _fixes.Take(fix);
 
     public UpdateLine Updates() => new(UpdateLineKind.NotUpdating, Beta: false);
 

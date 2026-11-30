@@ -15,7 +15,7 @@ namespace Thermi.MacOS.Tests.Acceptance;
 /// AI agents and other programs on the Mac (<c>docs/specs/008-macos/spec.md</c>, R2, R22 and R23): <c>thermi-cli</c>
 /// from each shell and over SSH, its MCP server, the SDK, and a settings file that crosses from Windows and Linux and back.
 /// </summary>
-public sealed class AgentTests
+public sealed partial class AgentTests
 {
     // Each command of spec 003 a shell runs to its end, and what it ends with when the service serves and no overlay runs;
     // an edit and a look change the file as no overlay holds it. watch, mcp, start-with-windows and find-cpu-fan are checked below.

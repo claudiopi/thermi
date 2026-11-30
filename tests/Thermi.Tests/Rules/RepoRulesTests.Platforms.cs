@@ -94,6 +94,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
+        ["Thermi.MacOS/Window/CliLink.cs"] = "thermi-cli's link onto a Mac's PATH, behind osascript's prompt for an administrator, from an app codesign checks",
         ["Thermi.Sensors.MacOS/Reading/BatteryReader.cs"] = "a MacBook's battery, as only a Mac's registry holds it, in AppleSmartBattery",
         ["Thermi.Sensors.MacOS/Reading/BoardReader.cs"] = "the SMC's fans, power and temperatures and the HID sensors, which only a Mac has",
         ["Thermi.Sensors.MacOS/Reading/Chip.cs"] = "IOReport's energy and performance states and the DVFS tables of pmgr, which only Apple's chips give",

@@ -67,6 +67,18 @@ public enum HostFix
     TurnNoticesOn,
 }
 
+/// <summary>How a fix of a Mac's window ended.</summary>
+public enum FixAnswer
+{
+    Done,
+
+    /// <summary>The person refused or cancelled macOS's prompt, or left it open: nothing changed, and the fix is offered again.</summary>
+    Refused,
+
+    /// <summary>macOS could not take it, as thermi's log says why: nothing changed.</summary>
+    Failed,
+}
+
 /// <summary>What the page's own caption asks of the window, where the OS draws none.</summary>
 public enum CaptionAction
 {

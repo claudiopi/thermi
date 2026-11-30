@@ -155,6 +155,8 @@ export interface FinderView {
   refusal?: FanFinderRefusal;
 }
 
+export type FixAnswer = 'done' | 'refused' | 'failed';
+
 export interface Found {
   index: number;
   title: Mark[];
@@ -556,7 +558,7 @@ export interface Bridge {
   installDriver(): Promise<DriverInstall>;
   startService(): Promise<boolean>;
   installExtension(): Promise<boolean>;
-  fix(fix: HostFix): Promise<boolean>;
+  fix(fix: HostFix): Promise<FixAnswer>;
   startOverlay(): Promise<boolean>;
   caption(action: CaptionAction): Promise<void>;
   restore(): Promise<void>;

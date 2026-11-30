@@ -105,7 +105,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     extensionAnswer: 'accepted',
     signOuts: 0,
     cliOnPath: true,
-    cliAnswer: 'accepted',
+    cliAnswer: 'done',
     notices: 'allowed',
     noticeSettings: 0,
     ...change,

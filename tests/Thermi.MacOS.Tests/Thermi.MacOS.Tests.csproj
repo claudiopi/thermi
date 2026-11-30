@@ -26,6 +26,8 @@
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Thermi.Tests\Contract\SchemaCheck.cs" Link="Contract\SchemaCheck.cs" />
+    <!-- The window's link of thermi-cli is plain .NET in a project of .NET for macOS, which no test project references. -->
+    <Compile Include="..\..\src\Thermi.MacOS\Window\CliLink.cs" Link="Linked\CliLink.cs" />
   </ItemGroup>
 
   <ItemGroup>

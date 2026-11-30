@@ -3006,6 +3006,9 @@
   <data name="WindowText.CliRefusedMore" xml:space="preserve">
     <value>macOS did not get permission, so nothing changed.</value>
   </data>
+  <data name="WindowText.CliFailedMore" xml:space="preserve">
+    <value>macOS could not link it, so nothing changed. thermi's log says why.</value>
+  </data>
   <data name="WindowText.NoticesOff" xml:space="preserve">
     <value>thermi's notifications are off.</value>
   </data>

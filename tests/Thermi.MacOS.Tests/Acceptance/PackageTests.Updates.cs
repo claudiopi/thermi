@@ -131,7 +131,7 @@ public sealed partial class PackageTests
 
             // codesign takes the updater's question, and refuses this build's app, signed ad hoc, as no team's Developer ID,
             // notarized: the code is whole and does not satisfy it, where a requirement it could not read would exit otherwise.
-            var team = await session.RunAsync("codesign", AppSignature.Verify(app, "ABCDE12345"), cancel: cancel);
+            var team = await session.RunAsync("codesign", MacSignature.Verify(app, "ABCDE12345"), cancel: cancel);
             Assert.True(team.Exit == AppSignature.Unsatisfied, $"codesign exited with {team.Exit}: {team.Error}");
         }
     }

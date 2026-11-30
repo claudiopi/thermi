@@ -313,7 +313,7 @@ internal class PageBridge : IWindowBridge, IDisposable
         return installed;
     }
 
-    public async Task<bool> Fix(HostFix fix)
+    public async Task<FixAnswer> Fix(HostFix fix)
     {
         var done = await _host.Fix(fix);
         Tell();

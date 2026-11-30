@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExtensionState } from '../bridge/bridge.g';
+import type { ExtensionState, FixAnswer } from '../bridge/bridge.g';
 import { bridge, type WindowData } from '../bridge/useWindow';
 import { Button, Dialog, Icon, InfoBar, LinkButton, Progress } from '../kit';
 import { type TextKey, useText } from '../texts/Texts';
@@ -170,37 +170,35 @@ function ServiceBar({ data }: { data: WindowData }) {
   );
 }
 
-/**
- * The GNOME Shell extension's bar, while C# offers its fix: missing, to install behind GNOME's own prompt, or off, to
- * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
- * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
- */
-/** What a fix bar says: offered, and once its fix was refused. */
+/** What a fix bar says: offered, once its fix was refused, and once it failed, which the refusal's words say where none are given. */
 interface FixWords {
   title: TextKey;
   message: TextKey;
   button: TextKey;
   refused: TextKey;
   refusedMore: TextKey;
+  failedMore?: TextKey;
 }
 
 /**
  * A fix the desktop may ask the person about and they may refuse: one ask at a time, its button off while the desktop
- * asks; refused or failed, the bar says so and offers it again.
+ * asks; refused or failed, the bar says which and offers it again.
  */
-function FixBar({ words, take }: { words: FixWords; take: () => Promise<boolean> | undefined }) {
+function FixBar({ words, take }: { words: FixWords; take: () => Promise<FixAnswer> | undefined }) {
   const t = useText();
-  const [step, setStep] = useState<'offered' | 'asking' | 'refused'>('offered');
+  const [step, setStep] = useState<'offered' | 'asking' | 'refused' | 'failed'>('offered');
   const ask = async (): Promise<void> => {
     setStep('asking');
-    setStep(((await take()?.catch(() => false)) ?? false) ? 'offered' : 'refused');
+    const answer = (await take()?.catch((): FixAnswer => 'failed')) ?? 'failed';
+    setStep(answer === 'done' ? 'offered' : answer);
   };
-  const refused = step === 'refused';
+  const refused = step === 'refused' || step === 'failed';
+  const more = step === 'failed' ? (words.failedMore ?? words.refusedMore) : words.refusedMore;
   return (
     <InfoBar
       intent={refused ? 'error' : 'warning'}
       title={t(refused ? words.refused : words.title)}
-      message={t(refused ? words.refusedMore : words.message)}
+      message={t(refused ? more : words.message)}
       actions={
         <Button ref={refused ? focusOnMount : null} disabled={step === 'asking'} onClick={() => void ask()}>
           {t(refused ? 'WindowText.TryAgain' : words.button)}
@@ -210,6 +208,11 @@ function FixBar({ words, take }: { words: FixWords; take: () => Promise<boolean>
   );
 }
 
+/**
+ * The GNOME Shell extension's bar, while C# offers its fix: missing, to install behind GNOME's own prompt, or off, to
+ * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
+ * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
+ */
 function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   if (fix === null || fix === 'enabled' || fix === 'next-sign-in') {
     return null;
@@ -223,7 +226,7 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   return (
     <FixBar
       words={{ title, message, button, refused: 'WindowText.ExtensionRefused', refusedMore: message }}
-      take={() => bridge()?.installExtension()}
+      take={() => bridge()?.installExtension().then((installed): FixAnswer => (installed ? 'done' : 'refused'))}
     />
   );
 }
@@ -235,6 +238,7 @@ const cliWords: FixWords = {
   button: 'WindowText.AddCliToPath',
   refused: 'WindowText.CliRefused',
   refusedMore: 'WindowText.CliRefusedMore',
+  failedMore: 'WindowText.CliFailedMore',
 };
 
 /** thermi's notifications, declined on a Mac, which only the person turns on again, in System Settings. */
