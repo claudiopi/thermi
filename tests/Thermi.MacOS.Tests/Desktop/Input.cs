@@ -53,17 +53,23 @@ internal static class Input
 
     // Posts the events its arguments name, each "kind x y clicks flags": a mouse event of CGEventType's number at a point,
     // which counts its clicks as a double-click's second press and release say 2, with CGEventFlags' modifiers; "key code
-    // down flags", a key pressed or let go; "wheel x y lines flags", the wheel's notches.
+    // down flags", a key pressed or let go; "wheel x y lines flags", the wheel's notches; "wait ms", a pause. Each comes from
+    // the HID system's own state, as a person's do, and the button is pressed down while it holds.
     private const string Post = """
         ObjC.import('CoreGraphics');
         function run(argv) {
+          const source = $.CGEventSourceCreate(1);
           for (const step of argv) {
             const [kind, ...n] = step.split(' ');
+            if (kind === 'wait') { delay(Number(n[0]) / 1000); continue; }
             const point = $.CGPointMake(Number(n[0]), Number(n[1]));
-            const event = kind === 'key' ? $.CGEventCreateKeyboardEvent(null, Number(n[0]), n[1] === '1')
-              : kind === 'wheel' ? $.CGEventCreateScrollWheelEvent(null, 1, 1, Number(n[2]))
-              : $.CGEventCreateMouseEvent(null, Number(kind), point, kind === '3' || kind === '4' ? 1 : 0);
-            if (!isNaN(Number(kind))) { $.CGEventSetIntegerValueField(event, 1, Number(n[2])); }
+            const event = kind === 'key' ? $.CGEventCreateKeyboardEvent(source, Number(n[0]), n[1] === '1')
+              : kind === 'wheel' ? $.CGEventCreateScrollWheelEvent(source, 1, 1, Number(n[2]))
+              : $.CGEventCreateMouseEvent(source, Number(kind), point, kind === '3' || kind === '4' ? 1 : 0);
+            if (!isNaN(Number(kind))) {
+              $.CGEventSetIntegerValueField(event, 1, Number(n[2]));
+              $.CGEventSetDoubleValueField(event, 2, kind === '1' || kind === '3' || kind === '6' ? 1 : 0);
+            }
             if (kind === 'wheel') { $.CGEventSetLocation(event, point); }
             $.CGEventSetFlags(event, Number(n[n.length - 1]));
             $.CGEventPost(0, event);
@@ -78,6 +84,9 @@ internal static class Input
     private const int RightUp = 4;
     private const int Moved = 5;
     private const int LeftDragged = 6;
+
+    // A drag's step, as long as a frame of a 60 Hz display: eight of them outlast a look of the press watch's.
+    private const int StepMilliseconds = 16;
 
     public static Task MoveAsync(OwnSession session, int x, int y, CancellationToken cancel) => PostAsync(session, cancel, Mouse(Moved, x, y));
 
@@ -149,8 +158,12 @@ internal static class Input
 
     private static string[] Carried((int X, int Y) from, (int X, int Y) to, bool letGo, long modifiers)
     {
-        var steps = Enumerable.Range(1, 8)
-            .Select(step => Mouse(LeftDragged, from.X + ((to.X - from.X) * step / 8), from.Y + ((to.Y - from.Y) * step / 8), modifiers));
+        // A person's hand takes a frame or so for each step, so the press watch's looks and thermi's paints come between them.
+        var steps = Enumerable.Range(1, 8).SelectMany(step => new[]
+        {
+            Invariant($"wait {StepMilliseconds}"),
+            Mouse(LeftDragged, from.X + ((to.X - from.X) * step / 8), from.Y + ((to.Y - from.Y) * step / 8), modifiers),
+        });
         return [.. steps, .. letGo ? [Mouse(LeftUp, to.X, to.Y, modifiers)] : Array.Empty<string>()];
     }
 

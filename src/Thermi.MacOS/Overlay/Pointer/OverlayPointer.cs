@@ -35,6 +35,9 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
     private PointerShape _shape;
     private bool _menuPressed;
 
+    // The drag events the press took, which its log line tells, as a real pointer's drags may never reach the panel.
+    private int _drags;
+
     public OverlayPointer(int index, OverlayParts parts, DesktopOverlay overlay)
     {
         (_index, _parts, _overlay) = (index, parts, overlay);
@@ -63,7 +66,15 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
 
     public void Left() => Safely(LeftNow);
 
-    public void Cancelled() => Safely(Cancel);
+    public void Cancelled() => Safely(() =>
+    {
+        if (_held is not null)
+        {
+            _parts.Log.PressCancelled(_index + 1);
+        }
+
+        Cancel();
+    });
 
     // An exception that reached AppKit's code, which calls these, would end thermi: a gesture that fails is logged instead.
     private void Safely(Action handle)
@@ -130,6 +141,7 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
         }
         else if (type == NSEventType.LeftMouseDragged && _held is { } press)
         {
+            _drags++;
             _dragged = Snaps.Dragged(press, at.Cursor, OverlayParts.DragDistance, overlay.Locked);
             _press.Move(_dragged ?? press.Overlay, _dragged);
         }
@@ -186,6 +198,7 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
             return;
         }
 
+        _parts.Log.PressEnded(_index + 1, "put back", _drags, _parts.Cursor ?? _held.Cursor);
         _press.Cancel();
         Let();
         _parts.Dropped(false);
@@ -246,6 +259,11 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
     // the corner, which takes the overlay back to 100 %.
     private void Down(NSEvent pointer, OverlayConfig overlay, (Position Cursor, Position Corner) at, MacScreens screens)
     {
+        if (_held is not null)
+        {
+            _parts.Log.PressEnded(_index + 1, "by another press, as no release reached it", _drags, at.Cursor);
+        }
+
         Let();
         if (pointer.ClickCount >= 2)
         {
@@ -257,14 +275,18 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
             return;
         }
 
-        _held = new Press(at.Cursor, at.Corner);
+        (_held, _drags) = (new Press(at.Cursor, at.Corner), 0);
         _parts.Holding(true);
         if (_overlay.Painted is null || _overlay.OnPicture(at.Cursor) is not var (x, y))
         {
+            _parts.Log.PressBegan(_index + 1, at.Cursor, at.Corner, "nothing painted");
             return;
         }
 
-        _press.Press(overlay, Drawn, Scale, screens.Screens, _overlay.Places.Pressed(x, y), at.Corner, carried => new DragShow(_parts, carried switch
+        var on = _overlay.Places.Pressed(x, y);
+        _parts.Log.PressBegan(_index + 1, at.Cursor, at.Corner, on.Item ?? "its edge");
+
+        _press.Press(overlay, Drawn, Scale, screens.Screens, on, at.Corner, carried => new DragShow(_parts, carried switch
         {
             null => null,
             var each => monitor => _overlay.Carried(each.Item, each.Alone, monitor),
@@ -281,6 +303,7 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
             _parts.Window.Selected(new Select(_index + 1, ItemAt(cursor), SelectHow.Click));
         }
 
+        _parts.Log.PressEnded(_index + 1, dragged ? "dropped" : "a click", _drags, cursor);
         var written = _press.Release(press, OverlayParts.DragDistance);
         (_held, _dragged) = (null, null);
         _parts.Holding(false);

@@ -222,7 +222,15 @@ internal sealed partial class OverlayHost : IDisposable
         return changed;
     }
 
-    private void Escaped() => _overlays.ForEach(overlay => overlay.Pointer.Cancel());
+    private void Escaped()
+    {
+        if (_overlays.Exists(overlay => overlay.Pointer.Pressed))
+        {
+            Log.Escaped();
+        }
+
+        _overlays.ForEach(overlay => overlay.Pointer.Cancel());
+    }
 
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()

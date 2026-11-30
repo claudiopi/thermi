@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 
 namespace Thermi.MacOS.Logging;
@@ -26,6 +27,19 @@ internal static partial class MacLog
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The system took the pointer from a press, as {Why}: the drag goes back")]
     public static partial void PointerTaken(this ILogger logger, string why);
+
+    // Information, as a person's log is the one place a press on a real pointer tells how it went.
+    [LoggerMessage(Level = LogLevel.Information, Message = "A press began on overlay {Overlay} at {Cursor}, its corner at {Corner}, holding {Held}")]
+    public static partial void PressBegan(this ILogger logger, int overlay, Position cursor, Position corner, string held);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A press of overlay {Overlay} ended, {How}, after {Drags} drag events, the pointer at {Cursor}")]
+    public static partial void PressEnded(this ILogger logger, int overlay, string how, int drags, Position cursor);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AppKit cancelled a press of overlay {Overlay}: the drag goes back")]
+    public static partial void PressCancelled(this ILogger logger, int overlay);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Esc put every press back")]
+    public static partial void Escaped(this ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "While a press holds, the windows above the overlay at the pointer are {Windows}")]
     public static partial void WindowsAbove(this ILogger logger, string windows);
