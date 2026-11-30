@@ -23,8 +23,6 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
 
     public void Choose(MenuRow row, int? menuOverlay) => MenuChoices.Choose(this, row, menuOverlay);
 
-    public IReadOnlyList<StyleConfig> Looks() => MenuChoices.Looks(Settings);
-
     public EditResult Settle(ThermiConfig before, ThermiConfig after) => parts.Actions.Settle(before, after);
 
     public void OpenSettings(int overlay, string? item) => parts.Actions.OpenSettings(overlay, item);

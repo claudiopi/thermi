@@ -215,14 +215,14 @@ public static class Levers
             return "The rollout is a percentage, from 0 to 100.";
         }
 
-        // A version's files never change, so one that left out a platform the channel offers could never take it in after.
+        // A version's files never change, so one that left out a build the channel offers could never take it in after.
         return current is { } before && Dropped(before, files) is { } platform
             ? $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers."
             : null;
     }
 
     private static string? Dropped(Manifest offered, VersionFiles files) =>
-        offered.Packages.Count > 0 && files.Zips.Count == 0 ? "Windows'"
+        offered.Packages.Keys.FirstOrDefault(processor => !files.Zips.ContainsKey(processor)) is { } processor ? $"Windows' {processor}"
             : offered.Mac is not null && files.Mac is null ? "the Mac's"
             : null;
 }

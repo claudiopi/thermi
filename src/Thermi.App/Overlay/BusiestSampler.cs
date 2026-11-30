@@ -75,17 +75,27 @@ internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>?
             _busy = true;
         }
 
-        var read = reader.Read();
-        lock (_gate)
+        Busiest? read = null;
+        try
         {
-            _busy = false;
-            if (!_wanted)
+            read = reader.Read();
+        }
+        finally
+        {
+            // A read that failed lets the reader go too, once the sampler was stopped while it read.
+            lock (_gate)
             {
-                Release();
-                return;
+                _busy = false;
+                if (_wanted)
+                {
+                    _busiest = read ?? _busiest;
+                }
+                else
+                {
+                    Release();
+                    read = null;
+                }
             }
-
-            _busiest = read ?? _busiest;
         }
 
         if (read is not null)

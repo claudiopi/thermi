@@ -21,8 +21,8 @@ public sealed partial class UpdateTests
 
     // The state as "installed previous ready failed bucket sequence", "-" for none, "refused" for the offered zip refused; the
     // manifest as "channel sequence version rollout expiry", its withdrawn versions and whether it is off; the expiry is in
-    // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past. The
-    // answer: kind and version.
+    // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past; "mac"
+    // last makes the state a Mac's and the manifest one that offers the Mac's app. The answer: kind and version.
     [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence, expiry or platform at its edge
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "", false, "Nothing")]
@@ -201,11 +201,11 @@ public sealed partial class UpdateTests
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
 
-        // A new Mac takes stable's newest app not taken back; a version without a platform the channel offers is refused.
+        // A new Mac takes stable's newest app not taken back; a version without a build the channel offers is refused.
         Assert.Null(channels[Manifest.Stable].MacApp);
         var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
         Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
-        Assert.All((VersionFiles[])[zips, zips with { Zips = new Dictionary<string, Package>(), Mac = Zip }], dropped =>
+        Assert.All((VersionFiles[])[zips, zips with { Zips = Zips("arm64", Zip), Mac = Zip }], dropped =>
             Assert.NotNull(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), dropped, 100, urgent: false, Now).Refused));
         macs = Done(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
         var back = Done(Levers.RollBack(macs, Manifest.Stable, Now));
