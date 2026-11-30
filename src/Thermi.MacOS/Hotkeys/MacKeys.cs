@@ -9,7 +9,6 @@ namespace Thermi.MacOS.Hotkeys;
 /// </summary>
 internal static class MacKeys
 {
-    // Carbon's controlKey, optionKey, shiftKey and cmdKey.
     private const uint Control = 0x1000;
     private const uint Option = 0x800;
     private const uint Shift = 0x200;

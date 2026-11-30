@@ -50,7 +50,6 @@ internal sealed class NoticeFlow(NoticeHost host, TimeProvider time)
     private readonly Notices _notices = new();
     private readonly NotifyMe _notifyMe = new(time);
 
-    /// <summary>The texts in thermi's language now.</summary>
     public Texts Texts => Texts.For(host.Settings.Config.Language, CultureInfo.CurrentUICulture);
 
     /// <summary>Core's notice that shows now, which a notice told before no longer is once another takes its place.</summary>

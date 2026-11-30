@@ -340,7 +340,6 @@ internal sealed partial class OverlayHost : IDisposable
         Announce(second);
     }
 
-    // One panel for each overlay of the settings.
     private void Fit(int count)
     {
         while (_overlays.Count < count)

@@ -6,7 +6,7 @@ namespace Thermi.App.Overlay;
 
 /// <summary>
 /// What is busiest on the CPU where no counters of the OS's say it, as Windows' performance counters do: each process's CPU
-/// time between two reads, the processes of one name counted as one program, as spec 002's R187 says. Only the processes
+/// time between two reads, the processes of one name counted as one program. Only the processes
 /// the OS lets thermi read count: on a Mac, the person's own, as Activity Monitor reads the rest through a service of the
 /// system's. It names nothing on the GPU, whose use by each process a Mac tells only in its accelerator's statistics in
 /// IOKit, which thermi does not read.

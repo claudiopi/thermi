@@ -66,7 +66,6 @@ internal static class OverlayStart
         });
     }
 
-    // What waits is written, and the readings stop.
     private static async Task EndAsync(Settings settings, CancellationTokenSource stop, Task reading)
     {
         await settings.DisposeAsync();
