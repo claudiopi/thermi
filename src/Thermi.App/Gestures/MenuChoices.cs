@@ -103,10 +103,10 @@ internal static class MenuChoices
     /// the saved looks, and the texts in the settings' language with numbers as <paramref name="culture"/> writes them.
     /// </summary>
     public static (MenuState State, MenuPlace Place) Now(
-        Settings settings, GestureUndo gestures, bool hidden, ServiceState service, IFormatProvider culture, Snapshot? known, int? overlay)
+        Settings settings, GestureUndo? gestures, bool hidden, ServiceState service, IFormatProvider culture, Snapshot? known, int? overlay)
     {
         var config = settings.Config;
-        var undo = gestures.Offered(config);
+        var undo = gestures?.Offered(config);
         var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings), false);
         var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);
         var place = new MenuPlace(config, texts, culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };

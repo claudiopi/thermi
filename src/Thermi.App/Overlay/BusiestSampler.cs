@@ -9,9 +9,12 @@ namespace Thermi.App.Overlay;
 /// </summary>
 internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>? found = null) : IDisposable
 {
+    // Held only around what a read and a stop both change, never across a read, which may take a while: the host's loop
+    // stops the sampler, and must not wait on it.
     private readonly Lock _gate = new();
     private IBusiestReader? _reader;
     private bool _wanted;
+    private bool _busy;
     private int _samples;
     private Task _reading = Task.CompletedTask;
     private volatile Busiest? _busiest;
@@ -42,14 +45,17 @@ internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>?
         }
     }
 
+    /// <summary>Lets the reader go, at once or, while it reads, as that read ends.</summary>
     public void Dispose()
     {
         lock (_gate)
         {
             _wanted = false;
-            _reader?.Dispose();
-            _reader = null;
             _busiest = null;
+            if (!_busy)
+            {
+                Release();
+            }
         }
 
         _samples = 0;
@@ -57,7 +63,7 @@ internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>?
 
     private void Read()
     {
-        Busiest? read;
+        IBusiestReader reader;
         lock (_gate)
         {
             if (!_wanted)
@@ -65,8 +71,20 @@ internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>?
                 return;
             }
 
-            _reader ??= open();
-            read = _reader.Read();
+            reader = _reader ??= open();
+            _busy = true;
+        }
+
+        var read = reader.Read();
+        lock (_gate)
+        {
+            _busy = false;
+            if (!_wanted)
+            {
+                Release();
+                return;
+            }
+
             _busiest = read ?? _busiest;
         }
 
@@ -74,5 +92,11 @@ internal sealed class BusiestSampler(Func<IBusiestReader> open, Action<Busiest>?
         {
             found?.Invoke(read);
         }
+    }
+
+    private void Release()
+    {
+        _reader?.Dispose();
+        _reader = null;
     }
 }

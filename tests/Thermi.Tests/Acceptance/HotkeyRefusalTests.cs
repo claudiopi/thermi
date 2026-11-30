@@ -48,6 +48,7 @@ public sealed class HotkeyRefusalTests
     [InlineData("Ctrl+Alt+H", null, HotkeyRole.NextStyle)]
     [InlineData(null, null, HotkeyRole.NextStyle)]
     [InlineData("Win+Shift+3", HotkeyRefusal.MacOsKeys, HotkeyRole.Toggle, HostOs.MacOS)]
+    [InlineData("Win+Shift+Space", HotkeyRefusal.MacOsKeys, HotkeyRole.Toggle, HostOs.MacOS)]
     [InlineData("Ctrl+Left", HotkeyRefusal.MacOsKeys, HotkeyRole.Toggle, HostOs.MacOS)]
     [InlineData("K", HotkeyRefusal.NeedsMacModifier, HotkeyRole.Toggle, HostOs.MacOS)]
     [InlineData("Shift+K", HotkeyRefusal.NeedsMacModifier, HotkeyRole.Toggle, HostOs.MacOS)]

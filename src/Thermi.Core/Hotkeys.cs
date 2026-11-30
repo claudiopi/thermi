@@ -155,15 +155,16 @@ public static class Hotkeys
         new(KeyModifiers.Ctrl | KeyModifiers.Alt, Delete), new(KeyModifiers.Ctrl | KeyModifiers.Shift, Escape),
     ];
 
-    // macOS's own: the screenshots, the lock screen, the app switcher, Force Quit, the input sources and Spotlight. ⌘ is
-    // Win in the file, the key in its place on Windows' keyboards, so a file crosses between them.
+    // macOS's own: the screenshots, the lock screen, the app switcher, Force Quit, the input sources, and Spotlight and
+    // the Finder's search on ⌘ and Space, with ⌥ or ⇧ too. ⌘ is Win in the file, the key in its place on Windows'
+    // keyboards, so a file crosses between them.
     private static readonly Hotkey[] MacCombinations =
     [
         new(KeyModifiers.Win | KeyModifiers.Shift, '3'), new(KeyModifiers.Win | KeyModifiers.Shift, '4'),
         new(KeyModifiers.Win | KeyModifiers.Shift, '5'), new(KeyModifiers.Ctrl | KeyModifiers.Win, 'Q'),
         new(KeyModifiers.Win, Tab), new(KeyModifiers.Win | KeyModifiers.Shift, Tab), new(KeyModifiers.Alt | KeyModifiers.Win, Escape),
         new(KeyModifiers.Ctrl, Space), new(KeyModifiers.Ctrl | KeyModifiers.Alt, Space),
-        new(KeyModifiers.Win, Space), new(KeyModifiers.Win | KeyModifiers.Alt, Space),
+        new(KeyModifiers.Win, Space), new(KeyModifiers.Win | KeyModifiers.Alt, Space), new(KeyModifiers.Win | KeyModifiers.Shift, Space),
     ];
 
     private static readonly int[] CommonKeys = ['C', 'V', 'X', 'Z', 'Y', 'A', 'S', 'F', 'N', 'W', 'T'];

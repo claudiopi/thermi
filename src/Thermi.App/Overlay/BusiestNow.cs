@@ -26,9 +26,11 @@ internal sealed class BusiestNow(TimeProvider time, Func<IReadOnlyList<BusiestNo
         var now = processes().ToDictionary(process => process.Id);
         var at = time.GetTimestamp();
         Busiest? busiest = null;
-        if (_last.Count > 0)
+
+        // No time between two reads, as a clock that stood still, makes no rate.
+        var spent = _last.Count > 0 ? time.GetElapsedTime(_readAt, at).TotalSeconds * Environment.ProcessorCount : 0;
+        if (spent > 0)
         {
-            var spent = time.GetElapsedTime(_readAt, at).TotalSeconds * Environment.ProcessorCount;
             var cpu = now.Values
                 .Where(each => _last.TryGetValue(each.Id, out var before) && before.Name == each.Name)
                 .GroupBy(each => each.Name, StringComparer.Ordinal)

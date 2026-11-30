@@ -89,14 +89,16 @@ internal sealed class CpuWatch : IDisposable
         }
     }
 
-    // The processes' and the GPU engines' counters, opened once for as long as a value is critical.
+    // The processes' and the GPU engines' counters, opened at the first read that can, for as long as a value is critical:
+    // one that fails, as while the counters' service starts, is tried again at the next.
     private sealed class CounterReader : IBusiestReader
     {
-        private readonly PdhQuery? _query = PdhQuery.Open(Processes, GpuEngines);
+        private PdhQuery? _query;
         private bool _started;
 
         public Busiest? Read()
         {
+            _query ??= PdhQuery.Open(Processes, GpuEngines);
             if (_query is not { } query || !query.Collect())
             {
                 return null;
