@@ -49,20 +49,25 @@ internal static class Programs
             }
             catch (OperationCanceledException)
             {
-                // Stopped or past its bound, it ends with the check, so none writes into a stage the check deletes.
-                try
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-                catch (InvalidOperationException)
-                {
-                    // It ended on its own meanwhile.
-                }
-
-                stop.ThrowIfCancellationRequested();
-                return new Ran(-1, "", $"{program} ran too long");
+                return Ended(process, program, stop);
             }
         }
+    }
+
+    // Stopped or past its bound, it ends with the check, so none writes into a stage the check deletes.
+    private static Ran Ended(Process process, string program, CancellationToken stop)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // It ended on its own meanwhile.
+        }
+
+        stop.ThrowIfCancellationRequested();
+        return new Ran(-1, "", $"{program} ran too long");
     }
 
     private static string LastLine(string text) =>
