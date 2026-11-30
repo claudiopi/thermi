@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Thermi.MacOS.Cli.Native;
 
@@ -16,8 +17,9 @@ internal enum PathKind
 internal sealed record PathStatus(uint Owner, PathKind Kind, UnixFileMode Mode, uint Group);
 
 /// <summary>
-/// Who owns a path, by libSystem's <c>lstat</c>, which tells a link apart from where it leads, and where a path leads with
-/// every link followed, by <c>realpath</c>: .NET tells neither.
+/// Who owns a path, by libSystem's <c>lstat</c>, which tells a link apart from where it leads, where a path leads with
+/// every link followed, by <c>realpath</c>, and the program a process runs as the kernel names it, by libproc's
+/// <c>proc_pidpath</c>: .NET tells none.
 /// </summary>
 internal static partial class Paths
 {
@@ -35,8 +37,9 @@ internal static partial class Paths
     private const int SocketKind = 0xC000;
     private const int PermissionBits = 0xFFF;
 
-    // PATH_MAX, the most realpath writes.
+    // PATH_MAX, the most realpath writes, and libproc's PROC_PIDPATHINFO_MAXSIZE.
     private const int Longest = 1024;
+    private const int LongestProgram = 4 * Longest;
 
     /// <summary>What is at <paramref name="path"/> itself, or null where nothing is.</summary>
     public static unsafe PathStatus? Status(string path)
@@ -66,9 +69,20 @@ internal static partial class Paths
         return RealPath(path, resolved) is null ? null : Marshal.PtrToStringUTF8((nint)resolved);
     }
 
+    /// <summary>The program process <paramref name="id"/> runs, with every link followed, or null for one gone.</summary>
+    public static unsafe string? ProgramOf(int id)
+    {
+        var buffer = stackalloc byte[LongestProgram];
+        var length = ProcessPath(id, buffer, LongestProgram);
+        return length > 0 ? Real(Encoding.UTF8.GetString(buffer, length)) : null;
+    }
+
     [LibraryImport(Library, EntryPoint = "lstat", StringMarshalling = StringMarshalling.Utf8)]
     private static unsafe partial int LinkStatus(string path, byte* stat);
 
     [LibraryImport(Library, EntryPoint = "realpath", StringMarshalling = StringMarshalling.Utf8)]
     private static unsafe partial byte* RealPath(string path, byte* resolved);
+
+    [LibraryImport(Library, EntryPoint = "proc_pidpath")]
+    private static unsafe partial int ProcessPath(int id, byte* buffer, uint size);
 }

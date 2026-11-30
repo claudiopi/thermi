@@ -1,6 +1,6 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Thermi.MacOS.Cli.Native;
 
 namespace Thermi.MacOS.Agents;
 
@@ -26,6 +26,10 @@ internal static partial class Running
 
     private static readonly TimeSpan Look = TimeSpan.FromMilliseconds(100);
 
+    // The folder the updater keeps the app an update replaced in, from which a window opened before it may still run.
+    private static readonly string Kept =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "thermi", "previous");
+
     /// <summary>Ends thermi's other processes, and says how many it had to kill.</summary>
     public static async Task<int> EndOthersAsync(TimeProvider time, CancellationToken cancel)
     {
@@ -39,13 +43,20 @@ internal static partial class Running
         return ending.Count(process => Signal(process, StillThere) == 0 && Signal(process, Kill) == 0);
     }
 
-    // By the program's path, as the link takes a message only from thermi's own: another program named thermi is not ours.
+    // By the program's path as the kernel names it, as the link takes a message only from thermi's own: another program
+    // named thermi is not ours.
     private static List<int> Others()
     {
+        var own = Paths.ProgramOf(Environment.ProcessId);
+        var kept = (Paths.Real(Kept) ?? Kept) + "/";
         var processes = Process.GetProcessesByName(Path.GetFileName(Environment.ProcessPath) ?? "thermi");
         try
         {
-            return [.. processes.Where(process => process.Id != Environment.ProcessId && Runs(process)).Select(process => process.Id)];
+            return
+            [
+                .. processes.Select(process => process.Id)
+                    .Where(id => id != Environment.ProcessId && Paths.ProgramOf(id) is { } program && (program == own || Swapped(program, kept))),
+            ];
         }
         finally
         {
@@ -56,18 +67,9 @@ internal static partial class Running
         }
     }
 
-    private static bool Runs(Process process)
-    {
-        try
-        {
-            return process.MainModule?.FileName == Environment.ProcessPath;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-            // Ended meanwhile, or another user's, which this never signals.
-            return false;
-        }
-    }
+    // thermi's program in an app an update swapped away, whose window outlives the swap.
+    private static bool Swapped(string program, string kept) =>
+        program.StartsWith(kept, StringComparison.Ordinal) && program.EndsWith("/thermi.app/Contents/MacOS/thermi", StringComparison.Ordinal);
 
     [LibraryImport(Library, EntryPoint = "kill")]
     private static partial int Signal(int process, int signal);

@@ -47,7 +47,8 @@ internal static partial class LinkSockets
     private const int AuditToken = 8 * sizeof(uint);
     private const int PathMax = 4 * 1024;
 
-    private static readonly string? Own = OwnProgram();
+    // This process's program as the kernel names it, as it names the peer's: .NET's own path of it may be written otherwise.
+    private static readonly string? Own = Paths.ProgramOf(Environment.ProcessId);
 
     /// <summary>
     /// Set on the window the overlay starts, which then hands its request to no one: it would come back to the overlay,
@@ -190,19 +191,8 @@ internal static partial class LinkSockets
         return length > 0 ? Paths.Real(Encoding.UTF8.GetString(buffer, length)) : null;
     }
 
-    // This process's program as the kernel names it, as it names the peer's: .NET's own path of it may be written otherwise.
-    private static unsafe string? OwnProgram()
-    {
-        byte* buffer = stackalloc byte[PathMax];
-        var length = ProcessPath(Environment.ProcessId, buffer, PathMax);
-        return length > 0 ? Paths.Real(Encoding.UTF8.GetString(buffer, length)) : null;
-    }
-
     [LibraryImport(Library, EntryPoint = "proc_pidpath_audittoken")]
     private static unsafe partial int TokenPath(byte* token, byte* buffer, uint size);
-
-    [LibraryImport(Library, EntryPoint = "proc_pidpath")]
-    private static unsafe partial int ProcessPath(int pid, byte* buffer, uint size);
 }
 
 /// <summary>
