@@ -82,25 +82,9 @@ public static class Levers
         int rollout, bool urgent, DateTimeOffset now)
     {
         var current = channels[channel].Current;
-        if (current?.Version is { } offered && version < offered)
+        if (PublishRefusal(current, channel, version, files, rollout) is { } refused)
         {
-            return new LeverResult(channels, $"{channel} offers {offered}, above {version}: a channel never goes back; use rollback.");
-        }
-
-        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis) && current.Mac == files.Mac))
-        {
-            return new LeverResult(channels, $"{version} was published with other files: a version's files never change; publish a new version.");
-        }
-
-        if (rollout is < 0 or > 100)
-        {
-            return new LeverResult(channels, "The rollout is a percentage, from 0 to 100.");
-        }
-
-        // A version's files never change, so one that left out a platform the channel offers could never add it after.
-        if (current is { } before && Dropped(before, files) is { } platform)
-        {
-            return new LeverResult(channels, $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers.");
+            return new LeverResult(channels, refused);
         }
 
         var next = Next(current, channel, now) with
@@ -213,6 +197,29 @@ public static class Levers
 
     private static bool Same(IReadOnlyDictionary<string, Package> one, IReadOnlyDictionary<string, Package> other) =>
         one.Count == other.Count && one.All(package => other.TryGetValue(package.Key, out var same) && same == package.Value);
+
+    private static string? PublishRefusal(Manifest? current, string channel, ReleaseVersion version, VersionFiles files, int rollout)
+    {
+        if (current?.Version is { } offered && version < offered)
+        {
+            return $"{channel} offers {offered}, above {version}: a channel never goes back; use rollback.";
+        }
+
+        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis) && current.Mac == files.Mac))
+        {
+            return $"{version} was published with other files: a version's files never change; publish a new version.";
+        }
+
+        if (rollout is < 0 or > 100)
+        {
+            return "The rollout is a percentage, from 0 to 100.";
+        }
+
+        // A version's files never change, so one that left out a platform the channel offers could never take it in after.
+        return current is { } before && Dropped(before, files) is { } platform
+            ? $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers."
+            : null;
+    }
 
     private static string? Dropped(Manifest offered, VersionFiles files) =>
         offered.Packages.Count > 0 && files.Zips.Count == 0 ? "Windows'"
