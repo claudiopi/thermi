@@ -75,7 +75,7 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     public Func<IReadOnlyList<PixelRect?>> Shown { get; init; } = () => [];
 
     /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
-    public Func<int, Position, string?, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
+    public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
     /// <summary>Writes an event of --trace's once what made it shows.</summary>
     public Action<string, Task> Trace { get; init; } = (_, _) => { };

@@ -156,7 +156,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
     IReadOnlyList<PixelRect?> IPressHost.Shown() => _parts.Shown();
 
-    DropTarget IPressHost.JoinAt(int onto, Position cursor, string? alone) => _parts.JoinAt(onto, cursor, alone);
+    DropTarget IPressHost.JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => _parts.JoinAt(onto, cursor, within);
 
     EditResult IPressHost.Settle(ThermiConfig before, ThermiConfig after) => _parts.Settle(before, after);
 

@@ -26,7 +26,7 @@ internal interface IPressHost
     IReadOnlyList<PixelRect?> Shown();
 
     /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
-    DropTarget JoinAt(int onto, Position cursor, string? alone);
+    DropTarget JoinAt(int onto, Position cursor, IReadOnlySet<string> within);
 
     /// <summary>A gesture's settings, with the overlays it pushed along a taskbar keeping their places, or why it is refused.</summary>
     EditResult Settle(ThermiConfig before, ThermiConfig after);
@@ -71,6 +71,9 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
 {
     /// <summary>The corner of a floating overlay that resizes it, in pixels at 100 %, square.</summary>
     public const float CornerSize = 14;
+
+    // What a drag that lifted nothing lands within: no pill, as the whole overlay joins before one.
+    private static readonly IReadOnlySet<string> NoPill = new HashSet<string>(StringComparer.Ordinal);
 
     // When the press began, on the injected clock, which says whether it held long enough.
     private long _pressed;
@@ -167,11 +170,11 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         return written;
     }
 
-    // An item carried alone may land within its own pill, which only its own overlay can tell.
+    // What a drag lifted may land within a pill of its label, which only the overlay under it can tell.
     private DropTarget Target(Position cursor, Position? dragged) =>
         dragged is { } at && Drag is { } drag
         && DesktopGestures.JoinTarget(host.Shown(), Self, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
-            ? host.JoinAt(onto, point, drag is { Lifted: true, Carried: { Alone: true } alone } && onto == index ? alone.Item : null)
+            ? host.JoinAt(onto, point, drag is { Lifted: true, Carried: { } carried } ? DesktopGestures.Within(settings.Config, carried, onto) : NoPill)
             : default;
 
     /// <summary>

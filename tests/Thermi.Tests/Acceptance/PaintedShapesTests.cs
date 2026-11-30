@@ -43,17 +43,19 @@ public sealed class PaintedShapesTests
 
     // Two items in a pill from 0 to 100, a and b, a's label from 0 to 20, what each lifts alone from 20 and 60, and c in a
     // pill from 110 to 160: what a press finds, as its item, l when on its pill's label, and where a drop there joins, - for
-    // after the last; within its own pill, before the item whose part past the label has its middle past the drop.
-    [Theory] // Rows: on a label, past it, the edge, a drop past a pill's middle, past the last, standing, within its pill, before a lifted part's middle
+    // after the last; within a pill the drop may land in, named by an item of it, before the item whose part past the label
+    // has its middle past the drop.
+    [Theory] // Rows: on a label, past it, the edge, a drop past a pill's middle, past the last, standing, within a pill or another, a lifted part's middle
     [InlineData(10, 10, null, false, "a l > a")]
     [InlineData(70, 10, null, false, "b > c")]
     [InlineData(105, 10, null, false, "- > c")]
     [InlineData(150, 10, null, false, "c > -")]
     [InlineData(150, 2, null, true, "c > a")]
-    [InlineData(80, 10, "b", false, "b > - in")]
-    [InlineData(10, 10, "b", false, "a l > a in")]
-    [InlineData(30, 10, "b", false, "a > a in")]
-    public void APressAndADropFindWhatIsThere(double x, double y, string? alone, bool vertical, string expected)
+    [InlineData(80, 10, "b", false, "b > - in:b")]
+    [InlineData(10, 10, "b", false, "a l > a in:b")]
+    [InlineData(30, 10, "b", false, "a > a in:b")]
+    [InlineData(150, 10, "b c", false, "c > - in:c")]
+    public void APressAndADropFindWhatIsThere(double x, double y, string? within, bool vertical, string expected)
     {
         var first = new PillBox(0, 0, 100, 20);
         PaintedItem[] places =
@@ -70,11 +72,11 @@ public sealed class PaintedShapesTests
         ];
 
         var pressed = places.Pressed(x, y);
-        var drop = places.JoinAt(0, x, y, alone, vertical);
+        var drop = places.JoinAt(0, x, y, (within ?? "").Split(' ').ToHashSet(StringComparer.Ordinal), vertical);
 
         Assert.Equal(
             expected,
-            $"{pressed.Item ?? "-"}{(pressed.OnLabel ? " l" : "")} > {drop.Before ?? "-"}{(drop.InPill ? " in" : "")}");
+            $"{pressed.Item ?? "-"}{(pressed.OnLabel ? " l" : "")} > {drop.Before ?? "-"}{(drop.Within is { } pill ? $" in:{pill}" : "")}");
     }
 
     // CPU 1, GPU 2 and an unlabeled 3, each character 10 wide at 100 %: a pill for each label, or a single bar of a pill of

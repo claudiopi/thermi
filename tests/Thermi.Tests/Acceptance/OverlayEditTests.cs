@@ -172,7 +172,8 @@ public sealed class OverlayEditTests
     // An item's pill, pressed on its label, or the item, pressed on its value as "value:", held still for the milliseconds
     // its word says as "hold500+", by the injected clock, or the edge, of an overlay as the main monitor shows it, dropped
     // where the words say, near a snap mark or onto the overlay they name, before the pill of the item they name next ("-"
-    // past the last), or with "in" last before that item of its own pill.
+    // past the last), or with "in" last before that item of its own pill, or with "in:" and an item before that item of
+    // the item's pill, where Core lets a drop land within it.
     private static EditResult Desk(ThermiConfig config, string[] words)
     {
         var dropped = new Position(int.Parse(words[3], CultureInfo.InvariantCulture), int.Parse(words[4], CultureInfo.InvariantCulture));
@@ -187,7 +188,10 @@ public sealed class OverlayEditTests
         var value = on.StartsWith("value:", StringComparison.Ordinal);
         var grip = DesktopGestures.Grip(config, on == "edge" ? null : on.Replace("value:", "", StringComparison.Ordinal), onLabel: !value);
         var carried = DesktopGestures.Holds(config, overlay, grip, time.GetElapsedTime(pressed)) ? grip : null;
-        var target = new DropTarget(onto, words.Length > 6 && words[6] != "-" ? words[6] : null, InPill: words.Length > 7 && words[7] == "in");
+        var pill = words.Length > 7 ? words[7] == "in" ? grip?.Item : words[7][3..] : null;
+        var landsIn = carried is not null && onto is { } joined && pill is not null && DesktopGestures.Within(config, carried, joined).Contains(pill);
+        var within = landsIn ? pill : null;
+        var target = new DropTarget(onto, words.Length > 6 && words[6] != "-" ? words[6] : null, within);
         return DesktopGestures.Release(config, overlay, carried, dropped, target, mark).Result;
     }
 
@@ -270,9 +274,10 @@ public sealed class OverlayEditTests
     // The window lists the pills the overlay labels, in every layout, and a join or a split leaves every pill a start of
     // its own: a file joined by hand with its single bar over GPU, CPU and RAM; the GPU pill between two of the CPU's
     // dragged off; an overlay of the RAM merged after the RAM's pill; an item lifted off its pill, before it or within it,
-    // or off the second of two CPU pills, which stays apart. Where it starts, the edit, then the first overlay's pills after
-    // it as each one's label and its items' count.
-    [Theory] // Rows: each layout of the joined file and each join or split its steps state, one of them a fix's bug
+    // or off the second of two CPU pills, which stays apart; and the CPU fan's pill set apart, or an item lifted off the
+    // other CPU pill, dropped within a pill of their label, which they join, but not within one of another. Where it
+    // starts, the edit, then the first overlay's pills after it as each one's label and its items' count.
+    [Theory] // Rows: each layout of the joined file and each join or split its steps state, two of them fixes' bugs
     [InlineData("joined", "", "GPU:2 CPU:4 RAM:1")]
     [InlineData("joined pills", "", "GPU:2 CPU:3 CPU:1 RAM:1")]
     [InlineData("joined each", "", "GPU:1 GPU:1 CPU:1 CPU:1 CPU:1 CPU:1 RAM:1")]
@@ -281,6 +286,9 @@ public sealed class OverlayEditTests
     [InlineData("one", "desk 0 hold500+value:cpu.load 400 300 0 cpu.temperature", "CPU:1 CPU:3 GPU:1 RAM:1")]
     [InlineData("split", "desk 0 hold500+value:cpu.load 400 300", "CPU:2 CPU:1 RAM:1")]
     [InlineData("split", "desk 0 hold500+value:cpu.load 400 300 0 - in", "CPU:2 CPU:2 RAM:1")]
+    [InlineData("apart", "desk 0 hold500+fan.cpu 400 300 0 cpu.load in:cpu.temperature", "CPU:4 GPU:1 RAM:1")]
+    [InlineData("apart", "desk 0 hold500+fan.cpu 400 300 0 gpu.load in:gpu.load", "CPU:3 CPU:1 GPU:1 RAM:1")]
+    [InlineData("split", "desk 0 hold500+value:cpu.load 400 300 0 fan.cpu in:cpu.temperature", "CPU:3 CPU:1 RAM:1")]
     public void TheWindowListsThePillsTheOverlayLabels(string start, string edit, string expected)
     {
         var joined = ThermiConfigJson.Read(TestFiles.Config("joined.json")).Config;
@@ -291,6 +299,7 @@ public sealed class OverlayEditTests
             ["joined"] => joined,
             ["between"] => Done(ItemEdits.Move(One, Metrics.GpuLoad.Id, 2)),
             ["one"] => One,
+            ["apart"] => FanApart,
             ["split"] => Split,
             _ => WithOverlay(Two, 1, overlay => overlay with { Items = [new ItemConfig { Id = "ram2", Metric = Metrics.RamUsed.Id }] }),
         };

@@ -122,8 +122,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
         if (_actions.Preview.Onto == _index)
         {
-            var within = _actions.Preview.InPill ? Drag?.Carried?.Item : null;
-            DragMarks.RingAndBar(bitmap, places, (_actions.Preview.Before, within), vertical, accent, scale);
+            DragMarks.RingAndBar(bitmap, places, (_actions.Preview.Before, _actions.Preview.Within), vertical, accent, scale);
         }
     }
 
@@ -231,7 +230,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
     IReadOnlyList<PixelRect?> IPressHost.Shown() => _actions.Shown();
 
-    DropTarget IPressHost.JoinAt(int onto, Position cursor, string? alone) => _actions.JoinAt(onto, cursor, alone);
+    DropTarget IPressHost.JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => _actions.JoinAt(onto, cursor, within);
 
     EditResult IPressHost.Settle(ThermiConfig before, ThermiConfig after) => _actions.Settle(before, after);
 

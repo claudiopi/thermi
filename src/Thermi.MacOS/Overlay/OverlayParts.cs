@@ -73,7 +73,7 @@ internal sealed record OverlayParts(Settings Settings, TimeProvider Time, Cultur
     public Func<IReadOnlyList<PixelRect?>> Shown { get; init; } = () => [];
 
     /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
-    public Func<int, Position, string?, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
+    public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
     /// <summary>A press of an overlay began, true, or ended, false.</summary>
     public Action<bool> Holding { get; init; } = _ => { };

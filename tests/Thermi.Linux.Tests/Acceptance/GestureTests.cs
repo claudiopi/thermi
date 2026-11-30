@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Linux.Desktop;
@@ -116,7 +117,8 @@ public sealed partial class GestureTests
         // On the first pill's first value, past its label, where a hold takes the value alone.
         var value = (Scene.OnPanel.X + 50, top + (height / 2));
 
-        // A value lifted and dropped on the other overlay; the last pill lifted and dropped on the desktop.
+        // A value lifted and dropped on the other overlay's pill of its label, which it joins; the last pill lifted and
+        // dropped on the desktop.
         await HoldAndDropAsync(desktop, thermi, value, (Scene.OnWindow.X + 8, Scene.OnWindow.Y + 8), cancel);
         var joined = await Settings.ReadAsync(desktop.Session, cancel);
         // Esc on a lifted value, before the last pill leaves for an overlay of its own: at four overlays, the most, a hold lifts nothing.
@@ -139,6 +141,7 @@ public sealed partial class GestureTests
 
         Assert.Equal(first.Items.Count - 1, joined.Overlays[0].Items.Count);
         Assert.Equal(second.Items.Count + 1, joined.Overlays[1].Items.Count);
+        Assert.Equal(OverlayLayout.Runs(second).Count, OverlayLayout.Runs(joined.Overlays[1]).Count);
         Assert.Equal(4, separated.Overlays.Count);
         Assert.NotNull(separated.Overlays[3].Snap);
         Assert.Equal(0, changed);

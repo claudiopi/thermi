@@ -64,7 +64,7 @@ internal sealed class OverlayHost : IDisposable
             Settle = Settle,
             Dropped = Dropped,
             Shown = Boxes,
-            JoinAt = (onto, cursor, alone) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, alone) : default,
+            JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = name => trace.Write(name),
             Holding = held => _press!.Holding(held),
         };

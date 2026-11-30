@@ -35,15 +35,15 @@ public static class PaintedPlaces
 
     /// <summary>
     /// Where a drop at a point joins the overlay <paramref name="onto"/>: before the first item whose pill's middle lies past
-    /// it along the overlay, null past the last; or, for the item <paramref name="alone"/> carried over its own pill, before
-    /// the first item of that pill whose middle lies past it along the pill's row, null past the pill's last.
+    /// it along the overlay, null past the last; or, on the pill of an item of <paramref name="within"/>, before the first
+    /// item of that pill whose middle lies past it along the pill's row, null past the pill's last.
     /// </summary>
-    public static DropTarget JoinAt(this IReadOnlyList<PaintedItem> places, int onto, double x, double y, string? alone, bool vertical)
+    public static DropTarget JoinAt(this IReadOnlyList<PaintedItem> places, int onto, double x, double y, IReadOnlySet<string> within, bool vertical)
     {
         var items = places.Where(place => place.Id.Length > 0).ToList();
-        if (alone is not null && items.Find(place => place.Id == alone)?.Pill is { } own && own.Contains(x, y))
+        if (items.Find(place => within.Contains(place.Id) && place.Pill.Contains(x, y)) is { } on)
         {
-            return new DropTarget(onto, items.Find(place => place.Pill == own && place.Alone.Left + (place.Alone.Width / 2) > x)?.Id, InPill: true);
+            return new DropTarget(onto, items.Find(place => place.Pill == on.Pill && place.Alone.Left + (place.Alone.Width / 2) > x)?.Id, on.Id);
         }
 
         var after = items.Find(place => vertical ? place.Pill.Top + (place.Pill.Height / 2) > y : place.Pill.Left + (place.Pill.Width / 2) > x);

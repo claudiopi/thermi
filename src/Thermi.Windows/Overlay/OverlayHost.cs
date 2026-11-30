@@ -77,7 +77,7 @@ internal sealed partial class OverlayHost : IDisposable
             Point = _link.Point,
             Shown = () => WindowDragShow.Boxes(_overlays),
             Settle = (before, after) => Scene(after, _desktop.Screens()).Settled(before, after, culture, WindowDragShow.Boxes(_overlays)),
-            JoinAt = (overlay, cursor, alone) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, alone) : new DropTarget(overlay, null),
+            JoinAt = (overlay, cursor, within) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, within) : new DropTarget(overlay, null),
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
             Menu = (overlay, item) => Tray?.Menu(overlay, item: item),
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),

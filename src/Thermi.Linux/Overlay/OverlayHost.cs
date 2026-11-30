@@ -84,7 +84,7 @@ internal sealed class OverlayHost : IDisposable
             Settle = Settle,
             Dropped = Dropped,
             Shown = Boxes,
-            JoinAt = (onto, cursor, alone) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, alone) : default,
+            JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = Traced,
         };
         _links = new OverlayLinks(bus, _parts, _loop.Quit, () => _overlays.Exists(overlay => overlay.Pointer.Holds), start.Unit);

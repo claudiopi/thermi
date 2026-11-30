@@ -1,6 +1,6 @@
-using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
+using static Thermi.Core.Editing.Pills.PillJoins;
 
 namespace Thermi.Core.Editing;
 
@@ -148,7 +148,7 @@ public static class OverlayEdits
         }
 
         var target = config.Overlays[into];
-        var merged = Joined(target, Labeled(config.Overlays[overlay].Items), before, Starts(target, config.Overlays[overlay]));
+        var merged = Joined(target, Labeled(config.Overlays[overlay].Items), before, within: null, Starts(target, config.Overlays[overlay]));
         return ConfigEdits.Apply(config, current => current with
         {
             Overlays = [.. current.Overlays.Select((each, at) => at == into ? merged : each).Where((_, at) => at != overlay)],
@@ -198,9 +198,10 @@ public static class OverlayEdits
     }
 
     /// <summary>
-    /// An item lifted alone off its pill and dropped on an overlay: on its own pill, <see cref="DropTarget.InPill"/>, it
-    /// moves within it, and stays put on its own place; anywhere else it joins as a pill of its own, before the pill of the
-    /// target's item or at the end, as <see cref="PillInto"/> does.
+    /// An item lifted alone off its pill and dropped on an overlay: on its own pill, <see cref="DropTarget.Within"/> it, it
+    /// moves within it, and stays put on its own place; on another pill of its label it joins that one, as
+    /// <see cref="PillInto"/> does; anywhere else it joins as a pill of its own, before the pill of the target's item or at
+    /// the end.
     /// </summary>
     public static EditResult ItemInto(ThermiConfig config, string id, int into, DropTarget target)
     {
@@ -209,15 +210,16 @@ public static class OverlayEdits
             return ConfigEdits.Refuse(config, Refusal.NotFound);
         }
 
-        if (target.InPill && into == from)
+        var items = config.Overlays[from].Items;
+        var (first, last) = ItemEdits.PillOf(config.Overlays[from], index);
+        if (target.Within is { } within && into == from && ConfigEdits.IndexOf(items, within) is var pill && pill >= first && pill <= last)
         {
             return WithinPill(config, from, index, target.Before);
         }
 
         // Before its own pill, which it starts, is before the item after it, which then starts what is left of it.
-        var items = config.Overlays[from].Items;
         var before = target.Before == id ? items.ElementAtOrDefault(index + 1)?.Id : target.Before;
-        return Split(config, from, index, index, new Landing(into, before, Alone: true));
+        return Split(config, from, index, index, new Landing(into, before, Alone: true, Within: target.Within));
     }
 
     // Each place of the pill keeps whether it starts a pill of its own, so the pills show as they did, and its items their
@@ -242,10 +244,10 @@ public static class OverlayEdits
 
     /// <summary>
     /// A pill dragged off its overlay onto an overlay: its items join that one where it was dropped, before the pill of the
-    /// item <paramref name="before"/>, or at its end when none is named. Dropped back on its own overlay it moves there,
-    /// and dropped on itself it stays.
+    /// item <paramref name="before"/>, or at its end when none is named; or, <paramref name="within"/> a pill of its label,
+    /// into that pill. Dropped back on its own overlay it moves there, and dropped on itself it stays.
     /// </summary>
-    public static EditResult PillInto(ThermiConfig config, string id, int into, string? before = null)
+    public static EditResult PillInto(ThermiConfig config, string id, int into, string? before = null, string? within = null)
     {
         if (ConfigEdits.Find(config, id) is not var (from, index) || !ConfigEdits.HasOverlay(config, into))
         {
@@ -254,7 +256,7 @@ public static class OverlayEdits
 
         var (first, last) = ItemEdits.PillOf(config.Overlays[from], index);
         var onItself = from == into && config.Overlays[from].Items.Skip(first).Take(last - first + 1).Any(item => item.Id == before);
-        return onItself ? new EditResult(config) : Split(config, from, first, last, new Landing(into, before));
+        return onItself ? new EditResult(config) : Split(config, from, first, last, new Landing(into, before, Within: within));
     }
 
     /// <summary>A floating overlay's corner dragged: its size, and the direction the drag's shape gave.</summary>
@@ -283,9 +285,9 @@ public static class OverlayEdits
 
     // Where a pill's items go: into another overlay, before the pill of an item of it or at its end, or to a new one, at the
     // snap or the place it was dropped, or else at a free corner. An item taken alone off its pill lands as a pill of its
-    // own.
+    // own, unless it lands within a pill of the item Within.
     private readonly record struct Landing(
-        int? Into = null, string? Before = null, Position? Dropped = null, SnapConfig? SnapTo = null, bool Alone = false);
+        int? Into = null, string? Before = null, Position? Dropped = null, SnapConfig? SnapTo = null, bool Alone = false, string? Within = null);
 
     // Items first to last of one overlay go into another or to a new one, with the look and size they had; the overlay they
     // leave empty goes.
@@ -309,7 +311,7 @@ public static class OverlayEdits
         var overlays = config.Overlays.Select((each, at) => at == from ? each with { Items = left } : each).ToList();
         if (landing.Into is { } target)
         {
-            overlays[target] = Joined(overlays[target], moved, landing.Before, starts);
+            overlays[target] = Joined(overlays[target], moved, landing.Before, landing.Within, starts);
         }
         else
         {
@@ -324,33 +326,6 @@ public static class OverlayEdits
         }
 
         return ConfigEdits.Apply(config, current => current with { Overlays = [.. overlays.Where(each => each.Items.Count > 0)] });
-    }
-
-    // Before a pill, never inside one, and its labels written, so every pill of the overlay shows as it did.
-    private static OverlayConfig Joined(OverlayConfig overlay, List<ItemConfig> moved, string? before, HashSet<string> starts)
-    {
-        var found = before is null ? -1 : overlay.Items.ToList().FindIndex(item => item.Id == before);
-        if (found < 0)
-        {
-            return overlay with { Items = Kept([.. overlay.Items, .. moved], starts) };
-        }
-
-        var at = ItemEdits.PillOf(overlay, found).First;
-        var items = Labeled(overlay.Items);
-        return overlay with { Items = Kept([.. items.Take(at), .. moved, .. items.Skip(at)], starts) };
-    }
-
-    // The items that start a pill, as pills lay them out whatever the layout, which keeps them for when it comes back.
-    private static HashSet<string> Starts(params OverlayConfig[] overlays) =>
-        [.. overlays.SelectMany(overlay => OverlayLayout.Runs(overlay.Items, PillLayout.Pills).Select(run => overlay.Items[run.First].Id))];
-
-    // An item that started a pill and now follows one of its label starts its own, so a join or a split never merges two
-    // pills that showed apart.
-    private static List<ItemConfig> Kept(List<ItemConfig> items, HashSet<string> starts)
-    {
-        var labels = OverlayLayout.RunLabels(items);
-        return [.. items.Select((item, at) =>
-            at > 0 && !item.Own && starts.Contains(item.Id) && labels[at - 1] == labels[at] ? item with { Own = true } : item)];
     }
 
     // The items that also show in the order's metrics take, among their own places, the order those give them; the rest
@@ -372,13 +347,6 @@ public static class OverlayEdits
 
     private static OverlayConfig Cornered(ThermiConfig config, OverlayConfig overlay) =>
         overlay with { Snap = new SnapConfig(Names.FreeCorner(config)), Position = null };
-
-    // An item that showed the label of the run before it gets that label written, so a move never changes what it shows.
-    private static List<ItemConfig> Labeled(IReadOnlyList<ItemConfig> items)
-    {
-        var labels = OverlayLayout.RunLabels(items);
-        return [.. items.Select((item, at) => OverlayLayout.LabelOf(item) is null && labels[at] is { } label ? item with { Label = label } : item)];
-    }
 
     /// <summary>
     /// Every overlay takes the saved style after the first overlay's, in name order: the first one when the

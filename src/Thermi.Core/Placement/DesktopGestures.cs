@@ -14,10 +14,10 @@ public sealed record Carried(string Item, bool Alone = false);
 
 /// <summary>
 /// Where a drag is let go: the overlay it joins, if any, before the pill of the item <see cref="Before"/>, or past its last
-/// pill for none; or, <see cref="InPill"/>, an item carried alone over its own pill, before that pill's item
-/// <see cref="Before"/>, or past the pill's last for none.
+/// pill for none; or, within the pill of the item <see cref="Within"/>, before that pill's item <see cref="Before"/>, or
+/// past the pill's last for none.
 /// </summary>
-public readonly record struct DropTarget(int? Onto, string? Before, bool InPill = false);
+public readonly record struct DropTarget(int? Onto, string? Before, string? Within = null);
 
 /// <summary>
 /// What a drag on an overlay does on the desktop, as one edit each: the overlay moves whole, onto a snap mark or into
@@ -49,7 +49,9 @@ public static class DesktopGestures
             return target.Onto is { } into
                 ? new DesktopDrop(
                     into == overlay ? GestureKind.Move : GestureKind.Merge,
-                    off.Alone ? OverlayEdits.ItemInto(config, off.Item, into, target) : OverlayEdits.PillInto(config, off.Item, into, target.Before))
+                    off.Alone
+                        ? OverlayEdits.ItemInto(config, off.Item, into, target)
+                        : OverlayEdits.PillInto(config, off.Item, into, target.Before, target.Within))
                 : new DesktopDrop(GestureKind.DragOff, OverlayEdits.DragOff(config, off.Item, dropped, mark, off.Alone));
         }
 
@@ -185,6 +187,26 @@ public static class DesktopGestures
             : new Position(shown.Left - gap - width >= work.Left ? shown.Left - gap - width : shown.Right + gap, shown.Top + ((shown.Height - height) / 2));
         var mark = Snaps.Near(screens, orientation, width, height, at, magnets: false);
         return Release(config, overlay, new Carried(pill), Snaps.Inside(at, screens, width, height), default, mark);
+    }
+
+    /// <summary>
+    /// The items of the overlay <paramref name="onto"/> whose pills a drop of <paramref name="carried"/> lands within, so it
+    /// joins them: every pill of its label, its own for an item carried alone, never its own for a pill, which stays put.
+    /// </summary>
+    public static IReadOnlySet<string> Within(ThermiConfig config, Carried carried, int onto)
+    {
+        if (ConfigEdits.Find(config, carried.Item) is not var (from, index) || !ConfigEdits.HasOverlay(config, onto))
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var label = OverlayLayout.RunLabels(config.Overlays[from].Items)[index];
+        var (first, last) = carried.Alone || from != onto ? (-1, -1) : ItemEdits.PillOf(config.Overlays[from], index);
+        var items = config.Overlays[onto].Items;
+        var labels = OverlayLayout.RunLabels(items);
+        return items.Where((_, at) => label is not null && labels[at] == label && (at < first || at > last))
+            .Select(item => item.Id)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>The ids of the items a drag of that item's pill takes off, in their order; none for an item the settings lack.</summary>

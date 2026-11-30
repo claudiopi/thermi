@@ -121,7 +121,7 @@ public sealed class OverlayPressTests : IDisposable
 
         public IReadOnlyList<PixelRect?> Shown() => [];
 
-        public DropTarget JoinAt(int onto, Position cursor, string? alone) => new(onto, null);
+        public DropTarget JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => new(onto, null);
 
         public EditResult Settle(ThermiConfig before, ThermiConfig after) => new(after);
 

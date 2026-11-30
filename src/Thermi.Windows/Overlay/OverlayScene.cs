@@ -42,7 +42,7 @@ internal sealed record OverlayActions(
     /// Where a drop at a point of the screen joins an overlay: before the pill of its item drawn first past it, null past its
     /// last; or, for the item named, carried alone over its own pill there, before that pill's item drawn first past it.
     /// </summary>
-    public Func<int, Position, string?, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
+    public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
     /// <summary>
     /// A gesture's or a menu's settings, with each overlay it pushed along a taskbar keeping the place it was pushed to,

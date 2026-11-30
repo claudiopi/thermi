@@ -362,8 +362,8 @@ internal sealed partial class OverlayWindow : IDisposable
     }
 
     /// <summary>Where a drop at a point of the screen joins this overlay, as <see cref="PaintedPlaces.JoinAt"/> says.</summary>
-    internal DropTarget JoinAt(Position cursor, string? alone) =>
-        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(_index, x, y, alone, Painted?.Look.Orientation == Orientation.Vertical) : default;
+    internal DropTarget JoinAt(Position cursor, IReadOnlySet<string> within) =>
+        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(_index, x, y, within, Painted?.Look.Orientation == Orientation.Vertical) : default;
 
     internal string? ItemAt(Position cursor) => OnPicture(cursor) is var (x, y) ? _painter.Places.At(x, y)?.Id : null;
 
