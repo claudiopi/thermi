@@ -106,7 +106,7 @@ public sealed record HostDesktop(
         {
             [DesktopBar.TopBar] = BarWords(
                 NameText.TopBar, PlaceText.OnTopBar, OverlayPageText.TopBarHint, OverlayPageText.MatchTopBar, OverlayPageText.SizeOnTopBar,
-                (OverlayPageText.NoRoomOnTopBar, OverlayPageText.NoRoomHintOnTopBar), OverlayPageText.BelowTopBar),
+                (OverlayPageText.NoRoomOnTopBar, OverlayPageText.NoRoomHintOnTopBar), OverlayPageText.CornerOffTopBar),
             [DesktopBar.Panel] = BarWords(
                 NameText.Panel, PlaceText.OnPanel, OverlayPageText.PanelHint, OverlayPageText.MatchPanel, OverlayPageText.SizeOnPanel,
                 (OverlayPageText.NoRoomOnPanel, OverlayPageText.NoRoomHintOnPanel), OverlayPageText.BesidePanel),

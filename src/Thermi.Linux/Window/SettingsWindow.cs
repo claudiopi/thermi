@@ -19,8 +19,9 @@ internal sealed class SettingsWindow : IDisposable
     /// <summary>Where the page is served from: a navigation anywhere else is refused.</summary>
     internal const string Origin = PageServer.Scheme + "://app/";
 
-    // GNOME maximizes a new window that covers more than 80 % of its work area, which GTK does not know: of the whole
-    // monitor, 75 % leaves room for a top bar.
+    // GNOME maximizes a new window that covers more than 80 % of its work area, which GTK does not know: 75 % of the whole
+    // monitor each way stays under it beside a top bar and Ubuntu's dock. GTK lets a window choose no place of its own, so
+    // unlike Windows' it keeps clear of no free overlay; the desktop places it.
     private const double MostOfTheScreen = 0.75;
 
     private const string Active = "is-active";

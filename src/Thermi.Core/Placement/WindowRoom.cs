@@ -41,7 +41,8 @@ public static class WindowRoom
     /// width where 90 % of it is under 860 px and the whole is not, since the strips of desktop 90 % would keep there, under
     /// 48 px a side, are too thin to use. Each free overlay it covers shortens it on the side that loses the least, as long
     /// as it keeps its minimum. There is at least one monitor. Where the desktop maximizes a window that covers most of its
-    /// work area, as GNOME's does past 80 %, it covers at most <paramref name="most"/> of it, smaller on both sides alike.
+    /// work area, as GNOME's does past 80 %, it covers at most <paramref name="most"/> of it each way, as long as it keeps its
+    /// minimum.
     /// </summary>
     public static PixelRect First(ThermiConfig config, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect> freeOverlays, double most = 1)
     {
@@ -50,9 +51,8 @@ public static class WindowRoom
         var share = (int)(work.Width * FirstShare);
         var width = Math.Max(minimum.Width, share < WholeWidthUnder && work.Width >= WholeWidthUnder ? work.Width : Math.Min(FirstWidth, share));
         var height = Math.Max(minimum.Height, Math.Min(FirstHeight, (int)(work.Height * FirstShare)));
-        var shrink = Math.Min(1, Math.Sqrt(most * work.Width * work.Height / ((double)width * height)));
-        width = Math.Max(minimum.Width, (int)(width * shrink));
-        height = Math.Max(minimum.Height, (int)(height * shrink));
+        width = Math.Max(minimum.Width, Math.Min(width, (int)(work.Width * most)));
+        height = Math.Max(minimum.Height, Math.Min(height, (int)(work.Height * most)));
         var left = work.Left + ((work.Width - width) / 2);
         var top = work.Top + ((work.Height - height) / 2);
         return freeOverlays.Aggregate(new PixelRect(left, top, left + width, top + height), (window, overlay) => Off(window, overlay, minimum));

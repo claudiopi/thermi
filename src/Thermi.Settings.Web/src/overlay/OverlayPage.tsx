@@ -10,7 +10,7 @@ import { ColorsCard } from './ColorsCard';
 import { Placement } from './Placement';
 import { TextAndShape } from './TextAndShape';
 import { displays, placeText } from './placeModel';
-import { useMonitors } from './useOverlayReads';
+import { useMonitors, usePlaces } from './useOverlayReads';
 import './overlay.css';
 
 export interface OverlayPageProps {
@@ -23,6 +23,7 @@ export function OverlayPage({ data, overlay, onOverlayEdit }: OverlayPageProps) 
   const t = useText();
   const edit = useEdit();
   const shown = displays(useMonitors(data.changes));
+  const places = usePlaces(data.changes);
   // Closed on each overlay's page, as More options is on each item's: the pane keys the page by its overlay.
   const [textOpen, setTextOpen] = useState(false);
   const [colorsOpen, setColorsOpen] = useState(false);
@@ -32,7 +33,7 @@ export function OverlayPage({ data, overlay, onOverlayEdit }: OverlayPageProps) 
     return null;
   }
   const count = one.items.length;
-  const place = placeText(one, shown, t);
+  const place = placeText(one, shown, t, places[overlay] ?? null);
   const name = overlayName(one, overlay, t);
   return (
     <div className="t-ov t-page">
@@ -63,7 +64,7 @@ export function OverlayPage({ data, overlay, onOverlayEdit }: OverlayPageProps) 
           <TextAndShape overlay={overlay} style={one.style} open={textOpen} onOpen={setTextOpen} />
           <ColorsCard overlay={overlay} style={one.style} drawn={data.view.colors[overlay]} open={colorsOpen} onOpen={setColorsOpen} />
         </section>
-        <Placement data={data} overlay={overlay} shown={shown} lockOpen={lockOpen} onLockOpen={setLockOpen} />
+        <Placement data={data} overlay={overlay} shown={shown} places={places} lockOpen={lockOpen} onLockOpen={setLockOpen} />
       </div>
       {data.settings.overlays.length > 1 && (
         <div className="t-pane-foot">

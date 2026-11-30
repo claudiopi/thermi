@@ -732,8 +732,8 @@
   <data name="OverlayPageText.ColorBlack" xml:space="preserve">
     <value>Negro</value>
   </data>
-  <data name="OverlayPageText.BelowTopBar" xml:space="preserve">
-    <value>Bajo la barra superior (en vertical no cabe en ella)</value>
+  <data name="OverlayPageText.CornerOffTopBar" xml:space="preserve">
+    <value>En la esquina inferior derecha (en vertical no cabe en la barra superior)</value>
   </data>
   <data name="OverlayPageText.BesidePanel" xml:space="preserve">
     <value>Junto al panel (en vertical no cabe en él)</value>
@@ -745,7 +745,7 @@
     <value>Junto a la barra de tareas (no hay espacio en ella a este tamaño)</value>
   </data>
   <data name="OverlayPageText.NoRoomHintOnTopBar" xml:space="preserve">
-    <value>Bajo la barra superior (no hay espacio en ella a este tamaño)</value>
+    <value>En la esquina inferior derecha (no hay espacio en la barra superior a este tamaño)</value>
   </data>
   <data name="OverlayPageText.NoRoomHintOnPanel" xml:space="preserve">
     <value>Junto al panel (no hay espacio en él)</value>

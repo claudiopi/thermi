@@ -52,12 +52,17 @@ describe('where an overlay sits', () => {
     ]);
   });
 
+  // One C# shows beside its taskbar is named by the corner it shows in: bottom right off GNOME's top bar, top right below the Mac's menu bar.
   test.each([
     { overlay: { position: { x: 5, y: 5 } }, text: 'nametext.floating' },
-    { overlay: { snap: { spot: 'top-left' } }, text: 'Snapspot.topleft' },
-    { overlay: { snap: { spot: 'top-left', monitor: 'm2' } }, text: 'overlaypagetext.spotonmonitor Snapspot.topleft 2' },
-  ] satisfies { overlay: Partial<Overlay>; text: string }[])('says where $overlay sits', ({ overlay, text }) => {
-    expect(placeText({ name: 'A', items: [], ...overlay }, shown, lower)).toBe(text);
+    { overlay: { snap: { spot: 'taskbar' } }, place: { x: 1600, y: 1000, width: 300, height: 30, beside: true }, text: 'Snapspot.bottomright' },
+    {
+      overlay: { snap: { spot: 'taskbar', monitor: 'm2' } },
+      place: { x: 1600, y: 40, width: 300, height: 30, beside: true },
+      text: 'overlaypagetext.spotonmonitor Snapspot.topright 2',
+    },
+  ] satisfies { overlay: Partial<Overlay>; place?: OverlayPlace; text: string }[])('says where $overlay sits', ({ overlay, place, text }) => {
+    expect(placeText({ name: 'A', items: [], ...overlay }, shown, lower, place ?? null)).toBe(text);
   });
 
   // Rows: each taskbar's state, read from the overlay's own display, and whether C# says it shows beside it, is an operand of its condition.

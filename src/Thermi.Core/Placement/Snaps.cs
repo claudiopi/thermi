@@ -67,7 +67,7 @@ public static class Snaps
         }
 
         var raised = last is ({ } snap, var box) && snap == overlay.Snapped
-            && OnTaskbar(overlay, screens) is var (screen, bar) && !box.Overlaps(bar) && InBand(box, bar, screen);
+            && OnTaskbar(overlay, screens) is var (screen, bar) && !box.Overlaps(bar) && (InBand(box, bar, screen) || Cornered(screen));
         var (place, spot) = Place(overlay, screens, width, height, raised);
         var (x, y) = overlay.Oled ? OledCare.Shift(spot, running) : (0, 0);
         return new Position(place.X + x, place.Y + y);
@@ -312,8 +312,10 @@ public static class Snaps
     }
 
     // Where it cannot sit on a taskbar (vertical overlay, side, hidden or no taskbar, or no room clear of its parts), the
-    // offset is from the monitor's left edge, and it sits beside the bar: below one at the top, as GNOME's top bar, else at
-    // the work area's bottom. One too wide for the room before the notification area ends where it would on the taskbar.
+    // offset is from the monitor's left edge, and it sits beside the bar: below one at the top, as the Mac's menu bar, else
+    // at the work area's bottom. One too wide for the room before the notification area ends where it would on the taskbar.
+    // A bar at the top with rooms for overlays, as GNOME's top bar, that has none for this one leaves it in the work area's
+    // bottom-right corner: below the bar it would cover a maximized window's caption buttons.
     private static Position OnTaskbar(Screen screen, int? offset, Orientation orientation, int width, int height, bool raised)
     {
         var bar = orientation == Orientation.Horizontal ? TaskbarOf(screen) : null;
@@ -327,17 +329,22 @@ public static class Snaps
 
         var margin = Scaled(Margin, screen);
         var work = Clear(screen);
-        var left = offset is { } kept ? screen.Bounds.Left + kept : work.Right - margin - width;
-        if (bar is { } over && !BeforeTray(screen, over, needs))
+        var cornered = Cornered(screen);
+        var left = offset is { } kept && !cornered ? screen.Bounds.Left + kept : work.Right - margin - width;
+        if (!cornered && bar is { } over && !BeforeTray(screen, over, needs))
         {
             left = Limit(screen, over) - width;
         }
 
-        var top = screen.Taskbar is { } above && above.Bottom <= work.Top && above.Height > 0
+        var top = !cornered && screen.Taskbar is { } above && above.Bottom <= work.Top && above.Height > 0
             ? work.Top + margin
             : Math.Max(work.Top, work.Bottom - margin - height);
         return new Position(Math.Clamp(left, work.Left, Math.Max(work.Left, work.Right - width)), top);
     }
+
+    // A bar at the top whose parts leave rooms for overlays; the Mac's menu bar, all one part, holds none.
+    private static bool Cornered(Screen screen) =>
+        TaskbarOf(screen) is { } bar && bar.Bottom <= Clear(screen).Top && BarParts.Any(screen) && BarParts.Fits(screen, bar, 1);
 
     /// <summary>
     /// Where a free overlay at <paramref name="free"/> shows, whole and off any taskbar: inside the work area of the monitor

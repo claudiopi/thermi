@@ -128,7 +128,7 @@ public enum OverlayPageText
     NoRoomAtBottomEdge,
 
     /// <summary>Each bar's words for <see cref="AboveTaskbar"/>: where a vertical overlay snapped to it sits.</summary>
-    BelowTopBar,
+    CornerOffTopBar,
     BesidePanel,
     VerticalAtBottomEdge,
 

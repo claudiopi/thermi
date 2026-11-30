@@ -25,12 +25,12 @@ public sealed class PlacementTests
     // Overlays on a top bar, each `offset:width` along it or `tray:width` with none, 24 px high, `moved` when the first was
     // just moved there from the desktop: where each shows, and whether the move is refused. Each sits in the room between
     // the bar's parts that holds it, nearest where it would go, and never covers one, its row's pushes kept within that
-    // room; where none holds it, it shows below the top bar, as a vertical one does, and a move there is refused, as onto
-    // a full taskbar. The settings window is closed.
+    // room; where none holds it, it shows in the work area's bottom-right corner, clear of a maximized window's caption
+    // buttons, as a vertical one does, and a move there is refused, as onto a full taskbar. The settings window is closed.
     [Theory] // Rows: Debian's, Ubuntu's and the landing page's reproductions, each gap kept or changed, a row's push, the refusal
-    [InlineData("debian moved tray:545", "727,40 refused")]
-    [InlineData("ubuntu tray:558", "714,40")]
-    [InlineData("landing tray:813", "1095,60")]
+    [InlineData("debian moved tray:545", "727,768 refused")]
+    [InlineData("ubuntu tray:558", "714,768")]
+    [InlineData("landing tray:813", "1095,1044")]
     [InlineData("debian tray:380", "742,4")]
     [InlineData("debian 0:300", "80,4")]
     [InlineData("debian 800:420", "125,4")]
@@ -58,13 +58,13 @@ public sealed class PlacementTests
     // `offset:closed/open` or `tray:closed/open` wide, its width with the window closed and open, 24 px high, fitted in
     // turn as their painters fit them. Where each shows, at what width, and whether beside its bar. On a bar with parts,
     // one whose size with the window closed sits in a room between them keeps to that room, shrinking to fit it beside the
-    // others there, smaller than at 100 % too; one that fits in none even then shows beside the bar, as with the window
-    // closed. Windows' taskbar, which tells no parts, holds the one before back over the app buttons, as ever.
+    // others there, smaller than at 100 % too; one that fits in none even then shows off the bar, in the bottom-right
+    // corner, as with the window closed. Windows' taskbar, which tells no parts, holds the one before back over the app buttons, as ever.
     [Theory] // Rows: alone, alone where it slides to fit, shared, beside the bar, and Windows' taskbar
     [InlineData("debian 300:200/600", "300,4@245")]
     [InlineData("debian 300:200/250", "295,4@250")]
     [InlineData("debian 100:200/400 400:100/100", "100,4@337 445,4@100")]
-    [InlineData("landing tray:813/900", "1008,60@900 beside")]
+    [InlineData("landing tray:813/900", "1008,1044@900 beside")]
     [InlineData("taskbar 600:300/300 tray:500/500", "184,764@300 492,764@500")]
     public void WhileTheWindowIsOpenAnOverlayKeepsToItsRoomOnTheBar(string overlays, string shown)
     {

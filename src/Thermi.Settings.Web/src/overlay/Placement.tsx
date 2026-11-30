@@ -1,4 +1,4 @@
-import type { Monitor, Overlay, SnapSpot, Value } from '../bridge/bridge.g';
+import type { Monitor, Overlay, OverlayPlace, SnapSpot, Value } from '../bridge/bridge.g';
 import { useEdit, type WindowData } from '../bridge/useWindow';
 import { Expander } from '../app/Expander';
 import { SwitchLine } from '../app/SwitchLine';
@@ -7,13 +7,14 @@ import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
 import { MonitorMap } from './MonitorMap';
 import { placedOf, positionHint, snapAt } from './placeModel';
-import { usePlaces } from './useOverlayReads';
 
 export interface PlacementProps {
   data: WindowData;
   overlay: number;
   /** The displays, the main one first. */
   shown: readonly Monitor[];
+  /** Where each overlay shows, as C# works it out. */
+  places: readonly (OverlayPlace | null)[];
   lockOpen: boolean;
   onLockOpen: (open: boolean) => void;
 }
@@ -37,11 +38,10 @@ function lockSummary(one: Overlay, say: (key: TextKey, ...blanks: string[]) => s
   return on.length === 0 ? say('OverlayPageText.AllOff') : on.reduce((joined, next) => say('OverlayPageText.SummaryJoin', joined, next));
 }
 
-export function Placement({ data, overlay, shown, lockOpen, onLockOpen }: PlacementProps) {
+export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }: PlacementProps) {
   const t = useText();
   const edit = useEdit();
   const news = useNews();
-  const places = usePlaces(data.changes);
   const one = data.settings.overlays[overlay];
   if (one === undefined) {
     return null;

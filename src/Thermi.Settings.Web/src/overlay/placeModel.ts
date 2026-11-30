@@ -86,13 +86,19 @@ export function moveToDisplay(overlay: Overlay, display: Monitor): { [field: str
 
 const capital = (text: string): string => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
-/** Where the overlay sits, as "On the taskbar" or "Top right corner, display 2". */
-export function placeText(overlay: Overlay, shown: readonly Monitor[], say: Say): string {
+/**
+ * Where the overlay sits, as "On the taskbar" or "Top right corner, display 2". One C# shows beside its taskbar for want
+ * of room on it, at `place`, is named by the right corner it shows in: the bottom one off GNOME's top bar.
+ */
+export function placeText(overlay: Overlay, shown: readonly Monitor[], say: Say, place: OverlayPlace | null = null): string {
   const placed = placedOf(overlay, shown);
   if (placed === null) {
     return say('NameText.Floating');
   }
-  const spot = capital(say(spotKey(placed.spot)));
+  const bounds = shown[placed.display]?.bounds;
+  const off = placed.spot === 'taskbar' && place?.beside === true && bounds !== undefined;
+  const high = off && place.y + place.height / 2 < bounds.y + bounds.height / 2;
+  const spot = capital(say(spotKey(off ? (high ? 'top-right' : 'bottom-right') : placed.spot)));
   return placed.display === 0 ? spot : say('OverlayPageText.SpotOnMonitor', spot, placed.display + 1);
 }
 

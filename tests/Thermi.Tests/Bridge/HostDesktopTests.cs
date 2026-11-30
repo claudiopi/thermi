@@ -36,7 +36,7 @@ public sealed class HostDesktopTests
     [InlineData("Budgie:GNOME", false, NameText.Panel, OverlayPageText.BesidePanel)]
     [InlineData("Hyprland", false, NameText.BottomEdge, OverlayPageText.VerticalAtBottomEdge)]
     [InlineData("", false, NameText.BottomEdge, OverlayPageText.VerticalAtBottomEdge)]
-    [InlineData("", true, NameText.TopBar, OverlayPageText.BelowTopBar)]
+    [InlineData("", true, NameText.TopBar, OverlayPageText.CornerOffTopBar)]
     public void TheTaskbarsOverlayIsNamedForTheDesktopsBar(string desktops, bool shell, NameText name, OverlayPageText vertical)
     {
         var words = new HostDesktop(HostOs.Linux, Bar: HostDesktop.BarOf(desktops, shell)).Words(Texts.English);

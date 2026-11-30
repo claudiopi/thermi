@@ -16,7 +16,9 @@ public sealed class WindowRoomTests
     {
         var side = At(1000, 800, left: 2560);
         var onSide = new ThermiConfig { Overlays = [new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight, side.Id) }] };
-        // GNOME maximizes a window past 80 % of its work area, so on Linux the first size covers at most 75 % of the monitor.
+        // GNOME maximizes a window past 80 % of its work area, so on Linux the first size covers at most 75 % of it each way:
+        // Ubuntu's 1280 × 800, its dock at the left and its top bar, maximized it at 75 % of its area.
+        var ubuntu = new Screen("ubuntu", true, new PixelRect(0, 0, 1280, 800), new PixelRect(66, 32, 1280, 800), 1);
         (ThermiConfig Config, Screen[] Screens, PixelRect[] Free, double Most, PixelRect First)[] places =
         [
             (new ThermiConfig(), [At(2560, 1392)], [], 1, new PixelRect(530, 246, 2030, 1146)),
@@ -24,8 +26,9 @@ public sealed class WindowRoomTests
             (new ThermiConfig(), [At(900, 700)], [], 1, new PixelRect(0, 35, 900, 665)),
             (new ThermiConfig(), [At(1000, 800)], [new PixelRect(900, 100, 1000, 140)], 1, new PixelRect(50, 40, 900, 760)),
             (onSide, [At(2560, 1392), side], [], 1, new PixelRect(2610, 40, 3510, 760)),
-            (new ThermiConfig(), [At(1600, 1000)], [], 0.75, new PixelRect(107, 67, 1492, 933)),
-            (new ThermiConfig(), [At(1920, 1080)], [], 0.75, new PixelRect(210, 90, 1710, 990)),
+            (new ThermiConfig(), [At(1600, 1000)], [], 0.75, new PixelRect(200, 125, 1400, 875)),
+            (new ThermiConfig(), [At(1920, 1080)], [], 0.75, new PixelRect(240, 135, 1680, 945)),
+            (new ThermiConfig(), [ubuntu], [], 0.75, new PixelRect(218, 128, 1128, 704)),
         ];
         (int Window, ListLayout List)[] lists =
             [(1500, new(344, false)), (1200, new(296, false)), (760, new(243, false)), (600, new(240, false)), (599, new(320, true)), (360, new(306, true))];
