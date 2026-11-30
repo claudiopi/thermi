@@ -58,9 +58,10 @@ public sealed class AgentDoorTests : IDisposable
         Assert.Equal(AgentSchema.Current, (int)answer["schema"]!);
         Assert.NotEmpty(answer["monitors"]!.AsArray());
 
-        // The door runs the agents' commands and preview alone, a saved snapshot's picture too, and its help goes where no
-        // JSON is read.
+        // The door runs the agents' commands, preview, a saved snapshot's picture too, and cpu-load alone, and its help goes
+        // where no JSON is read.
         Assert.Equal(2, (await DesktopProcess.RunAsync(Cli, ["elevated", "start-sensors"], TimeSpan.FromSeconds(60), _folder.Profile)).Code);
+        Assert.Equal(0, (await DesktopProcess.RunAsync(Cli, ["cpu-load", "1"], TimeSpan.FromSeconds(60), _folder.Profile)).Code);
         var png = Path.Combine(folder, "preview.png");
         var snapshot = TestRecordings.Path(TestRecordings.Admin);
         var (painted, _) = await DesktopProcess.RunAsync(Cli, ["preview", snapshot, png], TimeSpan.FromSeconds(60), _folder.Profile);

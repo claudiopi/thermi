@@ -63,7 +63,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData(true, "elevated", InstallDriver.Verb)]
     public void AWordItDoesNotKnowExitsWithTwo(bool known, params string[] words)
     {
-        var request = ThermiCommands.Parse(words, out var errors);
+        var request = ThermiCommands.Parse(words, door: false, out var errors);
 
         Assert.Equal(known ? new ElevatedRequest(words[^1]) : (IThermiRequest?)null, request);
         Assert.Equal(!known, errors.Count > 0);
@@ -189,13 +189,13 @@ public sealed class CommandLineTests : IDisposable
     [InlineData("1.5", null)]
     public void ALoadRunsForWholeSecondsUpToTenMinutes(string seconds, int? expected)
     {
-        Assert.Equal(expected, (ThermiCommands.Parse(["cpu-load", seconds], out _) as CpuLoadRequest)?.Seconds);
+        Assert.Equal(expected, (ThermiCommands.Parse(["cpu-load", seconds], door: false, out _) as CpuLoadRequest)?.Seconds);
     }
 
     [Fact]
     public void HelpIsAnsweredByTheCommandLine()
     {
-        Assert.IsType<BuiltInRequest>(ThermiCommands.Parse(["--help"], out _));
+        Assert.IsType<BuiltInRequest>(ThermiCommands.Parse(["--help"], door: false, out _));
         Assert.IsType<SensorBuiltIn>(SensorCommands.Parse(["--help"], out _));
     }
 

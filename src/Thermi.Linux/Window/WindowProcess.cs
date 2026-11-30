@@ -192,7 +192,7 @@ internal static class WindowProcess
 
     // A second request's overlay and item, as the first one's are the bridge's start; none for the window as it is.
     private static DesktopPickEventArgs? PickOf(string[] line) =>
-        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _)
+        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
             is SettingsRequest { Overlay: > 0 } again
             ? new DesktopPickEventArgs(again.Overlay - 1, again.Item, again.SizeRow ? SelectHow.Size : SelectHow.DoubleClick)
             : null;

@@ -34,7 +34,9 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         var time = TimeProvider.System;
-        var request = ThermiCommands.Parse(args, out var errors);
+        // The console door runs the agents' commands, preview and cpu-load alone: never the overlay, the window or the elevated mode.
+        var door = ThermiCommands.IsConsoleDoor(Environment.ProcessPath);
+        var request = ThermiCommands.Parse(args, door, out var errors);
         if (request is null)
         {
             CommandLineOutput.Borrow(STD_HANDLE.STD_ERROR_HANDLE);
@@ -45,9 +47,6 @@ internal static class Program
 
             return 2;
         }
-
-        // The console door runs the agents' commands and preview alone: never the overlay, the window or the elevated mode.
-        var door = ThermiCommands.IsConsoleDoor(Environment.ProcessPath);
 
         // Before any window, WebView2 or file: an install's start of the overlay can still come with an elevated client's
         // token where no shell runs to start it unelevated, and a log written then would be an elevated write into the
@@ -66,10 +65,10 @@ internal static class Program
 
             // preview is one command, its saved snapshot's form too, so the door runs it as its help lists it.
             PreviewRequest preview => await Preview.RunAsync(preview, time),
+            CpuLoadRequest load => await CpuLoad.RunAsync(load.Seconds, time),
             _ when door => await HelpAsync(),
             OverlayRequest overlay => await RunOverlayAsync(overlay, time),
             SettingsRequest window => await RunWindowAsync(window, time),
-            CpuLoadRequest load => await CpuLoad.RunAsync(load.Seconds, time),
             ElevatedRequest elevated => await RunElevatedAsync(elevated.Verb, time),
             _ => 2,
         };
@@ -151,7 +150,7 @@ internal static class Program
     // The console door runs no overlay: with no command, it says what it does, as a mistyped command does, and exits with 2.
     private static async Task<int> HelpAsync()
     {
-        if (ThermiCommands.Parse(["--help"], out _) is BuiltInRequest help)
+        if (ThermiCommands.Parse(["--help"], door: true, out _) is BuiltInRequest help)
         {
             await help.Parsed.InvokeAsync(new System.CommandLine.InvocationConfiguration { Output = Console.Error });
         }

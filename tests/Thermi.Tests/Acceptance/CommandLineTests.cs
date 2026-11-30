@@ -88,7 +88,25 @@ public sealed class CommandLineTests
         Assert.Null(Parse(["preview", "--icon", "thermi"], out _));
     }
 
+    // thermi-cli starts no overlay and no window, so its help lists none of their commands, which it answers with its help
+    // and 2 as a word it does not know.
+    [Fact]
+    public void TheCliListsNoneOfTheOverlaysCommands()
+    {
+        string[] overlays = [Launches.SettingsCommand, Launches.ShowCommand, Launches.HideCommand];
+
+        Assert.Equal(overlays.Order(), Listed(door: false).Intersect(overlays).Order());
+        Assert.Empty(Listed(door: true).Intersect(overlays));
+    }
+
+    private static IEnumerable<string> Listed(bool door)
+    {
+        var help = ThermiCommandLine.Parse(["--help"], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door, out _);
+        var commands = Assert.IsType<BuiltInRequest>(help).Parsed.RootCommandResult.Command.Subcommands;
+        return commands.Where(command => !command.Hidden).Select(command => command.Name);
+    }
+
     // Every OS's command line, with no command of a host's own and none it refuses.
     private static IThermiRequest? Parse(IReadOnlyList<string> args, out IReadOnlyList<string> errors) =>
-        ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out errors);
+        ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out errors);
 }
