@@ -182,14 +182,16 @@ public sealed partial class PackageTests
             return zipped;
         }
 
-        using var archive = ZipFile.Open(zipped, ZipArchiveMode.Create);
+        await using var archive = await ZipFile.OpenAsync(zipped, ZipArchiveMode.Create, cancel);
         archive.CreateEntry("thermi.app/Contents/Info.plist");
         var unsafeEntry = archive.CreateEntry(row switch
         {
             Zipped.Link => "thermi.app/Contents/MacOS/thermi-sensors",
             Zipped.ClimbsOut => "thermi.app/../escaped",
             Zipped.Backslash => "thermi.app/Contents\\..\\..\\escaped",
-            _ => "thermi.app/contents/info.plist",
+            Zipped.Twice => "thermi.app/contents/info.plist",
+            Zipped.ThermisApp => throw new ArgumentOutOfRangeException(nameof(row), row, "ditto zips thermi's app above."),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such zip."),
         });
 
         // A link's type in the top bits of its mode, as a Mac's zip records one; the entry's text would be where it points.
