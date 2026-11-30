@@ -18,6 +18,12 @@ internal sealed record SensorServe(bool Console, string? Replay) : ISensorReques
 /// </summary>
 internal sealed record SensorRecord(string? Dump, string? Raw, int Seconds, string? Replay) : ISensorRequest;
 
+/// <summary>
+/// <c>--check-updates</c>, one check of the stable channel now, as launchd's agent makes every four hours; with
+/// <c>--from &lt;url&gt;</c>, of a test channel the build's keys sign, in place of the build's own.
+/// </summary>
+internal sealed record SensorCheck(Uri? From) : ISensorRequest;
+
 /// <summary><c>--help</c> or <c>--version</c>, which System.CommandLine answers itself.</summary>
 internal sealed record SensorBuiltIn(ParseResult Parsed) : ISensorRequest;
 
@@ -30,7 +36,7 @@ internal static class SensorCommands
         var options = new Options();
         var command = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
-            options.Console, options.Dump, options.Raw, options.Seconds, options.Replay,
+            options.Console, options.Dump, options.Raw, options.Seconds, options.Replay, options.CheckUpdates, options.From,
         };
         command.Validators.Add(options.Validate);
         var parsed = command.Parse(args);
@@ -57,6 +63,10 @@ internal static class SensorCommands
 
         public Option<string> Replay { get; } = new("--replay") { Description = "Reads a recording --raw saved in place of the Mac." };
 
+        public Option<bool> CheckUpdates { get; } = new("--check-updates") { Description = "Checks for an update of thermi now, and takes it." };
+
+        public Option<Uri> From { get; } = new("--from") { Description = "With --check-updates, a test channel the build's keys sign." };
+
         public void Validate(CommandResult result)
         {
             var records = result.GetResult(Dump) is not null || result.GetResult(Raw) is not null;
@@ -69,10 +79,22 @@ internal static class SensorCommands
             {
                 result.AddError("--console goes without --dump and --raw.");
             }
+
+            var checks = result.GetResult(CheckUpdates) is not null;
+            if (result.GetResult(From) is not null && !checks)
+            {
+                result.AddError("--from needs --check-updates.");
+            }
+
+            if (checks && (records || result.GetResult(Console) is not null || result.GetResult(Replay) is not null))
+            {
+                result.AddError("--check-updates goes alone, or with --from.");
+            }
         }
 
         public ISensorRequest Request(ParseResult parsed) =>
-            parsed.GetValue(Dump) is not null || parsed.GetValue(Raw) is not null
+            parsed.GetValue(CheckUpdates) ? new SensorCheck(parsed.GetValue(From))
+            : parsed.GetValue(Dump) is not null || parsed.GetValue(Raw) is not null
                 ? new SensorRecord(parsed.GetValue(Dump), parsed.GetValue(Raw), parsed.GetValue(Seconds) ?? 1, parsed.GetValue(Replay))
                 : new SensorServe(parsed.GetValue(Console), parsed.GetValue(Replay));
 

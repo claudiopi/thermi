@@ -42,12 +42,15 @@
   <!-- Where the service checks for updates and the public keys it trusts (docs/adr/0008-updates.md): a build without them
        never updates itself. A release build names the SHA-256 thumbprints of the certificates, separated by semicolons, one
        of which must sign every version's catalog. The release workflow gives the real ones; scripts/install.ps1
-       -UpdatesFrom a test channel's, with no signer. -->
+       -UpdatesFrom a test channel's, with no signer. The Mac's service takes an app only when its code signature is of the
+       Developer ID team named here, and notarized: with none, as a build signed ad hoc, it takes none
+       (docs/adr/0026-mac-updates.md). -->
   <ItemGroup Condition="'$(ThermiUpdatesFrom)' != ''">
     <AssemblyMetadata Include="ThermiUpdatesFrom" Value="$(ThermiUpdatesFrom)" />
     <AssemblyMetadata Include="ThermiUpdatesKey" Value="$(ThermiUpdatesKey)" />
     <AssemblyMetadata Include="ThermiUpdatesBackupKey" Value="$(ThermiUpdatesBackupKey)" />
     <AssemblyMetadata Include="ThermiUpdatesSigners" Value="$(ThermiUpdatesSigners)" />
+    <AssemblyMetadata Include="ThermiUpdatesTeam" Value="$(ThermiUpdatesTeam)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -46,6 +46,9 @@ public sealed record Manifest
 
     public static readonly IReadOnlyList<string> Processors = ["x64", "arm64"];
 
+    /// <summary>What a Mac asks a manifest for, in place of a processor of Windows': <see cref="Mac"/>.</summary>
+    public const string MacApp = "macos-arm64";
+
     /// <summary>How long a manifest counts after it is signed: the levers sign each channel again within it.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(45);
 
@@ -72,6 +75,8 @@ public sealed record Manifest
     /// key a Windows service checks against its processors, so a manifest that offers the Mac too still opens on every PC.
     /// </summary>
     public Package? Mac { get; init; }
+
+    public Package? PackageFor(string processor) => processor == MacApp ? Mac : Packages.GetValueOrDefault(processor);
 
     public int Rollout { get; init; } = 100;
 

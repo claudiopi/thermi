@@ -175,7 +175,7 @@ sequenceDiagram
     Mcp-->>Agent: done
 ```
 
-**A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. It runs only in a build given an update channel's address, and 0.9's builds have none: they never update themselves (`docs/RELEASES.md`). On Linux none of this runs: once thermi's signed repositories are live, the system's package manager installs a new version from them, and the package restarts the service on its new files (`docs/adr/0019-linux.md`); until then a person installs the new package over the old one.
+**A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. It runs only in a build given an update channel's address, and 0.9's builds have none: they never update themselves (`docs/RELEASES.md`). On a Mac the service checks a new `thermi.app` with `codesign`, thermi's Developer ID and notarized, swaps it whole for the old one in one rename, once its new service served a snapshot, and keeps the old one to go back to when the channel withdraws the new or it ends twice without stopping in its first ten minutes, as on Windows (`docs/adr/0026-mac-updates.md`). On Linux none of this runs: once thermi's signed repositories are live, the system's package manager installs a new version from them, and the package restarts the service on its new files (`docs/adr/0019-linux.md`); until then a person installs the new package over the old one.
 
 ```mermaid
 sequenceDiagram
@@ -221,8 +221,8 @@ sequenceDiagram
 | `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs. |
 | `src/Thermi.Releases` | `thermi-releases.exe`, the owner | Signs the update channels' manifests. |
 | `src/Thermi.Installer` | the MSIs | The machine's and the per-user installer, built with WiX. |
-| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket; not released | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008). |
-| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent; not released | The overlay's AppKit panels, `thermi preview`, and the settings window in WKWebView in a process of its own, on .NET for macOS, which builds only on a Mac (spec 008). |
+| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket; not released | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008); every four hours it checks for updates, and swaps in a new `thermi.app` that passes. |
+| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent; not released | The overlay's AppKit panels, the menu bar's items and the settings window in WebKit, on .NET for macOS, which builds only on a Mac (spec 008). |
 | `src/Thermi.MacOS.Cli` | `thermi-cli`, as you, on macOS; not released | `thermi-cli` on the Mac, a project apart from `thermi` so it never loads AppKit and answers over SSH: the service's socket, the settings in `~/Library/Application Support/thermi`, and Open at login as the overlay's LaunchAgent and launchd say it (spec 008). |
 | `tests/Thermi.Tests` | the test runner | Behavior from recordings, file formats, the agents' commands and MCP server, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | the test runner | Real pipes, the service, the painter, the settings file and the window. |
@@ -260,8 +260,8 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | Time | Code gets time from an injected `TimeProvider`, so tests run on a fake clock. | `AGENTS.md` |
 | Settings | A broken or newer file is never written over. Every writer holds the file's mutex. | `docs/adr/0005-settings-window-process.md` |
 | Budget | The overlay, the idle window and the service each stay under a CPU and memory budget. | `docs/adr/0001-architecture.md`, `scripts/measure.ps1` |
-| Updates | Off in 0.9, whose builds name no channel. Once on: on Windows, each version has its own folder behind launchers that never move, and a version runs only when its signatures hold; on Linux, the system's package manager updates thermi from its signed repository. | `docs/adr/0008-updates.md`, `docs/adr/0019-linux.md` |
-| Logs | The overlay, the window and the agents each log to `%LOCALAPPDATA%\thermi`, on Linux to `~/.local/state/thermi`, on a Mac to `~/Library/Logs/thermi`; the service to the Application event log, on Linux to the journal, and the per-user sensors to `%LOCALAPPDATA%\thermi\thermi-sensors.log`. | `AGENTS.md` |
+| Updates | Off in 0.9, whose builds name no channel. Once on: on Windows, each version has its own folder behind launchers that never move, and a version runs only when its signatures hold; on Linux, the system's package manager updates thermi from its signed repository; on a Mac, the service swaps the whole app for one of thermi's Developer ID, notarized. | `docs/adr/0008-updates.md`, `docs/adr/0019-linux.md`, `docs/adr/0026-mac-updates.md` |
+| Logs | The overlay, the window and the agents each log to `%LOCALAPPDATA%\thermi`, on Linux to `~/.local/state/thermi`, on a Mac to `~/Library/Logs/thermi`; the service to the Application event log, on Linux to the journal, and the per-user sensors to `%LOCALAPPDATA%\thermi\thermi-sensors.log`, and the Mac's service says its updates in `~/Library/Logs/thermi/thermi-sensors.log`. | `AGENTS.md` |
 
 ## Where to change what
 
@@ -280,7 +280,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | What the page may ask of C# | `src/Thermi.Core/Bridge/IWindowBridge.cs`, answered in `src/Thermi.App/Window` on every OS |
 | What an agent's command answers | `src/Thermi.Core/Agents`, served by `src/Thermi.Cli`, which reaches Windows through `src/Thermi.Windows/Agents`, Linux through `src/Thermi.Linux/Agents` and macOS through `src/Thermi.MacOS.Cli/Agents` |
 | What the service reads | `src/Thermi.Sensors.Windows/Reading`, `src/Thermi.Sensors.Linux/Reading` |
-| How updates switch and roll back | `src/Thermi.Core/Updates`, `src/Thermi.Sensors.Windows/Updates`; on Linux, the repositories' levers in `scripts/repository.ps1` |
+| How updates switch and roll back | `src/Thermi.Core/Updates`, `src/Thermi.Sensors.Windows/Updates`, `src/Thermi.Sensors.MacOS/Updates`; on Linux, the repositories' levers in `scripts/repository.ps1` |
 | Install and uninstall | `scripts/install.ps1`, `src/Thermi.Installer`; on Linux, `scripts/linux-packages.ps1` with `src/Thermi.Linux/Packaging` and `src/Thermi.Sensors.Linux/Packaging`; on a Mac, `scripts/macos-app.ps1` with `src/Thermi.MacOS/Agents` |
 
 Each project's `README.md` maps its folders.

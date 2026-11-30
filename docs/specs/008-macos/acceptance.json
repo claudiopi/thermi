@@ -245,6 +245,20 @@
       "description": "Given a session made for tests with the overlay running (a table of thermi hide, the app opened again with the overlays hidden, thermi show with none running and an overlay hidden), when thermi starts, then the overlay that runs does it, as spec 002's R215 to R217 say: hide hides the overlays, the app opened again shows them, and show with none running starts the overlay with the hidden one shown.",
       "check": "StartsGoToTheOverlayOnMacOS",
       "passes": false
+    },
+    {
+      "id": "A36",
+      "covers": ["R3"],
+      "description": "Given an update's zip (a table of thermi's app zipped as a release zips it, and zips holding a link, an entry that climbs out of the app, a name with a backslash, a name twice but for its case), when the service unpacks it, then it unpacks thermi's app whole, its signature intact, which the Developer ID requirement of a team refuses as signed ad hoc; and it refuses the rest before it writes anything.",
+      "check": "AnUpdatesZipUnpacksOnlyThermisAppWhole",
+      "passes": false
+    },
+    {
+      "id": "A37",
+      "covers": ["R3"],
+      "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, and the one that ends is refused for good.",
+      "check": "ANewAppsServiceServesBeforeItIsSwappedIn",
+      "passes": false
     }
   ]
 }

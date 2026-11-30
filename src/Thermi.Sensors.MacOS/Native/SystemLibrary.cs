@@ -4,7 +4,8 @@ namespace Thermi.Sensors.MacOS.Native;
 
 /// <summary>
 /// libSystem's few calls the service makes, which .NET does not wrap: Mach's counters of each CPU's time and of the
-/// memory's pages, sysctl's values by their names, and launchd's sockets, which <c>launch_activate_socket</c> hands an agent.
+/// memory's pages, sysctl's values by their names, launchd's sockets, which <c>launch_activate_socket</c> hands an agent,
+/// and for its updates, a swap of two folders at once and whether it may write a path.
 /// </summary>
 internal static partial class SystemLibrary
 {
@@ -17,6 +18,10 @@ internal static partial class SystemLibrary
 
     // CPU_STATE_MAX: user, system, idle and nice.
     private const int CpuStates = 4;
+
+    // RENAME_SWAP of renamex_np, and W_OK of access.
+    private const uint RenameSwap = 0x2;
+    private const int WriteOk = 0x2;
 
     private static readonly Lazy<uint> Host = new(MachHostSelf);
 
@@ -88,6 +93,28 @@ internal static partial class SystemLibrary
             Free(sockets);
         }
     }
+
+    /// <summary>
+    /// Swaps the two folders' names at once, as <c>renamex_np</c>'s <c>RENAME_SWAP</c> does on one volume: each path holds a
+    /// whole folder before, after, and at any moment between, as a power cut finds it. Throws with the system's error.
+    /// </summary>
+    public static void Swap(string one, string other)
+    {
+        if (RenameX(one, other, RenameSwap) != 0)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            throw new IOException($"{one} and {other} could not swap: {Marshal.GetPInvokeErrorMessage(error)}", error);
+        }
+    }
+
+    /// <summary>Whether this process may write <paramref name="path"/>, as <c>access</c> answers with its permissions and ACLs.</summary>
+    public static bool Writable(string path) => Access(path, WriteOk) == 0;
+
+    [LibraryImport(Library, EntryPoint = "renamex_np", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+    private static partial int RenameX(string from, string to, uint flags);
+
+    [LibraryImport(Library, EntryPoint = "access", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Access(string path, int mode);
 
     [LibraryImport(Library, EntryPoint = "mach_host_self")]
     private static partial uint MachHostSelf();

@@ -207,6 +207,11 @@ public sealed partial class UpdateTests
         Assert.Null(Done(Levers.RollBack(Done(Levers.RollBack(macs, Manifest.Stable, Now)), Manifest.Stable, Now))[Manifest.Stable].MacApp);
         Assert.Null(Done(Levers.Disable(macs, Manifest.Stable, Now))[Manifest.Stable].MacApp);
 
+        // A Mac takes a version only when it offers the Mac's app.
+        var mac = new UpdateState { Installed = V("1.1.0"), Bucket = 10 };
+        Assert.Equal(Zip, UpdatePlan.Decide(mac, new(macs[Manifest.Stable].Published[^2], null), Manifest.Stable, Manifest.MacApp, Now).Package);
+        Assert.Equal(PlanKind.Nothing, UpdatePlan.Decide(mac, new(macs[Manifest.Stable].Current, null), Manifest.Stable, Manifest.MacApp, Now).Kind);
+
         // A rollback withdraws the version and offers the one before it; a channel off keeps its version.
         channels = Done(Levers.RollBack(channels, Manifest.Stable, Now));
         var rolledBack = channels[Manifest.Stable].Current!;
@@ -243,6 +248,12 @@ public sealed partial class UpdateTests
         Assert.NotEqual(PlanKind.Refuse, UpdatePlan.Decide(ahead, revocation, Manifest.Stable, "x64", Now, releaseHash).Kind);
         Assert.Equal(PlanKind.Refuse, UpdatePlan.Decide(ahead, revocation, Manifest.Stable, "x64", Now, new string('0', 64)).Kind);
         Assert.Equal(PlanKind.Refuse, UpdatePlan.Decide(ahead with { RevokedKey = releaseHash }, revocation, Manifest.Stable, "x64", Now, releaseHash).Kind);
+
+        // Every OS's check keeps the key a revocation names and its rollout number, and says each refusal apart.
+        Assert.Equal(releaseHash, UpdateCheck.Taken(ahead, revocation, Manifest.Stable, releaseHash, Now).RevokedKey);
+        Assert.Equal((7, Now), (UpdateCheck.Begun(new UpdateState(), Now, () => 7).Bucket, UpdateCheck.Begun(ahead, Now, () => 7).LastCheck!.Value));
+        ManifestRead?[] reads = [null, .. Enum.GetValues<ManifestProblem>().Select(problem => new ManifestRead(null, problem))];
+        Assert.Equal(reads.Length, reads.Select(read => UpdateCheck.Refusal(read is null ? null : [], read, null)).Distinct().Count());
 
         // What a server or a cache could serve instead of an envelope, and a history read back as the levers wrote it.
         var sealedOne = ManifestEnvelope.Seal(rolledBack, key);

@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
+using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
+using AppUnpacker = Thermi.Sensors.MacOS.Updates.AppUnpacker;
+using ServiceProbe = Thermi.Sensors.MacOS.Updates.ServiceProbe;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 
@@ -20,7 +24,7 @@ public sealed partial class PackageTests
     }
 
     // Each row's app on the channel, as the build packed it: thermi's newer one, the same signed by another team, one
-    // signed by thermi and not notarized, and a newer one whose thermi ends at once with 1.
+    // signed by thermi and not notarized, and a newer one whose thermi-sensors ends at once with 1.
     private static string AppOf(Offered row) => Path.Combine(Packed, row switch
     {
         Offered.SignedByThermi or Offered.CannotWrite => "newer",
@@ -31,11 +35,11 @@ public sealed partial class PackageTests
     });
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Offered.SignedByThermi, Skip = "Waiting for its code")]
-    [InlineData(Offered.OtherTeam, Skip = "Waiting for its code")]
-    [InlineData(Offered.NotNotarized, Skip = "Waiting for its code")]
-    [InlineData(Offered.CannotWrite, Skip = "Waiting for its code")]
-    [InlineData(Offered.FailsAtStart, Skip = "Waiting for its code")]
+    [InlineData(Offered.SignedByThermi, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
+    [InlineData(Offered.OtherTeam, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
+    [InlineData(Offered.NotNotarized, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
+    [InlineData(Offered.CannotWrite, Skip = "Waiting for About's line (T31)")]
+    [InlineData(Offered.FailsAtStart, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
     public async Task UpdatesReplaceTheAppOnlyWhenTrusted(Offered row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -53,9 +57,9 @@ public sealed partial class PackageTests
         // taken back; the rest leave it as it was and say why in the log, or in About when the app cannot be written.
         Assert.Equal(0, checkedIt.Exit);
         Assert.Equal(row == Offered.SignedByThermi ? "1.1.0" : before, after);
-        Assert.Equal(row is Offered.SignedByThermi or Offered.FailsAtStart, Directory.Exists(previous));
+        Assert.Equal(row == Offered.SignedByThermi, Directory.Exists(previous));
         Assert.Equal(0, (await session.RunAsync("codesign", ["--verify", "--deep", "--strict", installed], cancel: cancel)).Exit);
-        Assert.True(row is not (Offered.OtherTeam or Offered.NotNotarized or Offered.FailsAtStart) || log.Contains("1.1.0", StringComparison.Ordinal), log);
+        Assert.Contains("1.1.0", log, StringComparison.Ordinal);
         Assert.Equal(row == Offered.CannotWrite, status["updates"]?["problem"] is not null);
     }
 
@@ -84,6 +88,113 @@ public sealed partial class PackageTests
             // The session deletes its home as it ends, which a folder its user cannot write keeps.
             File.SetUnixFileMode(applications, writable);
         }
+    }
+
+    public enum Zipped
+    {
+        ThermisApp,
+        Link,
+        ClimbsOut,
+        Backslash,
+        Twice,
+    }
+
+    [Theory(Timeout = Bound.Test)]
+    [InlineData(Zipped.ThermisApp)]
+    [InlineData(Zipped.Link)]
+    [InlineData(Zipped.ClimbsOut)]
+    [InlineData(Zipped.Backslash)]
+    [InlineData(Zipped.Twice)]
+    public async Task AnUpdatesZipUnpacksOnlyThermisAppWhole(Zipped row)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var session = new OwnSession();
+        var zipped = await ZipAsync(session, row, cancel);
+        var applications = Directory.CreateDirectory(Path.Combine(session.Home, "Applications")).FullName;
+        var stage = Directory.CreateDirectory(Path.Combine(applications, "stage")).FullName;
+
+        string? refused;
+        await using (var zip = File.OpenRead(zipped))
+        {
+            refused = AppUnpacker.Unpack(zip, stage);
+        }
+
+        // thermi's app unpacks whole, its signature as sealed as the build's; the rest are refused before anything is written.
+        Assert.Equal(row == Zipped.ThermisApp, refused is null);
+        Assert.Equal(stage, Assert.Single(Directory.EnumerateFileSystemEntries(applications)));
+        Assert.Equal(row == Zipped.ThermisApp, Directory.EnumerateFileSystemEntries(stage).Any());
+        if (row == Zipped.ThermisApp)
+        {
+            var app = Path.Combine(stage, AppUnpacker.App);
+            var sealedWhole = await session.RunAsync("codesign", ["--verify", "--deep", "--strict", app], cancel: cancel);
+            Assert.True(sealedWhole.Exit == 0, sealedWhole.Error);
+
+            // codesign takes the updater's question, and refuses this build's app, signed ad hoc, as no team's Developer ID,
+            // notarized: the code is whole and does not satisfy it, where a requirement it could not read would exit otherwise.
+            var team = await session.RunAsync("codesign", AppSignature.Verify(app, "ABCDE12345"), cancel: cancel);
+            Assert.True(team.Exit == AppSignature.Unsatisfied, $"codesign exited with {team.Exit}: {team.Error}");
+        }
+    }
+
+    public enum Probed
+    {
+        Serves,
+        EndsAtOnce,
+    }
+
+    [Theory(Timeout = Bound.Test)]
+    [InlineData(Probed.Serves)]
+    [InlineData(Probed.EndsAtOnce)]
+    public async Task ANewAppsServiceServesBeforeItIsSwappedIn(Probed row)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var session = new OwnSession();
+        var app = row == Probed.Serves ? Built.App : EndingApp(session);
+        var socket = Path.Combine(Path.GetDirectoryName(session.Socket)!, "probe.sock");
+
+        var refused = await ServiceProbe.RefusalAsync(app, socket, session.Variables, TimeProvider.System, cancel);
+
+        // The build's service hands a snapshot on a socket of its own; one that ends before it serves is refused for good,
+        // as what the app holds, and leaves no socket behind.
+        Assert.True(row == Probed.Serves ? refused is null : refused is { ForTheApp: true }, refused?.Why);
+        Assert.False(File.Exists(socket));
+    }
+
+    // An app whose thermi-sensors ends at once with 1, as a version that cannot start does.
+    private static string EndingApp(OwnSession session)
+    {
+        var app = Path.Combine(session.Temporary, "thermi.app");
+        var program = Path.Combine(Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")).FullName, "thermi-sensors");
+        File.WriteAllText(program, "#!/bin/sh\nexit 1\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return app;
+    }
+
+    // The build's app zipped as the release zips it, or a zip of two entries the second of which makes it unsafe: the last
+    // names the first again, but for its case, which a Mac's volume does not tell apart.
+    private static async Task<string> ZipAsync(OwnSession session, Zipped row, CancellationToken cancel)
+    {
+        var zipped = Path.Combine(session.Temporary, "thermi.app.zip");
+        if (row == Zipped.ThermisApp)
+        {
+            var ditto = await session.RunAsync("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", Built.App, zipped], cancel: cancel);
+            Assert.True(ditto.Exit == 0, ditto.Error);
+            return zipped;
+        }
+
+        using var archive = ZipFile.Open(zipped, ZipArchiveMode.Create);
+        archive.CreateEntry("thermi.app/Contents/Info.plist");
+        var unsafeEntry = archive.CreateEntry(row switch
+        {
+            Zipped.Link => "thermi.app/Contents/MacOS/thermi-sensors",
+            Zipped.ClimbsOut => "thermi.app/../escaped",
+            Zipped.Backslash => "thermi.app/Contents\\..\\..\\escaped",
+            _ => "thermi.app/contents/info.plist",
+        });
+
+        // A link's type in the top bits of its mode, as a Mac's zip records one; the entry's text would be where it points.
+        unsafeEntry.ExternalAttributes = row == Zipped.Link ? unchecked((int)0xA1ED0000) : 0;
+        return zipped;
     }
 
     [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]

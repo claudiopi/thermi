@@ -32,4 +32,9 @@
     <Compile Include="..\Thermi.Sensors.Linux\Serving\SocketServer.cs" Link="Serving\SocketServer.cs" />
   </ItemGroup>
 
+  <!-- Windows' update check and download, which ask nothing of Windows, so both services fetch alike. -->
+  <ItemGroup>
+    <Compile Include="..\Thermi.Sensors.Windows\Updates\ManifestClient.cs" Link="Updates\ManifestClient.cs" />
+  </ItemGroup>
+
 </Project>

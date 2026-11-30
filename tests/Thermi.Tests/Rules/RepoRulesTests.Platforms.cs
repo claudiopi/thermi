@@ -24,7 +24,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Reading/ReadingRules.cs"] = "what the service mends in what LibreHardwareMonitor reads",
         ["Thermi.Sensors.Windows/Reading/UpdateThreads.cs"] = "the threads LibreHardwareMonitor's updates block on, in a driver",
         ["Thermi.Sensors.Windows/Service/SensorCommands.cs"] = "thermi-sensors' command line: the Windows service, its install and fixes",
-        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the Windows service's update downloads, which only it makes, as LocalSystem",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the services' update check and downloads, which the Mac's service links in",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.Download.cs"] = "the Windows service's downloads, into its folder that only administrators change",
         ["Thermi.Sensors.Windows/Updates/Unpacker.cs"] = "the Windows updater's unpacking under Program Files, checked against its signed catalog",
         ["Thermi.Sensors.Windows/Updates/UpdateBuild.cs"] = "the Windows updater's build: its Authenticode signers and the MSI it takes",
     };
@@ -104,6 +105,15 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.MacOS/Reading/NetworkReader.cs"] = "the adapters as sysctl's interface MIB counts them and IOKit's registry tells them apart",
         ["Thermi.Sensors.MacOS/Reading/SmcValues.cs"] = "the SMC's keys of the chip, found once and read once a second",
         ["Thermi.Sensors.MacOS/Serving/SensorCommands.cs"] = "the macOS service's own command line, whose recordings hold what IOKit answered",
+        ["Thermi.Sensors.MacOS/Updates/AppSignature.cs"] = "an app's code signature and notarization, as Apple's codesign judges them on a Mac",
+        ["Thermi.Sensors.MacOS/Updates/AppSwap.cs"] = "the swap of thermi.app, through the Native folder's renamex_np",
+        ["Thermi.Sensors.MacOS/Updates/AppUnpacker.cs"] = "the app's zip as a Mac's ditto packs it, unpacked with the Unix modes it packed",
+        ["Thermi.Sensors.MacOS/Updates/MacUpdateBuild.cs"] = "the Mac updater's build: the Developer ID team whose apps it takes",
+        ["Thermi.Sensors.MacOS/Updates/MacUpdater.cs"] = "the Mac service's updates of thermi.app, each step through a file of its folder that calls macOS",
+        ["Thermi.Sensors.MacOS/Updates/Programs.cs"] = "the programs of a Mac the updater runs: codesign and the new app's own",
+        ["Thermi.Sensors.MacOS/Updates/ServiceLog.cs"] = "the Mac service's log, in the person's Logs folder, where Console finds it",
+        ["Thermi.Sensors.MacOS/Updates/ServiceProbe.cs"] = "a new app's service, started apart on a socket of its own, as Windows' watchdog waits for one",
+        ["Thermi.Sensors.MacOS/Updates/UpdateFolder.cs"] = "the Mac's update folder in the person's Application Support, and the app kept there",
         ["Thermi.Sensors.MacOS/Source/IMac.cs"] = "what a Mac's IOKit, sysctl and Mach answer each second, which a recording replays",
         ["Thermi.Sensors.MacOS/Source/LiveMac.cs"] = "the Mac itself, through the calls of the Native folder",
         ["Thermi.Sensors.MacOS/Source/MacJson.cs"] = "how a recording keeps what a Mac's IOKit answered",
@@ -127,7 +137,8 @@ public sealed partial class RepoRulesTests
         ["/usr/lib/libSystem.B.dylib"] =
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
             + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes, "
-            + "and clock_gettime_nsec_np's clock that counts the time asleep, which .NET does not wrap",
+            + "clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
+            + "access, which .NET does not wrap",
     };
 
     // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS

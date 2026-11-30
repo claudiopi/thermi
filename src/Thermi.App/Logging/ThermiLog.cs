@@ -13,8 +13,9 @@ namespace Thermi.App.Logging;
 /// Windows, <c>~/.local/state/thermi</c> on Linux and <c>~/Library/Logs/thermi</c> on a Mac, where Console finds them:
 /// <c>thermi.log</c>, <c>thermi-window.log</c> and <c>thermi-agents.log</c>,
 /// which the agents' many short processes share. A process an administrator runs writes none there, nor do the
-/// services, which log to the OS's own log. Each rolls at 1 MB into numbered files, the three newest kept, so a burst
-/// of errors never wipes what came before. Information and up always; with <c>--trace</c>, the debug events too.
+/// services, which log to the OS's own log: the Mac's updater alone writes its own <c>thermi-sensors.log</c> there.
+/// Each of the three rolls at 1 MB into numbered files, the three newest kept, so a burst of errors never wipes what came
+/// before. Information and up always; with <c>--trace</c>, the debug events too.
 /// Writing never throws: Serilog keeps a sink's failure to itself, and the overlay matters more than its log.
 /// </summary>
 internal static class ThermiLog
