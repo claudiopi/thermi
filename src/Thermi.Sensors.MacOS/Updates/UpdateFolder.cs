@@ -24,6 +24,9 @@ internal sealed class UpdateFolder(string top)
     /// <summary>The app before the last update, which a withdrawn version goes back to.</summary>
     public string Previous => Path.Combine(top, "previous", "thermi.app");
 
+    /// <summary>Where the app a swap replaced waits, beside <see cref="Previous"/>, until the new one answered in place.</summary>
+    public string Keeping => Path.Combine(top, "previous", "keeping", "thermi.app");
+
     private string StatePath => Path.Combine(Update, UpdateState.FileName);
 
     public UpdateState Read() => UpdateState.Read(File.Exists(StatePath) ? File.ReadAllText(StatePath) : null);

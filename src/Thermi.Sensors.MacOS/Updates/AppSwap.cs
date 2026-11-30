@@ -83,14 +83,15 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
             return (new Refusal(ex.Message, ForTheApp: false), false, false);
         }
 
-        // The app before leaves the stage at once, which the next check deletes should this one be killed here.
-        var kept = Keep(next);
-        var before = kept ? folder.Previous : next;
+        // The app before leaves the stage at once, which the next check deletes should this one be killed here, for beside
+        // the app kept, which it replaces only once the new one answered: one that does not leaves the Mac as it was.
+        var kept = Move(next, folder.Keeping);
+        var before = kept ? folder.Keeping : next;
 
         // Once swapped, the check runs to its end, a stop's too, so the app in place is always one that answered there.
         if (await AnswersAsync(app, version, CancellationToken.None) is not { } failed)
         {
-            return (null, true, kept);
+            return (null, true, kept && Move(folder.Keeping, folder.Previous));
         }
 
         try
@@ -101,14 +102,26 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
         }
         catch (IOException ex)
         {
+            // Left in place on probation, which goes back to the app before it.
+            kept = kept && Move(folder.Keeping, folder.Previous);
             var where = kept ? $"kept in {folder.Previous}" : "lost";
             return (failed with { Why = $"{failed.Why} once in place, and the app before it, {where}, could not come back: {ex.Message}" }, true, kept);
         }
     }
 
     /// <summary>Why the kept app may not go back in place as <paramref name="previous"/>, checked where it is kept, or null.</summary>
-    public async Task<Refusal?> CheckKeptAsync(ReleaseVersion previous, CancellationToken stop) =>
-        Directory.Exists(folder.Previous) ? await TrustAsync(folder.Previous, previous, stop) : new Refusal($"{folder.Previous} is gone", ForTheApp: false);
+    public async Task<Refusal?> CheckKeptAsync(ReleaseVersion previous, CancellationToken stop)
+    {
+        // A swap cut once the new app was in place left the one before it beside the app kept before, which it replaces.
+        if (Directory.Exists(folder.Keeping))
+        {
+            Move(folder.Keeping, folder.Previous);
+        }
+
+        return Directory.Exists(folder.Previous)
+            ? await TrustAsync(folder.Previous, previous, stop)
+            : new Refusal($"{folder.Previous} is gone", ForTheApp: false);
+    }
 
     /// <summary>
     /// Swaps the kept app, checked, back in place from where it is kept, so it is never anywhere a check could delete it,
@@ -176,17 +189,17 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
     }
 
     // Applications and the person's Library share a volume on every Mac since APFS; anywhere else, the app before is let go.
-    private bool Keep(string old)
+    private static bool Move(string from, string to)
     {
         try
         {
-            if (Directory.Exists(folder.Previous))
+            if (Directory.Exists(to))
             {
-                Directory.Delete(folder.Previous, recursive: true);
+                Directory.Delete(to, recursive: true);
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(folder.Previous)!, PersonOnly);
-            Directory.Move(old, folder.Previous);
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!, PersonOnly);
+            Directory.Move(from, to);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

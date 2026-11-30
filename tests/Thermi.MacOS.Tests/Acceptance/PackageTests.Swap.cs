@@ -24,8 +24,8 @@ public sealed partial class PackageTests
     private static readonly ReleaseVersion Newer = new(1, 1, 0);
 
     // Spec 008, A39: the app in place is always one that answered there as the version it should be, and the one before it is
-    // kept to go back to; a version on probation that ends twice goes back only to a kept app this build can check, which one
-    // signed ad hoc checks none.
+    // kept to go back to, in place of the one kept before only once the new one answered; a version on probation that ends
+    // twice goes back only to a kept app this build can check, which one signed ad hoc checks none.
     [Theory(Timeout = Bound.Test)]
     [InlineData(Swapped.Answers)]
     [InlineData(Swapped.DoesNotAnswer)]
@@ -40,10 +40,9 @@ public sealed partial class PackageTests
         var swappingIn = row < Swapped.KeptAnswers;
         var app = Stub(Path.Combine(session.Home, "Applications", "thermi.app"), swappingIn ? "before" : "new", swappingIn ? Earlier : Newer);
         var swap = new AppSwap(app, folder, team: null, TimeProvider.System);
-        if (!swappingIn)
-        {
-            Stub(folder.Previous, "before", Earlier);
-        }
+
+        // An update kept the app before this one already, which a swap in replaces only once the new app answered.
+        Stub(folder.Previous, swappingIn ? "older" : "before", swappingIn ? new ReleaseVersion(0, 9, 0) : Earlier);
 
         var refused = row switch
         {
@@ -57,7 +56,7 @@ public sealed partial class PackageTests
         var (inPlace, kept) = row switch
         {
             Swapped.Answers => ("new", "before"),
-            Swapped.DoesNotAnswer => ("before", null),
+            Swapped.DoesNotAnswer => ("before", "older"),
             Swapped.KeptAnswers => ("before", null),
             Swapped.KeptDoesNotAnswer or Swapped.EndsTwiceOnProbation => ("new", "before"),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such swap."),
@@ -66,6 +65,7 @@ public sealed partial class PackageTests
         Assert.Equal((inPlace, kept), (Mark(app), Mark(folder.Previous)));
         Assert.Equal(row == Swapped.EndsTwiceOnProbation ? 2 : null, folder.Read().Probation?.Crashes);
         Assert.Single(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(app)!));
+        Assert.False(Directory.Exists(folder.Keeping));
     }
 
     // A new app unpacked beside the one in place, which answers as the newer version, swapped in as that version or another.
