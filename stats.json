@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "commit": "21f3edd",
+      "date": "2026-11-30T18:24:06.9205664Z",
+      "dotnet": 1916,
+      "web": 280,
+      "tests": 2196,
+      "coreLines": 96.14,
+      "coreBranches": 90.77,
+      "bugsCaught": null,
+      "doctor": 100,
+      "ciSeconds": 1512.0,
+      "msiX64": 47.69986915588379,
+      "debX64": 39.15291976928711,
+      "rpmX64": 40.24570178985596,
+      "aurX64": 38.138206481933594,
+      "codeProduct": 61317.0,
+      "codeTests": 38124.0,
+      "code": 99441.0,
+      "passed": false
+    }
+  ]
+}
