@@ -37,6 +37,9 @@ public sealed class OverlayEditTests
     // The CPU fan lifted off its pill on the overlay and dropped before it, which leaves the rest of the CPU's apart.
     private static ThermiConfig FanApart => Done(ItemEdits.SetOwn(Reordered, Metrics.CpuTemperature.Id, own: true));
 
+    // The CPU power's value lifted off the CPU pill and dropped on the desktop: an overlay of one pill of the CPU's label.
+    private static ThermiConfig PowerApart => Done(OverlayEdits.DragOff(One, Metrics.CpuPower.Id, new Position(400, 300), alone: true));
+
     // The CPU pill, its items alone in their overlay.
     private static ThermiConfig Cpu => WithOverlay(One, 0, overlay => overlay with { Items = [.. overlay.Items.Take(4)] });
 
@@ -197,12 +200,15 @@ public sealed class OverlayEditTests
 
     // A lifted pill, or an overlay moved whole, dropped on an overlay joins it where it was let go, before the pill it was
     // dropped in front of, or at its end; a pill dropped back on its own overlay moves there, and stays put on its own place.
-    // An item lifted alone moves within its own pill dropped on it, and elsewhere joins as a pill does.
-    // Where the drop starts, its words as the desk edit's, and the items of the overlay it lands on, in their order.
-    [Theory] // Rows: each place its steps state for a pill, an item and a whole overlay, two of them a QA bug's drops
-    [InlineData("solo", "0 hold500+gpu.load 400 300 1 solo", "gpu.load solo")]
-    [InlineData("solo", "0 hold500+gpu.load 400 300 1", "solo gpu.load")]
-    [InlineData("solo", "1 solo 400 300 0 gpu.load", "cpu.temperature fan.cpu cpu.load cpu.power solo gpu.load ram.used")]
+    // An item lifted alone moves within its own pill dropped on it, and elsewhere joins as a pill does; an overlay of one
+    // pill dropped on a pill of its label, on its label or its first item, joins that pill as its pill lifted would. Each
+    // drop is one undo step. Where the drop starts, its words as the desk edit's, and the items of the overlay it lands
+    // on, in their order, an item that starts a pill apart from one of its label marked *.
+    [Theory] // Rows: each place its steps state for a pill, an item and a whole overlay, three of them bugs' drops
+    [InlineData("solo", "0 hold500+gpu.load 400 300 1 solo", "gpu.load solo*")]
+    [InlineData("solo", "0 hold500+gpu.load 400 300 1", "solo gpu.load*")]
+    [InlineData("solo", "1 solo 400 300 0 gpu.load", "cpu.temperature fan.cpu cpu.load cpu.power solo gpu.load* ram.used")]
+    [InlineData("power", "1 cpu.power 400 300 0 cpu.temperature in:cpu.temperature", "cpu.power cpu.temperature fan.cpu cpu.load gpu.load ram.used")]
     [InlineData("one", "0 hold500+gpu.load 400 300 0 cpu.temperature", "gpu.load cpu.temperature fan.cpu cpu.load cpu.power ram.used")]
     [InlineData("one", "0 hold500+gpu.load 400 300 0 gpu.load", "cpu.temperature fan.cpu cpu.load cpu.power gpu.load ram.used")]
     [InlineData("one", "0 hold500+value:cpu.temperature 400 300 0 cpu.power in", "fan.cpu cpu.load cpu.temperature cpu.power gpu.load ram.used")]
@@ -212,12 +218,20 @@ public sealed class OverlayEditTests
     [InlineData("solo", "0 hold500+value:cpu.load 400 300 1 solo", "cpu.load solo")]
     public void ADropOnAnOverlayJoinsItWhereItIsLetGo(string start, string drop, string items)
     {
-        var before = start == "solo" ? Solo : One;
+        var before = start switch
+        {
+            "solo" => Solo,
+            "power" => PowerApart,
+            _ => One,
+        };
         var words = drop.Split(' ');
+        var history = new UndoHistory();
 
-        var after = Done(Edit(before, ["desk", .. words]));
+        var after = Done(history, before, config => Edit(config, ["desk", .. words]));
 
-        Assert.Equal(items, string.Join(' ', after.Overlays[int.Parse(words[4], CultureInfo.InvariantCulture)].Items.Select(item => item.Id)));
+        var joined = after.Overlays[int.Parse(words[4], CultureInfo.InvariantCulture)].Items;
+        Assert.Equal(items, string.Join(' ', joined.Select(item => item.Own ? $"{item.Id}*" : item.Id)));
+        Assert.Equal(File(before), File(history.Undo(after)?.Config ?? after));
     }
 
     // The list's moves: a pill's row by Alt+arrows among its overlay's pills, up to either end however far, and an
