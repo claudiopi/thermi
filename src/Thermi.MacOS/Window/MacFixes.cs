@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CoreFoundation;
 using Microsoft.Extensions.Logging;
 using Thermi.Client;
@@ -10,7 +11,7 @@ using UserNotifications;
 namespace Thermi.MacOS.Window;
 
 /// <summary>
-/// The Mac's own fixes in the window (<c>docs/adr/0021-macos.md</c>). The app from the .dmg leaves <c>thermi-cli</c> on no
+/// The Mac's own fixes in the window (<c>docs/adr/0027-macos-second-round.md</c>). The app from the .dmg leaves <c>thermi-cli</c> on no
 /// PATH, where the cask links it into Homebrew's <c>bin</c>: the fix links it into <c>/usr/local/bin</c>, which every
 /// shell's PATH holds, through <see cref="CliLink"/>, and is offered only where it can last: an app that stays, whose
 /// signature holds. thermi's notifications, once the person declined them, only they turn on again, in System Settings,
@@ -20,6 +21,9 @@ internal sealed partial class MacFixes
 {
     // How long macOS's prompt may stay open before the fix counts as refused, so the window never waits on it for good.
     private static readonly TimeSpan Asking = TimeSpan.FromMinutes(2);
+
+    // codesign reads the whole bundle, so what it said is kept for the bundle as it was last changed, across windows.
+    private static volatile Signature? _signature;
 
     private readonly ILogger _log;
     private readonly TimeProvider _time;
@@ -34,7 +38,7 @@ internal sealed partial class MacFixes
     public MacFixes(ILogger log, TimeProvider time, Action changed)
     {
         (_log, _time, _changed) = (log, time, changed);
-        _link = new CliLink(ThermiClient.LinkedInstall, owner: 0, RunAsync);
+        _link = new CliLink(ThermiClient.LinkedInstall, owner: 0, (int)GetUid(), RunAsync);
         Refresh();
         _ = CheckAsync();
     }
@@ -94,10 +98,12 @@ internal sealed partial class MacFixes
         return answer;
     }
 
-    // Once, as the window opens: an app whose signature fails, as one changed since, is offered no fix it cannot take.
+    // As the window opens: an app whose signature fails, as one changed since, is offered no fix it cannot take.
     private async Task CheckAsync()
     {
-        if (Unlinkable is not null || await _link.SignedAsync(Bundle, _team))
+        var changed = Directory.GetLastWriteTimeUtc(Bundle);
+        bool? known = _signature is { } signature && signature.Bundle == Bundle && signature.Changed == changed ? signature.Signed : null;
+        if (Unlinkable is not null || (known ?? await SignedAsync(changed)))
         {
             return;
         }
@@ -110,7 +116,7 @@ internal sealed partial class MacFixes
     // Asked again at the press, as the app may have changed while the window was open.
     private async Task<FixAnswer> LinkCliAsync()
     {
-        var why = Unlinkable ?? (await _link.SignedAsync(Bundle, _team) ? null : "its code signature does not hold");
+        var why = Unlinkable ?? (await SignedAsync(Directory.GetLastWriteTimeUtc(Bundle)) ? null : "its code signature does not hold");
         if (why is not null)
         {
             CliNotOurs(_log, Bundle, why);
@@ -124,6 +130,13 @@ internal sealed partial class MacFixes
         }
 
         return answer;
+    }
+
+    private async Task<bool> SignedAsync(DateTime changed)
+    {
+        var signed = await _link.SignedAsync(Bundle, _team);
+        _signature = new Signature(Bundle, changed, signed);
+        return signed;
     }
 
     // Waits apart from AppKit's thread, and at most Asking: osascript left open ends, which takes its prompt with it.
@@ -184,9 +197,14 @@ internal sealed partial class MacFixes
         return NSWorkspace.SharedWorkspace.OpenUrl(url);
     }
 
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "getuid")]
+    private static partial uint GetUid();
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "thermi-cli was not linked onto the PATH ({Answer}): {Said}")]
     private static partial void CliNotLinked(ILogger logger, FixAnswer answer, string said);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Bundle} links its thermi-cli nowhere: {Why}")]
     private static partial void CliNotOurs(ILogger logger, string bundle, string why);
+
+    private sealed record Signature(string Bundle, DateTime Changed, bool Signed);
 }
