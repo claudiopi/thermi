@@ -10,7 +10,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $web = $args.Count -gt 0 -and $args[0] -eq '-Web'
-$passed = if ($web) { $args | Select-Object -Skip 1 } else { $args }
+# @() keeps one argument whole: splatted, a lone string goes a character at a time.
+$passed = @(if ($web) { $args | Select-Object -Skip 1 } else { $args })
 . (Join-Path $PSScriptRoot 'check-lock.ps1')
 
 try {
