@@ -20,6 +20,7 @@ public sealed partial class OverlayTests
         AsRoot,
         Unregistered,
         RegisteredAgain,
+        Unchanged,
     }
 
     public enum Beat
@@ -43,6 +44,7 @@ public sealed partial class OverlayTests
     [InlineData(End.AsRoot, Skip = "Waiting for its code")]
     [InlineData(End.Unregistered, Skip = "Waiting for its code")]
     [InlineData(End.RegisteredAgain)]
+    [InlineData(End.Unchanged)]
     public async Task ThermiEndsAsExitDoesOnMacOS(End row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -54,6 +56,7 @@ public sealed partial class OverlayTests
             End.OverSsh or End.AsRoot => () => RefusesWhereItCannotShowAsync(mac, row == End.AsRoot, cancel),
             End.Unregistered => () => UnregisterEndsTheWindowAsync(mac, cancel),
             End.RegisteredAgain => () => RegisterKeepsOpenAtLoginAsync(mac, cancel),
+            End.Unchanged => () => RegisterLeavesTheAgentsAsync(mac, cancel),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Unknown end."),
         };
         await end();
@@ -130,6 +133,25 @@ public sealed partial class OverlayTests
         var agent = Path.Combine(mac.Session.Home, "Library", "LaunchAgents", $"{Launchd.OverlayLabel}.plist");
 
         Assert.NotEqual(true, (bool?)(await PackageTests.PlistAsync(mac.Session, agent, cancel))["RunAtLoad"]);
+    }
+
+    // thermi register again as the cask's reinstall runs it, with nothing changed, writes no plist and takes no agent out of
+    // launchd: macOS's Background Task Management tells the person again that thermi runs in the background on each change,
+    // where one notice of a first install is all they should see. It records no agent loaded from a home other than the
+    // user's own, as the session's, so what the test sees is the files and launchd.
+    private static async Task RegisterLeavesTheAgentsAsync(TestMac mac, CancellationToken cancel)
+    {
+        var session = mac.Session;
+        await session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
+        using var running = Process.GetProcessById(await Launchd.PidAsync(session, Launchd.OverlayLabel, 0, cancel));
+        var agents = Path.Combine(session.Home, "Library", "LaunchAgents");
+        string[] plists = [Path.Combine(agents, $"{Launchd.ServiceLabel}.plist"), Path.Combine(agents, $"{Launchd.OverlayLabel}.plist")];
+        var written = plists.Select(File.GetLastWriteTimeUtc).ToList();
+        var registered = await session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
+
+        Assert.Equal(0, registered.Exit);
+        Assert.Equal(written, plists.Select(File.GetLastWriteTimeUtc));
+        Assert.False(running.HasExited, "thermi register took the overlay's agent out of launchd, which ended its overlay.");
     }
 
     [Theory(Timeout = Bound.Test)]

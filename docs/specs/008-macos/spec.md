@@ -2,7 +2,9 @@
 
 **Status**: approved
 
-**Budget**: 93 .NET and 3 page cases
+**Budget**: 94 .NET and 3 page cases
+
+The 94th case, A25's row of a register again with nothing changed, came with a bug: macOS told the person three times that thermi runs in the background.
 
 thermi runs on Macs with Apple silicon, all of it but FPS: a service reads the sensors as the person, with no driver, no root and no privacy permission, the overlay stays above every window, on every Space and over full-screen apps, the menu bar takes the taskbar's place, the settings window is the same page as on Windows, `thermi-cli` and its MCP server answer agents as they do there, and the app updates itself as Chrome does. Many of the developers thermi is for leave their agents running on a Mac, often a Mac mini reached only over SSH, so the sensors and `thermi-cli` work there with no one signed in at its screen. How it is built, and why nothing of it runs as root, is in `docs/adr/0021-macos.md`.
 

@@ -33,15 +33,14 @@ internal static class LaunchAgents
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents", $"{label}.plist");
 
     /// <summary>
-    /// Writes both agents: the service's, to run the <c>thermi-sensors</c> beside this program on the socket the Mac's
-    /// clients read, and the overlay's, started at login or not.
+    /// Writes both agents where they are missing or differ: the service's, to run the <c>thermi-sensors</c> beside this
+    /// program on the socket the Mac's clients read, and the overlay's, started at login or not. It says which it wrote.
     /// </summary>
-    public static void WriteBoth(bool openAtLogin)
+    public static (bool Service, bool Overlay) WriteBoth(bool openAtLogin)
     {
         var socket = ServedSocket;
         Directory.CreateDirectory(Path.GetDirectoryName(socket)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        Write(ServiceLabel, ServicePlist(Path.Combine(Programs, "thermi-sensors"), socket));
-        SetOpenAtLogin(openAtLogin);
+        return (Write(ServiceLabel, ServicePlist(Path.Combine(Programs, "thermi-sensors"), socket)), SetOpenAtLogin(openAtLogin));
     }
 
     public static XDocument ServicePlist(string program, string socket) => Plist(Dictionary(
@@ -56,8 +55,14 @@ internal static class LaunchAgents
 
     public static bool OpensAtLogin() => ValueOf(OverlayLabel, "RunAtLoad")?.Name == "true";
 
-    /// <summary>Starts the overlay at login, or not, from the next login on, as launchd reads the plists again then.</summary>
-    public static void SetOpenAtLogin(bool on) => Write(OverlayLabel, Overlay(Path.Combine(Programs, "thermi"), on));
+    /// <summary>The program the agent's plist starts, or null where there is no plist.</summary>
+    public static string? ProgramOf(string label) => ValueOf(label, "ProgramArguments")?.Element("string")?.Value;
+
+    /// <summary>
+    /// Starts the overlay at login, or not, from the next login on, as launchd reads the plists again then; false where the
+    /// plist already said so, which it leaves as it was.
+    /// </summary>
+    public static bool SetOpenAtLogin(bool on) => Write(OverlayLabel, Overlay(Path.Combine(Programs, "thermi"), on));
 
     public static bool Registered => File.Exists(PlistOf(OverlayLabel));
 
@@ -126,9 +131,15 @@ internal static class LaunchAgents
         new("dict", entries.SelectMany(entry => new[] { new XElement("key", entry.Key), entry.Value }));
 
     // A whole file in place of the last, so launchd never reads half of one; each process's own, as the cask's register
-    // and an app's first start may write at once.
-    private static void Write(string label, XDocument plist)
+    // and an app's first start may write at once. A plist that already reads so is left alone: macOS's Background Task
+    // Management watches ~/Library/LaunchAgents and may tell the person again of an agent whose file changed.
+    private static bool Write(string label, XDocument plist)
     {
+        if (Written(label, plist))
+        {
+            return false;
+        }
+
         var path = PlistOf(label);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var written = string.Create(CultureInfo.InvariantCulture, $"{path}.{Environment.ProcessId}.new");
@@ -138,5 +149,6 @@ internal static class LaunchAgents
         }
 
         File.Move(written, path, overwrite: true);
+        return true;
     }
 }

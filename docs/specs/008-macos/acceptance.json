@@ -172,7 +172,7 @@
     {
       "id": "A25",
       "covers": ["R28", "R27", "R1"],
-      "description": "Given thermi registered in a session made for tests (a table of a Quit event or the SIGTERM of a logout, thermi started over SSH with no graphical session, thermi under sudo, thermi unregister with a window opened from the Finder, thermi register again with Open at login off), then the quit ends thermi with 0 and launchd does not start it again; over SSH and as root thermi says why once on stderr, exits with 2 and is not started again, writing no file; the unregister ends the window too; and the register leaves Open at login off.",
+      "description": "Given thermi registered in a session made for tests (a table of a Quit event or the SIGTERM of a logout, thermi started over SSH with no graphical session, thermi under sudo, thermi unregister with a window opened from the Finder, thermi register again, with Open at login off or with nothing changed), then the quit ends thermi with 0 and launchd does not start it again; over SSH and as root thermi says why once on stderr, exits with 2 and is not started again, writing no file; the unregister ends the window too; the register leaves Open at login off; and with nothing changed the register writes no plist and takes no agent out of launchd.",
       "check": "ThermiEndsAsExitDoesOnMacOS",
       "passes": false
     },

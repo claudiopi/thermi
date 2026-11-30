@@ -13,6 +13,10 @@ internal static class Registration
     // launchd takes an agent out once its process ended, after bootout answers, so loading it again right after may be
     // refused for a moment.
     private const int Tries = 20;
+
+    // How launchctl print starts the line of the program an agent runs.
+    private const string ProgramLine = "program = ";
+
     private static readonly TimeSpan Retry = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
@@ -43,20 +47,23 @@ internal static class Registration
     public static bool KeptOpenAtLogin => !LaunchAgents.Registered || LaunchAgents.OpensAtLogin();
 
     /// <summary>
-    /// Writes both agents and loads them, with 1 where launchd refused the service's. A Mac reached over SSH with no one at
-    /// its screen has no graphical session to load the overlay's agent into, which then loads at the next login; launchd may
-    /// refuse it otherwise too: it says what launchd said, and registers all the same.
+    /// Writes both agents where they are missing or differ, and loads each that launchd does not hold, holds from a plist
+    /// this call rewrote, or holds running another program than its plist says, with 1 where launchd refused the
+    /// service's. Agents already written and loaded it leaves alone: macOS's Background Task Management tells the person
+    /// again that thermi runs in the background on each change. A Mac reached over SSH with no one at its screen has no
+    /// graphical session to load the overlay's agent into, which then loads at the next login; launchd may refuse it
+    /// otherwise too: it says what launchd said, and registers all the same.
     /// </summary>
     public static async Task<int> RegisterAsync(bool openAtLogin, TextWriter error, TimeProvider time, CancellationToken cancel)
     {
-        LaunchAgents.WriteBoth(openAtLogin);
-        if (await LoadAsync(Launchctl.UserDomain, LaunchAgents.ServiceLabel, time, cancel) is { } service)
+        var (serviceWritten, overlayWritten) = LaunchAgents.WriteBoth(openAtLogin);
+        if (await LoadAsync(Launchctl.UserDomain, LaunchAgents.ServiceLabel, serviceWritten, time, cancel) is { } service)
         {
             await error.WriteLineAsync($"launchd did not load thermi's sensor service: {service}");
             return 1;
         }
 
-        if (await LoadAsync(Launchctl.GuiDomain, LaunchAgents.OverlayLabel, time, cancel) is { } overlay)
+        if (await LoadAsync(Launchctl.GuiDomain, LaunchAgents.OverlayLabel, overlayWritten, time, cancel) is { } overlay)
         {
             await error.WriteLineAsync($"launchd did not load thermi's overlay into a desktop now, so it starts at the next login: {overlay}");
         }
@@ -81,10 +88,16 @@ internal static class Registration
         return 0;
     }
 
-    // What launchd said when it did not load the agent, or null when it did; one an earlier register loaded goes first.
-    private static async Task<string?> LoadAsync(string domain, string label, TimeProvider time, CancellationToken cancel)
+    // What launchd said when it did not load the agent, or null when it did or already held it as its plist says; one
+    // loaded from another plist, an earlier register's or one Open at login rewrote, goes first.
+    private static async Task<string?> LoadAsync(string domain, string label, bool rewritten, TimeProvider time, CancellationToken cancel)
     {
-        var (loaded, _) = await Launchctl.RunAsync(["print", $"{domain}/{label}"], cancel);
+        var (loaded, printed) = await Launchctl.RunAsync(["print", $"{domain}/{label}"], cancel);
+        if (loaded == 0 && !rewritten && ProgramOf(printed) == LaunchAgents.ProgramOf(label))
+        {
+            return null;
+        }
+
         if (loaded == 0)
         {
             await Launchctl.RunAsync(["bootout", $"{domain}/{label}"], cancel);
@@ -109,4 +122,8 @@ internal static class Registration
 
         return said.Trim();
     }
+
+    // The program launchd runs for an agent, as launchctl print says it.
+    private static string? ProgramOf(string printed) =>
+        printed.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.StartsWith(ProgramLine, StringComparison.Ordinal))?[ProgramLine.Length..];
 }
