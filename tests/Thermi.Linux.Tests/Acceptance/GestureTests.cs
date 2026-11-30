@@ -248,10 +248,11 @@ public sealed partial class GestureTests
     // A drag that Esc cancels while the value is lifted and dragged over the other overlay puts everything back: what it
     // changed on screen, and the settings after. The pointer leaves the overlays before the button goes up, as the other
     // overlay's value it rests on would show its tooltip once the press is over, as Windows' does, where the screen before
-    // had none, its drop's quiet holding it.
+    // had none, taken with the pointer off them too.
     private static async Task<(long Changed, ThermiConfig Kept)> CancelledAsync(
         TestDesktop desktop, SessionProcess thermi, (int X, int Y) value, CancellationToken cancel)
     {
+        await AwayAsync(desktop, thermi, cancel);
         var screen = await desktop.ScreenshotAsync(cancel);
         var lifted = Traced.NextAsync(thermi.Error, Traced.Lifted, cancel);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
@@ -294,6 +295,7 @@ public sealed partial class GestureTests
     // surface. What fades is the overlay itself: the rest of the screen stays as it was, the bar's clock aside.
     private static async Task FadesAsync(TestDesktop desktop, SessionProcess thermi, Desktop row, int strip, CancellationToken cancel)
     {
+        await AwayAsync(desktop, thermi, cancel);
         var shown = await desktop.ScreenshotAsync(cancel);
         var (x, y) = Near(row);
         var faded = Traced.NextAsync(thermi.Error, Traced.Faded, cancel);
@@ -303,6 +305,14 @@ public sealed partial class GestureTests
         var (width, _) = await Pictures.SizeAsync(desktop.Session, shown, cancel);
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, shown, screen, (Fading.X, Fading.Y, 200, 40), cancel));
         Assert.Equal(0, await ChangedButTheClockAsync(desktop, shown, screen, (width, Fading.Y - 50), strip, cancel));
+    }
+
+    // The pointer off every overlay, once thermi took its move, before a screenshot to compare with: a value it rests on
+    // shows its tooltip a while after, or once a drop's quiet is over, which the next move off it takes away.
+    private static async Task AwayAsync(TestDesktop desktop, SessionProcess thermi, CancellationToken cancel)
+    {
+        await desktop.Input.MoveAsync(Away.X, Away.Y, cancel);
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
     }
 
     // While the settings window is open no overlay fades, as on Windows, so what the person edits shows whole: with the
