@@ -4,6 +4,8 @@ GetIfTable2
 FreeMibTable
 IF_TYPE_SOFTWARE_LOOPBACK
 IF_TYPE_TUNNEL
+// The pipe, made so that no other PC's client connects (docs/adr/0024-network-logons-read-the-sensors.md)
+CreateNamedPipe
 // Whose session a pipe client is in
 GetNamedPipeClientSessionId
 // The presents games make, traced through ETW (docs/adr/0014-frames-from-etw.md)

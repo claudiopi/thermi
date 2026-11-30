@@ -43,6 +43,9 @@ internal interface IAgentEnvironment
     /// <summary>Whether this process runs with raised rights, as from an elevated terminal, which only reads.</summary>
     bool Raised();
 
+    /// <summary>Whether this process runs in a logon made from elsewhere, as over SSH or WinRM, which only reads.</summary>
+    bool Remote() => false;
+
     /// <summary>Whether this process runs the installed version, so a newer settings file is a rollback to it.</summary>
     bool RunsInstalled();
 

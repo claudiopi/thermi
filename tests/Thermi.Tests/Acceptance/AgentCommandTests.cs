@@ -79,12 +79,12 @@ public sealed partial class AgentCommandTests : IDisposable
 
     // From an elevated terminal, a command that may write the settings, a look, the finder's mark or the start at sign-in
     // is refused before it writes anything, as a link in the user's folders could send an elevated write anywhere; one
-    // that only reads still answers.
+    // that only reads still answers. An MCP session's writes are refused one by one, as AgentsOnlyReadWhenThePersonSaysSo
+    // shows.
     [Theory] // Rows: each one operand of Writes or its other side, which Stryker makes no mutant of; a security check holds each
     [InlineData(true, "edit", """{"kind":"item","item":"cpu.load","field":"name","value":"Load"}""")]
     [InlineData(true, "look", "save", "Mine", "--overlay", "0")]
     [InlineData(true, "start-with-windows", "on")]
-    [InlineData(true, "mcp")]
     [InlineData(false, "start-with-windows")]
     public async Task AnElevatedCliOnlyReads(bool writes, params string[] args)
     {
@@ -94,7 +94,9 @@ public sealed partial class AgentCommandTests : IDisposable
 
         var end = await _rig.RunAsync(args);
 
-        Assert.Equal((writes ? 1 : 0, writes, before), (end.Exit, end.Out.Length == 0, _rig.Folder.Text()));
+        Assert.Equal(
+            (writes ? 1 : 0, writes ? Texts.Key(Refusal.RaisedReadsOnly) : null, before),
+            (end.Exit, (string?)end.Json["refusal"], _rig.Folder.Text()));
     }
 
     // The service as status finds it, with no overlay running, or a per-user install's own host, which runs only while thermi

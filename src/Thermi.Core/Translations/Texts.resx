@@ -2641,10 +2641,10 @@
     <value>Ask the person to open thermi on the Mac they are signed in to. Do not start it yourself. The sensors still read.</value>
   </data>
   <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
-    <value>A sensor pipe of thermi's answered but refused this logon: it serves only sessions signed in at this PC, and one from the network, as over SSH, is not. On a per-user install, the pipe is the person's own thermi.</value>
+    <value>A sensor pipe of thermi's answered but refused this logon: it serves sessions signed in at this PC and network logons, as SSH&apos;s, and this one, as a scheduled task&apos;s or a service&apos;s, is neither. On a per-user install, the pipe is the person's own thermi.</value>
   </data>
   <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
-    <value>Run thermi-cli in a session signed in at this PC, the only kind the sensors serve, or ask the person to read them there.</value>
+    <value>Run thermi-cli in a session signed in at this PC or over SSH, or ask the person to read the sensors there.</value>
   </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>This build does not update itself</value>
@@ -2846,6 +2846,12 @@
   </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>A ping's host is a name like example.com or the IP address of one host, of up to 253 characters.</value>
+  </data>
+  <data name="Refusal.RaisedReadsOnly" xml:space="preserve">
+    <value>thermi-cli runs elevated or as root here, so agents only read: changes are made from the person&apos;s own unelevated session.</value>
+  </data>
+  <data name="Refusal.RemoteReadsOnly" xml:space="preserve">
+    <value>thermi-cli runs in a logon from elsewhere, as over SSH, so agents only read: changes are made at the PC itself.</value>
   </data>
   <data name="OverlayPreset.Standard" xml:space="preserve">
     <value>Standard</value>

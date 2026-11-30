@@ -2689,10 +2689,10 @@
     <value>Pedile a la persona que abra thermi en la Mac en la que tiene la sesión abierta. No lo inicies vos. Los sensores se siguen leyendo.</value>
   </data>
   <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
-    <value>Un canal de sensores de thermi respondió pero rechazó este inicio de sesión: solo atiende sesiones abiertas en esta PC, y una que viene de la red, como por SSH, no lo es. En una instalación para una sola persona, el canal es el propio thermi de esa persona.</value>
+    <value>Un canal de sensores de thermi respondió pero rechazó este inicio de sesión: atiende sesiones abiertas en esta PC y sesiones de red, como las de SSH, y esta, como la de una tarea programada o un servicio, no es ninguna de las dos. En una instalación para una sola persona, el canal es el propio thermi de esa persona.</value>
   </data>
   <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
-    <value>Corré thermi-cli en una sesión abierta en esta PC, la única que atienden los sensores, o pedile a la persona que los lea ahí.</value>
+    <value>Corré thermi-cli en una sesión abierta en esta PC o por SSH, o pedile a la persona que lea los sensores ahí.</value>
   </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>Esta compilación no se actualiza sola</value>
@@ -2896,6 +2896,12 @@
   </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>El host de un ping es un nombre como example.com o la dirección IP de un solo host, de hasta 253 caracteres.</value>
+  </data>
+  <data name="Refusal.RaisedReadsOnly" xml:space="preserve">
+    <value>thermi-cli se ejecuta aquí elevado o como root, así que los agentes solo leen: los cambios se hacen desde la sesión propia de la persona, sin elevar.</value>
+  </data>
+  <data name="Refusal.RemoteReadsOnly" xml:space="preserve">
+    <value>thermi-cli se ejecuta en una sesión iniciada desde otro equipo, como por SSH, así que los agentes solo leen: los cambios se hacen en el propio PC.</value>
   </data>
   <data name="OverlayPreset.Standard" xml:space="preserve">
     <value>Estándar</value>

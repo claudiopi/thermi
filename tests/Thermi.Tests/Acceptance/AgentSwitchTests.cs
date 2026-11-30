@@ -26,8 +26,9 @@ public sealed class AgentSwitchTests : IDisposable
     public void Dispose() => _rig.Dispose();
 
     // Every command that would write something, the settings, a look's file, the start at sign-in or the finder's load, is
-    // refused before it does while agents only read, and so are an MCP session's edit and undo; an agent may stop agents
-    // changing anything, never let them. A file that cannot be read says nothing of what the person lets them do, so every
+    // refused before it does while agents only read, or run in a logon made from elsewhere, as SSH's, and so are an MCP
+    // session's edit and undo, an elevated one's too, which still reads; an agent may stop agents changing anything, never
+    // let them. A file that cannot be read says nothing of what the person lets them do, so every
     // change is refused there too, as for a broken file, and a look's file stays. A file missing while an editor saves it
     // is waited out, so its switch holds for a change that writes no settings as well.
     [Theory]
@@ -37,6 +38,8 @@ public sealed class AgentSwitchTests : IDisposable
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "find-cpu-fan")]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "saving", "start-with-windows", "on")]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "mcp")]
+    [InlineData(AgentAccess.Change, Refusal.RemoteReadsOnly, "edit", Rename)]
+    [InlineData(AgentAccess.Change, Refusal.RaisedReadsOnly, "mcp")]
     [InlineData(AgentAccess.Read, Refusal.SettingsBroken, "look", "delete", "Calm")]
     [InlineData(AgentAccess.Change, Refusal.AgentsOnlyByPerson, "edit", """{"kind":"thermi","field":"agents","value":"change"}""")]
     [InlineData(AgentAccess.Change, null, "edit", """{"kind":"thermi","field":"agents","value":"read"}""")]
@@ -49,10 +52,12 @@ public sealed class AgentSwitchTests : IDisposable
         var saving = args is ["saving", ..];
         var command = saving ? args[1..] : args;
         using var editor = Written(before, saving);
+        _rig.Remote = refusal == Refusal.RemoteReadsOnly;
+        _rig.Raised = refusal == Refusal.RaisedReadsOnly;
 
         if (command is ["mcp"])
         {
-            await RefusedOverMcpAsync();
+            await RefusedOverMcpAsync(refusal!.Value);
         }
         else if (broken)
         {
@@ -123,13 +128,13 @@ public sealed class AgentSwitchTests : IDisposable
         Assert.All(view.Changes, change => Assert.NotEmpty(change.When));
     }
 
-    private Task RefusedOverMcpAsync() => McpSession.RunAsync(_rig, async session =>
+    private Task RefusedOverMcpAsync(Refusal refusal) => McpSession.RunAsync(_rig, async session =>
     {
         foreach (var (tool, arguments) in new (string, Dictionary<string, object?>)[] { ("edit", new() { ["edit"] = McpSession.Json(Rename) }), ("undo", []) })
         {
             var (error, why) = await session.CallAsync(tool, arguments);
             Assert.True(error);
-            Assert.Contains(Texts.Key(Refusal.AgentsReadOnly), why, StringComparison.Ordinal);
+            Assert.Contains(Texts.Key(refusal), why, StringComparison.Ordinal);
         }
 
         Assert.False((await session.CallAsync("config")).Error);
