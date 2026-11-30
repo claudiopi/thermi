@@ -1,6 +1,8 @@
 extern alias sensors;
 
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Pipe;
 using Thermi.Core.Sensors;
@@ -13,6 +15,8 @@ namespace Thermi.Windows.Tests.Sensors;
 /// </summary>
 public sealed class SensorPipeServerTests : IAsyncDisposable
 {
+    private const PipeAccessRights Reads = PipeAccessRights.Read | PipeAccessRights.Synchronize;
+
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private readonly string _pipeName = $"thermi-test-{Guid.NewGuid():N}";
@@ -50,6 +54,41 @@ public sealed class SensorPipeServerTests : IAsyncDisposable
 
         Assert.Equal(Small.Sensors, (await NextSnapshotAsync(first)).Sensors);
         Assert.Equal(Small.Sensors, (await NextSnapshotAsync(second)).Sensors);
+    }
+
+    // Spec 003, A34: users signed in at the PC and network logons, as SSH's, read the pipe and no one else but SYSTEM,
+    // administrators and the host; another PC's client, which SMB gives a network logon too, never connects, tried here as
+    // this PC's own name, which goes through SMB.
+    [Fact]
+    public async Task LocalAndNetworkLogonsReadThePipeAndNoOtherPcDoes()
+    {
+        _ = Start(() => Small);
+        var local = await ConnectAsync();
+        var readers = local.GetAccessControl().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<PipeAccessRule>()
+            .Select(rule => (((SecurityIdentifier)rule.IdentityReference).Value, rule.AccessControlType, rule.PipeAccessRights))
+            .Where(rule => rule.Value is "S-1-5-4" or "S-1-5-2" || rule.AccessControlType == AccessControlType.Deny)
+            .Order();
+
+        Assert.Equal(
+            [("S-1-5-2", AccessControlType.Allow, Reads), ("S-1-5-4", AccessControlType.Allow, Reads)],
+            readers);
+        Assert.Equal(Small.Sensors, (await NextSnapshotAsync(local)).Sensors);
+
+        // A pipe made as .NET makes it, which SMB reaches when this PC serves it at all, so the refusal is the flag's.
+        var control = _pipeName + "-control";
+        await using var plain = new NamedPipeServerStream(control, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        if (await Record.ExceptionAsync(() => OverSmbAsync(control)) is { } unreached)
+        {
+            Assert.Skip($"SMB reaches no pipe by this PC's own name here: {unreached.Message}");
+        }
+
+        Assert.NotNull(await Record.ExceptionAsync(() => OverSmbAsync(_pipeName)));
+    }
+
+    private static async Task OverSmbAsync(string pipe)
+    {
+        await using var client = new NamedPipeClientStream(Environment.MachineName, pipe, PipeDirection.In, PipeOptions.Asynchronous);
+        await client.ConnectAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
     }
 
     [Fact]

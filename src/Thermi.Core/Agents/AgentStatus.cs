@@ -36,7 +36,7 @@ public enum AgentProblem
     OverlayNotRunning,
 
     /// <summary>
-    /// A sensor pipe answered but refused this logon, as Windows refuses one from the network, as over SSH; on a per-user
+    /// A sensor pipe answered but refused this logon, as the service's refuses a scheduled task's or a service's; on a per-user
     /// install, the pipe can be the user's own host.
     /// </summary>
     ServiceRefused,

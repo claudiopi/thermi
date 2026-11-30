@@ -270,8 +270,26 @@
       "covers": [
         "R35"
       ],
-      "description": "Given a real pipe whose DACL admits SYSTEM alone, read through the feeds the agents' environment stacks, as the service's refuses a logon over SSH, when status and read run, then status says service-refused and not service-stopped, and read ends with 3 saying its cause and fix.",
+      "description": "Given a real pipe whose DACL admits SYSTEM alone, read through the feeds the agents' environment stacks, as a pipe that leaves out a logon refuses it, when status and read run, then status says service-refused and not service-stopped, and read ends with 3 saying its cause and fix.",
       "check": "APipeThatRefusesThisLogonIsNoStoppedService",
+      "passes": true
+    },
+    {
+      "id": "A34",
+      "covers": [
+        "R36"
+      ],
+      "description": "Given the service's pipe, when a client signed in at the PC connects, then it reads the snapshots, its access list lets interactive and network logons read and denies no one, and a client through SMB, by this PC's own name, never connects.",
+      "check": "LocalAndNetworkLogonsReadThePipeAndNoOtherPcDoes",
+      "passes": true
+    },
+    {
+      "id": "A35",
+      "covers": [
+        "R36"
+      ],
+      "description": "Given agents that change, when an edit runs from a network logon, and an MCP session's edit and undo run from a network logon or elevated, then each exits 1, or is a tool error, with its refusal's key and English text, and writes nothing, while config still answers.",
+      "check": "AgentsOnlyReadWhenThePersonSaysSo",
       "passes": true
     }
   ]

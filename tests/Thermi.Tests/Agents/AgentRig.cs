@@ -125,6 +125,8 @@ internal sealed class AgentRig : IDisposable
 
     public bool Raised { get; set; }
 
+    public bool Remote { get; set; }
+
     public HostOs Os { get; set; }
 
     /// <summary>Why no overlay can show on the desktop, as the host says; null where one can.</summary>
@@ -242,6 +244,8 @@ internal sealed class AgentRig : IDisposable
         public bool SensorsOnly() => rig.SensorsOnly;
 
         public bool Raised() => rig.Raised;
+
+        public bool Remote() => rig.Remote;
 
         public HostOs Os => rig.Os;
 

@@ -122,6 +122,12 @@ public enum Refusal
 
     /// <summary>A ping's host is a name or an IP address of up to 253 characters.</summary>
     PingHost,
+
+    /// <summary>An agent run elevated or as root reads only, since its writes into the person's folders could go anywhere a link there points.</summary>
+    RaisedReadsOnly,
+
+    /// <summary>An agent run from a logon made from elsewhere, as over SSH, reads only; changes are made at the PC.</summary>
+    RemoteReadsOnly,
 }
 
 /// <summary>

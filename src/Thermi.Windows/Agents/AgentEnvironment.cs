@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using System.Security.Principal;
 using Microsoft.Win32;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
@@ -22,7 +23,7 @@ namespace Thermi.Windows.Agents;
 /// <summary>
 /// What an agent's command reaches on Windows, each part of which a test may replace: the sensors read from the pipe as the
 /// overlay reads them, the service's registration and the installer's key, the overlay's mutex, UAC's raised token, the
-/// Run key, the monitors and taskbars, the keyboard layouts' AltGr keys, a <c>thermi cpu-load</c> of its own and the
+/// Run key, a network logon's token, the monitors and taskbars, the keyboard layouts' AltGr keys, a <c>thermi cpu-load</c> of its own and the
 /// overlay's painter, as <c>thermi preview</c> paints with it.
 /// </summary>
 internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> Sensors, StartWithWindows Startup, ILogger Log) : IAgentEnvironment
@@ -53,6 +54,9 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     /// <summary>Whether this process runs with a token UAC raised, as from an elevated terminal, which only reads.</summary>
     public Func<bool> Raised { get; init; } = Elevation.Raised;
+
+    /// <summary>Whether this process runs in a network logon, as SSH's, WinRM's and PsExec's, which only reads.</summary>
+    public Func<bool> Remote { get; init; } = NetworkLogon;
 
     public Func<IReadOnlyList<Screen>> Screens { get; init; } = Desktop.Screens;
 
@@ -92,6 +96,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     bool IAgentEnvironment.Raised() => Raised();
 
+    bool IAgentEnvironment.Remote() => Remote();
+
     bool IAgentEnvironment.RunsInstalled() => RunsInstalled();
 
     IReadOnlyList<Screen> IAgentEnvironment.Screens() => Screens();
@@ -114,6 +120,13 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     {
         using var key = Registry.LocalMachine.OpenSubKey(InstallKey);
         return key?.GetValue(SensorsOnlyValue) is 1;
+    }
+
+    // Windows puts NETWORK in every token a network logon makes, and INTERACTIVE in none of them.
+    private static bool NetworkLogon()
+    {
+        using var self = WindowsIdentity.GetCurrent();
+        return self.Groups?.Contains(new SecurityIdentifier(WellKnownSidType.NetworkSid, null)) == true;
     }
 
     private static bool Exists(string key)

@@ -8,6 +8,8 @@
 claude mcp add thermi -- thermi-cli mcp
 ```
 
+From another PC, run it over SSH: `claude mcp add thermi -- ssh pc thermi-cli mcp`, or `ssh pc thermi-cli read`. On Windows, over SSH, WinRM or another network logon, and on any OS elevated or as root, `thermi-cli` and its MCP server read as at the PC, and every write is refused with `Refusal.RemoteReadsOnly` or `Refusal.RaisedReadsOnly`: changes are made at the PC (`docs/adr/0024-network-logons-read-the-sensors.md`).
+
 In Claude Desktop, the same under `mcpServers` in its config: `"thermi": { "command": "thermi-cli", "args": ["mcp"] }`. thermi's Settings, under AI agents, shows both with a copy button, naming `thermi-cli` by its full path where its folder is not on the `PATH`, and lists the last changes agents made.
 
 ## What the person lets agents do
@@ -55,14 +57,14 @@ An edit made while the overlay or the window writes the file keeps both changes.
 
 ## The contract
 
-A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a write from an elevated terminal and a `preview` the OS could not paint, which end with 1, and, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors` and `preview`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
+A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for two that print nothing there: a `preview` the OS could not paint, which ends with 1, and, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors` and `preview`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
 
 | Exit | Means |
 | --- | --- |
 | 0 | Done. |
-| 1 | Refused by thermi's rules, or by the person, who lets agents only read: nothing was written; the document on stdout holds the refusal's key, and stderr its English text. A command that writes, run from an elevated terminal, is refused with nothing on stdout, as a `preview` the OS could not paint is. |
+| 1 | Refused by thermi's rules, or by the person, who lets agents only read: nothing was written; the document on stdout holds the refusal's key, and stderr its English text. So is a write run elevated or from a network logon, with `Refusal.RaisedReadsOnly` or `Refusal.RemoteReadsOnly`. A `preview` the OS could not paint ends with 1 and nothing on stdout. |
 | 2 | Bad arguments. |
-| 3 | The sensor service is not installed, stopped, stale or held by another program, or a per-user install's thermi is not running, or a sensor pipe refused this logon, as one from the network, over SSH, is refused (`service-refused`). |
+| 3 | The sensor service is not installed, stopped, stale or held by another program, or a per-user install's thermi is not running, or a sensor pipe refused this logon, as a scheduled task's or a service's is refused (`service-refused`). |
 | 4 | The settings file is broken, newer than this thermi or locked, or the system refused to write it or a saved look's file; nothing was written, and stderr says why. |
 
 Each value is in its type's fixed unit, whatever the overlay shows it in: °C, % (load and fan duty), MHz, W, RPM, GB, B/s, `s`, `fps`, `ms` for a frame's time and the ping, `V`, and `ipv4` for an address, whose `text` holds it. A value that cannot be read is null, with `why`, never 0; while the settings hold a ping item, a read sends an echo a second and waits for the first's reply, a second at most; a 0 that is read, as a fan at rest, stays 0 and says why. An item picked by its metric that no sensor of this PC is for, as the fans of a laptop whose board reports none, says `unreported`, with no `shown`, as the overlay leaves it out; only while `status` says no `driver-missing`, since without the driver, or on Linux the CPU's module, what it would read is unread, not absent from this PC. An item's `shown` is its reading of this moment as the overlay writes it, in its unit and decimals; an overlay item that shows a minimum, maximum, average or smoothed value shows one over its own history, which `read --seconds` gives as `min`, `max` and `average`. A choice, as a type or a problem's code, is a word in kebab-case; a reader should take a word it does not know as unknown, not as an error.

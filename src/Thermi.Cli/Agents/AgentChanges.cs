@@ -36,7 +36,7 @@ internal sealed partial class AgentCommands
     {
         var settings = await SettledAsync();
         return settings.Problem is { } problem ? Broken(problem)
-            : AgentRules.Refused(settings.Config) is { } refused ? Refused(refused)
+            : AgentRules.Refused(settings.Config, new AgentCaller(environment.Raised(), environment.Remote())) is { } refused ? Refused(refused)
             : null;
     }
 

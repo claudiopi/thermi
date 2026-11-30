@@ -69,6 +69,7 @@ claude mcp add thermi -- thermi-cli mcp
 | Read every sensor | with its unit, with or without an overlay on screen; a value it cannot read comes back empty with the reason, never as a zero. |
 | See the overlay | as a picture, as you see it, on Windows. |
 | Change it | the same edits as the settings window, with undo. |
+| Read from another PC | over SSH: `claude mcp add thermi -- ssh <pc> thermi-cli mcp`. Changes stay at the PC itself. |
 
 "Let agents change settings", in Settings under AI agents, is on by default. Turn it off and agents only read. The switch governs what agents ask `thermi-cli` for; it is no sandbox. More in [thermi for agents](docs/agents/README.md).
 
