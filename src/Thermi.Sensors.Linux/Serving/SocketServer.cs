@@ -4,12 +4,11 @@ using Thermi.Core.Pipe;
 namespace Thermi.Sensors.Linux.Serving;
 
 /// <summary>
-/// The <c>thermi-sensors</c> socket of Linux and macOS: takes in each client, at most <see cref="SnapshotBroadcast.PerOwner"/>
-/// of one user by its peer's credentials (<see cref="PeerCredentials"/>), and hands it to <see cref="SnapshotBroadcast"/>,
-/// which writes it a snapshot per second and never reads from it. As systemd's service or launchd's agent, it ends
-/// <see cref="Idle"/> after its last client left, and the one that holds its socket starts it again on the next
-/// connection; in a terminal, it serves until stopped. If either loop fails, the whole server fails, so it is restarted.
-/// The Mac's service links this file, as the two services share only Core, which needs no OS.
+/// The <c>thermi-sensors</c> socket: takes in each client, at most <see cref="SnapshotBroadcast.PerOwner"/> of one user by
+/// its peer's credentials (<see cref="PeerCredentials"/>), and hands it to <see cref="SnapshotBroadcast"/>, which writes it
+/// a snapshot per second and never reads from it. As systemd's service, it ends <see cref="Idle"/> after its last client
+/// left, and systemd starts it again on the next connection; in a terminal, it serves until stopped. If either loop fails,
+/// the whole server fails, so systemd restarts it.
 /// </summary>
 internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast, TimeProvider time)
 {

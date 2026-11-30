@@ -4,7 +4,6 @@ declare module 'node:fs' {
   export function readFileSync(path: URL, encoding: 'utf8'): string;
   export function appendFileSync(path: URL, data: string): void;
   export function mkdirSync(path: URL, options: { recursive: true }): void;
-  export function rmSync(path: string, options: { force: true }): void;
 }
 
 declare module 'node:crypto' {
@@ -17,15 +16,6 @@ declare module 'node:net' {
     listen(path: string, listener: () => void): Server;
   }
   export function createServer(): Server;
-  interface Socket {
-    once(event: 'connect' | 'error', listener: () => void): Socket;
-    destroy(): void;
-  }
-  export function connect(path: string): Socket;
-}
-
-declare module 'node:path' {
-  export function join(...paths: string[]): string;
 }
 
 declare module 'node:child_process' {
@@ -34,7 +24,6 @@ declare module 'node:child_process' {
 
 declare module 'node:os' {
   export function availableParallelism(): number;
-  export function tmpdir(): string;
   export function setPriority(priority: number): void;
   export const constants: { priority: { PRIORITY_BELOW_NORMAL: number } };
 }

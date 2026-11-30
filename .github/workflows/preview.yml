@@ -1,11 +1,10 @@
 name: "🧪 Preview · a GitHub release of every package"
 
 # A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, unsigned and with
-# updates off, the Linux packages of both processors, packed with a key of the run's own and no repository, so nothing
-# updates them, and the Mac's .dmg, signed ad hoc until thermi has a Developer ID. A tag v<version>-preview<...> releases
-# its commit; a run by hand releases its branch's head as Directory.Build.props' version with -preview.<run>, or with
-# dry_run only writes the notes to the run's summary. A tag v<major>.<minor>.<patch> makes the same files GitHub's latest
-# release instead, for Windows and Linux alone while the Mac is still to come, each also under a name with no version,
+# updates off, and the Linux packages of both processors, packed with a key of the run's own and no repository, so
+# nothing updates them. A tag v<version>-preview<...> releases its commit; a run by hand releases its branch's head as
+# Directory.Build.props' version with -preview.<run>, or with dry_run only writes the notes to the run's summary. A tag
+# v<major>.<minor>.<patch> makes the same files GitHub's latest release instead, each also under a name with no version,
 # which /releases/latest/download/<name> links to.
 on:
   push:
@@ -126,38 +125,9 @@ jobs:
             out/*.tar.gz
           if-no-files-found: error
 
-  macos:
-    name: 🍎 macOS app · Apple silicon
-    needs: version
-    if: needs.version.outputs.stable != 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      # Xcode and the workload set pinned together, as .github/workflows/ci.yml's macOS tests say why.
-      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      - run: dotnet workload install macos --version 10.0.401
-      - shell: pwsh
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: preview-macos
-          path: out/*.dmg
-          if-no-files-found: error
-
   notes:
     name: 📝 Release notes
-    needs: [version, msi, linux, macos]
-    if: ${{ !cancelled() && needs.msi.result == 'success' && needs.linux.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.stable == 'true') }}
+    needs: [version, msi, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -189,11 +159,11 @@ jobs:
           if-no-files-found: error
 
   # The only job that writes: the release, and on a run by hand its tag, which starts no workflow as the run's token
-  # makes it. It names notes' result, as a release's skipped macOS job would skip it otherwise.
+  # makes it.
   publish:
     name: 🚀 Release
     needs: [version, notes]
-    if: ${{ !cancelled() && !inputs.dry_run && needs.notes.result == 'success' }}
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

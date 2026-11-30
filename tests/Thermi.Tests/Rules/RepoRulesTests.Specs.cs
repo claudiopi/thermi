@@ -11,6 +11,13 @@ public sealed partial class RepoRulesTests
 {
     private static readonly string WebApp = Path.Combine("src", "Thermi.Settings.Web") + Path.DirectorySeparatorChar;
 
+    // The approved specs whose code is out of the repo for now, as docs/specs/README.md says, and why: their steps name
+    // tests, their checks a release's, and their files paths, that come back with that code in a pull request of its own.
+    private static readonly Dictionary<string, string> CodeOutOfTheRepo = new(StringComparer.Ordinal)
+    {
+        ["008-macos"] = "thermi starts without macOS, whose projects, tests and release checks come back together",
+    };
+
     [Fact]
     public void SpecsAreContractsThatHold()
     {
@@ -20,9 +27,12 @@ public sealed partial class RepoRulesTests
             .Concat(PlaywrightTitles())
             .ToHashSet(StringComparer.Ordinal);
         var specs = Directory.EnumerateDirectories(Path.Combine(Root, "docs", "specs")).ToList();
+        var names = specs.Select(Path.GetFileName).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
         Assert.NotEmpty(specs);
-        AssertNone(specs.SelectMany(spec => SpecFindings(spec, tests)), "docs/specs/README.md gives each file's shape");
+        AssertNone(specs.Where(spec => !CodeOutOfTheRepo.ContainsKey(Path.GetFileName(spec))).SelectMany(spec => SpecFindings(spec, tests))
+            .Concat(CodeOutOfTheRepo.Keys.Where(name => !names.Contains(name)).Select(name => $"docs/specs/{name} is gone: drop it from the list")),
+            "docs/specs/README.md gives each file's shape");
     }
 
     private static IEnumerable<string> SpecFindings(string folder, HashSet<string> tests)
