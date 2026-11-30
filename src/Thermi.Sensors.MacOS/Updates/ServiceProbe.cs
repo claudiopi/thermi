@@ -103,15 +103,17 @@ internal static class ServiceProbe
         }
     }
 
+    // On a stop as on a verdict; a service killed outright takes the probe with it, as launchd ends a job's whole process
+    // group, and a terminal's Ctrl+C reaches a check run by hand's.
     private static void End(Process process)
     {
         try
         {
             process.Kill(entireProcessTree: true);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
         {
-            // It ended on its own.
+            // It ended on its own, or cannot be ended, which the check cannot change.
         }
     }
 }

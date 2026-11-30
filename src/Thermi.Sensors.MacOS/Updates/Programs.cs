@@ -61,9 +61,9 @@ internal static class Programs
         {
             process.Kill(entireProcessTree: true);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or AggregateException)
         {
-            // It ended on its own meanwhile.
+            // It ended on its own meanwhile, or cannot be ended, which the check cannot change.
         }
 
         stop.ThrowIfCancellationRequested();

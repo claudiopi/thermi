@@ -23,9 +23,14 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
 
     private string Parent => Path.GetDirectoryName(app)!;
 
-    /// <summary>Why the person cannot replace the app, as when another account installed it, or null when they can.</summary>
+    /// <summary>
+    /// Why the person cannot replace the app, or null when they can: only its owner updates it, so two accounts that may
+    /// both write Applications never swap it at once, nor delete each other's stage.
+    /// </summary>
     public string? Blocked() =>
-        SystemLibrary.Writable(app) && SystemLibrary.Writable(Parent) ? null : $"{app} is not the person's to replace, as when another account installed it";
+        SystemLibrary.Writable(app) && SystemLibrary.Writable(Parent) && Owned(app)
+            ? null
+            : $"{app} is not the person's to replace, as when another account installed it";
 
     /// <summary>
     /// Whether the app in place is still <paramref name="self"/>: once another process swapped in a new one, this one
@@ -78,21 +83,24 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
             return (new Refusal(ex.Message, ForTheApp: false), false, false);
         }
 
+        // The app before leaves the stage at once, which the next check deletes should this one be killed here.
+        var kept = Keep(next);
+        var before = kept ? folder.Previous : next;
+
         // Once swapped, the check runs to its end, a stop's too, so the app in place is always one that answered there.
         if (await AnswersAsync(app, version, CancellationToken.None) is not { } failed)
         {
-            return (null, true, Keep(next));
+            return (null, true, kept);
         }
 
-        // The app before is never left in the stage, which the check deletes: back in place, or kept to go back to.
         try
         {
-            SystemLibrary.Swap(next, app);
+            SystemLibrary.Swap(before, app);
+            UpdateFolder.Delete(before);
             return (failed with { Why = $"{failed.Why} once in place, so the app before it is back" }, false, false);
         }
         catch (IOException ex)
         {
-            var kept = Keep(next);
             var where = kept ? $"kept in {folder.Previous}" : "lost";
             return (failed with { Why = $"{failed.Why} once in place, and the app before it, {where}, could not come back: {ex.Message}" }, true, kept);
         }
@@ -119,8 +127,16 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
 
         if (await AnswersAsync(app, previous, CancellationToken.None) is { } failed)
         {
-            SystemLibrary.Swap(folder.Previous, app);
-            return failed with { Why = $"{failed.Why} once in place, so the app it was to replace is back" };
+            try
+            {
+                SystemLibrary.Swap(folder.Previous, app);
+                return failed with { Why = $"{failed.Why} once in place, so the app it was to replace is back" };
+            }
+            catch (IOException ex)
+            {
+                var why = $"{failed.Why} once in place, and the app it was to replace, kept in {folder.Previous}, could not come back";
+                return failed with { Why = $"{why}: {ex.Message}" };
+            }
         }
 
         UpdateFolder.Delete(folder.Previous);
@@ -143,6 +159,20 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
         }
 
         return null;
+    }
+
+    // Only a file's owner, or root, may change its mode, which this sets to what it is, changing nothing.
+    private static bool Owned(string path)
+    {
+        try
+        {
+            File.SetUnixFileMode(path, File.GetUnixFileMode(path));
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
     }
 
     // Applications and the person's Library share a volume on every Mac since APFS; anywhere else, the app before is let go.

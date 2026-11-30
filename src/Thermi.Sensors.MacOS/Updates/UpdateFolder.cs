@@ -1,3 +1,4 @@
+using System.Text;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Updates;
 
@@ -27,12 +28,20 @@ internal sealed class UpdateFolder(string top)
 
     public UpdateState Read() => UpdateState.Read(File.Exists(StatePath) ? File.ReadAllText(StatePath) : null);
 
-    /// <summary>Writes the state whole or not at all, as a power cut midway leaves the one before.</summary>
+    /// <summary>
+    /// Writes the state whole or not at all, as a power cut midway leaves the one before: on the disk itself before the
+    /// rename, or the rename could land first and leave an empty file.
+    /// </summary>
     public void Write(UpdateState state)
     {
         Directory.CreateDirectory(Update, PersonOnly);
         var written = StatePath + ".new";
-        File.WriteAllText(written, state.Write());
+        using (var file = new FileStream(written, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            file.Write(Encoding.UTF8.GetBytes(state.Write()));
+            file.Flush(flushToDisk: true);
+        }
+
         File.Move(written, StatePath, overwrite: true);
     }
 

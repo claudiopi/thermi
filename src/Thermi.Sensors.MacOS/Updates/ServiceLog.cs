@@ -5,7 +5,9 @@ namespace Thermi.Sensors.MacOS.Updates;
 /// <summary>
 /// What the Mac's service says of its updates, a line each, in <c>~/Library/Logs/thermi/thermi-sensors.log</c>, where
 /// Console and a bug report find it, as Windows' service says it in the event log. It keeps one older file, so it never
-/// grows past twice <see cref="MaxBytes"/>.
+/// grows past twice <see cref="MaxBytes"/>. Not through an <c>ILogger</c>: the services of Linux and the Mac load no
+/// logging package, which the service's memory budget leaves no room for, and say what they meet on their error output,
+/// which launchd keeps nowhere for an agent; the updater's lines alone are worth a file.
 /// </summary>
 internal sealed class ServiceLog(string file, TimeProvider time)
 {
