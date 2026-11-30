@@ -6,7 +6,6 @@ using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Painting;
 using Windows.Win32;
