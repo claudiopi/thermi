@@ -133,9 +133,12 @@ public static class OverlayEdits
 
     /// <summary>
     /// Moves every item of <paramref name="overlay"/> into <paramref name="into"/>, before the pill of the item
-    /// <paramref name="before"/> or at its end, and removes it.
+    /// <paramref name="before"/> or at its end, and removes it; or, an overlay of one pill dropped <paramref name="within"/>
+    /// a pill of its label, into that pill, as <see cref="PillInto"/> does. <paramref name="within"/> is trusted: the
+    /// caller checks that the overlay is one pill and has that pill's label, as
+    /// <see cref="DesktopGestures.Within(ThermiConfig, int, Carried, bool, int)"/> does.
     /// </summary>
-    public static EditResult Merge(ThermiConfig config, int overlay, int into, string? before = null)
+    public static EditResult Merge(ThermiConfig config, int overlay, int into, string? before = null, string? within = null)
     {
         if (!ConfigEdits.HasOverlay(config, overlay) || !ConfigEdits.HasOverlay(config, into))
         {
@@ -148,7 +151,7 @@ public static class OverlayEdits
         }
 
         var target = config.Overlays[into];
-        var merged = Joined(target, Labeled(config.Overlays[overlay].Items), before, within: null, Starts(target, config.Overlays[overlay]));
+        var merged = Joined(target, Labeled(config.Overlays[overlay].Items), before, within, Starts(target, config.Overlays[overlay]));
         return ConfigEdits.Apply(config, current => current with
         {
             Overlays = [.. current.Overlays.Select((each, at) => at == into ? merged : each).Where((_, at) => at != overlay)],
