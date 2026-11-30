@@ -2170,10 +2170,16 @@
     <value>GNOME applies its update at your next sign-in.</value>
   </data>
   <data name="WindowText.ExtensionNextSignIn" xml:space="preserve">
-    <value>Sign out and back in once to show the overlay.</value>
+    <value>One step left: sign out and back in</value>
+  </data>
+  <data name="WindowText.ExtensionNextSignInWhy" xml:space="preserve">
+    <value>GNOME loads thermi&apos;s overlay when you sign in.</value>
   </data>
   <data name="WindowText.SignOut" xml:space="preserve">
     <value>Sign out</value>
+  </data>
+  <data name="WindowText.SignOutLater" xml:space="preserve">
+    <value>Later</value>
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Turn it on</value>

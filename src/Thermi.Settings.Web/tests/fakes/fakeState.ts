@@ -95,6 +95,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     contrast: false,
     maximized: false,
     moves: 0,
+    closes: 0,
     bar: 'taskbar',
     extension: null,
     extensionAnswer: 'accepted',

@@ -44,6 +44,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
     public const string ExtensionFix = "extension-fix";
 
+    /// <summary>The extension the package put in place stayed unread after GNOME's install, about where it was told.</summary>
+    public const string ExtensionUnread = "extension-unread";
+
     /// <summary>A hotkey thermi could not take, as another program holds it, about its role as the settings name it.</summary>
     public const string HotkeyRefused = "hotkey-refused";
 

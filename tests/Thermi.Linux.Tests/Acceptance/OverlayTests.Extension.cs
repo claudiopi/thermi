@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Thermi.Core.Settings;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
 
@@ -159,8 +160,8 @@ public sealed partial class OverlayTests
     // With no extension, thermi asks the Shell to install its own from extensions.gnome.org, which GNOME confirms itself,
     // and its notice offers to ask again. With its files in place that the running Shell has not read, as right after a
     // package put them there, it asks the same; the Shell, offline, installs nothing, so its notice says to sign in again,
-    // with no button, the person's settings turn the copy on for that sign-in, and the settings window offers that sign-in
-    // alone, never a second install of what the package installed.
+    // with no button, and the person's settings turn the copy on for that sign-in. The first start's settings window offers
+    // that sign-in alone, never a second install of what the package installed, and no notice says it again.
     private static async Task NoneIsInstalledFromTheStoreAsync(CancellationToken cancel)
     {
         await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [Monitor], extension: null, cancel);
@@ -183,14 +184,27 @@ public sealed partial class OverlayTests
 
         var again = notices.NextInstallAsync(cancel);
         var told = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
-        await desktop.StartThermiAsync([], cancel);
+        var unread = await desktop.StartThermiAsync([], cancel);
         Assert.Equal(uuid, await again);
         await told;
+        unread.Kill();
+        await unread.WaitForExitAsync(cancel);
         var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
-        var window = await desktop.Session.StartAsync(Built.Program("thermi"), ["settings", "--trace"], cancel: cancel);
-        var fix = await Traced.FirstAsync(window.Error, Traced.ExtensionFix, cancel);
+
+        // The first start, as right after the package, which put the overlay's unit, opens the settings window on that
+        // sign-in, which no notice repeats.
+        var units = Directory.CreateDirectory(Path.Combine(desktop.Session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
+        File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
+        File.Delete(Settings.PathOf(desktop.Session));
+        var repeated = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
+        var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
+        var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
+        var where = await Traced.FirstAsync(first.Error, Traced.ExtensionUnread, cancel);
+        await notices.SyncAsync(cancel);
         Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal);
         Assert.Equal("next-sign-in", fix.About);
+        Assert.Equal("window", where.About);
+        Assert.False(repeated.IsCompleted, first.Error.Text);
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again

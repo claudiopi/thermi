@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Logging;
 using Thermi.Core.Translations;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Logging;
@@ -28,12 +29,15 @@ internal sealed class ExtensionArrival
     private readonly Func<Texts> _texts;
     private readonly ILogger _log;
     private readonly Action<Action> _post;
+    private readonly TraceEvents _trace;
+    private readonly bool _windowTells;
     private bool _told;
 
     // The Shell's answer to an install comes on a thread of its own: post runs what follows on the loop that made the arrival.
-    public ExtensionArrival(ShellLink link, DesktopNotices notices, Func<Texts> texts, ILogger log, Action<Action> post)
+    // A start that opens the settings window, as the first does, lets it tell an extension the Shell has yet to read.
+    public ExtensionArrival(ShellLink link, DesktopNotices notices, Func<Texts> texts, ILogger log, Action<Action> post, TraceEvents trace, bool windowTells)
     {
-        (_link, _notices, _texts, _log, _post) = (link, notices, texts, log, post);
+        (_link, _notices, _texts, _log, _post, _trace, _windowTells) = (link, notices, texts, log, post, trace, windowTells);
         notices.Invoked += Clicked;
     }
 
@@ -103,10 +107,21 @@ internal sealed class ExtensionArrival
             // Declined, offline, or not on the site: what the Shell has now says which.
         }
 
-        // The package's copy then shows from the next sign-in, which loads what the settings turn on.
+        // The package's copy then shows from the next sign-in, which loads what the settings turn on. The settings window this
+        // start opens says so alone, with GNOME's sign-out: a notice beside it would say it twice.
         if (_link.State() == ShellExtensionState.Unread)
         {
-            _post(() => Tell(ShellSettings.TurnOn() == ShellSwitch.Off ? ShellExtensionState.Off : ShellExtensionState.Unread));
+            _post(() =>
+            {
+                var off = ShellSettings.TurnOn() == ShellSwitch.Off;
+                var window = !off && _windowTells;
+                if (!window)
+                {
+                    Tell(off ? ShellExtensionState.Off : ShellExtensionState.Unread);
+                }
+
+                _trace.Write(TraceEvents.ExtensionUnread, window ? "window" : "notice");
+            });
         }
     }
 

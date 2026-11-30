@@ -46,6 +46,12 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     public const string ExtensionFix = "extension-fix";
 
     /// <summary>
+    /// The GNOME Shell extension the package put in place is still unread after GNOME's install, and was told, about where:
+    /// <c>window</c>, by the settings window this start opens, or <c>notice</c>.
+    /// </summary>
+    public const string ExtensionUnread = "extension-unread";
+
+    /// <summary>
     /// Held while a whole line goes to the standard error, by the trace and by the log's echo alike, so neither lands
     /// inside the other's.
     /// </summary>

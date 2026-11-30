@@ -81,10 +81,12 @@ public enum WindowText
 
     /// <summary>
     /// What the window shows alone while the Shell has not read the extension a package put in place, which only the next
-    /// sign-in reads, and its button, which asks GNOME to sign out.
+    /// sign-in reads: its title, why, its button, which asks GNOME to sign out, and the one that closes the window instead.
     /// </summary>
     ExtensionNextSignIn,
+    ExtensionNextSignInWhy,
     SignOut,
+    SignOutLater,
 
     /// <summary>The overlay's bar, once its Start started nothing.</summary>
     OverlayNotStarted,

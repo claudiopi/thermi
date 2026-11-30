@@ -66,7 +66,9 @@ internal sealed class OverlayHost : IDisposable
         var time = trace.Time;
         _link = new ShellLink(bus, log);
         _notices = new DesktopNotices(bus, log);
-        var arrival = new ExtensionArrival(_link, _notices, () => TextsOf(settings.Config), log, Post);
+        // The first start opens the window only where the overlay's unit is installed, as OverlayLinks.Start does.
+        var welcomes = start.FirstStart && !Agents.LinuxAgentEnvironment.InstalledSensorsOnly();
+        var arrival = new ExtensionArrival(_link, _notices, () => TextsOf(settings.Config), log, Post, trace, welcomes);
         _surfaces = SurfacesOf(kind, arrival, time, log);
         _start = start;
         _channel = ChannelOf(bus, log, trace);

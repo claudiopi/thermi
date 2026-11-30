@@ -1,5 +1,6 @@
 import { client, dispatched } from '../src/bridge/client.g';
 import type { TextKey } from '../src/bridge/texts.g';
+import { faultsInEveryMode } from './axeChecks';
 import { expect, fakeOf, fakeState, openWindow, test, text } from './fakeBridge';
 
 // Spec 006, A16: the bridge's script over WebKitGTK's messages, as Linux's window hosts the page. The host takes each call
@@ -40,16 +41,23 @@ test('TheBridgeAnswersOverWebKit', async ({ page }) => {
 });
 
 // Spec 006, R9: while GNOME's Shell has yet to read the extension the package put in place, the window says only that a
-// sign-in shows the overlay, with GNOME's own sign-out: no settings, readings or welcome look as if thermi worked.
-test('TheWindowAsksOnlyForTheSignInThatShowsTheOverlay', async ({ page }) => {
+// sign-in shows the overlay, with GNOME's own sign-out ready for the keyboard, or Later, which closes it: no settings,
+// readings or welcome look as if thermi worked.
+test('TheWindowAsksOnlyForTheSignInThatShowsTheOverlay', async ({ page, browserName }) => {
   await openWindow(page, fakeState({ os: 'linux', extension: 'next-sign-in' }));
 
   await expect(page.getByRole('heading', { name: text('WindowText.ExtensionNextSignIn') })).toBeVisible();
-  // Nothing to press but the caption the page draws on Linux and the sign-out.
+  await expect(page.getByText(text('WindowText.ExtensionNextSignInWhy'))).toBeVisible();
+  // Nothing to press but the caption the page draws on Linux, the sign-out and Later.
   const pressed = await page.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent));
-  expect(pressed).toEqual([text('WindowText.Minimize'), text('WindowText.Maximize'), text('UiText.Close'), text('WindowText.SignOut')]);
-  await page.getByRole('button', { name: text('WindowText.SignOut') }).click();
+  const caption = [text('WindowText.Minimize'), text('WindowText.Maximize'), text('UiText.Close')];
+  expect(pressed).toEqual([...caption, text('WindowText.SignOut'), text('WindowText.SignOutLater')]);
+  await expect(page.getByRole('button', { name: text('WindowText.SignOut') })).toBeFocused();
+  expect(await faultsInEveryMode(page, browserName)).toEqual([]);
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await fakeOf(page)).signOuts).toBe(1);
+  await page.getByRole('button', { name: text('WindowText.SignOutLater') }).click();
+  await expect.poll(async () => (await fakeOf(page)).closes).toBe(1);
 });
 
 // Spec 006, A17: the page as Linux's host serves it, in each scheme the desktop may have, with a stopped service and a
