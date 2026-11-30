@@ -20,7 +20,8 @@ namespace Thermi.Linux.Agents;
 /// What an agent's command reaches on Linux: the sensors from <c>thermi-sensors</c>' socket, the service installed when
 /// systemd has its socket unit, an overlay running when it owns its name on the session bus, the start at sign-in as its
 /// user unit, the monitors as the running overlay measures them, the load of a <c>thermi cpu-load</c> at the scheduler's
-/// idle priority, and the kernel's answer for a file another process holds. Linux reads no game's frames. It asks only
+/// idle priority, the kernel's answer for a file another process holds, and a network logon as sshd or logind tell it,
+/// which only reads. Linux reads no game's frames. It asks only
 /// through Gio, never GTK, so it answers with the sensors' package alone and over SSH, where there is no display.
 /// </summary>
 internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
@@ -33,6 +34,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     // flock's EWOULDBLOCK, which .NET gives as the error's code when another process holds the file.
     private const int WouldBlock = 11;
+
+    private const string Logind = "org.freedesktop.login1";
 
     // GNOME Shell's state of an extension that is on and running.
     private const int Active = 1;
@@ -71,6 +74,15 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     // Root writes into the user's folders would leave files the user cannot change, so as root it only reads.
     public bool Raised() => SocketFeed.OwnUserId() == 0;
+
+    // sshd names its client in either variable, which an MCP client's own environment, a switch to root or env -u drop; logind tells
+    // the session this process runs in by its cgroup, which none of them leave. A remote desktop's session, as xrdp's, is a
+    // person at a screen, as Windows' Remote Desktop is, and may write. With no logind to ask, or no session, as a unit of
+    // the user's manager, it is local: a policy, not a wall, as the same user may edit their own file anyway.
+    public bool Remote() =>
+        Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 }
+        || Environment.GetEnvironmentVariable("SSH_CLIENT") is { Length: > 0 }
+        || RemoteTerminal();
 
     public bool RunsInstalled() => LinuxAbout.Installed;
 
@@ -130,6 +142,14 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     // What the Shell knows of thermi's extension, empty for one it never read; null where no Shell answers.
     private static GLib.Variant? ExtensionInfo() =>
         SessionBus.Call("org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo", Extension)?.GetChildValue(0);
+
+    // logind's own session of the caller, session/self, remote and of no graphical kind.
+    private static bool RemoteTerminal() =>
+        SessionBus.CallSystem(Logind, "/org/freedesktop/login1/session/self", "org.freedesktop.DBus.Properties", "GetAll", $"{Logind}.Session")
+            is { } answer
+        && answer.GetChildValue(0) is var session
+        && SessionBus.Lookup(session, "Remote")?.GetBoolean() == true
+        && SessionBus.Lookup(session, "Type")?.GetString(out _) is not ("x11" or "wayland");
 
     private OverlayState? State()
     {
