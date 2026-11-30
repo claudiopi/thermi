@@ -192,11 +192,12 @@ public static class DesktopGestures
 
     /// <summary>
     /// The items of the overlay <paramref name="onto"/> whose pills a drag of <paramref name="overlay"/> lands within, so it
-    /// joins them: what a hold <paramref name="lifted"/>, or else the whole overlay when it is one pill, since that pill
-    /// moves its overlay and joins as it would lifted; an overlay of several pills lands within none.
+    /// joins them: what the press took, <paramref name="carried"/>, once a hold <paramref name="lifted"/> it; else the whole
+    /// overlay when it is one pill, since that pill moves its overlay and joins as it would lifted. An overlay of several
+    /// pills moved whole lands within none, whatever pill it was pressed on.
     /// </summary>
-    public static IReadOnlySet<string> Within(ThermiConfig config, int overlay, Carried? lifted, int onto) =>
-        (lifted ?? OnePill(config, overlay)) is { } carried ? Within(config, carried, onto) : new HashSet<string>(StringComparer.Ordinal);
+    public static IReadOnlySet<string> Within(ThermiConfig config, int overlay, Carried? carried, bool lifted, int onto) =>
+        (lifted ? carried : OnePill(config, overlay)) is { } moved ? Within(config, moved, onto) : new HashSet<string>(StringComparer.Ordinal);
 
     private static Carried? OnePill(ThermiConfig config, int overlay) =>
         ConfigEdits.HasOverlay(config, overlay) && config.Overlays[overlay].Items is [var first, ..] && !IsPart(config, overlay, first.Id)

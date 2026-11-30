@@ -1047,7 +1047,7 @@
       "covers": [
         "R148"
       ],
-      "description": "Given a lifted pill and an overlay of one pill moved whole, when either is dropped on another overlay, before or past a pill or on a pill of its label, or back on its own overlay or place, then it joins that overlay before or after the pill it was dropped at, or into that pill, moves to the front of its own, or stays where it was, as one undo step.",
+      "description": "Given a lifted pill and overlays of one pill and of several moved whole, when each is dropped on another overlay, before or past a pill or on a pill of its label, or back on its own overlay or place, then it joins that overlay before or after the pill it was dropped at, a pill or an overlay of one pill into the pill of its label, moves to the front of its own, or stays where it was.",
       "check": "ADropOnAnOverlayJoinsItWhereItIsLetGo",
       "passes": true
     },

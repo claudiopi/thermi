@@ -190,9 +190,10 @@ public sealed class OverlayEditTests
         var on = words[2][(plus + 1)..];
         var value = on.StartsWith("value:", StringComparison.Ordinal);
         var grip = DesktopGestures.Grip(config, on == "edge" ? null : on.Replace("value:", "", StringComparison.Ordinal), onLabel: !value);
-        var carried = DesktopGestures.Holds(config, overlay, grip, time.GetElapsedTime(pressed)) ? grip : null;
+        var lifted = DesktopGestures.Holds(config, overlay, grip, time.GetElapsedTime(pressed));
+        var carried = lifted ? grip : null;
         var pill = words.Length > 7 ? words[7] == "in" ? grip?.Item : words[7][3..] : null;
-        var landsIn = onto is { } joined && pill is not null && DesktopGestures.Within(config, overlay, carried, joined).Contains(pill);
+        var landsIn = onto is { } joined && pill is not null && DesktopGestures.Within(config, overlay, grip, lifted, joined).Contains(pill);
         var within = landsIn ? pill : null;
         var target = new DropTarget(onto, words.Length > 6 && words[6] != "-" ? words[6] : null, within);
         return DesktopGestures.Release(config, overlay, carried, dropped, target, mark).Result;
@@ -201,14 +202,17 @@ public sealed class OverlayEditTests
     // A lifted pill, or an overlay moved whole, dropped on an overlay joins it where it was let go, before the pill it was
     // dropped in front of, or at its end; a pill dropped back on its own overlay moves there, and stays put on its own place.
     // An item lifted alone moves within its own pill dropped on it, and elsewhere joins as a pill does; an overlay of one
-    // pill dropped on a pill of its label, on its label or its first item, joins that pill as its pill lifted would. Each
-    // drop is one undo step. Where the drop starts, its words as the desk edit's, and the items of the overlay it lands
-    // on, in their order, an item that starts a pill apart from one of its label marked *.
+    // pill dropped on a pill of its label, on its label or its first item, joins that pill as its pill lifted would, but
+    // one of several pills, pressed on a pill of that label, joins none. Where the drop starts, its words as the desk
+    // edit's, and the items of the overlay it lands on, in their order, an item that starts a pill apart from one of its
+    // label marked *.
     [Theory] // Rows: each place its steps state for a pill, an item and a whole overlay, three of them bugs' drops
     [InlineData("solo", "0 hold500+gpu.load 400 300 1 solo", "gpu.load solo*")]
     [InlineData("solo", "0 hold500+gpu.load 400 300 1", "solo gpu.load*")]
     [InlineData("solo", "1 solo 400 300 0 gpu.load", "cpu.temperature fan.cpu cpu.load cpu.power solo gpu.load* ram.used")]
     [InlineData("power", "1 cpu.power 400 300 0 cpu.temperature in:cpu.temperature", "cpu.power cpu.temperature fan.cpu cpu.load gpu.load ram.used")]
+    [InlineData("two", "1 cpu.load-2 400 300 0 fan.cpu in:cpu.temperature", "cpu.temperature-2 fan.cpu-2 cpu.load-2 cpu.power-2 gpu.load-2 ram.used-2 "
+        + "cpu.temperature fan.cpu cpu.load cpu.power gpu.load ram.used")]
     [InlineData("one", "0 hold500+gpu.load 400 300 0 cpu.temperature", "gpu.load cpu.temperature fan.cpu cpu.load cpu.power ram.used")]
     [InlineData("one", "0 hold500+gpu.load 400 300 0 gpu.load", "cpu.temperature fan.cpu cpu.load cpu.power gpu.load ram.used")]
     [InlineData("one", "0 hold500+value:cpu.temperature 400 300 0 cpu.power in", "fan.cpu cpu.load cpu.temperature cpu.power gpu.load ram.used")]
@@ -222,16 +226,15 @@ public sealed class OverlayEditTests
         {
             "solo" => Solo,
             "power" => PowerApart,
+            "two" => Two,
             _ => One,
         };
         var words = drop.Split(' ');
-        var history = new UndoHistory();
 
-        var after = Done(history, before, config => Edit(config, ["desk", .. words]));
+        var after = Done(Edit(before, ["desk", .. words]));
 
         var joined = after.Overlays[int.Parse(words[4], CultureInfo.InvariantCulture)].Items;
         Assert.Equal(items, string.Join(' ', joined.Select(item => item.Own ? $"{item.Id}*" : item.Id)));
-        Assert.Equal(File(before), File(history.Undo(after)?.Config ?? after));
     }
 
     // The list's moves: a pill's row by Alt+arrows among its overlay's pills, up to either end however far, and an

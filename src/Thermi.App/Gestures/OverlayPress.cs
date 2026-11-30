@@ -171,7 +171,7 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     private DropTarget Target(Position cursor, Position? dragged) =>
         dragged is { } at && Drag is { } drag
         && DesktopGestures.JoinTarget(host.Shown(), Self, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
-            ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Lifted ? drag.Carried : null, onto))
+            ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Carried, drag.Lifted, onto))
             : default;
 
     /// <summary>
