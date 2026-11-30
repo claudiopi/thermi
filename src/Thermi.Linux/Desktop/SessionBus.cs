@@ -2,13 +2,16 @@ namespace Thermi.Linux.Desktop;
 
 /// <summary>
 /// The session's D-Bus, through Gio, for what thermi-cli asks the desktop: whether a name has an owner, and a method's
-/// answer. A session with no bus, or a PC without Gio, as a server or a container, answers nothing, never a crash.
+/// answer; and the system's, for what it asks logind. A session with no bus, or a PC without Gio, as a server or a
+/// container, answers nothing, never a crash.
 /// </summary>
 internal static class SessionBus
 {
     private const int TimeoutMilliseconds = 2000;
 
-    private static readonly Lazy<Gio.DBusConnection?> Connection = new(Connect);
+    private static readonly Lazy<Gio.DBusConnection?> Connection = new(() => Connect(Gio.BusType.Session));
+
+    private static readonly Lazy<Gio.DBusConnection?> SystemConnection = new(() => Connect(Gio.BusType.System));
 
     public static bool HasOwner(string name) =>
         Call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", name) is { } answer
@@ -18,9 +21,16 @@ internal static class SessionBus
     /// A method's answer to <paramref name="arguments"/>, or null where there is no bus, nobody serves the name, or the call
     /// fails. Its arguments are made only once Gio has loaded, which a PC without it never does.
     /// </summary>
-    public static GLib.Variant? Call(string name, string path, string face, string method, params string[] arguments)
+    public static GLib.Variant? Call(string name, string path, string face, string method, params string[] arguments) =>
+        CallOn(Connection, name, path, face, method, arguments);
+
+    /// <summary>The same as <see cref="Call"/>, on the system's bus.</summary>
+    public static GLib.Variant? CallSystem(string name, string path, string face, string method, params string[] arguments) =>
+        CallOn(SystemConnection, name, path, face, method, arguments);
+
+    private static GLib.Variant? CallOn(Lazy<Gio.DBusConnection?> connection, string name, string path, string face, string method, string[] arguments)
     {
-        if (Connection.Value is not { } bus)
+        if (connection.Value is not { } bus)
         {
             return null;
         }
@@ -51,12 +61,12 @@ internal static class SessionBus
         return null;
     }
 
-    private static Gio.DBusConnection? Connect()
+    private static Gio.DBusConnection? Connect(Gio.BusType kind)
     {
         try
         {
             Gio.Module.Initialize();
-            return Gio.Functions.BusGetSync(Gio.BusType.Session, null);
+            return Gio.Functions.BusGetSync(kind, null);
         }
         catch (Exception ex) when (ex is GLib.GException or DllNotFoundException or TypeInitializationException)
         {
