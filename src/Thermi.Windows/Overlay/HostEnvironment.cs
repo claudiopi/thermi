@@ -48,6 +48,9 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     /// <summary>The window in front, which the full-screen rule and "Notify me" read.</summary>
     public Func<ForegroundWindow?> Foreground { get; init; } = Desktop.Foreground;
 
+    /// <summary>The windows shown that cover a whole monitor, which the remote-session rule reads once a second.</summary>
+    public Func<IReadOnlyList<ForegroundWindow>> Covering { get; init; } = Desktop.Covering;
+
     /// <summary>Whether anybody can see the session, which a test answers for itself and never hears from the real one.</summary>
     public SessionSight Sight { get; init; } = SessionSight.Real;
 

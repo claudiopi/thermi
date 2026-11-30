@@ -29,6 +29,10 @@ internal sealed partial class OverlayHost
     // Whether a full-screen app was in front on any monitor at the last paint, or the last tick while nobody sees the overlays.
     private bool _fullScreen;
 
+    // The windows that covered a whole monitor at the last tick, for the remote-session rule, which a walk of every window
+    // tells, too dear for each paint.
+    private IReadOnlyList<ForegroundWindow> _covering = [];
+
     private bool Seen => !_locked && _state != NotificationState.Away && !_dark;
 
     private void WatchSight()
@@ -45,6 +49,7 @@ internal sealed partial class OverlayHost
     // window in front, which "Notify me" waits on, and no overlay needs keeping on top; seen just now, they were raised.
     private void LookAgain()
     {
+        _covering = _environment.Covering();
         var seen = Seen;
         _state = _environment.Sight.State();
         var input = _environment.Sight.SinceInput();
@@ -70,12 +75,9 @@ internal sealed partial class OverlayHost
         return fullScreen;
     }
 
-    // One read of the window in front tells both what covers each overlay's monitor: a full-screen app, or a remote session.
-    private (IReadOnlyList<bool> FullScreen, IReadOnlyList<bool> Remote) Covered(ThermiConfig config, IReadOnlyList<Screen> screens)
-    {
-        var foreground = _environment.Foreground();
-        return (FullScreen(config, screens, foreground), OverlayVisibility.RemoteSession(config, screens, foreground));
-    }
+    // What covers each overlay's monitor: a full-screen app in front, or a remote session full screen, in front or not.
+    private (IReadOnlyList<bool> FullScreen, IReadOnlyList<bool> Remote) Covered(ThermiConfig config, IReadOnlyList<Screen> screens) =>
+        (FullScreen(config, screens, _environment.Foreground()), OverlayVisibility.RemoteSession(config, screens, _covering));
 
     // True when the message said the session locked or unlocked, or its display went off, came back or dimmed.
     private bool Heard(uint message, nuint wParam, nint lParam)

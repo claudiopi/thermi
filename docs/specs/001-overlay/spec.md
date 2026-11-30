@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 97 .NET and 0 page cases
+**Budget**: 98 .NET and 0 page cases
 
 A service reads the PC's sensors with administrator rights from boot, and an overlay, running as the user, shows them in a strip above the taskbar or anywhere on screen, refreshed every second. thermi began as the one program to replace two monitoring tools and the scheduled tasks that kept them above the taskbar, so it has to be trusted all day: a value it cannot read shows as missing, nothing it reads can crash it, and it costs next to nothing at rest.
 
@@ -38,7 +38,7 @@ A service reads the PC's sensors with administrator rights from boot, and an ove
 - R10. While the session is locked, behind its screen saver, or its display is off (dimmed still shows), the overlay paints nothing and still reads the sensors, so its history, "Notify me" and the agents stay right; as soon as it is unlocked or the display comes back, or within a second once a screen saver ends, it draws once, the last reading, without waiting for the next.
   Release check: On top, hidden and shown.
 - R11. The overlay paints only when what it shows changes: a value, a level, a line's point, its look, scale, place, opacity or the window's marks. A glow and a drag paint every frame they need, and a value that changes shows within the second it comes.
-- R14. On Windows, while a remote-session client in front covers a whole monitor, full screen or maximized over it, the overlays of that monitor hide, whatever their "When to show": the desktop shown there is another PC's, so this PC's values over it only cover it. They show again within a second once it leaves full screen, closes or another window comes to the front. The clients are a short list of process names: Remote Desktop's `mstsc.exe`, the Windows App's and the Remote Desktop app's `msrdc.exe`, and the VNC viewers' `vncviewer.exe` (RealVNC, TigerVNC, UltraVNC) and `tvnviewer.exe` (TightVNC), which only ever show another desktop. A full-screen game keeps the overlay, for its FPS, and so do game-streaming clients, as Parsec and Moonlight, whose stream is a game the person may want this PC's values beside, and anything else not on the list.
+- R14. On Windows, while a remote-session client is full screen on a monitor, or maximized over it, the overlays of that monitor hide, whatever their "When to show": the desktop shown there is another PC's, so this PC's values over it only cover it. It does whichever window has the focus, and from thermi's start: a click on a window of another monitor keeps them hidden. They show again within a second once it leaves full screen, is minimized or closes. The clients are a short list of process names: Remote Desktop's `mstsc.exe`, the Windows App's and the Remote Desktop app's `msrdc.exe`, and the VNC viewers' `vncviewer.exe` (RealVNC, TigerVNC, UltraVNC) and `tvnviewer.exe` (TightVNC), which only ever show another desktop. A full-screen game keeps the overlay, for its FPS, and so do game-streaming clients, as Parsec and Moonlight, whose stream is a game the person may want this PC's values beside, and anything else not on the list.
   Release check: On top, hidden and shown.
 
 ## Design
@@ -53,7 +53,7 @@ A service reads the PC's sensors with administrator rights from boot, and an ove
 
 Rejected: a WPF window for the overlay. It costs about 60 MB and a slower start for something that only paints a strip of text.
 
-Rejected: hiding under any full-screen window in front, as "When to show" can already be set to: a game keeps the overlay by default, for its FPS, so the remote-session rule names its clients by their process, which the window in front gives with no cost of its own past the one read each tick already makes.
+Rejected: hiding under any full-screen window in front, as "When to show" can already be set to: a game keeps the overlay by default, for its FPS, so the remote-session rule names its clients by their process, which one walk of the top-level windows a second tells, asking a process's name only of a shown window that covers a whole monitor, and once a process while it does.
 
 Rejected: telling a remote session by its window class: Remote Desktop's classes are undocumented and the Windows App's change with its versions, while a client's executable keeps its name.
 

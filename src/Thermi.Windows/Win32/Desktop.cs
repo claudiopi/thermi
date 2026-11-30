@@ -35,6 +35,10 @@ internal static class Desktop
 
     private static FrontProcess? _front;
 
+    // The executables of the processes whose windows covered a monitor at the last walk, as a maximized browser's do every
+    // second, so each is asked of once while it covers one.
+    private static Dictionary<uint, string?> _names = [];
+
     /// <summary>The system's accent color, Windows' default blue when it has none to give.</summary>
     public static Rgb Accent() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM", "AccentColor", null) is int abgr
@@ -93,15 +97,55 @@ internal static class Desktop
     {
         if (_front is not { } front || front.Id != id)
         {
-            front = new FrontProcess(id, HiddenWindow.PathOf(id) is { } path ? Path.GetFileName(path) : null);
+            front = new FrontProcess(id, NameOf(id));
             _front = front;
         }
 
         return front.Name;
     }
 
+    private static string? NameOf(uint process) => HiddenWindow.PathOf(process) is { } path ? Path.GetFileName(path) : null;
+
     // One reference, swapped whole, so a read on another thread never pairs one process's id with another's name.
     private sealed record FrontProcess(uint Id, string? Name);
+
+    /// <summary>
+    /// The windows shown that cover a whole monitor, neither hidden, minimized nor cloaked, as one on another virtual
+    /// desktop is, with their process's executable, for the remote-session rule, whichever window has the focus: one walk
+    /// of the top-level windows, which asks a process's name only of a window that covers a monitor, and once a process.
+    /// </summary>
+    public static IReadOnlyList<ForegroundWindow> Covering()
+    {
+        var covering = new List<ForegroundWindow>();
+        var names = new Dictionary<uint, string?>();
+        PInvoke.EnumWindows(
+            (window, _) =>
+            {
+                if (FrontApp.Shown(window) && Covers(window) is { } bounds && PInvoke.GetWindowThreadProcessId(window, out var process) != 0)
+                {
+                    if (!names.TryGetValue(process, out var name))
+                    {
+                        name = _names.TryGetValue(process, out var known) ? known : NameOf(process);
+                        names[process] = name;
+                    }
+
+                    covering.Add(new ForegroundWindow(HiddenWindow.ClassOf(window), bounds, PInvoke.IsZoomed(window), Minimized: false) { Process = name });
+                }
+
+                return true;
+            },
+            0);
+        _names = names;
+        return covering;
+    }
+
+    // Its bounds, when they hold its whole monitor's.
+    private static PixelRect? Covers(HWND window) =>
+        PInvoke.GetWindowRect(window, out var rect)
+        && MonitorInfo(PInvoke.MonitorFromWindow(window, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONULL)) is { } monitor
+        && Pixels(rect).Contains(Pixels(monitor.monitorInfo.rcMonitor))
+            ? Pixels(rect)
+            : null;
 
     /// <summary>
     /// How long the session has gone without a key or the mouse. Windows counts it in its tick count, which no

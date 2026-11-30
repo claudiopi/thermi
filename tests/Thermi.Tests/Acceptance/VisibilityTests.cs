@@ -68,24 +68,27 @@ public sealed class VisibilityTests
         Assert.Equal(covered, string.Concat(flags.Select(flag => flag ? '1' : '0')));
     }
 
-    // The process in front, the window it shows, and how the four overlays show, 1 each, all set to show always: a
-    // remote-session client that covers a monitor, full screen or maximized over it, hides that monitor's overlays, as
-    // Windows names its executable in any case; in a window or minimized it hides none, and nor does a game full screen.
-    [Theory] // Rows: the Windows App's is an entry of a static list, besides an operand of the cover's condition each.
+    // A shown window's process and how it shows, in front or, as `focus` says, with a local window of the other monitor in
+    // front, and how the four overlays show, 1 each, all set to show always: a remote-session client full screen on a
+    // monitor, or maximized over it, hides that monitor's overlays whatever has the focus, as Windows names its executable
+    // in any case; in a window or minimized it hides none, and nor does a game full screen.
+    [Theory] // Rows: the Windows App's is an entry of a static list, the focus elsewhere, besides an operand of the cover's condition each.
     [InlineData("MSTSC.EXE", "right", "1001")]
     [InlineData("msrdc.exe", "maximized", "0110")]
     [InlineData("mstsc.exe", "work area", "1111")]
     [InlineData("mstsc.exe", "minimized", "1111")]
     [InlineData("Game.exe", "right", "1111")]
-    public void ARemoteSessionInFrontHidesTheOverlaysOfItsMonitor(string process, string app, string shown)
+    [InlineData("mstsc.exe", "right", "1001", "work area")]
+    public void ARemoteSessionFullScreenHidesTheOverlaysOfItsMonitorWhateverHasTheFocus(string process, string app, string shown, string? focus = null)
     {
-        var front = Apps[app]! with { Process = process };
+        var client = Apps[app]! with { Process = process };
+        var front = focus is null ? client : Apps[focus];
         Screen[] screens = [Left, Right];
 
         var decided = new OverlayVisibility().Decide(
             FourOverlays,
             OverlayVisibility.FullScreen(FourOverlays, screens, front, NotificationState.Normal),
-            OverlayVisibility.RemoteSession(FourOverlays, screens, front));
+            OverlayVisibility.RemoteSession(FourOverlays, screens, [client]));
 
         Assert.Equal(shown, string.Concat(decided.Select(each => each == OverlayShown.Shown ? '1' : '0')));
     }

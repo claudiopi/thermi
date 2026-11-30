@@ -241,8 +241,8 @@
       "covers": [
         "R14"
       ],
-      "description": "Given overlays on two monitors that always show, when the window in front is a table of: Remote Desktop full screen, the Windows App maximized over a monitor, Remote Desktop in a window or minimized, or a game full screen, then only a remote-session client that covers a monitor hides that monitor's overlays.",
-      "check": "ARemoteSessionInFrontHidesTheOverlaysOfItsMonitor",
+      "description": "Given overlays on two monitors that always show, when the window shown is a table of: Remote Desktop full screen, the Windows App maximized over a monitor, Remote Desktop in a window or minimized, a game full screen, or a local window on the other monitor while Remote Desktop stays full screen, then only a remote-session client that covers a monitor hides that monitor's overlays, whatever has the focus.",
+      "check": "ARemoteSessionFullScreenHidesTheOverlaysOfItsMonitorWhateverHasTheFocus",
       "passes": true
     }
   ]

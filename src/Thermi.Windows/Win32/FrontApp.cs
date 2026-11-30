@@ -95,7 +95,7 @@ internal sealed class FrontApp
 
     // Shown on screen as an app: a window may be visible to Windows yet minimized, or cloaked, as a suspended Store app's;
     // a click-through or tool window over a game is another program's overlay, as a chat's or a launcher's, not the app.
-    private static unsafe bool Shown(HWND window)
+    internal static unsafe bool Shown(HWND window)
     {
         var cloaked = stackalloc uint[1];
         var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLongPtr(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);

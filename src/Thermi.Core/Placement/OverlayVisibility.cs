@@ -81,18 +81,19 @@ public sealed class OverlayVisibility
     }
 
     /// <summary>
-    /// Whether a remote-session client in front covers each overlay's monitor, which hides the overlay whatever its "When to
-    /// show", since what shows there is another PC's desktop. Maximized counts too, as some clients maximize their full-screen
-    /// window, and one maximized beside a taskbar that shows leaves the monitor uncovered.
+    /// Whether a remote-session client's window among <paramref name="windows"/>, those shown, is full screen on each
+    /// overlay's monitor, which hides the overlay whatever its "When to show", since what shows there is another PC's
+    /// desktop, whichever window has the focus. Maximized counts too, as some clients maximize their full-screen window, and one maximized beside a taskbar
+    /// that shows leaves the monitor uncovered.
     /// </summary>
-    public static IReadOnlyList<bool> RemoteSession(ThermiConfig config, IReadOnlyList<Screen> screens, ForegroundWindow? foreground)
+    public static IReadOnlyList<bool> RemoteSession(ThermiConfig config, IReadOnlyList<Screen> screens, IReadOnlyList<ForegroundWindow> windows)
     {
-        var client = foreground is { Minimized: false, Process: { } process } && RemoteClients.Contains(process, StringComparer.OrdinalIgnoreCase)
-            ? foreground
-            : null;
+        var clients = windows.Where(window => !window.Minimized && RemoteClient(window.Process)).ToList();
         return [.. config.Overlays.Select(overlay =>
-            client is not null && Snaps.ScreenOf(overlay, screens) is { } screen && client.Bounds.Contains(screen.Bounds))];
+            Snaps.ScreenOf(overlay, screens) is { } screen && clients.Exists(client => client.Bounds.Contains(screen.Bounds)))];
     }
+
+    private static bool RemoteClient(string? process) => process is not null && RemoteClients.Contains(process, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The hide hotkey: sets "Hide overlays", or clears it when set.</summary>
     public void PressHotkey() => HideOverlays = !HideOverlays;
