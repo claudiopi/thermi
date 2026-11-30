@@ -8,7 +8,7 @@ People who care about their PC want to see its temperatures, loads and fans whil
 
 ## The journey of a reading
 
-1. **A small program reads the sensors.** On Windows, reading the CPU's temperature and the motherboard's sensors needs admin rights. Installed for everyone, `thermi-sensors` is a Windows service that has them, so you are never asked. Installed for you alone, it runs as you, and reads what your rights allow. On Linux the kernel reads the sensors itself, and `thermi-sensors` is a service that runs as a user of its own, with no rights beyond reading them. Either way it reads only while someone listens, and a device that hangs never holds back the others.
+1. **A small program reads the sensors.** On Windows, reading the CPU's temperature and the motherboard's sensors needs admin rights. Installed for everyone, `thermi-sensors` is a Windows service that has them, so you are never asked. Installed for you alone, it runs as you, and reads what your rights allow. On Linux the kernel reads the sensors itself, and `thermi-sensors` is a service that runs as a user of its own, with no rights beyond reading them. A Linux box with no screen can install `thermi-sensors` alone, for `thermi-cli`. Either way it reads only while someone listens, and a device that hangs never holds back the others.
 2. **It sends a snapshot every second.** A snapshot is every sensor thermi can show, with its value, sent as one line of text down a named pipe, or on Linux a Unix socket. It only goes one way, so nothing can send the sensors a command.
 3. **The overlay listens.** The overlay runs as you, without admin rights. It trusts the service's pipe only when SYSTEM or an administrator made it. It trusts a per-user pipe only when its server runs from your install folder, at an integrity level no lower than the overlay's. On Linux it trusts the socket only when root or the service's own user serves it. So another program cannot feed it fake numbers.
 4. **It picks what to show.** The settings say which metrics to show: the CPU temperature, the GPU load, the RAM used. Rules find the sensor behind each one, because sensor names differ between PCs.
@@ -33,7 +33,7 @@ The settings window edits the same file, in a process of its own that closes wit
 | **Recordings, not mocks.** Tests replay snapshots recorded on real PCs, with and without admin rights. | Fakes kinder than real hardware hide the bugs users hit. |
 | **Missing is not zero.** Without its driver, an AMD CPU reports 0 °C, and an Intel CPU no temperature and the same clock for every core. thermi treats them as missing. | No running chip is at 0 °C, or at one clock on every core. |
 | **Your file is sacred.** thermi never overwrites it while it is broken, and keeps what you wrote. | Losing someone's settings loses their trust. |
-| **Updates are invisible, and undone when they fail.** On Windows each version has a folder of its own, and the service goes back to the one that worked. On Linux the system's own updater brings each version, from thermi's signed repository. | An update must never leave a PC without its overlay. |
+| **Updates are invisible, and undone when they fail.** 0.9 doesn't update itself yet: you install a new version over the old one. Once updates are on, on Windows each version has a folder of its own and the service goes back to the one that worked; on Linux the system's own updater brings each version, from thermi's signed repository. | An update must never leave a PC without its overlay. |
 
 ## How work gets done
 

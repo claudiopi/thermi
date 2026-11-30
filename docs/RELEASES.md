@@ -1,12 +1,39 @@
 # Releases and updates
 
-How a version of thermi reaches PCs, the levers on it, and the checks a person runs before each release. Why it works this way is in `docs/adr/0008-updates.md`, and on Linux in `docs/adr/0019-linux.md`; what it must do is in `docs/specs/004-updates/spec.md` and `docs/specs/006-linux/spec.md`.
+How a version of thermi reaches PCs, and the checks a person runs before each release. 0.9 goes out from a tag, unsigned and with no updates. The signed release, with its update channels, its apt and dnf repositories and the AUR, is built and tested, and waits for the owner's accounts and keys. Why it works this way is in `docs/adr/0008-updates.md`, and on Linux in `docs/adr/0019-linux.md`; what it must do is in `docs/specs/004-updates/spec.md` and `docs/specs/006-linux/spec.md`.
 
-## The channels
+## How a release goes out today
+
+A tag runs `.github/workflows/preview.yml`, which builds every package from the tagged commit and puts them on a GitHub release, with `SHA256SUMS` and notes from `scripts/preview-notes.ps1`:
+
+| Tag | What it makes |
+| --- | --- |
+| `v0.9.0`, a version alone | GitHub's latest release, for Windows and Linux. Each file is there twice: with its version, and with the version taken out of its name, as `thermi-x64.msi`, `thermi-x64-user.msi`, `thermi_amd64.deb`, `thermi.x86_64.rpm` and `thermi-linux-x64.tar.gz`, so a link to `/releases/latest/download/<name>` always finds the newest. The README's downloads are those links. |
+| `v0.9.0-preview.1` | A pre-release to try by hand, with the Mac's `.dmg` too, signed ad hoc. Run by hand, the workflow names the version `<version>-preview.<run>`, or with `dry_run` only writes the notes to its summary. |
+
+To release: set `Directory.Build.props`' version to the one to release, run the checks under "Before each release" on a build of that commit, then tag it with that version, `git tag v0.9.0`, and `git push origin v0.9.0`. A run again for the same tag puts its files and notes back on the release it made.
+
+What such a release is:
+
+| | Windows | Linux |
+| --- | --- | --- |
+| **Files** | For x64 and Arm64, the machine MSI, which asks for admin rights once, and the per-user `-user.msi`, which asks for nothing. | For amd64 and arm64, `thermi`, the desktop's one package as a `.deb` or an `.rpm`, which holds the service too; `thermi-sensors` alone, for a box with no screen, which `thermi` replaces, as the two conflict; and a tarball for Arch. |
+| **Signing** | None yet: Windows' SmartScreen may warn. | Each `.rpm` is signed with a key of the run's own, which nothing else trusts. |
+| **Updates** | None: the build names no update channel, so the service never checks one. A person installs the next MSI over it. | None: the packages add no repository. A person installs the next package over it. |
+
+The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, so it runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH. Each CI run builds it, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. It is signed ad hoc, so Gatekeeper refuses it until the person allows it: the script signs with a Developer ID and the hardened runtime when given one as `-Identity`, and notarizing and the cask are still to come.
+
+## Turning on signing, updates, the repositories and the AUR
+
+`.github/workflows/release.yml` builds the signed release and runs the update channels, the Linux repositories and the AUR. Until the owner has done the steps under "What the owner sets up", it skips every merge and every monthly run with a notice, and releases nothing.
+
+Once it is on, its MSIs go on the GitHub release of their version's tag, with no file without a version. So the first signed release is a version after the last tagged one, and until `.github/workflows/release.yml` uploads names without a version too, the latest release still comes from a tag, or the README's links break.
+
+### The channels
 
 The update server is static files: each channel's signed envelope, `stable.json` and `beta.json`, with a 60-second cache, and the zips under `zips/<version>/`, which never change once written. On Windows, each installed service checks its channel a minute after it starts and every 4 hours, takes a higher version its rollout reaches, unpacks it beside the running one, and switches at a quiet moment. Nothing about the PC is sent.
 
-## The levers
+### The levers
 
 `scripts/updates.ps1` runs them on a channels folder laid out as the server is; each writes the channel's next signed manifest. The private key comes from `--key` or `THERMI_UPDATES_KEY`.
 
@@ -22,9 +49,9 @@ The update server is static files: each channel's signed envelope, `stable.json`
 
 A version that fails on a Windows PC is never taken there again: its service served nothing within 120 polls, or its second run ended without stopping within 10 minutes.
 
-### On Linux
+#### On Linux
 
-On Linux the system's own updater updates thermi, from thermi's apt and dnf repositories, static files under the server's `linux/` (`docs/adr/0019-linux.md`). The `.deb` and the `.rpm` add the stable one with the key it is signed with, and a person who wants beta changes `Suites:` in `/etc/apt/sources.list.d/thermi.sources` or the end of `baseurl=` in `/etc/yum.repos.d/thermi.repo`. `scripts/linux-packages.ps1` packs a version. Given `--repository <folder>`, the levers of `scripts/updates.ps1` act on the repositories instead, through `scripts/repository.ps1`: each writes the channel's indexes with apt-ftparchive and createrepo_c, from a Debian container where the PC has neither, and signs them with the OpenPGP key in `--key` or `THERMI_REPOSITORY_KEY`. The release workflow pulls them between `scripts/channel-sync.ps1 down -Linux` and `up -Linux`:
+On Linux the system's own updater updates thermi, from thermi's apt and dnf repositories, static files under the server's `linux/` (`docs/adr/0019-linux.md`). Packed for the signed release, the `.deb` and the `.rpm` add the stable one with the key it is signed with; a tag's, packed with `-NoRepository`, add none. A person who wants beta changes `Suites:` in `/etc/apt/sources.list.d/thermi.sources` or the end of `baseurl=` in `/etc/yum.repos.d/thermi.repo`. `scripts/linux-packages.ps1` packs a version. Given `--repository <folder>`, the levers of `scripts/updates.ps1` act on the repositories instead, through `scripts/repository.ps1`: each writes the channel's indexes with apt-ftparchive and createrepo_c, from a Debian container where the PC has neither, and signs them with the OpenPGP key in `--key` or `THERMI_REPOSITORY_KEY`. The release workflow pulls them between `scripts/channel-sync.ps1 down -Linux` and `up -Linux`:
 
 | Lever | What PCs do |
 | --- | --- |
@@ -36,7 +63,7 @@ On Linux the system's own updater updates thermi, from thermi's apt and dnf repo
 | `restore --before-last --channel stable` | Take the offer before the last again, indexed and signed anew, as apt takes no `Release` older than the one it holds. Only by hand, on a Linux PC, between `scripts/channel-sync.ps1 down -Linux` and `up -Linux`: the workflow has no such lever. |
 | `status` | What the channel offers. |
 
-## Trying it on Linux
+### Trying it on Linux
 
 ```sh
 pwsh scripts/linux-packages.ps1                  # artifacts/linux, with a key of the build's own in key/
@@ -47,7 +74,7 @@ pwsh scripts/updates.ps1 serve --folder <a folder holding <repositories> as linu
 
 Given a build's packages, the levers sign with its own key, which those packages trust. Removing the `.rpm` leaves its key in rpm's own database, as every repository's does; `rpm -e gpg-pubkey-<id>` takes it out.
 
-## Trying it on this PC
+### Trying it on this PC
 
 ```powershell
 pwsh scripts/updates.ps1 keys --out <keys>
@@ -61,9 +88,9 @@ The service writes each step to the Application event log under `thermi-sensors`
 
 `pack --msi <msi>` also builds the version's MSIs: `<msi>`, which installs what `scripts/install.ps1` does, for every user, and beside it the same name ending in `-user.msi`, which installs thermi for the user alone with no prompt and no driver (`docs/adr/0016-admin-on-demand.md`). `msiexec /i <msi> /qn` installs either silently, and Installed apps uninstalls it.
 
-## What the owner sets up
+### What the owner sets up
 
-A release needs accounts and keys only the owner can hold. Do each step once, in this order.
+A release needs accounts and keys only the owner can hold. Do each step once, in this order. Steps 1 to 8 turn on the signed release, its channels, the repositories and the AUR; steps 9 to 11 serve every release, a tagged one too.
 
 | Step | What | Where it ends up |
 | --- | --- | --- |
@@ -88,7 +115,7 @@ Why some of it is this way:
 - The MSI is built with WiX 5, which needs no account or fee.
 - GNOME lets no program draw above its top bar, so the overlay on GNOME needs the extension, which GNOME installs only from extensions.gnome.org and after its own review. The site keeps each version it approved, so a person on an older GNOME gets the newest that names their Shell.
 
-## The release workflow
+### The release workflow
 
 `.github/workflows/release.yml` does the rest:
 
@@ -101,15 +128,11 @@ Why some of it is this way:
 - The Linux packages of the same version go to the same channel of the repositories, and a release's `PKGBUILD` to the AUR once its tarballs are served; each lever by hand acts on the repositories too, `refresh` as `sign`, and the monthly signing signs them again. `scripts/channel-sync.ps1 -Linux` moves them, the packages first and the indexes after the histories.
 - `revoke` never runs there, since it needs the backup key: on your PC run `scripts/channel-sync.ps1 down`, then `revoke`, then `scripts/channel-sync.ps1 up`.
 
-A preview to try by hand, apart from the channels: `git tag v0.9.0-preview.1 && git push origin v0.9.0-preview.1` runs `.github/workflows/preview.yml`, which puts that commit's unsigned MSIs, its Linux packages, with no repository, and its Mac's `.dmg`, signed ad hoc, on a GitHub pre-release, with `SHA256SUMS` and notes from `scripts/preview-notes.ps1`; run by hand, it names the version `<version>-preview.<run>`, or with `dry_run` only writes the notes to its summary. A tag with no suffix, `v0.9.0`, puts the same unsigned files on GitHub's latest release instead, for Windows and Linux alone while the Mac is still to come, each also under its name with no version, as `thermi-x64.msi`, `thermi_amd64.deb` and `thermi.x86_64.rpm`, which a link to `/releases/latest/download/<name>` finds. The signed release and its channels stay with `.github/workflows/release.yml`, which uploads its MSIs to the release of its version's tag and no file with no version: once a version went out from a tag, the signed one is the next version, and until it uploads such names too, the latest release comes from a tag, or those links break.
-
-The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, so it runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH. Each CI run builds it, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. It is signed ad hoc, so Gatekeeper refuses it until the person allows it: the script signs with a Developer ID and the hardened runtime when given one as `-Identity`, and notarizing and the cask are still to come.
-
 ## Before each release
 
-The specs are proven by tests alone. What only a person can see, on the development PC and its installed build, is checked here before a version goes to stable; none of it holds back a spec, and a spec's requirement names the check that covers what its tests cannot (`docs/specs/README.md`). What needs other hardware, such as Windows 10, Arm64 or a laptop, comes from [Hardware reports](https://github.com/claudiopi/thermi/issues/new?template=hardware-report.yml) instead.
+The specs are proven by tests alone. What only a person can see, on the development PC and its installed build, is checked here before a version goes out; none of it holds back a spec, and a spec's requirement names the check that covers what its tests cannot (`docs/specs/README.md`). What needs other hardware, such as Windows 10, Arm64 or a laptop, comes from [Hardware reports](https://github.com/claudiopi/thermi/issues/new?template=hardware-report.yml) instead.
 
-Run them on the release's build, installed; its Release run lists them in its summary, from `scripts/release-checks.ps1`. A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
+Run them on the release's build, installed; `pwsh scripts/release-checks.ps1` lists them, and the signed release's run shows the same list in its summary. A release from a tag skips what needs signing or a channel: the signatures of **Install the release's MSI**, the steps that publish to a channel or let an update run, the Updates checks, **An update on Linux**, and the macOS checks while the Mac is not released. A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
 
 ### Install and start
 

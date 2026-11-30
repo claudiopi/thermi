@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1060" viewBox="0 0 1480 1060" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="up" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b98a9"/>
+    </marker>
+    <style>
+      .bg { fill: #0f1419; }
+      .title { fill: #e6edf3; font-size: 30px; font-weight: 700; }
+      .sub { fill: #8b98a9; font-size: 16px; }
+      .lane-label { fill: #8b98a9; font-size: 13px; font-weight: 600; letter-spacing: 1.2px; }
+      .lane-note { fill: #6e7b8b; font-size: 12px; }
+      .box-title { fill: #e6edf3; font-size: 17px; font-weight: 650; }
+      .proj { font-family: Cascadia Code, Consolas, monospace; font-size: 13px; }
+      .desc { fill: #a9b4c2; font-size: 13px; }
+      .soon { fill: #6e7b8b; font-size: 13px; font-style: italic; }
+      .flow { fill: #8b98a9; font-size: 12px; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1480" height="1060"/>
+  <text class="title" x="40" y="58">thermi · architecture at a glance</text>
+  <text class="sub" x="40" y="86">Every box names the project that holds it. Readings flow up; edits flow down. Only the sensor service may run with admin rights.</text>
+
+  <!-- Lane 1: who -->
+  <text class="lane-label" x="40" y="132">WHO USES IT</text>
+  <g>
+    <rect x="40" y="144" width="340" height="78" rx="12" fill="#1b2430" stroke="#3b4a5c"/>
+    <text class="box-title" x="60" y="176">A person</text>
+    <text class="desc" x="60" y="202">drags, clicks and edits on the overlay and window</text>
+
+    <rect x="400" y="144" width="340" height="78" rx="12" fill="#1b2430" stroke="#3b4a5c"/>
+    <text class="box-title" x="420" y="176">An AI agent</text>
+    <text class="desc" x="420" y="202">reads and changes it, with permission and undo</text>
+
+    <rect x="760" y="144" width="340" height="78" rx="12" fill="#1b2430" stroke="#3b4a5c"/>
+    <text class="box-title" x="780" y="176">Another program</text>
+    <text class="proj" x="780" y="202" fill="#79c0ff">Thermi.Client</text><text class="desc" x="900" y="202">.NET SDK on NuGet</text>
+  </g>
+
+  <!-- Lane 2: programs as you -->
+  <rect x="24" y="246" width="1100" height="196" rx="16" fill="none" stroke="#2f81f7" stroke-dasharray="6 5" opacity="0.55"/>
+  <text class="lane-label" x="40" y="272" fill="#58a6ff">RUNS AS YOU · NO ADMIN RIGHTS</text>
+  <g>
+    <rect x="40" y="284" width="340" height="142" rx="12" fill="#14243a" stroke="#2f81f7"/>
+    <text class="box-title" x="60" y="314">Overlay and tray</text>
+    <text class="proj" x="60" y="340" fill="#79c0ff">Thermi.Windows</text><text class="desc" x="194" y="340">Win32, GDI+</text>
+    <text class="proj" x="60" y="364" fill="#79c0ff">Thermi.Linux</text><text class="desc" x="176" y="364">Cairo, layer shell, X11</text>
+    <text class="proj" x="60" y="388" fill="#79c0ff">Thermi.Gnome</text><text class="desc" x="176" y="388">Shell extension (D-Bus)</text>
+    <text class="soon" x="60" y="412">Thermi.MacOS · AppKit, in progress</text>
+
+    <rect x="400" y="284" width="340" height="142" rx="12" fill="#14243a" stroke="#2f81f7"/>
+    <text class="box-title" x="420" y="314">Settings window</text>
+    <text class="proj" x="420" y="340" fill="#79c0ff">Thermi.Settings.Web</text><text class="desc" x="584" y="340">React + Fluent</text>
+    <text class="desc" x="420" y="364">in WebView2 · WebKitGTK · WKWebView</text>
+    <text class="proj" x="420" y="388" fill="#79c0ff">Thermi.Settings.Types</text>
+    <text class="desc" x="420" y="410">writes its TypeScript from Core</text>
+
+    <rect x="760" y="284" width="340" height="142" rx="12" fill="#14243a" stroke="#2f81f7"/>
+    <text class="box-title" x="780" y="314">thermi-cli and MCP</text>
+    <text class="proj" x="780" y="340" fill="#79c0ff">Thermi.Cli</text>
+    <text class="desc" x="780" y="364">read, watch, edit, undo, preview</text>
+    <text class="desc" x="780" y="388">MCP over stdio for agents</text>
+    <text class="desc" x="780" y="410">works with no overlay running</text>
+  </g>
+
+  <!-- Lane 3: shared host -->
+  <text class="lane-label" x="40" y="470">SHARED BY EVERY OS</text>
+  <rect x="40" y="482" width="1060" height="70" rx="12" fill="#172a24" stroke="#2ea043"/>
+  <text class="proj" x="60" y="512" fill="#7ee787" font-size="15">Thermi.App</text>
+  <text class="desc" x="190" y="512">the settings file every process writes, the sensor reader, the window's bridge, ping, logs</text>
+  <text class="desc" x="60" y="536">what the programs above decide beyond Core that needs a package or the file system</text>
+
+  <!-- Lane 4: core -->
+  <text class="lane-label" x="40" y="580">EVERY DECISION · NO DEPENDENCIES, NO OS</text>
+  <rect x="40" y="592" width="1060" height="96" rx="12" fill="#2a2113" stroke="#d29922"/>
+  <text class="proj" x="60" y="624" fill="#f2cc60" font-size="15">Thermi.Core</text>
+  <text class="desc" x="190" y="624">which sensor is which · how a value reads and colors · what the overlay shows and where</text>
+  <text class="desc" x="60" y="650">settings and their undo · the agents' rules · FPS and its lows · versions of updates</text>
+  <text class="desc" x="60" y="674">tested from recordings of real PCs, Windows and Linux</text>
+
+  <!-- arrow: readings up -->
+  <line x1="1146" y1="760" x2="1146" y2="290" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
+  <text class="flow" x="1166" y="525" transform="rotate(-90 1166 525)" text-anchor="middle">one JSON line a second · named pipe or Unix socket · read-only</text>
+
+  <!-- Lane 5: sensor service -->
+  <rect x="24" y="712" width="1100" height="150" rx="16" fill="none" stroke="#f85149" stroke-dasharray="6 5" opacity="0.55"/>
+  <text class="lane-label" x="40" y="738" fill="#ff7b72">thermi-sensors · THE ONLY ONE THAT MAY READ AS ADMIN</text>
+  <g>
+    <rect x="40" y="750" width="340" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
+    <text class="proj" x="60" y="780" fill="#ffa198">Thermi.Sensors.Windows</text>
+    <text class="desc" x="60" y="804">LibreHardwareMonitor, FPS by ETW</text>
+    <text class="desc" x="60" y="828">a SYSTEM service, or as you per user</text>
+
+    <rect x="400" y="750" width="340" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
+    <text class="proj" x="420" y="780" fill="#ffa198">Thermi.Sensors.Linux</text>
+    <text class="desc" x="420" y="804">hwmon, /proc, NVML</text>
+    <text class="desc" x="420" y="828">systemd, its own user, no capability</text>
+
+    <rect x="760" y="750" width="340" height="96" rx="12" fill="#1b2430" stroke="#3b4a5c" stroke-dasharray="4 4"/>
+    <text class="box-title" x="780" y="780" fill="#8b98a9">macOS sensors</text>
+    <text class="soon" x="780" y="804">IOKit, SMC, IOReport, no root</text>
+    <text class="soon" x="780" y="828">in progress (spec 008)</text>
+  </g>
+
+  <!-- Lane 6: OS -->
+  <text class="lane-label" x="40" y="890">THE OS AND THE HARDWARE</text>
+  <g>
+    <rect x="40" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text class="box-title" x="60" y="930">Windows 10 and 11</text>
+    <text class="desc" x="60" y="954">PawnIO driver, ETW, Win32</text>
+
+    <rect x="400" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text class="box-title" x="420" y="930">Linux</text>
+    <text class="desc" x="420" y="954">kernel drivers, Wayland, X11, D-Bus</text>
+
+    <rect x="760" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d" stroke-dasharray="4 4"/>
+    <text class="box-title" x="780" y="930" fill="#8b98a9">macOS</text>
+    <text class="soon" x="780" y="954">Apple silicon</text>
+  </g>
+  <text class="desc" x="40" y="1000">CPU · GPU · RAM · drives · fans · the game's frames</text>
+
+  <!-- Side: ship and trust -->
+  <text class="lane-label" x="1200" y="272">SHIP AND TRUST</text>
+  <g>
+    <rect x="1200" y="284" width="250" height="96" rx="12" fill="#1f1a2e" stroke="#a371f7"/>
+    <text class="proj" x="1220" y="314" fill="#d2a8ff">Thermi.Installer</text>
+    <text class="desc" x="1220" y="338">the MSIs, WiX</text>
+    <text class="desc" x="1220" y="360">.deb · .rpm · tarballs</text>
+
+    <rect x="1200" y="396" width="250" height="96" rx="12" fill="#1f1a2e" stroke="#a371f7"/>
+    <text class="proj" x="1220" y="426" fill="#d2a8ff">Thermi.Releases</text>
+    <text class="desc" x="1220" y="450">the owner's levers on</text>
+    <text class="desc" x="1220" y="472">update channels</text>
+
+    <rect x="1200" y="508" width="250" height="96" rx="12" fill="#1f1a2e" stroke="#a371f7"/>
+    <text class="proj" x="1220" y="538" fill="#d2a8ff">Thermi.Trust</text>
+    <text class="desc" x="1220" y="562">checks signatures before</text>
+    <text class="desc" x="1220" y="584">anything runs as SYSTEM</text>
+  </g>
+
+  <!-- arrows from who to programs -->
+  <line x1="210" y1="224" x2="210" y2="282" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
+  <line x1="570" y1="224" x2="570" y2="282" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
+  <line x1="740" y1="200" x2="790" y2="282" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
+  <line x1="930" y1="224" x2="930" y2="282" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
+
+  <text class="lane-note" x="40" y="1040">docs/ARCHITECTURE.md · each project's README says what lives there · the reasons are in docs/adr</text>
+</svg>
+

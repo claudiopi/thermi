@@ -28,14 +28,16 @@ Every PR runs all of `scripts/check.ps1` on Windows, on Linux and on macOS, what
 | --- | --- | --- |
 | Core | Restore, format, build, the third-party notices, the test count, `tests/Thermi.Tests` and Core's coverage | Windows; you can run most of it anywhere |
 | Windows tests | `tests/Thermi.Windows.Tests`: the overlay, the sensor pipe, the settings window | Windows |
+| Windows tests, one at a time | The slow Windows tests that count the whole process's handles and windows, or load every core | Windows |
 | Thermi.Tests on Linux | `tests/Thermi.Tests` again, as Linux's .NET reads paths, cultures and files its own way | Linux |
 | Linux tests | `tests/Thermi.Linux.Tests`: the sensor service, its socket, the overlay against headless desktops, and the packages installed in containers | Linux |
 | Thermi.Tests on macOS | `tests/Thermi.Tests` again, on Apple silicon, as the Mac's .NET reads paths, cultures and files its own way | macOS |
-| macOS tests | `tests/Thermi.MacOS.Tests` and the build of `thermi.app`: the sensor service, its socket and launchd's agents, `thermi-cli`, and thermi on the runner's screen | macOS |
+| macOS tests | `tests/Thermi.MacOS.Tests`: the sensor service, its socket and launchd's agents, `thermi-cli`, and thermi on the runner's screen | macOS |
+| macOS app | `thermi.app` in its `.dmg`, opened, copied out and each program started from it, as a person would | macOS |
 | Settings page | The page's build, lint, react-doctor, unit tests, dead code, the GNOME extension's lint, and Playwright with axe in Edge | Windows |
 | Settings page on Linux | The page's Playwright tests in WebKit and Chromium | Linux |
 | Installers | The MSIs for x64 and Arm64 | Windows |
-| PR title, Security | The title's format, secrets and vulnerable packages | Either: none of it runs thermi |
+| PR title, Security, Stats | The title's format, secrets and vulnerable packages, and the run's dashboard | Either: none of it runs thermi |
 
 Without Windows, Linux or a Mac you can still open the PR: the CI runs what needs each, and its failures show in the run's summary.
 

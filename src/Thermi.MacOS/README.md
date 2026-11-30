@@ -1,6 +1,6 @@
 # Thermi.MacOS
 
-`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, `thermi preview`, and `thermi settings`, the settings window, the page in WKWebView in a process of its own. The menu bar's items and the overlay's menu are still to come, as `docs/specs/008-macos/spec.md` says.
+`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, `thermi preview`, and `thermi settings`, the settings window, the page in WKWebView in a process of its own. The menu bar's items and the overlay's menu are still to come, as `docs/specs/008-macos/spec.md` says. It is not released: 0.9 ships Windows and Linux only.
 
 | Folder | What lives there |
 | --- | --- |

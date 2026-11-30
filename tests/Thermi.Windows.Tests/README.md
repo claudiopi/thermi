@@ -25,4 +25,4 @@ Entry points worth knowing:
 - `HostRun.cs`: runs an `OverlayHost` one test at a time, pumping its messages on a recorded snapshot.
 - `TestRecordings.cs`: reads a recording, shared with `tests/Thermi.Tests`.
 
-`scripts/check.ps1` runs them in a step of their own and shows how much of thermi and thermi-sensors they run, with no gate.
+`pwsh scripts/check.ps1` runs them in steps of their own, those that run in parallel (`-Part Windows`) and those that run alone (`-Part WindowsAlone`), and shows how much of thermi and thermi-sensors they run, with no gate. `pwsh scripts/test.ps1 --project tests/Thermi.Windows.Tests --filter-method "*Name*"` runs some of them.

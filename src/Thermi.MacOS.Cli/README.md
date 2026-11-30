@@ -1,6 +1,6 @@
 # Thermi.MacOS.Cli
 
-`thermi-cli` on macOS (`docs/adr/0021-macos.md`): `Thermi.Cli`'s commands over the Mac's socket, settings and agents, as `docs/specs/008-macos/spec.md` says. It is a project of its own, apart from `thermi`, so it never loads AppKit: it is to answer on a Mac reached only over SSH, which no one ever signed in to graphically.
+`thermi-cli` on macOS (`docs/adr/0021-macos.md`): `Thermi.Cli`'s commands over the Mac's socket, settings and agents, as `docs/specs/008-macos/spec.md` says. It is a project of its own, apart from `thermi`, so it never loads AppKit: it is to answer on a Mac reached only over SSH, which no one ever signed in to graphically. Like the rest of the macOS build, it is not released yet.
 
 | Folder | What lives there |
 | --- | --- |

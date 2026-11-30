@@ -11,20 +11,20 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Core` | Everything that needs no OS: readings, sensor mapping, config and layout. No dependencies. |
 | `src/Thermi.App` | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file, the sensors' client, the window's bridge, the overlay and window's link, the gestures and tooltips a desktop only feeds and draws, the ping, and the logs. `net10.0`. |
 | `src/Thermi.Cli` | `thermi-cli`'s commands and its MCP server, the same commands over stdio, for any OS: what an OS answers comes in through `IAgentEnvironment`. `net10.0`. |
-| `src/Thermi.Windows` | The overlay app, as the user: the overlay, painting, the pipe client, and the settings window that hosts the page in WebView2. |
+| `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe` on Windows, as the user: the overlay and its tray, painting, the sensors' pipe client, the settings window that hosts the page in WebView2, what an agent's command reaches on Windows, and `thermi elevated`, which only `thermi-elevated` runs. |
 | `src/Thermi.Settings.Web` | The settings window's page: React and Fluent, holding no logic, talking to C# only through the bridge. |
 | `src/Thermi.Settings.Types` | Writes the settings window page's TypeScript from Core in the build: the bridge's types and the texts' keys; and the agents' JSON Schemas. Then installs and builds the page, once for every host. |
 | `src/Thermi.Client` | The .NET SDK of the agents' contract, which starts `thermi-cli`: `net10.0`, MIT, no dependencies. |
-| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only one that loads LibreHardwareMonitor and the one that updates thermi; the same host as the user's own process in a per-user install, which updates it and installs it for everyone; and the `thermi-elevated` service, which runs the window's two fixes as SYSTEM. |
+| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only one that loads LibreHardwareMonitor, and the updater, which runs only in a build given an update channel, as 0.9's are not; the same host as the user's own process in a per-user install; and the `thermi-elevated` service, which runs the window's two fixes as SYSTEM. |
 | `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock. |
-| `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest. |
+| `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, unused until the channels are set up (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket. |
 | `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, and the agents' environment. |
 | `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar. |
-| `src/Thermi.Sensors.MacOS` | `thermi-sensors` on macOS: the service that reads the SMC, the HID sensors and IOReport as the person, a LaunchAgent started by its socket. `net10.0`. |
-| `src/Thermi.MacOS` | `thermi` on macOS, as the person: the overlay's AppKit panels, the menu bar's items and the settings window in WebKit. `net10.0-macos`, built on a Mac alone; elsewhere a project of nothing. |
-| `src/Thermi.MacOS.Cli` | `thermi-cli` on macOS: `Thermi.Cli`'s commands over the Mac's environment. `net10.0`. |
+| `src/Thermi.Sensors.MacOS` | `thermi-sensors` on macOS, not released yet: the service that reads the SMC, the HID sensors and IOReport as the person, a LaunchAgent started by its socket. `net10.0`. |
+| `src/Thermi.MacOS` | `thermi` on macOS, as the person, not released yet: the overlay's AppKit panels, `thermi preview` and the settings window in WKWebView, in a process of its own. `net10.0-macos`, built on a Mac alone; elsewhere a project of nothing. |
+| `src/Thermi.MacOS.Cli` | `thermi-cli` on macOS, not released yet: `Thermi.Cli`'s commands over the Mac's environment, apart from `thermi` so it never loads AppKit. `net10.0`. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |
@@ -34,6 +34,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md` | What thermi is, as a story, and how it is built, with the real names. |
 | `docs/agents` | The contract `thermi-cli` answers AI agents and other programs, with its JSON Schemas. |
 | `docs/BUGS.md` | How a bug goes from a report to a fix. |
+| `docs/RELEASES.md` | How a release is built from a tag, what turns on signing and updates later, and the checks a person runs before each release. |
 | `docs/specs` | What each feature must do, with its acceptance checks. Read the spec before working on a feature. |
 | `docs/adr` | Why things are the way they are. Read before changing architecture. |
 

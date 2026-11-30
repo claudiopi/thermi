@@ -1,6 +1,8 @@
 # Thermi.Tests
 
-Behavior tests for `src/Thermi.Core` and for `thermi-cli`'s commands and MCP server in `src/Thermi.Cli`, and the repo rules. They run anywhere, without hardware or admin rights: recorded sensor data goes in, and what the overlay, the window or an agent would show comes out.
+Behavior tests for `src/Thermi.Core`, for what `src/Thermi.App` decides as a host drives it, for `thermi-cli`'s commands and MCP server in `src/Thermi.Cli`, for the levers of `src/Thermi.Releases` and the records of `src/Thermi.Client`, and the repo rules. They run on Windows, Linux and macOS, without hardware or admin rights: recorded sensor data goes in, and what the overlay, the window or an agent would show comes out.
+
+Run them with `pwsh scripts/check.ps1`, or some of them with `pwsh scripts/test.ps1 --project tests/Thermi.Tests --filter-method "*Name*"`.
 
 | Folder | What lives there |
 | --- | --- |

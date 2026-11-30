@@ -2,7 +2,7 @@
 
 Everything thermi decides without an OS. Which sensor is the CPU temperature, how a value reads, what the overlay shows and where, whether an edit is allowed and how it is undone, what an agent gets back: all of it lives here, as plain data, so it is tested from recordings of real PCs without any hardware.
 
-It depends on nothing, Windows included: its target framework is `net10.0`, and `RepoRulesTests` keeps it that way. Code that needs a Windows API goes in `src/Thermi.Windows` or `src/Thermi.Sensors.Windows`, code that needs Linux's in `src/Thermi.Linux` or `src/Thermi.Sensors.Linux`, and the Mac's in the `MacOS` projects. It keeps 90 % line and branch coverage (`scripts/check.ps1`) and a mutation score of 78 % (`scripts/mutation.ps1`), and takes time only from an injected `TimeProvider`.
+It depends on nothing, Windows included: its target framework is `net10.0`, and `RepoRulesTests` keeps it that way. Code that needs a Windows API goes in `src/Thermi.Windows` or `src/Thermi.Sensors.Windows`, code that needs Linux's in `src/Thermi.Linux` or `src/Thermi.Sensors.Linux`, and the Mac's in the `MacOS` projects. It keeps 90 % line and branch coverage (`scripts/check.ps1`) and, with `src/Thermi.Cli`, a mutation score of at least 78 % (`scripts/mutation.ps1`), and takes time only from an injected `TimeProvider`.
 
 | Folder | What lives there |
 | --- | --- |
@@ -17,7 +17,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Placement` | Where an overlay goes: snaps, the taskbar row, desktop gestures, monitor ids, OLED care, visibility. |
 | `Placement/FirstRun` | Where the first overlay goes on thermi's first start, once: on the taskbar clear of everything it holds, or the top right corner. |
 | `Search` | The window's one search. |
-| `Frames` | Presents counted into frame rates, and the game in front. |
+| `Frames` | Presents counted into frame rates, frame times and their 1 % and 0.1 % lows, and the game in front. |
 | `Ping` | The ping's sensor, why it reads nothing, and the host it pings, only while an item reads it. |
 | `Pipe` | The sensor pipe's and socket's lines: the catalog once, then the values; the broadcast that writes them to every client of each OS's service; the user at a socket's other end; and the feed a host reads them through. |
 | `Bridge` | The interface the settings page calls, and its wire. |
@@ -25,7 +25,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |
 | `Install` | The install folder's layout, the driver's version, the start at sign-in, the user's own sensor host, installing for everyone. |
-| `Updates` | Manifests, versions, the schedule, and when a switch passes or rolls back. |
+| `Updates` | Manifests, versions, the schedule, when a switch passes or rolls back, the owner's levers, and the channel a Linux PC's repository file names. |
 | `Messages` | The messages between the overlay and the window. |
 
 Entry points worth knowing:

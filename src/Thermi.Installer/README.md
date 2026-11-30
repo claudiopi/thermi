@@ -1,6 +1,6 @@
 # Thermi.Installer
 
-thermi's MSIs, built with WiX 5 from a version already published. `pwsh scripts/updates.ps1 pack --version <v> --out <zip> --msi <msi>` builds the zip and both MSIs.
+thermi's MSIs, built with WiX 5 from a build `scripts/publish.ps1` published. `pwsh scripts/updates.ps1 pack --version <v> --out <zip> --msi <msi>` builds the zip and both MSIs; the release's are built by `.github/workflows/preview.yml`, for x64 and Arm64, and are not code-signed yet.
 
 The MSI owns almost nothing. It carries a bootstrap, the version it ships, and runs that version's `thermi-sensors.exe --adopt`, which lays the version down exactly as an update keeps it; uninstalling runs `--remove` (`docs/adr/0008-updates.md`). So an MSI install and an update can never disagree about the layout.
 

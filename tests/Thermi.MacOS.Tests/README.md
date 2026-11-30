@@ -2,6 +2,10 @@
 
 The tests that need macOS: `src/Thermi.Sensors.MacOS` on recordings of what a Mac's IOKit answered, its socket and the person's LaunchAgents, `thermi-cli` from zsh, bash and SSH, and `src/Thermi.MacOS`'s overlay, menu bar items and window on the Mac's own screen. Core's behavior is tested in `tests/Thermi.Tests`; these check what macOS itself does to thermi.
 
+The macOS build is not released yet. Spec 008's acceptance steps whose code is still to come, as the menu bar items, the notices and the updates, are skipped with "Waiting for its code".
+
+Run them on a Mac with `pwsh scripts/check.ps1 -Part MacOS`, in a session made for tests (below), or some with `pwsh scripts/test.ps1 --project tests/Thermi.MacOS.Tests --filter-method "*Name*"`.
+
 Each process a test starts goes through `OwnSession`, which gives it a home and a temporary folder of the test's own over an environment cleared of the person's; a repo rule holds it. Each session's thermi and `thermi-cli` read a socket of the test's own, which `THERMI_SENSORS_SOCKET` names, at a short path: a Mac takes a socket's path of at most 104 bytes.
 
 A Mac has one screen and one launchd for its user, which no session of a test's own holds apart, as a Linux compositor or a Windows desktop does. So what shows thermi, drives the pointer or loads an agent runs only in a session made for tests, `OwnSession.OnScreen()`: the CI's macOS runner and the test Mac's user of its own set `THERMI_TEST_SESSION` to their user's name; anywhere else such a test skips, and on the CI it fails, so a job never passes on skips. A plain `OwnSession` starts only what `PlainSession` lets it, programs that start no other they are told to: a shell, ssh or `osascript` would show or load as surely as thermi or `launchctl`. The rows that need a Retina monitor or a second one, which the CI's runner lacks, pass on the test Mac (`docs/RELEASES.md`). The tests run one at a time, as they share the Mac's one screen, keyboard, Dock and launchd, and each puts back the preferences and the monitors it changed.

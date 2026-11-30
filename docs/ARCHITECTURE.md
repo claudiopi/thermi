@@ -1,15 +1,75 @@
 # Architecture
 
-thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows and on Linux.
+![thermi's layers: who uses it, the apps that run as you, what every OS shares, Core, the sensor service and the hardware, with the project that holds each box](images/layers.svg)
 
-![thermi's layers: who uses it, the apps that run as you, what every OS shares, Core, the sensor service and the hardware, with the project that holds each box](images/architecture.png)
+*thermi's layers, each box with the project that holds it: readings flow up, edits flow down, and only the sensor service may read as admin.*
 
-The picture's source is `docs/images/architecture.svg`: after changing it, save it again as `docs/images/architecture.png`, at twice its size, so the emoji look the same everywhere.
+thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows and on Linux. The macOS code is in the repo too, built and tested by the CI, but not released yet.
 
-`thermi-sensors` reads the sensors. On Windows it is a service with admin rights in a machine install, a process of yours in a per-user one; on Linux, a systemd service that runs as a user of its own with no capability, started by its socket. The overlay, the settings window and `thermi-cli` run as you, without admin rights.
-Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux does instead.
+`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights. The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux does instead.
 
 New here? Read [QUICKSTART.md](QUICKSTART.md) first. The reasons behind each choice are in `docs/adr`.
+
+## The processes and how they talk
+
+```mermaid
+flowchart LR
+    agent(["AI agent"])
+
+    subgraph win["Windows"]
+        direction TB
+        wsens["thermi-sensors<br/>service, as SYSTEM<br/>(per-user install: as you)"]
+        welev["thermi-elevated<br/>service, as SYSTEM, only while a fix runs"]
+        wover["thermi<br/>the overlay, as you"]
+        wwin["thermi settings<br/>the window, WebView2, as you"]
+        wcli["thermi-cli, thermi-cli mcp<br/>as you"]
+        wsens -->|"named pipe thermi-sensors"| wover
+        wsens -->|"named pipe"| wwin
+        wsens -->|"named pipe"| wcli
+        wover <-->|"window messages"| wwin
+        wwin -->|"sc.exe, one UAC prompt"| welev
+    end
+
+    subgraph lin["Linux"]
+        direction TB
+        lsens["thermi-sensors<br/>systemd service, as the user thermi"]
+        lover["thermi<br/>the overlay, a user unit, as you"]
+        lgnome["thermi's extension<br/>inside GNOME Shell"]
+        lwin["thermi settings<br/>the window, WebKitGTK, as you"]
+        lcli["thermi-cli, thermi-cli mcp<br/>as you"]
+        lsens -->|"Unix socket /run/thermi/sensors.sock"| lover
+        lsens -->|"Unix socket"| lwin
+        lsens -->|"Unix socket"| lcli
+        lover <-->|"D-Bus session bus"| lwin
+        lover <-->|"D-Bus session bus"| lgnome
+    end
+
+    subgraph mac["macOS, not released"]
+        direction TB
+        msens["thermi-sensors<br/>LaunchAgent, as you"]
+        mover["thermi<br/>the overlay, LaunchAgent, as you"]
+        mwin["thermi settings<br/>the window, WKWebView, as you"]
+        mcli["thermi-cli, thermi-cli mcp<br/>as you"]
+        msens -->|"Unix socket sensors.sock, held by launchd"| mover
+        msens -->|"Unix socket"| mwin
+        msens -->|"Unix socket"| mcli
+        mover <-->|"Unix sockets thermi-overlay.sock, thermi-window.sock"| mwin
+    end
+
+    agent -->|"a command, or MCP on stdio"| wcli
+    agent --> lcli
+    agent --> mcli
+```
+
+| | Windows | Linux | macOS, not released |
+| --- | --- | --- | --- |
+| **Sensors** | `thermi-sensors`, a service as SYSTEM, the only process with admin rights; in a per-user install `thermi-sensors --user`, as you, on a pipe of yours | `thermi-sensors`, a system service as the user `thermi`, started by its socket; nothing of thermi's runs as root | `thermi-sensors`, your LaunchAgent, started by its socket; no root |
+| **Readings** | Named pipe `thermi-sensors`, one way, one JSON line a second | Unix socket `/run/thermi/sensors.sock`, the same lines | Unix socket `~/Library/Application Support/thermi/sensors.sock`, the same lines |
+| **Overlay and window** | Messages between hidden windows (`docs/adr/0009-overlay-and-window-messages.md`) | The D-Bus session bus, also to the GNOME Shell extension | Two Unix sockets |
+| **The window's fixes** | `thermi-elevated`, as SYSTEM, started by an administrator behind one UAC prompt: start the sensors, install the driver | `pkexec systemctl start thermi-sensors.socket`, behind polkit's prompt, to start a stopped service | None |
+| **Agents** | `thermi-cli`, or `thermi-cli mcp` on stdio, as you, never elevated | The same | The same |
+
+Every process but the sensors reads and writes the settings file, `config.json`, under its mutex, and the overlay watches it, so an edit from the window or an agent shows at once, with or without the other processes running.
 
 ## How the CPU temperature gets to your screen
 
@@ -115,7 +175,7 @@ sequenceDiagram
     Mcp-->>Agent: done
 ```
 
-**A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. On Linux none of this runs: the system's package manager installs a new version from thermi's signed repository, and the package restarts the service on its new files (`docs/adr/0019-linux.md`).
+**A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. It runs only in a build given an update channel's address, and 0.9's builds have none: they never update themselves (`docs/RELEASES.md`). On Linux none of this runs: once thermi's signed repositories are live, the system's package manager installs a new version from them, and the package restarts the service on its new files (`docs/adr/0019-linux.md`); until then a person installs the new package over the old one.
 
 ```mermaid
 sequenceDiagram
@@ -148,22 +208,22 @@ sequenceDiagram
 | Project | Runs as | Job |
 | --- | --- | --- |
 | `src/Thermi.Core` | a library, any OS | Snapshots, sensor mapping, formatting, thresholds, config and its edits and undo, layout and looks, the tray's texts, translations, the agents' answers, update decisions. Depends on nothing. |
-| `src/Thermi.Sensors.Windows` | `thermi-sensors.exe`, a service as SYSTEM, or a process of the user's in a per-user install | Reads the sensors and the frames games present, serves snapshots, updates thermi, and lays a version down for the MSI and `scripts/install.ps1`. |
+| `src/Thermi.Sensors.Windows` | `thermi-sensors.exe`, a service as SYSTEM, or a process of the user's in a per-user install | Reads the sensors and the frames games present, serves snapshots, updates thermi in a build given a channel, and lays a version down for the MSI and `scripts/install.ps1`. Also `thermi-elevated`, a service as SYSTEM that runs one of the window's two fixes and stops. |
 | `src/Thermi.App` | a library, any OS | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file under its mutex, the sensor service's client, the settings window's bridge, each end of the overlay and the window's link (`OverlayEnd`, `WindowEnd`), the desktop gestures and value tooltips (`OverlayTips`) that each OS's surface only feeds the pointer and draws, and the ping (`PingReader`). Its `README.md` lists the rest. |
 | `src/Thermi.Cli` | a library, any OS | `thermi-cli`'s commands and its MCP server, over what each OS answers in `IAgentEnvironment`. |
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe`, as you | The overlay and tray, `thermi preview`, the settings window that hosts the page, and what an agent's command reaches on Windows. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, serves snapshots on `/run/thermi/sensors.sock`, and records or replays a tree of the kernel's files. |
 | `src/Thermi.Linux` | `thermi` and `thermi-cli`, as you, the overlay in the graphical session's user unit | The overlay, painted with Cairo and Pango on one GLib main loop and shown on each desktop's surface: GNOME Shell's extension, a layer surface, or a window kept above on X11. Its tray icons, hotkeys and notices, each the desktop's own way. The settings window, with the page in WebKitGTK. `thermi preview`, and what an agent's command reaches on Linux. |
 | `src/Thermi.Gnome` | an extension inside GNOME Shell | Shows the pictures `thermi` paints above every window and the top bar, its icons in the top bar, the Shell's own menus, takes its hotkeys, and sends back the pointer, the presses and the monitors. It decides nothing. |
-| `src/Thermi.Settings.Web` | the page in WebView2 on Windows, in WebKitGTK on Linux | The settings window's page, in React and Fluent UI. It holds no logic: it reads and edits through the bridge. |
+| `src/Thermi.Settings.Web` | the page in WebView2 on Windows, in WebKitGTK on Linux, in WKWebView on macOS | The settings window's page, in React and Fluent UI. It holds no logic: it reads and edits through the bridge. |
 | `src/Thermi.Settings.Types` | the build | Writes the page's TypeScript and the agents' JSON Schemas from Core, then installs and builds the page once for every host, which only takes its `dist`. |
 | `src/Thermi.Client` | a library other programs ship | The .NET SDK of the agents' contract. |
 | `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs. |
 | `src/Thermi.Releases` | `thermi-releases.exe`, the owner | Signs the update channels' manifests. |
 | `src/Thermi.Installer` | the MSIs | The machine's and the per-user installer, built with WiX. |
-| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008). |
-| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent | The overlay's AppKit panels, the menu bar's items and the settings window in WebKit, on .NET for macOS, which builds only on a Mac (spec 008). |
-| `src/Thermi.MacOS.Cli` | `thermi-cli`, as you, on macOS | `thermi-cli` on the Mac, a project apart from `thermi` so it never loads AppKit and answers over SSH: the service's socket, the settings in `~/Library/Application Support/thermi`, and Open at login as the overlay's LaunchAgent and launchd say it (spec 008). |
+| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket; not released | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008). |
+| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent; not released | The overlay's AppKit panels, `thermi preview`, and the settings window in WKWebView in a process of its own, on .NET for macOS, which builds only on a Mac (spec 008). |
+| `src/Thermi.MacOS.Cli` | `thermi-cli`, as you, on macOS; not released | `thermi-cli` on the Mac, a project apart from `thermi` so it never loads AppKit and answers over SSH: the service's socket, the settings in `~/Library/Application Support/thermi`, and Open at login as the overlay's LaunchAgent and launchd say it (spec 008). |
 | `tests/Thermi.Tests` | the test runner | Behavior from recordings, file formats, the agents' commands and MCP server, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | the test runner | Real pipes, the service, the painter, the settings file and the window. |
 | `tests/Thermi.MacOS.Tests` | the test runner, on macOS | The service on recordings of a Mac and its socket, launchd's agents, `thermi-cli` from zsh, bash and SSH, and thermi on the screen of a session made for tests. |
@@ -200,7 +260,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | Time | Code gets time from an injected `TimeProvider`, so tests run on a fake clock. | `AGENTS.md` |
 | Settings | A broken or newer file is never written over. Every writer holds the file's mutex. | `docs/adr/0005-settings-window-process.md` |
 | Budget | The overlay, the idle window and the service each stay under a CPU and memory budget. | `docs/adr/0001-architecture.md`, `scripts/measure.ps1` |
-| Updates | On Windows, each version has its own folder behind launchers that never move; a version runs only when its signatures hold. On Linux, the system's package manager updates thermi from its signed repository. | `docs/adr/0008-updates.md`, `docs/adr/0019-linux.md` |
+| Updates | Off in 0.9, whose builds name no channel. Once on: on Windows, each version has its own folder behind launchers that never move, and a version runs only when its signatures hold; on Linux, the system's package manager updates thermi from its signed repository. | `docs/adr/0008-updates.md`, `docs/adr/0019-linux.md` |
 | Logs | The overlay, the window and the agents each log to `%LOCALAPPDATA%\thermi`, on Linux to `~/.local/state/thermi`, on a Mac to `~/Library/Logs/thermi`; the service to the Application event log, on Linux to the journal, and the per-user sensors to `%LOCALAPPDATA%\thermi\thermi-sensors.log`. | `AGENTS.md` |
 
 ## Where to change what

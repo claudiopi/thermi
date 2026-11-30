@@ -1,6 +1,6 @@
 # Thermi.Releases
 
-`thermi-releases`, the owner's levers on Windows' update channels (`docs/adr/0008-updates.md`), which `scripts/updates.ps1` runs. The same levers on Linux's repositories are `scripts/repository.ps1`'s, which `scripts/updates.ps1 --repository` runs instead. Each lever writes the channel's next signed manifest into a folder laid out as the server is. Core decides every lever (`src/Thermi.Core/Updates/Levers.cs`); this only reads and writes files. Nothing of it ships.
+`thermi-releases`, the owner's levers on Windows' update channels (`docs/adr/0008-updates.md`), which `scripts/updates.ps1` runs. The same levers on Linux's repositories are `scripts/repository.ps1`'s, which `scripts/updates.ps1 --repository` runs instead. Each lever writes the channel's next signed manifest into a folder laid out as the server is. Core decides every lever (`src/Thermi.Core/Updates/Levers.cs`); this only reads and writes files. Nothing of it ships, and 0.9's builds read no channel.
 
 | Lever | Does |
 | --- | --- |
@@ -10,7 +10,14 @@
 | `rollback` | Withdraws a channel's version. |
 | `disable` | Turns a channel off. |
 | `refresh` | Signs a channel again before it expires. |
+| `revoke` | Names the release key as revoked, signed with the backup key. |
+| `unrevoke` | Clears a channel's revocation, once PCs run a build with the new release key. |
 | `status` | Shows each channel. |
 | `serve` | Answers a channels folder over HTTP on this PC, for a test build. |
 
-`Program.cs` reads the levers; `Server.cs` is `serve`.
+| File | What it is |
+| --- | --- |
+| `Program.cs` | The levers' command line. |
+| `ChannelFolder.cs` | A folder laid out as the update server is: each channel's signed manifest, the zips, and each channel's history. |
+| `KeyFiles.cs` | The release and backup key pairs, as PEM files, never written over one there. |
+| `Server.cs` | `serve`. |
