@@ -139,11 +139,14 @@ public sealed partial class ServiceTests
             await Launchd.LoadServiceAsync(session, SensorFeed.MacMini, cancel);
         }
 
+        // The last client closes between these two clocks: the service lingers at least from the first, and ends at most from
+        // the second.
+        var connected = TimeProvider.System.GetTimestamp();
         var said = await ConnectAsync(session, client, impostor?.Socket ?? held?.Socket ?? "", cancel);
         var left = TimeProvider.System.GetTimestamp();
         var (_, user) = await session.DomainsAsync(cancel);
         var service = await Launchd.PrintAsync(session, user, Launchd.ServiceLabel, cancel);
-        var ended = service is null ? 0 : await EndedAfterAsync(service, left, cancel);
+        var ended = service is null ? null : await EndedAfterAsync(session, user, service, (connected, left), cancel);
 
         // The person reads the service's lines, over SSH too, and refuses a server of another user's wherever it listens.
         var trusted = client is Client.Person or Client.OverSsh or Client.Writer;
@@ -160,7 +163,7 @@ public sealed partial class ServiceTests
         }
 
         Assert.True(client == Client.AnotherUsersServer || service is not null, "launchd had no service to start at the socket.");
-        Assert.True(!trusted || ended is >= 10 and < 15, $"The service ended {ended} s after the last client left.");
+        Assert.True(!trusted || ended is { Lingered: >= 10, After: < 15 }, $"The service ended {ended} s after the last client left.");
     }
 
     [Theory(Timeout = Bound.Test)]

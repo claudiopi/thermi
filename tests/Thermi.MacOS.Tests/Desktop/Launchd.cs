@@ -42,6 +42,21 @@ internal static class Launchd
     }
 
     /// <summary>
+    /// Once launchd runs no process for <paramref name="label"/> in <paramref name="domain"/>, within a line's bound: it
+    /// tells as soon as the process ended, where .NET may notice a process it did not start only some seconds later.
+    /// </summary>
+    public static async Task EndedAsync(OwnSession session, string domain, string label, CancellationToken cancel)
+    {
+        // launchd tells no one when an agent's process ends, so the shell looks every tenth of a second, for a line's bound.
+        var runs = $"launchctl print {domain}/{label} 2>/dev/null | grep -q '^[[:space:]]*pid = '";
+        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do {runs} || exit 0; sleep 0.1; done; exit 1"];
+        if ((await session.RunAsync("/bin/sh", wait, cancel: cancel).ConfigureAwait(false)).Exit != 0)
+        {
+            throw new TimeoutException($"launchd still ran {label} after {Bound.Line.TotalSeconds:0} s.");
+        }
+    }
+
+    /// <summary>
     /// The service as an agent of the session's home, as <c>thermi register</c> writes it, of the background session and
     /// throttled as one, but replaying <paramref name="recording"/>, loaded where <c>thermi register</c> loads it.
     /// </summary>

@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Rules;
+using Thermi.MacOS.Tests.Desktop;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 
@@ -52,17 +52,18 @@ public sealed partial class ServiceTests
         _ => throw new ArgumentOutOfRangeException(nameof(client), client, "Unknown client."),
     };
 
-    // How long the service ran after the last client left: launchd's print names its process while it runs.
-    private static async Task<double> EndedAfterAsync(string printed, long left, CancellationToken cancel)
+    // How long the service ran from each clock around its last client's close, as launchd tells its process's end; none
+    // when launchd's print names no process.
+    private static async Task<(double Lingered, double After)?> EndedAfterAsync(
+        OwnSession session, string domain, string printed, (long Before, long After) closed, CancellationToken cancel)
     {
-        if (LaunchdPid().Match(printed) is not { Success: true } running)
+        if (!LaunchdPid().IsMatch(printed))
         {
-            return 0;
+            return null;
         }
 
-        using var service = Process.GetProcessById(int.Parse(running.Groups["pid"].Value, CultureInfo.InvariantCulture));
-        await service.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
-        return TimeProvider.System.GetElapsedTime(left).TotalSeconds;
+        await Launchd.EndedAsync(session, domain, Launchd.ServiceLabel, cancel);
+        return (TimeProvider.System.GetElapsedTime(closed.Before).TotalSeconds, TimeProvider.System.GetElapsedTime(closed.After).TotalSeconds);
     }
 
     private static int Unread(string line) => int.Parse(line.Split(' ')[1], CultureInfo.InvariantCulture);
