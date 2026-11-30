@@ -1,6 +1,6 @@
 # 008-macos: Tasks
 
-**Status**: approved; 16 of 33 tasks; current block B4. Paused on 29/11/2026: 0.9.0 ships Windows and Linux, and the Mac says "coming soon" until every row below is done, checked with a real pointer on the owner's Mac, and signed with thermi's Developer ID.
+**Status**: approved; 19 of 33 tasks; the rest built but T29 and T31, each waiting on a person's hand test or the CI. Paused on 29/11/2026: 0.9.0 ships Windows and Linux, and the Mac says "coming soon" until every row below is done, checked with a real pointer on the owner's Mac, and signed with thermi's Developer ID.
 
 ## Parity with Windows, on 29/11/2026
 
@@ -82,5 +82,5 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 - [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4)
 - [ ] T30. The service's updater: the manifest's Mac app, the code signature's team ID and notarization, the swap and going back. (R3) Built as `docs/adr/0026-mac-updates.md` says, with Windows' watchdog and probation; a build signed ad hoc refuses every app with why. A18 runs once T29 names the team in the release build as `ThermiUpdatesTeam`, staples the ticket and packs the rows' apps, and once T31 gives About its line for an app the person cannot write.
 - [ ] T31. The hand-over to a new version at the quiet moment, from every window of thermi's, one opened from the Finder too, which `thermi unregister` also ends; and About's check and Restart to update. (R1, R3) The service swaps the app as soon as a version passes and records it as `Installed` in `update/state.json`; an overlay still running from the bundle swapped away must hand over before .NET loads an assembly it had not yet.
-- [ ] T32. The levers on the Mac's app. (R4)
+- [x] T32. The levers on the Mac's app. (R4)
 - [ ] T33. The macOS release checks run on the test Mac, with real captures of the overlay, the macOS tests among them, whose Retina and two-monitor rows pass there alone. (R1, R3, R10, R11, R12, R13, R14, R15, R17, R18, R19, R22, R24, R25, R26, R27, R30)
