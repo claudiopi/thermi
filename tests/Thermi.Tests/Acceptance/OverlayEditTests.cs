@@ -34,6 +34,9 @@ public sealed class OverlayEditTests
     // The CPU fan moved first, as a person orders the default items.
     private static ThermiConfig Reordered => Done(ItemEdits.Move(One, Metrics.CpuFan.Id, 0));
 
+    // The CPU fan lifted off its pill on the overlay and dropped before it, which leaves the rest of the CPU's apart.
+    private static ThermiConfig FanApart => Done(ItemEdits.SetOwn(Reordered, Metrics.CpuTemperature.Id, own: true));
+
     // The CPU pill, its items alone in their overlay.
     private static ThermiConfig Cpu => WithOverlay(One, 0, overlay => overlay with { Items = [.. overlay.Items.Take(4)] });
 
@@ -215,7 +218,8 @@ public sealed class OverlayEditTests
 
     // The list's moves: a pill's row by Alt+arrows among its overlay's pills, up to either end however far, and an
     // item's row dropped on an overlay's, before the pill or item it lands on or, on its heading, past its last, an item
-    // apart above a pill starting one of its own; an overlay left empty goes, each move is one undo step, and one that moves
+    // apart above a pill starting one of its own, and one on the first item of a pill set apart joining that pill, which it
+    // then starts; an overlay left empty goes, each move is one undo step, and one that moves
     // nothing, past an end or onto its own place, is refused, so the page that waits to say it lets go. Where it
     // starts, the move, then each overlay's items in order, an item that starts a pill of its own marked *, or the refusal.
     [Theory]
@@ -229,12 +233,15 @@ public sealed class OverlayEditTests
     [InlineData("solo", "itemto solo 0 -", "cpu.temperature fan.cpu cpu.load cpu.power gpu.load ram.used solo")]
     [InlineData("one", "itemto cpu.load 0 cpu.load", nameof(Refusal.NotMoved))]
     [InlineData("one", "itemto cpu.load 0 nobody", nameof(Refusal.NotFound))]
+    [InlineData("apart", "itemto fan.cpu 0 cpu.temperature", "fan.cpu cpu.temperature cpu.load cpu.power gpu.load ram.used")]
+    [InlineData("apart", "itemto cpu.power 0 cpu.temperature", "fan.cpu cpu.power* cpu.temperature cpu.load gpu.load ram.used")]
     public void TheListMovesPillsAndItemsAmongOverlays(string start, string move, string expected)
     {
         var before = start switch
         {
             "two" => Two,
             "solo" => Solo,
+            "apart" => FanApart,
             _ => One,
         };
         var words = move.Split(' ');
