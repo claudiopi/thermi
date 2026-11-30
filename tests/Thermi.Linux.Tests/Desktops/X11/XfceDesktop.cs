@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Thermi.Linux.Tests.Desktops.X11;
 
 /// <summary>
@@ -93,17 +91,22 @@ internal sealed class XfceDesktop
     }
 
     // Xfwm4 takes the panel's room off the work area after the panel is up: it is the whole screen while no panel is, then
-    // the screen less the panel. xprop spies on every property of the root, as it ends at once on one not set yet, and
-    // writes each change at once only with its output a line at a time.
+    // the screen less the panel. What changes the panel goes only once the spy listens, which its first line says.
     private async Task PanelAsync(Func<Task> before, IReadOnlyList<TestMonitor> monitors, bool bare, CancellationToken cancel)
     {
         var whole = (0, 0, monitors.Sum(monitor => monitor.Width), monitors.Max(monitor => monitor.Height));
-        var spy = await _session.StartAsync("stdbuf", ["-oL", "xprop", "-root", "-spy"], cancel: cancel).ConfigureAwait(false);
-        await before().ConfigureAwait(false);
-        _panel = await _session.StartAsync("xfce4-panel", [], cancel: cancel).ConfigureAwait(false);
+        var spy = await WorkAreaSpy.StartAsync(_session, cancel).ConfigureAwait(false);
+        var listens = false;
         while (await spy.Out.ReadLineAsync(cancel).ConfigureAwait(false) is { } line)
         {
-            if (WorkArea(line) is { } area)
+            if (!listens)
+            {
+                await before().ConfigureAwait(false);
+                _panel = await _session.StartAsync("xfce4-panel", [], cancel: cancel).ConfigureAwait(false);
+                listens = true;
+            }
+
+            if (WorkAreaSpy.Of(line) is { } area)
             {
                 bare |= area == whole;
                 if (bare && area != whole)
@@ -116,7 +119,6 @@ internal sealed class XfceDesktop
         spy.Kill();
     }
 
-    // _NET_WORKAREA(CARDINAL) = x, y, width, height, as many times as there are workspaces.
     // xfwm4 writes its defaults into its empty channel as it starts, which xfconfd saves to its file a moment later: the
     // desktop is up once it did, so no save of it lands in the session's folder as the session deletes it.
     private static ChannelSave Saved(string channels) => new(channels, "xfwm4.xml");
@@ -162,15 +164,5 @@ internal sealed class XfceDesktop
         }
 
         public void Dispose() => _watcher.Dispose();
-    }
-    private static (int, int, int, int)? WorkArea(string line)
-    {
-        if (!line.StartsWith("_NET_WORKAREA(", StringComparison.Ordinal) || line.Split('=') is not [_, var values])
-        {
-            return null;
-        }
-
-        var area = values.Split(',').Take(4).Select(value => int.Parse(value.Trim(), CultureInfo.InvariantCulture)).ToArray();
-        return area is [var x, var y, var width, var height] ? (x, y, width, height) : null;
     }
 }
