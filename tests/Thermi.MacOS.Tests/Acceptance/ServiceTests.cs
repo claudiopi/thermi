@@ -184,9 +184,11 @@ public sealed partial class ServiceTests
         var service = await Launchd.PrintAsync(session, user, Launchd.ServiceLabel, cancel);
         var overlay = await Launchd.PrintAsync(session, gui, Launchd.OverlayLabel, cancel);
         var overlayPid = await Launchd.PidAsync(session, Launchd.OverlayLabel, 0, cancel);
-        // Opened again as the agent's overlay runs, the app leaves it be.
+        // Opened again as the agent's overlay runs, the app leaves it be and has it open the settings window, its child, which
+        // is no overlay.
         var again = await OpenAsync(session, cancel);
-        var overlays = (await session.RunAsync("pgrep", ["-U", gui.Split('/')[1], "-x", "thermi"], cancel: cancel)).Out.Trim();
+        var notWindows = $"for p in $(pgrep -U {gui.Split('/')[1]} -x thermi); do [ \"$(ps -o ppid= -p $p | tr -d ' ')\" = {overlayPid} ] || echo $p; done";
+        var overlays = (await session.RunAsync("/bin/sh", ["-c", notWindows], cancel: cancel)).Out.Trim();
         var unregistered = await session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
         var left = Directory.Exists(agents) ? Directory.GetFiles(agents) : [];
         string?[] gone =

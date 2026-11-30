@@ -28,7 +28,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     /// <summary>
     /// A container of <paramref name="image"/> with systemd as its first process, as a PC boots, once systemd says the boot
-    /// is done. The distribution's images ship no systemd, so it is installed first, from the distribution's own packages.
+    /// is done. The distribution's images ship no systemd, so it is installed first, from the distribution's own packages,
+    /// through the <see cref="Mirrors"/> the image keeps after.
     /// </summary>
     public static async Task<Container> BootAsync(OwnSession session, string image, string work, CancellationToken cancel)
     {
@@ -40,7 +41,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         {
             await using (var plain = await RunAsync(session, image, work, [], Idle, [], cancel).ConfigureAwait(false))
             {
-                await plain.MustAsync(Installs(image, "systemd"), cancel).ConfigureAwait(false);
+                await plain.MustAsync($"{Mirrors.Of(image)} && {Installs(image, "systemd")}", cancel).ConfigureAwait(false);
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 

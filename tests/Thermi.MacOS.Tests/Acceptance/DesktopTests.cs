@@ -169,6 +169,8 @@ public sealed partial class DesktopTests
         await LooksAsync(mac, $"lsof -a -U -Fn -p {overlay} | grep -q thermi-overlay.sock", cancel);
         await mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel);
         var child = await LooksAsync(mac, $"pgrep -P {overlay} -x thermi", cancel);
+        // The window leaves the agent's group as it starts, a moment after the overlay started it, and only then outlives it.
+        await LooksAsync(mac, $"[ \"$(ps -o pgid= -p {child} | tr -d ' ')\" = {child} ]", cancel);
         using var window = Process.GetProcessById(int.Parse(child, CultureInfo.InvariantCulture));
         try
         {
