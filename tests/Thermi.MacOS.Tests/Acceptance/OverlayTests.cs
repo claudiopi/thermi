@@ -68,15 +68,19 @@ public sealed partial class OverlayTests
         var before = await SettledAsync(mac, areas, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
         await TestMac.PaintedAsync(thermi, cancel);
-        var screen = await CaptureAsync(mac, areas, cancel);
 
         // One that hides in full screen shows nothing over the full-screen app, and one that shows only there nothing over a window.
         if (row is Shown.HiddenInFullScreen or Shown.OnlyInFullScreen)
         {
-            Assert.All(screen.Zip(before), pair => Assert.Equal(0, pair.First.Differing(pair.Second)));
+            Assert.All((await CaptureAsync(mac, areas, cancel)).Zip(before), pair => Assert.Equal(0, pair.First.Differing(pair.Second)));
             return;
         }
 
+        // The Dock restarted after the monitor was measured may come back taller, its icons laid out again, and thermi keeps
+        // the overlay whole above it (R11).
+        var visible = (await mac.MonitorsAsync(cancel))[0].Visible;
+        var beside = Math.Min(dock.Y, visible.Y + visible.Height - height);
+        var screen = await CaptureAsync(mac, [areas[0], (dock.X, beside, width, height)], cancel);
         Assert.All(screen, shown => Assert.Equal(0, shown.DifferingWhereDrawn(picture)));
         await ClicksThroughAsync(mac, window, thermi, picture, at, main.Scale, cancel);
     }

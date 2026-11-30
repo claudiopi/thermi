@@ -20,7 +20,7 @@
       "covers": ["R7"],
       "description": "Given the service's socket started by launchd and clients (a table of the person, the person over SSH with no graphical session, another user serving the socket's path, one that writes to it, THERMI_SENSORS_SOCKET naming another), when they connect, then the person reads Core's snapshot lines from the service, from an SSH session too; a server of another user is refused; what a client writes is never read; and the service ends 10 s after the last client leaves.",
       "check": "TheSocketServesOnlyThePersonsService",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A4",
