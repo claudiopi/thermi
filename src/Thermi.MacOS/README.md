@@ -14,8 +14,8 @@
 | `Overlay` | The overlays' panels, each overlay painted and placed in its own, the host on AppKit's main thread, with its watchdog, and its second, which App Nap and timer coalescing never hold back and a wake from sleep reads again; and what macOS asks of the app: to quit, or for the window again. |
 | `Overlay/Pointer` | The pointer's gestures on the panels, its moves anywhere, a drag's ghost and snap marks, Esc while a press holds, and what tells that the system took the pointer away. |
 | `Overlay/Tips` | The values' tooltips, each in a panel of its own above the overlay. |
-| `Painting` | The overlay's painter on CoreGraphics and CoreText, its snap marks, and the picture both paint on. |
-| `Window` | `thermi settings`: one window per person, with the page in WKWebView, served from the files embedded in thermi, its menu bar, and the bridge's host on a Mac: the Mac's look, the person's agents, which start the overlay and the service with no prompt, Open at login, and AppKit's clipboard and file panels. |
+| `Painting` | The overlay's painter on CoreGraphics and CoreText, thermi's mark, its snap marks, and the picture they paint on. |
+| `Window` | `thermi settings`: one window per person, with the page in WKWebView, served from the files embedded in thermi, its menu bar, and the bridge's host on a Mac: the Mac's look, the person's agents, which start the overlay and the service with no prompt, Open at login, AppKit's clipboard and file panels, and the Mac's fixes: `thermi-cli` linked onto the `PATH` (`docs/adr/0027-macos-second-round.md`) and notifications turned on again. |
 
 Points are thermi's pixels on a Mac, from the main monitor's top left, as the window server lists windows; each monitor's backing scale is the painter's, so a Retina monitor shows the overlay sharp. One overlay runs per person: it holds a lock beside the settings, and writes there the monitors it places the overlays on, which `thermi-cli monitors` reads.
 

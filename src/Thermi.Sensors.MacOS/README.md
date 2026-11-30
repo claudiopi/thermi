@@ -10,6 +10,6 @@ Every reader reads an `IMac`, the Mac's answers of one second: the Mac itself, o
 | `Source` | `IMac`: the Mac live, a recording being made of it, or one replayed in its place, and how a recording is kept. |
 | `Reading` | Each device's readings: the SMC's keys of the chip, the CPU, the GPU, memory, drives, network and battery, named as LibreHardwareMonitor names them. |
 | `Serving` | The command line, and the socket: the one launchd hands it, or one of the person's own with `--console`, served by the Linux service's `SocketServer`, linked in. |
-| `Updates` | The updater (`docs/adr/0026-mac-updates.md`): Windows' `ManifestClient`, linked in, fetches; `AppSignature` asks `codesign` whether the app is thermi's team's, notarized; `ServiceProbe` waits for its service to serve; `AppSwap` swaps it with the installed `thermi.app` whole, and back; `MacUpdater` decides nothing, Core's `UpdatePlan` and `SwitchHealth` do, its probation too. |
+| `Updates` | The updater (`docs/adr/0026-mac-updates.md`), which fetches with Windows' `ManifestClient`, linked in, and swaps `thermi.app` whole; Core's `UpdatePlan` and `SwitchHealth` decide. |
 
 It targets plain `net10.0`, marked for macOS in `Program.cs`, so it builds and replays its recordings on any OS. Its tests are in `tests/Thermi.MacOS.Tests`.

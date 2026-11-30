@@ -6,7 +6,7 @@
 
 thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows and on Linux. The macOS code is in the repo too, built and tested by the CI, but not released yet.
 
-`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0021-macos.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux does instead.
+`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0027-macos-second-round.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux does instead.
 
 New here? Read [QUICKSTART.md](QUICKSTART.md) first. The reasons behind each choice are in `docs/adr`.
 

@@ -2,9 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 108 .NET and 3 page cases
-
-The 94th case, A25's row of a register again with nothing changed, came with a bug: macOS told the person three times that thermi runs in the background. The 95th, A24's row of a critical CPU, proves what the tooltip names busiest, which the Mac reads in a way of its own, with no counters as Windows'. The 96th to the 98th, A35's, prove that `thermi show`, `thermi hide` and the app opened again go to the overlay that runs, a review's ask as R19 was folded. The 99th and 100th, A37's, came with R3's watchdog: Windows' runs where its switch does, and a Mac's probes a new app's service before its swap, which no other step reaches before the Developer ID's apps. The 101st to the 108th, A38's, came with the security review of the PATH's fix: each refusal of an app that cannot link, the prompt left open, and the script root runs, through and stopped by a link.
+**Budget**: 117 .NET and 3 page cases, past the 93 approved for the rows bugs and reviews added and for A37 to A39, which came with the updater's watchdog and swap and the PATH's fix
 
 thermi runs on Macs with Apple silicon, all of it but FPS: a service reads the sensors as the person, with no driver, no root and no privacy permission, the overlay stays above every window, on every Space and over full-screen apps, the menu bar takes the taskbar's place, the settings window is the same page as on Windows, `thermi-cli` and its MCP server answer agents as they do there, and the app updates itself as Chrome does. Many of the developers thermi is for leave their agents running on a Mac, often a Mac mini reached only over SSH, so the sensors and `thermi-cli` work there with no one signed in at its screen. How it is built, and why nothing of it runs as root, is in `docs/adr/0021-macos.md`.
 
@@ -50,7 +48,7 @@ thermi runs on Macs with Apple silicon, all of it but FPS: a service reads the s
 - R25. Pointing at a value shows the tooltip spec 002's R139 and R185 give it, as on Windows: whole on its monitor, above the overlay, in the Mac's light or dark appearance, and never while a press is held, after a drop or on a click-through overlay. An overlay shown again under a pointer that has not moved, as after Hide overlays, takes its clicks and shows its tooltip at once, as if the pointer had just come over it. A critical CPU or GPU value adds what is busiest there now, as spec 002's R187 says, pointing to "Open Activity Monitor".
   Release check: Gestures and menus on macOS.
   Exception: Apple silicon gives no base clock, so no value shows throttling, as spec 002's R186 says of a CPU whose base clock is unknown.
-  Exception: macOS lets a program read the processor time of its own user's processes alone, so a CPU's busiest is the person's busiest process, never the system's or another user's; a GPU's is the process IOKit's accelerator statistics name, where they name one.
+  Exception: macOS lets a program read the processor time of its own user's processes alone, so a CPU's busiest is the person's busiest process, never the system's or another user's; a GPU's names none, as a Mac tells each process's GPU use only in its accelerator's statistics in IOKit, which thermi does not read.
 - R26. After the Mac wakes from sleep, as spec 002's R172 to R174 say after Windows does: no reading from before it slept shows as live, and charts, minimums and maximums leave the time asleep out; within 5 s of waking the readings come back on their own, with no speed computed across the time asleep; and each overlay goes back to its snap within 5 s of the monitors it wakes with.
   Release check: Monitors and sleep on macOS.
 - R14. The overlay starts at login, one per person's session, comes back on its own if it fails, and not after "Exit thermi"; starting at login is a switch, as on Windows. One whose main loop stops answering for 30 s ends, so launchd starts it again, as Windows restarts a hung overlay.

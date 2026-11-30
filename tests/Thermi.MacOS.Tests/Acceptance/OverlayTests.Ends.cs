@@ -105,6 +105,7 @@ public sealed partial class OverlayTests
             Assert.SkipWhen((await session.RunAsync("sudo", ["-n", "true"], cancel: cancel)).Exit != 0, "This user may not use sudo without a password.");
         }
 
+        // A login of ssh's own, which sets SSH_CONNECTION as any does, in the session made for tests, whose screen answers.
         string[] login = ["-o", "BatchMode=yes", "localhost", $"export HOME='{session.Home}' TMPDIR='{session.Temporary}'; '{Built.Thermi}'"];
         var ran = asRoot ? await session.RunAsync("sudo", ["-n", "-E", Built.Thermi], cancel: cancel) : await session.RunAsync("ssh", login, cancel: cancel);
         var owned = await session.RunAsync("find", [session.Home, "-user", "root"], cancel: cancel);
