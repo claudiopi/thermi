@@ -23,6 +23,9 @@ internal static partial class AppLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "The sensors' connection was lost after {Seconds} s without readings: {Reason}")]
     public static partial void SensorsLost(this ILogger logger, double seconds, string reason);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The sensors' connection came back {Seconds} s after it was lost")]
+    public static partial void SensorsBack(this ILogger logger, double seconds);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "No readings came for {Seconds} s, then they came again")]
     public static partial void ReadingsPaused(this ILogger logger, double seconds);
 

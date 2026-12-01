@@ -300,7 +300,8 @@ public sealed class UpdateTests
             Assert.Equal(ManifestProblem.Invalid, ManifestEnvelope.Open(Without(good, field, key), release, release).Problem));
     }
 
-    // A version put in place by hand, as the MSI does, is what the PC runs from then on, with nothing to go back to.
+    // A version put in place by hand, as the MSI does, is what the PC runs from then on, with nothing to go back to, and its overlays switch
+    // to it at once, as a person who ran the install waits for it.
     [Fact]
     public void AVersionInstalledByHandIsAdopted()
     {
@@ -314,6 +315,7 @@ public sealed class UpdateTests
         Assert.Null(adopted.Ready);
         Assert.Null(adopted.Probation);
         Assert.Null(adopted.Refused);
+        Assert.True(UpdateSchedule.Quiet(new SessionFacts(false, false, TimeSpan.Zero, false, false), adopted.InstalledUrgent));
         Assert.Equal(V("1.3.1"), SwitchHealth.Started(state with { Ready = V("1.3.1") }, V("1.3.0"), Now).State.Ready);
     }
 
