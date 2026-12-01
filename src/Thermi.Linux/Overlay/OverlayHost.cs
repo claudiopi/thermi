@@ -289,6 +289,7 @@ internal sealed class OverlayHost : IDisposable
             _overlays.RemoveAt(_overlays.Count - 1);
         }
 
+        var said = _feed.Latest is not null || _feed.State != ServiceState.Running;
         var scene = SceneOf(config);
         // Full screen where each overlay shows, measured only for one shown by it.
         var fullScreen = config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
@@ -298,7 +299,7 @@ internal sealed class OverlayHost : IDisposable
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
         sent.Add(_desk.Hotkeys.Update(config));
-        Announce(sent, second);
+        Announce(sent, second, said);
         Watch(config, shown);
     }
 
@@ -318,11 +319,11 @@ internal sealed class OverlayHost : IDisposable
         _ => _trace.Write(name), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
     // Each event --trace owes, once the Shell shows what the paint sent.
-    private void Announce(List<Task> sent, bool second)
+    private void Announce(List<Task> sent, bool second, bool said)
     {
         var hiding = _parts.Visibility.HideOverlays;
-        // At start, the overlays are shown once they show what the service says: its first second, or that it is stopped.
-        var shown = !hiding && (_wasHidden || (_shownOwed && (_feed.Latest is not null || _feed.State != ServiceState.Running)));
+        // At start, shown once they show the service's first second or that it stopped, as read before the paint: one landing during it is not in it.
+        var shown = !hiding && (_wasHidden || (_shownOwed && said));
         List<string> owed =
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
