@@ -2,8 +2,8 @@ import { makeStyles, tokens, type PositioningShorthand } from '@fluentui/react-c
 
 // Fluent copies a box's drawn width into its list inside a ResizeObserver's callback, unless the key is there and
 // undefined, which its types do not allow. A dialog scaling in redraws the box at each frame, and a list resized in that
-// callback is a ResizeObserver loop, so the list's own style sizes it instead (see `useListStyles`), or `layoutWidth`. This leans on Fluent
-// spreading these over its defaults: check it again with each Fluent update.
+// callback is a ResizeObserver loop, so the list's own style sizes it instead (see `useListStyles`).
+// This leans on Fluent spreading these over its defaults: check it again with each Fluent update.
 export const under = { matchTargetSize: undefined } as unknown as PositioningShorthand;
 export const underEnd = { matchTargetSize: undefined, position: 'below', align: 'end' } as unknown as PositioningShorthand;
 
@@ -19,8 +19,3 @@ export const useListStyles = makeStyles({
   list: { width: `calc(100% + 2 * ${tokens.strokeWidthThin})`, maxHeight: '320px', backgroundColor: tokens.colorNeutralBackground1 },
   underlined: { width: '100%' },
 });
-
-/** A box's width in the layout, which no transform changes, for a list or menu in a portal or fixed, which no style can size. */
-export function layoutWidth(box: HTMLElement): number {
-  return box.offsetWidth;
-}

@@ -94,10 +94,12 @@ test('TheListWorksWithTheKeyboard', async ({ page }) => {
     // The menu spans its row, as it opens and as the window narrows, inset alike on both sides.
     { name: 'Shift+F10 opens the row menu and Esc gives the row back', keys: ['Shift+F10'], then: async (on) => {
       await expect(on.getByRole('menu')).toBeVisible();
+      const was = on.viewportSize();
       for (const width of [1200, 760, 620]) {
         await on.setViewportSize({ width, height: 800 });
         await expect.poll(() => insets(selectedRow(on), on.getByRole('menu'))).toEqual([true, true]);
       }
+      if (was !== null) await on.setViewportSize(was);
       await on.keyboard.press('Escape');
       await expect(selectedRow(on)).toBeFocused();
     } },

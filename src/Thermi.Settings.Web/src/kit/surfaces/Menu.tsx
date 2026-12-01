@@ -12,7 +12,6 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useFocusOnOpen } from './focus';
 import { fluentRef } from '../fluentRef';
-import { layoutWidth } from '../controls/listBox';
 import { useMeasured } from '../measured';
 import { Icon, type IconName } from '../controls/Icon';
 
@@ -136,16 +135,21 @@ function focusBackTo(at: HTMLElement | null | undefined, popover: HTMLElement | 
  * A menu. It opens with the focus on the current choice, takes the arrows and typed letters, closes with Esc giving
  * the focus back to its trigger, and closes with Tab, the focus moving on.
  */
+/** A row's width in the layout, which no transform changes. */
+function layoutWidth(row: HTMLElement): number {
+  return row.offsetWidth;
+}
+
 export function Menu({ trigger, entries, context = false, at, open: placed = false, onClose }: MenuProps) {
   const [clicked, setClicked] = useState(false);
   const open = trigger === undefined ? placed : clicked;
   const chosen = useRef<HTMLDivElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const styles = useStyles();
-  // A row's menu is as wide as the row it opens under, as the prototype's row menus are.
   useFocusOnOpen(open, chosen);
   usePlacedFocus(open && trigger === undefined, popover);
-  const row = useMemo(() => ({ current: trigger === undefined ? (at ?? null) : null }), [trigger, at]);
+  const underRow = trigger === undefined;
+  const row = useMemo(() => ({ current: underRow ? (at ?? null) : null }), [underRow, at]);
   const rowWidth = useMeasured(row, layoutWidth, 0);
   const chosenOnes = chosenOf(entries);
   const checkedOnes = checkedOf(entries);
