@@ -1,4 +1,5 @@
 using Windows.Win32;
+using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
 
 namespace Thermi.Sensors.Windows.Reading;
@@ -90,22 +91,44 @@ internal sealed class UpdateThreads : IDisposable
             }
         }
 
-        // Leaving the class is closing its handle.
-        private static void RunRaised(Task run)
+        // Leaving the class is closing its handle. The cores it may run on are put back too: the library restores them only
+        // on some paths, as AMD's when another program holds the PCI bus, and the next device's update must not stay pinned.
+        private static unsafe void RunRaised(Task run)
         {
-            uint index = 0;
-            using var games = SensorPInvoke.AvSetMmThreadCharacteristics("Games", ref index);
-            bool raised = games.IsInvalid && SensorPInvoke.SetThreadPriority(SensorPInvoke.GetCurrentThread(), THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
+            var thread = SensorPInvoke.GetCurrentThread();
+            GROUP_AFFINITY before;
+            var cores = SensorPInvoke.GetThreadGroupAffinity(thread, &before);
+            using var games = JoinGames();
+            bool raised = games is not { IsInvalid: false } && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
             try
             {
                 run.RunSynchronously();
             }
             finally
             {
+                if (cores)
+                {
+                    _ = SensorPInvoke.SetThreadGroupAffinity(thread, &before, null);
+                }
+
                 if (raised)
                 {
-                    _ = SensorPInvoke.SetThreadPriority(SensorPInvoke.GetCurrentThread(), THREAD_PRIORITY.THREAD_PRIORITY_NORMAL);
+                    _ = SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_NORMAL);
                 }
+            }
+        }
+
+        // A Windows without the scheduler's library, as Server Core, cannot join it either.
+        private static AvRevertMmThreadCharacteristicsSafeHandle? JoinGames()
+        {
+            try
+            {
+                uint index = 0;
+                return SensorPInvoke.AvSetMmThreadCharacteristics("Games", ref index);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return null;
             }
         }
 

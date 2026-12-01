@@ -55,7 +55,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         await _gate.WaitAsync(stop);
         try
         {
-            OpenOrRescan();
+            await OpenOrRescanAsync();
             var (reopen, gpusWait) = Reopening.Next([.. _computer.Hardware.Where(IsGpu).Select(gpu => gpu.Identifier.ToString())]);
             var adapters = _adapters.Of([.. _computer.Hardware
                 .Where(hardware => hardware.HardwareType == HardwareType.Network)
@@ -133,11 +133,12 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 
-    private void OpenOrRescan()
+    // Opening reads each core's id and clock with the thread pinned to it, as the CPU's update does.
+    private async Task OpenOrRescanAsync()
     {
         if (!_open)
         {
-            _computer.Open();
+            await _threads.Run(_computer.Open, pins: true);
             _open = true;
             _rescans.Updated();
             _drives.Found();

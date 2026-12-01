@@ -10,7 +10,7 @@ using Thermi.Windows.Tests.Processes;
 
 namespace Thermi.Windows.Tests.Sensors;
 
-/// <summary>The test that spins every core, alone, after the others: any test beside it would only measure the load.</summary>
+/// <summary>The tests that load the CPU, alone, after the others: any test beside them would only measure the load.</summary>
 [CollectionDefinition(nameof(FullLoadTests), DisableParallelization = true)]
 public sealed class AloneUnderLoad;
 
@@ -21,6 +21,7 @@ public sealed class FullLoadTests
     private static readonly TimeSpan Loaded = TimeSpan.FromSeconds(8);
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
 
     // Night QA: "Find it" said the readings stopped as its load started. With every core spun by the finder's own load,
     // `thermi cpu-load`, the sensor pipe still gives a snapshot each second, and the load runs at idle priority. The pipe
@@ -78,7 +79,8 @@ public sealed class FullLoadTests
         busy.ProcessorAffinity = core;
         busy.PriorityClass = ProcessPriorityClass.High;
         using var threads = new UpdateThreads();
-        var update = threads.Run(() => WorkOn(core, clock), pins: true);
+        var raisedTo = 0;
+        var update = threads.Run(() => raisedTo = WorkOn(core, clock), pins: true);
         var (longest, from) = (TimeSpan.Zero, clock.GetTimestamp());
         while (!update.IsCompleted && clock.GetElapsedTime(from) < Loaded)
         {
@@ -93,16 +95,23 @@ public sealed class FullLoadTests
         var ended = update.IsCompleted;
         load.Kill();
         await update.WaitAsync(Patience, clock, token);
-        Assert.True(ended && longest < DeviceUpdates.Patience, $"The update ended: {ended}; the longest collection took {longest.TotalSeconds:F1} s.");
+        var after = 0;
+        await threads.Run(() => after = CurrentPriority()).WaitAsync(Patience, clock, token);
+
+        // Above 15, the most a thread of the service's class reaches, as a game's thread of the games' class runs at 16.
+        Assert.True(
+            ended && longest < DeviceUpdates.Patience && raisedTo >= 16 && after < 16,
+            $"The update ended: {ended}; the longest collection took {longest.TotalSeconds:F1} s; it ran at {raisedTo}, the next at {after}.");
     }
 
     // As the library's CPU update: its thread pinned to a core, then work in managed code longer than a turn of Windows'.
     // Only the bits of work that ran at once count, so a thread kept waiting does not count the wait as work.
-    private static void WorkOn(nint core, TimeProvider clock)
+    private static int WorkOn(nint core, TimeProvider clock)
     {
         var id = (int)TestPInvoke.GetCurrentThreadId();
         using var self = Process.GetCurrentProcess();
         var thread = self.Threads.Cast<ProcessThread>().First(each => each.Id == id);
+        var priority = thread.CurrentPriority;
         thread.ProcessorAffinity = core;
         try
         {
@@ -114,11 +123,20 @@ public sealed class FullLoadTests
                 var took = clock.GetElapsedTime(from);
                 worked += took < TimeSpan.FromMilliseconds(5) ? took : TimeSpan.Zero;
             }
+
+            return priority;
         }
         finally
         {
             thread.ProcessorAffinity = self.ProcessorAffinity;
         }
+    }
+
+    private static int CurrentPriority()
+    {
+        var id = (int)TestPInvoke.GetCurrentThreadId();
+        using var self = Process.GetCurrentProcess();
+        return self.Threads.Cast<ProcessThread>().First(each => each.Id == id).CurrentPriority;
     }
 
     private static async Task ReadUnderLoadAsync()
