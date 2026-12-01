@@ -93,7 +93,7 @@ $lines = @(
     'On Arm64, take the same files with `arm64` or `aarch64` in their names. ' +
     'Check a download against `SHA256SUMS` with `sha256sum -c SHA256SUMS --ignore-missing`.'
     ''
-    "What thermi connects to, and who signs its builds: the [code signing policy](https://github.com/$Repository#code-signing-policy)."
+    "What thermi connects to, and how its releases are to be signed: the [code signing policy](https://github.com/$Repository#code-signing-policy)."
     ''
     # The tarball's post-install scripts are the packages' own before linux-packages.ps1 writes a repository in: on Arch they
     # add none, as the key each source names is not there, which only a .deb or an .rpm installs.

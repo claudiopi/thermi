@@ -321,7 +321,7 @@ jobs:
           else {
             # The signing policy on every download page, as SignPath's terms ask; GitHub's own notes follow it.
             $link = "https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy"
-            $policy = "What thermi connects to, and who signs its builds: the [code signing policy]($link)."
+            $policy = "What thermi connects to, and how its releases are signed: the [code signing policy]($link)."
             gh release create "v$env:VERSION" (Get-ChildItem out/*.msi).FullName --title "thermi $env:VERSION" --notes $policy --generate-notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
