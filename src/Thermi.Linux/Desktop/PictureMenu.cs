@@ -26,12 +26,13 @@ internal sealed class PictureMenu
     private readonly Dictionary<int, (Gio.Menu Menu, Gio.Menu? Section)> _menus = [];
     private readonly List<(string Id, Gtk.Widget Widget)> _custom = [];
     private readonly Action<int> _chosen;
+    private readonly MainLoopRelease.Handlers _handlers;
     private Action _popdown = () => { };
 
-    private PictureMenu(Action<int> chosen)
+    private PictureMenu(Action<int> chosen, MainLoopRelease.Handlers handlers)
     {
         _menus[-1] = (_root, null);
-        _chosen = chosen;
+        (_chosen, _handlers) = (chosen, handlers);
     }
 
     /// <summary>The rows as GIO's model of a menu, which GTK draws, and its actions, in the group <c>menu</c>.</summary>
@@ -39,10 +40,13 @@ internal sealed class PictureMenu
 
     public Gio.ActionGroup Actions => _actions;
 
-    /// <summary>The model and the actions of a menu of <paramref name="rows"/>, with no widget of GTK's yet.</summary>
-    public static PictureMenu Of(IReadOnlyList<ShellRow> rows, Action<int> chosen)
+    /// <summary>
+    /// The model and the actions of a menu of <paramref name="rows"/>, with no widget of GTK's yet, what each action does
+    /// connected in <paramref name="handlers"/>.
+    /// </summary>
+    public static PictureMenu Of(IReadOnlyList<ShellRow> rows, Action<int> chosen, MainLoopRelease.Handlers handlers)
     {
-        var menu = new PictureMenu(chosen);
+        var menu = new PictureMenu(chosen, handlers);
         for (var index = 0; index < rows.Count; index++)
         {
             menu.Add(rows, index);
@@ -55,9 +59,9 @@ internal sealed class PictureMenu
     /// The menu of <paramref name="rows"/>, not shown yet; the row chosen goes to <paramref name="chosen"/> once the menu
     /// closed, as the extension's choice comes after its menu closes.
     /// </summary>
-    public static Gtk.PopoverMenu New(IReadOnlyList<ShellRow> rows, Action<int> chosen)
+    public static Gtk.PopoverMenu New(IReadOnlyList<ShellRow> rows, Action<int> chosen, MainLoopRelease.Handlers handlers)
     {
-        var menu = Of(rows, chosen);
+        var menu = Of(rows, chosen, handlers);
         var popover = Gtk.PopoverMenu.NewFromModel(menu._root);
         menu._popdown = popover.Popdown;
         popover.InsertActionGroup(Group, menu._actions);
@@ -164,7 +168,7 @@ internal sealed class PictureMenu
             : row.Checked ? Gio.SimpleAction.NewStateful(name, null, GLib.Variant.NewBoolean(true))
             : Gio.SimpleAction.New(name, null);
         action.SetEnabled(!row.Grayed);
-        action.OnActivate += (_, _) => Choose(index);
+        _handlers.On(Gio.SimpleAction.ActivateSignal, action, (_, _) => Choose(index));
         _actions.AddAction(action);
         var label = Underlined(row.Text);
         var item = Gio.MenuItem.New(row.Default ? $"<b>{GLib.Functions.MarkupEscapeText(label, -1)}</b>" : label, null);

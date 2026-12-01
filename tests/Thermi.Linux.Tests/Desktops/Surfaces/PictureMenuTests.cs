@@ -49,7 +49,7 @@ public sealed class PictureMenuTests
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Unknown case."),
         };
 
-        var menu = PictureMenu.Of([shown], _ => { });
+        var menu = PictureMenu.Of([shown], _ => { }, new());
 
         // Each attribute read as GTK's popover menu reads it: the label and use-markup as strings, the target as any value.
         var section = menu.Model.GetItemLink(0, "section")!;
@@ -79,7 +79,7 @@ public sealed class PictureMenuTests
 
         var top = Enumerable.Range(0, rows.Count).Where(at => rows[at].Parent == -1).ToList();
         List<string> labels = row == Shows.Overlay
-            ? LabelsOf(PictureMenu.Of(rows, _ => { }).Model)
+            ? LabelsOf(PictureMenu.Of(rows, _ => { }, new()).Model)
             : [.. top.Select(at => TrayMenu.LabelOf(rows[at]).Split('\t')[0])];
         var read = labels.Select(Mnemonic).ToList();
         Assert.Equal([.. top.Select(at => MenuTexts.TextOf(all[at], place, submenu: false))], read.Select(each => each.Text));

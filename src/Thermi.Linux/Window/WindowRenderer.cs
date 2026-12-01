@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Thermi.Linux.Desktop;
 
 namespace Thermi.Linux.Window;
 
@@ -26,7 +27,7 @@ internal static class WindowRenderer
         {
             var display = window.GetDisplay();
             display.SetData(DisplayRenderer, Cairo);
-            window.OnRealize += (_, _) => display.SetData(DisplayRenderer, IntPtr.Zero);
+            MainLoopRelease.Lasting.On(Gtk.Widget.RealizeSignal, window, (_, _) => display.SetData(DisplayRenderer, IntPtr.Zero));
         }
     }
 }

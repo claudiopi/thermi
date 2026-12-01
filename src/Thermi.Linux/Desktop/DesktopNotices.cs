@@ -23,8 +23,8 @@ internal sealed class DesktopNotices : IDisposable
         _bus = bus;
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart;
         _signals = Gio.DBusProxy.NewSync(bus, Flags, null, Name, ObjectPath, Name, null);
-        _signals.OnGSignal += (_, heard) =>
-            Callbacks.Safely(() => Heard(heard.SignalName, heard.Parameters), ex => log.SignalFailed(heard.SignalName, ex));
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _signals, (_, heard) =>
+            Callbacks.Safely(() => Heard(heard.SignalName, heard.Parameters), ex => log.SignalFailed(heard.SignalName, ex)));
     }
 
     /// <summary>A button of one of thermi's notices was clicked: the notice, by the id <see cref="Say"/> gave it, and the button's action id.</summary>

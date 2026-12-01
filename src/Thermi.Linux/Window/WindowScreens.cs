@@ -38,11 +38,11 @@ internal sealed class WindowScreens
         _log = log;
         if (Gdk.Display.GetDefault()?.GetMonitors() is { } monitors)
         {
-            monitors.OnItemsChanged += (_, _) =>
+            MainLoopRelease.Lasting.On(Gio.ListModelHelper.ItemsChangedSignal, monitors, (_, _) =>
             {
                 changed();
                 AskOverlay();
-            };
+            });
         }
 
         AskOverlay();

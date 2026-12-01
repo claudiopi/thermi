@@ -30,6 +30,8 @@ internal sealed class LayerProbe : IDisposable
     private readonly ILogger _log;
     private readonly List<Gtk.DrawingArea> _areas = [];
     private readonly List<Gdk.Surface> _popups = [];
+    private readonly MainLoopRelease.Handlers _handlers = new();
+    private readonly MainLoopRelease.Handlers _popupHandlers = new();
     private readonly Gtk.Window _keptOff;
     private readonly Gtk.Window _over;
     private (int Width, int Height)? _inside;
@@ -113,6 +115,7 @@ internal sealed class LayerProbe : IDisposable
         _disposed = true;
         _round++;
         Drop();
+        _handlers.Disconnect();
         _keptOff.Destroy();
         _over.Destroy();
         MainLoopRelease.Hold(_log, [_keptOff, _over, .. _areas]);
@@ -124,6 +127,7 @@ internal sealed class LayerProbe : IDisposable
 
     private void Drop()
     {
+        _popupHandlers.Disconnect();
         foreach (var popup in _popups)
         {
             // GDK's destroy drops the reference a popup's maker holds, which GirCore's wrapper gives back too as it is disposed:
@@ -168,7 +172,7 @@ internal sealed class LayerProbe : IDisposable
         });
         window.SetChild(area);
         (int Width, int Height)? last = null;
-        area.OnResize += (_, size) =>
+        _handlers.On(Gtk.DrawingArea.ResizeSignal, area, (_, size) =>
         {
             var at = (size.Width, size.Height);
             if (size.Width > 0 && size.Height > 0 && at != last)
@@ -176,15 +180,15 @@ internal sealed class LayerProbe : IDisposable
                 last = at;
                 GLib.Functions.IdleAdd(AfterFrame, () => Alive(() => sized(at)));
             }
-        };
-        window.OnRealize += (_, _) =>
+        });
+        _handlers.On(Gtk.Widget.RealizeSignal, window, (_, _) =>
         {
-            PictureWindow.TakeNoPointer(window);
+            TakeNoPointer(window);
             if (window.GetSurface() is { } surface)
             {
-                surface.OnLayout += (_, _) => Given();
+                _handlers.On(Gdk.Surface.LayoutSignal, surface, (_, _) => Given());
             }
-        };
+        });
         window.Present();
         return window;
     }
@@ -205,7 +209,7 @@ internal sealed class LayerProbe : IDisposable
         var handle = popup.Handle.DangerousGetHandle();
 #pragma warning restore S3869
         var heard = false;
-        popup.OnLayout += (_, args) =>
+        _popupHandlers.On(Gdk.Surface.LayoutSignal, popup, (_, args) =>
         {
             if (!heard)
             {
@@ -213,7 +217,7 @@ internal sealed class LayerProbe : IDisposable
                 var at = (Gdk.Internal.Popup.GetPositionX(handle), Gdk.Internal.Popup.GetPositionY(handle), args.Width, args.Height);
                 Answered(round, () => told(at));
             }
-        };
+        });
         using var anchor = new Gdk.Rectangle { X = 0, Y = 0, Width = 1, Height = 1 };
         using var layout = Gdk.PopupLayout.New(anchor, Gdk.Gravity.NorthWest, corner);
         layout.SetAnchorHints(hints);
@@ -250,6 +254,13 @@ internal sealed class LayerProbe : IDisposable
                 return false;
             });
         }
+    }
+
+    private static void TakeNoPointer(Gtk.Window window)
+    {
+        using var mask = new Cairo.ImageSurface(Cairo.Format.A8, 1, 1);
+        using var region = Gdk.Functions.CairoRegionCreateFromSurface(mask);
+        window.GetSurface()?.SetInputRegion(region);
     }
 
     // Told out of GDK's own signal, which a probe disposed in it would leave holding a freed surface.

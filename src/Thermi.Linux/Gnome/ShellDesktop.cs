@@ -39,7 +39,7 @@ internal sealed class ShellDesktop : IDisposable
         _log = log;
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart;
         _signals = Gio.DBusProxy.NewSync(bus, Flags, null, Shell, ShellLink.ObjectPath, Interface, null);
-        _signals.OnGSignal += (_, heard) => Heard(heard.SignalName, heard.Parameters);
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _signals, (_, heard) => Heard(heard.SignalName, heard.Parameters));
     }
 
     /// <summary>An icon pressed, by its key: its button, and when, in milliseconds.</summary>
