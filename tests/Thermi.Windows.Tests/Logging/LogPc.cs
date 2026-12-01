@@ -85,7 +85,11 @@ internal sealed class LogPc : IDisposable
 
     /// <summary>Every log under the PC, by its path from it.</summary>
     public IReadOnlyList<string> Files() =>
-        [.. Directory.EnumerateFiles(Parent, "*.log", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Parent, file)).Order(StringComparer.Ordinal)];
+    [
+        .. Directory.EnumerateFiles(Parent, "*.log", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(Parent, file))
+            .Order(StringComparer.Ordinal),
+    ];
 
     public void Dispose()
     {

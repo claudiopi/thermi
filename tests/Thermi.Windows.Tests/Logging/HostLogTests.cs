@@ -99,7 +99,8 @@ public sealed class HostLogTests : IDisposable
         var file = LogPc.Read(Path.Combine(_pc.Logs, HostLogs.Sensors));
         var logged = _pc.Events.Entries[^1];
         Assert.Equal((failure, LogLevel.Critical, last, failure), (ended, logged.Level, logged.Message, logged.Error));
-        Assert.Contains($"FTL thermi-sensors: {last}{Environment.NewLine}System.InvalidOperationException: The sensors' library failed.", file, StringComparison.Ordinal);
+        var exception = "System.InvalidOperationException: The sensors' library failed.";
+        Assert.Contains($"FTL thermi-sensors: {last}{Environment.NewLine}{exception}", file, StringComparison.Ordinal);
         Assert.Contains("   at ", file, StringComparison.Ordinal);
     }
 

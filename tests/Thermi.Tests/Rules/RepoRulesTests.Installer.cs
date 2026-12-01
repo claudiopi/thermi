@@ -12,7 +12,7 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void EveryoneNamesTheServicesAsTheirOwnCodeDoes()
     {
-        var sensors = Name(Read("src", "Thermi.Sensors.Windows", "Program.cs"));
+        var sensors = Name(Read("src", "Thermi.Sensors.Windows", "SensorService.cs"));
         var elevated = Name(Read("src", "Thermi.Sensors.Windows", "Service", "ElevatedService.cs"));
         var installation = Read("src", "Thermi.Sensors.Windows", "Install", "Installation.cs");
         var script = Read("scripts", "install.ps1");
@@ -60,4 +60,57 @@ public sealed partial class RepoRulesTests
 
     private static string Name(string code) =>
         Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["name"].Value;
+
+    // A crash-test build's ways to fail are compiled only under its constant, and no build a person installs from a
+    // release, a preview, a pull request or an update carries one: each publish is checked for its mark, which the CI's
+    // own crash-test build proves is there, built on each run so it never breaks unseen.
+    [Fact]
+    public void TheCrashTestShipsInNoRelease()
+    {
+        var unguarded = RepoFiles([".cs"])
+            .Where(path => Relative(path).StartsWith("src", StringComparison.Ordinal))
+            .SelectMany(path => Unguarded(File.ReadAllLines(path)).Select(line => $"{Relative(path)}:{line} fails on purpose outside #if THERMI_CRASH_TEST"));
+        string[] shipped = [".github/workflows/release.yml", ".github/workflows/preview.yml", ".github/workflows/ci.yml", "scripts/updates.ps1"];
+        var unverified = shipped
+            .Select(path => (Path: path, Lines: Read(path.Split('/')).Split('\n').Select(line => line.Trim()).ToList()))
+            .Where(file => file.Lines.Count(line => line.StartsWith("Publish-Thermi ", StringComparison.Ordinal)
+                    && !line.EndsWith("-CrashTest", StringComparison.Ordinal))
+                != file.Lines.Count(line => line.StartsWith("Assert-NoCrashTest ", StringComparison.Ordinal)))
+            .Select(file => $"{file.Path} publishes a build it does not check with Assert-NoCrashTest");
+        var ci = Read(".github", "workflows", "ci.yml");
+
+        AssertNone(unguarded.Concat(unverified));
+        Assert.True(ci.Contains("Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest", StringComparison.Ordinal)
+            && ci.Contains("Test-CrashTest artifacts/ci-crash-test", StringComparison.Ordinal));
+    }
+
+    // The lines that fail on purpose and sit outside every #if THERMI_CRASH_TEST.
+    private static IEnumerable<int> Unguarded(string[] lines)
+    {
+        var open = new Stack<bool>();
+        for (var at = 0; at < lines.Length; at++)
+        {
+            var line = lines[at].Trim();
+            if (line.StartsWith("#if ", StringComparison.Ordinal))
+            {
+                open.Push(line == "#if THERMI_CRASH_TEST");
+            }
+            else if (line.StartsWith("#el", StringComparison.Ordinal))
+            {
+                open.Pop();
+                open.Push(false);
+            }
+            else if (line.StartsWith("#endif", StringComparison.Ordinal))
+            {
+                open.Pop();
+            }
+            else if (CrashTestWay().IsMatch(line) && !open.Contains(true))
+            {
+                yield return at + 1;
+            }
+        }
+    }
+
+    [GeneratedRegex(@"--crash-test|CrashTestCode|RaiseException\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex CrashTestWay();
 }

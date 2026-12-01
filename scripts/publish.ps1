@@ -23,11 +23,14 @@ function Get-Processor {
 
 # Self-contained, with ReadyToRun for the processor, so both start without compiling their code first. A build given a
 # channel's address and keys checks it for updates; one given signers, SHA-256 certificate thumbprints separated by
-# semicolons, takes only versions whose catalog one of them signed.
-function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$Signers) {
+# semicolons, takes only versions whose catalog one of them signed. -CrashTest makes one that can be made to crash, for
+# the release check "A crash report", which Assert-NoCrashTest keeps out of every release and update.
+function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$Signers,
+    [switch]$CrashTest) {
     $root = Split-Path $PSScriptRoot -Parent
     $properties = @('-p:DebugType=none', '-p:PublishDocumentationFile=false', '-p:PublishReferencesDocumentationFiles=false')
     if ($Version) { $properties += "-p:Version=$Version" }
+    if ($CrashTest) { $properties += '-p:ThermiCrashTest=true' }
     if ($UpdatesFrom) {
         if (-not $UpdatesKeys) { throw 'A build that checks for updates needs the folder with the channel''s public keys.' }
         $properties += "-p:ThermiUpdatesFrom=$UpdatesFrom", "-p:ThermiUpdatesKey=$(Get-PublicKey $UpdatesKeys release.pub.pem)",
@@ -55,6 +58,18 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
     }
+}
+
+# Whether the build in $Folder can be made to crash: its assemblies carry the ThermiCrashTest metadata, whose name
+# Directory.Build.props writes into each, and a property of MSBuild's, an environment variable's too, could set.
+function Test-CrashTest([string]$Folder) {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $Folder 'thermi-sensors.dll'))
+    [Text.Encoding]::ASCII.GetString($bytes).Contains('ThermiCrashTest')
+}
+
+# Refuses a build that can be made to crash: no release or update ever ships one.
+function Assert-NoCrashTest([string]$Folder) {
+    if (Test-CrashTest $Folder) { throw "The build in $Folder can be made to crash (ThermiCrashTest), so it never ships." }
 }
 
 # The MSI of the version published in $Folder, which Windows Installer takes only with a version of numbers alone:

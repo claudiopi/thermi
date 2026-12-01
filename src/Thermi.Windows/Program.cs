@@ -34,6 +34,16 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         var time = TimeProvider.System;
+#if THERMI_CRASH_TEST
+        // A crash-test build's failure on purpose, for the release check "A crash report": the overlay's log gets its last line.
+        if (args is ["--crash-test"])
+        {
+            using var crashing = ThermiLog.Create(ThermiLog.OverlayPath, time, trace: false);
+            return await ThermiLog.RunLoggedAsync(
+                crashing.CreateLogger("Thermi.Overlay"), () => throw new InvalidOperationException("thermi --crash-test failed on purpose."));
+        }
+#endif
+
         // The console door runs the agents' commands, preview and cpu-load alone: never the overlay, the window or the elevated mode.
         var door = ThermiCommands.IsConsoleDoor(Environment.ProcessPath);
         var request = ThermiCommands.Parse(args, door, out var errors);

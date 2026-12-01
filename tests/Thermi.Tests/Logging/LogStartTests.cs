@@ -35,8 +35,8 @@ public sealed class LogStartTests : IDisposable
         var first = File.ReadLines(own).First();
         var version = BuildVersion.Of(typeof(ThermiLog).Assembly);
         var rights = Environment.IsPrivilegedProcess ? "raised" : "not raised";
-        Assert.EndsWith(
-            $"thermi: thermi {version} on {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}, {rights}", first, StringComparison.Ordinal);
+        var os = $"{RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}";
+        Assert.EndsWith($"thermi: thermi {version} on {os}, {rights}", first, StringComparison.Ordinal);
         Assert.DoesNotContain(Environment.MachineName, first, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Environment.UserName, first, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("the line after", File.ReadLines(agents).First(), StringComparison.Ordinal);
