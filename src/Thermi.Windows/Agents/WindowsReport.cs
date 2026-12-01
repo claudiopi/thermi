@@ -26,18 +26,42 @@ internal static class WindowsReport
     /// The PC's log folder in <paramref name="programData"/>, which every user reads
     /// (<c>docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md</c>), and why its logs are not taken where
     /// another user could have changed it or thermi's above it; none in a per-user install, whose processes log to the
-    /// person's own folder.
+    /// person's own folder. <paramref name="adminsOnly"/> is <c>AdminFolder.AdminsOnly</c> but where a test trusts its own
+    /// account too.
     /// </summary>
-    public static PcLogFolder? PcLogs(string programData, bool perUser)
+    /// <remarks>
+    /// <c>thermi</c> is checked whenever it is there: a user who may change it could make <c>logs</c> after the check.
+    /// </remarks>
+    public static PcLogFolder? PcLogs(string programData, bool perUser, Func<string, bool>? adminsOnly = null)
     {
         if (perUser)
         {
             return null;
         }
 
+        var only = adminsOnly ?? (path => AdminFolder.AdminsOnly(path));
         var thermi = Path.Combine(programData, "thermi");
         var logs = Path.Combine(thermi, "logs");
-        return new PcLogFolder(logs, !Directory.Exists(logs) || (AdminFolder.AdminsOnly(thermi) && AdminFolder.AdminsOnly(logs)) ? null : Untrusted);
+        var trusted = new[] { thermi, logs }.All(folder => !Directory.Exists(folder) || only(folder));
+        return new PcLogFolder(logs, trusted ? null : Untrusted);
+    }
+
+    /// <summary>
+    /// The folders the service's dumps were in before the service set them aside as not only administrators', which a user may
+    /// have made and owns: <c>thermi\dumps.aside-*</c> and <c>thermi.aside-*</c>, by name, or none where they cannot be listed.
+    /// </summary>
+    public static IReadOnlyList<string> AsideDumps(string programData)
+    {
+        try
+        {
+            var thermi = Path.Combine(programData, "thermi");
+            var inside = Directory.Exists(thermi) ? Directory.EnumerateDirectories(thermi, "dumps.aside-*") : [];
+            return [.. inside.Concat(Directory.EnumerateDirectories(programData, "thermi.aside-*")).Order(StringComparer.OrdinalIgnoreCase)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>Each event of thermi's source and of Windows' crash events since <paramref name="since"/>, as its XML.</summary>

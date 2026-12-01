@@ -113,7 +113,7 @@
         "R18",
         "R19"
       ],
-      "description": "Given the service's dumps in a folder only administrators read and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's Copy-Item command for the dumps and names what it left out.",
+      "description": "Given the service's dumps beside and among the PC's logs, a folder of dumps set aside and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's PowerShell command that copies %ProgramData%\\thermi\\dumps alone, names the folder set aside as not copied, and names what it left out.",
       "check": "TheServicesDumpsAreCopiedByAnAdministrator",
       "passes": true
     },

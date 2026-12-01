@@ -35,6 +35,9 @@ internal sealed partial class AgentCommands
         "The cores hold the memory of thermi's processes as they crashed, which no placeholder reaches: whatever they read, as files' "
         + "names and the settings. Look them over before you share the report.";
 
+    private const string SetAside =
+        "It was set aside as a folder not only administrators change, so a user may have put any file there: its dumps are not copied.";
+
     public const string NoCores =
         "This system keeps no core dumps: neither systemd's coredumpctl nor apport is there. thermi never changes how the system keeps them.";
 
@@ -154,12 +157,17 @@ internal sealed partial class AgentCommands
         await OsLogAsync(zip, stop);
         await LogsAsync(zip, logs, stop);
         var held = cores ? await CoresAsync(zip, stop) : null;
-        var version = environment.About().Version ?? BuildVersion.Of(typeof(AgentCommands).Assembly);
-        var about = new ReportAbout(version, RuntimeInformation.OSDescription, $"{RuntimeInformation.ProcessArchitecture}", time.GetUtcNow(), zip.Missing);
-        await zip.AddSummaryAsync("report.json", AgentJson.Write(about with { NamesKept = keep }), stop);
         var copy = environment.Os == HostOs.Windows && !environment.PerUser() && environment.UserSid is { } user
             ? ReportFiles.CopyDumps(path, time.GetLocalNow(), user)
             : null;
+        zip.Missing.AddRange(copy is null ? [] : environment.AsideDumps.Select(folder => new ReportGap("dumps", folder, SetAside)));
+        var version = environment.About().Version ?? BuildVersion.Of(typeof(AgentCommands).Assembly);
+        var about = new ReportAbout(version, RuntimeInformation.OSDescription, $"{RuntimeInformation.ProcessArchitecture}", time.GetUtcNow(), zip.Missing);
+        if (await zip.AddSummaryAsync("report.json", AgentJson.Write(about with { NamesKept = keep }), stop) is { } left)
+        {
+            zip.Missing.Add(new ReportGap("report.json", "the report", left));
+        }
+
         return new ReportAnswer(path, 0, [.. zip.Holds], [.. zip.Missing]) { NamesKept = keep, CopyDumps = copy, DumpsHold = held };
     }
 
@@ -243,7 +251,7 @@ internal sealed partial class AgentCommands
     }
 
     // coredumpctl lists a core by its size compressed, so one listed past the largest is past it whole too, and one listed
-    // under it is weighed again once handed over.
+    // under it is weighed again as it is handed over, never written past the largest.
     private async Task<bool> CoreAsync(ReportZip zip, KeptCore core, CancellationToken stop)
     {
         if (core.File is { } crash)
@@ -260,7 +268,11 @@ internal sealed partial class AgentCommands
         try
         {
             var saved = Path.Combine(folder.FullName, "core");
-            await environment.SaveCoreAsync(core, saved, stop);
+            await using (var to = new FileStream(saved, FileMode.CreateNew))
+            {
+                await environment.CopyCoreAsync(core, to, LargestCore + 1, stop);
+            }
+
             return await TakenAsync(zip, core, saved, stop);
         }
         catch (IOException ex)
@@ -289,8 +301,7 @@ internal sealed partial class AgentCommands
     {
         if (bytes > LargestCore)
         {
-            var size = bytes / (1024 * 1024);
-            zip.Missing.Add(new ReportGap(core.Name, core.Where, $"It is {size} MB, past the 200 MB a report takes: copy it by hand if asked."));
+            zip.Missing.Add(new ReportGap(core.Name, core.Where, "It is past the 200 MB a report takes: copy it by hand if asked."));
         }
 
         return bytes > LargestCore;

@@ -98,6 +98,9 @@ internal interface IAgentEnvironment
     /// </summary>
     PcLogFolder? PcLogs => null;
 
+    /// <summary>The folders the service's dumps were in before they were set aside, which the copy of the dumps never reads.</summary>
+    IReadOnlyList<string> AsideDumps => [];
+
     /// <summary>The SID of the Windows account thermi-cli runs as, which an administrator's copy of the dumps lets read them.</summary>
     string? UserSid => null;
 
@@ -123,10 +126,12 @@ internal interface IAgentEnvironment
     Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(KeptCores.None);
 
     /// <summary>
-    /// Writes <paramref name="core"/>, which <c>coredumpctl</c> keeps, to <paramref name="file"/>: that of its process,
-    /// executable and time, never another's a reused process id names.
+    /// Writes <paramref name="core"/>, which <c>coredumpctl</c> keeps, to <paramref name="to"/> as it is handed over: that of
+    /// its process, executable and time, never another's a reused process id names; and stops at <paramref name="most"/>
+    /// bytes, so a core of gigabytes is never written whole. An <see cref="IOException"/> says why it could not be.
     /// </summary>
-    Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop) => throw new NotSupportedException("This OS keeps no core dumps for coredumpctl.");
+    Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop) =>
+        throw new NotSupportedException("This OS keeps no core dumps for coredumpctl.");
 }
 
 /// <summary>A picture as a PNG file holds it, <see cref="Width"/> by <see cref="Height"/> pixels.</summary>

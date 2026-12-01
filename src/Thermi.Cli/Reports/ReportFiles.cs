@@ -11,6 +11,10 @@ namespace Thermi.Cli.Reports;
 /// </summary>
 internal static partial class ReportFiles
 {
+    // AdminFolder's writes, write and append, attributes, deletes, the rules and the owner, and the generic rights that hold
+    // them, as a rule can be written.
+    private const string Writes = "0x500D0156";
+
     /// <summary>A report's zip made at <paramref name="at"/>, as <c>thermi-report-20261201-153045.zip</c>.</summary>
     public static string Name(DateTimeOffset at) => string.Create(CultureInfo.InvariantCulture, $"thermi-report-{at:yyyyMMdd-HHmmss}.zip");
 
@@ -55,42 +59,58 @@ internal static partial class ReportFiles
     }
 
     /// <summary>
-    /// The command that copies the service's dumps, and those of every <c>dumps</c> renamed aside, whole or within a
-    /// <c>thermi</c> renamed aside, from an administrator's PowerShell, 5.1 or 7, into a folder beside <paramref name="zip"/>
-    /// that it makes, readable by <paramref name="user"/>, the person, alone: never a folder to browse, as an administrator
-    /// who opens <c>dumps</c> in Explorer grants their own account a rule there.
+    /// The command that copies the service's dumps, those of <c>%ProgramData%\thermi\dumps</c> alone, from an administrator's
+    /// PowerShell, 5.1 or 7, into a folder beside <paramref name="zip"/> that it makes, which <paramref name="user"/>, the
+    /// person, alone reads and empties: never a folder to browse, as an administrator who opens <c>dumps</c> in Explorer grants
+    /// their own account a rule there.
     /// </summary>
     /// <remarks>
-    /// A user may have made a folder, or planted a link, before it was set aside, so the command stops where
-    /// <c>%ProgramData%\thermi</c> is not a real folder SYSTEM or the administrators own, and takes only folders and files
-    /// they own, each no link: no junction, symbolic or hard link, which would lead to anyone's file. The folder it makes has
-    /// its rules from its creation and is checked once made, and it never copies over a file: the user, who owns the zip's
-    /// folder, could rename it away and leave a link in its place, but can then at most have a dump copied where they chose.
+    /// A folder set aside is one a user may have made, and owns once renamed, so the command never reads one. It stops unless
+    /// <c>thermi</c> and its <c>dumps</c> are real folders SYSTEM or the administrators own that nobody else may change, as
+    /// <c>AdminFolder.AdminsOnly</c> checks, generic rights too: a chain no user can swap. It takes only <c>.dmp</c> files
+    /// directly in <c>dumps</c> that they own, each no link, opened so that none is renamed or deleted while it is checked
+    /// again and copied. The folder it makes has its rules from its creation and is checked once made, and each copy has its
+    /// own, and it never copies over a file: the user, who owns the zip's folder, could rename that folder away and leave a
+    /// link in its place, but can then at most have a dump copied where they chose.
     /// </remarks>
     public static string CopyDumps(string zip, DateTimeOffset at, string user)
     {
         var to = Path.Combine(Path.GetDirectoryName(zip)!, string.Create(CultureInfo.InvariantCulture, $"thermi-dumps-{at:yyyyMMdd-HHmmss}"));
         return $$"""
-            & { $owners = 'S-1-5-18', 'S-1-5-32-544';
+            & { $owners = 'S-1-5-18', 'S-1-5-32-544'; $writers = $owners + 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464';
             function Real($item) { -not $item.LinkType -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) };
-            function Owned($item) { (Real $item) -and
-            (Get-Acl -LiteralPath $item.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value -in $owners };
-            $from = Get-Item -LiteralPath (Join-Path $env:ProgramData 'thermi') -Force -ErrorAction Stop;
-            if (-not $from.PSIsContainer -or -not (Owned $from)) { throw "$($from.FullName) is not a folder administrators own: nothing was copied." };
-            $rules = New-Object Security.AccessControl.DirectorySecurity; $rules.SetAccessRuleProtection($true, $false);
-            foreach ($who in ('S-1-5-18', 'FullControl'), ('S-1-5-32-544', 'FullControl'), ('{{user}}', 'ReadAndExecute')) {
-            $rules.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $who[0]),
-            $who[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow'))) };
+            function Owner($item) { (Get-Acl -LiteralPath $item.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value };
+            function Writers($item) { (Get-Acl -LiteralPath $item.FullName).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+            | Where-Object { $_.AccessControlType -eq 'Allow' -and -not ($_.PropagationFlags -band 2) -and ([int]$_.FileSystemRights -band {{Writes}}) }
+            | ForEach-Object { $_.IdentityReference.Value } };
+            function Kept($item) { $item.PSIsContainer -and (Real $item) -and (Owner $item) -in $owners
+            -and -not @(Writers $item | Where-Object { $_ -notin $writers }).Count };
+            $thermi = Get-Item -LiteralPath (Join-Path $env:ProgramData 'thermi') -Force -ErrorAction Stop;
+            if (-not (Kept $thermi)) { throw "$($thermi.FullName) is not a folder only administrators change: nothing was copied." };
+            $dumps = Get-Item -LiteralPath (Join-Path $thermi.FullName 'dumps') -Force -ErrorAction Stop;
+            if (-not (Kept $dumps)) { throw "$($dumps.FullName) is not a folder only administrators change: nothing was copied." };
+            function Rules($kind, $theirs) { $made = New-Object "Security.AccessControl.$kind"; $made.SetAccessRuleProtection($true, $false);
+            foreach ($who in ('S-1-5-18', 'FullControl'), ('S-1-5-32-544', 'FullControl'), ('{{user}}', $theirs)) {
+            $made.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier $who[0]), $who[1], 'Allow'))) };
+            $made };
             $path = '{{Quoted(to)}}'; if (Test-Path -LiteralPath $path) { throw "$path is there already: nothing was copied." };
-            if ($PSVersionTable.PSEdition -eq 'Core') { [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($path), $rules) }
+            $core = $PSVersionTable.PSEdition -eq 'Core'; $rules = Rules DirectorySecurity 'ReadAndExecute, Delete';
+            if ($core) { [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($path), $rules) }
             else { [void][IO.Directory]::CreateDirectory($path, $rules) };
-            $to = Get-Item -LiteralPath $path -Force; if (-not (Owned $to)) { throw "$path is not the folder this made: nothing was copied." };
-            $folders = @(Get-ChildItem -LiteralPath $from.FullName -Directory -Force | Where-Object { $_.Name -eq 'dumps' -or $_.Name -like 'dumps.aside-*' })
-            + @(Get-ChildItem -LiteralPath $env:ProgramData -Directory -Force | Where-Object { $_.Name -like 'thermi.aside-*' -and (Real $_) }
-            | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory -Force | Where-Object { $_.Name -eq 'dumps' } });
-            foreach ($folder in $folders | Where-Object { Owned $_ }) {
-            foreach ($file in Get-ChildItem -LiteralPath $folder.FullName -File -Force | Where-Object { $_.Extension -eq '.dmp' -and (Owned $_) }) {
-            [IO.File]::Copy($file.FullName, (Join-Path $to.FullName "$($folder.Parent.Name)_$($folder.Name)_$($file.Name)"), $false) } };
+            $to = Get-Item -LiteralPath $path -Force; $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value;
+            if (-not (Real $to) -or (Owner $to) -notin ($owners + $me)) { throw "$path is not the folder this made: nothing was copied." };
+            $theirs = Rules FileSecurity 'Read, Delete';
+            foreach ($file in Get-ChildItem -LiteralPath $dumps.FullName -File -Force
+            | Where-Object { $_.Extension -eq '.dmp' -and (Real $_) -and (Owner $_) -in $owners }) {
+            $in = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read);
+            try { $again = Get-Item -LiteralPath $file.FullName -Force; if ((Real $again) -and (Owner $again) -in $owners) {
+            $target = Join-Path $to.FullName $file.Name;
+            $how = [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::Write, [IO.FileShare]::None;
+            $out = if ($core) { [IO.FileSystemAclExtensions]::Create([IO.FileInfo]::new($target),
+            $how[0], $how[1], $how[2], 4096, [IO.FileOptions]::None, $theirs) }
+            else { New-Object IO.FileStream($target, $how[0], $how[1], $how[2], 4096, [IO.FileOptions]::None, $theirs) };
+            try { $in.CopyTo($out) } finally { $out.Dispose() } } } finally { $in.Dispose() } };
             $to.FullName }
             """.ReplaceLineEndings(" ");
     }

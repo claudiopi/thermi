@@ -44,12 +44,7 @@ internal sealed class ReportZip(Stream file, PersonalData? names, DateTimeOffset
             return PastBudget;
         }
 
-        string scrubbed;
-        try
-        {
-            scrubbed = names?.Scrub(text) ?? text;
-        }
-        catch (RegexMatchTimeoutException)
+        if (Scrubbed(text) is not { } scrubbed)
         {
             return Untimely;
         }
@@ -64,8 +59,20 @@ internal sealed class ReportZip(Stream file, PersonalData? names, DateTimeOffset
         return null;
     }
 
-    /// <summary>Adds <paramref name="text"/>, the report's own summary, outside the budget, which its directory's margin holds.</summary>
-    public Task AddSummaryAsync(string name, string text, CancellationToken stop) => WriteAsync(name, Encoding.UTF8.GetBytes(text), stop);
+    /// <summary>
+    /// Adds <paramref name="text"/>, the report's own summary, through the placeholders too but outside the budget, which its
+    /// directory's margin holds; or adds nothing, and says why, where its names took too long to find.
+    /// </summary>
+    public async Task<string?> AddSummaryAsync(string name, string text, CancellationToken stop)
+    {
+        if (Scrubbed(text) is not { } scrubbed)
+        {
+            return Untimely;
+        }
+
+        await WriteAsync(name, Encoding.UTF8.GetBytes(scrubbed), stop);
+        return null;
+    }
 
     /// <summary>Adds the file at <paramref name="path"/> whole and as it is: a dump holds memory, which no placeholder reaches.</summary>
     public async Task AddFileAsync(string name, string path, CancellationToken stop)
@@ -89,6 +96,19 @@ internal sealed class ReportZip(Stream file, PersonalData? names, DateTimeOffset
         }
 
         Holds.Add(Named(name));
+    }
+
+    // The text with its names replaced, or null where they took too long to find.
+    private string? Scrubbed(string text)
+    {
+        try
+        {
+            return names?.Scrub(text) ?? text;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     // Whether the bytes fit what the zip has left: as they are, or deflated as the zip will deflate them.

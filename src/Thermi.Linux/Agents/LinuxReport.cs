@@ -73,14 +73,15 @@ internal static class LinuxReport
     // named for thermi's.
     private static async Task<(IReadOnlyList<string>? Own, IReadOnlyList<string> Elsewhere)> CrashFilesAsync(CancellationToken stop)
     {
-        string[] asked = [Apport, "-maxdepth", "1", "-type", "f", "-name", "*.crash", "-printf", "%U %p\\n"];
+        // Each path ends in a NUL, which no file's name holds, as a line break may.
+        string[] asked = [Apport, "-maxdepth", "1", "-type", "f", "-name", "*.crash", "-printf", "%U %p\\0"];
         var (exit, found, _) = await SystemProgram.ReadAsync(Find, asked, stop);
         if (exit != 0 || SocketFeed.OwnUserId() is not { } uid)
         {
             return ([], []);
         }
 
-        var files = found.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        var files = found.Split('\0', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split(' ', 2))
             .Where(parts => parts.Length == 2)
             .ToLookup(parts => parts[0] == uid.ToString(CultureInfo.InvariantCulture), parts => parts[1]);
@@ -88,8 +89,8 @@ internal static class LinuxReport
     }
 
     // The core of the process, executable and second coredumpctl listed: dump alone takes the newest of a process id, which
-    // another program may have had since.
-    public static async Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop)
+    // another program may have had since. With no --output it writes the core on stdout, read only as far as is wanted.
+    public static async Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop)
     {
         var second = core.At.ToUnixTimeSeconds();
         string[] asked =
@@ -97,12 +98,12 @@ internal static class LinuxReport
             "dump", string.Create(CultureInfo.InvariantCulture, $"COREDUMP_PID={core.Pid}"), $"COREDUMP_EXE={core.Exe}",
             string.Create(CultureInfo.InvariantCulture, $"--since=@{second}"),
             string.Create(CultureInfo.InvariantCulture, $"--until=@{second + 1}"),
-            $"--output={file}", "--no-pager", "-q",
+            "--no-pager", "-q",
         ];
-        var (exit, _, _) = await SystemProgram.ReadAsync(Coredumpctl, asked, stop);
-        if (exit != 0 || !File.Exists(file))
+        var (exit, error) = await SystemProgram.CopyAsync(Coredumpctl, asked, to, most, stop);
+        if (exit != 0 || to.Length == 0)
         {
-            throw new IOException(string.Create(CultureInfo.InvariantCulture, $"coredumpctl dump of process {core.Pid} ended with {exit}."));
+            throw new IOException(string.Create(CultureInfo.InvariantCulture, $"coredumpctl dump of process {core.Pid} ended with {exit}: {error.Trim()}"));
         }
     }
 

@@ -116,6 +116,9 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     PcLogFolder? IAgentEnvironment.PcLogs =>
         WindowsReport.PcLogs(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PerUser());
 
+    IReadOnlyList<string> IAgentEnvironment.AsideDumps =>
+        WindowsReport.AsideDumps(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
+
     string? IAgentEnvironment.UserSid => WindowsIdentity.GetCurrent().User?.Value;
 
     Task<PersonalFacts> IAgentEnvironment.PersonalAsync(CancellationToken stop) => Task.FromResult(WindowsReport.Personal());

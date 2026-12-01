@@ -148,6 +148,7 @@ public sealed partial class ReportTests : IDisposable
         var runs = $"thermi {typeof(ReportZip).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version} runs\n";
         var log = await File.ReadAllTextAsync(Recording("personal.log"), TestContext.Current.CancellationToken);
         Directory.CreateDirectory(_rig.UserLogs);
+        _rig.PcLogs = user + @"\AppData\Local\thermi\logs";
         await File.WriteAllTextAsync(Path.Combine(_rig.UserLogs, "personal-rowan.log"), log + runs, TestContext.Current.CancellationToken);
 
         // A file's name in the zip is a text too.
@@ -160,6 +161,10 @@ public sealed partial class ReportTests : IDisposable
         Assert.Contains("\"[monitor-1]\"", scrubbed["settings.json"], StringComparison.Ordinal);
         Assert.Empty(scrubbed.Values.SelectMany(PersonalData.Found));
 
+        // The report's own summary is shared too: where a part it could not take was, in the person's folder, is named so.
+        var gaps = JsonNode.Parse(scrubbed["report.json"])!["missing"]!.AsArray().Select(gap => (string)gap!["where"]!);
+        Assert.Contains(@"[folder-1]\AppData\Local\thermi\logs", gaps);
+
         var kept = Checked(await _rig.RunAsync("report", "--out", "kept.zip", "--keep-names"));
         Assert.True((bool)kept["namesKept"]!);
         Assert.Equal(log + runs, Zip(kept)["logs/user/personal-rowan.log"]);
@@ -171,6 +176,13 @@ public sealed partial class ReportTests : IDisposable
         _rig.Os = HostOs.Windows;
         _rig.Events = [];
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "programdata", "logs"), "thermi-sensors.log", "a line\n");
+
+        // The service's dumps, beside its logs and among them, where a report that took a folder whole would take them; and
+        // a folder they were in before it was set aside.
+        Log(Path.Combine(_rig.PcLogs, "..", "dumps"), "thermi-sensors.exe.4120.dmp", "MDMP");
+        Log(_rig.PcLogs, "thermi-sensors.exe.4121.dmp", "MDMP");
+        var aside = Path.Combine(_rig.PcLogs, "..", "dumps.aside-1F2E");
+        _rig.AsideDumps = [aside];
 
         // Three logs of 13 MB, the oldest first, that compress to 8 MB each, which no 20 MB holds together: random symbols,
         // which no personal value's form starts with, so the scrub is quick.
@@ -191,8 +203,9 @@ public sealed partial class ReportTests : IDisposable
         Assert.Equal(Unstamped((string?)dumps["copyDumps"]), Unstamped((string?)without["copyDumps"]));
 
         var holds = dumps["holds"]!.AsArray().Select(name => (string)name!).ToList();
-        Assert.DoesNotContain(holds, name => name.StartsWith("dumps/", StringComparison.Ordinal));
+        Assert.DoesNotContain(holds, name => name.StartsWith("dumps/", StringComparison.Ordinal) || name.EndsWith(".dmp", StringComparison.Ordinal));
         Assert.Equal([logs[2], logs[1]], holds.Where(logs.Contains));
+        Assert.Contains(dumps["missing"]!.AsArray(), gap => (string)gap!["part"]! == "dumps" && (string)gap["where"]! == aside);
         Assert.Contains(logs[0], Parts(dumps));
         Assert.InRange(new FileInfo((string)dumps["path"]!).Length, 1, ReportZip.Budget);
 

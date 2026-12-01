@@ -167,6 +167,9 @@ internal sealed class AgentRig : IDisposable
     /// <summary>Why the PC's log folder is not to be trusted, as one another user could change.</summary>
     public string? PcLogsUntrusted { get; set; }
 
+    /// <summary>The folders the service's dumps were in before they were set aside.</summary>
+    public IReadOnlyList<string> AsideDumps { get; set; } = [];
+
     /// <summary>The account's SID, a made-up one.</summary>
     public string UserSid { get; set; } = "S-1-5-21-1000000001-2000000002-3000000003-1001";
 
@@ -318,6 +321,8 @@ internal sealed class AgentRig : IDisposable
 
         public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUntrusted) : null;
 
+        public IReadOnlyList<string> AsideDumps => rig.AsideDumps;
+
         public string? UserSid => rig.UserSid;
 
         public Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(rig.Personal);
@@ -331,8 +336,8 @@ internal sealed class AgentRig : IDisposable
         public Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(rig.Cores);
 
         // A core is the process's memory, which compresses no better than random bytes do; past its first 16 MB, a large one
-        // is the zeros a sparse file holds, which cost no time to write.
-        public async Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop)
+        // is the zeros a sparse file holds, which cost no time to write. coredumpctl's is cut where the caller stops reading.
+        public async Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop)
         {
             var pid = core.Pid!.Value;
             if (rig.CoresRefused.Contains(pid))
@@ -341,10 +346,9 @@ internal sealed class AgentRig : IDisposable
             }
 
             rig.CoresSaved.Add(pid);
-            var bytes = rig.CoreBytes(pid);
-            await using var saved = new FileStream(file, FileMode.CreateNew);
-            saved.SetLength(bytes);
-            await saved.WriteAsync(RandomNumberGenerator.GetBytes((int)Math.Min(bytes, 16 * 1024 * 1024)), stop);
+            var bytes = Math.Min(rig.CoreBytes(pid), most);
+            to.SetLength(bytes);
+            await to.WriteAsync(RandomNumberGenerator.GetBytes((int)Math.Min(bytes, 16 * 1024 * 1024)), stop);
         }
     }
 }
