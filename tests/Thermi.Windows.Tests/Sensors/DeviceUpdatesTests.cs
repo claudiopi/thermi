@@ -126,9 +126,10 @@ public sealed class DeviceUpdatesTests
     }
 
     // On a PC whose GPU reset under a game, the service kept asking the resetting driver every second, and LibreHardwareMonitor
-    // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is not asked again for its rest,
-    // from when that update came due: its values go out for 3 s, then as missing. A device with no rest is asked again
-    // the next second. A GPU woke once its rest has passed, until it is updated, as the source opens the GPUs again then.
+    // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is not asked again until it is
+    // woken, which its rest allows from when that update returned: its values go out for 3 s from when the update came due,
+    // then as missing, and a GPU that woke is not asked until it is woken, here a second later. A device with no rest is
+    // asked again the next second.
     [Fact]
     public async Task AGpuThatFailsOrStallsRestsAMinute()
     {
@@ -146,12 +147,17 @@ public sealed class DeviceUpdatesTests
             new("/cpu", "CPU", () => ++cpu == 2 ? Task.FromException(new IOException("The driver answered nothing.")) : Task.CompletedTask, Due: true),
         ];
 
-        var (seconds, woke) = (new List<(int From, int To, string Read)>(), new List<int>());
-        for (var second = 0; second < 63; second++)
+        var (seconds, woken, woke) = (new List<(int From, int To, string Read)>(), new List<string>(), new HashSet<string>());
+        for (var second = 0; second < 64; second++)
         {
-            if (devices.Take(2).All(device => updates.Woke(device.Id)))
+            // As the source does once it opened the GPUs again, a pass after one woke.
+            foreach (var device in devices.Where(device => updates.Woke(device.Id)))
             {
-                woke.Add(second);
+                if (!woke.Add(device.Id))
+                {
+                    updates.Wake(device.Id);
+                    woken.Add($"{second} {device.Name}");
+                }
             }
 
             var pass = updates.UpdateAsync(devices, TestContext.Current.CancellationToken);
@@ -176,12 +182,13 @@ public sealed class DeviceUpdatesTests
                 (0, 0, "Updated Updated Updated"),
                 (1, 1, "Held Held Held"),
                 (2, 4, "Held Held Updated"),
-                (5, 60, "Missing Missing Updated"),
-                (61, 62, "Updated Updated Updated"),
+                (5, 61, "Missing Missing Updated"),
+                (62, 62, "Updated Missing Updated"),
+                (63, 63, "Updated Updated Updated"),
             ],
             seconds);
-        Assert.Equal((4, 4, 63), (failing, stalling, cpu));
-        Assert.Equal([61], woke);
+        Assert.Equal((4, 3, 64), (failing, stalling, cpu));
+        Assert.Equal(["62 GPU", "63 iGPU"], woken);
     }
 
     // The library's update blocks the thread it runs on, as one waiting on a bus does: the next devices' run on another

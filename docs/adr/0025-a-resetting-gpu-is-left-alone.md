@@ -10,9 +10,10 @@ ADR 0015 reads a device whose update failed again the next second it is due. So 
 
 ## Decision
 
-- **A GPU rests after an update that failed or stalled.** A device carries a rest, `DeviceUpdate.Rest`, which `LhmSensorSource` sets to a minute (`LhmSensorSource.GpuRest`) for NVIDIA, AMD and Intel GPUs and to none for every other device. A device with a rest whose update fails, or stalls past the patience and then returns, is not updated again until its rest has passed from when that update came due.
-- While it rests it is late, as ADR 0015 says, from when that update came due: its last values go out for 3 s, then as missing. The catalog does not change, and no frozen value looks live.
-- **A GPU back from its rest is read through the GPUs opened again.** `LhmSensorSource` turns the library's GPUs off and on, as its rescan every 10 minutes does, before it updates a GPU whose rest has passed (`DeviceUpdates.Woke`). Closing them shuts NVML down and unloads it, and opening them gets new handles, so no read uses one from before the reset. While another device's update still runs, which closing would pull from under, the GPU waits.
+- **A GPU rests after an update that failed or stalled.** A device carries a rest, `DeviceUpdate.Rest`, which `LhmSensorSource` sets to a minute (`LhmSensorSource.GpuRest`) for NVIDIA, AMD and Intel GPUs and to none for every other device. A device with a rest whose update fails, or stalls past the patience and then returns, is not updated again until it is woken (`DeviceUpdates.Wake`), which its rest allows a minute after that update returned (`DeviceUpdates.Woke`): a long stall still leaves the driver its full minute. A GPU that never read, as one the library lists but cannot read, never rests, and is left out each second as ADR 0015 says.
+- While it rests it is late, as ADR 0015 says, from when that update came due, and the 10-minute rescan leaves the GPUs as they are: its last values go out for 3 s, then as missing. The catalog does not change, and no frozen value looks live.
+- **A GPU back from its rest is read through the GPUs opened again.** When a GPU's rest has passed, `LhmSensorSource` wakes it and turns the library's GPUs off and on, as its rescan every 10 minutes does. The wake comes only from there, never from the clock alone, so no GPU is read on what it held before. Closing them shuts NVML down and unloads it, and opening them gets new handles, so no read uses one from before the reset.
+- The opening is an update of its own, run on the updates' threads with their patience, logged when slow and bound by the read limit as a device's is. So a driver still recovering, which may block it, holds back no other device. The GPUs are not updated while it runs, nor while another GPU's update still runs, which closing would pull from under; other devices' updates do not hold it back.
 
 ## Rejected
 
@@ -24,6 +25,8 @@ ADR 0015 reads a device whose update failed again the next second it is due. So 
 ## Consequences
 
 - After a GPU reset, its items go blank for about a minute and come back.
+- The rest is a GPU's, not its driver's: a second GPU of the same vendor is still read each second while the first rests.
+- An opening that blocks leaves the GPUs out of the snapshots until it returns, as a GPU the driver lost would be: the overlay shows their items as missing.
 - A reset between two reads that never shows as a failure or a stall keeps the old NVML handle until the next rescan, at most 10 minutes later. A GPU that is only slow once, past half a second, is blank for a minute too. That has not been seen outside a reset.
 - What to watch: the event log's slow-update lines for a GPU, which now mean a minute without it.
 

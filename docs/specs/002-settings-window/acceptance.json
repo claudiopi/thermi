@@ -1381,7 +1381,7 @@
       "covers": [
         "R198"
       ],
-      "description": "Given a GPU whose read fails, one whose read stalls past half a second and returns, and a CPU whose read fails, when the service reads them each second, then neither GPU is read again for a minute from when its read came due, their last values go out for 3 s and then as missing, the CPU is read again the next second, and the GPUs wake once their minute has passed, until they are read.",
+      "description": "Given a GPU whose read fails, one whose read stalls past half a second and returns, and a CPU whose read fails, when the service reads them each second, then neither GPU is read again until it is woken, which its minute from when that read returned allows, their last values go out for 3 s from when the read came due and then as missing, and the CPU is read again the next second.",
       "check": "AGpuThatFailsOrStallsRestsAMinute",
       "passes": true
     },
