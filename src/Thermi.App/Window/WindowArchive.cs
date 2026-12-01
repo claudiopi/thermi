@@ -20,7 +20,7 @@ internal sealed record ArchivedSpan(
 /// most once a minute, from the earliest it was asked for then: the page asks each second while a span shows, and a zoom
 /// within it reads nothing new. Used on the window's thread alone.
 /// </summary>
-internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host)
+internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host, bool raised)
 {
     private static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(1);
 
@@ -67,14 +67,35 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
 
     /// <summary>
     /// Clears the history under its lock, and then has the page told, which reads its size again: false when another thermi
-    /// held it for a second, and nothing was cleared.
+    /// held it for a second, and nothing was cleared. A folder that is no longer the person's own, or a window run raised,
+    /// clears nothing, and the page is answered why, as when the files refuse it.
     /// </summary>
+    /// <exception cref="BridgeCallException">When the folder is not the person's own, or the clear could not be written.</exception>
     public async Task<bool> Clear(Action told)
     {
         _read = null;
-        var cleared = !Directory.Exists(store.Folder) || await store.UnderLockAsync(store.Clear, CancellationToken.None);
-        told();
-        return cleared;
+        try
+        {
+            if (!Directory.Exists(store.Folder))
+            {
+                return true;
+            }
+
+            if (!ArchiveFolder.Ready(store.Folder, raised))
+            {
+                throw new BridgeCallException($"The history was not cleared: {store.Folder} is not the person's own folder, or the window runs raised.");
+            }
+
+            return await store.UnderLockAsync(store.Clear, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new BridgeCallException($"The history was not cleared: {ex.Message}");
+        }
+        finally
+        {
+            told();
+        }
     }
 
     // The periods of the item's meter over the span asked, held to the history's, from what was read of it within a minute.
@@ -111,7 +132,7 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
     // The records of one series alone, so a year's hours of every sensor never stay in memory.
     private Read Load(string series, DateTimeOffset from, DateTimeOffset now, DateTimeOffset? oldest)
     {
-        var (minutes, hours) = store.Read(from - ArchiveSpan.Hour, now);
+        var (minutes, hours) = store.Read(from - ArchiveSpan.Hour, now, each => each.Id == series);
         List<ArchiveRecord> Only(List<ArchiveRecord> records)
         {
             return [.. records.Select(record => (record.Start, Found: record.Summaries.FirstOrDefault(each => each.Key.Id == series)))

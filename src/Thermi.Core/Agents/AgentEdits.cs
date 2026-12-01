@@ -71,19 +71,28 @@ public static class AgentEdits
         edit switch
         {
             LookEdit => throw new AgentInputException("A saved look is worn with the look command."),
-            ThermiFieldEdit { Field: "agents" } access when Lets(access.Value) => config => ConfigEdits.Refuse(config, Refusal.AgentsOnlyByPerson),
-            ThermiFieldEdit { Field: "history" } history when Starts(history.Value) => config => ConfigEdits.Refuse(config, Refusal.HistoryOnlyByPerson),
+            ThermiFieldEdit { Field: "agents" } access when Choice<AgentAccess>(access.Value) == AgentAccess.Change =>
+                config => ConfigEdits.Refuse(config, Refusal.AgentsOnlyByPerson),
+            ThermiFieldEdit { Field: "history" } history when Choice<HistoryMode>(history.Value) == HistoryMode.On =>
+                config => ConfigEdits.Refuse(config, Refusal.HistoryOnlyByPerson),
             _ when PageEdits.Elsewhere(edit) => throw new AgentInputException($"A meter's lines are set at once with the {Threshold} edit."),
             _ => PageEdits.Of(edit, snapshot, texts, altGrKeys),
         };
 
-    // Only a person lets agents change the settings: an agent may only stop them, whatever they may do now.
-    private static bool Lets(JsonElement access) =>
-        access.ValueKind == JsonValueKind.Null || (access.ValueKind == JsonValueKind.String && access.GetString() == "change");
-
-    // Only a person turns the history on: an agent may only stop it.
-    private static bool Starts(JsonElement mode) =>
-        mode.ValueKind == JsonValueKind.Null || (mode.ValueKind == JsonValueKind.String && mode.GetString() == "on");
+    // The choice the edit would set, as the window's edit reads it, in any case or spacing, null its default: only a person
+    // lets agents change the settings or turns the history on. A value it cannot read is left for the edit to refuse.
+    private static T? Choice<T>(JsonElement value)
+        where T : struct, Enum
+    {
+        try
+        {
+            return value.ValueKind == JsonValueKind.Null ? default : value.Deserialize<T>(BridgeCalls.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     // A line given is set, null taking it out; a line left out stays as it is. Core refuses a warning past the critical.
     private static Func<ThermiConfig, EditResult> Lines(JsonObject edit)

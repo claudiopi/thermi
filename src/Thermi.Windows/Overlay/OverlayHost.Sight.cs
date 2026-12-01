@@ -1,4 +1,5 @@
 using Thermi.Core.Placement;
+using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Windows.Win32;
 using Windows.Win32;
@@ -28,6 +29,9 @@ internal sealed partial class OverlayHost
 
     /// <summary>Where each reading's minute goes, the history kept on disk, whether or not anybody sees the overlays.</summary>
     internal App.Archive.ArchiveRecorder? Archive { get; init; }
+
+    /// <summary>What the history records of each reading: what the overlay shows, the ping's with it, or none while the service sends none.</summary>
+    internal Func<Snapshot?> Recorded { get; init; } = () => null;
 
     // Whether a full-screen app was in front on any monitor at the last paint, or the last tick while nobody sees the overlays.
     private bool _fullScreen;

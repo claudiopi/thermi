@@ -261,6 +261,7 @@ internal static class Program
             FirstStart = firstStart,
             Resumed = sensors.Resume,
             Archive = archive,
+            Recorded = () => feed.Latest,
         };
         feed.Follow(() => settings.Loaded ? settings.Config : null);
         try

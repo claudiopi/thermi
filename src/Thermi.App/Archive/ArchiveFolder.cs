@@ -76,7 +76,16 @@ internal static class ArchiveFolder
                 AccessControlType.Allow));
         }
 
-        var made = Directory.CreateDirectory(folder);
-        made.SetAccessControl(rules);
+        // A new folder is made with its rules, never for a moment with those its parent hands down; one there gets them again.
+        var made = new DirectoryInfo(folder);
+        if (made.Exists)
+        {
+            made.SetAccessControl(rules);
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(made.FullName)!);
+            made.Create(rules);
+        }
     }
 }

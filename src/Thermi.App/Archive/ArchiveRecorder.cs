@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
+using Thermi.App.SettingsFile;
 using Thermi.Core.Archive;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -25,6 +26,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     private readonly string _session = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
     private readonly SessionFile _file = new();
     private readonly Task _writing;
+    private readonly bool _raised;
 
     // The session's file is written by the task, and by the end of a session on the loop, never both at once.
     private readonly Lock _writes = new();
@@ -32,11 +34,17 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     // The minute in progress, which a reading and a tick may reach from threads of their own.
     private readonly Lock _minute = new();
     private readonly bool _ready;
-    private DateTimeOffset _maintained;
+
+    // On the clock's timestamp, which a clock set back leaves alone.
+    private long _maintained;
+
+    // The last write failed: the folder is made again before the next, as one deleted meanwhile, and nothing more is logged
+    // until a write succeeds.
+    private bool _failing;
 
     public ArchiveRecorder(ArchiveStore store, TimeProvider time, ILogger log, bool raised)
     {
-        (_store, _time, _log) = (store, time, log);
+        (_store, _time, _log, _raised) = (store, time, log, raised);
         _book = new MinuteBook(time);
         _ready = ArchiveFolder.Ready(store.Folder, raised);
         if (!_ready)
@@ -44,7 +52,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
             NotReady(_log, store.Folder);
         }
 
-        _maintained = time.GetUtcNow();
+        _maintained = time.GetTimestamp();
         _writing = _ready ? Task.Run(WriteAsync) : Task.CompletedTask;
         _work.Writer.TryWrite(null);
     }
@@ -52,12 +60,15 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     public static ArchiveRecorder ForPerson(TimeProvider time, ILoggerFactory logs) =>
         new(new ArchiveStore(ArchiveFolder.Default, time), time, logs.CreateLogger<ArchiveRecorder>(), Environment.IsPrivilegedProcess);
 
-    /// <summary>One reading of the overlay's, with the settings it showed it by: nothing is kept while the history is off.</summary>
-    public void Record(ThermiConfig config, Snapshot? snapshot)
+    /// <summary>
+    /// One reading of the overlay's, with the settings it showed it by: nothing is kept while the history is off, or while
+    /// the settings are not known, <paramref name="config"/> null, as before the file is first read or while it is broken.
+    /// </summary>
+    public void Record(ThermiConfig? config, Snapshot? snapshot)
     {
         lock (_minute)
         {
-            if (!_ready || config.History == HistoryMode.Off)
+            if (!_ready || config is not { History: HistoryMode.On })
             {
                 _book.Forget();
                 Hand(null);
@@ -67,6 +78,10 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
             Hand(snapshot is null ? _book.Tick() : _book.Add(MinuteBook.ReadingsOf(snapshot)));
         }
     }
+
+    /// <summary>One reading, with the settings as the overlay holds them, known once read and while they hold no problem.</summary>
+    public void Record(Settings settings, Snapshot? snapshot) =>
+        Record(settings.Loaded && settings.Problem is null ? settings.Config : null, snapshot);
 
     /// <summary>The overlay's tick: a minute the clock has left is written though no reading came, as after a sleep.</summary>
     public void Tick()
@@ -89,18 +104,9 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
             minute = _ready ? _book.End() : null;
         }
 
-        if (minute is null)
+        if (minute is not null)
         {
-            return;
-        }
-
-        try
-        {
-            Append(minute);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            WriteFailed(_log, ex);
+            Guarded(() => Append(minute));
         }
     }
 
@@ -116,7 +122,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The history is not kept: {Folder} is not the person's own folder, or thermi runs raised")]
     private static partial void NotReady(ILogger logger, string folder);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The history could not write a minute")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The history could not write a minute or keep its files")]
     private static partial void WriteFailed(ILogger logger, Exception exception);
 
     private void Hand(ArchiveRecord? minute)
@@ -126,9 +132,9 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
             _work.Writer.TryWrite(minute);
         }
 
-        if (_time.GetUtcNow() - _maintained >= Maintained)
+        if (_time.GetElapsedTime(_maintained) >= Maintained)
         {
-            _maintained = _time.GetUtcNow();
+            _maintained = _time.GetTimestamp();
             _work.Writer.TryWrite(null);
         }
     }
@@ -138,20 +144,13 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         await foreach (var minute in _work.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            try
+            if (minute is null)
             {
-                if (minute is null)
-                {
-                    await _store.UnderLockAsync(() => { _store.RollUp(); _store.Drop(); }, CancellationToken.None).ConfigureAwait(false);
-                }
-                else
-                {
-                    Append(minute);
-                }
+                await GuardedAsync(() => _store.UnderLockAsync(() => { _store.RollUp(); _store.Drop(); }, CancellationToken.None)).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            else
             {
-                WriteFailed(_log, ex);
+                Guarded(() => Append(minute));
             }
         }
     }
@@ -160,10 +159,56 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         lock (_writes)
         {
+            if (_failing && !ArchiveFolder.Ready(_store.Folder, _raised))
+            {
+                throw new IOException($"{_store.Folder} is not the person's own folder.");
+            }
+
             if (_store.ClearedAt() is not { } cleared || minute.Start >= cleared)
             {
                 _store.AppendMinute(minute, _session, _file);
             }
         }
+    }
+
+    // Whatever a minute or the upkeep throws, as a file a person or a program made there, ends neither the task nor the
+    // recording: it is logged once, and the next minute tries again.
+    private void Guarded(Action work)
+    {
+        try
+        {
+            work();
+            _failing = false;
+        }
+#pragma warning disable CA1031 // A failed minute ends no recording: it is logged once, and the next tries again.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Failed(ex);
+        }
+    }
+
+    private async Task GuardedAsync(Func<Task> work)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // A failed upkeep ends no recording: it is logged once, and the next hour tries again.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Failed(ex);
+        }
+    }
+
+    private void Failed(Exception ex)
+    {
+        if (!_failing)
+        {
+            WriteFailed(_log, ex);
+        }
+
+        _failing = true;
     }
 }

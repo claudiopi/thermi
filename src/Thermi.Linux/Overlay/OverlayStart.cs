@@ -87,7 +87,7 @@ internal static class OverlayStart
         // Each reading goes into the history as it comes, whatever the overlays show, and the tick closes a minute no reading did.
         void Recorded(object? sender, EventArgs e)
         {
-            archive.Record(settings.Config, sensors.Latest);
+            archive.Record(settings, sensors.Latest);
         }
 
         sensors.Received += Recorded;

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using Thermi.Core.Archive;
+using static Thermi.App.Archive.ArchiveFiles;
 
 namespace Thermi.App.Archive;
 
@@ -23,58 +25,64 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
 
     public const long HoursBytes = 40L * 1024 * 1024;
 
-    private const string MinutesPrefix = "minutes-";
-    private const string HoursPrefix = "hours-";
     private const string LockName = "history.lock";
     private const string ClearedName = "cleared";
 
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LockTry = TimeSpan.FromMilliseconds(50);
 
-    private static string Suffix => string.Create(CultureInfo.InvariantCulture, $".v{ArchiveFormat.Version}");
+    private readonly ArchiveUpkeep _upkeep = new(folder, time, minutesBytes, hoursBytes);
 
     public string Folder => folder;
 
-    /// <summary>When the archive was last cleared, or null when never.</summary>
+    /// <summary>When the archive was last cleared, or null when never, or when the file says no time thermi could have written.</summary>
     public DateTimeOffset? ClearedAt()
     {
-        var text = ReadShared(Path.Combine(folder, ClearedName));
-        return text is not null && long.TryParse(System.Text.Encoding.ASCII.GetString(text), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+        var text = ReadShared(Path.Combine(folder, ClearedName), most: 32);
+        return text is not null
+            && long.TryParse(Encoding.ASCII.GetString(text), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
             ? DateTimeOffset.FromUnixTimeSeconds(seconds)
             : null;
     }
 
-    /// <summary>The minutes and hours whose files may hold [<paramref name="from"/>, <paramref name="to"/>), with nothing from before a clear.</summary>
-    public (List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours) Read(DateTimeOffset from, DateTimeOffset to)
+    /// <summary>
+    /// The minutes and hours whose files may hold [<paramref name="from"/>, <paramref name="to"/>), with nothing from before a
+    /// clear, and of each record only the series <paramref name="wanted"/> takes, a record with none left out.
+    /// </summary>
+    public (List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours) Read(DateTimeOffset from, DateTimeOffset to, Func<Series, bool>? wanted = null)
     {
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
-        var minutes = Files(MinutesPrefix)
-            .Where(file => DayOf(file) is { } day && day >= DateOnly.FromDateTime(from.UtcDateTime) && day <= DateOnly.FromDateTime(to.UtcDateTime))
-            .SelectMany(file => Records(file, ArchivePeriod.Minute));
-        var hours = Files(HoursPrefix)
+        var minutes = Kept(folder, MinutesPrefix)
+            .Where(file => DayOf(file) is { } day && day >= DayOf(from) && day <= DayOf(to))
+            .SelectMany(file => Records(file, ArchivePeriod.Minute, wanted));
+        var hours = Kept(folder, HoursPrefix)
             .Where(file => MonthOf(file) is { } month && month >= FirstOfMonth(from) && month <= FirstOfMonth(to))
-            .SelectMany(file => Records(file, ArchivePeriod.Hour));
+            .SelectMany(file => Records(file, ArchivePeriod.Hour, wanted));
         return ([.. minutes.Where(record => record.Start >= cleared)], [.. hours.Where(record => record.Start >= cleared)]);
     }
 
-    /// <summary>The start of the newest minute kept, or null when none is.</summary>
+    /// <summary>The start of the newest minute kept, or null when none is: a minute dated after now, by a clock that ran ahead, is not.</summary>
     public DateTimeOffset? LastRecorded()
     {
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
-        return Files(MinutesPrefix).GroupBy(DayOf).OrderByDescending(day => day.Key)
+        var now = time.GetUtcNow();
+        return Kept(folder, MinutesPrefix).GroupBy(file => DayOf(file)!.Value).Where(day => day.Key <= DayOf(now)).OrderByDescending(day => day.Key)
             .Select(day => day.SelectMany(file => Records(file, ArchivePeriod.Minute))
-                .Select(record => (DateTimeOffset?)record.Start).Where(start => start >= cleared).Max())
+                .Select(record => (DateTimeOffset?)record.Start).Where(start => start >= cleared && start <= now).Max())
             .FirstOrDefault(last => last is not null);
     }
 
     /// <summary>Every series a kept file names, which says whether the archive ever recorded one, of files from the clear's day on.</summary>
     public HashSet<Series> Catalogued()
     {
-        var cleared = DateOnly.FromDateTime((ClearedAt() ?? DateTimeOffset.MinValue).UtcDateTime);
-        var minutes = Files(MinutesPrefix).Where(file => DayOf(file) >= cleared).Select(file => (File: file, Period: ArchivePeriod.Minute));
-        var hours = Files(HoursPrefix).Where(file => MonthOf(file) >= new DateOnly(cleared.Year, cleared.Month, 1))
+        var cleared = DayOf(ClearedAt() ?? DateTimeOffset.MinValue);
+        var minutes = Kept(folder, MinutesPrefix).Where(file => DayOf(file) >= cleared).Select(file => (File: file, Period: ArchivePeriod.Minute));
+        var hours = Kept(folder, HoursPrefix).Where(file => MonthOf(file) >= new DateOnly(cleared.Year, cleared.Month, 1))
             .Select(file => (File: file, Period: ArchivePeriod.Hour));
-        return [.. minutes.Concat(hours).SelectMany(each => ReadShared(each.File) is { } bytes ? ArchiveFormat.Read(bytes, each.Period).Catalog : [])];
+
+        // A read that wants no series keeps no record, only the catalog.
+        return [.. minutes.Concat(hours).SelectMany(each => ArchiveFiles.Read(each.File, each.Period, _ => false)?.Catalog ?? [])];
     }
 
     /// <summary>The start of the oldest minute or hour kept, or null when none is: only the oldest day's and month's files are read.</summary>
@@ -83,7 +91,7 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
         DateTimeOffset? First(string prefix, Func<string, DateOnly?> of, ArchivePeriod period)
         {
-            return Files(prefix).GroupBy(of).OrderBy(group => group.Key)
+            return Kept(folder, prefix).GroupBy(of).OrderBy(group => group.Key)
                 .Select(group => group.SelectMany(file => Records(file, period))
                     .Select(record => (DateTimeOffset?)record.Start)
                     .Where(start => start >= cleared)
@@ -108,7 +116,7 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
             FileStream held;
             try
             {
-                held = new FileStream(Path.Combine(folder, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                held = new FileStream(Path.Combine(folder, LockName), Options(FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
             }
             catch (IOException) when (waited < LockWait)
             {
@@ -129,52 +137,49 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         }
     }
 
-    /// <summary>Appends a session's minute to its own file of that day, starting the file, its catalog anew, where none is.</summary>
+    /// <summary>
+    /// Appends a session's minute to its own file of that day. A file it did not leave as it is now, as a write cut short or
+    /// refused leaves it, is read again and cut to what holds; a file with nothing that holds starts anew.
+    /// </summary>
     public void AppendMinute(ArchiveRecord record, string session, SessionFile file)
     {
-        var path = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{MinutesPrefix}{record.Start.UtcDateTime:yyyy-MM-dd}-{session}{Suffix}"));
-        if (file.Path != path || !File.Exists(path) || new FileInfo(path).Length != file.Length)
+        var path = Path.Combine(folder, MinutesName(record.Start, session));
+        if (file.Path != path || LengthOf(path) != file.Length)
         {
-            File.Delete(path);
-            file.Start(path);
+            Resume(path, file);
         }
 
         var bytes = file.Length == 0
             ? [.. ArchiveFormat.Header(ArchivePeriod.Minute), .. ArchiveFormat.Append(record, file.Catalog)]
             : ArchiveFormat.Append(record, file.Catalog);
-        AppendTo(path, bytes);
+        try
+        {
+            AppendTo(path, bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The catalog may now name what the file does not: the next minute reads it again.
+            file.Forget();
+            throw;
+        }
+
         file.Length += bytes.Length;
     }
 
     /// <summary>Under the lock: rolls up each hour of the minutes on disk that is due and not yet in its month's file.</summary>
-    public void RollUp()
-    {
-        var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
-        var last = LastRolled(cleared);
-        var minutes = Files(MinutesPrefix)
-            .Where(file => last is null || DayOf(file) >= DateOnly.FromDateTime(last.Value.UtcDateTime))
-            .SelectMany(file => Records(file, ArchivePeriod.Minute))
-            .Where(record => record.Start >= cleared);
-        foreach (var month in ArchiveRollUp.Due(minutes, last, time.GetUtcNow()).GroupBy(hour => FirstOfMonth(hour.Start)))
-        {
-            AppendHours(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{HoursPrefix}{month.Key:yyyy-MM}{Suffix}")), month);
-        }
-    }
+    public void RollUp() => _upkeep.RollUp(ClearedAt());
 
-    /// <summary>Under the lock: drops minutes past 7 days and hours past 400, then the oldest of each until each fits its size.</summary>
-    public void Drop()
-    {
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        Trim(MinutesPrefix, file => DayOf(file) is { } day && day < today.AddDays(-(int)MinutesKept.TotalDays), minutesBytes);
-        Trim(HoursPrefix, file => MonthOf(file) is { } month && month.AddMonths(1) < today.AddDays(-(int)HoursKept.TotalDays), hoursBytes);
-    }
+    /// <summary>
+    /// Under the lock: drops minutes past 7 days and hours past 400, and what a clear left, then the oldest of each until each
+    /// fits its size.
+    /// </summary>
+    public void Drop() => _upkeep.Drop(ClearedAt());
 
-    /// <summary>Under the lock: writes the time of the clear, then deletes every other file it can; a file left goes with a later drop.</summary>
+    /// <summary>Under the lock: writes the time of the clear, then deletes every other file it can; a file left goes with the next drop.</summary>
     public void Clear()
     {
-        var path = Path.Combine(folder, ClearedName);
-        File.WriteAllText(path, time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
-        foreach (var file in Files(MinutesPrefix).Concat(Files(HoursPrefix)))
+        Replace(Path.Combine(folder, ClearedName), Encoding.ASCII.GetBytes(time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+        foreach (var file in Every(folder, MinutesPrefix).Concat(Every(folder, HoursPrefix)))
         {
             try
             {
@@ -187,113 +192,28 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         }
     }
 
-    // The hours file's tail a crash left half written is cut off first, so what follows it is read.
-    private static void AppendHours(string path, IEnumerable<ArchiveRecord> hours)
+    private static IReadOnlyList<ArchiveRecord> Records(string file, ArchivePeriod period, Func<Series, bool>? wanted = null) =>
+        ArchiveFiles.Read(file, period, wanted)?.Records ?? [];
+
+    // A file that cannot be read now is kept for the next minute, never taken for an empty one.
+    private static void Resume(string path, SessionFile file)
     {
-        var read = File.Exists(path) ? ArchiveFormat.Read(ReadShared(path) ?? [], ArchivePeriod.Hour) : null;
-        if (read is { Holds: > 0 })
+        file.Start(path);
+        if (!File.Exists(path))
         {
-            using var cut = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read | FileShare.Delete);
-            cut.SetLength(read.Holds);
+            return;
         }
-        else if (read is not null)
+
+        var read = ArchiveFiles.Read(path, ArchivePeriod.Minute) ?? throw new IOException($"{path} could not be read to append to it.");
+        if (read.Holds == 0)
         {
             File.Delete(path);
+            return;
         }
 
-        var catalog = read?.Catalog ?? [];
-        var bytes = new List<byte>(read is { Holds: > 0 } ? [] : ArchiveFormat.Header(ArchivePeriod.Hour));
-        foreach (var hour in hours)
-        {
-            bytes.AddRange(ArchiveFormat.Append(hour, catalog));
-        }
-
-        AppendTo(path, [.. bytes]);
-    }
-
-    // The last hour rolled up since the clear; the hour of a clear is never rolled up, as its minutes before the clear are
-    // gone and those after it alone keep it.
-    private DateTimeOffset? LastRolled(DateTimeOffset cleared)
-    {
-        var rolled = Files(HoursPrefix).SelectMany(file => Records(file, ArchivePeriod.Hour)).Max(record => (DateTimeOffset?)record.Start);
-        var clearedHour = cleared == DateTimeOffset.MinValue ? (DateTimeOffset?)null : ArchiveSpan.StartOf(cleared, ArchiveSpan.Hour);
-        return rolled is { } hour && (clearedHour is null || hour > clearedHour) ? hour : clearedHour;
-    }
-
-    private static byte[]? ReadShared(string path)
-    {
-        try
-        {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var bytes = new byte[Math.Min(file.Length, 256L * 1024 * 1024)];
-            file.ReadExactly(bytes);
-            return bytes;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private static IReadOnlyList<ArchiveRecord> Records(string file, ArchivePeriod period) =>
-        ReadShared(file) is { } bytes ? ArchiveFormat.Read(bytes, period).Records : [];
-
-    private static void AppendTo(string path, byte[] bytes)
-    {
-        var options = new FileStreamOptions { Mode = FileMode.Append, Access = FileAccess.Write, Share = FileShare.Read | FileShare.Delete };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = ArchiveFolder.FileMode;
-        }
-
-        using var file = new FileStream(path, options);
-        file.Write(bytes);
-    }
-
-    private static DateOnly? DayOf(string file) =>
-        DateOnly.TryParseExact(
-            Path.GetFileName(file).AsSpan(MinutesPrefix.Length, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? day
-            : null;
-
-    private static DateOnly? MonthOf(string file) =>
-        DateOnly.TryParseExact(
-            Path.GetFileName(file).AsSpan(HoursPrefix.Length, 7), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
-            ? month
-            : null;
-
-    private static DateOnly FirstOfMonth(DateTimeOffset at) => new(at.UtcDateTime.Year, at.UtcDateTime.Month, 1);
-
-    // The files of one kind that this thermi reads: of its format's version, named as it names them.
-    private List<string> Files(string prefix) =>
-        Directory.Exists(folder)
-            ? [.. Directory.EnumerateFiles(folder, $"{prefix}*{Suffix}")
-                .Where(file => (prefix == MinutesPrefix ? DayOf(file) : MonthOf(file)) is not null).Order(StringComparer.Ordinal)]
-            : [];
-
-    private void Trim(string prefix, Func<string, bool> old, long most)
-    {
-        var files = Files(prefix).Select(file => new FileInfo(file)).ToList();
-        var total = files.Sum(file => file.Length);
-        foreach (var file in files)
-        {
-            if (!old(file.FullName) && total <= most)
-            {
-                continue;
-            }
-
-            // The length is read first: a deleted file's info has none.
-            var length = file.Length;
-            try
-            {
-                file.Delete();
-                total -= length;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A file held open goes at the next drop.
-            }
-        }
+        Cut(path, read.Holds);
+        file.Length = read.Holds;
+        file.Catalog.AddRange(read.Catalog);
     }
 }
 
@@ -309,6 +229,13 @@ internal sealed class SessionFile
     public void Start(string path)
     {
         (Path, Length) = (path, 0);
+        Catalog.Clear();
+    }
+
+    /// <summary>Forgets what the file holds, which the next append reads again.</summary>
+    public void Forget()
+    {
+        (Path, Length) = (null, 0);
         Catalog.Clear();
     }
 }
