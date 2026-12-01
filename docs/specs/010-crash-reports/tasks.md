@@ -4,7 +4,7 @@
 
 ## B1. Logs
 
-- [ ] T1. `Thermi.Sensors.Windows` references `Thermi.App`; `ThermiLog` can open a file unshared; `EventLogger` moves to `Thermi.Trust` and is the service's event log beside its file; one file per process kind, the install modes' under the switch's lock, the GPU process's deaths in the host's (R1, R4, R6).
+- [ ] T1. `Thermi.Sensors.Windows` references `Thermi.App`; `ThermiLog` can open a file unshared; `EventLogger` moves to `Thermi.Trust` and is the service's event log beside its file, and `ApplicationLog` keeps only `Register`; one file per process kind, the install modes' under the switch's lock, the GPU process's deaths in the host's (R1, R4, R6).
 - [ ] T2. The setup behind `ISystemSetup`: keeps `%ProgramData%\thermi` where it passes `AdminsOnly`, else renames it aside whole and makes it fresh, with `logs` and `dumps`, through `FolderAccess` (R2).
 - [ ] T3. The setup runs first in `--adopt` and at each start of the service as SYSTEM (R3).
 - [ ] T4. The user host and its watchdog on the same sink, and `FileLog` removed (R4).
@@ -25,5 +25,5 @@
 
 ## B4. Docs
 
-- [ ] T13. What this makes false: `docs/ARCHITECTURE.md`'s Logs row; `ThermiLog`'s summary; `AGENTS.md`'s map rows for `Thermi.App`, `Thermi.Sensors.Windows` and `Thermi.Trust`, and its command table; `src/Thermi.Trust/README.md`; the comment of `src/Thermi.App/Thermi.App.csproj`, which says only the hosts see it; and `scripts/install.ps1`'s uninstall, which deletes `%ProgramData%\thermi` and must keep the logs and dumps.
+- [ ] T13. What this makes false: `docs/ARCHITECTURE.md`'s Logs row; `ThermiLog`'s summary; `AGENTS.md`'s map rows for `Thermi.App`, `Thermi.Sensors.Windows` and `Thermi.Trust`, and its command table; `src/Thermi.Trust/README.md`'s first line, which says it depends on nothing; the event log's sink in `tests/Thermi.Tests/Rules/RepoRulesTests.Outside.cs`; the comment of `src/Thermi.App/Thermi.App.csproj`, which says only the hosts see it; and `scripts/install.ps1`'s uninstall, which deletes `%ProgramData%\thermi` and must keep the logs and dumps.
 - [ ] T14. `docs/BUGS.md`, the bug template and the hardware report's dumps, and the release check "A crash report" (R8, R9, R12, R25).

@@ -16,7 +16,7 @@
       "covers": [
         "R5"
       ],
-      "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line.",
+      "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line, in one case.",
       "check": "ALogStartsWithTheVersionAndTheOs",
       "passes": false
     },
@@ -44,7 +44,7 @@
         "R2",
         "R8"
       ],
-      "description": "Given a table of %ProgramData%'s thermi folders (missing, administrators', one that fails, a link, one a user makes again in the race), each real, when the setup runs, then a missing one is made with administrators' rules, theirs is kept, the failing one and the link are renamed aside whole with nothing inside touched and a fresh one made, and the race lost writes no file and no dump keys, with one event log line.",
+      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link, dumps carrying a user's rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess with nothing inside touched and made anew, and a blocked rename writes no file and no dump keys, with one event log line.",
       "check": "TheLogsGoOnlyInAFolderOfAdministrators",
       "passes": false
     },
@@ -104,7 +104,7 @@
       "covers": [
         "R17"
       ],
-      "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes.",
+      "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes, in one case.",
       "check": "AReportNamesNoPcUserOrNetwork",
       "passes": false
     },
@@ -114,8 +114,8 @@
         "R18",
         "R19"
       ],
-      "description": "Given the service's dumps in a folder the user cannot read, dumps the user can, one too large, and logs past 20 MB, when report runs on Windows without and with --dumps, then without it holds no dump, names the service's folder and cuts the logs to fit, and with it holds the newest three it may read past 20 MB, lists the one too large, and warns that they hold memory.",
-      "check": "DumpsGoOnlyWhenAsked",
+      "description": "Given the service's dumps in a folder only administrators read and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's Copy-Item command for the dumps and names what it left out.",
+      "check": "TheServicesDumpsAreCopiedByAnAdministrator",
       "passes": false
     },
     {
@@ -130,10 +130,12 @@
     {
       "id": "A14",
       "covers": [
+        "R18",
+        "R19",
         "R22",
         "R23"
       ],
-      "description": "Given a table of recorded systems (a readable journal, a user outside its groups, coredumpctl's cores, apport's crash files, neither), when report runs on Linux without and with --dumps, then the zip holds thermi's journal lines from the last 7 days, the cores only with --dumps, without the right names the three groups, and with neither tool says the system keeps no core dumps.",
+      "description": "Given a table of recorded systems (a readable journal, a user outside its groups, coredumpctl's cores, apport's crash files, neither), when report runs on Linux without and with --dumps, then the zip holds thermi's journal lines from the last 7 days, the cores only with --dumps, the newest three past 20 MB with one over 200 MB only listed and a warning that they hold memory, without the right names the three groups, and with neither tool says the system keeps no core dumps.",
       "check": "TheLinuxReportReadsTheJournalAndItsCores",
       "passes": false
     }
