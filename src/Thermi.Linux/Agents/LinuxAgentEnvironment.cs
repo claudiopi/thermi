@@ -151,7 +151,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
     /// </summary>
     public static bool ExtensionUnread() => ExtensionInfo() is { } info && info.NChildren() == 0 && ShellLink.OnDisk();
 
-    private static NoOverlayCause NotShown() => ExtensionUnread() ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
+    // A copy the person turned off a sign-in would not show.
+    private static NoOverlayCause NotShown() => ExtensionUnread() && !ShellSettings.TurnedOff() ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
 
     private static bool ExtensionOn() => ExtensionInfo() is { } info && SessionBus.Lookup(info, "state")?.GetDouble() is { } shown && (int)shown == Active;
 

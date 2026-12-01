@@ -283,6 +283,15 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             return await LinuxFixes.SignOut();
         }
 
+        // The Shell's own switch knows nothing of a copy it has yet to read: the person's settings turn it on for the next
+        // sign-in, which the window then offers.
+        if (fix == ExtensionState.Disabled && _link.State() == Gnome.ShellExtensionState.Unread)
+        {
+            var on = Gnome.ShellSettings.TurnOnTurnedOff();
+            _extension = ExtensionOf();
+            return on;
+        }
+
         try
         {
             using var answer = await (fix switch
@@ -376,19 +385,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The desktop did not open {Target}")]
     private static partial void OpenRefused(ILogger logger, string target, Exception error);
 
-    private ExtensionState? ExtensionOf() =>
-        _link is null || !_gnome ? null
-        : _link.State() switch
-        {
-            Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
-            // The package's copy, which the Shell reads at the next sign-in: a copy from extensions.gnome.org would be a second.
-            Gnome.ShellExtensionState.Unread => ExtensionState.NextSignIn,
-            Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
-            Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
-            // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
-            Gnome.ShellExtensionState.Ours or Gnome.ShellExtensionState.Earlier or Gnome.ShellExtensionState.Starting => ExtensionState.Enabled,
-            _ => null,
-        };
+    private ExtensionState? ExtensionOf() => _link is null || !_gnome ? null : Gnome.ShellSettings.FixOf(_link.State());
 
     // The desktop's look or the extension changed: the extension is asked again, as a sign-in or the Shell may have changed it.
     private void Changed()

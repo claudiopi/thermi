@@ -101,7 +101,7 @@ internal static class OverlayStart
     {
         var owed = Path.Combine(UserFolders.State, "thermi", "welcome-owed");
         var first = !File.Exists(ConfigStore.DefaultPath) || File.Exists(owed);
-        if (first && kind == SurfaceKind.Shell && LinuxAgentEnvironment.ExtensionUnread())
+        if (first && kind == SurfaceKind.Shell && LinuxAgentEnvironment.ExtensionUnread() && !ShellSettings.TurnedOff())
         {
             Directory.CreateDirectory(Path.GetDirectoryName(owed)!);
             File.WriteAllText(owed, "");
