@@ -14,7 +14,7 @@ Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 i
 
 ## B3. The child
 
-- [ ] T3. `thermi-sensors --cpu`: the startup every child shares, the CPU group alone, its opening and updates on the raised thread, a refused MMCSS join in its line, the stamped lines with no ask, no rest for a stalled CPU, the read limit ending it with `TerminateProcess` on itself and an exit code of its own, and the exit on a broken pipe (R3, R4, R14).
+- [ ] T3. `thermi-sensors --cpu`: the startup every child shares, the CPU group alone, its opening and updates on the raised thread, how its pinned thread joined MMCSS in its line, the stamped lines with no ask, no rest for a stalled CPU, the read limit ending it with `TerminateProcess` on itself and an exit code of its own, and the exit on a broken pipe (R3, R4, R14).
 
 ## B4. The host
 
@@ -25,4 +25,4 @@ Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 i
 
 - [ ] T6. `scripts/measure.ps1`: each child by the process id the host's log gives, still checked as `thermi-sensors.exe`, a child of the host, started after that line, the CPU's child's first line, and the new budgets (R16).
 - [ ] T7. `docs/RELEASES.md` once the code lands: "Costs at rest" names the three budgets; a new check runs a game whose thread holds a core above the games' class, or high-priority loops on every core, with the overlay showing, and expects every value but the CPU's never to stop and the service never to restart, then is named under R15 with the person's approval (R15, R16).
-- [ ] T8. The docs the code makes false: `AGENTS.md` (the map's sensors row and `scripts/measure.ps1`'s budgets), `docs/ARCHITECTURE.md`, `SECURITY.md`'s one SYSTEM child, spec 010's R1, R7 and R8 on the GPU process alone, spec 011's design for `GpuHost`, `tests/Thermi.Windows.Tests/README.md`, `scripts/measure.ps1`'s header, the project's README, the status lines of the ADRs 0030 amends, and ADR 0030's budget once measured.
+- [ ] T8. The docs the code makes false: `AGENTS.md` (the map's sensors row and `scripts/measure.ps1`'s budgets), `docs/ARCHITECTURE.md`, `SECURITY.md`'s one SYSTEM child, spec 010's R1, R7 and R8 on the GPU process alone, spec 011's R2 for the child's class and its design for `GpuHost`, `tests/Thermi.Windows.Tests/README.md`, `scripts/measure.ps1`'s header, the project's README, the status lines of the ADRs 0030 amends, and ADR 0030's budget once measured.
