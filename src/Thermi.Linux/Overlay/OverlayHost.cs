@@ -289,8 +289,8 @@ internal sealed class OverlayHost : IDisposable
             _overlays.RemoveAt(_overlays.Count - 1);
         }
 
-        var said = _feed.Latest is not null || _feed.State != ServiceState.Running;
-        var scene = SceneOf(config);
+        var said = _feed.State is var state && (state != ServiceState.Running || _feed.Latest is not null);
+        var scene = SceneOf(config, state);
         // Full screen where each overlay shows, measured only for one shown by it.
         var fullScreen = config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && _screens.FullScreen(Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens))).ToList();
@@ -322,7 +322,7 @@ internal sealed class OverlayHost : IDisposable
     private void Announce(List<Task> sent, bool second, bool said)
     {
         var hiding = _parts.Visibility.HideOverlays;
-        // At start, shown once they show the service's first second or that it stopped, as read before the paint: one landing during it is not in it.
+        // At start, shown once they show the service's first second or that it stopped, as read before the paint with the state it painted.
         var shown = !hiding && (_wasHidden || (_shownOwed && said));
         List<string> owed =
         [
@@ -340,9 +340,9 @@ internal sealed class OverlayHost : IDisposable
         }
     }
 
-    private OverlayPaint SceneOf(ThermiConfig config)
+    private OverlayPaint SceneOf(ThermiConfig config, ServiceState state)
     {
-        var input = new TrayInput(_feed.Shown, _feed.State, _parts.Culture, TextsOf(config), _parts.Look.LightPanels, "")
+        var input = new TrayInput(_feed.Shown, state, _parts.Culture, TextsOf(config), _parts.Look.LightPanels, "")
         {
             History = _parts.History,
             HideOverlays = _parts.Visibility.HideOverlays,
@@ -384,7 +384,7 @@ internal sealed class OverlayHost : IDisposable
     // The others measured as they show now, each as its painter fits it beside the rest on its taskbar.
     private EditResult Settle(ThermiConfig before, ThermiConfig after)
     {
-        var scene = SceneOf(after);
+        var scene = SceneOf(after, _feed.State);
         return TaskbarRow.Settled(before, after, _screens.Screens, Boxes(), (at, room) => Placed(scene, at, after.Overlays[at], room));
     }
 
