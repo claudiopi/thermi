@@ -176,12 +176,14 @@ jobs:
       - run: |
           sudo apt-get update
           mkdir -p ~/apt-archives
-          signed=$(find ~/apt-archives -name '*.deb' -exec dpkg-deb -W --showformat='${Package}=${Version}\n' {} + \
+          signed=$(find ~/apt-archives -name '*.deb' -exec dpkg-deb -W --showformat='${Package}=${Version}\n' {} \; \
             | xargs -r apt-cache show 2>/dev/null | sed -n 's/^SHA256: //p' | sort -u)
+          kept=0
           for deb in ~/apt-archives/*.deb; do
             [ -e "$deb" ] || continue
-            if grep -qx "$(sha256sum "$deb" | cut -d' ' -f1)" <<<"$signed"; then sudo cp "$deb" /var/cache/apt/archives/; fi
+            if grep -qx "$(sha256sum "$deb" | cut -d' ' -f1)" <<<"$signed"; then sudo cp "$deb" /var/cache/apt/archives/; kept=$((kept + 1)); fi
           done
+          echo "Kept $kept of $(find ~/apt-archives -name '*.deb' | wc -l) cached packages, as signed."
       # GNOME Shell headless, on Wayland and on Xvfb, with gjs, which runs the Shell's notifications service; the GTK and
       # Pango thermi paints with, the WebKitGTK its settings window shows its page in, AT-SPI for its menus, ImageMagick for
       # the screenshots, and the system monitor its menu opens.
@@ -206,7 +208,7 @@ jobs:
       - id: apt-save
         run: |
           sudo apt-get autoclean
-          rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -name '*.deb' -exec cp -t ~/apt-archives {} +
+          rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
           echo "key=${{ steps.apt-image.outputs.image }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
