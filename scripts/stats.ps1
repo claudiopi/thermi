@@ -4,7 +4,7 @@
     The CI's dashboard, in GitHub-flavored Markdown: what a check's run measured, each number against the previous main's,
     with the trend over the last pushes to main. The CI's 📊 Stats dashboard job writes it into its run's summary; here it
     renders the same from the last `pwsh scripts/check.ps1` (or `-Mutation`), and prints it, or writes it to -Out.
-    The history comes from the repo's `stats` branch, which only the CI writes. -Publish writes into a folder that branch's
+    The history comes from the repo's `stats` branch, which only the CI and the daily traffic archive write. -Publish writes into a folder that branch's
     files with this run added: stats.json and the README's badges, as shields.io endpoints.
 #>
 param(
