@@ -17,6 +17,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [008. macOS](008-macos/spec.md) | `approved` | In progress, out of the repo for now: its code comes back in a pull request of its own (`008-macos/tasks.md`). |
 | [009. The first run](009-first-run/spec.md) | `done` | Shipped. |
 | [010. Crash reports](010-crash-reports/spec.md) | `draft` | Waiting for approval: the service's own log, a last line and small dumps on a crash, and `thermi-cli report`. |
+| [011. The GPUs' own process](011-gpu-process/spec.md) | `draft` | Waiting for approval: the GPUs read in a child of the host, so a fault or a driver update blanks only them (ADR 0027). |
 
 ## The folder
 
