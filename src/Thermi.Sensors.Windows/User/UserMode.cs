@@ -7,9 +7,9 @@ using Thermi.Core.Install;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
+using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Pipe;
-using Thermi.Sensors.Windows.Reading;
 using Thermi.Sensors.Windows.Service;
 using Thermi.Sensors.Windows.Updates;
 
@@ -100,8 +100,10 @@ internal static class UserMode
         using var client = new ManifestClient(time);
         using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, target: each => new UserTarget(each, pipe, user));
         var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.Windows, time, log, updater.Busy);
-        using var source = environment.Open(
-            (device, took, error) => log.Say($"{device} took {took}: {error?.Message}", EventLogEntryType.Warning), DeviceUpdates.Patience);
+        using var source = HostSensorSource.Open(
+            environment,
+            said => log.Say(said, EventLogEntryType.Warning),
+            (device, took, error) => log.Say(HostSensorSource.Slow(device, took, error), EventLogEntryType.Warning));
         using var server = new SensorPipeServer(async ct => WithoutRights(await source.ReadAsync(ct)), time, pipe, SensorPipeServer.ForUser(user))
         {
             Squatted = () => log.Say($"Another program holds the {pipe} pipe, so this host serves nothing until it closes it.", EventLogEntryType.Warning),

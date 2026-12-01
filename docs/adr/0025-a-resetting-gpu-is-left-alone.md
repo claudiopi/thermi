@@ -1,6 +1,6 @@
 # 0025. A GPU whose driver resets is left alone a minute
 
-**Status**: Accepted
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the GPUs are opened again in a new process, not in place.
 
 ## Context
 

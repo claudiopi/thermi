@@ -9,6 +9,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Overlay` | The overlay host and its windows, drags, menus, the settings file and the sensor client, over a pipe of the test's own. |
 | `Sensors` | `src/Thermi.Sensors.Windows`: the pipe server, the service, a device that stalls, the command line, on recorded sensors. |
 | `Sensors/Frames` | The service's frames: the trace's life, and the processes that present, held while they run. |
+| `Sensors/Gpus` | A sensor host and its GPUs' processes, this assembly again: the host on the recording's devices, and children that write its GPUs, die or fall silent only as their test signals. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
 | `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |
 | `Updates` | The updater, the watchdog's switch and a machine install, on a folder of the test's own. |

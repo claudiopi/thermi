@@ -14,7 +14,7 @@ Run them with `pwsh scripts/check.ps1`, or some of them with `pwsh scripts/test.
 | `Bridge` | The page's bridge, through its real wire. |
 | `Logging` | What the overlay and the window write on the standard error with `--trace`, where a test reads it. |
 | `Contract` | The agents' contract: every answer against its schema, and schema 1 as it shipped. |
-| `Sensors` | Each Apple chip family's SMC keys, and the rates a service counts from counters that only grow. |
+| `Sensors` | Each Apple chip family's SMC keys, the rates a service counts from counters that only grow, and where a host puts its GPUs' sensors. |
 | `Rules` | The rules of `AGENTS.md` that no compiler checks: sizes, comments, paths, names in docs, specs, undo. |
 
 Entry points worth knowing:

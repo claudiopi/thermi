@@ -84,7 +84,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
 
     private Task<int> Run(string[] args)
     {
-        var environment = new SensorHostEnvironment((_, _) => new NoSensors(), _clock, _out, _error, (_, _) => { })
+        var environment = new SensorHostEnvironment((_, _, _) => new NoSensors(), _clock, _out, _error, (_, _) => { })
         {
             PipeName = _pipeName,
             Trace = () => new OwnPresents(_clock),
