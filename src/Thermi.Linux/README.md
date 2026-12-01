@@ -66,7 +66,7 @@ Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the She
 | An item critical, with Notify me | `critical`, its "Got it" |
 | Overlays hidden | `show-it` or `show-them`, and `got-it` |
 | Click-through on | `undo` and `got-it` |
-| GNOME's extension missing | `install-extension`, which asks the Shell to install it again |
+| GNOME's extension missing | `install-extension`, which asks the Shell to install it |
 | GNOME's extension without the overlay's own calls | `update-extension`, which asks the Shell for its updates |
 | GNOME's extension of an earlier protocol, which still shows the overlays | none: it asks to sign in again |
 | The settings window ended with an error, which names its log | `open-again`, which opens it again |
