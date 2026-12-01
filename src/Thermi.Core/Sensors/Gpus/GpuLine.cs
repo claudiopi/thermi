@@ -21,14 +21,17 @@ public sealed record GpuLine(IReadOnlyList<RawSensor> Sensors)
 }
 
 /// <summary>
-/// What the host makes of the GPUs' process's lines. The child is untrusted input, as a client is: a line that is too long
-/// or not a line counts as none, and of one that is, only the GPUs go out, none of the host's own, each as missing once its
-/// read is older than a snapshot may be.
+/// What the host makes of the GPUs' process's lines. The child is untrusted input, as a client is: a line that is too long,
+/// which the host's <see cref="Pipe.LineBuffer"/> drops, or not a line counts as none, and of one that is, only the GPUs go
+/// out, none of the host's own, each as missing once its read is older than a snapshot may be.
 /// </summary>
 public static class GpuLines
 {
     /// <summary>Far above a line of a PC's GPUs; a longer one is not read.</summary>
     public const int MaxLength = 64 * 1024;
+
+    // Far above a read that ends the child, as the read limit does: a longer one is no read's.
+    private const double MostSeconds = 24 * 60 * 60;
 
     private static readonly HashSet<string> GpuTypes = new(["GpuNvidia", "GpuAmd", "GpuIntel"], StringComparer.Ordinal);
 
@@ -43,14 +46,9 @@ public static class GpuLines
         to.Write("\n"u8);
     }
 
-    /// <summary>A line, or null for one longer than <see cref="MaxLength"/> or that is not one.</summary>
+    /// <summary>A line, or null for one that is not.</summary>
     public static GpuLine? Read(ReadOnlySpan<byte> line)
     {
-        if (line.Length > MaxLength)
-        {
-            return null;
-        }
-
         try
         {
             var read = JsonSerializer.Deserialize(line, CoreJson.Default.GpuLine);
@@ -66,12 +64,12 @@ public static class GpuLines
 
     /// <summary>
     /// <paramref name="line"/> as the host heard it at <paramref name="now"/>: a read stamped later than now was read now,
-    /// so no value of it stays fresh past its age.
+    /// so no value of it stays fresh past its age, and one stamped before the counter's start never was.
     /// </summary>
     public static GpuLine Heard(GpuLine line, long now)
     {
         ArgumentNullException.ThrowIfNull(line);
-        return line with { Read = line.Read.ToDictionary(read => read.Key, read => Math.Min(read.Value, now), StringComparer.Ordinal) };
+        return line with { Read = line.Read.ToDictionary(read => read.Key, read => Math.Clamp(read.Value, 0, now), StringComparer.Ordinal) };
     }
 
     /// <summary>
@@ -99,5 +97,5 @@ public static class GpuLines
         return type > 0 && sensor.LastIndexOf('/', type - 1) is var device and >= 0 ? sensor[..device] : "";
     }
 
-    private static bool IsComplete(SlowRead? slow) => slow is { Name: not null };
+    private static bool IsComplete(SlowRead? slow) => slow is { Name: not null, Seconds: >= 0 and <= MostSeconds };
 }

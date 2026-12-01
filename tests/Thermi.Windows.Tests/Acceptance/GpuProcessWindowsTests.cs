@@ -67,8 +67,9 @@ public sealed class GpuProcessWindowsTests
             "A second went out without the host's own devices."));
     }
 
-    // A child that asks, the rescan, a successor that dies before its first line, the child read dying while a successor
-    // starts, and a replaced child deaf to its closed pipe: the GPUs blank only while no child is read.
+    // A child that asks, whose successor writes its first line only after a value of the old one would have aged out; the
+    // rescan; a successor that dies before its first line; the child read dying while a successor starts; and a replaced
+    // child deaf to its closed pipe: the GPUs blank only while no child is read.
     [Fact]
     public async Task TheHostReplacesAGpuChildWithoutABlank()
     {
@@ -83,14 +84,15 @@ public sealed class GpuProcessWindowsTests
         await rig.SnapshotAsync(GpuRig.HasGpus, what: "with the first child's GPUs");
         first.Tell("ask");
         using var second = await rig.NextChildAsync();
+        await Task.Delay(LatestSnapshot.MaxAge + TimeSpan.FromSeconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
         Feed(fed, second);
         Assert.True(Exits(first.Id, TimeSpan.FromSeconds(10)), "The replaced child did not exit once its pipe closed.");
 
         using var third = await rig.NextChildAsync();
         End(third.Id);
         await rig.SaidAsync(said => said.Contains($"process {third.Id} ended", StringComparison.Ordinal), "the successor's death");
-        var blankFrom = Now;
         using var fourth = await rig.NextChildAsync();
+        var blankFrom = Now;
         Unfeed(fed, second);
         End(second.Id);
         await rig.SnapshotAsync(GpuRig.HasNoGpus, Now, "with the GPUs aged out");
@@ -137,7 +139,7 @@ public sealed class GpuProcessWindowsTests
         var periods = kind switch
         {
             "late" => "firstWait=1",
-            "resting" => "firstWait=20;rest=60",
+            "resting" => "firstWait=20;rest=60;linger=2",
             "ended" => "firstWait=20;linger=2",
             _ => "firstWait=20",
         };
@@ -159,10 +161,13 @@ public sealed class GpuProcessWindowsTests
                 child.Tell("die 3");
                 await rig.SaidAsync(said => said.Contains($"process {child.Id} ended with exit code 0x00000003", StringComparison.Ordinal), "the death");
                 await rig.LeaveAsync();
+                await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
                 var listened = Now;
                 await rig.ListenAsync();
                 await rig.SnapshotAsync(_ => true, listened, "once listened again");
                 Assert.True(TimeProvider.System.GetElapsedTime(listened) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
+                await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
+                Assert.False(rig.ChildJoined, "A child started during a rest.");
                 break;
             case "ended":
                 child.Tell("line");
@@ -188,16 +193,17 @@ public sealed class GpuProcessWindowsTests
         }
     }
 
-    // The shipped thermi-sensors --gpus beside a planted nvapi64.dll, a test's child that tells what it inherited, and a
-    // dump in the same folder: the child loads no planted library, takes the host's priority, its young generation and its
-    // pipe alone, writes stamped lines and exits once its pipe closes; the dump loads no planted library and starts no child.
+    // The shipped thermi-sensors --gpus beside a planted NVIDIA's and AMD's library, a test's child that tells what it
+    // inherited, and a dump in the same folder: the child loads no planted library, takes the host's priority, its young
+    // generation and its pipe alone, writes stamped lines and exits once its pipe closes; the dump loads no planted library
+    // and starts no child.
     [Fact]
     public async Task AGpuChildStartsAsItsHostSays()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "dumps", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
-        var planted = Path.Combine(folder, "nvapi64.dll");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "version.dll"), planted);
+        string[] planted = [Path.Combine(folder, "nvapi64.dll"), Path.Combine(folder, "atiadlxx.dll")];
+        Array.ForEach(planted, each => File.Copy(Path.Combine(Environment.SystemDirectory, "version.dll"), each));
         var shipped = Path.Combine(AppContext.BaseDirectory, "thermi-sensors.exe");
 
         await using (var rig = new GpuRig($"driver {shipped}", folder: folder))
@@ -207,7 +213,7 @@ public sealed class GpuProcessWindowsTests
             await rig.SaidAsync(said => rig.Log.Count(line => line.StartsWith('{')) >= 3, "three lines");
             using var child = Process.GetProcessById(id);
             Assert.Equal(ProcessPriorityClass.AboveNormal, child.PriorityClass);
-            Assert.DoesNotContain(planted, Modules(child), StringComparer.OrdinalIgnoreCase);
+            Assert.Empty(planted.Intersect(Modules(child), StringComparer.OrdinalIgnoreCase));
             var lines = rig.Log.Where(line => line.StartsWith('{')).Select(line => GpuLines.Read(System.Text.Encoding.UTF8.GetBytes(line))).ToList();
             Assert.All(lines, line => Assert.True(line is not null && line.Read.Values.All(at => at <= Now)));
             await rig.Host.Input.WriteLineAsync("close");
@@ -219,7 +225,7 @@ public sealed class GpuProcessWindowsTests
             using var child = await rig.NextChildAsync();
             child.Tell("report");
             var report = GpuLines.Read(System.Text.Encoding.UTF8.GetBytes(await rig.SaidAsync(said => said.StartsWith('{'), "the report")))!;
-            Assert.Equal("priority=AboveNormal gc=200000 held=False", report.Slow.Single().Name);
+            Assert.Equal("priority=AboveNormal gc=200000 held=no", report.Slow.Single().Name);
         }
 
         var file = Path.Combine(folder, "dump.jsonl");
@@ -236,7 +242,7 @@ public sealed class GpuProcessWindowsTests
 
         Assert.Equal(0, dump.ExitCode);
         Assert.NotEmpty(seen);
-        Assert.DoesNotContain(planted, seen, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(planted.Intersect(seen, StringComparer.OrdinalIgnoreCase));
     }
 
     // A child on the fake clock, reading the recording's GPUs: the NVIDIA one fails at its second update and is never asked
@@ -327,8 +333,8 @@ public sealed class GpuProcessWindowsTests
     // Lines a second to every child fed, as a child's own GPUs would come, until the test is done.
     private static async Task FeedAsync(List<GpuTestChild> fed, CancellationToken stop)
     {
-        // Slower than a child takes signals, a line a second, so none waits behind the lines before it.
-        using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1.5), TimeProvider.System);
+        // As fast as a child takes signals, a line a second: each line is stamped as the child writes it.
+        using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1), TimeProvider.System);
         try
         {
             while (await tick.WaitForNextTickAsync(stop))
@@ -358,43 +364,6 @@ public sealed class GpuProcessWindowsTests
         lock (fed)
         {
             fed.Remove(child);
-        }
-    }
-
-    /// <summary>The recording's GPUs as a child's devices on a fake clock, each update counted.</summary>
-    private sealed class RecordedGpus(FakeTimeProvider clock) : IGpuDevices
-    {
-        private readonly Dictionary<string, int> _updates = new(StringComparer.Ordinal);
-
-        public int Opened { get; private set; }
-
-        public int Updates(string id) => _updates.GetValueOrDefault(id);
-
-        public Task<IReadOnlyList<GpuDevice>> OpenAsync()
-        {
-            Opened++;
-            IReadOnlyList<GpuDevice> devices = [.. GpuTestModes.Recorded.Sensors.Where(GpuTestModes.IsGpu)
-                .GroupBy(sensor => GpuLines.DeviceOf(sensor.Id))
-                .Select(device => new GpuDevice(device.Key, device.First().Hardware, () => Update(device.Key), read => Sensors([.. device], read)))];
-            return Task.FromResult(devices);
-        }
-
-        public void Dispose()
-        {
-        }
-
-        private static List<RawSensor> Sensors(List<RawSensor> device, DeviceRead read) =>
-            read == DeviceRead.Failed ? [] : [.. device.Select(sensor => read == DeviceRead.Missing ? sensor with { Value = null } : sensor)];
-
-        private Task Update(string id)
-        {
-            var count = _updates[id] = _updates.GetValueOrDefault(id) + 1;
-            return id switch
-            {
-                "/gpu-nvidia/0" when count == 2 => Task.FromException(new IOException("The driver reset.")),
-                "/gpu-amd/0" when count > 70 => Task.Delay(Timeout.InfiniteTimeSpan, clock),
-                _ => Task.CompletedTask,
-            };
         }
     }
 }

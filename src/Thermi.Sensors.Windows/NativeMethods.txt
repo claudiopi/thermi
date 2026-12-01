@@ -96,3 +96,5 @@ GetPriorityClass
 TerminateProcess
 GetExitCodeProcess
 CloseHandle
+SetHandleInformation
+HANDLE_FLAGS

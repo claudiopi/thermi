@@ -155,7 +155,7 @@ internal static class GpuTestModes
     }
 
     private static SensorHostEnvironment Setup() =>
-        new((_, _, _) => new RecordedDevices(), TimeProvider.System, Console.Out, Console.Out, (said, _) => Console.Out.WriteLine(said));
+        new((_, _, gpus) => new RecordedDevices(gpus), TimeProvider.System, Console.Out, Console.Out, (said, _) => Console.Out.WriteLine(said));
 
     // "firstWait=2;quiet=10;...", in seconds, each a period of GpuPeriods; the rest as shipped.
     private static GpuPeriods Periods(string given)
@@ -180,10 +180,10 @@ internal static class GpuTestModes
     private static int Wait(Task<int> run) => run.GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
 
-    /// <summary>The recording's devices but its GPUs, each read the same.</summary>
-    private sealed class RecordedDevices : ISensorSource
+    /// <summary>The recording's devices, each read the same: its GPUs only when the host opens them itself.</summary>
+    private sealed class RecordedDevices(bool gpus) : ISensorSource
     {
-        private readonly Snapshot _own = new([.. Recorded.Sensors.Where(sensor => !IsGpu(sensor))]);
+        private readonly Snapshot _own = new([.. Recorded.Sensors.Where(sensor => gpus || !IsGpu(sensor))]);
 
         public Task<Snapshot> ReadAsync(CancellationToken stop) => Task.FromResult(_own);
 

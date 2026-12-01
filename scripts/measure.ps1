@@ -11,9 +11,10 @@ sensor host, the service or a per-user `--user`, under 80 MB private and 3 % of 
 and both under 110 MB and 3.5 % (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). It measures what runs; with
 -Window it opens the window of -Exe first, waits for it to settle and closes it after, if it opened it. Nothing is edited,
 and the window reads the real settings as smoke-window.ps1's does. The service and its child run as LocalSystem, so their
-CPU and memory are read from the performance counters, which need no administrator; the others from their processes. The
-GPUs' process is the host's child: one that was replaced, ended or not running over the run, or a host that logged its
-first line late or its death, fails it, as the GPUs then cost what was not measured. Exits 1 when a budget is broken,
+CPU and memory are read from the performance counters by process id, which need no administrator; the others from their
+processes. The GPUs' process is the host's child: one that was replaced, ended or not running over the run, or a host
+that logged, since that child started, its death or a first line late, fails it, as the GPUs then cost what was not
+measured. Exits 1 when a budget is broken,
 or when the session was locked, behind its screen saver or switched away as the run started or ended, since the overlay
 then draws nothing. Start it in front of a display that is on: one already off is not caught.
 #>
@@ -34,7 +35,7 @@ $megabytes = @{ Overlay = 48 }
 # The sensor host's, its GPUs' process's, and both together, tighter than the sum on purpose: megabytes, then % CPU.
 $sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 40, 1.0; 'Service and GPUs' = 110, 3.5 }
 # What a host logs when its GPUs' process died or wrote its first line late (src/Thermi.Sensors.Windows/Gpus/GpuHost.cs).
-$gpuTrouble = "The GPUs' process \d+ (ended|wrote no|wrote its first line|could not start)"
+$gpuTrouble = "The GPUs' process (\d+ (ended|wrote no|wrote its first line)|could not start)"
 $userLog = Join-Path $env:LOCALAPPDATA 'thermi\thermi-sensors.log'
 
 # The overlay draws nothing while nobody sees it, so a run behind a lock or a screen saver, or with the display off,
@@ -81,21 +82,38 @@ function Get-Thermi {
     if (-not $service) {
         $service = ($all | Where-Object { $_.Name -eq 'thermi-sensors.exe' -and $_.CommandLine -match '\s--user(\s|$)' } | Select-Object -First 1).ProcessId
     }
-    $gpus = ($all | Where-Object { $_.Name -eq 'thermi-sensors.exe' -and $service -and $_.ParentProcessId -eq $service } | Select-Object -First 1).ProcessId
-    [pscustomobject]@{ Overlay = @($overlay.ProcessId); Window = $own; WebView2 = $rest; Service = $service; Gpus = $gpus }
+    # The service's command lines are an administrator's to read: without, a lone child is taken as the GPUs', and two,
+    # as while an update's watchdog runs, are told apart only by them.
+    $children = @($all | Where-Object { $_.Name -eq 'thermi-sensors.exe' -and $service -and $_.ParentProcessId -eq $service })
+    $named = @($children | Where-Object { $_.CommandLine -match '\s--gpus(\s|$)' })
+    $gpus = if ($named.Count -eq 1) { $named[0] } elseif ($children.Count -eq 1 -and -not $children[0].CommandLine) { $children[0] }
+    if ($children.Count -gt 1 -and -not $gpus) {
+        throw "The sensor host runs $($children.Count) processes; run it again as administrator, or once they are one."
+    }
+    [pscustomobject]@{
+        Overlay = @($overlay.ProcessId); Window = $own; WebView2 = $rest; Service = $service
+        Gpus = $gpus.ProcessId; GpusStarted = $gpus.CreationDate
+    }
 }
 
-# What the host logged since the run started: the service in the Application log, a per-user host in its own file.
-function Get-HostTrouble([datetime]$Since, [long]$From) {
-    $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'thermi-sensors'; StartTime = $Since } -ErrorAction SilentlyContinue
-    $lines = @($events | ForEach-Object Message)
+# What the host logged of its GPUs' process since $Since: the service in the Application log, whose source only a machine
+# install registers, and a per-user host in its own file, each line opening with when, in UTC.
+function Get-HostTrouble([datetime]$Since) {
+    $at = [datetime]::MinValue
+    $lines = @(try {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'thermi-sensors'; StartTime = $Since } -ErrorAction Stop |
+                ForEach-Object Message
+        }
+        catch { @() })
     if (Test-Path $userLog) {
         $stream = [System.IO.FileStream]::new($userLog, 'Open', 'Read', 'ReadWrite, Delete')
-        try {
-            $null = $stream.Seek([Math]::Min($From, $stream.Length), 'Begin')
-            $lines += ([System.IO.StreamReader]::new($stream)).ReadToEnd() -split "`n"
-        }
+        try { $text = [System.IO.StreamReader]::new($stream).ReadToEnd() }
         finally { $stream.Dispose() }
+        $utc = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
+        $lines += $text -split "`n" | Where-Object {
+            $_.Length -gt 20 -and [datetime]::TryParseExact($_.Substring(0, 20), "yyyy-MM-dd HH:mm:ss'Z'", $null, $utc, [ref]$at) -and
+            $at -ge $Since.ToUniversalTime()
+        }
     }
     $lines | Where-Object { $_ -match $gpuTrouble }
 }
@@ -114,12 +132,8 @@ function Get-Private([int[]]$Ids) {
     ($Ids | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).PrivateMemorySize64 } | Measure-Object -Sum).Sum / 1MB
 }
 
-# The counters' instance of a process, as "thermi-sensors" or "thermi-sensors#1".
-function Get-Instance([int]$Id) {
-    $samples = (Get-Counter '\Process(thermi-sensors*)\ID Process' -ErrorAction SilentlyContinue).CounterSamples
-    $match = $samples | Where-Object { [int]$_.CookedValue -eq $Id } | Select-Object -First 1
-    if ($match) { $match.InstanceName }
-}
+# The counters' instance of a process, by its id, which another thermi-sensors starting or ending never renumbers.
+function Get-Instance([int]$Id) { "thermi-sensors:$Id" }
 
 $opened = $null
 if ($Window -and -not (Get-Thermi).Window) {
@@ -142,12 +156,11 @@ try {
     if ($found.Gpus) { $instances['GPU process'] = Get-Instance $found.Gpus }
     $parts = 'Overlay', 'Window', 'WebView2'
     $before = @{}; foreach ($part in $parts) { $before[$part] = Get-Cpu $found.$part }
-    $since = Get-Date
-    $logged = if (Test-Path $userLog) { (Get-Item $userLog).Length } else { 0 }
+    $since = if ($found.GpusStarted) { $found.GpusStarted.AddSeconds(-1) } else { Get-Date }
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $named = @($instances.Values | Where-Object { $_ })
     if ($named) {
-        $paths = $named | ForEach-Object { "\Process($_)\% Processor Time", "\Process($_)\Private Bytes" }
+        $paths = $named | ForEach-Object { "\Process V2($_)\% Processor Time", "\Process V2($_)\Private Bytes" }
         $samples = (Get-Counter $paths -SampleInterval 1 -MaxSamples $Seconds).CounterSamples
     }
     else {
@@ -156,7 +169,7 @@ try {
     $elapsed = $clock.Elapsed.TotalSeconds
     $after = @{}; foreach ($part in $parts) { $after[$part] = Get-Cpu $found.$part }
     Assert-Seen 'as it ended'
-    $trouble = @(Get-HostTrouble $since $logged)
+    $trouble = @(Get-HostTrouble $since)
     $replaced = $found.Service -and $found.Gpus -ne (Get-Thermi).Gpus
 
     $rows = foreach ($part in $parts) {
@@ -176,7 +189,7 @@ try {
         $of = if ($part -eq 'Service and GPUs') { @($instances.Values) } else { @($instances[$part]) }
         $of = @($of | Where-Object { $_ })
         if ($of.Count -eq 0 -or ($part -eq 'Service and GPUs' -and $of.Count -lt 2)) { continue }
-        $mine = $samples | Where-Object { $path = $_.Path; $of | Where-Object { $path -like "*\process($_)\*" } }
+        $mine = $samples | Where-Object { $path = $_.Path; $of | Where-Object { $path -like "*\process v2($_)\*" } }
         # Each second's sum over the processes, averaged: a sample is one process's at one second.
         $cpu = ($mine | Where-Object Path -like '*% processor time' | Measure-Object CookedValue -Sum).Sum / $Seconds
         $private = ($mine | Where-Object Path -like '*private bytes' | Measure-Object CookedValue -Sum).Sum / $Seconds / 1MB

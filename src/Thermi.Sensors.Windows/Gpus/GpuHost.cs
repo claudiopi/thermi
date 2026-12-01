@@ -98,7 +98,7 @@ internal sealed class GpuHost : IDisposable
         return started is null
             ? Task.CompletedTask
             : started.First.Task.WaitAsync(_periods.FirstWait, _time)
-                .ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                .ContinueWith(late => _ = late.Exception, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
     /// <summary>The GPUs' sensors of the last line as they go out now, none of <paramref name="own"/>; none before a first line.</summary>

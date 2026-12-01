@@ -94,6 +94,9 @@ internal sealed class GpuRig : IAsyncDisposable
         _client = null;
     }
 
+    /// <summary>Whether a GPUs' process joined that <see cref="NextChildAsync"/> did not take yet.</summary>
+    public bool ChildJoined => _children.Reader.TryPeek(out _);
+
     /// <summary>The next GPUs' process that joined, in the order they started.</summary>
     public Task<GpuTestChild> NextChildAsync() =>
         _children.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()

@@ -22,7 +22,7 @@ public sealed class ChildSilence(TimeProvider time, TimeSpan firstLine, TimeSpan
 
     private long _since = time.GetTimestamp();
     private bool _heard;
-    private long? _ticked;
+    private long _ticked = time.GetTimestamp();
 
     public ChildSilence(TimeProvider time)
         : this(time, FirstLine, Quiet)
@@ -36,7 +36,7 @@ public sealed class ChildSilence(TimeProvider time, TimeSpan firstLine, TimeSpan
     public bool Tick()
     {
         var now = time.GetTimestamp();
-        if (_ticked is { } last && time.GetElapsedTime(last, now) > Late)
+        if (time.GetElapsedTime(_ticked, now) > Late)
         {
             _since = now;
         }

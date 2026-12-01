@@ -10,14 +10,20 @@ public delegate void LineHandler(ReadOnlySpan<byte> line);
 /// UTF-8, so lines are cut before any decoding.
 /// </summary>
 /// <param name="maxLength">Past this many bytes, a line is longer than anything the other end may send.</param>
-public sealed class LineBuffer(int maxLength)
+/// <param name="dropLong">
+/// Whether a longer line is dropped to its end, as a line missed, and the lines after it read on, rather than the pipe
+/// given up on: for an end that is trusted to speak the protocol, but not with every line it writes.
+/// </param>
+public sealed class LineBuffer(int maxLength, bool dropLong = false)
 {
     private byte[] _pending = [];
     private int _length;
+    private bool _dropping;
 
     /// <summary>
     /// Hands <paramref name="line"/> each line <paramref name="bytes"/> completes. Throws <see cref="InvalidDataException"/>
-    /// once a line outgrows the longest allowed: whatever is on the other end does not speak this protocol.
+    /// once a line outgrows the longest allowed, unless such lines are dropped: whatever is on the other end does not speak
+    /// this protocol.
     /// </summary>
     public void Add(ReadOnlySpan<byte> bytes, LineHandler line)
     {
@@ -25,15 +31,19 @@ public sealed class LineBuffer(int maxLength)
         int end;
         while ((end = bytes.IndexOf((byte)'\n')) >= 0)
         {
-            if (_length == 0)
+            if (_length == 0 && !_dropping && end <= maxLength)
             {
                 line(bytes[..end]);
             }
             else
             {
                 Keep(bytes[..end]);
-                line(_pending.AsSpan(0, _length));
-                _length = 0;
+                if (!_dropping)
+                {
+                    line(_pending.AsSpan(0, _length));
+                }
+
+                (_length, _dropping) = (0, false);
             }
 
             bytes = bytes[(end + 1)..];
@@ -44,9 +54,17 @@ public sealed class LineBuffer(int maxLength)
 
     private void Keep(ReadOnlySpan<byte> bytes)
     {
+        if (_dropping)
+        {
+            return;
+        }
+
         if (_length + bytes.Length > maxLength)
         {
-            throw new InvalidDataException("A line from the pipe is longer than any the other end may send.");
+            (_length, _dropping) = dropLong
+                ? (0, true)
+                : throw new InvalidDataException("A line from the pipe is longer than any the other end may send.");
+            return;
         }
 
         if (_length + bytes.Length > _pending.Length)
