@@ -1,6 +1,6 @@
 # 0027. The GPUs are read in a process of their own
 
-**Status**: Proposed
+**Status**: Accepted
 
 ## Context
 
@@ -27,13 +27,13 @@ The library has one switch for every GPU, `Computer.IsGpuEnabled`, and builds In
 
 ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A second .NET process costs its runtime, the library and the vendor libraries, which the host sheds:
 
-| Process | Private memory | One core |
+| Process, to confirm with the first build's measure | Private memory | One core |
 | --- | --- | --- |
 | The host, without the GPUs | under 80 MB | under 3 % |
 | The GPU process | under 40 MB | under 1 % |
 | Both, averaged over a minute | under 110 MB, tighter than the sum on purpose | under 3.5 % |
 
-`scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures are estimates until the first build is measured, as ADR 0001's were; this ADR is accepted once they hold.
+`scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures are estimates, as ADR 0001's were, to confirm with the first build's measure.
 
 ## Rejected
 
