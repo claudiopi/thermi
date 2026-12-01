@@ -120,7 +120,7 @@ internal static class CoreDumps
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                unread.Add(new ReportGap(name, file, $"This user may not read it: {ex.Message}"));
+                unread.Add(new ReportGap(name, file, $"It could not be read: {ex.Message}"));
             }
         }
     }

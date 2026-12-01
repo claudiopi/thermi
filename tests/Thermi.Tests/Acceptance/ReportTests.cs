@@ -33,7 +33,8 @@ public sealed partial class ReportTests : IDisposable
         // The PC's sensors with the address Windows gives it, which says where the PC is.
         var located = SystemSensors.With(TestRecordings.Read(TestRecordings.Admin), new SystemFacts(TimeSpan.FromHours(3), 0x0700000A, null));
         _rig.Sensors = () => new RecordedFeed([located]);
-        _rig.Events = Recorded("events.xml");
+        // As the event log's reader gives them, and one cut short.
+        _rig.Events = [.. Recorded("events.xml"), "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"];
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
         Log(_rig.UserLogs, "thermi.log", "2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Overlay: started\n");
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "pc-logs"), "thermi-sensors.log", "a line\n");
@@ -81,9 +82,10 @@ public sealed partial class ReportTests : IDisposable
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode((string)answer["path"]!));
         }
 
-        // Only thermi's events of the week: the service's warning, and Windows' crash events of thermi.exe and thermi-cli.exe.
+        // Only thermi's events of the week: the service's critical, warning and verbose ones, and Windows' crash events of
+        // thermi.exe and thermi-cli.exe; none short of a time.
         var events = zip["events.log"].Split('\n').Where(line => line.Length > 0 && !line.StartsWith(' ')).ToList();
-        Assert.Equal(4, events.Count);
+        Assert.Equal(6, events.Count);
         Assert.DoesNotContain("Thermi.Windows.Tests.exe", zip["events.log"], StringComparison.Ordinal);
         Assert.DoesNotContain("LiveKernelEvent", zip["events.log"], StringComparison.Ordinal);
         var snapshot = SnapshotJson.Read(zip["snapshot.json"])!;
@@ -120,6 +122,8 @@ public sealed partial class ReportTests : IDisposable
         var raised = await _rig.RunAsync("report");
         Assert.Equal((1, false), (raised.Exit, (bool)raised.Json["done"]!));
         Assert.Empty(Directory.EnumerateFiles(_rig.Here));
+        await McpSession.RunAsync(_rig, async session => Assert.True((await session.CallAsync("report")).Error));
+        Assert.False(Directory.Exists(Path.Combine(_rig.UserLogs, "reports")));
 
         _rig.Raised = false;
         _rig.Remote = true;

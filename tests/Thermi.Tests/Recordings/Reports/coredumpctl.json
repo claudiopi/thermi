@@ -3,4 +3,8 @@
 {"time":1795350645000000,"pid":4103,"uid":1000,"gid":1000,"sig":6,"corefile":"present","exe":"/usr/lib/thermi/thermi","size":11534336},
 {"time":1795347045000000,"pid":4104,"uid":1000,"gid":1000,"sig":11,"corefile":"present","exe":"/usr/lib/thermi/thermi","size":11534336},
 {"time":1795358000000000,"pid":4105,"uid":1000,"gid":1000,"sig":11,"corefile":"present","exe":"/usr/bin/gnome-shell","size":52428800},
-{"time":1795343445000000,"pid":4106,"uid":971,"gid":971,"sig":11,"corefile":"inaccessible","exe":"/usr/lib/thermi/thermi-sensors"}]
+{"time":1795343445000000,"pid":4106,"uid":971,"gid":971,"sig":11,"corefile":"inaccessible","exe":"/usr/lib/thermi/thermi-sensors"},
+{"time":1795340000000000,"uid":1000,"gid":1000,"sig":11,"corefile":"present","exe":"/usr/lib/thermi/thermi","size":11534336},
+{"time":1795339000000000,"pid":"4108","uid":1000,"gid":1000,"sig":11,"corefile":"present","exe":"/usr/lib/thermi/thermi"},
+{"time":1795338000000000,"pid":4109,"uid":1000,"gid":1000,"sig":11,"exe":"/usr/lib/thermi/thermi"},
+null]

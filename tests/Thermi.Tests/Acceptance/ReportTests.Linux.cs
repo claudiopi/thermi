@@ -32,7 +32,9 @@ public sealed partial class ReportTests
         var listed = coredumpctl is "listed" or "unsaved"
             ? await File.ReadAllTextAsync(Recording("coredumpctl.json"), TestContext.Current.CancellationToken)
             : null;
-        _rig.Cores = new KeptCores(listed, apport ? Directory.GetFiles(Recording("apport")) : null)
+        // apport's files as find listed them, one gone since.
+        string[] crashes = [.. Directory.GetFiles(Recording("apport")), Path.Combine(Recording("apport"), "_usr_lib_thermi_thermi.1003.crash")];
+        _rig.Cores = new KeptCores(listed, apport ? crashes : null)
         {
             Unlisted = coredumpctl == "failed" ? "coredumpctl list ended with 1: Failed to acquire bus." : null,
             Elsewhere = apport ? ["/var/crash/_usr_lib_thermi_thermi-sensors.971.crash", "/var/crash/_usr_bin_gnome-shell.120.crash"] : [],
@@ -48,9 +50,10 @@ public sealed partial class ReportTests
         Assert.Empty(_rig.CoresSaved);
 
         // thermi's lines of the week, in time's order: the service's, systemd's of its unit, one that is no UTF-8,
-        // systemd-coredump's of its core, with the stack, and the overlay's.
+        // systemd-coredump's of its core, with the stack, one only its process names, and the overlay's; not one cut short
+        // or with no time.
         var journal = zip["journal.log"].Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.StartsWith(' ')).ToList();
-        Assert.Equal(journalRead ? 5 : 1, journal.Count);
+        Assert.Equal(journalRead ? 6 : 1, journal.Count);
         Assert.Equal(journal.Order(StringComparer.Ordinal), journal);
         var why = plain["missing"]!.AsArray()
             .Where(gap => (string)gap!["part"]! == "journal.log")
@@ -79,9 +82,10 @@ public sealed partial class ReportTests
         }
         else
         {
-            // Only apport's file of thermi's own executable: not one named for it that another program left. The service's,
-            // which its own user owns, is named.
+            // Only apport's file of thermi's own executable: not one named for it that another program left, nor one that
+            // names none before its core. The service's, which its own user owns, is named, as is one gone since it was listed.
             Assert.Equal(apport ? ["dumps/thermi.1000.crash"] : [], held);
+            Assert.Equal(apport, gaps.Any(gap => gap.Item1 == "dumps/thermi.1003.crash"));
             Assert.Equal(apport, gaps.Contains(("dumps/thermi-sensors.971.crash", "/var/crash/_usr_lib_thermi_thermi-sensors.971.crash")));
             Assert.DoesNotContain(gaps, gap => gap.Item2.Contains("gnome-shell", StringComparison.Ordinal));
         }

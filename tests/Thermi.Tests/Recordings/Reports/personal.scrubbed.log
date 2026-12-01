@@ -18,3 +18,7 @@
 2026-11-22 15:30:40.170 +00:00 81.170123 4242 WRN Thermi.App.Ping.PingReader: Ping [ping-host-4] failed
 2026-11-22 15:30:40.180 +00:00 81.180123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"[ping-host-5]"}
 2026-11-22 15:30:40.190 +00:00 81.190123 4242 INF Thermi.Fixture: Hosts pinged before: [ping-host-3], [ping-host-4] and [ping-host-5]
+2026-11-22 15:30:40.200 +00:00 81.200123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: [{"kind":"thermi","field":"refresh","value":2},{"kind":"thermi","field":"pingHost","value":"[ping-host-6]"}]
+2026-11-22 15:30:40.210 +00:00 81.210123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"refresh","value":3}
+2026-11-22 15:30:40.220 +00:00 81.220123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":null}
+2026-11-22 15:30:40.230 +00:00 81.230123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"cut.exa
