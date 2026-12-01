@@ -164,15 +164,13 @@ jobs:
       # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
       # package and version its name says, and only sha256sum reads a file before that.
       - id: apt-image
-        run: printf 'os=apt-%s-\nimage=apt-%s-%s-\n' "$ImageOS" "$ImageOS" "$ImageVersion" >> "$GITHUB_OUTPUT"
+        run: echo "os=apt-$ImageOS-" >> "$GITHUB_OUTPUT"
       - id: apt-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
-          key: ${{ steps.apt-image.outputs.image }}
-          restore-keys: |
-            ${{ steps.apt-image.outputs.image }}
-            ${{ steps.apt-image.outputs.os }}
+          key: ${{ steps.apt-image.outputs.os }}
+          restore-keys: ${{ steps.apt-image.outputs.os }}
       - run: |
           sudo apt-get update
           mkdir -p ~/apt-archives
@@ -212,7 +210,7 @@ jobs:
         run: |
           sudo apt-get autoclean
           rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
-          echo "key=${{ steps.apt-image.outputs.image }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -232,7 +230,9 @@ jobs:
       # Saved whatever the tests ended with, under a name of what it holds, when that differs from what was restored.
       - id: container-apt-key
         if: always()
-        run: echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: |
+          for folder in ~/container-apt/*/; do [ -d "$folder" ] && echo "$(basename "$folder"): $(find "$folder" -name '*.deb' | wc -l) kept"; done
+          echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - if: always() && steps.container-apt-key.outputs.key != steps.container-apt.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

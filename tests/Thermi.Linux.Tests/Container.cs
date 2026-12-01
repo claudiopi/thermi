@@ -3,8 +3,9 @@ namespace Thermi.Linux.Tests;
 /// <summary>
 /// A clean container of a distribution, root inside it and no one on the PC, for what a test cannot do as the person:
 /// other users, systemd, installing a package. The packages the build packed are in it, read only, at <see cref="Packages"/>,
-/// and a folder of the test's at <see cref="Work"/>. Ending it removes it, the image it booted from, and the distribution's
-/// image when the test pulled it.
+/// and a folder of the test's at <see cref="Work"/>; with THERMI_APT_CACHE set, a Debian or Ubuntu container keeps apt's
+/// downloads in that folder of the PC's too. Ending it removes it, the image it booted from, and the distribution's image
+/// when the test pulled it.
 /// </summary>
 internal sealed class Container(OwnSession session, string id, IReadOnlyList<string> images) : IAsyncDisposable
 {
@@ -31,24 +32,25 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
     // file is taken where its hash is the one the signed index gives for the package and version its name says, as apt
-    // itself trusts a file in its folder by its size, and dropped where not, which drops what the mirror replaced since;
-    // only sha256sum reads a file before that. After each install, what apt downloaded is kept, each file moved in whole,
-    // as containers side by side share the folder; a move a killed container left half done goes after a while.
+    // itself trusts a file in its folder by its size; only sha256sum reads a file before that. A file whose package the
+    // index lists without that hash, as one the mirror replaced since, is dropped; one whose index did not come stays. After
+    // each install, what apt downloaded is kept, each file moved in whole, as containers side by side share the folder; a
+    // move a killed container left half done goes after a while.
     private const string KeepsDebs = """
         rm -f /etc/apt/apt.conf.d/docker-clean
         cat > /usr/local/sbin/thermi-apt-in <<'EOF'
         #!/bin/sh
         cd /thermi-apt || exit 0
         find . -maxdepth 1 -name '.*.deb.*' -mmin +10 -delete
+        name() { basename "$1" .deb | sed 's/_.*//'; }
         ref() { basename "$1" .deb | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
-        signed=$(for deb in *.deb; do [ -e "$deb" ] && ref "$deb"; done | xargs -r apt-cache show 2>/dev/null \
+        signed=$(for deb in *.deb; do [ -e "$deb" ] && name "$deb"; done | sort -u | xargs -r apt-cache show 2>/dev/null \
             | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
-        [ -n "$signed" ] || exit 0
         for deb in *.deb; do
             [ -e "$deb" ] && [ ! -e "/var/cache/apt/archives/$deb" ] || continue
             if printf '%s\n' "$signed" | grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)"; then
                 cp "$deb" /var/cache/apt/archives/
-            else
+            elif printf '%s\n' "$signed" | awk -v n="$(name "$deb")=" 'index($0, n) == 1 { f = 1 } END { exit !f }'; then
                 rm -f "$deb"
             fi
         done
@@ -58,7 +60,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         #!/bin/sh
         for deb in /var/cache/apt/archives/*.deb; do
             [ -e "$deb" ] && [ ! -e "/thermi-apt/${deb##*/}" ] || continue
-            cp "$deb" "/thermi-apt/.${deb##*/}.$$" && mv "/thermi-apt/.${deb##*/}.$$" "/thermi-apt/${deb##*/}"
+            part=$(mktemp -p /thermi-apt ".${deb##*/}.XXXXXX") && cp "$deb" "$part" && chmod 644 "$part" && mv "$part" "/thermi-apt/${deb##*/}"
         done
         exit 0
         EOF
@@ -202,7 +204,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     private static bool Debs(string image) => image.StartsWith("ubuntu", StringComparison.Ordinal) || image.StartsWith("debian", StringComparison.Ordinal);
 
-    // A distribution's kept downloads in a folder of its own, as two releases' packages of one name differ.
+    // A distribution's kept downloads in a folder of its own, as two releases' packages of one name differ; --volume, as the
+    // first run makes the folder.
     private static string[] Kept(string distribution) =>
         AptCache is not null && Debs(distribution) ? ["--volume", $"{Path.Combine(AptCache, distribution.Replace(':', '-'))}:{AptKept}"] : [];
 
