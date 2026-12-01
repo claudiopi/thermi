@@ -217,7 +217,24 @@ jobs:
           key: ${{ steps.apt-save.outputs.key }}
       # The tests' own user manager runs in a scope the runner's own delegates, which only a lingering user has.
       - run: sudo loginctl enable-linger "$(id -un)"
-      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # The package tests' containers install from the same mirrors, so what their apt downloads is kept too, a folder per
+      # distribution, which each container checks against its signed index before it takes a file (tests/Thermi.Linux.Tests/Container.cs).
+      - id: container-apt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-apt
+          key: container-apt-
+          restore-keys: container-apt-
+      - run: mkdir -p ~/container-apt && THERMI_APT_CACHE="$HOME/container-apt" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # Saved whatever the tests ended with, under a name of what it holds, when that differs from what was restored.
+      - id: container-apt-key
+        if: always()
+        run: echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.container-apt-key.outputs.key != steps.container-apt.outputs.cache-matched-key
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-apt
+          key: ${{ steps.container-apt-key.outputs.key }}
       # What the job measured, for the 📊 Stats dashboard.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

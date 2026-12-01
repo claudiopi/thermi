@@ -24,6 +24,42 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     private static readonly string[] Idle = ["sleep", "infinity"];
 
+    // A folder of the PC's where apt's downloads outlast the containers, as the CI's cache restores and saves them.
+    private static readonly string? AptCache = Environment.GetEnvironmentVariable("THERMI_APT_CACHE") is { Length: > 0 } folder ? folder : null;
+
+    private const string AptKept = "/thermi-apt";
+
+    // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
+    // file is taken where its hash is the one the signed index gives, as apt itself trusts a file in its folder by its size,
+    // and dropped where not, which drops what the mirror replaced since. After each install, what apt downloaded is kept,
+    // each file moved in whole, as containers side by side share the folder.
+    private const string KeepsDebs = """
+        rm -f /etc/apt/apt.conf.d/docker-clean
+        cat > /usr/local/sbin/thermi-apt-in <<'EOF'
+        #!/bin/sh
+        for deb in /thermi-apt/*.deb; do
+            [ -e "$deb" ] && [ ! -e "/var/cache/apt/archives/${deb##*/}" ] || continue
+            sum=$(sha256sum "$deb" | cut -d' ' -f1)
+            ref=$(dpkg-deb -W --showformat='${Package}=${Version}' "$deb")
+            if apt-cache show "$ref" 2>/dev/null | grep -qx "SHA256: $sum"; then cp "$deb" /var/cache/apt/archives/; else rm -f "$deb"; fi
+        done
+        exit 0
+        EOF
+        cat > /usr/local/sbin/thermi-apt-out <<'EOF'
+        #!/bin/sh
+        for deb in /var/cache/apt/archives/*.deb; do
+            [ -e "$deb" ] && [ ! -e "/thermi-apt/${deb##*/}" ] || continue
+            cp "$deb" "/thermi-apt/.${deb##*/}.$$" && mv "/thermi-apt/.${deb##*/}.$$" "/thermi-apt/${deb##*/}"
+        done
+        exit 0
+        EOF
+        chmod +x /usr/local/sbin/thermi-apt-in /usr/local/sbin/thermi-apt-out
+        cat > /etc/apt/apt.conf.d/81thermi-tests-cache <<'EOF'
+        APT::Update::Post-Invoke { "/usr/local/sbin/thermi-apt-in"; };
+        DPkg::Post-Invoke { "/usr/local/sbin/thermi-apt-out"; };
+        EOF
+        """;
+
     private string Id { get; } = id;
 
     /// <summary>
@@ -39,13 +75,14 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         string[] owned = [booting, .. await PulledAsync(session, image, cancel).ConfigureAwait(false)];
         try
         {
-            await using (var plain = await RunAsync(session, image, work, [], Idle, [], cancel).ConfigureAwait(false))
+            await using (var plain = await RunAsync(session, image, work, Kept(image), Idle, [], cancel).ConfigureAwait(false))
             {
-                await plain.MustAsync($"{Mirrors.Of(image)} && {Installs(image, "systemd")}", cancel).ConfigureAwait(false);
+                var keeps = AptCache is not null && Debs(image) ? $"{KeepsDebs.ReplaceLineEndings("\n")}\n" : "";
+                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}", cancel).ConfigureAwait(false);
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 
-            return await BootedAsync(session, booting, work, owned, cancel).ConfigureAwait(false);
+            return await BootedAsync(session, image, booting, work, owned, cancel).ConfigureAwait(false);
         }
         catch
         {
@@ -97,14 +134,15 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // its own groups, never the PC's, with no device or other privilege of the PC's. Its root reads which file a service's
     // process runs, as a PC's root does, which takes the right to trace the container's own processes. Booted, systemd says
     // READY=1 on the socket its environment names, as it tells any container manager.
-    private static async Task<Container> BootedAsync(OwnSession session, string booting, string work, string[] owned, CancellationToken cancel)
+    private static async Task<Container> BootedAsync(
+        OwnSession session, string distribution, string booting, string work, string[] owned, CancellationToken cancel)
     {
         var socket = $"ready-{Guid.NewGuid():N}";
         var ready = await Readiness.ListenAsync(session, Path.Combine(work, socket), cancel).ConfigureAwait(false);
         string[] options =
         [
             "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--cap-add", "SYS_ADMIN", "--cap-add", "SYS_PTRACE",
-            "--security-opt", "apparmor=unconfined", "--env", $"NOTIFY_SOCKET={Work}/{socket}",
+            "--security-opt", "apparmor=unconfined", "--env", $"NOTIFY_SOCKET={Work}/{socket}", .. Kept(distribution),
         ];
         string[] boot = ["/bin/sh", "-c", "mount -o remount,rw /sys/fs/cgroup && exec /lib/systemd/systemd"];
         var booted = await RunAsync(session, booting, work, options, boot, owned, cancel).ConfigureAwait(false);
@@ -147,6 +185,12 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     // Docker's --mount, not -v, which makes a missing folder instead of failing.
     private static string Mount(string from, string to) => $"--mount=type=bind,source={from},target={to},readonly";
+
+    private static bool Debs(string image) => image.StartsWith("ubuntu", StringComparison.Ordinal) || image.StartsWith("debian", StringComparison.Ordinal);
+
+    // A distribution's kept downloads in a folder of its own, as two releases' packages of one name differ.
+    private static string[] Kept(string distribution) =>
+        AptCache is not null && Debs(distribution) ? ["--volume", $"{Path.Combine(AptCache, distribution.Replace(':', '-'))}:{AptKept}"] : [];
 
     private static async Task<Container> RunAsync(
         OwnSession session, string image, string work, string[] options, string[] command, IReadOnlyList<string> images, CancellationToken cancel)
