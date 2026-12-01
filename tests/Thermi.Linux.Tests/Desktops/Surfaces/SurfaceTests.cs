@@ -37,8 +37,10 @@ public sealed partial class SurfaceTests
 
     // An overlay hidden and shown again, as by its menu's Hide, the hide hotkey or a full-screen window, lets go of its window
     // and makes another each time, whose objects GTK must free on its main loop: one freed on .NET's finalizer thread meets
-    // what the main loop does then, and crashes thermi now and then, so thermi logs each it sees. A small first generation
-    // has .NET collect every few edits, while GirCore's copies of the last signals' arguments still hold the windows.
+    // what the main loop does then, and crashes thermi now and then, so thermi logs each it sees. A handler left connected to
+    // one, as the X11 surface's layout was, has GLib abort thermi now and then as the finalizer invalidates its closure while
+    // the object dies on the main loop. A small first generation has .NET collect every few edits, while GirCore's copies of
+    // the last signals' arguments still hold the windows.
     [Theory(Timeout = Bound.Test)]
     [InlineData(ChurnCase.X11)]
     [InlineData(ChurnCase.KWin)]

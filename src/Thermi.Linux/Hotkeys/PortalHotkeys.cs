@@ -168,16 +168,17 @@ internal sealed class PortalHotkeys : IHotkeyGrab
         var path = $"{Desktop}/request/{sender}/{token}";
         var answered = new TaskCompletionSource<GLib.Variant>(TaskCreationOptions.RunContinuationsAsynchronously);
         Gio.DBusProxy? request = null;
+        var handlers = new MainLoopRelease.Handlers();
         try
         {
             request = Listen(path, Request);
-            request.OnGSignal += (_, heard) =>
+            handlers.On(Gio.DBusProxy.GSignalSignal, request, (_, heard) =>
             {
                 if (heard.SignalName == "Response")
                 {
                     answered.TrySetResult(heard.Parameters);
                 }
-            };
+            });
             await _bus.CallAsync(Portal, Desktop, Shortcuts, method, GLib.Variant.NewTuple(args(token)));
             var response = await answered.Task.WaitAsync(cancel);
             return response.GetTypeString() == "(ua{sv})" && response.GetChildValue(0).GetUint32() == 0 ? response.GetChildValue(1) : null;
@@ -196,6 +197,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
         {
             // Every way out, a fault no catch takes among them, comes back to the main loop, where the request is let go.
             await Callbacks.OnMainLoop();
+            handlers.Disconnect();
             if (request is not null)
             {
                 MainLoopRelease.Hold(_log, request);

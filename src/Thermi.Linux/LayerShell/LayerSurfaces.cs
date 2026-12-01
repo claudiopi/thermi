@@ -238,7 +238,7 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
         }
     }
 
-    private static void Made(Gtk.Window window)
+    private static void Made(Gtk.Window window, MainLoopRelease.Handlers _)
     {
         LayerShellLibrary.Init(window);
         LayerShellLibrary.SetNamespace(window, "thermi");
