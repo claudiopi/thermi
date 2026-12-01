@@ -15,9 +15,6 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 {
     public static readonly TimeSpan StorageEvery = TimeSpan.FromSeconds(5);
 
-    // The id the GPUs' opening again goes by among the devices' updates.
-    private const string Reopened = "/gpus/reopened";
-
     private readonly Computer _computer = new()
     {
         IsCpuEnabled = true,
@@ -59,7 +56,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         try
         {
             OpenOrRescan();
-            var (reopen, gpusWait) = Reopening();
+            var (reopen, gpusWait) = Reopening.Next([.. _computer.Hardware.Where(IsGpu).Select(gpu => gpu.Identifier.ToString())]);
             var adapters = _adapters.Of([.. _computer.Hardware
                 .Where(hardware => hardware.HardwareType == HardwareType.Network)
                 .Select(hardware => hardware.Identifier.ToString())]);
@@ -126,27 +123,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private static TimeSpan RestOf(IHardware hardware) => IsGpu(hardware) ? GpuRest : TimeSpan.Zero;
 
-    // A GPU back from its rest is read through the GPUs opened again: the library keeps NVML's handle from before a driver
-    // reset, which then faults in a way .NET cannot catch. The opening is an update of its own, so one that blocks on a
-    // driver still recovering holds back no other device, and the GPUs wait for it. Not while another GPU's update runs,
-    // which closing would pull from under.
-    private (DeviceUpdate[] Reopen, bool GpusWait) Reopening()
-    {
-        if (_updates.Updating(Reopened))
-        {
-            return ([], true);
-        }
-
-        var gpus = _computer.Hardware.Where(IsGpu).Select(gpu => gpu.Identifier.ToString()).ToList();
-        var woke = gpus.Where(_updates.Woke).ToList();
-        if (woke.Count == 0 || gpus.Any(_updates.Updating))
-        {
-            return ([], false);
-        }
-
-        woke.ForEach(_updates.Wake);
-        return ([new DeviceUpdate(Reopened, "the GPUs again", () => _threads.Run(ReopenGpus), Due: true)], true);
-    }
+    private GpuReopening Reopening => field ??= new GpuReopening(_updates, () => _threads.Run(ReopenGpus), slow, time);
 
     private void ReopenGpus()
     {

@@ -223,7 +223,7 @@ internal static class Program
                 ? string.Create(CultureInfo.InvariantCulture, $"took {took.TotalSeconds:0.0} s; the other devices were read without waiting for it. ")
                 : string.Create(CultureInfo.InvariantCulture, $"failed after {took.TotalSeconds:0.0} s ({failed.GetType().Name}: {failed.Message}); ")
                     + "its last values were kept. ")
-            + "Another program that reads or controls the same hardware, as a fan controller, may be holding it.";
+            + "Another program that reads or controls the same hardware, as a fan controller, may be holding it, or its driver may be resetting.";
 
     // Ctrl+C stops serving, and only serving: a dump it ends as it ends any program.
     private static async Task ServeAsync(SensorPipeServer server, TextWriter output, CancellationToken stop)

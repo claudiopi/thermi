@@ -68,6 +68,18 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     /// <summary>Whether a device rests, woke or not.</summary>
     public bool Rests(string id) => _resting.ContainsKey(id);
 
+    /// <summary>Starts a device's rest over from now, as when what would wake it failed.</summary>
+    public void RestAgain(string id)
+    {
+        if (_resting.TryGetValue(id, out var resting))
+        {
+            _resting[id] = (time.GetTimestamp(), resting.For);
+        }
+    }
+
+    /// <summary>Makes a device held back, not due, late from now: its last values go out as any late device's.</summary>
+    public void Hold(string id) => _late.TryAdd(id, time.GetTimestamp());
+
     public async Task<IReadOnlyDictionary<string, DeviceRead>> UpdateAsync(IReadOnlyList<DeviceUpdate> devices, CancellationToken stop)
     {
         Returned();
@@ -75,7 +87,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         foreach (var device in devices)
         {
             stop.ThrowIfCancellationRequested();
-            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due && !Resting(device) ? await UpdateAsync(device, stop) : Kept(device.Id);
+            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due && !Rests(device.Id) ? await UpdateAsync(device, stop) : Kept(device.Id);
         }
 
         return read;
@@ -149,8 +161,6 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         _updated[id] = ended;
         _late.Remove(id);
     }
-
-    private bool Resting(DeviceUpdate device) => _resting.ContainsKey(device.Id);
 
     // Marking it late too keeps its last values going out, then missing, as for any late device.
     private void Rest(string id, TimeSpan rest, long began, long ended)
