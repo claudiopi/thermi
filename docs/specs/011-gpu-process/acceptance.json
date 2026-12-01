@@ -4,14 +4,14 @@
     {
       "id": "A1",
       "covers": ["R1", "R5", "R9", "R12", "R19"],
-      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an NVIDIA GPU, whose GPUs its child replays after `--gpus`' own startup, when the child is killed, faults with an access violation, falls silent, writes no first line, or reports failed reads under many names, then the CPU's and the fans' values go out every second throughout, the GPUs' age out, a dead child ends with its own exit code in the host's log, the access violation's for a fault, the next child starts once its rest has passed, and the reads logged are the kept GPUs', capped.",
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an NVIDIA GPU, whose GPUs its child replays after `--gpus`' own startup, when the child is killed, faults with an access violation, falls silent, writes no first line, or reports failed reads under many names, then the CPU's and the fans' values go out every second throughout, the GPUs' age out, a dead child ends with its own exit code in the host's log, the access violation's for a fault, with the silence limit long enough for Windows' report, the next child starts once its rest has passed, and the reads logged are the kept GPUs', capped.",
       "check": "AGpuChildThatDiesBlanksOnlyTheGpus",
       "passes": false
     },
     {
       "id": "A2",
       "covers": ["R12", "R13", "R16"],
-      "description": "Given a table of deaths, asks and ticks on the counter: a first death, deaths in a row past the cap, 10 minutes of reads with no death, asks for a successor a minute apart, and a tick whose gap the unbiased interrupt time lacks, when the rules say when the next child may start and whether the PC slept, then a first death rests a minute, doubling to 10, a minute again after the quiet 10 minutes, repeated asks are held back as deaths are, and a sleep starts the 10 s count over.",
+      "description": "Given a table of deaths, asks and ticks on the counter: a first death, deaths in a row past the cap, 10 minutes of reads with no death, asks for a successor a minute apart, and a tick that comes late, when the rules say when the next child may start and whether the PC slept, then a first death rests a minute, doubling to 10, a minute again after the quiet 10 minutes, repeated asks are held back as deaths are, and a sleep starts the 10 s count over.",
       "check": "TheNextGpuChildWaitsItsRest",
       "passes": false
     },
@@ -39,7 +39,7 @@
     {
       "id": "A6",
       "covers": ["R1", "R2", "R4", "R6"],
-      "description": "Given the tests' executable as the host at below-normal priority, starting the shipped thermi-sensors --gpus with an nvapi64.dll planted in the working folder, and thermi-sensors --dump --seconds run in the same folder, when each reads and the pipe is closed, then the child runs below normal with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines, and exits once its pipe breaks, and the dump loads no planted file and starts no child.",
+      "description": "Given the tests' executable as the host above normal, starting the shipped thermi-sensors --gpus with an nvapi64.dll planted in the working folder, and thermi-sensors --dump --seconds run in the same folder, when each reads and the pipe is closed, then the child runs above normal with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines, and exits once its pipe breaks, and the dump loads no planted file and starts no child.",
       "check": "AGpuChildStartsAsItsHostSays",
       "passes": false
     },

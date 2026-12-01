@@ -2,7 +2,7 @@
 
 **Status**: draft. Progress: 0 of 11 tasks. Current block: none, waiting for approval.
 
-Each step's layer: A2, A5 and A7 in `Thermi.Tests`, on Core's rules; A1, A3, A4 and A6 in `Thermi.Windows.Tests`, with the tests' executable as the host at below-normal priority, on a desktop of the tests' own, unelevated, and a test child that acts only on the test's signal; A8 in `Thermi.Windows.Tests`, on the child's source on a fake clock.
+Each step's layer: A2, A5 and A7 in `Thermi.Tests`, on Core's rules; A1, A3, A4 and A6 in `Thermi.Windows.Tests`, with the tests' executable as the host above normal, on a desktop of the tests' own, unelevated, and a test child that acts only on the test's signal; A8 in `Thermi.Windows.Tests`, on the child's source on a fake clock.
 
 ## B1. Red first
 
@@ -27,5 +27,5 @@ Each step's layer: A2, A5 and A7 in `Thermi.Tests`, on Core's rules; A1, A3, A4 
 ## B5. Costs, checks and docs
 
 - [ ] T9. `scripts/measure.ps1`: the host and the child by process id and parent, the first line's warning, a minute with no replacement, and the new budgets (R18).
-- [ ] T10. `docs/RELEASES.md` once the code lands: "A GPU driver reset" also updates the driver under the overlay and expects the CPU and fans never to stop; a new "A killed GPU process" ends the child twice within a minute, reads with `thermi-cli` twice in a row, and expects `tasklist /m nvapi64.dll` to list no host process; "Costs at rest" names the child's budget and its first line; a fault planted under `--user` shows no dialog and leaves its Application Error event. They run on a PC with an NVIDIA GPU (R5, R18, R19).
+- [ ] T10. `docs/RELEASES.md` once the code lands: "A GPU driver reset" also updates the driver under the overlay and expects the CPU and fans never to stop; a new "A killed GPU process" ends the child twice within a minute, reads with `thermi-cli` twice in a row, and expects `tasklist /m nvapi64.dll` to list no host process; "Costs at rest" names the child's budget and its first line; a fault planted under `--user` shows no dialog and leaves its Application Error event. A per-user install sleeps and wakes, also on a Modern Standby laptop, and the GPUs read at once with no death logged. They run on a PC with an NVIDIA GPU (R5, R13, R18, R19).
 - [ ] T11. `AGENTS.md` (the map's "the only one that loads LibreHardwareMonitor" and `scripts/measure.ps1`'s budgets), `docs/ARCHITECTURE.md`, the project's README, and ADR 0027's budget once measured.
