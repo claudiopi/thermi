@@ -28,7 +28,7 @@ A GPU's vendor library runs inside the process that reads every sensor, and when
 - R10. A child starts with the host's first read after it had none: a client starting to listen, or the service's read as the PC resumes. That read waits up to 2 s for the child's first line, the host's own opening running meanwhile, and does not wait while a rest holds the next child back. Until a first line, the host knows no GPU sensor, so the GPUs are left out, as a device that never read is.
 - R11. The child ends a minute after the host's last read, so calls of `thermi-cli` in a row reuse it; under `--user`, which ends 10 s after its last client, it ends with that host.
 - R12. The child the host reads dies when it exits, writes no first line within the read limit (60 s), or no line for 10 s after it. The host ends it, writes it to its log with the exit code, lets the GPUs' values age out, and starts the next child after a rest: a minute, doubling to 10 minutes while children keep dying, back to a minute once the GPUs read for 10 minutes with no death.
-- R13. Every host tells a sleep the same way, with no event to wait on or race: when a tick of its own comes more than 5 s after the last, the 10 s count starts over. That covers sleep, Modern Standby, which suspends desktop processes, hibernation, a paused VM and a frozen host.
+- R13. Every host tells a sleep the same way, with no event to wait on or race: when a tick of its own comes more than 5 s after the last, the 10 s count starts over, and so does R12's limit of 60 s for a first line. That covers sleep, Modern Standby, which suspends desktop processes, hibernation, a paused VM and a frozen host.
 - R14. When the child's line asks for a successor, or the GPUs' rescan every 10 minutes comes due, the host starts the next child and, once that one's first line came, closes the old one's pipe, ending it if it has not exited 5 s later. Until then it reads the old one, so the GPUs never go missing, and a replaced child is neither logged nor counted as a death.
 - R15. A successor that dies before its first line is a death whose rest holds back only the next start, while the host reads the old child on. If the old child dies while a successor starts, the GPUs age out and the successor, once its first line comes, is the one read.
 - R16. An ask for a successor less than 10 minutes after the last one is held back as a death's rest is, doubling to 10 minutes, so a GPU that fails in every child costs one opening each rest, not one a minute.
@@ -60,3 +60,6 @@ A GPU's vendor library runs inside the process that reads every sensor, and when
 - Repeated asks for a successor are held back as deaths are (R16).
 - The child turns off the crash dialog with `WerSetFlags`, which keeps the report (R5).
 - What the host logs from a line is capped (R9).
+- The child opens the CPU group when the adapters' list cannot be read, too (R3).
+- A missed line counts as silence (R7).
+- `SetDefaultDllDirectories` applies to every process of `thermi-sensors`, the dump's too (R4).
