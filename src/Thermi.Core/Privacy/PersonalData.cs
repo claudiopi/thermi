@@ -94,7 +94,7 @@ public sealed class PersonalData
             var end = text.IndexOf('\n', start) is var newline and >= 0 ? newline : text.Length;
             foreach (var line in EscapedText.Levels(text[start..end]))
             {
-                found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, start)));
+                found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, text, start)));
             }
 
             start = end + 1;
@@ -115,18 +115,20 @@ public sealed class PersonalData
         {
             if (Personal(match) is var (part, kind, key))
             {
-                var bare = match.Groups["value"].Success && line[part.Index - 1] != '"';
-                yield return new Hit(match.Index, match.Length, Known: false, part.Index, part.Length, kind, key, bare);
+                var quote = match.Groups["value"].Success && line[part.Index - 1] != '"' ? "\"" : "";
+                yield return new Hit(match.Index, match.Length, Known: false, part.Index, part.Length, kind, key, quote);
             }
         }
     }
 
-    // A hit where it was written in the whole text, escapes and all.
-    private static Hit Placed(Hit hit, EscapedText line, int offset)
+    // A hit where it was written in the whole text, escapes and all. A number's placeholder is quoted as its key is written,
+    // as \" in JSON within a JSON string, so the text stays JSON.
+    private static Hit Placed(Hit hit, EscapedText line, string text, int offset)
     {
         var (start, length) = line.Written(hit.Start, hit.Length);
         var (part, partLength) = line.Written(hit.Part, hit.PartLength);
-        return hit with { Start = offset + start, Length = length, Part = offset + part, PartLength = partLength };
+        var quote = hit.Quote.Length == 0 ? "" : text.Substring(offset + start, line.Written(hit.Start, 1).Length);
+        return hit with { Start = offset + start, Length = length, Part = offset + part, PartLength = partLength, Quote = quote };
     }
 
     // Each hit from the left, a fact before a form where both start, and the longer first, as one search would take them. One
@@ -150,7 +152,7 @@ public sealed class PersonalData
             if (partEnd > part)
             {
                 var placeholder = Placeholder(hit.Kind, hit.Key);
-                scrubbed.Append(hit.Bare ? $"\"{placeholder}\"" : placeholder);
+                scrubbed.Append(hit.Quote).Append(placeholder).Append(hit.Quote);
             }
 
             at = Math.Max(part, partEnd);
@@ -163,7 +165,7 @@ public sealed class PersonalData
 
     private List<Hit> FactsIn(string text) =>
         [.. _facts.SelectMany(fact => fact.Spellings.SelectMany(written => Whole(text, written)
-            .Select(at => new Hit(at, written.Length, Known: true, at, written.Length, fact.Kind, fact.Key, Bare: false))))];
+            .Select(at => new Hit(at, written.Length, Known: true, at, written.Length, fact.Kind, fact.Key, Quote: ""))))];
 
     // Each place a fact is in the text as written, in any case, and not inside a longer word.
     private static IEnumerable<int> Whole(string text, string written)
@@ -276,6 +278,7 @@ public sealed class PersonalData
 
     private sealed record Fact(IReadOnlyList<string> Spellings, string Kind, string Key);
 
-    // Where a value starts and how long it is, and the part a placeholder takes, the whole of a fact and a form's value.
-    private sealed record Hit(int Start, int Length, bool Known, int Part, int PartLength, string Kind, string Key, bool Bare);
+    // Where a value starts and how long it is, the part a placeholder takes, the whole of a fact and a form's value, and the
+    // quote a number's placeholder takes on each side, as its key's is written.
+    private sealed record Hit(int Start, int Length, bool Known, int Part, int PartLength, string Kind, string Key, string Quote);
 }

@@ -11,7 +11,8 @@ namespace Thermi.Core.Privacy;
 /// finds is replaced where it was written. A plain text's backslash may start no escape, as one before a user's folder named
 /// <c>u0123456</c>, so the line is searched as written too. A quote an escape stands for stays as written, as it would end a
 /// JSON string early, and so does JSON's escaped backslash, which would escape the quote after it; URL's reads as a slash,
-/// which a path's every form takes.
+/// which a path's every form takes. So JSON in a JSON string is read one level deep: a quote within its values, or JSON
+/// nested in it again, keeps the backslashes that stay.
 /// </summary>
 internal sealed class EscapedText
 {
