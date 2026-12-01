@@ -112,14 +112,16 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
 
     // A drag ends with nothing of it on screen but the overlay, its marks gone: let go near a corner's mark it snaps there,
     // and with Alt held it stays where it was let go; with Esc pressed, which the press holds as the overlay's hotkey so no
-    // other app gets it, or Esc down as the mouse moves, or another window taking the mouse, as a menu or a dialog does, it
-    // goes back to its snap and the button let go after moves nothing.
+    // other app gets it, or Esc down as the mouse moves, or another window taking the mouse, as a menu or a dialog does, or
+    // the overlay hiding until the next paint, as a full-screen window hides it, it goes back to its snap and the button let
+    // go after moves nothing.
     [Theory]
     [InlineData("drop", "TopLeft")]
     [InlineData("alt", "free")]
     [InlineData("esc", "back")]
     [InlineData("esc-moved", "back")]
     [InlineData("lost", "back")]
+    [InlineData("hidden", "back")]
     public async Task ADragEndsWithNothingOfItLeftOnScreen(string end, string lands)
     {
         var settings = await Folder.LoadedAsync(new ThermiConfig());
@@ -138,6 +140,12 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             near = new Position(corner.X + 20, corner.Y + 20);
             DragBy(host, overlay, new Position(near.X - start.X, near.Y - start.Y));
             during.AddRange(Shown());
+            if (end == "hidden")
+            {
+                host.Overlays[0].Hide();
+                HostRun.Pump(host);
+            }
+
             End(host, overlay, end);
             written = HostRun.Comes(host, Folder.Clock, () => Folder.Text() != before);
             HostRun.Tick(host);
