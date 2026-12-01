@@ -26,4 +26,7 @@
 2026-11-22 15:30:40.223 +00:00 81.223123 4242 INF Thermi.Fixture: A MAC in a URL 02%3A00%3A5e%3A10%3A00%3A03, a folder C%3A%5CUsers%5Chazel%5CMusic and C%3A%5CUsers%5Crowan%5CMusic, 100%25 and 50%
 2026-11-22 15:30:40.224 +00:00 81.224123 4242 INF Thermi.Fixture: A plain C:\Users\u0123456\AppData, C%3A%5CUsers%5CJos%C3%A9%5CMusic, a broken run %C3 and %22quoted%22 as written
 2026-11-22 15:30:40.225 +00:00 81.225123 4242 INF Thermi.Fixture: Joined ORCHARD-7.0.0.8 once, a name whose end an address starts in
+2026-11-22 15:30:40.226 +00:00 81.226123 4242 INF Thermi.Fixture: Sensor escaped twice /nic/%257B3F2504E0-4F89-41D3-9A0C-0305E82C3304%257D/data/2
+2026-11-22 15:30:40.227 +00:00 81.227123 4242 INF Thermi.Fixture: JSON in a JSON string {"message": "{\"serialNumber\": \"S6B0NJ0R654321\", \"ssid\": \"Grey Heron\", \"serial\": 87654321}"}
+2026-11-22 15:30:40.228 +00:00 81.228123 4242 INF Thermi.Fixture: Past the layers undone %2525257B3F2504E0-4F89-41D3-9A0C-0305E82C3305%2525257D, and one more %252525257B3F2504E0-4F89-41D3-9A0C-0305E82C3306%252525257D stays
 2026-11-22 15:30:40.230 +00:00 81.230123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"cut.exa

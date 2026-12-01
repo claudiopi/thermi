@@ -26,4 +26,7 @@
 2026-11-22 15:30:40.223 +00:00 81.223123 4242 INF Thermi.Fixture: A MAC in a URL [mac-3], a folder C%3A%5CUsers%5C[user-2]%5CMusic and [folder-1]%5CMusic, 100%25 and 50%
 2026-11-22 15:30:40.224 +00:00 81.224123 4242 INF Thermi.Fixture: A plain C:\Users\[user-3]\AppData, C%3A%5CUsers%5C[user-4]%5CMusic, a broken run %C3 and %22quoted%22 as written
 2026-11-22 15:30:40.225 +00:00 81.225123 4242 INF Thermi.Fixture: Joined [pc-1][ipv4-5] once, a name whose end an address starts in
+2026-11-22 15:30:40.226 +00:00 81.226123 4242 INF Thermi.Fixture: Sensor escaped twice /nic/%257B[guid-4]%257D/data/2
+2026-11-22 15:30:40.227 +00:00 81.227123 4242 INF Thermi.Fixture: JSON in a JSON string {"message": "{\"serialNumber\": \"[serial-3]\", \"ssid\": \"[wifi-3]\", \"serial\": \"[serial-4]\"}"}
+2026-11-22 15:30:40.228 +00:00 81.228123 4242 INF Thermi.Fixture: Past the layers undone %2525257B[guid-5]%2525257D, and one more %252525257B3F2504E0-4F89-41D3-9A0C-0305E82C3306%252525257D stays
 2026-11-22 15:30:40.230 +00:00 81.230123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"cut.exa
