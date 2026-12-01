@@ -90,7 +90,8 @@ public static class ArchiveSpan
     public static DateTimeOffset StartOf(DateTimeOffset at, TimeSpan step) =>
         new(at.UtcTicks - ((at.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) % step.Ticks), TimeSpan.Zero);
 
-    private static IEnumerable<ArchiveRecord> Chosen(IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours, DateTimeOffset from, DateTimeOffset to, TimeSpan step)
+    private static IEnumerable<ArchiveRecord> Chosen(
+        IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours, DateTimeOffset from, DateTimeOffset to, TimeSpan step)
     {
         bool inSpan(ArchiveRecord record)
         {
