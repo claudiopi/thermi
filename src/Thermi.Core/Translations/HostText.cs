@@ -88,6 +88,9 @@ public enum HostText
     /// <summary>That notice when the extension is not installed: GNOME has just asked to install it.</summary>
     GnomeExtensionMissing,
 
+    /// <summary>That notice when the extension is not installed and the person's settings turn it off: GNOME was not asked.</summary>
+    GnomeExtensionMissingUnasked,
+
     /// <summary>That notice when the extension installed speaks another version of thermi's.</summary>
     GnomeExtensionOtherVersion,
 

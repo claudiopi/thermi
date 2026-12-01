@@ -217,7 +217,8 @@ public sealed partial class OverlayTests
     {
         async Task SetAsync(string key, string value)
         {
-            await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+            var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+            Assert.True(set.Exit == 0, set.Error);
         }
 
         await SetAsync("disabled-extensions", $"['{uuid}']");
