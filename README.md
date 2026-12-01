@@ -21,7 +21,7 @@ A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top ba
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
 </p>
 
-<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows and Linux · v0.9.1</p>
+<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows and Linux · v0.9.2</p>
 
 ## Download
 
