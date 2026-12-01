@@ -37,9 +37,10 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
 
     /// <summary>
     /// Lays <paramref name="version"/> down from <paramref name="from"/>; 0 when it runs, 1 when a step failed, which puts
-    /// back what was there. An install while an update runs a later version leaves the later one.
+    /// back what was there. An install while an update runs a later version leaves the later one. A build of no version
+    /// an update keeps, null, installs nothing: no folder could name it.
     /// </summary>
-    public async Task<int> AdoptAsync(ReleaseVersion version, string from, string? product, CancellationToken stop)
+    public async Task<int> AdoptAsync(ReleaseVersion? version, string from, string? product, CancellationToken stop)
     {
         if (Refuses(from))
         {
@@ -48,6 +49,12 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
 
         // What an install before this one recorded is no longer what to put back, whatever this one does.
         DeleteUndo();
+
+        if (version is null)
+        {
+            say("This build's version is none an update could keep, so the thermi installed before stays.");
+            return 1;
+        }
 
         using var held = await new SwitchLock(folder, time).HoldAsync(LockTries, stop);
         if (held is null)

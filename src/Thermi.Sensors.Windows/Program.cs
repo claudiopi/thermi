@@ -160,15 +160,15 @@ internal static class Program
     // Run from the folder the MSI or scripts/install.ps1 put this version in, beside the versions an update keeps.
     private static Task<int> InstallAsync(SensorInstall install, SensorHostEnvironment environment, CancellationToken stop)
     {
-        var version = UpdateBuild.Of(typeof(Program).Assembly).Version;
+        var build = UpdateBuild.Of(typeof(Program).Assembly);
         var own = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         var installation = install.User
             ? UserMode.Installation(Path.GetDirectoryName(own)!, environment)
             : new Installation(new InstallFolder(Path.GetDirectoryName(own)!), new WindowsSetup(), environment.Time, environment.Error.WriteLine);
         return install.Mode switch
         {
-            InstallMode.Adopt => installation.AdoptAsync(version, own, install.Product, stop),
-            InstallMode.Undo => installation.UndoAsync(version, own, stop),
+            InstallMode.Adopt => installation.AdoptAsync(build.Released, own, install.Product, stop),
+            InstallMode.Undo => installation.UndoAsync(build.Version, own, stop),
             InstallMode.Forget => Task.FromResult(installation.Forget(own)),
             InstallMode.Remove => installation.RemoveAsync(own, stop),
             _ => throw new ArgumentOutOfRangeException(nameof(install), install.Mode, null),
