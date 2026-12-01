@@ -1,6 +1,6 @@
 # 011. The GPUs' own process
 
-**Status**: draft
+**Status**: approved
 
 **Budget**: 39 .NET and 0 page cases
 

@@ -143,7 +143,7 @@ public static class SnapshotJson
     }
 
     // The generated reader lets a missing string through as null, whatever the type says.
-    private static bool IsComplete(RawSensor? sensor) =>
+    internal static bool IsComplete(RawSensor? sensor) =>
         sensor is { Id: not null, HardwareType: not null, Hardware: not null, Type: not null, Name: not null };
 }
 
@@ -152,4 +152,5 @@ public static class SnapshotJson
 [JsonSerializable(typeof(Snapshot))]
 [JsonSerializable(typeof(double?[]))]
 [JsonSerializable(typeof(Frames.Present))]
+[JsonSerializable(typeof(Gpus.GpuLine))]
 internal sealed partial class CoreJson : JsonSerializerContext;

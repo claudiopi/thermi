@@ -31,7 +31,7 @@ internal sealed class DesktopProcess : IDisposable
     private readonly StreamReader _errors;
 
     private DesktopProcess(
-        string exe, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? environment, string? desktop, bool talks, bool unelevated)
+        string exe, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? environment, string? desktop, bool talks, bool unelevated, string? folder)
     {
         if (desktop is null)
         {
@@ -44,7 +44,7 @@ internal sealed class DesktopProcess : IDisposable
             _input = new(PipeDirection.Out, HandleInheritability.Inheritable);
             _output = new(PipeDirection.In, HandleInheritability.Inheritable);
             _error = new(PipeDirection.In, HandleInheritability.Inheritable);
-            _process = Create(CommandLine(exe, args), EnvironmentBlock(environment), desktop, unelevated, out var id);
+            _process = Create(CommandLine(exe, args), EnvironmentBlock(environment), desktop, unelevated, folder, out var id);
             Id = id;
             _input.DisposeLocalCopyOfClientHandle();
             _output.DisposeLocalCopyOfClientHandle();
@@ -77,7 +77,8 @@ internal sealed class DesktopProcess : IDisposable
     /// Starts <paramref name="exe"/> on <paramref name="desktop"/>, a test's own, or on a desktop made for it alone when
     /// null; one that <paramref name="talks"/> has its standard output read by the test, line by line. One started
     /// <paramref name="unelevated"/> runs as a basic user, its administrators' rights only to deny, even when the tests run
-    /// elevated, as on a GitHub runner, whose account is the built-in Administrator and so is always.
+    /// elevated, as on a GitHub runner, whose account is the built-in Administrator and so is always. It works in
+    /// <paramref name="folder"/>, or in the test's own.
     /// </summary>
     public static DesktopProcess Start(
         string exe,
@@ -85,7 +86,8 @@ internal sealed class DesktopProcess : IDisposable
         IReadOnlyDictionary<string, string>? environment = null,
         string? desktop = null,
         bool talks = false,
-        bool unelevated = false) => new(exe, args, environment, desktop, talks, unelevated);
+        bool unelevated = false,
+        string? folder = null) => new(exe, args, environment, desktop, talks, unelevated, folder);
 
     /// <summary>
     /// Runs <paramref name="exe"/> to its end, on a desktop of its own, and gives its exit code and what it wrote to its
@@ -142,7 +144,7 @@ internal sealed class DesktopProcess : IDisposable
         _desktop?.Dispose();
     }
 
-    private unsafe HANDLE Create(string commandLine, string environment, string desktop, bool unelevated, out int id)
+    private unsafe HANDLE Create(string commandLine, string environment, string desktop, bool unelevated, string? folder, out int id)
     {
         using var token = unelevated ? BasicUser() : null;
 #pragma warning disable S3869 // CreateProcessAsUser takes a raw token; the safe handle holds it until the process is made.
@@ -152,6 +154,7 @@ internal sealed class DesktopProcess : IDisposable
         fixed (char* place = desktop)
         fixed (char* command = line)
         fixed (char* variables = environment)
+        fixed (char* working = folder)
         {
             var startup = new STARTUPINFOW
             {
@@ -167,8 +170,8 @@ internal sealed class DesktopProcess : IDisposable
             PROCESS_INFORMATION process;
             var flags = PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT | PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW;
             var created = token is null
-                ? TestPInvoke.CreateProcess(null, command, null, null, true, flags, variables, null, &startup, &process)
-                : TestPInvoke.CreateProcessAsUser(user, null, command, null, null, true, flags, variables, null, &startup, &process);
+                ? TestPInvoke.CreateProcess(null, command, null, null, true, flags, variables, working, &startup, &process)
+                : TestPInvoke.CreateProcessAsUser(user, null, command, null, null, true, flags, variables, working, &startup, &process);
             if (!created)
             {
                 throw new Win32Exception();
