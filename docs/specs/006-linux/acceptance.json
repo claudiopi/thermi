@@ -127,7 +127,7 @@
       "covers": [
         "R23"
       ],
-      "description": "Given two overlays on the headless GNOME Shell, on KWin and on an X11 desktop, when a value is held until it lifts and dropped on the other overlay, a pill is held and dropped on the desktop, a drag is cancelled with Esc, and Ctrl and the wheel turn over an overlay, then the item joins the other overlay, the pill becomes an overlay that snaps, Esc puts everything back, and the overlay grows a step for each notch; with Fade near the pointer, the overlay fades as the pointer nears it on GNOME and X11 and as it comes over it on KWin.",
+      "description": "Given two overlays on the headless GNOME Shell, on KWin and on an X11 desktop, when a value is held until it lifts and dropped on the other overlay, a pill is held and dropped on the desktop, a drag is cancelled with Esc, an overlay hides mid-drag, and Ctrl and the wheel turn over an overlay, then the item joins the other overlay, the pill becomes an overlay that snaps, Esc puts everything back, the overlay hidden mid-drag drops and writes nothing and, shown again, shows its tooltips, and the overlay grows a step for each notch; with Fade near the pointer, the overlay fades as the pointer nears it on GNOME and X11 and as it comes over it on KWin.",
       "check": "DesktopGesturesWorkOnLinux",
       "passes": true
     },
