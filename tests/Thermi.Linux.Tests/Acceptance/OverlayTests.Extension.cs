@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
@@ -223,10 +225,26 @@ public sealed partial class OverlayTests
 
         await SetAsync("disabled-extensions", $"['{uuid}']");
         await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
+        await OffEverywhereAsync(desktop, cancel);
         Directory.Delete(Path.Combine(desktop.Session.Variables["XDG_DATA_HOME"], "gnome-shell", "extensions", uuid), recursive: true);
         await SetAsync("disabled-extensions", "[]");
         await SetAsync("disable-user-extensions", "true");
         await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Contains(ExtensionArrival.InstallAction), cancel);
+    }
+
+    // A sign-in would not show the overlays of a copy turned off, so nothing says to sign in again: a first start's window
+    // offers to turn it on, and an agent hears that the desktop shows no overlay.
+    private static async Task OffEverywhereAsync(TestDesktop desktop, CancellationToken cancel)
+    {
+        File.Delete(Settings.PathOf(desktop.Session));
+        var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
+        var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
+        var status = JsonNode.Parse((await desktop.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
+        first.Kill();
+        await first.WaitForExitAsync(cancel);
+        var problem = Assert.Single(status["problems"]!.AsArray(), problem => (string?)problem!["code"] == "overlay-cannot-show")!;
+        Assert.Equal("disabled", fix.About);
+        Assert.Equal(AgentStatus.Said(AgentProblem.OverlayCannotShow, os: HostOs.Linux, noOverlay: NoOverlayCause.Desktop).Fix, (string?)problem["fix"]);
     }
 
     private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)
