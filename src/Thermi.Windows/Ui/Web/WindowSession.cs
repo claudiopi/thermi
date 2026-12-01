@@ -2,8 +2,13 @@ using Thermi.App.Link;
 using Thermi.App.Window;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
+using Thermi.Windows.Logging;
 using Thermi.Windows.Win32;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Thermi.Windows.Ui.Web;
 
@@ -54,6 +59,30 @@ internal static class WindowSession
             SynchronizationContext.SetSynchronizationContext(previous);
         }
     }
+
+    /// <summary>
+    /// Whether WebView2's library, which thermi ships, could not load, which the window then says before it would open:
+    /// Smart App Control refuses a copy whose signature is gone, and a file gone or damaged fails the same way.
+    /// </summary>
+    public static bool Refused(WindowStart start)
+    {
+        try
+        {
+            start.Environment.LoadWebView();
+            return false;
+        }
+        catch (Exception ex) when (ex is FileLoadException or FileNotFoundException or BadImageFormatException)
+        {
+            start.Environment.Log.WebViewRefused(ex);
+            CannotOpen(start.Texts, WindowText.WebViewRefused, MESSAGEBOX_STYLE.MB_OK);
+            return true;
+        }
+    }
+
+    /// <summary>The message box that shows in place of the window, with no window to own it, and its answer.</summary>
+    public static MESSAGEBOX_RESULT CannotOpen(Texts texts, WindowText why, MESSAGEBOX_STYLE answers) =>
+        PInvoke.MessageBox(
+            HWND.Null, texts.Of(why), texts.Of(WindowText.WebViewMissingTitle), answers | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
 
     // Off the window's thread, so a busy overlay never holds the page.
     private static void Tell(Edited edited) => _ = Task.Run(() => HiddenWindow.Send(HiddenWindow.HostClass, edited));
