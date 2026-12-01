@@ -325,16 +325,16 @@ public sealed partial class GestureTests
     {
         var (x, y) = Near(row);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
-        var before = Fadings(thermi);
+        var before = Counted(thermi, Traced.Faded);
         await desktop.Input.MoveAsync(x, y, cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
         Assert.Contains(await Accessible.WindowsAsync(desktop.Session, cancel), shown => shown.Program == "thermi");
-        Assert.Equal(before, Fadings(thermi));
+        Assert.Equal(before, Counted(thermi, Traced.Faded));
     }
 
     private static (int X, int Y) Near(Desktop row) => row != Desktop.KWin ? (Fading.X - 40, Fading.Y - 40) : (Fading.X + 8, Fading.Y + 8);
 
-    private static int Fadings(SessionProcess thermi) => thermi.Error.Text.Split('\n').Count(line => Traced.Of(line)?.Event == Traced.Faded);
+    private static int Counted(SessionProcess thermi, string traced) => thermi.Error.Text.Split('\n').Count(line => Traced.Of(line)?.Event == traced);
 
     private static DesktopKind KindOf(Desktop row) => row switch
     {

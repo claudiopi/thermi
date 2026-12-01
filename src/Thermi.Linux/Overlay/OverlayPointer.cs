@@ -113,7 +113,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         }
     }
 
-    /// <summary>Esc, another grab taking the pointer, or the overlay hiding, while it is held: the drag ends where it began, writing nothing.</summary>
+    /// <summary>Esc, or another grab taking the pointer, while the overlay is held: the drag ends where it began, writing nothing.</summary>
     public void Cancel()
     {
         if (_held is null)
@@ -123,15 +123,15 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
         _press.Cancel();
         Let();
-        _overlay.Tips.Quiet(Hush.Press, quiet: false);
         _parts.Dropped(false);
     }
 
-    /// <summary>Ends the press, whatever it did.</summary>
+    /// <summary>Ends the press, whatever it did, and lets the tooltips it held quiet speak again; it drops nothing.</summary>
     public void Let()
     {
         (_held, _dragged) = (null, null);
         _press.Let();
+        _overlay.Tips.Quiet(Hush.Press, quiet: false);
     }
 
     /// <summary>The menu the overlay opened closed, its row chosen or not, as its surface tells: its tooltips may show again.</summary>
