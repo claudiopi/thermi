@@ -9,16 +9,17 @@ namespace Thermi.Linux.Gnome;
 /// <summary>
 /// Whether the overlays may show through the Shell's extension, and what thermi does while not: missing, or installed but
 /// not read yet by the Shell, it asks GNOME to install it from extensions.gnome.org, which GNOME asks the person and which
-/// shows the overlays at once; missing, off or without the overlay's own calls, nothing shows, and one notice of the
-/// desktop's says why, once a run, with a button that asks GNOME again; not read yet, only when GNOME did not install it
-/// does the notice say to sign in again, with no button. Once the extension runs, as its Ready says, the overlays show
-/// through it: through an earlier protocol's too, as runs from an update until the next sign-in, whose notice says to sign
-/// in again, so no update leaves the overlays blank. The package's copy, which GNOME leaves off, thermi turns on in the
-/// person's settings, unless they turned it off.
+/// shows the overlays at once, unless the person turned it off, or every extension of theirs. Missing, off or without the
+/// overlay's own calls, nothing shows, and one notice of the desktop's says why, once a run: a missing one's with a button
+/// that asks GNOME, another version's with one that looks for its update, an off one's with none. A copy not read yet that
+/// the person turned off gets the off notice; one GNOME did not install, the one that says to sign in again. Once the
+/// extension runs, as its Ready says, the overlays show through it: through an earlier protocol's too, as runs from an
+/// update until the next sign-in, whose notice says to sign in again, so no update leaves the overlays blank. The package's
+/// copy, which GNOME leaves off, thermi turns on in the person's settings, unless they turned it off.
 /// </summary>
 internal sealed class ExtensionArrival
 {
-    /// <summary>The missing extension's notice's button: GNOME is asked to install it again.</summary>
+    /// <summary>The missing extension's notice's button: GNOME is asked to install it.</summary>
     public const string InstallAction = "install-extension";
 
     /// <summary>The button of the notice of another protocol's extension: GNOME looks for its update.</summary>
@@ -61,7 +62,14 @@ internal sealed class ExtensionArrival
             };
         }
 
-        if (state == ShellExtensionState.Missing)
+        // Asked to install, GNOME looks the extension up on extensions.gnome.org before it asks the person anything, so what
+        // they turned off, or every extension of theirs, is never asked for: the notice's button is theirs to press.
+        var off = state is ShellExtensionState.Missing or ShellExtensionState.Unread && ShellSettings.TurnedOff();
+        if (off && state == ShellExtensionState.Unread)
+        {
+            state = ShellExtensionState.Off;
+        }
+        else if (state == ShellExtensionState.Missing && !off)
         {
             _link.Install();
         }
@@ -72,7 +80,7 @@ internal sealed class ExtensionArrival
 
         if (state is not ShellExtensionState.Ours and not ShellExtensionState.Starting and not ShellExtensionState.Unread)
         {
-            Tell(state);
+            Tell(state, asked: !off);
         }
     }
 
@@ -137,7 +145,8 @@ internal sealed class ExtensionArrival
         }
     }
 
-    private void Tell(ShellExtensionState state)
+    // Asked is whether GNOME was just asked to install a missing extension, which opened its window.
+    private void Tell(ShellExtensionState state, bool asked = true)
     {
         if (state == ShellExtensionState.Earlier)
         {
@@ -157,7 +166,8 @@ internal sealed class ExtensionArrival
         var said = _texts();
         var (text, button) = state switch
         {
-            ShellExtensionState.Missing => (HostText.GnomeExtensionMissing, ((string, HostText)?)(InstallAction, HostText.GnomeExtensionInstall)),
+            ShellExtensionState.Missing => (asked ? HostText.GnomeExtensionMissing : HostText.GnomeExtensionMissingUnasked,
+                ((string, HostText)?)(InstallAction, HostText.GnomeExtensionInstall)),
             ShellExtensionState.OtherVersion => (HostText.GnomeExtensionOtherVersion, (UpdateAction, HostText.GnomeExtensionUpdate)),
             ShellExtensionState.Unread => (HostText.GnomeExtensionNextSignIn, null),
             ShellExtensionState.Earlier => (HostText.GnomeExtensionEarlier, null),

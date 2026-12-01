@@ -205,6 +205,40 @@ public sealed partial class OverlayTests
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
+        first.Kill();
+        await first.WaitForExitAsync(cancel);
+        await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);
+    }
+
+    // What the person turned off thermi never asks GNOME to install on its own: GNOME would look it up on extensions.gnome.org
+    // before it asks anything. The copy the Shell has yet to read, turned off itself, gets a notice with no button; a missing
+    // one, with every extension of theirs off, one whose button asks GNOME, which is the person's own asking.
+    private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
+    {
+        async Task SetAsync(string key, string value)
+        {
+            var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+            Assert.True(set.Exit == 0, set.Error);
+        }
+
+        await SetAsync("disabled-extensions", $"['{uuid}']");
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
+        Directory.Delete(Path.Combine(desktop.Session.Variables["XDG_DATA_HOME"], "gnome-shell", "extensions", uuid), recursive: true);
+        await SetAsync("disabled-extensions", "[]");
+        await SetAsync("disable-user-extensions", "true");
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Contains(ExtensionArrival.InstallAction), cancel);
+    }
+
+    private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)
+    {
+        var lookedUp = notices.NextInstallAsync(cancel);
+        var notice = notices.NextAsync(told, cancel);
+        var thermi = await desktop.StartThermiAsync([], cancel);
+        await notice;
+        await notices.SyncAsync(cancel);
+        thermi.Kill();
+        await thermi.WaitForExitAsync(cancel);
+        Assert.False(lookedUp.IsCompleted, $"GNOME was asked to install a turned-off extension. {thermi.Error.Text}");
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again
