@@ -30,6 +30,34 @@
   stroke-width: 1;
 }
 
+/* A span of the history: each period's lowest to highest, faint under its average's line, a lone period a pixel wide. */
+.t-band {
+  stroke-width: 1;
+  opacity: 0.3;
+}
+
+/* What a press on a span of the history has dragged across, which it zooms to once let go. */
+.t-zoom-select {
+  fill: var(--colorBrandBackground);
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+/* Above the plot: the spans to choose, then Zoom out and Export… at the end. */
+.t-spans {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.t-spans-end {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .t-threshold.t-warning,
 .t-tint-warning {
   stroke: var(--thermi-warning);

@@ -9,6 +9,7 @@ import { Button, Card, CardRow, CardStack, Dialog, Dropdown, LinkButton, Segment
 import { enumChoices } from '../overlay/lookModel';
 import { useText } from '../texts/Texts';
 import { AgentsCard } from './AgentsCard';
+import { HistoryCard } from './HistoryCard';
 import { HotkeysCard } from './HotkeysCard';
 import './settings.css';
 
@@ -163,6 +164,7 @@ export function SettingsPage({ data }: { data: WindowData }) {
         <section className="t-col" aria-label={t('UiText.GeneralTab')}>
           <h3 className="t-pane-h">{t('UiText.GeneralTab')}</h3>
           <General data={data} about={about} />
+          <HistoryCard data={data} />
           <HotkeysCard data={data} open={hotkeysOpen} onOpen={setHotkeysOpen} />
           <FileCard open={fileOpen} onOpen={setFileOpen} />
         </section>

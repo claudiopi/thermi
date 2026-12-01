@@ -2,14 +2,16 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, 
 import type { ChartEmpty, ChartView, Edit, Line } from '../bridge/bridge.g';
 import { bridge, inOrder } from '../bridge/useWindow';
 import { Creature } from '../app/Creature';
-import { useMeasured } from '../kit';
 import { useText } from '../texts/Texts';
 import { ChartFoot } from './ChartFoot';
-import { chartHeight, emptyBand, knobColumn, knobTops, nearestLine, valueAt, type Plot } from './geometry';
+import { plotWidth, type ChartSize } from './chartSize';
+import { emptyBand, knobTops, nearestLine, valueAt, type Plot } from './geometry';
 import { Knob } from './Knob';
 import { useKeyMoves } from './useKeyMoves';
 import { PlotDrawing } from './PlotDrawing';
 import { ScrubLabel, useScrub } from './Scrub';
+import type { Zoom } from './spans';
+import { useZoom } from './useZoom';
 import './chart.css';
 
 export interface ChartProps {
@@ -20,31 +22,26 @@ export interface ChartProps {
   /** Whether the item has a meter, whose lines the chart sets; without one it draws the reading alone. */
   metered: boolean;
   /** The chart's own menu, on the line of its numbers, beside what it acts on. */
-  options?: ReactNode;
+  options?: ReactNode | undefined;
+  /** What chooses the chart's span, above the plot. */
+  head?: ReactNode | undefined;
+  /** What the chart's size is measured on, and the size, which its parent measures, as it asks a span from the history for the plot's width. */
+  box: RefObject<HTMLDivElement | null>;
+  size: ChartSize;
+  /** Told where a span from the history was zoomed or moved to. */
+  onZoom?: ((zoom: Zoom) => void) | undefined;
 }
 
 const lines: Line[] = ['warning', 'critical'];
 const names = { warning: 'UiText.WarningFrom', critical: 'UiText.CriticalFrom' } as const;
 const texts = { warning: 'warningText', critical: 'criticalText' } as const;
-const empties = { stopped: 'UiText.ChartSensorsStopped', driver: 'UiText.ChartNeedsDriver', none: 'UiText.ChartNoReadings' } as const;
-
-/** The pane's width from which the item page lays the chart beside its cards. */
-const besideFrom = 864;
-
-function sizeOf(element: HTMLElement): { width: number; height: number } | null {
-  const pane = element.closest('main');
-  if (pane === null) {
-    return null;
-  }
-  const width = element.clientWidth;
-  // The item page lays the chart beside its cards from 864 px of pane on, as item.css says.
-  return { width, height: chartHeight(width, pane.clientHeight, pane.clientWidth >= besideFrom) };
-}
-
-function useSize(): [RefObject<HTMLDivElement | null>, { width: number; height: number }] {
-  const box = useRef<HTMLDivElement>(null);
-  return [box, useMeasured(box, sizeOf, { width: 480, height: 273 })];
-}
+const empties = {
+  stopped: 'UiText.ChartSensorsStopped',
+  driver: 'UiText.ChartNeedsDriver',
+  none: 'UiText.ChartNoReadings',
+  off: 'UiText.ChartHistoryOff',
+  unrecorded: 'UiText.ChartNothingRecorded',
+} as const;
 
 /**
  * Keeps the focus in the chart as its lines come and go: a knob turned off hands it to its line's Add button, and
@@ -148,20 +145,27 @@ function roleOf(chart: ChartView, heard: { at: number; said: string } | null, no
     : { role: 'img', tabIndex: -1 };
 }
 
+/** Where the scrub's point is across the plot, as a share of it, or its middle with none. */
+function shareOf(chart: ChartView, ago: number | null): number {
+  const last = chart.readings.length - 1;
+  return ago === null || last <= 0 ? 0.5 : (last - ago) / last;
+}
+
 /**
- * An item's chart: its meter's last minutes, the lines with their knobs, what the minutes held, and its options. A drag
- * keeps the span the chart had when pressed: a line over every reading sets the span's top, which would move with it.
+ * An item's chart: its meter's last minutes or a span of the history, the lines with their knobs, what the span held,
+ * and its options. A drag keeps the span the chart had when pressed: a line over every reading sets the span's top, which
+ * would move with it. On a span from the history a press on the plot zooms, and only the knobs move the lines.
  */
-export function Chart({ item, name, chart: given, edit, metered, options }: ChartProps) {
+export function Chart({ item, name, chart: given, edit, metered, options, head, box, size, onZoom }: ChartProps) {
   const t = useText();
-  const [box, size] = useSize();
   const [held, setHeld] = useState<Held | null>(null);
   const chart: ChartView = held === null ? given : { ...given, ...held };
-  const plot: Plot = { width: Math.max(0, size.width - knobColumn), height: size.height, chart };
+  const plot: Plot = { width: plotWidth(size), height: size.height, chart };
   const focus = useFocusHandOver(given);
   const scrub = useScrub(plot);
   const point = chart.empty === null ? scrub.ago : null;
   const keys = useKeyMoves(given);
+  const zoom = useZoom(plot, shareOf(chart, scrub.ago), onZoom);
   const setLine = (line: Line, value: number | null): Promise<string | null> => edit({ kind: 'line', item, line, value });
   const move = (line: Line, value: number | null): void => {
     if (value === null) {
@@ -182,7 +186,7 @@ export function Chart({ item, name, chart: given, edit, metered, options }: Char
     // The press would otherwise drop the focus on the page, after the knob took it.
     event.preventDefault();
     const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-    const line = metered ? nearestLine(plot, y) : null;
+    const line = metered && chart.span === undefined ? nearestLine(plot, y) : null;
     if (line !== null) {
       focus.after(`knob-${line}`);
       later(() => setLine(line, valueAt(plot, y)));
@@ -192,19 +196,27 @@ export function Chart({ item, name, chart: given, edit, metered, options }: Char
   const tops = knobTops(plot);
   return (
     <section className="t-chart" ref={box}>
+      {head}
       {chart.title !== null && <div className="t-chart-title">{chart.title}</div>}
       <div className="t-chart-row" style={{ height: `${size.height}px` }}>
         <svg
           className="t-plot"
-          {...roleOf(chart, scrub.heard, t('UiText.ChartNow'))}
-          aria-label={t('UiText.ChartOf', name)}
+          {...roleOf(chart, scrub.heard, chart.span?.endText ?? t('UiText.ChartNow'))}
+          aria-label={t(chart.span === undefined ? 'UiText.ChartOf' : 'UiText.ChartSpanOf', name)}
           aria-description={chart.summary}
           width={plot.width}
           height={plot.height}
           onMouseDown={pressPlot}
+          onPointerDown={zoom.onPointerDown}
           {...scrub.handlers}
+          onKeyDown={(event) => {
+            if (!zoom.onKey(event)) {
+              scrub.handlers.onKeyDown(event);
+            }
+          }}
         >
           <PlotDrawing item={item} plot={plot} point={point} />
+          {zoom.selected !== null && <rect className="t-zoom-select" x={zoom.selected.left} y="0" width={zoom.selected.width} height={plot.height} />}
         </svg>
         {point !== null && <ScrubLabel plot={plot} ago={point} />}
         {chart.empty === null ? (

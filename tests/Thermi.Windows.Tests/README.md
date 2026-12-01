@@ -12,6 +12,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Sensors/Gpus` | A sensor host and its GPUs' processes, this assembly again: the host on the recording's devices, and children that write its GPUs, die or fall silent only as their test signals. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
 | `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |
+| `Archives` | A history written from the recorded snapshots over ten days, which the window's tests and the oracle's history calls read, linked into `tests/Thermi.Tests` too. |
 | `Updates` | The updater, the watchdog's switch and a machine install, on a folder of the test's own. |
 | `Updates/Catalog` | A release's files and its `thermi.cat`, byte for byte, for the catalog's check. |
 | `Driver` | Installing the driver from the window. |

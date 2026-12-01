@@ -1,0 +1,134 @@
+using Thermi.App.Archive;
+using Thermi.Core.Archive;
+using Thermi.Core.Bridge;
+using Thermi.Core.Look;
+using Thermi.Core.Settings;
+using Thermi.Core.Translations;
+
+namespace Thermi.App.Window;
+
+/// <summary>
+/// A span of an item's chart as the history holds it, ready for <see cref="WindowCharts.Archived"/>: the span chosen, its
+/// periods, why it is empty when it is, its start and end as the axis says them, and how a period's time is said.
+/// </summary>
+internal sealed record ArchivedSpan(
+    ChartSpan Span, ChartPeriods Periods, ChartEmpty Empty, string StartText, string EndText, Func<DateTimeOffset, string> TimeOf);
+
+/// <summary>
+/// The window's reads of the history (<c>docs/specs/012-history/spec.md</c>, R11 to R18): an item's chart over a span, its
+/// export, the size of the history and its clear. It reads the files only when asked for a span, and the same meter's at
+/// most once a minute, from the earliest it was asked for then: the page asks each second while a span shows, and a zoom
+/// within it reads nothing new. Used on the window's thread alone.
+/// </summary>
+internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host)
+{
+    private static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(1);
+
+    private Read? _read;
+
+    /// <summary>The item's chart over the span asked, or null for an item whose chart the history cannot draw.</summary>
+    public ChartView? Chart(string id, SpanAsk ask, ValueFormat format) =>
+        charts.Archived(id, format, (item, overlay) => Span(item, overlay, ask, format));
+
+    /// <summary>
+    /// Writes the span the chart shows, its periods as it draws them, to a CSV file the person picks: nothing when the dialog
+    /// is cancelled, or for an item the history cannot chart.
+    /// </summary>
+    public async Task Export(string id, SpanAsk ask, Texts texts)
+    {
+        // A dialog runs once the page's message has been answered, never inside the web view's own event.
+        await Task.Yield();
+        var item = editor.Config.Overlays
+            .SelectMany(overlay => overlay.Items.Select(each => (Item: each, Overlay: overlay)))
+            .FirstOrDefault(each => each.Item.Id == id);
+        if (item.Item is null || ArchiveMeter.Of(item.Item, item.Overlay) is not var (series, _) || Span(item.Item, item.Overlay, ask, null) is not { } span)
+        {
+            return;
+        }
+
+        var kind = _read?.Kind ?? Threshold.KindOf(item.Item) ?? Core.Sensors.SensorKind.Load;
+        if (await host.SaveFile(texts.Of(UiText.CsvFiles), "csv", "thermi-history") is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(path, ArchiveCsv.Of([ArchiveChart.Exported(new Series(series, kind), span.Periods)]).Text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A file the person cannot write to, as one another program holds, stays as it was; the chart is still there to export again.
+        }
+    }
+
+    /// <summary>How much of the disk the history takes now, as the History card says it.</summary>
+    public string Size(ValueFormat format) =>
+        format.Texts.Format(format.Numbers, WindowText.HistoryTakes, Math.Round(store.Size() / 1e6, 1).ToString("0.0", format.Numbers));
+
+    /// <summary>
+    /// Clears the history under its lock, and then has the page told, which reads its size again: false when another thermi
+    /// held it for a second, and nothing was cleared.
+    /// </summary>
+    public async Task<bool> Clear(Action told)
+    {
+        _read = null;
+        var cleared = !Directory.Exists(store.Folder) || await store.UnderLockAsync(store.Clear, CancellationToken.None);
+        told();
+        return cleared;
+    }
+
+    // The periods of the item's meter over the span asked, held to the history's, from what was read of it within a minute.
+    private ArchivedSpan? Span(ItemConfig item, OverlayConfig overlay, SpanAsk ask, ValueFormat? format)
+    {
+        if (ArchiveMeter.Of(item, overlay) is not var (series, offset))
+        {
+            return null;
+        }
+
+        var now = time.GetUtcNow();
+        var oldest = Fresh(series, now) ? _read!.Oldest : store.Oldest();
+        var (from, to) = ArchiveChart.Held(ask, now, oldest);
+        if (!Fresh(series, now) || from < _read!.From)
+        {
+            _read = Load(series, from, now, oldest);
+        }
+
+        var step = ArchiveChart.StepOf(from, to, ask.Width, _read.Minutes, _read.Hours);
+        var read = ArchiveSpan.Read(_read.Minutes, _read.Hours, ArchiveSpan.StartOf(from, step), to, step, [series]) is [var one, ..] ? one : null;
+        var periods = ArchiveChart.Periods(read, from, to, step, offset);
+        string Time(DateTimeOffset at)
+        {
+            return format is null ? "" : ArchiveChart.TimeText(at, format, time.LocalTimeZone);
+        }
+
+        var end = now - to < ArchiveSpan.Minute && format is not null ? format.Texts.Of(UiText.ChartNow) : Time(to);
+        var empty = editor.Config.History == HistoryMode.Off ? ChartEmpty.Off : ChartEmpty.Unrecorded;
+        return new ArchivedSpan(ask.Span, periods, empty, Time(from), end, Time);
+    }
+
+    private bool Fresh(string series, DateTimeOffset now) => _read is { } read && read.Series == series && now - read.At < ReadEvery;
+
+    // The records of one series alone, so a year's hours of every sensor never stay in memory.
+    private Read Load(string series, DateTimeOffset from, DateTimeOffset now, DateTimeOffset? oldest)
+    {
+        var (minutes, hours) = store.Read(from - ArchiveSpan.Hour, now);
+        List<ArchiveRecord> Only(List<ArchiveRecord> records)
+        {
+            return [.. records.Select(record => (record.Start, Found: record.Summaries.FirstOrDefault(each => each.Key.Id == series)))
+                .Where(each => each.Found.Key.Id is not null)
+                .Select(each => new ArchiveRecord(each.Start, new Dictionary<Series, Summary> { [each.Found.Key] = each.Found.Value }))];
+        }
+
+        var (keptMinutes, keptHours) = (Only(minutes), Only(hours));
+        var kind = keptMinutes.Concat(keptHours).Select(record => (Core.Sensors.SensorKind?)record.Summaries.Keys.First().Kind).FirstOrDefault();
+        return new Read(series, now, from, oldest, keptMinutes, keptHours) { Kind = kind };
+    }
+
+    private sealed record Read(
+        string Series, DateTimeOffset At, DateTimeOffset From, DateTimeOffset? Oldest, List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours)
+    {
+        /// <summary>What the series measures, as the history recorded it, which its unit in a CSV says; null when it holds none.</summary>
+        public Core.Sensors.SensorKind? Kind { get; init; }
+    }
+}

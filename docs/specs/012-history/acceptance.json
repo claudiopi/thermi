@@ -57,7 +57,7 @@
       ],
       "description": "Given a recorded archive and a table of items (a sensor, a metric, a metric its overlay names a sensor for, a meter with an offset shown in °F, combined sensors), when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item offers the last 10 minutes alone.",
       "check": "AnItemsChartReadsItsMeterFromTheArchive",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",
@@ -69,7 +69,7 @@
       ],
       "description": "Given a recorded archive and a table of spans (an hour, a day of kept minutes, a week, a day older than the minutes, a span with nothing recorded), when the window's bridge is asked for each, for a zoom past now, before the oldest record or under 10 minutes, and for a period pointed at, then it answers at most one period each two pixels at whole minutes or hours, gaps empty, the span's lowest, average and highest, why an empty span is empty, the zoom clamped, the period's texts in the window's language and time zone, and reads no file while no span from the history shows and at most once a minute while one does.",
       "check": "TheChartReachesBackThroughTheArchive",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A8",
@@ -80,7 +80,7 @@
       ],
       "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, and Zoom out is pressed, then the chart shows what the bridge answers for each span asked, a knob still moves its line, every control is reached and named by the keyboard, and axe finds nothing.",
       "check": "TheChartZoomsThroughTheHistory",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A9",
@@ -90,7 +90,7 @@
       ],
       "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, and after a confirm the card says the size the bridge answers then.",
       "check": "TheHistoryCardTurnsItOffAndClears",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A10",
@@ -99,7 +99,7 @@
       ],
       "description": "Given an item's chart on a span from the history, when Export… is chosen and the person picks a file, and when the person cancels the dialog, then the file holds the chart's periods in history --csv's columns, and a cancel writes nothing.",
       "check": "TheWindowExportsTheShownSpan",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A11",

@@ -194,4 +194,20 @@ public enum WindowText
     PresetsMenu,
     PresetsTitle,
     PresetsReplace,
+
+    /// <summary>The Settings page's History card: its switch, and what the history keeps, under it.</summary>
+    HistoryField,
+    HistoryKeeps,
+
+    /// <summary>How much of the disk the history's files take now, in MB in the blank.</summary>
+    HistoryTakes,
+
+    /// <summary>The card's button that clears the history, and the dialog it opens: its title, its words and its button.</summary>
+    ClearHistory,
+    ClearHistoryTitle,
+    ClearHistoryBody,
+    ClearHistoryButton,
+
+    /// <summary>What the card says when another thermi held the history while it was cleared, and nothing was.</summary>
+    HistoryNotCleared,
 }

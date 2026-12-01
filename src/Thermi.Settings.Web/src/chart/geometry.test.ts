@@ -27,6 +27,7 @@ function plot(chart: Partial<ChartView> = {}): Plot {
     fires: null,
     startText: '',
     low: false,
+    spans: false,
     ...chart,
   };
   return { width: 300, height: 132, chart: view };

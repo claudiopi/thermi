@@ -2966,4 +2966,73 @@
   <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
     <value>Solo una persona activa el historial, en Configuración de thermi, en Historial.</value>
   </data>
+  <data name="UiText.ChartSpanOf" xml:space="preserve">
+    <value>{0}, del historial</value>
+  </data>
+  <data name="UiText.ChartSpans" xml:space="preserve">
+    <value>Período</value>
+  </data>
+  <data name="UiText.ChartHistoryOff" xml:space="preserve">
+    <value>El historial está desactivado y no tiene nada aquí. Actívalo en Configuración.</value>
+  </data>
+  <data name="UiText.ChartNothingRecorded" xml:space="preserve">
+    <value>El historial no tiene lecturas de esto aquí.</value>
+  </data>
+  <data name="UiText.ZoomOut" xml:space="preserve">
+    <value>Alejar</value>
+  </data>
+  <data name="UiText.ExportSpan" xml:space="preserve">
+    <value>Exportar…</value>
+  </data>
+  <data name="UiText.CsvFiles" xml:space="preserve">
+    <value>Archivos CSV</value>
+  </data>
+  <data name="WindowText.HistoryField" xml:space="preserve">
+    <value>Guardar un historial de las lecturas</value>
+  </data>
+  <data name="WindowText.HistoryKeeps" xml:space="preserve">
+    <value>La lectura mínima, promedio y máxima de cada sensor por minuto, durante una semana, y por hora, durante un año, en una carpeta propia. El gráfico de cada elemento lo recorre.</value>
+  </data>
+  <data name="WindowText.HistoryTakes" xml:space="preserve">
+    <value>Ocupa {0} MB del disco ahora.</value>
+  </data>
+  <data name="WindowText.ClearHistory" xml:space="preserve">
+    <value>Borrar historial…</value>
+  </data>
+  <data name="WindowText.ClearHistoryTitle" xml:space="preserve">
+    <value>¿Borrar el historial?</value>
+  </data>
+  <data name="WindowText.ClearHistoryBody" xml:space="preserve">
+    <value>Se borra cada lectura que thermi guardó en el disco. No se puede deshacer.</value>
+  </data>
+  <data name="WindowText.ClearHistoryButton" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="WindowText.HistoryNotCleared" xml:space="preserve">
+    <value>Otro thermi estaba escribiendo el historial, así que no se borró. Vuelve a intentarlo en un momento.</value>
+  </data>
+  <data name="ChartText.SpanSummary" xml:space="preserve">
+    <value>De {0} a {1}: mínimo {2}, promedio {3}, máximo {4}.</value>
+  </data>
+  <data name="ChartSpan.Minutes" xml:space="preserve">
+    <value>10 min</value>
+    <comment>The same symbol in Spanish.</comment>
+  </data>
+  <data name="ChartSpan.Hour" xml:space="preserve">
+    <value>1 h</value>
+    <comment>The same symbol in Spanish.</comment>
+  </data>
+  <data name="ChartSpan.Day" xml:space="preserve">
+    <value>1 d</value>
+    <comment>The same symbol in Spanish.</comment>
+  </data>
+  <data name="ChartSpan.Week" xml:space="preserve">
+    <value>1 sem</value>
+  </data>
+  <data name="ChartSpan.Month" xml:space="preserve">
+    <value>1 mes</value>
+  </data>
+  <data name="ChartSpan.Year" xml:space="preserve">
+    <value>1 año</value>
+  </data>
 </root>

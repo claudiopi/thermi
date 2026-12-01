@@ -1,0 +1,35 @@
+import type { ChartView, PureCall } from '../bridgeTypes';
+
+// The history's calls, as the fake gives them: a span's chart, the history's size and its clearing are C#'s to decide, from
+// a history it recorded, so the fake asks the oracle for each, with the settings, sensors and language it holds and whether
+// the page cleared the history, and keeps the last span asked with its answer for a test to read. An export writes a file
+// the page never reads, so the fake writes nothing. It runs in the page after the fake, so it may use nothing but types.
+export function installFakeHistory(): void {
+  const fake = window.thermiFake;
+  const bridge = window.thermi;
+  if (fake === undefined || bridge === undefined) {
+    throw new Error('The fake bridge is not installed.');
+  }
+  const state = fake.state;
+  const ask = async (method: PureCall['method'], args: unknown[]): Promise<unknown> => {
+    const answer = await fake.answered(window.thermiPure?.({ method, args }));
+    if (answer === undefined || 'missing' in answer) {
+      throw new Error(`The oracle has no answer: ${answer?.missing ?? 'it is not installed'}.`);
+    }
+    return answer.result;
+  };
+
+  bridge.spanChart = async (id, span) => {
+    const chart = (await ask('spanChart', [id, span, state.settings, state.sensors, state.texts, state.historyCleared])) as ChartView | null;
+    state.span = { ask: span, chart };
+    return chart;
+  };
+  bridge.historySize = async () => (await ask('historySize', [state.texts, state.historyCleared])) as string;
+  // As C# tells the page once it cleared the history, so the card reads its size again.
+  bridge.clearHistory = async () => {
+    const cleared = (await ask('clearHistory', [])) as boolean;
+    fake.set({ historyCleared: state.historyCleared || cleared });
+    return cleared;
+  };
+  bridge.exportSpan = async () => undefined;
+}

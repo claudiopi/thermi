@@ -62,6 +62,9 @@ public enum ChartText
     Point,
 
     NoReading,
+
+    /// <summary>What Narrator says of a span of the history: when it starts and ends, then its lowest, average and highest, the last with the unit.</summary>
+    SpanSummary,
 }
 
 /// <summary>

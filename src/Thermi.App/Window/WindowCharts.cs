@@ -1,4 +1,5 @@
 using System.Globalization;
+using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
@@ -89,13 +90,19 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     /// The item's chart: its meter's, or without a meter its own reading's with no lines; null for a reading that is no
     /// number to draw, or a meter of a type that has no chart.
     /// </summary>
-    public ChartView? Chart(string id, ValueFormat format)
+    public ChartView? Chart(string id, ValueFormat format) =>
+        ItemOf(editor.Config, id) is { } item && TenMinutes(item, format) is { } drawn
+            ? drawn with { Spans = OverlayOf(item) is { } overlay && ArchiveMeter.Of(item, overlay) is not null }
+            : null;
+
+    private ChartView? TenMinutes(ItemConfig item, ValueFormat format)
     {
-        if (ItemOf(editor.Config, id) is not { } item || Charted(item) is not var (meter, scale))
+        if (Charted(item) is not var (meter, scale))
         {
             return null;
         }
 
+        var id = item.Id;
         var history = History(id);
         var (span, start) = MeterChart.Span(history, format);
         var values = history.OfType<double>().ToList();
@@ -133,6 +140,50 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             start,
             scale.Low);
     }
+
+    /// <summary>
+    /// The item's chart over a span of the history, with the lines, title and push of its ten minutes: its line each
+    /// period's average and its band each one's lowest to highest, as <paramref name="read"/> gives them for the item and its
+    /// overlay, its range over them; null for an item with no chart, or none from the history.
+    /// </summary>
+    public ChartView? Archived(string id, ValueFormat format, Func<ItemConfig, OverlayConfig, ArchivedSpan?> read) =>
+        Chart(id, format) is { Spans: true } now
+        && ItemOf(editor.Config, id) is { } item
+        && Charted(item) is { Scale: var scale }
+        && read(item, OverlayOf(item)!) is { } span
+            ? Drawn(now, span, scale, format)
+            : null;
+
+    private static ChartView Drawn(ChartView now, ArchivedSpan span, MeterScale scale, ValueFormat format)
+    {
+        var periods = span.Periods;
+        var (from, to) = MeterChart.Range(scale with { Warning = now.Warning, Critical = now.Critical }, periods.Values);
+        var said = new Said(scale.Kind, format);
+        return now with
+        {
+            From = from,
+            To = to,
+            Readings = [.. periods.Periods.Select(period => period?.Average)],
+            Points = [.. periods.Periods.Select((period, index) => said.Point(period, span.TimeOf(periods.StartOf(index))))],
+            Colors = [.. MeterChart.Stops(from, to, now.Warning, now.Critical, scale.Low).Select(stop => new ColorStop(stop.At, stop.Level))],
+            Stats = periods.Whole is { } whole ? said.Stats(whole) : null,
+            Summary = periods.Whole is { } all ? said.Summary(all, span.StartText, span.EndText) : "",
+            Empty = periods.Whole is null ? span.Empty : null,
+            FromText = said.Of(from),
+            ToText = said.Of(to),
+            Fires = null,
+            StartText = span.StartText,
+            Span = new SpanView(
+                span.Span,
+                periods.From.ToUnixTimeMilliseconds(),
+                periods.To.ToUnixTimeMilliseconds(),
+                [.. periods.Periods.Select(period => period?.Min)],
+                [.. periods.Periods.Select(period => period?.Max)],
+                span.EndText),
+        };
+    }
+
+    private OverlayConfig? OverlayOf(ItemConfig item) => editor.Config.Overlays.FirstOrDefault(overlay => overlay.Items.Any(each => each.Id == item.Id));
 
     // A chart of the item's own reading says its points in the item's decimals, as its value does.
     private static IReadOnlyList<string> PointsOf(ItemConfig item, WarnByConfig meter, SensorKind kind, IReadOnlyList<double?> span, ValueFormat format)
@@ -257,4 +308,19 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     private bool OnCpu(WarnByConfig meter) =>
         Metrics.Find(meter.Metric ?? meter.Auto) is { } metric ? Metrics.DeviceOf(metric) == DeviceKind.Cpu
         : meter.Sensor is { } sensor && SensorMap.Find(readings.Known(sensors.Latest), sensor) is { } read && SensorMap.DeviceOf(read) == DeviceKind.Cpu;
+}
+
+/// <summary>How a span of the history's chart says its values: in the unit shown, a summary as the ten minutes' numbers say theirs.</summary>
+internal readonly record struct Said(SensorKind Kind, ValueFormat Format)
+{
+    public string Of(double value, bool units = true) => ReadingFormatter.Format(Kind, value, Format, units);
+
+    public string Stats(Summary summary) =>
+        Format.Texts.Format(Format.Numbers, ChartText.Stats, Of(summary.Min, units: false), Of(summary.Average, units: false), Of(summary.Max));
+
+    public string Point(Summary? period, string time) =>
+        Format.Texts.Format(Format.Numbers, ChartText.Point, period is { } some ? Stats(some) : Format.Texts.Of(ChartText.NoReading), time);
+
+    public string Summary(Summary whole, string from, string to) =>
+        Format.Texts.Format(Format.Numbers, ChartText.SpanSummary, from, to, Of(whole.Min, units: false), Of(whole.Average, units: false), Of(whole.Max));
 }

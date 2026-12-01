@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Bridge, ChartView, Edit, Problem, SensorView, Settings, UndoSteps, WindowStatus, WindowView } from './bridge.g';
+import type { Bridge, ChartView, Edit, Problem, SensorView, Settings, SpanAsk, UndoSteps, WindowStatus, WindowView } from './bridge.g';
 
 /** Everything the window shows, as the C# side last gave it. */
 export interface WindowData {
@@ -178,10 +178,17 @@ export function editsAsOneStep(edits: readonly Edit[]): Promise<void> {
 
 /**
  * What the bridge answers to `read` for `arg`, read again each time `version` changes and, when `live`, with each
- * second's readings too; null until it answers. An answer that holds what the last did keeps it, which draws nothing.
- * `read` must be the same function each time, so it is declared once, outside the component.
+ * second's readings too; null until it answers, or when `held`, the answer to the last `arg` until then. An answer that
+ * holds what the last did keeps it, which draws nothing. `read` must be the same function each time, so it is declared
+ * once, outside the component.
  */
-export function useBridgeRead<A extends string | number, T>(read: (from: Bridge, arg: A) => Promise<T>, arg: A, version: number, live = false): T | null {
+export function useBridgeRead<A extends string | number, T>(
+  read: (from: Bridge, arg: A) => Promise<T>,
+  arg: A,
+  version: number,
+  live = false,
+  held = false,
+): T | null {
   const [answer, setAnswer] = useState<{ arg: A; value: T } | null>(null);
   useEffect(() => {
     let mounted = true;
@@ -204,7 +211,7 @@ export function useBridgeRead<A extends string | number, T>(read: (from: Bridge,
       liveReads.delete(each);
     };
   }, [read, arg, version, live]);
-  return answer?.arg === arg ? answer.value : null;
+  return answer?.arg === arg || held ? (answer?.value ?? null) : null;
 }
 
 const readChart = (from: Bridge, item: string): Promise<ChartView | null> => from.chart(item);
@@ -212,4 +219,26 @@ const readChart = (from: Bridge, item: string): Promise<ChartView | null> => fro
 /** An item's chart, live, and read again at each change of the window's data. */
 export function useChart(item: string, changes: number): ChartView | null {
   return useBridgeRead(readChart, item, changes, true);
+}
+
+// The span and the item, as one text, the item last as its id may hold anything: a read takes one argument, and the same
+// ask must read as the same.
+const spanKey = (item: string, ask: SpanAsk): string => [ask.span, ask.width, ask.from ?? '', ask.to ?? '', item].join(' ');
+
+const readSpanChart = async (from: Bridge, asked: string): Promise<ChartView | null> => {
+  if (asked === '') {
+    return null;
+  }
+  const [span = 'minutes', width = '', start = '', end = '', ...item] = asked.split(' ');
+  const zoom = start === '' || end === '' ? {} : { from: Number(start), to: Number(end) };
+  return from.spanChart(item.join(' '), { span: span as SpanAsk['span'], width: Number(width), ...zoom });
+};
+
+/**
+ * An item's chart on a span of the history, live, as C# reads the history again at most once a minute, and read again at
+ * each change of the window's data; the last span's until a new one answers, so a zoom never blanks the chart. With no
+ * span asked, nothing, and the history is not read.
+ */
+export function useSpanChart(item: string, ask: SpanAsk | null, changes: number): ChartView | null {
+  return useBridgeRead(readSpanChart, ask === null ? '' : spanKey(item, ask), changes, ask !== null, true);
 }
