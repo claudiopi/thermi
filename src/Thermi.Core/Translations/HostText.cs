@@ -100,7 +100,7 @@ public enum HostText
     /// <summary>That notice when the extension is installed but the running Shell has not read it, which it does at the next sign-in.</summary>
     GnomeExtensionNextSignIn,
 
-    /// <summary>The missing extension's notice's button, which asks GNOME to install it again.</summary>
+    /// <summary>The missing extension's notice's button, which asks GNOME to install it.</summary>
     GnomeExtensionInstall,
 
     /// <summary>The button of the notice of the extension of another version, which asks GNOME for its update.</summary>
