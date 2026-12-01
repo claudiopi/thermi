@@ -1,6 +1,6 @@
 # 010-crash-reports: Tasks
 
-**Status**: draft. Progress: 0 of 15 tasks. Current block: none, waiting for approval.
+**Status**: draft. Progress: 4 of 15 tasks. Current block: B1.
 
 ## B1. Logs
 
@@ -19,10 +19,10 @@
 
 ## B3. The report
 
-- [ ] T9. `PersonalData` in Core, shared with `RepoRulesTests` (R17).
-- [ ] T10. `thermi-cli report` on Windows: the zip, its answer, its default name, the limits, the dumps, and `AgentRules`' refusal of a raised caller (R14–R16, R18–R20, R24).
-- [ ] T11. `report` on Linux, from the journal, `coredumpctl` and apport, from recorded fixtures (R22, R23).
-- [ ] T12. The MCP tool, and the answer's schema in `docs/agents` (R21).
+- [x] T9. `PersonalData` in Core, shared with `RepoRulesTests` (R17).
+- [x] T10. `thermi-cli report` on Windows: the zip, its answer, its default name, the limits, the dumps, and `AgentRules`' refusal of a raised caller (R14–R16, R18–R20, R24).
+- [x] T11. `report` on Linux, from the journal, `coredumpctl` and apport, from recorded fixtures (R22, R23).
+- [x] T12. The MCP tool, and the answer's schema in `docs/agents` (R21).
 
 ## B4. Docs
 
