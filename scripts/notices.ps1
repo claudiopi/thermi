@@ -1,12 +1,13 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors, in thermi, in the
-    MSIs and in the settings window's page, with its license, its source, and its license's text with every copyright
-    line it carries. -Check only compares, as scripts/check.ps1 runs it, so a package added, removed or updated updates
-    the notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the
+    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows
+    and on Linux, in the MSIs and in the settings window's page, and what a package carries inside it, with its license,
+    its source, and its license's text with every copyright line it carries. -Check only compares, as scripts/check.ps1
+    runs it, so a package added, removed or updated updates the notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the
     page's packages the build installed, never the network. A package that holds no license file gets SPDX's text of
-    the license it names, from scripts/licenses, with the copyright its package states, and the notices say so.
+    the license it names, from scripts/licenses, with the copyright its package states, or else the one its source's
+    license states, and the notices say so.
 #>
 param([switch]$Check)
 
@@ -25,12 +26,36 @@ $declared = @{
     'Mono.Posix.NETStandard' = 'MIT'
 }
 
+# Packages that hold no license file and state no copyright, with the copyright line of the license in their source, or
+# none where it states none. A new one fails the script until a person reads its license and adds it here.
+$copyrights = @{
+    'GirCore.*' = 'Copyright (c) 2020 Gir-Core'
+    'Serilog.Extensions.Logging' = ''
+    'Serilog.Sinks.File' = ''
+}
+
+# What a package carries inside it that its lock file cannot name, as read in the version it names. A new version fails
+# the script until a person reads what it carries again.
+$embedded = @{
+    # The PawnIO modules it loads into the driver, from PawnIO.Modules 0.2.2: its Resources/PawnIo, and each module's
+    # copyright. The helpers they include are 0BSD, which asks for no notice.
+    'LibreHardwareMonitorLib' = '0.9.6', [pscustomobject]@{
+        Name = 'PawnIO.Modules'; Version = '0.2.2'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules'
+        Licenses = @(); Notices = @(); Within = 'LibreHardwareMonitorLib'
+        Copyright = @(
+            'Copyright (C) 2023 namazso <admin@namazso.eu>', 'Copyright (C) 2025 namazso <admin@namazso.eu>'
+            'Copyright (C) 2025 Steve-Tech <me@stevetech.au>', 'Copyright (C) 2025 Adam Honse <calcprogrammer1@gmail.com>'
+        )
+    }
+}
+
 $licenseFile = '^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
 $noticeFile = '^NOTICE(\.(txt|md))?$'
 # A line that states a copyright, not one of a license's sentences about copyright holders or notices.
 $copyrightLine = '^\s*(copyright\b(?!\s+(holders?|owners?|notices?|and|or|license|law|statement)\b)|\(c\)\s*\d|©)'
-# A template's own blank, as the Apache license's appendix shows how to apply it.
-$placeholder = '<year>|\[yyyy\]|<owner>|<copyright holders>'
+# A line of the license's own text: a template's blank, as the Apache and LGPL licenses' appendices show how to apply
+# them, or the FSF's copyright on the LGPL's text, which it asks to keep unchanged.
+$ofLicense = '<year>|\[yyyy\]|<owner>|<copyright holders>|year\s+name of author|Free Software Foundation'
 
 # Analyzers and code generators, referenced with PrivateAssets="all", run in the build and ship nothing.
 function Get-BuildOnly([string]$Folder) {
@@ -68,9 +93,24 @@ function Get-NuGetRow([string]$Id, [string]$Version) {
     if (-not $license) { throw "$($metadata.id) $Version names no license expression: read its license and add it to `$declared in scripts/notices.ps1." }
     $source = if ($metadata.repository.url) { $metadata.repository.url } else { $metadata.projectUrl }
     $files = if ($metadata.license.type -eq 'file') { @(Join-Path $folder $metadata.license.'#text') } else { @(Find-Files $folder $licenseFile) }
+    $copyright = $metadata.copyright
+    if (-not $files -and -not $copyright) {
+        $key = @($copyrights.Keys | Where-Object { $metadata.id -like $_ })
+        if (-not $key) {
+            throw "$($metadata.id) $Version holds no license file and states no copyright: read its license and add it to `$copyrights in scripts/notices.ps1."
+        }
+        $copyright = $copyrights[$key[0]]
+    }
     [pscustomobject]@{
         Name = $metadata.id; Version = $Version; License = $license; Source = $source -replace '^git://', 'https://' -replace '\.git$', ''
-        Licenses = $files; Notices = @(Find-Files $folder $noticeFile); Copyright = $metadata.copyright
+        Licenses = $files; Notices = @(Find-Files $folder $noticeFile); Copyright = $copyright
+    }
+    if ($embedded[$metadata.id]) {
+        $read, $carried = $embedded[$metadata.id]
+        if ($read -ne $Version) {
+            throw "$($metadata.id) $Version is not $read, whose embedded libraries `$embedded in scripts/notices.ps1 lists: read them again."
+        }
+        $carried
     }
 }
 
@@ -114,7 +154,10 @@ function Format-Table([string]$Title, [string]$Lead, $Rows) {
     foreach ($row in $Rows) { $byLibrary["$($row.Name) $($row.Version)"] = $row }
     $byName = @{}
     foreach ($library in Get-Sorted $byLibrary.Keys) { $byName[$byLibrary[$library].Name] = $byLibrary[$library] }
-    foreach ($name in Get-Sorted $byName.Keys) { "| $name | $($byName[$name].License) | $($byName[$name].Source) |" }
+    foreach ($name in Get-Sorted $byName.Keys) {
+        $row = $byName[$name]
+        "| $name$(if ($row.Within) { ", inside $($row.Within)" }) | $($row.License) | $($row.Source) |"
+    }
     ''
 }
 
@@ -134,7 +177,7 @@ function Read-Text([string]$Path, [string]$Name) {
 # Each license text once, keyed by its words without its copyright lines; each copyright line once, where it was said.
 function Add-Text($Texts, [string]$Kind, [string[]]$Lines, [string]$Library, [string[]]$Copyrights) {
     # A notice's copyright lines each belong to the part they head, so a notice stays as it was written.
-    $isCopyright = { param($line) $Kind -ne 'NOTICE' -and $line -match $copyrightLine -and $line -notmatch $placeholder }
+    $isCopyright = { param($line) $Kind -ne 'NOTICE' -and $line -match $copyrightLine -and $line -notmatch $ofLicense }
     $own = @($Lines | Where-Object { & $isCopyright $_ } | ForEach-Object Trim)
     $body = @($Lines | Where-Object { -not (& $isCopyright $_) })
     $body = ((($body -join "`n") -replace "`n{3,}", "`n`n").Trim("`n"))
@@ -162,7 +205,8 @@ function Get-Texts($Rows) {
             if (-not (Test-Path $template)) {
                 throw "$library holds no license file, and scripts/licenses has no $($row.License).txt: add SPDX's text of it."
             }
-            Add-Text $texts $row.License (Read-Text $template $row.Name) "$library, whose package holds no license file" @($row.Copyright)
+            $label = if ($row.Within) { "$library, inside $($row.Within)" } else { "$library, whose package holds no license file" }
+            Add-Text $texts $row.License (Read-Text $template $row.Name) $label @($row.Copyright)
         }
         foreach ($file in $row.Notices) { Add-Text $texts 'NOTICE' (Read-Text $file $row.Name) $library @() }
     }
@@ -173,7 +217,8 @@ function Format-Texts($Rows) {
     '## License texts'
     ''
     ('Each text once, after the libraries under it and every copyright line they carry. A library whose package holds ' +
-        'no license file has SPDX''s text of the license its package names, with the copyright its package states, or its author.')
+        'no license file has SPDX''s text of the license its package names, with the copyright its package states, or its author, ' +
+        'or else the license in its source. So does a library inside another, with the copyright its source states.')
     ''
     $byKind = @{}
     foreach ($text in Get-Texts $Rows) {
