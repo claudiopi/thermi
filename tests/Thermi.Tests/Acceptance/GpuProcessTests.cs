@@ -19,7 +19,7 @@ public sealed class GpuProcessTests
     // "line" to the child's silence, "tn" n of the host's ticks a second apart, and "+s" s that pass. What a death or
     // an ask leaves is the rest until the next start, in seconds; what ticks leave, whether the child is silent by then.
     [Theory] // Rows: each a rest's step, the cap's and the quiet's boundaries, and each side of the silence's and a late tick's limits
-    [InlineData("die +60 start die +120 start die +240 start die +480 start die +600 start die", "60 120 240 480 600 600")]
+    [InlineData("die read +60 start die read +120 start die read +240 start die read +480 start die read +600 start die", "60 120 240 480 600 600")]
     [InlineData("die +60 start read +600 die", "60 60")]
     [InlineData("die +60 start read +599 die", "60 120")]
     [InlineData("ask start +60 ask +60 start +60 ask", "0 60 120")]
@@ -33,8 +33,8 @@ public sealed class GpuProcessTests
     public void TheNextGpuChildWaitsItsRest(string script, string left)
     {
         var clock = new FakeTimeProvider();
-        var rests = new ChildRests(clock);
-        var silence = new ChildSilence(clock);
+        var rests = new ChildRests(clock, ChildRests.FirstRest);
+        var silence = new ChildSilence(clock, ChildSilence.FirstLine, ChildSilence.Quiet);
         var said = new List<string>();
         foreach (var word in script.Split(' '))
         {
@@ -97,7 +97,7 @@ public sealed class GpuProcessTests
         var other = Gpu with { Id = "/gpu-intel/0/temperature/0", HardwareType = "GpuIntel" };
         var (line, after) = kind switch
         {
-            "in time" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(-1, clock))) }, 2),
+            "in time" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(-1, clock))), Slow = [Slow(0), Slow(24 * 60 * 60)] }, 2),
             "old" => (
                 new GpuLine([Gpu, Gpu with { Id = "/gpu-amd/0/temperature/0", HardwareType = "GpuAmd" }])
                 {
@@ -106,8 +106,8 @@ public sealed class GpuProcessTests
                 2),
             "later" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(60, clock))) }, 4),
             "before the counter" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, long.MinValue + 1)) }, 0),
-            "slow past belief" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [new SlowRead(Gpu.Hardware, 1e300, null)] }, 0),
-            "slow before it began" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [new SlowRead(Gpu.Hardware, -1e300, null)] }, 0),
+            "slow past belief" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(1e300)] }, 0),
+            "slow before it began" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(-1e300)] }, 0),
             "theirs" => (new GpuLine([Gpu with { HardwareType = "Cpu", Id = "/amdcpu/0/temperature/2" }, other, Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
             _ => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
         };
@@ -138,6 +138,8 @@ public sealed class GpuProcessTests
     [InlineData(null, true)]
     public void IntelsGroupOpensWithAnIntelAdapter(string? adapters, bool opens) =>
         Assert.Equal(opens, IntelAdapters.OpenCpuGroup(adapters?.Split('|', StringSplitOptions.RemoveEmptyEntries)));
+
+    private static SlowRead Slow(double seconds) => new(Gpu.Hardware, seconds, null);
 
     private static long Seconds(double seconds, TimeProvider clock) => (long)(seconds * clock.TimestampFrequency);
 

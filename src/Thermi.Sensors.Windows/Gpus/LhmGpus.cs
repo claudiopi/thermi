@@ -48,7 +48,6 @@ internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
     // The library is left to the process's end, which closes its handles even under an update still running.
     public void Dispose() => _threads.Dispose();
 
-
     // Read each second, a GPU's speeds always hold.
     private static List<RawSensor> Sensors(IHardware device, DeviceRead read)
     {

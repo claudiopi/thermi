@@ -205,7 +205,8 @@ try {
     Write-Host "thermi over $([Math]::Round($elapsed)) s, CPU as a percent of one core, from $Exe"
     $rows | Format-Table -AutoSize | Out-Host
     if ($found.Service -and -not $found.Gpus) { Write-Host 'The sensor host runs no GPUs'' process.' }
-    if ($replaced) { Write-Host 'The GPUs'' process was replaced or ended during the run.' }
+    # The host replaces it every 10 minutes, so about one run in ten meets that: run it again.
+    if ($replaced) { Write-Host 'The GPUs'' process was replaced or ended during the run: run it again, and if again, look at the host''s log.' }
     $trouble | ForEach-Object { Write-Host "The sensor host logged: $_" }
     if (($rows | Where-Object { -not $_.Within }) -or ($found.Service -and -not $found.Gpus) -or $replaced -or $trouble) { exit 1 }
 }

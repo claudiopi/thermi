@@ -33,8 +33,6 @@ public static class GpuLines
     // Far above a read that ends the child, as the read limit does: a longer one is no read's.
     private const double MostSeconds = 24 * 60 * 60;
 
-    // What LibreHardwareMonitor lists before the GPUs: the board with its chips, the CPU and the memory.
-    private static readonly HashSet<string> BeforeGpus = new(["Motherboard", "SuperIO", "EmbeddedController", "Cpu", "Memory"], StringComparer.Ordinal);
 
     public static void WriteLine(GpuLine line, IBufferWriter<byte> to)
     {
@@ -98,7 +96,8 @@ public static class GpuLines
     {
         ArgumentNullException.ThrowIfNull(own);
         ArgumentNullException.ThrowIfNull(gpus);
-        var after = own.TakeWhile(sensor => BeforeGpus.Contains(sensor.HardwareType)).Count();
+        // LibreHardwareMonitor lists the board with its chips, the CPU and the memory before the GPUs.
+        var after = own.TakeWhile(sensor => SensorMap.DeviceOf(sensor) is DeviceKind.Board or DeviceKind.Cpu or DeviceKind.Ram).Count();
         return [.. own.Take(after), .. gpus, .. own.Skip(after)];
     }
 

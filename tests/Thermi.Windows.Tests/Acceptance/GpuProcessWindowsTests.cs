@@ -128,7 +128,7 @@ public sealed class GpuProcessWindowsTests
 
     // A host's first read: its child's first line in time, late, held back by a rest, after the child ended with the host's
     // last read, and the user's host ending with its child; and a successor's ask soon after the last, held back as a death.
-    [Theory] // Rows: each a way a first read meets its child, and the user's host's own end
+    [Theory] // Rows: each a way a first read meets its child, the user's host's own end, and a second ask held back (R16)
     [InlineData("in time")]
     [InlineData("late")]
     [InlineData("resting")]

@@ -18,11 +18,6 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
     private bool _asked;
     private long? _until;
 
-    public ChildRests(TimeProvider time)
-        : this(time, FirstRest)
-    {
-    }
-
     public TimeSpan Left => _until is { } until && time.GetElapsedTime(time.GetTimestamp(), until) is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero;
 
     public void Read() => _readingSince ??= time.GetTimestamp();
@@ -30,7 +25,8 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
     public void Died()
     {
         var now = time.GetTimestamp();
-        if (_readingSince is { } since && time.GetElapsedTime(since, now) >= firstRest * 10)
+        // Reading counts only past the last rest: an old child read on through it, as successors kept dying, is no quiet.
+        if (_readingSince is { } since && time.GetElapsedTime(Math.Max(since, _until ?? since), now) >= firstRest * 10)
         {
             _deaths = 0;
         }

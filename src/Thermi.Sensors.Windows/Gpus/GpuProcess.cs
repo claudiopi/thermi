@@ -40,7 +40,8 @@ internal sealed class GpuProcess : IGpuChild
     // A job that could not be made is tried again for the next child, as a child that could not start is.
     private static readonly Lazy<SafeFileHandle> Job = new(MakeJob, LazyThreadSafetyMode.PublicationOnly);
 
-    // Not inheritable until the child's start, so no process another thread of the host starts meanwhile takes its end.
+    // Not inheritable until the child's start, so only a process another thread of the host starts in that same instant,
+    // as an update's watchdog, could take its end too; its read would then end when that one does.
     private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In, HandleInheritability.None);
     private readonly SafeFileHandle _process;
 
