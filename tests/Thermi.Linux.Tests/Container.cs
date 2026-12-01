@@ -30,18 +30,27 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     private const string AptKept = "/thermi-apt";
 
     // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
-    // file is taken where its hash is the one the signed index gives, as apt itself trusts a file in its folder by its size,
-    // and dropped where not, which drops what the mirror replaced since. After each install, what apt downloaded is kept,
-    // each file moved in whole, as containers side by side share the folder.
+    // file is taken where its hash is the one the signed index gives for the package and version its name says, as apt
+    // itself trusts a file in its folder by its size, and dropped where not, which drops what the mirror replaced since;
+    // only sha256sum reads a file before that. After each install, what apt downloaded is kept, each file moved in whole,
+    // as containers side by side share the folder; a move a killed container left half done goes after a while.
     private const string KeepsDebs = """
         rm -f /etc/apt/apt.conf.d/docker-clean
         cat > /usr/local/sbin/thermi-apt-in <<'EOF'
         #!/bin/sh
-        for deb in /thermi-apt/*.deb; do
-            [ -e "$deb" ] && [ ! -e "/var/cache/apt/archives/${deb##*/}" ] || continue
-            sum=$(sha256sum "$deb" | cut -d' ' -f1)
-            ref=$(dpkg-deb -W --showformat='${Package}=${Version}' "$deb")
-            if apt-cache show "$ref" 2>/dev/null | grep -qx "SHA256: $sum"; then cp "$deb" /var/cache/apt/archives/; else rm -f "$deb"; fi
+        cd /thermi-apt || exit 0
+        find . -maxdepth 1 -name '.*.deb.*' -mmin +10 -delete
+        ref() { basename "$1" .deb | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
+        signed=$(for deb in *.deb; do [ -e "$deb" ] && ref "$deb"; done | xargs -r apt-cache show 2>/dev/null \
+            | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
+        [ -n "$signed" ] || exit 0
+        for deb in *.deb; do
+            [ -e "$deb" ] && [ ! -e "/var/cache/apt/archives/$deb" ] || continue
+            if printf '%s\n' "$signed" | grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)"; then
+                cp "$deb" /var/cache/apt/archives/
+            else
+                rm -f "$deb"
+            fi
         done
         exit 0
         EOF
@@ -77,8 +86,11 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         {
             await using (var plain = await RunAsync(session, image, work, Kept(image), Idle, [], cancel).ConfigureAwait(false))
             {
-                var keeps = AptCache is not null && Debs(image) ? $"{KeepsDebs.ReplaceLineEndings("\n")}\n" : "";
-                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}", cancel).ConfigureAwait(false);
+                // The test's image keeps none of what apt took from the cache: the booted container takes it again.
+                var (keeps, kept) = AptCache is not null && Debs(image)
+                    ? ($"{KeepsDebs.ReplaceLineEndings("\n")}\n", " && rm -f /var/cache/apt/archives/*.deb")
+                    : ("", "");
+                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}{kept}", cancel).ConfigureAwait(false);
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 
@@ -116,6 +128,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// <summary>Cuts the container off every network, so what it installs next comes from its own files alone.</summary>
     public async Task OfflineAsync(CancellationToken cancel)
     {
+        // What apt kept is not on the PC either, so an install offline proves what is installed, not what was downloaded.
+        await MustAsync("rm -f /etc/apt/apt.conf.d/81thermi-tests-cache /var/cache/apt/archives/*.deb", cancel).ConfigureAwait(false);
         var cut = await session.RunAsync("docker", ["network", "disconnect", "bridge", Id], cancel: cancel).ConfigureAwait(false);
         if (cut.Exit != 0)
         {

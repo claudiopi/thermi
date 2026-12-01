@@ -161,8 +161,8 @@ jobs:
           cache: npm
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
       # The packages below come from a cache: a slow Ubuntu mirror can take most of the job's hour on them. apt trusts a
-      # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives. A cache
-      # that a job on main wrote can then plant nothing.
+      # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
+      # package and version its name says, and only sha256sum reads a file before that.
       - id: apt-image
         run: printf 'os=apt-%s-\nimage=apt-%s-%s-\n' "$ImageOS" "$ImageOS" "$ImageVersion" >> "$GITHUB_OUTPUT"
       - id: apt-cache
@@ -176,12 +176,15 @@ jobs:
       - run: |
           sudo apt-get update
           mkdir -p ~/apt-archives
-          signed=$(find ~/apt-archives -name '*.deb' -exec dpkg-deb -W --showformat='${Package}=${Version}\n' {} \; \
-            | xargs -r apt-cache show 2>/dev/null | sed -n 's/^SHA256: //p' | sort -u)
+          ref() { basename "$1" .deb | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
+          signed=$(for deb in ~/apt-archives/*.deb; do [ -e "$deb" ] && ref "$deb"; done | xargs -r apt-cache show 2>/dev/null \
+            | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
           kept=0
           for deb in ~/apt-archives/*.deb; do
             [ -e "$deb" ] || continue
-            if grep -qx "$(sha256sum "$deb" | cut -d' ' -f1)" <<<"$signed"; then sudo cp "$deb" /var/cache/apt/archives/; kept=$((kept + 1)); fi
+            if grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)" <<<"$signed"; then
+              sudo cp "$deb" /var/cache/apt/archives/ && kept=$((kept + 1))
+            fi
           done
           echo "Kept $kept of $(find ~/apt-archives -name '*.deb' | wc -l) cached packages, as signed."
       # GNOME Shell headless, on Wayland and on Xvfb, with gjs, which runs the Shell's notifications service; the GTK and
