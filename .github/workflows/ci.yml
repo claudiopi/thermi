@@ -160,6 +160,23 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      # The packages below come from a cache, as an Ubuntu mirror at 100 kB/s once took 36 of the job's 60 minutes on their
+      # 320 MB: apt keeps them in a folder of the runner's own, which the cache can write back, and the runner's image and
+      # this file name the cache, so a new image or package list starts from the closest one and saves its own.
+      - id: apt-key
+        run: |
+          echo "image=apt-$ImageOS-$ImageVersion-" >> "$GITHUB_OUTPUT"
+          echo "list=$(sha256sum .github/workflows/ci.yml | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          mkdir -p ~/apt-archives/partial
+          printf 'Dir::Cache::Archives "%s/apt-archives/";\nAPT::Sandbox::User "root";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/90-thermi-cache
+      - id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-key.outputs.image }}${{ steps.apt-key.outputs.list }}
+          restore-keys: |
+            ${{ steps.apt-key.outputs.image }}
+            apt-
       # GNOME Shell headless, on Wayland and on Xvfb, with gjs, which runs the Shell's notifications service; the GTK and
       # Pango thermi paints with, the WebKitGTK its settings window shows its page in, AT-SPI for its menus, ImageMagick for
       # the screenshots, and the system monitor its menu opens.
@@ -178,6 +195,15 @@ jobs:
           xdg-desktop-portal-kde qml6-module-org-kde-kquickcontrols
       # The shells thermi-cli is run from in the tests, beside bash, and the tools the repositories' indexes are written with.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
+      # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. What the mirror no
+      # longer has is dropped, so the cache keeps only what a run can still install.
+      - if: steps.apt-cache.outputs.cache-hit != 'true'
+        run: sudo apt-get autoclean && sudo chown -R "$(id -un)" ~/apt-archives
+      - if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-key.outputs.image }}${{ steps.apt-key.outputs.list }}
       # The tests' own user manager runs in a scope the runner's own delegates, which only a lingering user has.
       - run: sudo loginctl enable-linger "$(id -un)"
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
