@@ -6,7 +6,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>thermi-sensors</AssemblyName>
     <RootNamespace>Thermi.Sensors.Windows</RootNamespace>
-    <!-- Published for the PC's processor, its code compiled ahead so it starts without the JIT (scripts/install.ps1);
+    <!-- Published for the PC's processor, its code compiled ahead so it starts with little JIT (scripts/install.ps1);
          both processors are restored, so the lock file holds what a publish for either needs. -->
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
