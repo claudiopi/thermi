@@ -210,15 +210,28 @@ public sealed partial class OverlayTests
         await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);
     }
 
-    // The copy the Shell has yet to read, which the person turned off, thermi never asks GNOME to install: GNOME would look
-    // it up on extensions.gnome.org before it asks anything. Its notice says how to turn it on.
+    // What the person turned off thermi never asks GNOME to install on its own: GNOME would look it up on extensions.gnome.org
+    // before it asks anything. The copy the Shell has yet to read, turned off itself, gets a notice with no button; a missing
+    // one, with every extension of theirs off, one whose button asks GNOME, which is the person's own asking.
     private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
     {
-        await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", "disabled-extensions", $"['{uuid}']"], cancel: cancel);
+        async Task SetAsync(string key, string value) =>
+            await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+
+        await SetAsync("disabled-extensions", $"['{uuid}']");
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
+        Directory.Delete(Path.Combine(desktop.Session.Variables["XDG_DATA_HOME"], "gnome-shell", "extensions", uuid), recursive: true);
+        await SetAsync("disabled-extensions", "[]");
+        await SetAsync("disable-user-extensions", "true");
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Contains(ExtensionArrival.InstallAction), cancel);
+    }
+
+    private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)
+    {
         var lookedUp = notices.NextInstallAsync(cancel);
-        var off = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
+        var notice = notices.NextAsync(told, cancel);
         var thermi = await desktop.StartThermiAsync([], cancel);
-        await off;
+        await notice;
         await notices.SyncAsync(cancel);
         thermi.Kill();
         await thermi.WaitForExitAsync(cancel);
