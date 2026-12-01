@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    ReadyToRun rewrites each assembly it compiles, which drops an Authenticode signature: Smart App Control then blocked
+    the rewritten Microsoft.Web.WebView2.Core.dll, and with it the settings window (event 3077). So it compiles thermi's
+    own assemblies, which the release signs after the publish, and the packages' that nuget.org ships unsigned, which
+    have no signature to lose; every other comes as its vendor signed it. scripts/publish.ps1 checks the publish.
+  -->
+  <ItemGroup>
+    <ThermiUnsignedUpstream Include="BlackSharp.Core;DiskInfoToolkit;HidSharp;LibreHardwareMonitorLib;ModelContextProtocol.Core;RAMSPDToolkit-NDD;Serilog;Serilog.Extensions.Logging;Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <Target Name="ThermiReadyToRunKeepsSignatures" BeforeTargets="_PrepareForReadyToRunCompilation" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <_ThermiSigned Include="@(ResolvedFileToPublish->'%(Filename)')"
+        Condition="'%(ResolvedFileToPublish.Extension)' == '.dll' and '%(ResolvedFileToPublish.ReferenceSourceTarget)' != 'ProjectReference'" />
+      <_ThermiSigned Remove="$(TargetName);@(ThermiUnsignedUpstream)" />
+      <PublishReadyToRunExclude Include="@(_ThermiSigned->'%(Identity).dll')" />
+    </ItemGroup>
+  </Target>
+</Project>

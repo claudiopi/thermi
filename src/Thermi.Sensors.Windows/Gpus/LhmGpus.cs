@@ -23,7 +23,7 @@ internal interface IGpuDevices : IDisposable
 /// <summary>
 /// LibreHardwareMonitor's GPUs, in the GPUs' process alone. The CPU group opens too where Windows lists an Intel display
 /// adapter, or cannot list them, since the library builds Intel's GPUs only with it; it is never updated. Opening reads
-/// each core with the thread pinned to it, in the games' class (docs/adr/0026-the-cpus-update-runs-in-the-games-class.md).
+/// each core with the thread pinned to it, above any game's thread (docs/adr/0029-a-pinned-update-outranks-any-game.md).
 /// </summary>
 internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
 {

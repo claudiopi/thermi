@@ -1,6 +1,6 @@
 # 0027. The GPUs are read in a process of their own
 
-**Status**: Accepted
+**Status**: Accepted; amended by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the child's opening and pinned reads run in MMCSS's "Pro Audio" class at its critical level, not in the games' class.
 
 ## Context
 
