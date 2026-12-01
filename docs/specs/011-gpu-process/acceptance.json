@@ -3,29 +3,29 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R1", "R5", "R9", "R12", "R18"],
-      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an NVIDIA GPU, whose GPUs its child replays, when the child is killed, faults with an access violation, falls silent, or reports a failed read in its line, then the CPU's and the fans' values go out every second throughout, the GPUs' age out, a dead child ends within seconds with its exit code in the host's log, and a reported read is logged as the host's own.",
+      "covers": ["R1", "R5", "R9", "R12", "R19"],
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an NVIDIA GPU, whose GPUs its child replays after `--gpus`' own startup, when the child is killed, faults with an access violation, falls silent, writes no first line, or reports failed reads under many names, then the CPU's and the fans' values go out every second throughout, the GPUs' age out, a dead child ends with its own exit code in the host's log, the access violation's for a fault, the next child starts once its rest has passed, and the reads logged are the kept GPUs', capped.",
       "check": "AGpuChildThatDiesBlanksOnlyTheGpus",
       "passes": false
     },
     {
       "id": "A2",
-      "covers": ["R12", "R15"],
-      "description": "Given a table of deaths and asks on the counter: a first death, a second in a row, deaths past the cap, 10 minutes of reads with no death, and asks for a successor a minute apart, when the rule says when the next child may start, then it is a minute after a first death, doubling to 10, a minute again after the quiet 10 minutes, and repeated asks are held back as deaths are.",
+      "covers": ["R12", "R13", "R16"],
+      "description": "Given a table of deaths, asks and ticks on the counter: a first death, deaths in a row past the cap, 10 minutes of reads with no death, asks for a successor a minute apart, and a tick whose gap the unbiased interrupt time lacks, when the rules say when the next child may start and whether the PC slept, then a first death rests a minute, doubling to 10, a minute again after the quiet 10 minutes, repeated asks are held back as deaths are, and a sleep starts the 10 s count over.",
       "check": "TheNextGpuChildWaitsItsRest",
       "passes": false
     },
     {
       "id": "A3",
-      "covers": ["R13", "R14"],
-      "description": "Given the tests' executable as host and child, when the child asks for a successor, the rescan comes due, the successor dies before its first line, the old child dies while the successor starts, and an old child ignores its closed pipe, then no second goes out without the GPUs but the last, the old pipe closes only after the new first line, a replaced child is gone within 5 s and never logged, and a dead successor's rest holds back only the next start.",
+      "covers": ["R2", "R14", "R15"],
+      "description": "Given the tests' executable as host and child, when the child asks for a successor, the rescan comes due, the successor dies before its first line, the old child dies while the successor starts, and an old child ignores its closed pipe, then no second goes out without the GPUs but the last, the old pipe closes only after the new first line, a replaced child is gone within 5 s and never logged, a dead successor's rest holds back only the next start, and killing the host of a child that ignores its pipe ends that child too.",
       "check": "TheHostReplacesAGpuChildWithoutABlank",
       "passes": false
     },
     {
       "id": "A4",
-      "covers": ["R10", "R11"],
-      "description": "Given the tests' executable as the host, when a first read comes with the child's first line after 1 s, after 3 s, during a rest, and after the child ended a minute past the last read, and when the user's host ends, then the first snapshot holds the GPUs, leaves them out, and does not wait, a read after the end starts a child and waits for it, and the child ends a minute after the last read and with the user's host.",
+      "covers": ["R10", "R11", "R18"],
+      "description": "Given the tests' executable as the host, when a first read comes with the child's first line before the 2 s wait ends, after it, during a rest, and after the child ended a minute past the last read, and when the user's host ends, then the first snapshot holds the GPUs, leaves them out with a warning in the host's log, and does not wait, a read after the end starts a child and waits for it, and the child ends a minute after the last read and with the user's host.",
       "check": "TheGpuChildLivesWhileTheHostReads",
       "passes": false
     },
@@ -39,7 +39,7 @@
     {
       "id": "A6",
       "covers": ["R1", "R2", "R4", "R6"],
-      "description": "Given the tests' executable as the host, starting the shipped thermi-sensors --gpus with a file named as a vendor's library in the working folder, and thermi-sensors --dump --seconds run in the same folder, when each reads, the host is killed, and the pipe is closed, then the child runs at the host's priority with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines, exits once its pipe breaks and once the host is killed, and the dump loads no planted file and starts no child.",
+      "description": "Given the tests' executable as the host at below-normal priority, starting the shipped thermi-sensors --gpus with an nvapi64.dll planted in the working folder, and thermi-sensors --dump --seconds run in the same folder, when each reads and the pipe is closed, then the child runs below normal with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines, and exits once its pipe breaks, and the dump loads no planted file and starts no child.",
       "check": "AGpuChildStartsAsItsHostSays",
       "passes": false
     },
@@ -52,7 +52,7 @@
     },
     {
       "id": "A8",
-      "covers": ["R16"],
+      "covers": ["R17"],
       "description": "Given a child on a fake clock reading recorded GPUs, when a GPU's rest has passed, and when an update runs past the read limit, then the child's next line asks for a successor and the child never opens the GPUs again in place, and past the read limit the child ends.",
       "check": "AGpuBackFromItsRestMakesItsChildAskForASuccessor",
       "passes": false
