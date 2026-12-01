@@ -1,4 +1,5 @@
 using Thermi.Core.Messages;
+using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
 
@@ -28,13 +29,13 @@ internal sealed class OverlayLink : IDisposable
         // A proxy's owner comes through GObject's notify, which GirCore marshals, where a name watch's callback it does not.
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotConnectSignals | Gio.DBusProxyFlags.DoNotAutoStart;
         _owner = Gio.DBusProxy.NewSync(bus, Flags, null, ShellLink.Name, ShellLink.ObjectPath, "org.gtk.Actions", null);
-        _owner.OnNotify += (_, e) =>
+        MainLoopRelease.Lasting.On(GObject.Object.NotifySignal, _owner, (_, e) =>
         {
             if (e.Pspec.GetName() == "g-name-owner")
             {
                 changed();
             }
-        };
+        });
     }
 
     public bool Running => _owner?.GetNameOwner() is not null;

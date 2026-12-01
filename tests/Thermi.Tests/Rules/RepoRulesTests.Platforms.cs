@@ -161,13 +161,21 @@ public sealed partial class RepoRulesTests
     public void WindowsProjectsHoldOnlyWhatNeedsWindows() => AssertNone(OsProjectFindings("Windows", WindowsApi(), NeedNoWindowsApi));
 
     // The Linux projects, likewise, hold what only Linux runs (docs/adr/0019-linux.md): GirCore's GTK, WebKit, Cairo, Pango
-    // and D-Bus, the kernel's files, the socket and its peer's credentials, systemd, NVML and gtk4-layer-shell.
+    // and D-Bus, the kernel's files, the socket and its peer's credentials, systemd, NVML and gtk4-layer-shell. And none
+    // subscribes to a GirCore event, whose handler nothing disconnects: GLib aborts thermi where GirCore's finalizer
+    // invalidates the closure as its object dies on the main loop.
     [Fact]
     public void LinuxProjectsHoldOnlyWhatNeedsLinux()
     {
         Assert.NotEmpty(Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux"));
-        AssertNone(OsProjectFindings("Linux", LinuxApi(), NeedNoLinuxApi));
+        AssertNone(OsProjectFindings("Linux", LinuxApi(), NeedNoLinuxApi).Concat(GirCoreEvents()));
     }
+
+    private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
+        .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
+        .SelectMany(path => File.ReadLines(path).Select((line, index) => (Line: line, Number: index + 1))
+            .Where(entry => GirCoreEvent().IsMatch(entry.Line))
+            .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
 
     // Each file of the projects named for the OS that uses no API of its own, nor declares a type that derives from or
     // implements a type of its project that does, and is not listed with why; and each listed one that is gone or uses one.
@@ -279,6 +287,9 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex BaseList();
+
+    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex GirCoreEvent();
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeComment();

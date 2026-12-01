@@ -34,26 +34,27 @@ internal sealed class PicturePointer
 
     /// <summary>
     /// The pointer on <paramref name="window"/>, whose corner is at <paramref name="origin"/> of the stage; a leave during a
-    /// press loses it where <paramref name="leaveLoses"/>, as on Wayland.
+    /// press loses it where <paramref name="leaveLoses"/>, as on Wayland; what it hears of the window's controllers is in
+    /// <paramref name="handlers"/>, which the window disconnects as it goes.
     /// </summary>
-    public PicturePointer(uint id, Gtk.Window window, Func<(double X, double Y)> origin, bool leaveLoses)
+    public PicturePointer(uint id, Gtk.Window window, Func<(double X, double Y)> origin, bool leaveLoses, MainLoopRelease.Handlers handlers)
     {
         (_id, _origin, _leaveLoses) = (id, origin, leaveLoses);
         var events = Gtk.EventControllerLegacy.New();
         // GirCore reads no GdkEvent from a signal's arguments, only from the controller.
-        events.OnEvent += (controller, _) => controller.GetCurrentEvent() is { } heard && Heard(heard);
+        handlers.On(Gtk.EventControllerLegacy.EventSignal, events, (controller, _) => controller.GetCurrentEvent() is { } heard && Heard(heard));
         window.AddController(events);
         // GTK tells a pointer's coming and going only to a motion controller: where it came is its first point on the window.
         var crossing = Gtk.EventControllerMotion.New();
-        crossing.OnEnter += (controller, args) => Crossed(controller, "motion", Told(args.X, args.Y));
-        crossing.OnLeave += (controller, _) =>
+        handlers.On(Gtk.EventControllerMotion.EnterSignal, crossing, (controller, args) => Crossed(controller, "motion", Told(args.X, args.Y)));
+        handlers.On(Gtk.EventControllerMotion.LeaveSignal, crossing, (controller, _) =>
         {
             Crossed(controller, "leave", _stage);
             if (_leaveLoses || (controller.GetCurrentEvent() is { } left && Gdk.Internal.CrossingEvent.GetMode(left.Handle) == Gdk.CrossingMode.Grab))
             {
                 Lose();
             }
-        };
+        });
         window.AddController(crossing);
     }
 

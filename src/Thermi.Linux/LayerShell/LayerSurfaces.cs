@@ -33,7 +33,7 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
     private readonly HashSet<PictureWindow> _raised = [];
     private readonly Dictionary<Gdk.Monitor, PanelRoom> _rooms = [];
     private readonly Dictionary<Gdk.Monitor, LayerProbe> _probes = [];
-    private readonly HashSet<Gdk.Monitor> _watched = [];
+    private readonly Dictionary<Gdk.Monitor, MainLoopRelease.Handlers> _watched = [];
     private IReadOnlyList<Gdk.Monitor> _monitors = [];
     private IReadOnlyList<ShellMonitor> _told = [];
     private bool _untoldSaid;
@@ -58,7 +58,7 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
     {
         if (Gdk.Display.GetDefault()?.GetMonitors() is { } list)
         {
-            list.OnItemsChanged += (_, _) => Probe();
+            MainLoopRelease.Lasting.On(Gio.ListModelHelper.ItemsChangedSignal, list, (_, _) => Probe());
         }
 
         _plasma.Changed = Tell;
@@ -238,7 +238,7 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
         }
     }
 
-    private static void Made(Gtk.Window window)
+    private static void Made(Gtk.Window window, MainLoopRelease.Handlers _)
     {
         LayerShellLibrary.Init(window);
         LayerShellLibrary.SetNamespace(window, "thermi");
@@ -289,23 +289,25 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
         return ((shown.Window, monitor), shows);
     }
 
-    // A monitor that comes is measured, and one that goes takes its measure with it; the overlays show once every monitor
+    // A monitor that comes is measured, and one that goes takes its measure and its watch with it; the overlays show once every monitor
     // is. A monitor whose place or scale changes is measured again.
     private void Probe()
     {
         _monitors = GdkMonitors.All();
-        foreach (var gone in _probes.Keys.Union(_rooms.Keys).Except(_monitors).ToList())
+        foreach (var gone in _probes.Keys.Union(_rooms.Keys).Union(_watched.Keys).Except(_monitors).ToList())
         {
             _probes.Remove(gone, out var probe);
             probe?.Dispose();
             _rooms.Remove(gone);
+            _watched.Remove(gone, out var watch);
+            watch?.Disconnect();
         }
 
         foreach (var monitor in _monitors.Where(each => !_probes.ContainsKey(each) && !_rooms.ContainsKey(each)))
         {
-            if (_watched.Add(monitor))
+            if (_watched.TryAdd(monitor, new MainLoopRelease.Handlers()))
             {
-                monitor.OnNotify += (_, _) => Measure(monitor);
+                _watched[monitor].On(GObject.Object.NotifySignal, monitor, (_, _) => Measure(monitor));
             }
 
             _probes[monitor] = new LayerProbe(monitor, Measured, Restless, log);

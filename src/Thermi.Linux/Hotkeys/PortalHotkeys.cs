@@ -30,6 +30,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
     private readonly Gio.DBusConnection _bus;
     private readonly Func<Texts> _texts;
     private readonly ILogger _log;
+    private readonly MainLoopRelease.Handlers _handlers = new();
     private Gio.DBusProxy? _shortcuts;
     private string? _session;
     private int _tokens;
@@ -102,6 +103,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
     {
         if (_shortcuts is not null)
         {
+            _handlers.Disconnect();
             MainLoopRelease.Hold(_log, _shortcuts);
             _shortcuts.Dispose();
         }
@@ -154,8 +156,8 @@ internal sealed class PortalHotkeys : IHotkeyGrab
 
         await Callbacks.OnMainLoop();
         _shortcuts = Listen(Desktop, Shortcuts);
-        _shortcuts.OnGSignal += (_, heard) =>
-            Callbacks.Safely(() => Activated(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex));
+        _handlers.On(Gio.DBusProxy.GSignalSignal, _shortcuts, (_, heard) =>
+            Callbacks.Safely(() => Activated(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex)));
     }
 
     // A portal's call answers with a request, whose Response comes later at a path thermi's token names: listened to before
@@ -168,16 +170,17 @@ internal sealed class PortalHotkeys : IHotkeyGrab
         var path = $"{Desktop}/request/{sender}/{token}";
         var answered = new TaskCompletionSource<GLib.Variant>(TaskCreationOptions.RunContinuationsAsynchronously);
         Gio.DBusProxy? request = null;
+        var handlers = new MainLoopRelease.Handlers();
         try
         {
             request = Listen(path, Request);
-            request.OnGSignal += (_, heard) =>
+            handlers.On(Gio.DBusProxy.GSignalSignal, request, (_, heard) =>
             {
                 if (heard.SignalName == "Response")
                 {
                     answered.TrySetResult(heard.Parameters);
                 }
-            };
+            });
             await _bus.CallAsync(Portal, Desktop, Shortcuts, method, GLib.Variant.NewTuple(args(token)));
             var response = await answered.Task.WaitAsync(cancel);
             return response.GetTypeString() == "(ua{sv})" && response.GetChildValue(0).GetUint32() == 0 ? response.GetChildValue(1) : null;
@@ -196,6 +199,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
         {
             // Every way out, a fault no catch takes among them, comes back to the main loop, where the request is let go.
             await Callbacks.OnMainLoop();
+            handlers.Disconnect();
             if (request is not null)
             {
                 MainLoopRelease.Hold(_log, request);

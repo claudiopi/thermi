@@ -16,6 +16,7 @@ internal sealed class ProgramFolder : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _log;
     private readonly Gio.FileMonitor? _monitor;
+    private readonly MainLoopRelease.Handlers _handlers = new();
     private long? _changed;
     private uint _looking;
 
@@ -25,11 +26,11 @@ internal sealed class ProgramFolder : IDisposable
         try
         {
             _monitor = Gio.FileHelper.NewForPath(AppContext.BaseDirectory).MonitorDirectory(Gio.FileMonitorFlags.WatchMoves, null);
-            _monitor.OnChanged += (_, _) =>
+            _handlers.On(Gio.FileMonitor.ChangedSignal, _monitor, (_, _) =>
             {
                 _changed = _time.GetTimestamp();
                 LookForRemoval();
-            };
+            });
         }
         catch (GLib.GException)
         {
@@ -55,6 +56,7 @@ internal sealed class ProgramFolder : IDisposable
         if (_monitor is not null)
         {
             _monitor.Cancel();
+            _handlers.Disconnect();
             MainLoopRelease.Hold(_log, _monitor);
             _monitor.Dispose();
         }

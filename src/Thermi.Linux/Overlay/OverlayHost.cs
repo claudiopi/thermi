@@ -148,7 +148,7 @@ internal sealed class OverlayHost : IDisposable
 
         using var ticks = _parts.Time.CreateTimer(_ => Post(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var quit = Gio.SimpleAction.New("quit", null);
-        quit.OnActivate += (_, _) => Safe(_loop.Quit, Log.ChoiceFailed);
+        MainLoopRelease.Lasting.On(Gio.SimpleAction.ActivateSignal, quit, (_, _) => Safe(_loop.Quit, Log.ChoiceFailed));
         using var actions = Gio.SimpleActionGroup.New();
         actions.AddAction(quit);
         var exported = _bus.ExportActionGroup(ShellLink.ObjectPath, actions);
