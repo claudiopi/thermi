@@ -14,3 +14,7 @@
 2026-11-22 15:30:40.130 +00:00 81.130123 4242 INF Thermi.Fixture: An older look {"pingHost": "old.example.org", "monitor": "DEL-A0B1-00C2D3E4"}
 2026-11-22 15:30:40.140 +00:00 81.140123 4242 INF Thermi.Fixture: IPv4 in IPv6 ::ffff:10.0.0.7, and an Entra account S-1-12-1-1111111111-2222222222-3333333333-4444444444
 2026-11-22 15:30:40.150 +00:00 81.150123 4242 INF Thermi.Fixture: On its domain, orchard-7.corp.example.com of corp.example.com
+2026-11-22 15:30:40.160 +00:00 81.160123 4242 INF Thermi.App.Ping.PingReader: Ping nas.example.org: TimedOut
+2026-11-22 15:30:40.170 +00:00 81.170123 4242 WRN Thermi.App.Ping.PingReader: Ping nas-old.example.org failed
+2026-11-22 15:30:40.180 +00:00 81.180123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"lan.example.org"}
+2026-11-22 15:30:40.190 +00:00 81.190123 4242 INF Thermi.Fixture: Hosts pinged before: nas.example.org, nas-old.example.org and lan.example.org

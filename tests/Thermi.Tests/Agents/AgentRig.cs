@@ -164,6 +164,12 @@ internal sealed class AgentRig : IDisposable
     /// <summary>The PC's log folder, none as on Linux when null.</summary>
     public string? PcLogs { get; set; }
 
+    /// <summary>Why the PC's log folder is not to be trusted, as one another user could change.</summary>
+    public string? PcLogsUntrusted { get; set; }
+
+    /// <summary>The account's SID, a made-up one.</summary>
+    public string UserSid { get; set; } = "S-1-5-21-1000000001-2000000002-3000000003-1001";
+
     /// <summary>What names the PC and its person, none of the test's PC's own.</summary>
     public PersonalFacts Personal { get; set; } = PersonalFacts.None;
 
@@ -177,8 +183,8 @@ internal sealed class AgentRig : IDisposable
 
     public KeptCores Cores { get; set; } = KeptCores.None;
 
-    /// <summary>The size of each core coredumpctl hands over, and the processes it handed over.</summary>
-    public int CoreBytes { get; set; }
+    /// <summary>The size of the core coredumpctl hands over of each process, and the processes it handed over.</summary>
+    public Func<long, long> CoreBytes { get; set; } = _ => 0;
 
     public List<long> CoresSaved { get; } = [];
 
@@ -310,7 +316,9 @@ internal sealed class AgentRig : IDisposable
 
         public string UserLogs => rig.UserLogs;
 
-        public string? PcLogs => rig.PcLogs;
+        public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUntrusted) : null;
+
+        public string? UserSid => rig.UserSid;
 
         public Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(rig.Personal);
 
@@ -322,16 +330,21 @@ internal sealed class AgentRig : IDisposable
 
         public Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(rig.Cores);
 
-        // A core is the process's memory, which compresses no better than random bytes do.
-        public Task SaveCoreAsync(long pid, string file, CancellationToken stop)
+        // A core is the process's memory, which compresses no better than random bytes do; past its first 16 MB, a large one
+        // is the zeros a sparse file holds, which cost no time to write.
+        public async Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop)
         {
+            var pid = core.Pid!.Value;
             if (rig.CoresRefused.Contains(pid))
             {
                 throw new IOException($"coredumpctl dump {pid} ended with 1.");
             }
 
             rig.CoresSaved.Add(pid);
-            return File.WriteAllBytesAsync(file, RandomNumberGenerator.GetBytes(rig.CoreBytes), stop);
+            var bytes = rig.CoreBytes(pid);
+            await using var saved = new FileStream(file, FileMode.CreateNew);
+            saved.SetLength(bytes);
+            await saved.WriteAsync(RandomNumberGenerator.GetBytes((int)Math.Min(bytes, 16 * 1024 * 1024)), stop);
         }
     }
 }

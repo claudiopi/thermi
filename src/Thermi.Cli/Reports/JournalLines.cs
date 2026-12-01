@@ -5,9 +5,9 @@ using System.Text.Json;
 namespace Thermi.Cli.Reports;
 
 /// <summary>
-/// thermi's entries among the journal's, as lines a person reads: each of thermi's units, the services' and the person's
-/// overlay's, or of systemd about them, or of a process of thermi's, its time, unit, process, priority and message. What
-/// names the PC in an entry's fields, its host, machine and boot, is left out.
+/// The journal's entries <c>journalctl -u</c> gives for thermi's units, as lines a person reads: their processes', systemd's
+/// about them and systemd-coredump's of their cores, with the stack, each its time, unit, process, priority and message.
+/// What names the PC in an entry's fields, its host, machine and boot, is left out.
 /// </summary>
 internal static class JournalLines
 {
@@ -17,16 +17,19 @@ internal static class JournalLines
     /// <summary>thermi's units: the sensor service and its socket, and the person's overlay under either name it has had.</summary>
     public static IReadOnlyList<string> Units { get; } = ["thermi-sensors.service", "thermi-sensors.socket", "thermi.service", "thermi-overlay.service"];
 
-    /// <summary>thermi's executables, as the kernel names their processes and coredumpctl their cores.</summary>
-    public static IReadOnlyList<string> Programs { get; } = ["thermi", "thermi-sensors"];
-
-    private static readonly string[] UnitFields = ["_SYSTEMD_UNIT", "_SYSTEMD_USER_UNIT", "UNIT", "USER_UNIT"];
+    // Where an entry names the unit it is of or about, the first of thermi's among them its source: a core's entry is
+    // written by a unit of systemd-coredump's own.
+    private static readonly string[] UnitFields =
+    [
+        "COREDUMP_UNIT", "COREDUMP_USER_UNIT", "OBJECT_SYSTEMD_UNIT", "OBJECT_SYSTEMD_USER_UNIT", "UNIT", "USER_UNIT",
+        "_SYSTEMD_UNIT", "_SYSTEMD_USER_UNIT",
+    ];
 
     private static readonly string[] Priorities = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
     /// <summary>
-    /// thermi's entries among <paramref name="lines"/>, as <c>journalctl -o json</c> writes them, from <paramref name="since"/>
-    /// on, in time's order, as the system's journal and the person's are read one after the other.
+    /// Each entry among <paramref name="lines"/>, as <c>journalctl -o json</c> writes them, from <paramref name="since"/> on,
+    /// in time's order, as the system's journal and the person's are read one after the other.
     /// </summary>
     public static string Of(IEnumerable<string> lines, DateTimeOffset since)
     {
@@ -42,23 +45,22 @@ internal static class JournalLines
 
     private sealed record Line(DateTimeOffset At, string From, string Pid, string Priority, string Said);
 
-    // An entry of thermi's, or null for another's or a line that is no entry.
     private static Line? Entry(string line)
     {
         try
         {
             using var json = JsonDocument.Parse(line);
             var fields = json.RootElement;
-            var unit = UnitFields.Select(field => Field(fields, field)).FirstOrDefault(value => value is not null && Units.Contains(value));
-            var program = Field(fields, "_COMM");
-            if ((unit is null && !Programs.Contains(program)) || !long.TryParse(Field(fields, "__REALTIME_TIMESTAMP"), out var micros))
+            if (!long.TryParse(Field(fields, "__REALTIME_TIMESTAMP"), out var micros))
             {
                 return null;
             }
 
+            var named = UnitFields.Select(field => Field(fields, field)).OfType<string>().ToList();
+            var from = named.FirstOrDefault(Units.Contains) ?? named.FirstOrDefault() ?? Field(fields, "_COMM") ?? "?";
             var priority = int.TryParse(Field(fields, "PRIORITY"), out var level) && level is >= 0 and < 8 ? Priorities[level] : "info";
             var message = Message(fields).TrimEnd('\n').ReplaceLineEndings("\n    ");
-            return new Line(DateTimeOffset.UnixEpoch.AddTicks(micros * 10), unit ?? program!, Field(fields, "_PID") ?? "?", priority, message);
+            return new Line(DateTimeOffset.UnixEpoch.AddTicks(micros * 10), from, Field(fields, "_PID") ?? "?", priority, message);
         }
         catch (JsonException)
         {

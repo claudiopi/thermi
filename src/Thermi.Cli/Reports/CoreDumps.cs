@@ -1,14 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
 using Thermi.Core.Agents;
+using Thermi.Core.Install;
 
 namespace Thermi.Cli.Reports;
 
 /// <summary>
 /// A core dump of thermi's the system keeps: its name in a report, where it is kept, when its process crashed, its size,
-/// and the process <c>coredumpctl</c> keeps it by, or the <c>.crash</c> file apport wrote.
+/// as listed, and the process and executable <c>coredumpctl</c> keeps it by, or the <c>.crash</c> file apport wrote.
 /// </summary>
-internal sealed record KeptCore(string Name, string Where, DateTimeOffset At, long Bytes, long? Pid = null, string? File = null);
+internal sealed record KeptCore(string Name, string Where, DateTimeOffset At, long Bytes, long? Pid = null, string? Exe = null, string? File = null);
 
 /// <summary>
 /// thermi's core dumps among those the system keeps: <c>coredumpctl</c>'s entries of thermi's executables, and apport's
@@ -39,6 +40,14 @@ internal static class CoreDumps
             Apport(files, cores, unread);
         }
 
+        foreach (var file in kept.Elsewhere)
+        {
+            if (Program(file) is var (program, user) && InstallLayout.Libraries.Contains(program))
+            {
+                unread.Add(new ReportGap($"dumps/{program}{user}.crash", file, "Another user owns it, as the service's own user does: only root may take it."));
+            }
+        }
+
         return ([.. cores.OrderByDescending(core => core.At)], unread);
     }
 
@@ -64,8 +73,9 @@ internal static class CoreDumps
 
             foreach (var entry in json.RootElement.EnumerateArray())
             {
-                var program = Path.GetFileName(Text(entry, "exe") ?? "");
-                if (!JournalLines.Programs.Contains(program) || Number(entry, "pid") is not { } pid)
+                var exe = Text(entry, "exe") ?? "";
+                var program = Path.GetFileName(exe);
+                if (!InstallLayout.Libraries.Contains(program) || Number(entry, "pid") is not { } pid)
                 {
                     continue;
                 }
@@ -75,7 +85,7 @@ internal static class CoreDumps
                 if (Present.Contains(Text(entry, "corefile")))
                 {
                     var at = DateTimeOffset.UnixEpoch.AddTicks((Number(entry, "time") ?? 0) * 10);
-                    cores.Add(new KeptCore(name, where, at, Number(entry, "size") ?? 0, Pid: pid));
+                    cores.Add(new KeptCore(name, where, at, Number(entry, "size") ?? 0, Pid: pid, Exe: exe));
                 }
                 else
                 {
@@ -92,16 +102,14 @@ internal static class CoreDumps
     {
         foreach (var file in files)
         {
-            // _usr_lib_thermi_thermi.1000.crash: the executable's path, its slashes as underscores, then its user's id.
-            var named = Path.GetFileNameWithoutExtension(file);
-            var path = Path.GetFileNameWithoutExtension(named);
-            var program = path.Split('_')[^1];
-            if (!JournalLines.Programs.Contains(program) || new FileInfo(file).LinkTarget is not null)
+            var (program, user) = Program(file);
+            var path = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file));
+            if (!InstallLayout.Libraries.Contains(program) || new FileInfo(file).LinkTarget is not null)
             {
                 continue;
             }
 
-            var name = $"dumps/{program}{Path.GetExtension(named)}.crash";
+            var name = $"dumps/{program}{user}.crash";
             try
             {
                 if (Executable(file)?.Replace('/', '_') == path)
@@ -115,6 +123,13 @@ internal static class CoreDumps
                 unread.Add(new ReportGap(name, file, $"This user may not read it: {ex.Message}"));
             }
         }
+    }
+
+    // _usr_lib_thermi_thermi.1000.crash: the executable's path, its slashes as underscores, then its user's id, as ".1000".
+    private static (string Program, string User) Program(string file)
+    {
+        var named = Path.GetFileNameWithoutExtension(file);
+        return (Path.GetFileNameWithoutExtension(named).Split('_')[^1], Path.GetExtension(named));
     }
 
     // The executable a crash file says crashed, from its fields before the core, or null where it says none.

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Thermi.Cli.Reports;
 using Thermi.Core.Privacy;
+using Thermi.Trust;
 using Windows.Win32;
 using Windows.Win32.System.SystemInformation;
 
@@ -18,9 +19,26 @@ internal static class WindowsReport
     // WLAN API's version 2, Windows Vista's and every one since.
     private const uint WlanVersion = 2;
 
-    /// <summary>The PC's log folder, which every user reads (<c>docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md</c>).</summary>
-    public static string PcLogs { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "thermi", "logs");
+    private const string Untrusted =
+        "It, or thermi's folder above it, is one another user than an administrator could change, so its logs could be links to anyone's files.";
+
+    /// <summary>
+    /// The PC's log folder in <paramref name="programData"/>, which every user reads
+    /// (<c>docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md</c>), and why its logs are not taken where
+    /// another user could have changed it or thermi's above it; none in a per-user install, whose processes log to the
+    /// person's own folder.
+    /// </summary>
+    public static PcLogFolder? PcLogs(string programData, bool perUser)
+    {
+        if (perUser)
+        {
+            return null;
+        }
+
+        var thermi = Path.Combine(programData, "thermi");
+        var logs = Path.Combine(thermi, "logs");
+        return new PcLogFolder(logs, !Directory.Exists(logs) || (AdminFolder.AdminsOnly(thermi) && AdminFolder.AdminsOnly(logs)) ? null : Untrusted);
+    }
 
     /// <summary>Each event of thermi's source and of Windows' crash events since <paramref name="since"/>, as its XML.</summary>
     public static IReadOnlyList<string> Events(DateTimeOffset since)

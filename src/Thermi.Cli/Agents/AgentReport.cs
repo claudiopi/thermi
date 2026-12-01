@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Thermi.Cli.Commands;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
@@ -31,8 +31,6 @@ internal sealed partial class AgentCommands
     /// <summary>How many reports the MCP server keeps in its folder.</summary>
     public const int ReportsKept = 3;
 
-    public const string PastBudget = "The report's 20 MB were full: newer logs went first.";
-
     private const string CoresHold =
         "The cores hold the memory of thermi's processes as they crashed, which no placeholder reaches: whatever they read, as files' "
         + "names and the settings. Look them over before you share the report.";
@@ -52,11 +50,12 @@ internal sealed partial class AgentCommands
         }
 
         var folder = Path.Combine(environment.UserLogs, "reports");
+        var made = "";
         var reply = await ReportToAsync(
-            () => ReportFiles.Free(Directory.CreateDirectory(folder).FullName, time.GetLocalNow()), cores: false, keep: false, stop);
+            () => made = ReportFiles.Free(Directory.CreateDirectory(folder).FullName, time.GetLocalNow()), cores: false, keep: false, stop);
         if (reply.Exit == AgentExit.Done)
         {
-            ReportFiles.KeepNewest(folder, ReportsKept);
+            ReportFiles.KeepNewest(folder, ReportsKept, made);
         }
 
         // The command to copy the dumps is in the answer's JSON; its plain copy on stderr is for a shell's person.
@@ -104,19 +103,29 @@ internal sealed partial class AgentCommands
         return new AgentReply(AgentExit.Done, AgentJson.Write(answer with { Bytes = new FileInfo(path).Length }), copy);
     }
 
-    // On Linux only its person reads the zip, which holds their logs, wherever it is made.
+    // Only its person reads the zip, which holds their logs, wherever it is made: its rules are theirs alone from its creation.
     private static (FileStream? File, string Path, string? Failed) Created(Func<string> where)
     {
         var path = "";
         try
         {
             path = where();
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows())
             {
-                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                var rules = new FileSecurity();
+                rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                rules.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.FullControl, AccessControlType.Allow));
+                var rights = FileSystemRights.Read | FileSystemRights.Write | FileSystemRights.Delete;
+                return (new FileInfo(path).Create(FileMode.CreateNew, rights, FileShare.None, 4096, FileOptions.None, rules), path, null);
             }
 
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.ReadWrite,
+                Share = FileShare.None,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+            };
             return (new FileStream(path, options), path, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -128,8 +137,10 @@ internal sealed partial class AgentCommands
     private async Task<ReportAnswer> GatherAsync(Stream file, string path, bool cores, bool keep, CancellationToken stop)
     {
         var (settings, unread) = Shared(environment.SettingsPath);
-        var names = keep ? null : new PersonalData(FactsOf(await environment.PersonalAsync(stop), settings));
+        var (logs, unlisted) = Logs();
+        var names = keep ? null : new PersonalData(FactsOf(await environment.PersonalAsync(stop), settings, logs));
         await using var zip = new ReportZip(file, names, time.GetLocalNow());
+        zip.Missing.AddRange(unlisted);
         await StatusAsync(zip, stop);
         if (settings is not null)
         {
@@ -141,17 +152,15 @@ internal sealed partial class AgentCommands
         }
 
         await OsLogAsync(zip, stop);
-        await LogsAsync(zip, stop);
+        await LogsAsync(zip, logs, stop);
         var held = cores ? await CoresAsync(zip, stop) : null;
         var version = environment.About().Version ?? BuildVersion.Of(typeof(AgentCommands).Assembly);
         var about = new ReportAbout(version, RuntimeInformation.OSDescription, $"{RuntimeInformation.ProcessArchitecture}", time.GetUtcNow(), zip.Missing);
-        await AddedAsync(zip, "report.json", "", AgentJson.Write(about with { NamesKept = keep }), stop);
-        return new ReportAnswer(path, 0, [.. zip.Holds], [.. zip.Missing])
-        {
-            NamesKept = keep,
-            CopyDumps = environment.Os == HostOs.Windows && !environment.PerUser() ? ReportFiles.CopyDumps(path, time.GetLocalNow()) : null,
-            DumpsHold = held,
-        };
+        await zip.AddSummaryAsync("report.json", AgentJson.Write(about with { NamesKept = keep }), stop);
+        var copy = environment.Os == HostOs.Windows && !environment.PerUser() && environment.UserSid is { } user
+            ? ReportFiles.CopyDumps(path, time.GetLocalNow(), user)
+            : null;
+        return new ReportAnswer(path, 0, [.. zip.Holds], [.. zip.Missing]) { NamesKept = keep, CopyDumps = copy, DumpsHold = held };
     }
 
     // Status's document and the snapshot it was made from, as thermi-sensors --dump writes one, but for the sensors that read
@@ -190,51 +199,20 @@ internal sealed partial class AgentCommands
             zip.Missing.Add(new ReportGap("events.log", "the Application event log", $"It could not be read: {ex.Message}"));
         }
 
-        if (await environment.JournalAsync(since, stop) is { } journal)
+        if (await environment.JournalAsync(since, stop) is not { } journal)
         {
-            await AddedAsync(zip, "journal.log", "the journal", JournalLines.Of(journal.Lines, since), stop);
-            if (!journal.SystemRead)
-            {
-                var groups = string.Join(", ", JournalLines.Groups);
-                zip.Missing.Add(new ReportGap(
-                    "journal.log",
-                    "the system's journal",
-                    $"Only root and the members of {groups} read the services' lines, and this user is in none: add it to one, and sign in again."));
-            }
-        }
-    }
-
-    // Every log of thermi's, the newest first, until the report is full; each after that is named.
-    private async Task LogsAsync(ReportZip zip, CancellationToken stop)
-    {
-        var found = new List<(string Name, string Path, DateTime At)>();
-        foreach (var (part, folder) in new[] { ("user", environment.UserLogs), ("pc", environment.PcLogs) })
-        {
-            if (folder is null)
-            {
-                continue;
-            }
-
-            try
-            {
-                found.AddRange(Directory.EnumerateFiles(folder, "*.log")
-                    .Select(log => ($"logs/{part}/{Path.GetFileName(log)}", log, File.GetLastWriteTimeUtc(log))));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                zip.Missing.Add(new ReportGap($"logs/{part}", folder, ex is DirectoryNotFoundException ? "There is no such folder yet." : ex.Message));
-            }
+            return;
         }
 
-        var full = false;
-        foreach (var (name, path, _) in found.OrderByDescending(log => log.At))
+        await AddedAsync(zip, "journal.log", "the journal", JournalLines.Of(journal.Lines, since), stop);
+        zip.Missing.AddRange(journal.Unread.Select(why => new ReportGap("journal.log", "journalctl", why)));
+        if (!journal.SystemRead)
         {
-            var (text, unread) = full ? (null, PastBudget) : Shared(path);
-            full = full || (text is not null && !await zip.AddAsync(name, text, stop));
-            if (text is null || full)
-            {
-                zip.Missing.Add(new ReportGap(name, path, full ? PastBudget : unread ?? "It is gone."));
-            }
+            zip.Missing.Add(new ReportGap(
+                "journal.log",
+                "the system's journal",
+                $"Only root and the members of {string.Join(", ", JournalLines.Groups)} read the services' lines, and this user is in none: "
+                    + "add it to one, and sign in again."));
         }
     }
 
@@ -264,28 +242,26 @@ internal sealed partial class AgentCommands
         return taken > 0 ? CoresHold : null;
     }
 
+    // coredumpctl lists a core by its size compressed, so one listed past the largest is past it whole too, and one listed
+    // under it is weighed again once handed over.
     private async Task<bool> CoreAsync(ReportZip zip, KeptCore core, CancellationToken stop)
     {
-        if (core.Bytes > LargestCore)
-        {
-            var size = core.Bytes / (1024 * 1024);
-            zip.Missing.Add(new ReportGap(core.Name, core.Where, $"It is {size} MB, past the 200 MB a report takes: copy it by hand if asked."));
-            return false;
-        }
-
         if (core.File is { } crash)
         {
-            await zip.AddFileAsync(core.Name, crash, stop);
-            return true;
+            return await TakenAsync(zip, core, crash, stop);
+        }
+
+        if (TooLarge(zip, core, core.Bytes))
+        {
+            return false;
         }
 
         var folder = Directory.CreateTempSubdirectory("thermi-core-");
         try
         {
             var saved = Path.Combine(folder.FullName, "core");
-            await environment.SaveCoreAsync(core.Pid!.Value, saved, stop);
-            await zip.AddFileAsync(core.Name, saved, stop);
-            return true;
+            await environment.SaveCoreAsync(core, saved, stop);
+            return await TakenAsync(zip, core, saved, stop);
         }
         catch (IOException ex)
         {
@@ -298,62 +274,33 @@ internal sealed partial class AgentCommands
         }
     }
 
-    // The settings' ping host and monitors, read from the file's text, which may be broken, beside what the OS knows.
-    private static PersonalFacts FactsOf(PersonalFacts known, string? settings) => known with
+    private static async Task<bool> TakenAsync(ReportZip zip, KeptCore core, string file, CancellationToken stop)
     {
-        PingHost = Values(settings, "pingHost").FirstOrDefault(),
-        Monitors = Values(settings, "monitor"),
-    };
-
-    private static List<string> Values(string? settings, string key)
-    {
-        if (settings is null)
+        if (TooLarge(zip, core, new FileInfo(file).Length))
         {
-            return [];
+            return false;
         }
 
-        var found = new List<string>();
-        var pattern = $@"""{key}""\s*:\s*(?<value>""(?:[^""\\]|\\.)*"")";
-        foreach (Match match in Regex.Matches(settings, pattern, RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)))
-        {
-            try
-            {
-                using var value = JsonDocument.Parse(match.Groups["value"].Value);
-                found.Add(value.RootElement.GetString() ?? "");
-            }
-            catch (JsonException)
-            {
-                // A broken file's broken string names nothing a placeholder could find.
-            }
-        }
-
-        return found;
+        await zip.AddFileAsync(core.Name, file, stop);
+        return true;
     }
 
-    // A file another process keeps open for writing, as a log or the settings, read as it is now; or why it could not be.
-    private static (string? Text, string? Unread) Shared(string path)
+    private static bool TooLarge(ReportZip zip, KeptCore core, long bytes)
     {
-        try
+        if (bytes > LargestCore)
         {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(file);
-            return (reader.ReadToEnd(), null);
+            var size = bytes / (1024 * 1024);
+            zip.Missing.Add(new ReportGap(core.Name, core.Where, $"It is {size} MB, past the 200 MB a report takes: copy it by hand if asked."));
         }
-        catch (FileNotFoundException)
-        {
-            return (null, null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return (null, $"It could not be read: {ex.Message}");
-        }
+
+        return bytes > LargestCore;
     }
 
     private static async Task AddedAsync(ReportZip zip, string name, string where, string text, CancellationToken stop)
     {
-        if (!await zip.AddAsync(name, text, stop))
+        if (await zip.AddAsync(name, text, stop) is { } left)
         {
-            zip.Missing.Add(new ReportGap(name, where, PastBudget));
+            zip.Missing.Add(new ReportGap(name, where, left));
         }
     }
 }

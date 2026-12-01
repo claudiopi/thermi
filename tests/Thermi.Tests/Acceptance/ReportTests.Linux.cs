@@ -24,15 +24,22 @@ public sealed partial class ReportTests
         // journalctl as this user runs it, the system's lines only where it may read them, the person's own after them.
         var lines = await File.ReadAllLinesAsync(Recording("journal.jsonl"), TestContext.Current.CancellationToken);
         string[] own = [.. lines.Where(line => line.Contains("_SYSTEMD_USER_UNIT", StringComparison.Ordinal))];
-        _rig.Journal = new JournalRead(journalRead ? lines : own, journalRead);
+        // A system whose tools fail fails to read the person's journal too.
+        _rig.Journal = new JournalRead(journalRead ? lines : own, journalRead)
+        {
+            Unread = coredumpctl == "failed" ? ["journalctl --user ended with 1: Failed to open journal: Permission denied"] : [],
+        };
         var listed = coredumpctl is "listed" or "unsaved"
             ? await File.ReadAllTextAsync(Recording("coredumpctl.json"), TestContext.Current.CancellationToken)
             : null;
         _rig.Cores = new KeptCores(listed, apport ? Directory.GetFiles(Recording("apport")) : null)
         {
             Unlisted = coredumpctl == "failed" ? "coredumpctl list ended with 1: Failed to acquire bus." : null,
+            Elsewhere = apport ? ["/var/crash/_usr_lib_thermi_thermi-sensors.971.crash", "/var/crash/_usr_bin_gnome-shell.120.crash"] : [],
         };
-        _rig.CoreBytes = 11 * 1024 * 1024;
+
+        // coredumpctl lists a core by its compressed size, and hands it over whole: the service's, 300 MB, lists as 50.
+        _rig.CoreBytes = pid => pid == 4102 ? 300L * 1024 * 1024 : 12 * 1024 * 1024;
         _rig.CoresRefused = coredumpctl == "unsaved" ? [4101] : [];
 
         var plain = Checked(await _rig.RunAsync("report", "--out", "plain.zip"));
@@ -40,15 +47,17 @@ public sealed partial class ReportTests
         Assert.DoesNotContain(zip.Keys, name => name.StartsWith("dumps/", StringComparison.Ordinal));
         Assert.Empty(_rig.CoresSaved);
 
-        // thermi's lines of the week, in time's order: the service's, systemd's of its unit, one that is no UTF-8, and the overlay's.
-        var journal = zip["journal.log"].Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(journalRead ? 4 : 1, journal.Length);
+        // thermi's lines of the week, in time's order: the service's, systemd's of its unit, one that is no UTF-8,
+        // systemd-coredump's of its core, with the stack, and the overlay's.
+        var journal = zip["journal.log"].Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.StartsWith(' ')).ToList();
+        Assert.Equal(journalRead ? 5 : 1, journal.Count);
         Assert.Equal(journal.Order(StringComparer.Ordinal), journal);
-        var groups = Parts(plain).Contains("journal.log")
-            ? plain["missing"]!.AsArray().Single(gap => (string)gap!["part"]! == "journal.log")!["why"]!.ToString()
-            : null;
-        Assert.Equal(journalRead, groups is null);
-        Assert.All(journalRead ? [] : JournalLines.Groups, group => Assert.Contains(group, groups, StringComparison.Ordinal));
+        var why = plain["missing"]!.AsArray()
+            .Where(gap => (string)gap!["part"]! == "journal.log")
+            .ToDictionary(gap => (string)gap!["where"]!, gap => (string)gap!["why"]!);
+        Assert.Equal(journalRead, !why.ContainsKey("the system's journal"));
+        Assert.All(journalRead ? [] : JournalLines.Groups, group => Assert.Contains(group, why["the system's journal"], StringComparison.Ordinal));
+        Assert.Equal(coredumpctl == "failed", why.ContainsKey("journalctl"));
 
         TookTheCores(Checked(await _rig.RunAsync("report", "--out", "dumps.zip", "--dumps")), coredumpctl, apport);
     }
@@ -70,8 +79,11 @@ public sealed partial class ReportTests
         }
         else
         {
-            // Only apport's file of thermi's own executable: not one named for it that another program left.
+            // Only apport's file of thermi's own executable: not one named for it that another program left. The service's,
+            // which its own user owns, is named.
             Assert.Equal(apport ? ["dumps/thermi.1000.crash"] : [], held);
+            Assert.Equal(apport, gaps.Contains(("dumps/thermi-sensors.971.crash", "/var/crash/_usr_lib_thermi_thermi-sensors.971.crash")));
+            Assert.DoesNotContain(gaps, gap => gap.Item2.Contains("gnome-shell", StringComparison.Ordinal));
         }
 
         Assert.Equal(held.Count > 0, dumps["dumpsHold"] is not null);

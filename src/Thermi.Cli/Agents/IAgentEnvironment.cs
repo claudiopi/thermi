@@ -92,8 +92,14 @@ internal interface IAgentEnvironment
     /// <summary>The folder of the person's own logs, thermi's, the window's, the agents' and a per-user host's.</summary>
     string UserLogs => ThermiLog.Folder;
 
-    /// <summary>The folder of the logs the processes that run for the PC write, or null where the OS's own log keeps them.</summary>
-    string? PcLogs => null;
+    /// <summary>
+    /// The folder of the logs the processes that run for the PC write, and why they are not to be trusted where they are not;
+    /// or null where the OS's own log keeps them, or a per-user install's process writes the person's own.
+    /// </summary>
+    PcLogFolder? PcLogs => null;
+
+    /// <summary>The SID of the Windows account thermi-cli runs as, which an administrator's copy of the dumps lets read them.</summary>
+    string? UserSid => null;
 
     /// <summary>What names this PC and its person that no pattern finds, which a report replaces.</summary>
     Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(new PersonalFacts
@@ -116,8 +122,11 @@ internal interface IAgentEnvironment
     /// <summary>Where the system keeps its processes' core dumps, which a report takes the user's own of with <c>--dumps</c>.</summary>
     Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(KeptCores.None);
 
-    /// <summary>Writes the core <c>coredumpctl</c> keeps of process <paramref name="pid"/> to <paramref name="file"/>.</summary>
-    Task SaveCoreAsync(long pid, string file, CancellationToken stop) => throw new NotSupportedException("This OS keeps no core dumps for coredumpctl.");
+    /// <summary>
+    /// Writes <paramref name="core"/>, which <c>coredumpctl</c> keeps, to <paramref name="file"/>: that of its process,
+    /// executable and time, never another's a reused process id names.
+    /// </summary>
+    Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop) => throw new NotSupportedException("This OS keeps no core dumps for coredumpctl.");
 }
 
 /// <summary>A picture as a PNG file holds it, <see cref="Width"/> by <see cref="Height"/> pixels.</summary>

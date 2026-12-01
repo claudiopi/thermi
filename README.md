@@ -97,7 +97,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
 - It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt.
 
 ## Tested on

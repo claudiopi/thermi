@@ -136,7 +136,7 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public Task<KeptCores> CoresAsync(CancellationToken stop) => LinuxReport.CoresAsync(stop);
 
-    public Task SaveCoreAsync(long pid, string file, CancellationToken stop) => LinuxReport.SaveCoreAsync(pid, file, stop);
+    public Task SaveCoreAsync(KeptCore core, string file, CancellationToken stop) => LinuxReport.SaveCoreAsync(core, file, stop);
 
     // Its painter needs Cairo and Pango, which only the overlay's package brings, where thermi-cli comes with the sensors'
     // alone too; thermi preview paints a saved snapshot's picture where the overlay is installed.

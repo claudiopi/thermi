@@ -6,6 +6,7 @@ using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
+using Thermi.Cli.Reports;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
@@ -112,7 +113,10 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     (int Width, int Height) IAgentEnvironment.Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) =>
         Measure(settings, overlay, snapshot, scale);
 
-    string? IAgentEnvironment.PcLogs => WindowsReport.PcLogs;
+    PcLogFolder? IAgentEnvironment.PcLogs =>
+        WindowsReport.PcLogs(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PerUser());
+
+    string? IAgentEnvironment.UserSid => WindowsIdentity.GetCurrent().User?.Value;
 
     Task<PersonalFacts> IAgentEnvironment.PersonalAsync(CancellationToken stop) => Task.FromResult(WindowsReport.Personal());
 

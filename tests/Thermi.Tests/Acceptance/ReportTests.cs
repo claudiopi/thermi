@@ -1,4 +1,8 @@
 using System.IO.Compression;
+using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -36,6 +40,18 @@ public sealed partial class ReportTests : IDisposable
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "pc-logs"), "thermi-sensors.log", "a line\n");
         Log(_rig.PcLogs, "thermi-elevated.log", "a line\n");
 
+        // A link among the logs leads to a file of anyone's, which no report takes: where the OS lets the test make one,
+        // as Linux does and Windows does an administrator.
+        try
+        {
+            var secret = Path.Combine(Log(Path.Combine(_rig.Here, "..", "elsewhere"), "secret.txt", "a line\n"), "secret.txt");
+            File.CreateSymbolicLink(Path.Combine(_rig.PcLogs, "linked.log"), secret);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Windows lets only an administrator, or a PC in developer mode, make one.
+        }
+
         // The service holds its log as Serilog does, sharing reads; another program may hold one no reader shares.
         AgentEnd served;
         await using (new FileStream(Path.Combine(_rig.PcLogs, "thermi-sensors.log"), FileMode.Open, FileAccess.Write, FileShare.Read))
@@ -53,9 +69,16 @@ public sealed partial class ReportTests : IDisposable
             zip.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(["logs/pc/thermi-elevated.log"], Parts(answer));
         Assert.Equal(new FileInfo((string)answer["path"]!).Length, (long)answer["bytes"]!);
-        if (!OperatingSystem.IsWindows())
+        // Only its person reads the zip, which holds their logs, where the folder lets others read.
+        if (OperatingSystem.IsWindows())
         {
-            // Only its person reads the zip, which holds their logs, where the folder lets others read.
+            var rules = new FileInfo((string)answer["path"]!).GetAccessControl();
+            Assert.True(rules.AreAccessRulesProtected);
+            var only = (FileSystemAccessRule)Assert.Single(rules.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)))!;
+            Assert.Equal(WindowsIdentity.GetCurrent().User, only.IdentityReference);
+        }
+        else
+        {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode((string)answer["path"]!));
         }
 
@@ -68,16 +91,18 @@ public sealed partial class ReportTests : IDisposable
         Assert.DoesNotContain(snapshot.Sensors, sensor => SensorMap.KindOf(sensor) == SensorKind.Address);
         Assert.Equal(located.Sensors.Count - 1, snapshot.Sensors.Count);
 
-        // With the sensors stopped, the settings broken and the event log refused, as to a network logon, the rest is
-        // gathered, and status's answer says why.
+        // With the sensors stopped, the settings broken, the event log refused, as to a network logon, and the PC's log
+        // folder one another user could change, the rest is gathered, and status's answer says why.
         _rig.Sensors = () => new RecordedFeed([], ServiceState.Stopped);
         _rig.Folder.Write("""{ "overlays": [""");
         _rig.EventsRefused = true;
+        _rig.PcLogsUntrusted = "Another user could change it.";
         var stopped = await _rig.RunAsync("report", "--out", "stopped.zip");
         Assert.Equal(0, stopped.Exit);
         var held = Zip(Checked(stopped));
         Assert.DoesNotContain("snapshot.json", held.Keys);
-        Assert.Equal(["events.log", "snapshot.json"], Parts(Checked(stopped)).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(held.Keys, name => name.StartsWith("logs/pc/", StringComparison.Ordinal));
+        Assert.Equal(["events.log", "logs/pc", "snapshot.json"], Parts(Checked(stopped)).Order(StringComparer.Ordinal));
         Assert.Equal(_rig.Folder.Text(), held["settings.json"]);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse((await _rig.RunAsync("status")).Out), JsonNode.Parse(held["status.json"])));
 
@@ -119,13 +144,16 @@ public sealed partial class ReportTests : IDisposable
             Folders = [user, "C:" + @"\Users\ROWAN~1"],
             WiFi = ["Blue Heron"],
         };
+        // thermi's own four-part version, as Windows' crash events give it, stays, though an address's form matches it.
+        var runs = $"thermi {typeof(ReportZip).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version} runs\n";
+        var log = await File.ReadAllTextAsync(Recording("personal.log"), TestContext.Current.CancellationToken);
         Directory.CreateDirectory(_rig.UserLogs);
-        File.Copy(Recording("personal.log"), Path.Combine(_rig.UserLogs, "personal-rowan.log"));
+        await File.WriteAllTextAsync(Path.Combine(_rig.UserLogs, "personal-rowan.log"), log + runs, TestContext.Current.CancellationToken);
 
         // A file's name in the zip is a text too.
         var scrubbed = Zip(Checked(await _rig.RunAsync("report", "--out", "scrubbed.zip")));
         var expected = await File.ReadAllTextAsync(Recording("personal.scrubbed.log"), TestContext.Current.CancellationToken);
-        Assert.Equal(expected, scrubbed["logs/user/personal-[user-1].log"]);
+        Assert.Equal(expected + runs, scrubbed["logs/user/personal-[user-1].log"]);
 
         // The same ping host and monitor are the same placeholders in the settings as in the log.
         Assert.Contains("\"[ping-host-1]\"", scrubbed["settings.json"], StringComparison.Ordinal);
@@ -134,7 +162,7 @@ public sealed partial class ReportTests : IDisposable
 
         var kept = Checked(await _rig.RunAsync("report", "--out", "kept.zip", "--keep-names"));
         Assert.True((bool)kept["namesKept"]!);
-        Assert.Equal(await File.ReadAllTextAsync(Recording("personal.log"), TestContext.Current.CancellationToken), Zip(kept)["logs/user/personal-rowan.log"]);
+        Assert.Equal(log + runs, Zip(kept)["logs/user/personal-rowan.log"]);
     }
 
     [Fact]
@@ -143,13 +171,12 @@ public sealed partial class ReportTests : IDisposable
         _rig.Os = HostOs.Windows;
         _rig.Events = [];
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "programdata", "logs"), "thermi-sensors.log", "a line\n");
-        Log(Path.Combine(_rig.Here, "..", "programdata", "dumps"), "thermi-sensors.exe.4120.dmp", "MDMP");
 
-        // Three logs of 8 MB each, the oldest first, which no 20 MB holds together.
-        var line = "2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Sensors.Reading: 48 sensors read in 12 ms\n";
+        // Three logs of 13 MB, the oldest first, that compress to 8 MB each, which no 20 MB holds together: random symbols,
+        // which no personal value's form starts with, so the scrub is quick.
         var logs = Enumerable.Range(0, 3).Select(day =>
         {
-            var log = Log(_rig.UserLogs, $"thermi-202611{18 + day}.log", string.Concat(Enumerable.Repeat(line, 8 * 1024 * 1024 / line.Length)));
+            var log = Log(_rig.UserLogs, $"thermi-202611{18 + day}.log", Scrambled(13 * 1024 * 1024));
             File.SetLastWriteTimeUtc(Path.Combine(log, $"thermi-202611{18 + day}.log"), new DateTime(2026, 11, 18 + day, 12, 0, 0, DateTimeKind.Utc));
             return $"logs/user/thermi-202611{18 + day}.log";
         }).ToList();
@@ -169,14 +196,10 @@ public sealed partial class ReportTests : IDisposable
         Assert.Contains(logs[0], Parts(dumps));
         Assert.InRange(new FileInfo((string)dumps["path"]!).Length, 1, ReportZip.Budget);
 
-        // Into a folder beside the zip that the command makes, from the service's dumps and every folder of them set aside,
-        // each folder's own dumps alone, as a user may plant a link in one set aside; and on stderr as it is, to paste.
+        // Into a folder beside the zip that the command makes, which Thermi.Windows.Tests' WindowsReportTests runs; on stderr
+        // as it is, to paste.
         var copy = (string)dumps["copyDumps"]!;
-        var to = Path.Combine(quoted.Replace("’", "’’", StringComparison.Ordinal), "thermi-dumps-");
-        Assert.StartsWith($"$to = New-Item -ItemType Directory -Path '{to}", copy, StringComparison.Ordinal);
-        Assert.Contains("-Directory -Attributes !ReparsePoint", copy, StringComparison.Ordinal);
-        Assert.Contains("-File -Filter *.dmp -Attributes !ReparsePoint", copy, StringComparison.Ordinal);
-        Assert.DoesNotContain("-Recurse", copy, StringComparison.Ordinal);
+        Assert.Contains($"'{Path.Combine(quoted.Replace("’", "’’", StringComparison.Ordinal), "thermi-dumps-")}", copy, StringComparison.Ordinal);
         Assert.Contains(copy, asked.Error, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateDirectories(quoted));
     }
@@ -185,6 +208,11 @@ public sealed partial class ReportTests : IDisposable
     public async Task TheMcpServerOffersTheReport()
     {
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
+
+        // One made later in the day, as before the PC's time zone moved west, which sorts after every new one: kept, but
+        // never over the one just made.
+        var folder = Path.Combine(_rig.UserLogs, "reports");
+        var later = Log(folder, "thermi-report-20261122-235959.zip", "");
         var paths = new List<string>();
         await McpSession.RunAsync(_rig, async session =>
         {
@@ -198,13 +226,15 @@ public sealed partial class ReportTests : IDisposable
                 var answer = McpSession.Answer(said);
                 Assert.False((bool)answer["namesKept"]!);
                 Assert.Null((string?)answer["dumpsHold"]);
+                Assert.True(File.Exists((string)answer["path"]!));
                 paths.Add((string)answer["path"]!);
             }
         });
 
-        var folder = Path.Combine(_rig.UserLogs, "reports");
-        Assert.All(paths, path => Assert.Equal(Path.GetFullPath(folder), Path.GetDirectoryName(path)));
-        Assert.Equal(paths.Skip(1).Order(StringComparer.Ordinal), Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal));
+        Assert.All(paths, path => Assert.Equal(later, Path.GetDirectoryName(path)));
+        Assert.Equal(
+            paths.Skip(2).Append(Path.Combine(later, "thermi-report-20261122-235959.zip")).Order(StringComparer.Ordinal),
+            Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal));
     }
 
     private static string Recording(string name) => TestRecordings.Path(Path.Combine("Reports", name));
@@ -212,6 +242,16 @@ public sealed partial class ReportTests : IDisposable
     // Each event of a recording, as the event log's reader gives one.
     private static List<string> Recorded(string name) =>
         [.. XDocument.Load(Recording(name)).Root!.Elements().Select(each => each.ToString(SaveOptions.DisableFormatting))];
+
+    // Lines of 100 random symbols, which compress to some 62 % of their size.
+    private static string Scrambled(int length) => string.Create(length, RandomNumberGenerator.GetBytes(length), (text, random) =>
+    {
+        const string Symbols = " !#$%&'()*+,-.;<=>?@[]^_`{|}~";
+        for (var at = 0; at < text.Length; at++)
+        {
+            text[at] = at % 100 == 99 ? '\n' : Symbols[random[at] % Symbols.Length];
+        }
+    });
 
     private static string Log(string folder, string name, string text)
     {

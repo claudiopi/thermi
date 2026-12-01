@@ -2,8 +2,8 @@ namespace Thermi.Core.Privacy;
 
 /// <summary>
 /// What names this PC and its person that only the PC knows, and no pattern finds in a text: its name, the person's name and
-/// folder, by its full path and its 8.3 short form, the Wi-Fi networks it knows, and from the settings the monitors' ids and
-/// the ping's host. A repo's files have none.
+/// folder, by its full path and its 8.3 short form, the Wi-Fi networks it knows, and from the settings and the logs the
+/// monitors' ids and the hosts pinged. A repo's files have none.
 /// </summary>
 public sealed record PersonalFacts
 {
@@ -24,5 +24,6 @@ public sealed record PersonalFacts
     /// <summary>The monitors' ids, as <see cref="Settings.SnapConfig.Monitor"/> holds them.</summary>
     public IReadOnlyList<string> Monitors { get; init; } = [];
 
-    public string? PingHost { get; init; }
+    /// <summary>The ping's host now, and each it had that a log names.</summary>
+    public IReadOnlyList<string> PingHosts { get; init; } = [];
 }
