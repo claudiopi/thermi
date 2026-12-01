@@ -1,3 +1,6 @@
+using Windows.Win32;
+using Windows.Win32.System.Threading;
+
 namespace Thermi.Sensors.Windows.Reading;
 
 /// <summary>
@@ -10,8 +13,15 @@ internal sealed class UpdateThreads : IDisposable
 {
     private Worker? _worker;
 
-    /// <summary>Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy.</summary>
-    public Task Run(Action update)
+    /// <summary>
+    /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
+    /// <paramref name="pins"/> its thread to each core in turn, as the CPU's to read its registers there, runs in the
+    /// Multimedia Class Scheduler's class for games, and leaves it as it returns: on a core a game's thread of that class
+    /// holds, as Zwift's at 16, a thread at the service's priority waited seconds for a turn, and stopped in managed code it
+    /// held back the runtime's collections, which wait for every thread, and so every read. Where that class cannot be
+    /// joined, it runs at the highest priority short of it.
+    /// </summary>
+    public Task Run(Action update, bool pins = false)
     {
         if (_worker is not { Idle: true })
         {
@@ -19,7 +29,7 @@ internal sealed class UpdateThreads : IDisposable
             _worker = new Worker();
         }
 
-        return _worker.Run(update);
+        return _worker.Run(update, pins);
     }
 
     public void Dispose() => _worker?.Retire();
@@ -27,7 +37,7 @@ internal sealed class UpdateThreads : IDisposable
     private sealed class Worker
     {
         private readonly object _gate = new();
-        private (Action Update, TaskCompletionSource Done)? _next;
+        private (Action Update, bool Pins, TaskCompletionSource Done)? _next;
         private bool _retired;
         private int _idle = 1;
 
@@ -38,14 +48,14 @@ internal sealed class UpdateThreads : IDisposable
 
         public bool Idle => Volatile.Read(ref _idle) == 1;
 
-        public Task Run(Action update)
+        public Task Run(Action update, bool pins)
         {
             // Its awaiter goes on elsewhere, so this thread is free for the next update as soon as this one returns.
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Volatile.Write(ref _idle, 0);
             lock (_gate)
             {
-                _next = (update, done);
+                _next = (update, pins, done);
                 Monitor.Pulse(_gate);
             }
 
@@ -67,13 +77,40 @@ internal sealed class UpdateThreads : IDisposable
             while (Next() is { } next)
             {
                 var run = new Task(next.Update);
-                run.RunSynchronously();
+                if (next.Pins)
+                {
+                    RunRaised(run);
+                }
+                else
+                {
+                    run.RunSynchronously();
+                }
+
                 Volatile.Write(ref _idle, 1);
                 next.Done.SetFromTask(run);
             }
         }
 
-        private (Action Update, TaskCompletionSource Done)? Next()
+        // Leaving the class is closing its handle.
+        private static void RunRaised(Task run)
+        {
+            uint index = 0;
+            using var games = SensorPInvoke.AvSetMmThreadCharacteristics("Games", ref index);
+            bool raised = games.IsInvalid && SensorPInvoke.SetThreadPriority(SensorPInvoke.GetCurrentThread(), THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
+            try
+            {
+                run.RunSynchronously();
+            }
+            finally
+            {
+                if (raised)
+                {
+                    _ = SensorPInvoke.SetThreadPriority(SensorPInvoke.GetCurrentThread(), THREAD_PRIORITY.THREAD_PRIORITY_NORMAL);
+                }
+            }
+        }
+
+        private (Action Update, bool Pins, TaskCompletionSource Done)? Next()
         {
             lock (_gate)
             {

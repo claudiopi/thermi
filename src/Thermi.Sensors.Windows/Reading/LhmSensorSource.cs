@@ -70,7 +70,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                 [.. devices.Select(each => new DeviceUpdate(
                     each.Device.Identifier.ToString(),
                     each.Device.Name,
-                    () => _threads.Run(each.Device.Update),
+                    () => _threads.Run(each.Device.Update, pins: each.Device.HardwareType == HardwareType.Cpu),
                     Due: each.Pace == _reads || drivesDue))],
                 stop);
             var sensors = new List<RawSensor>();
