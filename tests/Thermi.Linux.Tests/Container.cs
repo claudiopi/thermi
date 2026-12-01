@@ -33,7 +33,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
     // file is taken where its hash is the one the signed index gives for the package and version its name says, as apt
     // itself trusts a file in its folder by its size; only a name of apt's own form is looked at, so none reaches apt-cache as
-    // an option, and only sha256sum reads a file before that. A file whose package the
+    // an option, and only sha256sum reads a file before that; the runner's own check in .github/workflows/ci.yml is its
+    // twin, and a fix to one goes to both. A file whose package the
     // index lists without that hash, as one the mirror replaced since, is dropped; one whose index did not come stays. After
     // each install, what apt downloaded is kept, each file moved in whole, as containers side by side share the folder; a
     // move a killed container left half done goes after a while.
@@ -62,7 +63,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         #!/bin/sh
         for deb in /var/cache/apt/archives/*.deb; do
             [ -e "$deb" ] && [ ! -e "/thermi-apt/${deb##*/}" ] || continue
-            part=$(mktemp -p /thermi-apt ".${deb##*/}.XXXXXX") && cp "$deb" "$part" && chmod 644 "$part" && mv "$part" "/thermi-apt/${deb##*/}"
+            part=$(mktemp -p /thermi-apt ".${deb##*/}.XXXXXX") && chmod 644 "$part" && cp "$deb" "$part" && mv "$part" "/thermi-apt/${deb##*/}"
         done
         exit 0
         EOF
@@ -91,10 +92,10 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
             await using (var plain = await RunAsync(session, image, work, Kept(image), Idle, [], cancel).ConfigureAwait(false))
             {
                 // The test's image keeps none of what apt took from the cache: the booted container takes it again.
-                var (keeps, kept) = AptCache is not null && Debs(image)
+                var (keeps, emptied) = AptCache is not null && Debs(image)
                     ? ($"{KeepsDebs.ReplaceLineEndings("\n")}\n", " && rm -f /var/cache/apt/archives/*.deb")
                     : ("", "");
-                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}{kept}", cancel).ConfigureAwait(false);
+                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}{emptied}", cancel).ConfigureAwait(false);
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 
