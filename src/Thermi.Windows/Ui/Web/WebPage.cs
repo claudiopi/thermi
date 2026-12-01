@@ -49,6 +49,9 @@ internal sealed class WebPage(IWindowBridge bridge, ILogger log, TimeProvider ti
 
     public CoreWebView2Controller? Controller { get; private set; }
 
+    /// <summary>Loads WebView2's library; throws <see cref="FileLoadException"/> where Windows refuses it.</summary>
+    public static void Load() => _ = typeof(CoreWebView2Environment).Assembly;
+
     /// <summary>
     /// Starts WebView2 in <paramref name="window"/>, its runtime from <paramref name="browserFolder"/> or the installed one,
     /// its profile kept in <paramref name="dataFolder"/>, and loads the page; without <paramref name="mica"/>, the page is
