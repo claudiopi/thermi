@@ -332,6 +332,8 @@ export function installFakeViews(): void {
           : null,
       startText: say('ChartText.MinutesAgo', '10'),
       low: meter.type === 'FrameRate',
+      // As Core's ArchiveMeter: sensors combined have no history to reach back through.
+      spans: item.sensors === undefined,
     };
   };
 }

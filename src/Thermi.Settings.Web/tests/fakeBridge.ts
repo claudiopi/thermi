@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Bridge, DesktopPick, Edit, FakeState, Item, OracleCall, Overlay, Settings, Undone, UndoSteps, WindowReadings } from './bridgeTypes';
 import { installFakeCatalog } from './fakes/fakeCatalog';
+import { installFakeHistory } from './fakes/fakeHistory';
 import { installFakeLooks } from './fakes/fakeLooks';
 import { installFakePictures } from './fakes/fakePictures';
 import { fakeState } from './fakes/fakeState';
@@ -109,7 +110,7 @@ function installFake(initial: FakeState): void {
       }),
   };
 
-  // The views, the look files, the pictures, the catalog, the finder and the window's status are each installed apart, after this.
+  // The views, the look files, the pictures, the catalog, the history, the finder and the window's status are each installed apart, after this.
   const notInstalled = async (): Promise<never> => Promise.reject(new Error('A part of the fake is not installed.'));
   window.thermi = {
     settings: async () => {
@@ -131,6 +132,10 @@ function installFake(initial: FakeState): void {
       await ask('tipsSeen');
     },
     chart: async () => null,
+    spanChart: notInstalled,
+    exportSpan: notInstalled,
+    historySize: notInstalled,
+    clearHistory: notInstalled,
     exitThermi: async () => undefined,
     undo: async () => (await ask('undo')) as Undone | null,
     redo: async () => (await ask('redo')) as Undone | null,
@@ -295,6 +300,7 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeLooks);
   await page.addInitScript(installFakePictures);
   await page.addInitScript(installFakeCatalog);
+  await page.addInitScript(installFakeHistory);
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
   await page.goto('/');

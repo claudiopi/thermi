@@ -121,7 +121,7 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | Each spec's `spec.md` declares its budget, `**Budget**: <n> .NET and <n> page cases`, and the tests its steps name hold no more cases. | `scripts/test-count.ps1` |
 | A table holds at most 17 rows, and a row kills or runs a mutant no other case does. A table whose rows are each a behavior of their own past that, or that Stryker cannot judge (an operand of `&&` or `\|\|`, a number at a boundary, a static table's entry, a bug), says why on its `[Theory]` line, or on or above the line that opens a page's loop or `.each`, as `// Rows: ...`. | `scripts/test-count.ps1`; `scripts/redundant.ps1` in `scripts/check.ps1 -Mutation`, which fails past 3 % of the cases judged |
 | Inner tests only for pure logic with real decisions. A test that drove a small step goes at the refactor once an edge test covers it and no new mutant survives without it. Characterization tests and oracles go when their spec passes. | the ratchet, `scripts/mutation.ps1` |
-| The page's fake never decides what C# decides: an edit, an undo, a gesture, a saved look or a search is answered from the real bridge's answers to the same calls. | `BridgeOracleTests`, the `oracle` fixture of `src/Thermi.Settings.Web/tests/oracle.ts` |
+| The page's fake never decides what C# decides: an edit, an undo, a gesture, a saved look, a search, or a span of the history, its size or its clearing is answered from the real bridge's answers to the same calls. | `BridgeOracleTests`, the `oracle` fixture of `src/Thermi.Settings.Web/tests/oracle.ts` |
 
 These need judgment, so review enforces them:
 

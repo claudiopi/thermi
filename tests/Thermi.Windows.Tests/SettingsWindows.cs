@@ -13,14 +13,15 @@ namespace Thermi.Windows.Tests;
 internal static class SettingsWindows
 {
     /// <summary>
-    /// What a window on this file reaches, with <paramref name="sensors"/> for the pipe, a start-up entry of the tests' own,
-    /// no monitor and no overlay to answer for its hotkeys.
+    /// What a window on this file reaches, with <paramref name="sensors"/> for the pipe, a start-up entry and a history of
+    /// the tests' own, no monitor and no overlay to answer for its hotkeys.
     /// </summary>
     public static WindowEnvironment Window(this SettingsFolder folder, ISensorFeed sensors)
     {
         var startup = new StartWithWindows(@"Software\thermi-tests\Run", @"Software\thermi-tests\Approved", "thermi.exe");
         return new("thermi-tests", folder.File, "thermi.exe", folder.Log, folder.Clock.GetUtcNow(), sensors, startup)
         {
+            History = Path.Combine(folder.Profile["LOCALAPPDATA"], "history"),
             Screens = () => [],
             HotkeyStatus = () => null,
         };

@@ -60,7 +60,9 @@ export interface CatalogView {
   stopped: boolean;
 }
 
-export type ChartEmpty = 'stopped' | 'driver' | 'none';
+export type ChartEmpty = 'stopped' | 'driver' | 'none' | 'off' | 'unrecorded';
+
+export type ChartSpan = 'minutes' | 'hour' | 'day' | 'week' | 'month' | 'year';
 
 export interface ChartView {
   max: number;
@@ -84,6 +86,8 @@ export interface ChartView {
   fires: string | null;
   startText: string;
   low?: boolean;
+  spans: boolean;
+  span?: SpanView;
 }
 
 export interface ColorStop {
@@ -386,6 +390,22 @@ export interface Snap {
 
 export type SnapSpot = 'taskbar' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
+export interface SpanAsk {
+  span: ChartSpan;
+  from?: number;
+  to?: number;
+  width: number;
+}
+
+export interface SpanView {
+  span: ChartSpan;
+  from: number;
+  to: number;
+  lows: (number | null)[];
+  highs: (number | null)[];
+  endText: string;
+}
+
 export interface Style {
   gap?: number;
   units?: boolean;
@@ -518,6 +538,10 @@ export interface Bridge {
   tipsSeen(): Promise<void>;
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
+  spanChart(id: string, ask: SpanAsk): Promise<ChartView | null>;
+  exportSpan(id: string, ask: SpanAsk): Promise<void>;
+  historySize(): Promise<string>;
+  clearHistory(): Promise<boolean>;
   exitThermi(): Promise<void>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;

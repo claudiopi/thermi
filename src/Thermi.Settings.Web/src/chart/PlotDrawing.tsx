@@ -1,6 +1,7 @@
 import type { Line } from '../bridge/bridge.g';
 import { levelAt, plotPaths, stopsOf, tintsOf, yOf, type Plot } from './geometry';
 import { ScrubMarks } from './Scrub';
+import { bandPath } from './spans';
 
 const lines: Line[] = ['warning', 'critical'];
 
@@ -37,13 +38,19 @@ function Gradients({ item, plot }: { item: string; plot: Plot }) {
   );
 }
 
+/** The last minutes as a line over its soft fill, ending in a dot at now; a span of the history as its average over the band of its lows and highs. */
 function Readings({ item, plot }: { item: string; plot: Plot }) {
   const paths = plotPaths(plot);
-  const now = [...plot.chart.readings].reverse().find((value) => value !== null);
+  const { span } = plot.chart;
+  const now = span === undefined ? [...plot.chart.readings].reverse().find((value) => value !== null) : undefined;
   return (
     <>
       <Tints plot={plot} />
-      <path d={paths.fill} fill={`url(#t-line-${item})`} mask={`url(#t-fill-${item})`} />
+      {span === undefined ? (
+        <path d={paths.fill} fill={`url(#t-line-${item})`} mask={`url(#t-fill-${item})`} />
+      ) : (
+        <path className="t-band" d={bandPath(plot, span)} fill={`url(#t-line-${item})`} stroke={`url(#t-line-${item})`} />
+      )}
       <path className="t-line" d={paths.line} stroke={`url(#t-line-${item})`} />
       {now !== undefined && <circle cx={plot.width} cy={yOf(plot, now)} r="3.5" style={{ fill: `var(--thermi-${levelAt(plot.chart, now)})` }} />}
     </>

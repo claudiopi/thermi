@@ -1,0 +1,135 @@
+import { type Page } from '@playwright/test';
+import { expect, fakeOf, faultsInEveryMode, itemOf, openWindow, select, settingsOf, test, text, type ChartView, type SpanAsk } from './fakeBridge';
+
+// The history in the window: an item's chart reaching back through it, and the Settings page's card. What C# answers for
+// each span is the oracle's, from a history recorded on the author's PC; these check what the page asks and that it shows
+// those answers, never a text of its own.
+
+/** The span the page asked for last and C#'s answer, once the page has drawn it. */
+async function shownSpan(page: Page): Promise<{ ask: SpanAsk; chart: ChartView }> {
+  const span = (await fakeOf(page)).span;
+  if (span === null || span.chart?.span === undefined) {
+    throw new Error('The page asked for no span of the history.');
+  }
+  return { ask: span.ask, chart: span.chart };
+}
+
+const lengthOf = (chart: ChartView): number => (chart.span?.to ?? 0) - (chart.span?.from ?? 0);
+
+// A8: a span chosen, a drag across the plot, the keys that zoom, move and scrub it, a knob, and Zoom out.
+test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
+  await openWindow(page);
+  await select(page, text('MetricName.CpuTemperature'));
+  const name = text('MetricName.CpuTemperature');
+  const plot = page.getByRole('slider', { name: text('UiText.ChartSpanOf', name) });
+  const hour = page.getByRole('radio', { name: text('ChartSpan.Hour') });
+
+  await test.step('a span chosen shows what C# answers for it', async () => {
+    await hour.focus();
+    await page.keyboard.press('Space');
+    const { ask, chart } = await shownSpan(page);
+    expect(ask).toEqual({ span: 'hour', width: ask.width });
+    await plot.focus();
+    await page.keyboard.press('Home');
+    await expect(plot).toHaveAttribute('aria-valuetext', chart.points[0] ?? '');
+    await page.keyboard.press('ArrowRight');
+    await expect(plot).toHaveAttribute('aria-valuetext', chart.points[1] ?? '');
+    await page.keyboard.press('End');
+    await expect(plot).toHaveAttribute('aria-valuetext', chart.points.at(-1) ?? '');
+  });
+
+  await test.step('a drag across the plot zooms to what it crossed', async () => {
+    const { chart } = await shownSpan(page);
+    const box = await plot.boundingBox();
+    if (box === null || chart.span === undefined) {
+      throw new Error('The plot is not shown.');
+    }
+    await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    const { ask } = await shownSpan(page);
+    const pixel = lengthOf(chart) / box.width;
+    expect(Math.abs((ask.from ?? 0) - (chart.span.from + lengthOf(chart) * 0.25))).toBeLessThan(pixel);
+    expect(Math.abs((ask.to ?? 0) - (chart.span.from + lengthOf(chart) * 0.75))).toBeLessThan(pixel);
+  });
+
+  await test.step('+ and - zoom about the point, Page Up and Page Down move by a quarter', async () => {
+    const keys: { key: string; length: number; moved: number }[] = [
+      { key: '+', length: 0.5, moved: 0.25 },
+      { key: 'PageUp', length: 1, moved: -0.25 },
+      { key: 'PageDown', length: 1, moved: 0.25 },
+      { key: '-', length: 2, moved: -0.5 },
+    ];
+    // Away from the plot, so the keys zoom about its middle.
+    await page.mouse.move(0, 0);
+    for (const row of keys) {
+      const { chart } = await shownSpan(page);
+      await plot.focus();
+      await page.keyboard.press(row.key);
+      const { ask } = await shownSpan(page);
+      expect((ask.to ?? 0) - (ask.from ?? 0)).toBeCloseTo(lengthOf(chart) * row.length, 0);
+      expect(ask.from ?? 0).toBeCloseTo((chart.span?.from ?? 0) + lengthOf(chart) * row.moved, 0);
+    }
+  });
+
+  await test.step('a knob still moves its line, and a press on the plot moves none', async () => {
+    const warning = page.getByRole('slider', { name: text('UiText.WarningFrom') });
+    const line = async (): Promise<number | undefined> => itemOf(await settingsOf(page), 'cpu.temperature').threshold?.warning;
+    const before = (await line()) ?? 0;
+    await warning.focus();
+    await page.keyboard.press('ArrowUp');
+    expect(await line()).toBe(before + 1);
+    const box = await plot.boundingBox();
+    await page.mouse.click((box?.x ?? 0) + 10, (box?.y ?? 0) + (box?.height ?? 0) - 10);
+    expect(await line()).toBe(before + 1);
+  });
+
+  await test.step('every control is reached and named by the keyboard, and Zoom out goes back to the span chosen', async () => {
+    await hour.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: text('UiText.ZoomOut') })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: text('UiText.ExportSpan') })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    expect(await faultsInEveryMode(page, browserName)).toEqual([]);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(plot).toBeFocused();
+    expect((await shownSpan(page)).ask).toEqual({ span: 'hour', width: (await shownSpan(page)).ask.width });
+  });
+});
+
+// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed.
+test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
+  await openWindow(page);
+  await page.keyboard.press('Control+Comma');
+  const pane = page.getByRole('main');
+  const history = pane.getByRole('switch', { name: text('WindowText.HistoryField') });
+  const clear = pane.getByRole('button', { name: text('WindowText.ClearHistory') });
+  const size = async (): Promise<string> => page.evaluate(async () => (await window.thermi?.historySize()) ?? '');
+  const said = await size();
+  await expect(pane.getByText(said)).toBeVisible();
+
+  for (const on of ['off', 'on']) {
+    await history.press('Space');
+    expect((await settingsOf(page)).history ?? 'on').toBe(on);
+    await expect(history).toBeChecked({ checked: on === 'on' });
+  }
+
+  await clear.press('Enter');
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('button', { name: text('UiText.Cancel') })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  expect((await fakeOf(page)).historyCleared).toBe(false);
+  await expect(pane.getByText(said)).toBeVisible();
+
+  await clear.press('Enter');
+  await dialog.getByRole('button', { name: text('WindowText.ClearHistoryButton'), exact: true }).press('Enter');
+  expect((await fakeOf(page)).historyCleared).toBe(true);
+  const after = await size();
+  expect(after).not.toBe(said);
+  await expect(pane.getByText(after)).toBeVisible();
+});

@@ -77,6 +77,23 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         return [.. minutes.Concat(hours).SelectMany(each => ReadShared(each.File) is { } bytes ? ArchiveFormat.Read(bytes, each.Period).Catalog : [])];
     }
 
+    /// <summary>The start of the oldest minute or hour kept, or null when none is: only the oldest day's and month's files are read.</summary>
+    public DateTimeOffset? Oldest()
+    {
+        var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
+        DateTimeOffset? First(string prefix, Func<string, DateOnly?> of, ArchivePeriod period)
+        {
+            return Files(prefix).GroupBy(of).OrderBy(group => group.Key)
+                .Select(group => group.SelectMany(file => Records(file, period))
+                    .Select(record => (DateTimeOffset?)record.Start)
+                    .Where(start => start >= cleared)
+                    .Min())
+                .FirstOrDefault(first => first is not null);
+        }
+
+        return new[] { First(MinutesPrefix, DayOf, ArchivePeriod.Minute), First(HoursPrefix, MonthOf, ArchivePeriod.Hour) }.Min();
+    }
+
     /// <summary>How many bytes the archive takes.</summary>
     public long Size() => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles().Sum(file => file.Length) : 0;
 

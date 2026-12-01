@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { ChartView, Edit } from '../bridge/bridge.g';
+import type { Edit } from '../bridge/bridge.g';
 import { PageTitle } from '../app/PageTitle';
 import { useChart, useEdit, type WindowData } from '../bridge/useWindow';
-import { Chart } from '../chart/Chart';
-import { Button, CardStack, Icon, Menu, type MenuEntry } from '../kit';
+import { CardStack } from '../kit';
 import { itemName, overlayName } from '../list/rows';
 import { useText } from '../texts/Texts';
+import { ItemChart } from './ItemChart';
 import { placeOf } from './itemModel';
 import { ItemRows } from './ItemRows';
 import { MoreOptions } from './MoreOptions';
@@ -15,32 +15,6 @@ export interface ItemPageProps {
   data: WindowData;
   id: string;
   labelAsked: number;
-}
-
-function chartMenu(chart: ChartView, item: string, edit: (edit: Edit) => void, say: ReturnType<typeof useText>): MenuEntry[] {
-  return [
-    { kind: 'action', id: 'reset', text: say('UiText.ResetThreshold'), onRun: () => edit({ kind: 'resetLines', item }) },
-    ...(chart.warning === null
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'warning',
-            text: say('UiText.AddWarningLine'),
-            onRun: () => edit({ kind: 'addLine', item, line: 'warning' }),
-          },
-        ]
-      : []),
-    ...(chart.critical === null
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'critical',
-            text: say('UiText.AddCriticalLine'),
-            onRun: () => edit({ kind: 'addLine', item, line: 'critical' }),
-          },
-        ]
-      : []),
-  ];
 }
 
 /** An item's page: its name, where it lives, its chart and its rows, in two columns on a wide pane. */
@@ -72,28 +46,7 @@ export function ItemPage({ data, id, labelAsked }: ItemPageProps) {
           </div>
         </div>
       </div>
-      {chart !== null && (
-        <Chart
-          item={id}
-          name={name}
-          chart={chart}
-          edit={edit}
-          metered={judged}
-          options={
-            !judged ? undefined : (
-              <Menu
-                // In words, so it never reads as the title row's "…".
-                trigger={
-                  <Button kind="subtle" className="t-small-button" icon={<Icon name="more" />}>
-                    {t('UiText.ChartActions')}
-                  </Button>
-                }
-                entries={chartMenu(chart, id, run, t)}
-              />
-            )
-          }
-        />
-      )}
+      {chart !== null && <ItemChart id={id} name={name} chart={chart} judged={judged} changes={data.changes} />}
       <div className="t-item-rows">
         <CardStack>
           <ItemRows data={data} placed={placed} edit={run} labelAsked={labelAsked} />

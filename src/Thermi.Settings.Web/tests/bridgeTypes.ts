@@ -2,6 +2,7 @@
 
 import type {
   AgentsView,
+  ChartView,
   DesktopBar,
   DesktopPick,
   ExtensionState,
@@ -17,6 +18,7 @@ import type {
   Sensor,
   Service,
   Settings,
+  SpanAsk,
   Style,
   UndoSteps,
   WindowCaption,
@@ -102,6 +104,10 @@ export interface FakeState {
   extensionAnswer: 'accepted' | 'refused';
   /** How many times the page asked GNOME to sign out, which leaves the extension unread until the next sign-in. */
   signOuts: number;
+  /** Whether the page cleared the history, after which C# answers its charts and size from none. */
+  historyCleared: boolean;
+  /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
+  span: { ask: SpanAsk; chart: ChartView | null } | null;
 }
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */
@@ -112,11 +118,12 @@ export interface OracleCall {
 
 /**
  * A call whose answer holds whatever came before it, which the oracle keeps apart from any start: the bridge's search;
- * the fake catalog's, which Core answers from the sensors, the language and the names it gives; and the fake window's
- * desktop, which Core answers from what the host says of it and the language.
+ * the fake catalog's, which Core answers from the sensors, the language and the names it gives; the fake window's
+ * desktop, which Core answers from what the host says of it and the language; and the history's calls, which C#
+ * answers on a recorded history from the settings, sensors and language they name, and whether the page cleared it.
  */
 export interface PureCall {
-  method: 'search' | 'catalogSearch' | 'desktop';
+  method: 'search' | 'catalogSearch' | 'desktop' | 'spanChart' | 'historySize' | 'clearHistory';
   args: unknown[];
 }
 
