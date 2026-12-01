@@ -18,8 +18,15 @@ internal enum DeviceRead
     Failed,
 }
 
-/// <summary>A device to read, by its id and its name: how to update it, and whether its pace has it updated now.</summary>
-internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, bool Due);
+/// <summary>A device to read, by its id and its name: how to update it, and whether it is updated now.</summary>
+internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, bool Due)
+{
+    /// <summary>
+    /// How long, at least, it is not updated after an update of it failed or stalled: from when that update failed, or
+    /// returned. It is updated again only once woken (<see cref="DeviceUpdates.Wake"/>).
+    /// </summary>
+    public TimeSpan Rest { get; init; }
+}
 
 /// <summary>
 /// Updates a source's devices one after another, as the library does, waiting for each at most its patience: one still
@@ -29,7 +36,9 @@ internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, b
 /// more than a snapshot may be old, then as missing, so a drive read every few seconds keeps them between its reads and
 /// for as long after a read that failed. See docs/adr/0015-a-stalled-device-holds-back-none.md. An update that took
 /// longer than its patience, or failed, is told to <c>slow</c> once it returns, with its failure, at most once a minute a
-/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>.
+/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>. A device with a
+/// <see cref="DeviceUpdate.Rest"/> that has read is late, and not updated, after an update of it failed or stalled, until
+/// it is woken: its rest only tells when it may be (<see cref="Woke"/>), so whoever wakes it decides what comes first.
 /// </summary>
 internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, Exception?> slow, Action hung, TimeSpan patience)
 {
@@ -42,9 +51,34 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     private readonly Dictionary<string, long> _updated = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _late = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _said = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Since, TimeSpan For)> _resting = new(StringComparer.Ordinal);
 
     /// <summary>Whether an update is still running, which closing the library or scanning it again must not pull from under.</summary>
     public bool Busy => _running.Values.Any(running => !running.Update.IsCompleted);
+
+    /// <summary>Whether a device's rest has passed and it has not been woken yet.</summary>
+    public bool Woke(string id) => _resting.TryGetValue(id, out var resting) && time.GetElapsedTime(resting.Since) >= resting.For;
+
+    /// <summary>Ends a device's rest, so it is updated again when next due.</summary>
+    public void Wake(string id) => _resting.Remove(id);
+
+    /// <summary>Whether a device's update was left running and not taken back in by a pass yet, even if it returned since.</summary>
+    public bool Updating(string id) => _running.ContainsKey(id);
+
+    /// <summary>Whether a device rests, woke or not.</summary>
+    public bool Rests(string id) => _resting.ContainsKey(id);
+
+    /// <summary>Starts a device's rest over from now, as when what would wake it failed.</summary>
+    public void RestAgain(string id)
+    {
+        if (_resting.TryGetValue(id, out var resting))
+        {
+            _resting[id] = (time.GetTimestamp(), resting.For);
+        }
+    }
+
+    /// <summary>Makes a device late from now, unless it already is, for one its caller holds back: its last values go out as any late device's.</summary>
+    public void Hold(string id) => _late.TryAdd(id, time.GetTimestamp());
 
     public async Task<IReadOnlyDictionary<string, DeviceRead>> UpdateAsync(IReadOnlyList<DeviceUpdate> devices, CancellationToken stop)
     {
@@ -53,7 +87,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         foreach (var device in devices)
         {
             stop.ThrowIfCancellationRequested();
-            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due ? await UpdateAsync(device, stop) : Kept(device.Id);
+            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due && !Rests(device.Id) ? await UpdateAsync(device, stop) : Kept(device.Id);
         }
 
         return read;
@@ -68,13 +102,14 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         await update.WaitAsync(patience, time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (!update.IsCompleted)
         {
-            _running[device.Id] = new Running(device.Name, update, began, time);
+            _running[device.Id] = new Running(device.Name, update, began, time) { Rest = device.Rest };
             _late.TryAdd(device.Id, began);
             return Kept(device.Id);
         }
 
         var ended = time.GetTimestamp();
-        // One that never read, as a device the library lists but cannot read, is left out every second without a word.
+        // One that never read, as a device the library lists but cannot read, is left out every second without a word, and
+        // never rests.
         if (!update.IsCompletedSuccessfully)
         {
             if (!_updated.ContainsKey(device.Id))
@@ -83,6 +118,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
                 return DeviceRead.Failed;
             }
 
+            Rest(device.Id, device.Rest, began, ended);
             _late.TryAdd(device.Id, began);
             Say(device.Id, device.Name, time.GetElapsedTime(began, ended), update.Exception, ended);
             return Kept(device.Id);
@@ -115,6 +151,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
                 Read(id, ended);
             }
 
+            Rest(id, running.Rest, running.Began, ended);
             Say(id, running.Name, time.GetElapsedTime(running.Began, ended), running.Update.Exception, ended);
         }
     }
@@ -123,6 +160,16 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     {
         _updated[id] = ended;
         _late.Remove(id);
+    }
+
+    // Marking it late too keeps its last values going out, then missing, as for any late device.
+    private void Rest(string id, TimeSpan rest, long began, long ended)
+    {
+        if (rest > TimeSpan.Zero)
+        {
+            _resting[id] = (ended, rest);
+            _late.TryAdd(id, began);
+        }
     }
 
     // Reading the failure observes it, so it is no unobserved task exception; a task's own wraps the update's.
@@ -156,6 +203,8 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         }
 
         public string Name { get; }
+
+        public TimeSpan Rest { get; init; }
 
         public Task Update { get; }
 
