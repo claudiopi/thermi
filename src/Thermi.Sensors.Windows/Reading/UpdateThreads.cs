@@ -1,3 +1,7 @@
+using Windows.Win32;
+using Windows.Win32.System.SystemInformation;
+using Windows.Win32.System.Threading;
+
 namespace Thermi.Sensors.Windows.Reading;
 
 /// <summary>
@@ -10,8 +14,14 @@ internal sealed class UpdateThreads : IDisposable
 {
     private Worker? _worker;
 
-    /// <summary>Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy.</summary>
-    public Task Run(Action update)
+    /// <summary>
+    /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
+    /// <paramref name="pins"/> its thread to each core (the CPU's, and opening) runs in the MMCSS "Games" class: a game's thread of it
+    /// holds its core above the service's priority (Zwift's at 16), Windows' starvation boost stops at 15, and a pinned
+    /// thread stopped in managed code holds back the GC, which waits for every thread. Where the class cannot be joined,
+    /// it runs at time-critical priority.
+    /// </summary>
+    public Task Run(Action update, bool pins = false)
     {
         if (_worker is not { Idle: true })
         {
@@ -19,7 +29,7 @@ internal sealed class UpdateThreads : IDisposable
             _worker = new Worker();
         }
 
-        return _worker.Run(update);
+        return _worker.Run(update, pins);
     }
 
     public void Dispose() => _worker?.Retire();
@@ -27,7 +37,7 @@ internal sealed class UpdateThreads : IDisposable
     private sealed class Worker
     {
         private readonly object _gate = new();
-        private (Action Update, TaskCompletionSource Done)? _next;
+        private (Action Update, bool Pins, TaskCompletionSource Done)? _next;
         private bool _retired;
         private int _idle = 1;
 
@@ -38,14 +48,14 @@ internal sealed class UpdateThreads : IDisposable
 
         public bool Idle => Volatile.Read(ref _idle) == 1;
 
-        public Task Run(Action update)
+        public Task Run(Action update, bool pins)
         {
             // Its awaiter goes on elsewhere, so this thread is free for the next update as soon as this one returns.
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Volatile.Write(ref _idle, 0);
             lock (_gate)
             {
-                _next = (update, done);
+                _next = (update, pins, done);
                 Monitor.Pulse(_gate);
             }
 
@@ -67,13 +77,62 @@ internal sealed class UpdateThreads : IDisposable
             while (Next() is { } next)
             {
                 var run = new Task(next.Update);
-                run.RunSynchronously();
+                if (next.Pins)
+                {
+                    RunRaised(run);
+                }
+                else
+                {
+                    run.RunSynchronously();
+                }
+
                 Volatile.Write(ref _idle, 1);
                 next.Done.SetFromTask(run);
             }
         }
 
-        private (Action Update, TaskCompletionSource Done)? Next()
+        // Leaving the class is closing its handle. The cores it may run on are put back too: the library restores them only
+        // on some paths, as AMD's when another program holds the PCI bus, and the next device's update must not stay pinned.
+        private static unsafe void RunRaised(Task run)
+        {
+            var thread = SensorPInvoke.GetCurrentThread();
+            GROUP_AFFINITY before;
+            var cores = SensorPInvoke.GetThreadGroupAffinity(thread, &before);
+            using var games = JoinGames();
+            bool raised = games is not { IsInvalid: false } && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
+            try
+            {
+                run.RunSynchronously();
+            }
+            finally
+            {
+                if (cores)
+                {
+                    _ = SensorPInvoke.SetThreadGroupAffinity(thread, &before, null);
+                }
+
+                if (raised)
+                {
+                    _ = SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_NORMAL);
+                }
+            }
+        }
+
+        // A Windows without the scheduler's library cannot join it either.
+        private static AvRevertMmThreadCharacteristicsSafeHandle? JoinGames()
+        {
+            try
+            {
+                uint index = 0;
+                return SensorPInvoke.AvSetMmThreadCharacteristics("Games", ref index);
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                return null;
+            }
+        }
+
+        private (Action Update, bool Pins, TaskCompletionSource Done)? Next()
         {
             lock (_gate)
             {

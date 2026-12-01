@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: ignore
 
   # The slow Windows tests, which run one at a time: those that count the whole process's handles and windows, as
-  # LeakTests' ten thousand rounds, then FullLoadTests, which spins every core.
+  # LeakTests' ten thousand rounds, then FullLoadTests, which loads the CPU.
   windows-alone:
     name: 🐢 Windows tests, one at a time
     runs-on: windows-latest
@@ -278,6 +278,14 @@ jobs:
             }
           }
           Save-Stats 'msi' @{ files = $files }
+      # A pull request's build, unsigned, to install on a test PC before it merges; never a fork's.
+      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-msi-x64
+          path: thermi-*-x64*.msi
+          retention-days: 3
+          if-no-files-found: error
       # What the job measured, for the 📊 Stats dashboard.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
