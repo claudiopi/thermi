@@ -16,7 +16,7 @@ internal sealed class UpdateThreads : IDisposable
 
     /// <summary>
     /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
-    /// <paramref name="pins"/> its thread to each core (the CPU's) runs in the MMCSS "Games" class: a game's thread of it
+    /// <paramref name="pins"/> its thread to each core (the CPU's, and opening) runs in the MMCSS "Games" class: a game's thread of it
     /// holds its core above the service's priority (Zwift's at 16), Windows' starvation boost stops at 15, and a pinned
     /// thread stopped in managed code holds back the GC, which waits for every thread. Where the class cannot be joined,
     /// it runs at time-critical priority.
@@ -118,7 +118,7 @@ internal sealed class UpdateThreads : IDisposable
             }
         }
 
-        // A Windows without the scheduler's library, as Server Core, cannot join it either.
+        // A Windows without the scheduler's library cannot join it either.
         private static AvRevertMmThreadCharacteristicsSafeHandle? JoinGames()
         {
             try

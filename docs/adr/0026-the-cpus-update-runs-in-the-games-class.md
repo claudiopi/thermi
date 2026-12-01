@@ -21,7 +21,7 @@ A test PC (i7-7700K) with high-priority loops on all cores but one reproduced it
 
 - **Time-critical alone**: it reaches 15 at most, below the game's 16 that was read during the gaps. It beats the test's high-priority load; whether it would have been enough on the 12900K was not tried.
 - **A real-time process class**: every thread of the service would run above the game, and a driver that spins would freeze the PC.
-- **Reading the CPU in a process of its own**: a stall there could not hold back the service's collections. It is weighed with the GPUs' in their own ADR, and is larger than 0.9.1 allows.
+- **Reading the CPU in a process of its own**: a stall there could not hold back the service's collections. It is weighed with the GPUs' (`docs/adr/0025-a-resetting-gpu-is-left-alone.md`), and is larger than 0.9.1 allows.
 
 ## Consequences
 
