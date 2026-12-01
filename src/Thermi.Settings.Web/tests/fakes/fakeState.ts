@@ -104,6 +104,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     extensionAnswer: 'accepted',
     signOuts: 0,
     historyCleared: false,
+    clearFails: false,
     span: null,
     ...change,
   };

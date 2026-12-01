@@ -1,4 +1,5 @@
 using Thermi.App.Archive;
+using Thermi.Core.Agents;
 using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
 using Thermi.Core.Look;
@@ -41,7 +42,7 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         var item = editor.Config.Overlays
             .SelectMany(overlay => overlay.Items.Select(each => (Item: each, Overlay: overlay)))
             .FirstOrDefault(each => each.Item.Id == id);
-        if (item.Item is null || ArchiveMeter.Of(item.Item, item.Overlay) is not var (series, _) || Span(item.Item, item.Overlay, ask, null) is not { } span)
+        if (item.Item is null || Span(item.Item, item.Overlay, ask, null) is not { } span)
         {
             return;
         }
@@ -52,9 +53,11 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
             return;
         }
 
+        // Its values carry the item's offset, so it is named as history names an item, not as the series the item reads.
+        var periods = ArchiveChart.Exported(new Series(AgentReads.ItemPrefix + id, kind), span.Periods);
         try
         {
-            await File.WriteAllTextAsync(path, ArchiveCsv.Of([ArchiveChart.Exported(new Series(series, kind), span.Periods)]).Text);
+            await File.WriteAllBytesAsync(path, ArchiveCsv.Of([periods]).Bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

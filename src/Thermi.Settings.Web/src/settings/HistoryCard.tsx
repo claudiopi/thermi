@@ -9,7 +9,8 @@ const readSize = (from: Bridge): Promise<string> => from.historySize();
 
 /**
  * The history: its switch, what it keeps, how much of the disk it takes, read again as the settings change and once it
- * is cleared, and "Clear history…" behind a dialog whose Cancel is the default. A clear another thermi held off says so.
+ * is cleared, and "Clear history…" behind a dialog whose Cancel is the default. A clear another thermi held off, or one that
+ * failed, says so.
  */
 export function HistoryCard({ data }: { data: WindowData }) {
   const t = useText();
@@ -21,7 +22,10 @@ export function HistoryCard({ data }: { data: WindowData }) {
     setAsking(false);
     void bridge()
       ?.clearHistory()
-      .then((cleared) => setHeld(!cleared));
+      .then(
+        (cleared) => setHeld(!cleared),
+        () => setHeld(true),
+      );
   };
   return (
     <Card>

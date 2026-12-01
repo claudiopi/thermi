@@ -16,11 +16,12 @@ const least = 4;
 /**
  * The gestures of a span from the history: a press dragged across the plot zooms to what it crossed, `+` and `-` zoom
  * about the scrub's point, `share` across the plot, and Page Up and Page Down move by a quarter. On a span of the last ten
- * minutes, or one with no readings, they do nothing.
+ * minutes they do nothing; on an empty span they still work, so a gap is left as it was entered. A press the browser takes
+ * back, as a touch turned into a scroll, zooms to nothing.
  */
 export function useZoom(plot: Plot, share: number, onZoom: ((zoom: Zoom) => void) | undefined): Zooming {
   const [ends, setEnds] = useState<[number, number] | null>(null);
-  const view = plot.chart.empty === null ? plot.chart.span : undefined;
+  const view = plot.chart.span;
   const onPointerDown = (event: PointerEvent<SVGSVGElement>): void => {
     if (view === undefined || onZoom === undefined || event.button !== 0) {
       return;
@@ -31,20 +32,26 @@ export function useZoom(plot: Plot, share: number, onZoom: ((zoom: Zoom) => void
     const start = across(event.clientX);
     let end = start;
     target.setPointerCapture(event.pointerId);
+    const listening = new AbortController();
+    const stop = (): void => {
+      listening.abort();
+      setEnds(null);
+    };
     const onMove = (moving: globalThis.PointerEvent): void => {
       end = across(moving.clientX);
       setEnds([start, end]);
     };
     const onUp = (): void => {
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', onUp);
-      setEnds(null);
+      stop();
       if (Math.abs(end - start) >= least) {
         onZoom(dragged(view, plot.width, start, end));
       }
     };
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', onUp);
+    const on = { signal: listening.signal };
+    target.addEventListener('pointermove', onMove, on);
+    target.addEventListener('pointerup', onUp, on);
+    target.addEventListener('pointercancel', stop, on);
+    target.addEventListener('lostpointercapture', stop, on);
   };
   const onKey = (event: KeyboardEvent<SVGSVGElement>): boolean => {
     const keys: Record<string, (from: NonNullable<typeof view>) => Zoom> = {

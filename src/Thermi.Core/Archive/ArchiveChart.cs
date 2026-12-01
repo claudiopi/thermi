@@ -77,21 +77,9 @@ public static class ArchiveChart
         return (from, to);
     }
 
-    /// <summary>
-    /// The step for a period each two pixels of <paramref name="width"/>, as the history's own step for that many points; an
-    /// hour where the span reaches back past the minutes kept, as an hour's record cut into minutes would draw a dot an hour.
-    /// </summary>
-    public static TimeSpan StepOf(DateTimeOffset from, DateTimeOffset to, int width, IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours)
-    {
-        var step = ArchiveSpan.StepFor(from, to, null, Math.Max(1, width / 2));
-        if (step >= ArchiveSpan.Hour)
-        {
-            return step;
-        }
-
-        var kept = minutes.Select(record => ArchiveSpan.StartOf(record.Start, ArchiveSpan.Hour)).ToHashSet();
-        return hours.Any(hour => hour.Start + ArchiveSpan.Hour > from && hour.Start < to && !kept.Contains(hour.Start)) ? ArchiveSpan.Hour : step;
-    }
+    /// <summary>The step for a period each two pixels of <paramref name="width"/>, as <c>history</c>'s own step for that many points.</summary>
+    public static TimeSpan StepOf(DateTimeOffset from, DateTimeOffset to, int width, IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours) =>
+        ArchiveSpan.StepKept(ArchiveSpan.StepFor(from, to, null, Math.Max(1, width / 2)), from, to, minutes, hours);
 
     /// <summary>
     /// Each period of the span from the one that holds <paramref name="from"/>, at <paramref name="step"/>, as
@@ -106,7 +94,7 @@ public static class ArchiveChart
             var at = (int)((period.Start - first) / step);
             if (at >= 0 && at < slots.Length)
             {
-                slots[at] = Shifted(period.Summary, offset);
+                slots[at] = period.Summary.Plus(offset);
             }
         }
 
@@ -126,7 +114,4 @@ public static class ArchiveChart
 
     /// <summary>A time of the history as the window says it: in its regional format and the PC's time zone.</summary>
     public static string TimeText(DateTimeOffset at, ValueFormat format, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(at, zone).ToString("g", format.Numbers);
-
-    private static Summary Shifted(Summary summary, double offset) =>
-        summary with { Min = summary.Min + offset, Average = summary.Average + offset, Max = summary.Max + offset };
 }

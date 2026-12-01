@@ -137,12 +137,15 @@ function dragLine({ chart, plot, line, hold, set }: Drag, event: PointerEvent<HT
   target.addEventListener('pointerup', onUp);
 }
 
-/** The plot's role: a slider while it has readings, as screen readers pass it the arrows, Home and End that move its point, where an image's they keep. */
+/**
+ * The plot's role: a slider while it has readings, as screen readers pass it the arrows, Home and End that move its point,
+ * where an image's they keep; an empty span from the history still takes the keys that zoom and move it out of the gap.
+ */
 function roleOf(chart: ChartView, heard: { at: number; said: string } | null, now: string) {
   const last = chart.points.length - 1;
   return chart.empty === null
     ? { role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': last, 'aria-valuenow': heard?.at ?? last, 'aria-valuetext': heard?.said ?? now, tabIndex: 0 }
-    : { role: 'img', tabIndex: -1 };
+    : { role: 'img', tabIndex: chart.span === undefined ? -1 : 0 };
 }
 
 /** Where the scrub's point is across the plot, as a share of it, or its middle with none. */

@@ -37,6 +37,22 @@ public static class ArchiveSpan
             : whole;
     }
 
+    /// <summary>
+    /// <paramref name="step"/>, or an hour where it is shorter and the span reaches an hour of <paramref name="hours"/> whose
+    /// <paramref name="minutes"/> are no longer kept: an hour's record cut into a shorter step leaves a gap beside each period.
+    /// </summary>
+    public static TimeSpan StepKept(
+        TimeSpan step, DateTimeOffset from, DateTimeOffset to, IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours)
+    {
+        if (step >= Hour)
+        {
+            return step;
+        }
+
+        var kept = minutes.Select(record => StartOf(record.Start, Hour)).ToHashSet();
+        return hours.Any(hour => hour.Start + Hour > from && hour.Start < to && !kept.Contains(hour.Start)) ? Hour : step;
+    }
+
     /// <summary>Each series of <paramref name="wanted"/>, or every series when null, over [<paramref name="from"/>, <paramref name="to"/>).</summary>
     public static IReadOnlyList<SeriesSpan> Read(
         IEnumerable<ArchiveRecord> minutes,

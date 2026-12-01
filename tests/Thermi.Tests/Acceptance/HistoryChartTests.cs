@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Thermi.App.Archive;
 using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
@@ -59,18 +60,10 @@ public sealed class HistoryChartTests
         }
 
         // The last hour, a minute each, from 14:30 to the minute in progress, which is not yet written.
-        var (minutes, _) = new ArchiveStore(history, window.Clock).Read(Now.AddHours(-1), Now);
-        var first = ArchiveSpan.StartOf(Now.AddHours(-1), ArchiveSpan.Minute);
-        var read = Enumerable.Range(0, 61)
-            .Select(minute => minutes.Where(record => record.Start == first.AddMinutes(minute))
-                .SelectMany(record => record.Summaries.Where(each => each.Key.Id == series).Select(each => (Summary?)each.Value))
-                .FirstOrDefault())
-            .Select(summary => summary is { } some
-                ? some with { Min = some.Min + offset, Average = some.Average + offset, Max = some.Max + offset }
-                : (Summary?)null)
-            .ToList();
+        var read = Recorded(series, Now.AddHours(-1), Now, ArchiveSpan.Minute, offset);
+        Assert.Equal(61, read.Length);
         Assert.Contains(read, summary => summary is not null);
-        Assert.Equal(read.Select(summary => summary?.Average), chart?.Readings);
+        Near(read.Select(summary => summary?.Average), chart?.Readings ?? []);
         Assert.Equal(StatsOf(read, unit), chart?.Stats);
     }
 
@@ -106,20 +99,14 @@ public sealed class HistoryChartTests
         var chart = await window.Bridge.SpanChart("it", asked) ?? throw new InvalidOperationException("The item has no chart.");
 
         Assert.Equal((from, to), (Moment(chart.Span!.From), Moment(chart.Span.To)));
-        var start = ArchiveSpan.StartOf(from, step);
+        var start = StartOf(from, step);
         Assert.InRange(chart.Readings.Count, 1, Width / 2);
-        Assert.Equal((int)Math.Ceiling((to - start) / step), chart.Readings.Count);
-        var (minutes, hours) = new ArchiveStore(history, window.Clock).Read(start, to);
-        var periods = new Summary?[chart.Readings.Count];
-        foreach (var period in ArchiveSpan.Read(minutes, hours, start, to, step, [Cpu]).SelectMany(span => span.Periods))
-        {
-            periods[(int)((period.Start - start) / step)] = period.Summary;
-        }
-
+        var periods = Recorded(Cpu, from, to, step);
+        Assert.Equal(periods.Length, chart.Readings.Count);
         Assert.Equal(kind != "nothing", periods.Any(period => period is not null));
-        Assert.Equal(periods.Select(period => period?.Average), chart.Readings);
-        Assert.Equal(periods.Select(period => period?.Min), chart.Span.Lows);
-        Assert.Equal(periods.Select(period => period?.Max), chart.Span.Highs);
+        Near(periods.Select(period => period?.Average), chart.Readings);
+        Near(periods.Select(period => period?.Min), chart.Span.Lows);
+        Near(periods.Select(period => period?.Max), chart.Span.Highs);
         Assert.Equal(StatsOf(periods, TemperatureUnit.Celsius), chart.Stats);
         Assert.Equal(kind == "nothing" ? ChartEmpty.Unrecorded : null, chart.Empty);
         Assert.EndsWith(TimeZoneInfo.ConvertTime(start, Montevideo).ToString("g", CultureInfo.CurrentCulture), chart.Points[0], StringComparison.Ordinal);
@@ -145,7 +132,8 @@ public sealed class HistoryChartTests
     }
 
     // A10: Export… on a span from the history writes the periods the chart draws, in history --csv's columns, to the file the
-    // person picks; a dialog cancelled writes nothing.
+    // person picks, for an item with an offset named as history names it, in UTF-8 behind its mark, as Excel reads °C; a dialog
+    // cancelled writes nothing.
     [Theory] // Rows: the dialog's two answers.
     [InlineData(true)]
     [InlineData(false)]
@@ -155,7 +143,7 @@ public sealed class HistoryChartTests
         var exports = Path.Combine(settings.Profile["APPDATA"], "exports");
         Directory.CreateDirectory(exports);
         var file = Path.Combine(exports, "history.csv");
-        var config = new ThermiConfig { Overlays = [new OverlayConfig { Items = [new ItemConfig { Id = "it", Metric = Cpu }] }] };
+        var config = new ThermiConfig { Overlays = [new OverlayConfig { Items = [new ItemConfig { Id = "it", Metric = Cpu, Offset = 2 }] }] };
         await using var window = await ArchiveBridge.OpenAsync(settings, config, await RecordedArchive.Folder(Now), () => picked ? file : null);
         var ask = new SpanAsk(ChartSpan.Day, null, null, Width);
 
@@ -168,12 +156,38 @@ public sealed class HistoryChartTests
             return;
         }
 
-        var rows = await File.ReadAllLinesAsync(file, TestContext.Current.CancellationToken);
+        var bytes = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
+        Assert.Equal(Encoding.UTF8.Preamble.ToArray(), bytes[..3]);
+        var rows = new UTF8Encoding(false, true).GetString(bytes[3..]).TrimEnd('\n').Split('\n');
         Assert.Equal(ArchiveCsv.Header, rows[0]);
         var drawn = chart.Readings.Index()
             .Where(each => each.Item is not null)
-            .Select(each => $"{Cpu},°C,{Number(chart.Span!.Lows[each.Index])},{Number(each.Item)},{Number(chart.Span.Highs[each.Index])}");
+            .Select(each => $"item:it,°C,{Number(chart.Span!.Lows[each.Index])},{Number(each.Item)},{Number(chart.Span.Highs[each.Index])}");
         Assert.Equal(drawn, rows[1..].Select(row => string.Join(',', row.Split(',')[1..6])));
+    }
+
+    // What the PC recorded of the series over [from, to), a period of the step each from the one that holds from, none
+    // where it recorded nothing: from the snapshots it was given, so a chart that picks the wrong minutes or hours differs.
+    private static Summary?[] Recorded(string series, DateTimeOffset from, DateTimeOffset to, TimeSpan step, double offset = 0)
+    {
+        var first = StartOf(from, step);
+        var given = RecordedArchive.Given(Now, series).Where(each => each.At >= first && each.At < to).ToLookup(each => (int)((each.At - first) / step));
+        return [.. Enumerable.Range(0, (int)Math.Ceiling((to - first) / step)).Select(index => given[index].Select(each => each.Value + offset).ToList() switch
+        {
+            [] => (Summary?)null,
+            var values => new Summary(values.Min(), values.Average(), values.Max(), values.Count),
+        })];
+    }
+
+    // Periods start at whole steps from midnight UTC of 1970.
+    private static DateTimeOffset StartOf(DateTimeOffset at, TimeSpan step) =>
+        new(at.UtcTicks - ((at - DateTimeOffset.UnixEpoch).Ticks % step.Ticks), TimeSpan.Zero);
+
+    // The history keeps single precision, so a value read back is near what was given, not always the same.
+    private static void Near(IEnumerable<double?> expected, IReadOnlyList<double?> actual)
+    {
+        Assert.Equal(expected.Select(value => value is null), actual.Select(value => value is null));
+        Assert.All(expected.Zip(actual).Where(each => each.First is not null), each => Assert.Equal(each.First!.Value, each.Second!.Value, 1e-3));
     }
 
     private static SpanAsk Zoom(DateTimeOffset from, DateTimeOffset to) =>

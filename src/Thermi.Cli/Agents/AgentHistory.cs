@@ -1,4 +1,3 @@
-using System.Text;
 using Thermi.App.Archive;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
@@ -54,10 +53,19 @@ internal sealed partial class AgentCommands
                 : $"The CSV could not be written: {failed}");
         }
 
-        var (text, rows) = ArchiveCsv.Of(spans);
-        await using (file)
+        var (bytes, rows) = ArchiveCsv.Of(spans);
+        try
         {
-            await file.WriteAsync(Encoding.UTF8.GetBytes(text), stop);
+            await using (file)
+            {
+                await file.WriteAsync(bytes, stop);
+            }
+        }
+        catch
+        {
+            // A file left half written would refuse the retry, as history never writes over one.
+            File.Delete(path);
+            throw;
         }
 
         return new AgentReply(AgentExit.Done, AgentJson.Write(answer with { Csv = path, Rows = rows }));

@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, fakeOf, faultsInEveryMode, itemOf, openWindow, select, settingsOf, test, text, type ChartView, type SpanAsk } from './fakeBridge';
+import { expect, fakeOf, faultsInEveryMode, itemOf, openWindow, select, setFake, settingsOf, test, text, type ChartView, type SpanAsk } from './fakeBridge';
 
 // The history in the window: an item's chart reaching back through it, and the Settings page's card. What C# answers for
 // each span is the oracle's, from a history recorded on the author's PC; these check what the page asks and that it shows
@@ -99,6 +99,44 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
     await expect(plot).toBeFocused();
     expect((await shownSpan(page)).ask).toEqual({ span: 'hour', width: (await shownSpan(page)).ask.width });
   });
+
+  await test.step('a span with nothing recorded still zooms and moves, and a press taken back zooms to nothing', async () => {
+    // The night before, when the PC was off.
+    await page.getByRole('radio', { name: text('ChartSpan.Day') }).press('Space');
+    expect((await shownSpan(page)).ask.span).toBe('day');
+    const box = await plot.boundingBox();
+    if (box === null) {
+      throw new Error('The plot is not shown.');
+    }
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    expect((await shownSpan(page)).chart.empty).not.toBeNull();
+    expect(await faultsInEveryMode(page, browserName)).toEqual([]);
+    const empty = page.getByRole('img', { name: text('UiText.ChartSpanOf', name) });
+    await page.mouse.move(0, 0);
+    for (const row of [
+      { key: 'PageUp', length: 1, moved: -0.25 },
+      { key: '+', length: 0.5, moved: 0.25 },
+    ]) {
+      const { chart } = await shownSpan(page);
+      await empty.focus();
+      await page.keyboard.press(row.key);
+      const { ask } = await shownSpan(page);
+      expect((ask.to ?? 0) - (ask.from ?? 0)).toBeCloseTo(lengthOf(chart) * row.length, 0);
+      expect(ask.from ?? 0).toBeCloseTo((chart.span?.from ?? 0) + lengthOf(chart) * row.moved, 0);
+    }
+
+    const before = (await shownSpan(page)).ask;
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 2 });
+    await empty.dispatchEvent('pointercancel');
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 2 });
+    await page.mouse.up();
+    expect((await shownSpan(page)).ask).toEqual(before);
+  });
 });
 
 // A9: the History card's switch off and on, and Clear history… cancelled, then confirmed.
@@ -123,12 +161,20 @@ test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: text('UiText.Cancel') })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
-  expect((await fakeOf(page)).historyCleared).toBe(false);
   await expect(pane.getByText(said)).toBeVisible();
 
+  // A clear C# fails says it cleared nothing, and the card the size it said.
+  const confirm = dialog.getByRole('button', { name: text('WindowText.ClearHistoryButton'), exact: true });
+  await setFake(page, { clearFails: true });
   await clear.press('Enter');
-  await dialog.getByRole('button', { name: text('WindowText.ClearHistoryButton'), exact: true }).press('Enter');
-  expect((await fakeOf(page)).historyCleared).toBe(true);
+  await confirm.press('Enter');
+  await expect(pane.getByText(text('WindowText.HistoryNotCleared'))).toBeVisible();
+  await expect(pane.getByText(said)).toBeVisible();
+
+  await setFake(page, { clearFails: false });
+  await clear.press('Enter');
+  await confirm.press('Enter');
+  await expect(pane.getByText(text('WindowText.HistoryNotCleared'))).toBeHidden();
   const after = await size();
   expect(after).not.toBe(said);
   await expect(pane.getByText(after)).toBeVisible();
