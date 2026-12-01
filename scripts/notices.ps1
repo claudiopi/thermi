@@ -4,10 +4,10 @@
     Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows
     and on Linux, in the MSIs and in the settings window's page, and what a package carries inside it, with its license,
     its source, and its license's text with every copyright line it carries. -Check only compares, as scripts/check.ps1
-    runs it, so a package added, removed or updated updates the notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the
-    page's packages the build installed, never the network. A package that holds no license file gets SPDX's text of
-    the license it names, from scripts/licenses, with the copyright its package states, or else the one its source's
-    license states, and the notices say so.
+    runs it, so a package added, removed or updated updates the notices in the same change. It reads the license files
+    of the NuGet packages a restore downloaded and of the page's packages the build installed, never the network. A
+    package that holds no license file gets SPDX's text of the license it names, from scripts/licenses, with the
+    copyright its package states, or else the one its source's license states, and the notices say so.
 #>
 param([switch]$Check)
 
@@ -27,18 +27,17 @@ $declared = @{
 }
 
 # Packages that hold no license file and state no copyright, with the copyright line of the license in their source, or
-# none where it states none. A new one fails the script until a person reads its license and adds it here.
+# none where it states none.
 $copyrights = @{
     'GirCore.*' = 'Copyright (c) 2020 Gir-Core'
     'Serilog.Extensions.Logging' = ''
     'Serilog.Sinks.File' = ''
 }
 
-# What a package carries inside it that its lock file cannot name, as read in the version it names. A new version fails
-# the script until a person reads what it carries again.
+# What a package carries inside it that its lock file cannot name, as read in the version it names.
 $embedded = @{
-    # The PawnIO modules it loads into the driver, from PawnIO.Modules 0.2.2: its Resources/PawnIo, and each module's
-    # copyright. The helpers they include are 0BSD, which asks for no notice.
+    # The PawnIO modules it loads into the driver, from PawnIO.Modules 0.2.2. The helpers they include are 0BSD, which
+    # asks for no notice.
     'LibreHardwareMonitorLib' = '0.9.6', [pscustomobject]@{
         Name = 'PawnIO.Modules'; Version = '0.2.2'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules'
         Licenses = @(); Notices = @(); Within = 'LibreHardwareMonitorLib'
