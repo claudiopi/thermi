@@ -36,6 +36,12 @@ public enum UpdateLineKind
 public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false)
 {
     public bool TurnOn => Kind == UpdateLineKind.OffAtInstall;
+
+    /// <summary>
+    /// Whether the system's updates come from the repository thermi's package added, which the welcome names and the person
+    /// may turn off; an AUR package's come with the system's too, from no repository of thermi's.
+    /// </summary>
+    public bool Repository { get; init; }
 }
 
 /// <summary>The one line About shows on updates; nothing else ever shows one, since an update is meant to go unseen.</summary>

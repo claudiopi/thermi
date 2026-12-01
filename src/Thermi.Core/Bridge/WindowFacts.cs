@@ -157,7 +157,7 @@ public static class WindowFacts
             UpdateStatus.Say(updates, format.Texts, format.Numbers, zone),
             updates.Restart,
             updates.TurnOn,
-            updates.Kind == UpdateLineKind.FromSystem);
+            updates.Repository);
 
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from

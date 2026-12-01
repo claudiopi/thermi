@@ -20,7 +20,7 @@ internal static class LinuxAbout
 
     public static bool Installed => AppContext.BaseDirectory.StartsWith(InstallFolder, StringComparison.Ordinal);
 
-    public static UpdateLine Updates() => SystemRepository.Line(Read());
+    public static UpdateLine Updates() => SystemRepository.Line(Read(), File.Exists(AptSources) || File.Exists(DnfRepo));
 
     public static AboutFacts Read() => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, Text(AptSources), Text(DnfRepo));
 
