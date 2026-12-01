@@ -156,9 +156,9 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         {
             AppendTo(path, bytes);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch
         {
-            // The catalog may now name what the file does not: the next minute reads it again.
+            // The catalog may now name what the file does not, whatever stopped the write: the next minute reads it again.
             file.Forget();
             throw;
         }
@@ -170,25 +170,21 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
     public void RollUp() => _upkeep.RollUp(ClearedAt());
 
     /// <summary>
-    /// Under the lock: drops minutes past 7 days and hours past 400, and what a clear left, then the oldest of each until each
-    /// fits its size.
+    /// Under the lock: drops minutes past 7 days and hours past 400, what a clear left and what a write cut short left beside,
+    /// then the oldest of each until each fits its size.
     /// </summary>
     public void Drop() => _upkeep.Drop(ClearedAt());
 
-    /// <summary>Under the lock: writes the time of the clear, then deletes every other file it can; a file left goes with the next drop.</summary>
+    /// <summary>
+    /// Under the lock: writes the time of the clear, then deletes every other file it can but the lock, of any kind, version or
+    /// name; a file held open goes with the next drop, and nothing reads it past the clear's time meanwhile.
+    /// </summary>
     public void Clear()
     {
         Replace(Path.Combine(folder, ClearedName), Encoding.ASCII.GetBytes(time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
-        foreach (var file in Every(folder, MinutesPrefix).Concat(Every(folder, HoursPrefix)))
+        foreach (var file in Directory.EnumerateFiles(folder).Where(file => Path.GetFileName(file) is not (LockName or ClearedName)).ToList())
         {
-            try
-            {
-                File.Delete(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A scanner or a reader holding the file keeps it a while; nothing reads it past the clear's time.
-            }
+            Deleted(file);
         }
     }
 

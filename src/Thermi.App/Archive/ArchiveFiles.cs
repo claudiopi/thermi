@@ -12,6 +12,9 @@ internal static class ArchiveFiles
     public const string MinutesPrefix = "minutes-";
     public const string HoursPrefix = "hours-";
 
+    /// <summary>The start of a file written beside the one it replaces, which only a write cut short leaves.</summary>
+    public const string FreshPrefix = "new-";
+
     // Past a file of 4096 series a minute for a day, which a crafted file alone outgrows.
     private const long MostBytes = 256L * 1024 * 1024;
 
@@ -33,7 +36,7 @@ internal static class ArchiveFiles
 
     public static DateOnly FirstOfMonth(DateTimeOffset at) => new(at.UtcDateTime.Year, at.UtcDateTime.Month, 1);
 
-    /// <summary>Every file of one kind, of any version or name: what a clear and a drop take, and the size counts.</summary>
+    /// <summary>Every file of one kind, of any version or name: what a drop takes.</summary>
     public static List<string> Every(string folder, string prefix) =>
         Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, $"{prefix}*").Order(StringComparer.Ordinal)] : [];
 
@@ -102,13 +105,36 @@ internal static class ArchiveFiles
     /// </summary>
     public static void Replace(string path, byte[] bytes)
     {
-        var fresh = Path.Combine(Path.GetDirectoryName(path)!, "new-" + Path.GetFileName(path));
-        using (var file = new FileStream(fresh, Options(FileMode.Create, FileAccess.Write, FileShare.None)))
+        var fresh = Path.Combine(Path.GetDirectoryName(path)!, FreshPrefix + Path.GetFileName(path));
+        try
         {
-            file.Write(bytes);
-        }
+            using (var file = new FileStream(fresh, Options(FileMode.Create, FileAccess.Write, FileShare.None)))
+            {
+                file.Write(bytes);
+            }
 
-        File.Move(fresh, path, overwrite: true);
+            File.Move(fresh, path, overwrite: true);
+        }
+        catch
+        {
+            // Left beside, it would outlive every clear with what it held.
+            Deleted(fresh);
+            throw;
+        }
+    }
+
+    /// <summary>Deletes <paramref name="path"/>, or says false when it is held open or refused, as a scanner or a reader can keep it a while.</summary>
+    public static bool Deleted(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static void Cut(string path, long length)

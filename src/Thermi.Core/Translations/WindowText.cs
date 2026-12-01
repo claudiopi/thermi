@@ -210,4 +210,7 @@ public enum WindowText
 
     /// <summary>What the card says when another thermi held the history while it was cleared, and nothing was.</summary>
     HistoryNotCleared,
+
+    /// <summary>What the card says when the history's folder or files refused the clear, and nothing was deleted.</summary>
+    HistoryClearFailed,
 }

@@ -79,7 +79,7 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         _read = null;
         try
         {
-            if (!Directory.Exists(store.Folder))
+            if (!Directory.Exists(store.Folder) && !File.Exists(store.Folder))
             {
                 return true;
             }

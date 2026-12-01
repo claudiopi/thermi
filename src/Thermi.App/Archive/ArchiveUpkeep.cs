@@ -5,28 +5,42 @@ namespace Thermi.App.Archive;
 
 /// <summary>
 /// The archive's hourly upkeep, under its lock: the hours rolled up from the minutes on disk, every session's, each that its
-/// month's file lacks; then the files past their days, what a clear left, and the oldest past each kind's size dropped. It
-/// remembers which files it found settled, by their length then, so each hour reads only what changed since.
+/// month's file lacks or holds with fewer readings than its minutes now do; then the files past their days, what a clear left,
+/// and the oldest past each kind's size dropped. It remembers which files it found settled, by their length then, so each hour
+/// reads only what changed since.
 /// </summary>
 internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minutesBytes, long hoursBytes)
 {
     // The minutes files whose every hour was rolled up, by their length then.
     private readonly Dictionary<string, long> _rolled = new(StringComparer.Ordinal);
 
+    // Each month's file of hours as the roll-up last left it, by its length then: one that changed or went since, as a drop, a
+    // cut or another thermi leaves it, has its month's minutes read again.
+    private readonly Dictionary<string, long> _months = new(StringComparer.Ordinal);
+
     // The files of a clear's day or month found to hold nothing from before it, by their length then.
     private readonly Dictionary<string, long> _clean = new(StringComparer.Ordinal);
 
+    // The days whose minutes the last roll-up could not read, which no drop takes before their hours are rolled up.
+    private readonly HashSet<DateOnly> _unrolled = [];
+
     /// <summary>
-    /// Rolls up each hour the minutes hold that is due and its month's file lacks, past the hour of a clear, which its minutes
-    /// alone keep. A day with a minutes file that could not be read is left for the next roll-up whole, so no hour is rolled
-    /// up without some of its minutes.
+    /// Rolls up each hour the minutes hold that is due and its month's file lacks, or holds with fewer readings, as one rolled
+    /// while the clock ran ahead, past the hour of a clear, which its minutes alone keep. A day with a minutes file that could not
+    /// be read is left for the next roll-up whole, so no hour is rolled up without some of its minutes.
     /// </summary>
     public void RollUp(DateTimeOffset? cleared)
     {
         var now = time.GetUtcNow();
         var files = Kept(folder, MinutesPrefix);
         Forget(_rolled, files);
-        var after = cleared is { } at ? ArchiveSpan.StartOf(at, ArchiveSpan.Hour) + ArchiveSpan.Hour : DateTimeOffset.MinValue;
+        foreach (var month in _months.Where(month => LengthOf(month.Key) != month.Value).Select(month => month.Key).ToList())
+        {
+            Unsettle(month);
+        }
+
+        _unrolled.Clear();
+        var after = cleared is { } at ? After(at) : DateTimeOffset.MinValue;
 
         // A settled file's hours are all in their month's file, so a day is read only for its files that changed since.
         var changed = files.Where(file => !_rolled.TryGetValue(file, out var was) || was != LengthOf(file));
@@ -36,24 +50,38 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
     }
 
-    /// <summary>Drops minutes past 7 days and hours past 400, and every file a clear left, then the oldest of each until each fits its size.</summary>
+    /// <summary>
+    /// Drops the oldest day of minutes past 7 days and the oldest month of hours past 400, every file a clear left and any a
+    /// write cut short left beside, then the oldest of each until each fits its size. One of each by age an hour, so a clock
+    /// that ran ahead takes only what was next to go while it is set right, and a backlog goes within hours.
+    /// </summary>
     public void Drop(DateTimeOffset? cleared)
     {
         var today = DayOf(time.GetUtcNow());
-        var minutesOld = today.AddDays(-(int)ArchiveStore.MinutesKept.TotalDays);
-
-        // A month's file is old once its month has ended 400 days ago.
-        var hoursOld = today.AddDays(-(int)ArchiveStore.HoursKept.TotalDays).AddMonths(-1);
         var minutes = Every(folder, MinutesPrefix);
         var hours = Every(folder, HoursPrefix);
+        var minutesOld = FirstBefore(minutes, DayOf, today.AddDays(-(int)ArchiveStore.MinutesKept.TotalDays));
+
+        // A month's file is old once its month has ended 400 days ago.
+        var hoursOld = FirstBefore(hours, MonthOf, today.AddDays(-(int)ArchiveStore.HoursKept.TotalDays).AddMonths(-1));
         Forget(_clean, [.. minutes, .. hours]);
-        Trim(minutes, file => DayOf(file) is { } day && (day < minutesOld || Cleared(file, day, ArchivePeriod.Minute, cleared)), minutesBytes);
-        if (Trim(hours, file => MonthOf(file) is { } month && (month < hoursOld || Cleared(file, month, ArchivePeriod.Hour, cleared)), hoursBytes))
+        foreach (var fresh in Every(folder, FreshPrefix))
         {
-            // An hour dropped while its minutes are kept is rolled up again from them.
-            _rolled.Clear();
+            Deleted(fresh);
         }
+
+        var rolled = minutes.Where(file => DayOf(file) is not { } day || !_unrolled.Contains(day)).ToList();
+        Trim(rolled, file => DayOf(file) is { } day && (day == minutesOld || Cleared(file, day, ArchivePeriod.Minute, cleared)), minutesBytes);
+        Trim(hours, file => MonthOf(file) is { } month && (month == hoursOld || Cleared(file, month, ArchivePeriod.Hour, cleared)), hoursBytes);
     }
+
+    // The first hour whose minutes are rolled up after a clear: the next whole one, or none for a clear in the last there is.
+    private static DateTimeOffset After(DateTimeOffset cleared) =>
+        cleared >= DateTimeOffset.MaxValue - ArchiveSpan.Hour ? DateTimeOffset.MaxValue : ArchiveSpan.StartOf(cleared, ArchiveSpan.Hour) + ArchiveSpan.Hour;
+
+    // The earliest date a file is named by, if it is before the date given.
+    private static DateOnly? FirstBefore(List<string> files, Func<string, DateOnly?> of, DateOnly before) =>
+        files.Select(of).Where(date => date < before).Min();
 
     // One day at a time, so no more than a day's minutes are held at once. Each length is taken before its file is read: a
     // minute appended meanwhile makes the file read again at the next roll-up.
@@ -63,13 +91,17 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         var reads = files.Select(file => ArchiveFiles.Read(file, ArchivePeriod.Minute)).ToList();
         if (reads.Any(read => read is null))
         {
+            _unrolled.Add(day);
             return;
         }
 
+        var month = Path.Combine(folder, HoursName(new DateOnly(day.Year, day.Month, 1)));
         var due = ArchiveRollUp.Due(reads.SelectMany(read => read!.Records).Where(minute => minute.Start >= after), now);
-        if (due.Count > 0)
+        if (due.Count > 0 && !RolledInto(month, due))
         {
-            AppendHours(Path.Combine(folder, HoursName(new DateOnly(day.Year, day.Month, 1))), due);
+            // A file of hours cut at a torn block lost what came after it, of any day of its month.
+            Unsettle(month);
+            return;
         }
 
         // A day whose last hour is due has every hour rolled up now: its files are read again only once they grow.
@@ -79,21 +111,47 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
             {
                 _rolled[files[each]] = lengths[each];
             }
+
+            _months[month] = LengthOf(month);
         }
     }
 
-    // The hours not yet in the month's file are appended to it, its tail a crash left half written cut off first. A file
-    // that cannot be read now is left for the next roll-up, never taken for an empty one.
-    private static void AppendHours(string path, IEnumerable<ArchiveRecord> hours)
+    // The hours due put in their month's file, which it remembers as it leaves it; false when the file was cut at a torn block.
+    private bool RolledInto(string path, IReadOnlyList<ArchiveRecord> due)
     {
+        // A file that cannot be read now is left for the next roll-up, never taken for an empty one.
         var read = File.Exists(path) ? ArchiveFiles.Read(path, ArchivePeriod.Hour) ?? throw new IOException($"{path} could not be read to roll up.") : null;
-        var present = read?.Records.Select(record => record.Start).ToHashSet() ?? [];
-        var lacking = hours.Where(hour => !present.Contains(hour.Start)).ToList();
-        if (lacking.Count == 0)
+        var whole = read is null || read.Holds == LengthOf(path);
+        var stored = new Dictionary<DateTimeOffset, ArchiveRecord>();
+        foreach (var hour in read?.Records ?? [])
         {
-            return;
+            stored[hour.Start] = hour;
         }
 
+        var lacking = due.Where(hour => !stored.ContainsKey(hour.Start)).ToList();
+        var grown = due.Where(hour => stored.TryGetValue(hour.Start, out var was) && ReadingsOf(hour) > ReadingsOf(was)).ToList();
+        if (grown.Count > 0)
+        {
+            // Rare, as a minute written past its hour's roll-up: the month's file is written anew with the hour replaced.
+            foreach (var hour in grown.Concat(lacking))
+            {
+                stored[hour.Start] = hour;
+            }
+
+            Replace(path, ArchiveFormat.Rewritten(ArchivePeriod.Hour, read!.Catalog, stored.Values.OrderBy(hour => hour.Start)));
+        }
+        else if (lacking.Count > 0)
+        {
+            Append(path, read, lacking);
+        }
+
+        _months[path] = LengthOf(path);
+        return whole;
+    }
+
+    // The hours appended to the month's file, its tail a crash left half written cut off first.
+    private static void Append(string path, ArchiveRead? read, List<ArchiveRecord> lacking)
+    {
         if (read is { Holds: > 0 })
         {
             Cut(path, read.Holds);
@@ -113,6 +171,19 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         AppendTo(path, [.. bytes]);
     }
 
+    private static long ReadingsOf(ArchiveRecord record) => record.Summaries.Values.Sum(summary => (long)summary.Readings);
+
+    // The month's minutes are read again at the next roll-up, which puts back any hour its file no longer holds.
+    private void Unsettle(string month)
+    {
+        _months.Remove(month);
+        var first = MonthOf(month);
+        foreach (var file in _rolled.Keys.Where(file => DayOf(file) is { } day && new DateOnly(day.Year, day.Month, 1) == first).ToList())
+        {
+            _rolled.Remove(file);
+        }
+    }
+
     private static void Forget(Dictionary<string, long> known, IReadOnlyCollection<string> files)
     {
         foreach (var gone in known.Keys.Except(files).ToList())
@@ -121,8 +192,9 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
     }
 
-    // Whether a file holds nothing from the clear on, and so goes: one of a day or month before the clear's at once, one of
-    // the clear's own once read, with nothing in it from before the clear written anew without it, in its catalog's places.
+    // Whether a file holds nothing from the clear on, and so goes: one of a day or month before the clear's at once, and one of
+    // the clear's own of another version, which this thermi cannot write anew; one of its own version once read, with nothing in
+    // it from before the clear written anew without it, in its catalog's places.
     private bool Cleared(string file, DateOnly start, ArchivePeriod period, DateTimeOffset? cleared)
     {
         if (cleared is not { } at)
@@ -131,14 +203,13 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
 
         var first = period == ArchivePeriod.Minute ? DayOf(at) : FirstOfMonth(at);
-        if (start != first)
+        if (start != first || !file.EndsWith(Suffix, StringComparison.Ordinal))
         {
-            return start < first;
+            return start <= first;
         }
 
         var length = LengthOf(file);
-        if (!file.EndsWith(Suffix, StringComparison.Ordinal) || (_clean.TryGetValue(file, out var was) && was == length)
-            || ArchiveFiles.Read(file, period) is not { Records.Count: > 0 } read)
+        if ((_clean.TryGetValue(file, out var was) && was == length) || ArchiveFiles.Read(file, period) is not { Records.Count: > 0 } read)
         {
             return false;
         }
@@ -166,31 +237,17 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         return false;
     }
 
-    // Deletes each file old says is old, then the oldest until the rest fit in most; says whether it deleted any.
-    private static bool Trim(List<string> files, Func<string, bool> old, long most)
+    // Deletes each file old says is old, then the oldest until the rest fit in most.
+    private static void Trim(List<string> files, Func<string, bool> old, long most)
     {
         var total = files.Sum(file => Math.Max(0, LengthOf(file)));
-        var deleted = false;
         foreach (var file in files)
         {
-            if (!old(file) && total <= most)
-            {
-                continue;
-            }
-
             var length = Math.Max(0, LengthOf(file));
-            try
+            if ((old(file) || total > most) && Deleted(file))
             {
-                File.Delete(file);
                 total -= length;
-                deleted = true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A file held open goes at the next drop.
             }
         }
-
-        return deleted;
     }
 }

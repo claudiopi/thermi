@@ -80,10 +80,7 @@ public static class HistoryReads
         Func<IReadOnlySet<Series>> catalogued,
         bool points)
     {
-        // An address or a time of day is never recorded, as its average means nothing; only an id asks for one.
-        var asked = ids.Count > 0 ? ids
-            : [.. Metrics.All.Where(metric => metric.Kind is not (SensorKind.Address or SensorKind.Time)).Select(metric => metric.Id)];
-        var targets = asked.Select(id => (id, Target: TargetOf(config, id))).ToList();
+        var targets = Asked(ids).Select(id => (id, Target: TargetOf(config, id))).ToList();
         var wanted = targets.Select(each => each.Target?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var step = ArchiveSpan.StepKept(window.Step, window.From, window.To, minutes, hours);
         var read = ArchiveSpan.Read(minutes, hours, window.From, window.To, step, wanted)
@@ -117,6 +114,14 @@ public static class HistoryReads
         var answer = new HistoryAnswer(window.From, window.To, (long)step.TotalSeconds, series, unknown);
         return new HistoryRead(answer, spans);
     }
+
+    /// <summary>The ids of the series <see cref="Read"/> reads for <paramref name="ids"/>, so the archive keeps no other of its records.</summary>
+    public static HashSet<string> Wanted(ThermiConfig config, IReadOnlyList<string> ids) =>
+        Asked(ids).Select(id => TargetOf(config, id)?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+    // An address or a time of day is never recorded, as its average means nothing; only an id asks for one.
+    private static IReadOnlyList<string> Asked(IReadOnlyList<string> ids) =>
+        ids.Count > 0 ? ids : [.. Metrics.All.Where(metric => metric.Kind is not (SensorKind.Address or SensorKind.Time)).Select(metric => metric.Id)];
 
     private static HistorySeries Answered(Target target, SensorKind type, SeriesSpan? span, bool points) =>
         new(target.Id, target.Source, type, AgentReads.UnitOf(type))

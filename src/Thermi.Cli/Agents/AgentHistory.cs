@@ -28,7 +28,8 @@ internal sealed partial class AgentCommands
 
         var settings = (await SettingsAsync()).Config;
         var store = new ArchiveStore(environment.HistoryFolder, time);
-        var (minutes, hours) = store.Read(window.From, window.To);
+        var wanted = HistoryReads.Wanted(settings, request.Ids);
+        var (minutes, hours) = store.Read(window.From, window.To, series => wanted.Contains(series.Id));
         var points = request.Span.Step is not null && request.Csv is null;
         var read = HistoryReads.Read(settings, request.Ids, window, minutes, hours, store.Catalogued, points);
         if (read.Answer.Unknown.Count > 0)

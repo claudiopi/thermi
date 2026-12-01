@@ -61,19 +61,23 @@ public static class ArchiveFormat
 
     /// <summary>
     /// A whole file of <paramref name="period"/> holding <paramref name="records"/> under <paramref name="catalog"/>, its series
-    /// in the same places, so a writer appending to it with that catalog still names each series right.
+    /// in the same places, so a writer appending to it with that catalog still names each series right; a series the records
+    /// name that it lacks goes after them.
     /// </summary>
     public static byte[] Rewritten(ArchivePeriod period, List<Series> catalog, IEnumerable<ArchiveRecord> records)
     {
-        using var output = new MemoryStream();
-        output.Write(Header(period));
-        foreach (var chunk in catalog.Chunk(SeriesPerBlock))
+        var all = new List<Series>(catalog);
+        var known = Places(all);
+        var kept = records.ToList();
+        foreach (var record in kept)
         {
-            WriteBlock(output, CatalogBlock, CatalogPayload([.. chunk]));
+            Lacking(record, all, known);
         }
 
-        var known = Places(catalog);
-        foreach (var record in records)
+        using var output = new MemoryStream();
+        output.Write(Header(period));
+        WriteCatalog(output, all);
+        foreach (var record in kept)
         {
             WriteBlock(output, RecordBlock, RecordPayload(record, known));
         }
@@ -86,26 +90,38 @@ public static class ArchiveFormat
 
     /// <summary>
     /// The blocks that append <paramref name="record"/> to a file whose catalog is <paramref name="catalog"/>, which gains the
-    /// series it lacked: a catalog block first when any, then the record.
+    /// series it lacked: catalog blocks first when any, then the record.
     /// </summary>
     public static byte[] Append(ArchiveRecord record, List<Series> catalog)
     {
         var known = Places(catalog);
-        var added = record.Summaries.Where(Writable).Select(each => each.Key).Where(series => !known.ContainsKey(series))
-            .Take(Math.Max(0, MostSeries - catalog.Count)).ToList();
         using var output = new MemoryStream();
-        if (added.Count > 0)
-        {
-            WriteBlock(output, CatalogBlock, CatalogPayload(added));
-            foreach (var series in added)
-            {
-                known[series] = catalog.Count;
-                catalog.Add(series);
-            }
-        }
-
+        WriteCatalog(output, Lacking(record, catalog, known));
         WriteBlock(output, RecordBlock, RecordPayload(record, known));
         return output.ToArray();
+    }
+
+    // The series of record that catalog lacks, added to it and to known, up to the most a file holds.
+    private static List<Series> Lacking(ArchiveRecord record, List<Series> catalog, Dictionary<Series, int> known)
+    {
+        var added = record.Summaries.Where(Writable).Select(each => each.Key).Where(series => !known.ContainsKey(series))
+            .Take(Math.Max(0, MostSeries - catalog.Count)).ToList();
+        foreach (var series in added)
+        {
+            known[series] = catalog.Count;
+            catalog.Add(series);
+        }
+
+        return added;
+    }
+
+    // In blocks of SeriesPerBlock, so no catalog block passes the longest a reader takes.
+    private static void WriteCatalog(MemoryStream output, List<Series> series)
+    {
+        foreach (var chunk in series.Chunk(SeriesPerBlock))
+        {
+            WriteBlock(output, CatalogBlock, CatalogPayload([.. chunk]));
+        }
     }
 
     // A value past a float's range would be written as an infinity, which a reader takes for a torn block.

@@ -22,7 +22,9 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _log;
     private readonly MinuteBook _book;
-    private readonly Channel<ArchiveRecord?> _work = Channel.CreateUnbounded<ArchiveRecord?>(new UnboundedChannelOptions { SingleReader = true });
+
+    // Read by the task, and by the end of a session, which writes what the task has not taken yet.
+    private readonly Channel<ArchiveRecord?> _work = Channel.CreateUnbounded<ArchiveRecord?>();
     private readonly string _session = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
     private readonly SessionFile _file = new();
     private readonly Task _writing;
@@ -33,13 +35,16 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
     // The minute in progress, which a reading and a tick may reach from threads of their own.
     private readonly Lock _minute = new();
-    private readonly bool _ready;
 
     // On the clock's timestamp, which a clock set back leaves alone.
     private long _maintained;
 
-    // The last write failed: the folder is made again before the next, as one deleted meanwhile, and nothing more is logged
-    // until a write succeeds.
+    // Under _writes: whether the folder was found the person's own. A write that fails makes the folder be found again before
+    // the next, as one deleted meanwhile; while it is not, each minute looks again, so an error as a session starts loses only
+    // the minutes until it clears.
+    private bool _ready;
+
+    // The last write failed: nothing more is logged until a write succeeds.
     private bool _failing;
 
     public ArchiveRecorder(ArchiveStore store, TimeProvider time, ILogger log, bool raised)
@@ -50,10 +55,11 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         if (!_ready)
         {
             NotReady(_log, store.Folder);
+            _failing = true;
         }
 
         _maintained = time.GetTimestamp();
-        _writing = _ready ? Task.Run(WriteAsync) : Task.CompletedTask;
+        _writing = Task.Run(WriteAsync);
         _work.Writer.TryWrite(null);
     }
 
@@ -68,7 +74,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         lock (_minute)
         {
-            if (!_ready || config is not { History: HistoryMode.On })
+            if (config is not { History: HistoryMode.On })
             {
                 _book.Forget();
                 Hand(null);
@@ -88,25 +94,36 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         lock (_minute)
         {
-            Hand(_ready ? _book.Tick() : null);
+            Hand(_book.Tick());
         }
     }
 
     /// <summary>
-    /// Writes the minute in progress at once, on the caller's thread, as Windows ends the session: the process is ended as
-    /// soon as the overlay's loop answers, with no time for the task.
+    /// Writes the minutes the task has not taken yet and the minute in progress at once, on the caller's thread, as Windows
+    /// ends the session: the process is ended as soon as the overlay's loop answers, with no time for the task.
     /// </summary>
     public void End()
     {
         ArchiveRecord? minute;
         lock (_minute)
         {
-            minute = _ready ? _book.End() : null;
+            minute = _book.End();
         }
 
-        if (minute is not null)
+        lock (_writes)
         {
-            Guarded(() => Append(minute));
+            while (_work.Reader.TryRead(out var queued))
+            {
+                if (queued is not null)
+                {
+                    Guarded(() => Append(queued));
+                }
+            }
+
+            if (minute is not null)
+            {
+                Guarded(() => Append(minute));
+            }
         }
     }
 
@@ -127,9 +144,10 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
     private void Hand(ArchiveRecord? minute)
     {
-        if (minute is not null)
+        // Once the recording ends the task takes nothing: a tick in flight as it does writes the minute it closed itself.
+        if (minute is not null && !_work.Writer.TryWrite(minute))
         {
-            _work.Writer.TryWrite(minute);
+            Guarded(() => Append(minute));
         }
 
         if (_time.GetElapsedTime(_maintained) >= Maintained)
@@ -146,7 +164,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         {
             if (minute is null)
             {
-                await GuardedAsync(() => _store.UnderLockAsync(() => { _store.RollUp(); _store.Drop(); }, CancellationToken.None)).ConfigureAwait(false);
+                await GuardedAsync(MaintainAsync).ConfigureAwait(false);
             }
             else
             {
@@ -155,18 +173,43 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         }
     }
 
+    private async Task MaintainAsync()
+    {
+        if (Ready())
+        {
+            await _store.UnderLockAsync(() => { _store.RollUp(); _store.Drop(); }, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private bool Ready()
+    {
+        lock (_writes)
+        {
+            _ready = _ready || ArchiveFolder.Ready(_store.Folder, _raised);
+            return _ready;
+        }
+    }
+
     private void Append(ArchiveRecord minute)
     {
         lock (_writes)
         {
-            if (_failing && !ArchiveFolder.Ready(_store.Folder, _raised))
+            if (!Ready())
             {
                 throw new IOException($"{_store.Folder} is not the person's own folder.");
             }
 
-            if (_store.ClearedAt() is not { } cleared || minute.Start >= cleared)
+            try
             {
-                _store.AppendMinute(minute, _session, _file);
+                if (_store.ClearedAt() is not { } cleared || minute.Start >= cleared)
+                {
+                    _store.AppendMinute(minute, _session, _file);
+                }
+            }
+            catch
+            {
+                _ready = false;
+                throw;
             }
         }
     }

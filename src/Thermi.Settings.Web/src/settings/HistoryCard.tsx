@@ -7,24 +7,27 @@ import { useText } from '../texts/Texts';
 
 const readSize = (from: Bridge): Promise<string> => from.historySize();
 
+/** Why the last clear cleared nothing: another thermi held the history, or its folder or files refused it. */
+type NotCleared = 'WindowText.HistoryNotCleared' | 'WindowText.HistoryClearFailed' | null;
+
 /**
  * The history: its switch, what it keeps, how much of the disk it takes, read again as the settings change and once it
  * is cleared, and "Clear history…" behind a dialog whose Cancel is the default. A clear another thermi held off, or one that
- * failed, says so.
+ * failed, says which.
  */
 export function HistoryCard({ data }: { data: WindowData }) {
   const t = useText();
   const edit = useEdit();
   const [asking, setAsking] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [why, setWhy] = useState<NotCleared>(null);
   const size = useBridgeRead(readSize, data.changes, data.changes);
   const clear = (): void => {
     setAsking(false);
     void bridge()
       ?.clearHistory()
       .then(
-        (cleared) => setHeld(!cleared),
-        () => setHeld(true),
+        (cleared) => setWhy(cleared ? null : 'WindowText.HistoryNotCleared'),
+        () => setWhy('WindowText.HistoryClearFailed'),
       );
   };
   return (
@@ -35,7 +38,7 @@ export function HistoryCard({ data }: { data: WindowData }) {
         checked={data.settings.history !== 'off'}
         onChange={(on) => void edit({ kind: 'thermi', field: 'history', value: on ? 'on' : 'off' })}
       />
-      <CardRow label={size ?? ''} description={held ? t('WindowText.HistoryNotCleared') : undefined}>
+      <CardRow label={size ?? ''} description={why === null ? undefined : t(why)}>
         <Button className="t-small-button" onClick={() => setAsking(true)}>
           {t('WindowText.ClearHistory')}
         </Button>

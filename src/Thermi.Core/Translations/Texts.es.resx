@@ -3011,6 +3011,9 @@
   <data name="WindowText.HistoryNotCleared" xml:space="preserve">
     <value>Otro thermi estaba escribiendo el historial, así que no se borró. Vuelve a intentarlo en un momento.</value>
   </data>
+  <data name="WindowText.HistoryClearFailed" xml:space="preserve">
+    <value>No se pudo borrar el historial: su carpeta o sus archivos lo impidieron, así que no se borró nada.</value>
+  </data>
   <data name="ChartText.SpanSummary" xml:space="preserve">
     <value>De {0} a {1}: mínimo {2}, promedio {3}, máximo {4}.</value>
   </data>

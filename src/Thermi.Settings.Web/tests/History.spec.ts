@@ -114,7 +114,8 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
     await page.mouse.up();
     expect((await shownSpan(page)).chart.empty).not.toBeNull();
     expect(await faultsInEveryMode(page, browserName)).toEqual([]);
-    const empty = page.getByRole('img', { name: text('UiText.ChartSpanOf', name) });
+    // Still the slider it was, which a screen reader hands the keys that move it out of the gap.
+    const empty = page.getByRole('slider', { name: text('UiText.ChartSpanOf', name) });
     await page.mouse.move(0, 0);
     for (const row of [
       { key: 'PageUp', length: 1, moved: -0.25 },
@@ -163,18 +164,18 @@ test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(pane.getByText(said)).toBeVisible();
 
-  // A clear C# fails says it cleared nothing, and the card the size it said.
+  // A clear C# fails says the files refused it, and the card the size it said.
   const confirm = dialog.getByRole('button', { name: text('WindowText.ClearHistoryButton'), exact: true });
   await setFake(page, { clearFails: true });
   await clear.press('Enter');
   await confirm.press('Enter');
-  await expect(pane.getByText(text('WindowText.HistoryNotCleared'))).toBeVisible();
+  await expect(pane.getByText(text('WindowText.HistoryClearFailed'))).toBeVisible();
   await expect(pane.getByText(said)).toBeVisible();
 
   await setFake(page, { clearFails: false });
   await clear.press('Enter');
   await confirm.press('Enter');
-  await expect(pane.getByText(text('WindowText.HistoryNotCleared'))).toBeHidden();
+  await expect(pane.getByText(text('WindowText.HistoryClearFailed'))).toBeHidden();
   const after = await size();
   expect(after).not.toBe(said);
   await expect(pane.getByText(after)).toBeVisible();

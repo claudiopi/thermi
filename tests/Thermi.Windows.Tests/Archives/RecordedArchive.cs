@@ -73,7 +73,13 @@ internal static class RecordedArchive
         var store = new ArchiveStore(folder, clock);
         Replay(store, clock, Instants(now), Readings.Value);
         clock.SetUtcNow(now);
-        Assert.True(await store.UnderLockAsync(() => { store.RollUp(); store.Drop(); }, CancellationToken.None));
+
+        // Each hour's upkeep drops one day of minutes past their week, and two are.
+        for (var hour = 0; hour < 2; hour++)
+        {
+            Assert.True(await store.UnderLockAsync(() => { store.RollUp(); store.Drop(); }, CancellationToken.None));
+        }
+
         return folder;
     }
 

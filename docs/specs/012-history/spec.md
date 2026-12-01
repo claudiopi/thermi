@@ -11,13 +11,13 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 ### Recording
 
 - R1. While `thermi` runs as the person, shown or hidden, locked too, it records each minute, for every sensor's usable reading, as `SensorMap.ReadingOf` gives it, under the id an item names it by, and every metric as thermi picks its sensor by itself, the lowest, the average and the highest, in the agents' fixed units, and how many readings it summarizes. No address or time of day is recorded, and a minute with no reading is not written.
-- R2. Each whole hour's summary is rolled up from the minutes on disk, of every session, 2 minutes after its end, under the history's lock, each hour once; a minute written later stays in the minutes alone. At start and each hour, `thermi` rolls up the hours its minutes hold that the hours lack, before any minute is dropped.
+- R2. Each whole hour's summary is rolled up from the minutes on disk, of every session, 2 minutes after its end, under the history's lock, each hour once, and again when its minutes later hold more readings, as a session's minutes that landed late. At start and each hour, `thermi` rolls up the hours its minutes hold that the hours lack, before any minute is dropped.
 - R3. The minute in progress is written when a reading or tick falls in a later minute, and as `thermi` ends, at sign-out and shutdown too; a power cut loses at most that minute and what the OS had not yet written.
   Release check: A day of history.
 - R4. Minutes go to a file of the session's own for each UTC day, and hours to one file for each UTC month, each with its format's version in its name, starting with a catalog of its series that later catalog blocks only extend. A reader reads every version it knows, skips the others, merges the records of the same minute or hour from several files, and stops at a block whose CRC fails, longer than what is left or than 1 MB, or a catalog past 4096 series or ids past 256 bytes. Readers take no lock and share reads, writes and deletes.
 - R5. `thermi` appends once a minute to its own file and once an hour to the month's, off the overlay's loop, never holding the month's file open between, and never flushes past the OS's cache. A session's minutes take no lock; a roll-up or a drop that does not get the lock within a second waits for the next.
   Release check: A day of history.
-- R6. Minutes are kept 7 days within 60 MB, and hours 400 days within 40 MB, each dropping its oldest file first, under the lock, right after the roll-up, as `thermi` starts and each hour, with the history on or off.
+- R6. Minutes are kept 7 days within 60 MB, and hours 400 days within 40 MB, each dropping its oldest file first, under the lock, right after the roll-up, as `thermi` starts and each hour, with the history on or off. Past their days, at most one day of minutes and one month of hours go in each pass, and never a day whose minutes the roll-up could not read.
 - R7. What the recording costs keeps the overlay within its budget, with the history on.
   Release check: Costs at rest.
 
@@ -29,7 +29,7 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 ### Off and clear
 
 - R10. The settings' `history` is on unless the file says `"history": "off"`. Off, nothing is recorded and what is there is kept until it ages out. It is an edit as any field of the settings, which undo takes back; an agent may turn it off, never on.
-- R11. "Clear history…" in the window, behind a dialog whose Cancel is the default, writes under the lock the time it was cleared, then deletes every file of the history it can. No reader or writer takes anything from before that time, the minute a writer holds included, and a file left behind goes with the next drop; the hour of the clear is kept by its minutes alone. No agent command clears it.
+- R11. "Clear history…" in the window, behind a dialog whose Cancel is the default, writes under the lock the time it was cleared, then deletes every other file of the history it can, of any version. No reader or writer takes anything from before that time, the minute a writer holds included, and a file left behind goes with the next drop; the hour of the clear is kept by its minutes alone. No agent command clears it.
 
 ### The window
 
