@@ -265,12 +265,16 @@ test.describe('TheCatalogAddsWithTheKeyboard', () => {
     await search.fill(text('LikelyName.Vrm'));
     await search.press('ArrowDown');
     await expect(options.first()).toHaveAccessibleName(startingWith(text('LikelyName.Vrm')));
+    // Typing waits for the box: WebKit can take the keys before the row's box has taken the focus.
+    const nameBox = catalog.getByRole('textbox');
     await page.keyboard.press('F2');
+    await expect(nameBox).toBeFocused();
     await page.keyboard.type('Socket');
     await page.keyboard.press('Escape');
     await expect(catalog).toBeVisible();
     await expect(options.first()).toBeFocused();
     await page.keyboard.press('F2');
+    await expect(nameBox).toBeFocused();
     await page.keyboard.type(`${text('LikelyName.Vrm')} socket`);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await settingsOf(page)).sensorNames).toEqual({ '/lpc/it8689e/0/temperature/4': `${text('LikelyName.Vrm')} socket` });
