@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Time.Testing;
+using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -83,6 +84,19 @@ internal static class HostRun
         }
 
         return done();
+    }
+
+    /// <summary>What a start of thermi asks, on the fake clock: its answer once it came, null while it waits.</summary>
+    public static StrongBox<bool?> Asking(LaunchAsk ask, TimeProvider clock)
+    {
+        var answer = new StrongBox<bool?>();
+        _ = AnswerAsync();
+        return answer;
+
+        async Task AnswerAsync()
+        {
+            answer.Value = await WindowLink.AskLaunchedAsync(ask, clock);
+        }
     }
 
     /// <summary>

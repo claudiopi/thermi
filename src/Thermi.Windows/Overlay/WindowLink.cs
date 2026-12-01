@@ -7,6 +7,7 @@ using Thermi.Core.Messages;
 using Thermi.Core.Settings;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Painting;
+using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -48,11 +49,36 @@ internal sealed class WindowLink : IWindowChannel
     /// <summary>Does what a start of thermi asks, on the host's thread: false when the window is the start's to open.</summary>
     public Func<LaunchAsk, bool> Launched { get; init; } = _ => false;
 
+    /// <summary>How long a start waits for an overlay of another version's program to hand over to this one's.</summary>
+    public static readonly TimeSpan HandoverWait = TimeSpan.FromSeconds(10);
+
     /// <summary>
     /// Asks the overlay that runs to do what this start of thermi asks: false when it leaves the window to this start, which
-    /// the click that started it lets take the front, or when none answers.
+    /// the click that started it lets take the front, or when none answers. One of another version's program, as the one an
+    /// install's start finds still running, is asked a plain start's again until this version's own runs, for up to
+    /// <see cref="HandoverWait"/>: a window opened beside it would hold its handover back until the window closed. One that
+    /// never hands over, after a failed handover or beside a developer's build, leaves the window to this start after all.
     /// </summary>
-    public static bool AskLaunched(LaunchAsk ask) => HiddenWindow.Ask(HiddenWindow.HostClass, LaunchMessage, (nuint)ask) == 1;
+    public static async Task<bool> AskLaunchedAsync(LaunchAsk ask, TimeProvider time)
+    {
+        var started = time.GetTimestamp();
+        var (done, ours) = Ask(ask);
+        while (ask == LaunchAsk.Open && !done && !ours && time.GetElapsedTime(started) < HandoverWait)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), time);
+            (done, ours) = Ask(ask);
+        }
+
+        return done;
+    }
+
+    // Whether the overlay did what was asked, and whether it is this version's program, as one none answers counts.
+    private static (bool Done, bool Ours) Ask(LaunchAsk ask)
+    {
+        var program = ThermiPaths.Own;
+        var answer = HiddenWindow.Ask(HiddenWindow.HostClass, LaunchMessage, (nuint)ask, host => program = HiddenWindow.ProgramOf(host));
+        return (answer == 1, string.Equals(program, ThermiPaths.Own, StringComparison.OrdinalIgnoreCase));
+    }
 
     public void Start(bool firstStart) => _end.Start(firstStart, sensorsOnly: firstStart && _parts.Environment.SensorsOnly());
 

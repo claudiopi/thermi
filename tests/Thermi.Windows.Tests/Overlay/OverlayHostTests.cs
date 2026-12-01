@@ -59,18 +59,18 @@ public sealed class OverlayHostTests : IDisposable
     public async Task AStartOfThermiAsksTheOverlayThatRuns()
     {
         var settings = await _folder.LoadedAsync();
-        var (hid, back, left) = (false, false, true);
+        var clock = _folder.Clock;
+        var (hid, back, left) = (false, false, (bool?)true);
 
-        HostRun.Run(settings, _folder, _tray.Environment(_windowMutex), host =>
+        Run(settings, host =>
         {
-            hid = WindowLink.AskLaunched(LaunchAsk.Hide) && HostRun.Comes(host, _folder.Clock, () => host.Overlays.All(overlay => !overlay.OnScreen));
-            back = WindowLink.AskLaunched(LaunchAsk.Open) && HostRun.Comes(host, _folder.Clock, () => host.Overlays.All(overlay => overlay.OnScreen));
-            left = WindowLink.AskLaunched(LaunchAsk.Open);
+            hid = HostRun.Asking(LaunchAsk.Hide, clock).Value == true && HostRun.Comes(host, clock, () => host.Overlays.All(each => !each.OnScreen));
+            back = HostRun.Asking(LaunchAsk.Open, clock).Value == true && HostRun.Comes(host, clock, () => host.Overlays.All(each => each.OnScreen));
+            left = HostRun.Asking(LaunchAsk.Open, clock).Value;
         });
 
         Assert.Equal((true, true, false), (hid, back, left));
     }
-
     // Night QA: the overlay painted on its own second's tick, so the window, which shows each snapshot as it comes, could
     // show the next one. A snapshot shows on the overlay as it comes, before any tick.
     [Fact]
