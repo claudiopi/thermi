@@ -176,18 +176,22 @@ public sealed partial class RepoRulesTests
     }
 
     // A public repo's recordings and snapshots are read by anyone, so they name no PC, person or network: an adapter's id is
-    // its interface's GUID, so a recording's adapters carry made-up ones, 00000000-0000-4000-8000-000000000001 on. A Linux
-    // tree's files are the kernel's, of any name, and all are read, and so are their paths, which name a device as the
-    // kernel does, a colon kept as %3A. A folder that moved fails here too, or this would pass without reading a thing. What
-    // is personal is Core's rule, which a report's placeholders follow, so the two agree.
+    // its interface's GUID, so a recording's adapters carry made-up ones, 00000000-0000-4000-8000-000000000001 on. Every
+    // file of the recordings is read, whatever its kind, as a Linux tree's files are the kernel's, of any name; and so are a
+    // tree's paths, which name a device as the kernel does, a colon kept as %3A. A folder that moved fails here too, or this
+    // would pass without reading a thing. What is personal is Core's rule, which a report's placeholders follow, so the two agree.
     [Fact]
     public void RecordedDataNamesNoMachinePersonOrNetwork()
     {
         string[] watched = [Path.Combine(Root, "tests"), Path.Combine(Root, "src", "Thermi.Settings.Web", "tests")];
-        var trees = Path.Combine("tests", "Thermi.Tests", "Recordings", "Trees");
+        var recordings = Path.Combine("tests", "Thermi.Tests", "Recordings");
+        var trees = Path.Combine(recordings, "Trees");
+        // The one recording that names a PC and its person on purpose, made up, for a report to replace every kind it holds.
+        var personal = Path.Combine(recordings, "Reports", "personal.log");
         var data = watched.SelectMany(FilesUnder)
             .Where(path => (Path.GetExtension(path) is ".json" or ".jsonl" && Path.GetFileName(path) != "packages.lock.json")
-                || Relative(path).StartsWith(trees, StringComparison.Ordinal))
+                || Relative(path).StartsWith(recordings, StringComparison.Ordinal))
+            .Where(path => Relative(path) != personal)
             .ToList();
         Assert.Contains(data, path => Relative(path).StartsWith(Path.Combine("tests", "Thermi.Tests", "Recordings"), StringComparison.Ordinal));
         Assert.Contains(data, path => Relative(path).StartsWith(trees, StringComparison.Ordinal) && Path.GetExtension(path).Length == 0);

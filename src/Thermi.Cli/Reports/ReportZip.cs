@@ -42,7 +42,7 @@ internal sealed class ReportZip(Stream file, PersonalData? names, DateTimeOffset
             await entry.WriteAsync(bytes, stop);
         }
 
-        Holds.Add(name);
+        Holds.Add(Named(name));
         return true;
     }
 
@@ -55,14 +55,17 @@ internal sealed class ReportZip(Stream file, PersonalData? names, DateTimeOffset
             await from.CopyToAsync(to, stop);
         }
 
-        Holds.Add(name);
+        Holds.Add(Named(name));
     }
 
     public ValueTask DisposeAsync() => _zip.DisposeAsync();
 
+    // A file's name in the zip is a text the person shares too, as a log's or a crash file's may name them.
+    private string Named(string name) => names?.Scrub(name) ?? name;
+
     private ZipArchiveEntry Entry(string name, CompressionLevel level)
     {
-        var entry = _zip.CreateEntry(name, level);
+        var entry = _zip.CreateEntry(Named(name), level);
         entry.LastWriteTime = at;
         return entry;
     }

@@ -9,8 +9,9 @@ namespace Thermi.Core.Privacy;
 /// <summary>
 /// What counts as personal in a text, one rule for a report and the repo's recordings alike: what <see cref="PersonalFacts"/>
 /// gives, and what any text shows by its form, IPv4, IPv6 and MAC addresses, GUIDs as network adapters' ids are, Linux's
-/// adapter names made of their MAC, a Windows account's SID, a user's folder of any name, a PC's default name, and the values
-/// of identity fields, as a serial number's or a Wi-Fi's. Each becomes a placeholder of its kind, the same wherever it repeats.
+/// adapter names made of their MAC, a Windows or Entra account's SID, a user's folder of any name, a PC's default name, and
+/// the value of an identity field, as a serial number's or a Wi-Fi's, whatever it is but null, empty or a placeholder. Each
+/// becomes a placeholder of its kind, the same wherever it repeats.
 /// Loopback and documentation addresses stay, as do a name inside a longer word and a version with a part past 255, as
 /// Windows' and drivers' have; a four-part version whose parts could each be an address's goes, as no rule tells the two apart.
 /// </summary>
@@ -18,15 +19,16 @@ public sealed class PersonalData
 {
     // A fact, as the facts' groups come first, wins where a form matches too: the person's folder over any user's.
     private const string Forms =
-        @"(?<sid>\bS-1-5-21(?:-\d+){3,4}\b)"
+        @"(?<sid>\bS-1-(?:5-21|12-1)(?:-\d+){3,4}\b)"
         + @"|(?<guid>(?<![0-9A-F])(?!00000000-0000-4000-8000-)[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}(?![0-9A-F]))"
         + @"|(?<mac>\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b)"
         + @"|(?<nic>\b(?:enx|wlx)[0-9A-F]{12}\b)"
         + @"|(?<ipv4>(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d))"
-        + @"|(?<ipv6>(?<![\w:.])(?:[0-9A-F]{0,4}:){2,7}[0-9A-F]{0,4}(?![\w:]))"
+        + @"|(?<ipv6>(?<![\w:.])(?:[0-9A-F]{0,4}:){2,7}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-F]{0,4})(?![\w:]|\.\d))"
         + @"|(?:\b[A-Z]:(?:\\|/)+Users(?:\\|/)+|/home/)(?!(?:Public|Default)\b)(?<home>[^\\/\s""'<>:;,|*?\[\]]+)"
         + @"|(?<pc>\b(?:DESKTOP|LAPTOP)-[A-Z0-9]{7}\b)"
-        + @"|""(?<key>(?:machine|computer|host|user)_?name|ssid|serial|serialNumber|serial_number)""\s*:\s*""(?!\[[a-z-]+-\d+\]"")(?<value>[^""\\]+)""";
+        + @"|""(?<key>(?:machine|computer|host|user)_?name|ssid|serial|serialNumber|serial_number|KEYS)""\s*:\s*"
+        + @"(?:""(?!\[[a-z-]+-\d+\]"")(?<value>(?:[^""\\]|\\.)+)""|(?<value>-?\d[\d.eE+-]*))";
 
     // Words a short name may sit inside and stay: letters, digits and the underscore.
     private const string NotAWord = @"[\p{L}\p{N}_]";
@@ -36,7 +38,7 @@ public sealed class PersonalData
     private static readonly string[] Named = ["sid", "guid", "mac", "nic", "ipv4", "ipv6", "home", "pc", "value"];
 
     // Declared after what its constructor reads, as static fields start in the order they are written.
-    private static readonly PersonalData ByForm = new(PersonalFacts.None);
+    private static readonly PersonalData ByForm = new(PersonalFacts.None, "");
 
     private readonly Regex _rule;
     private readonly IReadOnlyList<(int Group, string Kind, string Key)> _facts;
@@ -44,11 +46,22 @@ public sealed class PersonalData
     private readonly Dictionary<(string Kind, string Key), string> _placed = [];
     private readonly Dictionary<string, int> _counted = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The rule for a PC's texts: its facts, every form, and the settings' own keys, the ping's host and a monitor's id,
+    /// whose values an older settings file or a log keeps beside the ones the facts name now.
+    /// </summary>
     public PersonalData(PersonalFacts facts)
+        : this(facts, "|pingHost|monitor")
+    {
+    }
+
+    // A repo's made-up settings name monitors and hosts by the keys alone, so the repo's rule leaves those keys out.
+    private PersonalData(PersonalFacts facts, string settingsKeys)
     {
         ArgumentNullException.ThrowIfNull(facts);
         var known = Facts(facts);
-        var pattern = string.Concat(known.Select((fact, at) => $"(?<f{at}>{Literal(fact.Text)})|")) + Forms;
+        var forms = Forms.Replace("|KEYS", settingsKeys, StringComparison.Ordinal);
+        var pattern = string.Concat(known.Select((fact, at) => $"(?<f{at}>{Literal(fact.Text)})|")) + forms;
         _rule = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, Patience);
         _facts = [.. known.Select((fact, at) => (_rule.GroupNumberFromName($"f{at}"), fact.Kind, fact.Key))];
         _forms = [.. Named.Select(name => (_rule.GroupNumberFromName(name), name))];
@@ -124,6 +137,8 @@ public sealed class PersonalData
     private static string KindOf(string key) => key.ToLowerInvariant() switch
     {
         "ssid" => "wifi",
+        "pinghost" => "ping-host",
+        "monitor" => "monitor",
         var serial when serial.StartsWith("serial", StringComparison.Ordinal) => "serial",
         var user when user.StartsWith("user", StringComparison.Ordinal) => "user",
         _ => "pc",
@@ -137,6 +152,7 @@ public sealed class PersonalData
         [
             .. facts.Folders.Select(each => (each, "folder", folder)),
             (facts.Pc, "pc", null), (facts.User, "user", null), (facts.PingHost, "ping-host", null),
+            .. facts.Hosts.Select(each => (each, "pc", (string?)null)),
             .. facts.WiFi.Select(each => (each, "wifi", (string?)null)),
             .. facts.Monitors.Select(each => (each, "monitor", (string?)null)),
         ];

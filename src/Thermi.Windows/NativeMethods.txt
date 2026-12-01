@@ -301,7 +301,8 @@ IUIAutomationElementArray
 MsiEnumRelatedProducts
 MsiGetProductInfoEx
 MSIINSTALLCONTEXT
-// What names the person's folder and the Wi-Fi networks the PC knows, which a report replaces with placeholders
+// What names the PC, the person's folder and the Wi-Fi networks the PC knows, which a report replaces with placeholders
+GetComputerNameEx
 GetShortPathName
 WlanOpenHandle
 WlanCloseHandle

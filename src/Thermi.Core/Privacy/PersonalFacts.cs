@@ -11,6 +11,9 @@ public sealed record PersonalFacts
 
     public string? Pc { get; init; }
 
+    /// <summary>The PC's other names, past the 15 letters of <see cref="Pc"/>: its DNS host name, and its domain's.</summary>
+    public IReadOnlyList<string> Hosts { get; init; } = [];
+
     public string? User { get; init; }
 
     /// <summary>The person's folder, by each path that names it, as its full path and its 8.3 short form, which are one folder.</summary>

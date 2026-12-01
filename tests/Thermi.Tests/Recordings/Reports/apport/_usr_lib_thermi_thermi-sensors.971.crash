@@ -1,0 +1,8 @@
+ProblemType: Crash
+Architecture: amd64
+Date: Sat Nov 21 20:02:40 2026
+DistroRelease: Ubuntu 26.04
+ExecutablePath: /tmp/thermi-sensors
+Signal: 11
+CoreDump: base64
+ H4sICAAAAAAC/0NvcmVEdW1wAA==

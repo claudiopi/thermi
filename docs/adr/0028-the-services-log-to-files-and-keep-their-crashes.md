@@ -37,4 +37,5 @@ ADR 0006 kept the sensor service free of any logging library, as fewer dependenc
 ## What it replaces in earlier ADRs
 
 - `docs/adr/0006-proven-libraries-for-logging-and-win32.md`: "The sensor service keeps no logging library ... and writes its few errors to the Windows event log" becomes the file logs above, beside the event log.
+- `docs/adr/0024-network-logons-read-the-sensors.md`: "Every write of the command line and of the MCP server asks it" leaves out `report`, which writes only its zip and changes no setting: it asks `AgentRules.ReportRefused`, so a network logon and settings whose agents only read report too, and only a raised caller is refused.
 - `docs/adr/0016-admin-on-demand.md`: the user's host "logs to `%LOCALAPPDATA%\thermi\thermi-sensors.log`" becomes that file rolled as the others are.

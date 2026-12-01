@@ -33,7 +33,6 @@ public sealed partial class RepoRulesTests
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
         ["Thermi.Linux/Agents/LinuxAbout.cs"] = "the channel as the files of apt's and dnf's repositories name it, which only Linux's packages write",
-        ["Thermi.Linux/Agents/LinuxReport.cs"] = "a report's journal, coredumpctl, apport's crash files and NetworkManager's Wi-Fi, which only Linux keeps",
         ["Thermi.Linux/Agents/SystemProgram.cs"] =
             "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl and nmcli, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",

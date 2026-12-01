@@ -170,6 +170,9 @@ internal sealed class AgentRig : IDisposable
     /// <summary>Each event the event log holds, as its XML, or null for an OS with none.</summary>
     public IReadOnlyList<string>? Events { get; set; }
 
+    /// <summary>Whether the event log refuses this logon, as it refuses a network logon over SSH.</summary>
+    public bool EventsRefused { get; set; }
+
     public JournalRead? Journal { get; set; }
 
     public KeptCores Cores { get; set; } = KeptCores.None;
@@ -178,6 +181,9 @@ internal sealed class AgentRig : IDisposable
     public int CoreBytes { get; set; }
 
     public List<long> CoresSaved { get; } = [];
+
+    /// <summary>The processes whose core coredumpctl will not hand over, as one whose file went as it was asked.</summary>
+    public IReadOnlyCollection<long> CoresRefused { get; set; } = [];
 
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
@@ -308,7 +314,9 @@ internal sealed class AgentRig : IDisposable
 
         public Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(rig.Personal);
 
-        public IReadOnlyList<string>? Events(DateTimeOffset since) => rig.Events;
+        // EventLogReader's own exception for a log this logon may not read.
+        public IReadOnlyList<string>? Events(DateTimeOffset since) =>
+            rig.EventsRefused ? throw new UnauthorizedAccessException("Attempted to perform an unauthorized operation.") : rig.Events;
 
         public Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => Task.FromResult(rig.Journal);
 
@@ -317,6 +325,11 @@ internal sealed class AgentRig : IDisposable
         // A core is the process's memory, which compresses no better than random bytes do.
         public Task SaveCoreAsync(long pid, string file, CancellationToken stop)
         {
+            if (rig.CoresRefused.Contains(pid))
+            {
+                throw new IOException($"coredumpctl dump {pid} ended with 1.");
+            }
+
             rig.CoresSaved.Add(pid);
             return File.WriteAllBytesAsync(file, RandomNumberGenerator.GetBytes(rig.CoreBytes), stop);
         }

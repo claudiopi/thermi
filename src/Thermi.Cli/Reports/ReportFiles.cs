@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Thermi.Cli.Reports;
@@ -53,11 +54,31 @@ internal static partial class ReportFiles
     /// PowerShell into a folder beside <paramref name="zip"/> that it makes, and that must not be there yet: never a folder
     /// to browse, as an administrator who opens <c>dumps</c> in Explorer grants their own account a rule there.
     /// </summary>
+    /// <remarks>
+    /// A folder set aside may hold what a user planted before it was, so the command copies only each folder's own dumps, the
+    /// files at its top, and no link: neither a folder nor a file that is a reparse point, which would lead elsewhere.
+    /// </remarks>
     public static string CopyDumps(string zip, DateTimeOffset at)
     {
         var to = Path.Combine(Path.GetDirectoryName(zip)!, string.Create(CultureInfo.InvariantCulture, $"thermi-dumps-{at:yyyyMMdd-HHmmss}"));
-        return $"$to = New-Item -ItemType Directory -Path '{to.Replace("'", "''", StringComparison.Ordinal)}' -ErrorAction Stop; "
-            + @"Copy-Item -Path ""$env:ProgramData\thermi\dumps"", ""$env:ProgramData\thermi\dumps.aside-*"" -Destination $to.FullName -Recurse";
+        return $"$to = New-Item -ItemType Directory -Path '{Quoted(to)}' -ErrorAction Stop; "
+            + @"Get-ChildItem -LiteralPath ""$env:ProgramData\thermi"" -Directory -Attributes !ReparsePoint "
+            + "| Where-Object { $_.Name -eq 'dumps' -or $_.Name -like 'dumps.aside-*' } "
+            + "| ForEach-Object { $into = New-Item -ItemType Directory -Path (Join-Path $to.FullName $_.Name) -ErrorAction Stop; "
+            + "Get-ChildItem -LiteralPath $_.FullName -File -Filter *.dmp -Attributes !ReparsePoint | Copy-Item -Destination $into.FullName }";
+    }
+
+    // A path within PowerShell's single quotes, each of the five quotes it takes as one doubled, as
+    // CodeGeneration.EscapeSingleQuotedStringContent does.
+    private static string Quoted(string path)
+    {
+        var quoted = new StringBuilder(path.Length);
+        foreach (var each in path)
+        {
+            quoted.Append(each is '\'' or '‘' or '’' or '‚' or '‛' ? $"{each}{each}" : each);
+        }
+
+        return quoted.ToString();
     }
 
     [GeneratedRegex(@"^thermi-report-(?<at>\d{8}-\d{6})(-(?<count>\d+))?\.zip$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]

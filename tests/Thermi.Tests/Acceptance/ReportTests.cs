@@ -34,10 +34,12 @@ public sealed partial class ReportTests : IDisposable
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
         Log(_rig.UserLogs, "thermi.log", "2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Overlay: started\n");
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "pc-logs"), "thermi-sensors.log", "a line\n");
+        Log(_rig.PcLogs, "thermi-elevated.log", "a line\n");
 
-        // The service holds its log as it writes, and another program may hold one no reader shares.
+        // The service holds its log as Serilog does, sharing reads; another program may hold one no reader shares.
         AgentEnd served;
-        await using (new FileStream(Path.Combine(_rig.PcLogs, "thermi-sensors.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        await using (new FileStream(Path.Combine(_rig.PcLogs, "thermi-sensors.log"), FileMode.Open, FileAccess.Write, FileShare.Read))
+        await using (new FileStream(Path.Combine(_rig.PcLogs, "thermi-elevated.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             served = await _rig.RunAsync("report");
         }
@@ -47,10 +49,15 @@ public sealed partial class ReportTests : IDisposable
         var zip = Zip(answer);
         Assert.Equal(Path.GetFullPath(_rig.Here), Path.GetDirectoryName((string)answer["path"]!));
         Assert.Equal(
-            ["events.log", "logs/user/thermi.log", "report.json", "settings.json", "snapshot.json", "status.json"],
+            ["events.log", "logs/pc/thermi-sensors.log", "logs/user/thermi.log", "report.json", "settings.json", "snapshot.json", "status.json"],
             zip.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(["logs/pc/thermi-sensors.log"], Parts(answer));
+        Assert.Equal(["logs/pc/thermi-elevated.log"], Parts(answer));
         Assert.Equal(new FileInfo((string)answer["path"]!).Length, (long)answer["bytes"]!);
+        if (!OperatingSystem.IsWindows())
+        {
+            // Only its person reads the zip, which holds their logs, where the folder lets others read.
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode((string)answer["path"]!));
+        }
 
         // Only thermi's events of the week: the service's warning, and Windows' crash events of thermi.exe and thermi-cli.exe.
         var events = zip["events.log"].Split('\n').Where(line => line.Length > 0 && !line.StartsWith(' ')).ToList();
@@ -61,14 +68,16 @@ public sealed partial class ReportTests : IDisposable
         Assert.DoesNotContain(snapshot.Sensors, sensor => SensorMap.KindOf(sensor) == SensorKind.Address);
         Assert.Equal(located.Sensors.Count - 1, snapshot.Sensors.Count);
 
-        // With the sensors stopped and the settings broken, the rest is gathered, and status's answer says why.
+        // With the sensors stopped, the settings broken and the event log refused, as to a network logon, the rest is
+        // gathered, and status's answer says why.
         _rig.Sensors = () => new RecordedFeed([], ServiceState.Stopped);
         _rig.Folder.Write("""{ "overlays": [""");
+        _rig.EventsRefused = true;
         var stopped = await _rig.RunAsync("report", "--out", "stopped.zip");
         Assert.Equal(0, stopped.Exit);
         var held = Zip(Checked(stopped));
         Assert.DoesNotContain("snapshot.json", held.Keys);
-        Assert.Contains("snapshot.json", Parts(Checked(stopped)));
+        Assert.Equal(["events.log", "snapshot.json"], Parts(Checked(stopped)).Order(StringComparer.Ordinal));
         Assert.Equal(_rig.Folder.Text(), held["settings.json"]);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse((await _rig.RunAsync("status")).Out), JsonNode.Parse(held["status.json"])));
 
@@ -102,13 +111,21 @@ public sealed partial class ReportTests : IDisposable
         var snapped = settings.Overlays[0] with { Snap = new SnapConfig(SnapSpot.TopLeft, "GSM-5B7F-0001A2B3") };
         _rig.Folder.Write(ThermiConfigJson.Write(settings with { Overlays = [snapped] }));
         var user = "C:" + @"\Users\rowan";
-        _rig.Personal = new PersonalFacts { Pc = "ORCHARD-7", User = "rowan", Folders = [user, "C:" + @"\Users\ROWAN~1"], WiFi = ["Blue Heron"] };
+        _rig.Personal = new PersonalFacts
+        {
+            Pc = "ORCHARD-7",
+            Hosts = ["orchard-7.corp.example.com", "corp.example.com"],
+            User = "rowan",
+            Folders = [user, "C:" + @"\Users\ROWAN~1"],
+            WiFi = ["Blue Heron"],
+        };
         Directory.CreateDirectory(_rig.UserLogs);
-        File.Copy(Recording("personal.log"), Path.Combine(_rig.UserLogs, "personal.log"));
+        File.Copy(Recording("personal.log"), Path.Combine(_rig.UserLogs, "personal-rowan.log"));
 
+        // A file's name in the zip is a text too.
         var scrubbed = Zip(Checked(await _rig.RunAsync("report", "--out", "scrubbed.zip")));
         var expected = await File.ReadAllTextAsync(Recording("personal.scrubbed.log"), TestContext.Current.CancellationToken);
-        Assert.Equal(expected, scrubbed["logs/user/personal.log"]);
+        Assert.Equal(expected, scrubbed["logs/user/personal-[user-1].log"]);
 
         // The same ping host and monitor are the same placeholders in the settings as in the log.
         Assert.Contains("\"[ping-host-1]\"", scrubbed["settings.json"], StringComparison.Ordinal);
@@ -117,7 +134,7 @@ public sealed partial class ReportTests : IDisposable
 
         var kept = Checked(await _rig.RunAsync("report", "--out", "kept.zip", "--keep-names"));
         Assert.True((bool)kept["namesKept"]!);
-        Assert.Equal(await File.ReadAllTextAsync(Recording("personal.log"), TestContext.Current.CancellationToken), Zip(kept)["logs/user/personal.log"]);
+        Assert.Equal(await File.ReadAllTextAsync(Recording("personal.log"), TestContext.Current.CancellationToken), Zip(kept)["logs/user/personal-rowan.log"]);
     }
 
     [Fact]
@@ -137,9 +154,13 @@ public sealed partial class ReportTests : IDisposable
             return $"logs/user/thermi-202611{18 + day}.log";
         }).ToList();
 
-        var dumps = Checked(await _rig.RunAsync("report", "--out", "dumps.zip", "--dumps"));
-        var without = Checked(await _rig.RunAsync("report", "--out", "without.zip"));
+        // A folder named with a typographic quote, which PowerShell takes as a single quote too.
+        var quoted = Directory.CreateDirectory(Path.Combine(_rig.Here, "o’brien")).FullName;
+        var asked = await _rig.RunAsync("report", "--out", Path.Combine(quoted, "dumps.zip"), "--dumps");
+        var dumps = Checked(asked);
+        var without = Checked(await _rig.RunAsync("report", "--out", Path.Combine(quoted, "without.zip")));
         Assert.True(JsonNode.DeepEquals(dumps["holds"], without["holds"]));
+        Assert.True(JsonNode.DeepEquals(dumps["missing"], without["missing"]));
         Assert.Equal(Unstamped((string?)dumps["copyDumps"]), Unstamped((string?)without["copyDumps"]));
 
         var holds = dumps["holds"]!.AsArray().Select(name => (string)name!).ToList();
@@ -148,14 +169,16 @@ public sealed partial class ReportTests : IDisposable
         Assert.Contains(logs[0], Parts(dumps));
         Assert.InRange(new FileInfo((string)dumps["path"]!).Length, 1, ReportZip.Budget);
 
-        // Into a folder beside the zip that the command makes, from the service's dumps and every folder of them set aside.
+        // Into a folder beside the zip that the command makes, from the service's dumps and every folder of them set aside,
+        // each folder's own dumps alone, as a user may plant a link in one set aside; and on stderr as it is, to paste.
         var copy = (string)dumps["copyDumps"]!;
-        var to = Path.Combine(Path.GetFullPath(_rig.Here), "thermi-dumps-");
-        Assert.Matches(@"^\$to = New-Item -ItemType Directory -Path '[^']+' -ErrorAction Stop; Copy-Item ", copy);
-        Assert.Contains($"-Path '{to}", copy, StringComparison.Ordinal);
-        var from = @"""$env:ProgramData\thermi\dumps"", ""$env:ProgramData\thermi\dumps.aside-*"" -Destination $to.FullName";
-        Assert.Contains(from, copy, StringComparison.Ordinal);
-        Assert.Empty(Directory.EnumerateDirectories(_rig.Here));
+        var to = Path.Combine(quoted.Replace("’", "’’", StringComparison.Ordinal), "thermi-dumps-");
+        Assert.StartsWith($"$to = New-Item -ItemType Directory -Path '{to}", copy, StringComparison.Ordinal);
+        Assert.Contains("-Directory -Attributes !ReparsePoint", copy, StringComparison.Ordinal);
+        Assert.Contains("-File -Filter *.dmp -Attributes !ReparsePoint", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("-Recurse", copy, StringComparison.Ordinal);
+        Assert.Contains(copy, asked.Error, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateDirectories(quoted));
     }
 
     [Fact]
@@ -167,7 +190,6 @@ public sealed partial class ReportTests : IDisposable
         {
             var tool = (await session.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken)).Single(each => each.Name == "report");
             Assert.Empty(tool.ProtocolTool.InputSchema.TryGetProperty("properties", out var arguments) ? arguments.EnumerateObject() : default);
-            Assert.False(tool.ProtocolTool.Annotations?.ReadOnlyHint);
 
             for (var call = 0; call < 4; call++)
             {

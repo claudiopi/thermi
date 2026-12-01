@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Thermi.Cli.Reports;
 using Thermi.Core.Privacy;
 using Windows.Win32;
+using Windows.Win32.System.SystemInformation;
 
 namespace Thermi.Windows.Agents;
 
@@ -54,10 +55,19 @@ internal static class WindowsReport
         return new PersonalFacts
         {
             Pc = Environment.MachineName,
+            Hosts = [.. new[] { Named(COMPUTER_NAME_FORMAT.ComputerNameDnsHostname), Named(COMPUTER_NAME_FORMAT.ComputerNameDnsDomain) }.OfType<string>()],
             User = Environment.UserName,
             Folders = [folder, .. ShortForm(folder) is { } named && named != folder ? [named] : Array.Empty<string>()],
             WiFi = WiFi(),
         };
+    }
+
+    // The PC's DNS host name, which the 15 letters of its NetBIOS name may cut, or its domain's; null where it has none.
+    private static string? Named(COMPUTER_NAME_FORMAT format)
+    {
+        Span<char> named = stackalloc char[256];
+        var length = (uint)named.Length;
+        return PInvoke.GetComputerNameEx(format, named, ref length) && length > 0 ? named[..(int)length].ToString() : null;
     }
 
     // The folder's 8.3 name, its own cut to six letters and ~1, which old programs and some paths Windows writes use.

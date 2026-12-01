@@ -10,3 +10,7 @@
 2026-11-22 15:30:40.090 +00:00 81.090123 4242 INF Thermi.Fixture: {"serialNumber": "S6B0NJ0R123456", "ssid": "Blue Heron", "hostname": "orchard-7", "user_name": "hazel"}
 2026-11-22 15:30:40.100 +00:00 81.100123 4242 INF Thermi.Fixture: Overlay snapped to GSM-5B7F-0001A2B3, the ping goes to game.example.net
 2026-11-22 15:30:40.110 +00:00 81.110123 4242 INF Thermi.Fixture: A rowanberry stays, as do Windows 10.0.26100.4061, the driver 32.0.15.6094 and 1.2.3.4.5; thermi 0.9.0.0 does not
+2026-11-22 15:30:40.120 +00:00 81.120123 4242 INF Thermi.Fixture: Older settings {"serial": 12345678, "ssid": "Blue \"Heron\" 5G", "hostname": null, "user_name": "", "machineName": "orchard-7"}
+2026-11-22 15:30:40.130 +00:00 81.130123 4242 INF Thermi.Fixture: An older look {"pingHost": "old.example.org", "monitor": "DEL-A0B1-00C2D3E4"}
+2026-11-22 15:30:40.140 +00:00 81.140123 4242 INF Thermi.Fixture: IPv4 in IPv6 ::ffff:10.0.0.7, and an Entra account S-1-12-1-1111111111-2222222222-3333333333-4444444444
+2026-11-22 15:30:40.150 +00:00 81.150123 4242 INF Thermi.Fixture: On its domain, orchard-7.corp.example.com of corp.example.com

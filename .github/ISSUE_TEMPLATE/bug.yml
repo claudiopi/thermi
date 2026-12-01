@@ -64,4 +64,4 @@ body:
         events, the settings and the versions, with your PC's, your user's and your network's names replaced. To leave the
         names in is your choice, with `--keep-names`, as on Linux is `--dumps`, which adds thermi's crash dumps, the memory
         of its processes. On Windows, after a crash of the service, its dumps are only an administrator's to read: run the
-        command the answer gives as `copyDumps` in PowerShell as administrator, and attach the folder it makes.
+        command `thermi-cli report` prints after its answer in PowerShell as administrator, and attach the folder it makes.

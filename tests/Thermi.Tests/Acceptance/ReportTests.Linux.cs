@@ -1,4 +1,4 @@
-using Thermi.Cli.Agents;
+using System.Text.Json.Nodes;
 using Thermi.Cli.Reports;
 using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
@@ -8,52 +8,74 @@ namespace Thermi.Tests.Acceptance;
 /// <summary>A report on Linux (R18, R19, R22 and R23): the journal's lines of thermi's, and with <c>--dumps</c> the cores the system keeps.</summary>
 public sealed partial class ReportTests
 {
-    // Rows: each a system of its own, which keeps the cores its way or none, and lets this user read its journal or not.
+    // Rows: each a system of its own, which keeps the cores its way or none, hands them over or fails, and lets this user
+    // read its journal or not.
     [Theory]
-    [InlineData(true, true, false)]
-    [InlineData(false, false, true)]
-    [InlineData(true, false, false)]
-    public async Task TheLinuxReportReadsTheJournalAndItsCores(bool journalRead, bool coredumpctl, bool apport)
+    [InlineData(true, "listed", false)]
+    [InlineData(false, null, true)]
+    [InlineData(true, null, false)]
+    [InlineData(true, "unsaved", false)]
+    [InlineData(true, "failed", false)]
+    public async Task TheLinuxReportReadsTheJournalAndItsCores(bool journalRead, string? coredumpctl, bool apport)
     {
         _rig.Os = HostOs.Linux;
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-        _rig.Journal = new JournalRead(await File.ReadAllLinesAsync(Recording("journal.jsonl"), TestContext.Current.CancellationToken), journalRead);
-        _rig.Cores = new KeptCores(
-            coredumpctl ? await File.ReadAllTextAsync(Recording("coredumpctl.json"), TestContext.Current.CancellationToken) : null,
-            apport ? Recording("apport") : null);
+
+        // journalctl as this user runs it, the system's lines only where it may read them, the person's own after them.
+        var lines = await File.ReadAllLinesAsync(Recording("journal.jsonl"), TestContext.Current.CancellationToken);
+        string[] own = [.. lines.Where(line => line.Contains("_SYSTEMD_USER_UNIT", StringComparison.Ordinal))];
+        _rig.Journal = new JournalRead(journalRead ? lines : own, journalRead);
+        var listed = coredumpctl is "listed" or "unsaved"
+            ? await File.ReadAllTextAsync(Recording("coredumpctl.json"), TestContext.Current.CancellationToken)
+            : null;
+        _rig.Cores = new KeptCores(listed, apport ? Directory.GetFiles(Recording("apport")) : null)
+        {
+            Unlisted = coredumpctl == "failed" ? "coredumpctl list ended with 1: Failed to acquire bus." : null,
+        };
         _rig.CoreBytes = 11 * 1024 * 1024;
+        _rig.CoresRefused = coredumpctl == "unsaved" ? [4101] : [];
 
         var plain = Checked(await _rig.RunAsync("report", "--out", "plain.zip"));
         var zip = Zip(plain);
         Assert.DoesNotContain(zip.Keys, name => name.StartsWith("dumps/", StringComparison.Ordinal));
         Assert.Empty(_rig.CoresSaved);
 
-        // thermi's lines of the week: the service's, systemd's of its unit, the overlay's, and one that is no UTF-8.
-        Assert.Equal(4, zip["journal.log"].Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        // thermi's lines of the week, in time's order: the service's, systemd's of its unit, one that is no UTF-8, and the overlay's.
+        var journal = zip["journal.log"].Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(journalRead ? 4 : 1, journal.Length);
+        Assert.Equal(journal.Order(StringComparer.Ordinal), journal);
         var groups = Parts(plain).Contains("journal.log")
             ? plain["missing"]!.AsArray().Single(gap => (string)gap!["part"]! == "journal.log")!["why"]!.ToString()
             : null;
         Assert.Equal(journalRead, groups is null);
         Assert.All(journalRead ? [] : JournalLines.Groups, group => Assert.Contains(group, groups, StringComparison.Ordinal));
 
-        var dumps = Checked(await _rig.RunAsync("report", "--out", "dumps.zip", "--dumps"));
+        TookTheCores(Checked(await _rig.RunAsync("report", "--out", "dumps.zip", "--dumps")), coredumpctl, apport);
+    }
+
+    private static void TookTheCores(JsonObject dumps, string? coredumpctl, bool apport)
+    {
         var held = Zip(dumps).Keys.Where(name => name.StartsWith("dumps/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToList();
-        var gaps = dumps["missing"]!.AsArray().Select(gap => ((string)gap!["part"]!, (string)gap["why"]!)).ToList();
-        if (coredumpctl)
+        var gaps = dumps["missing"]!.AsArray().Select(gap => ((string)gap!["part"]!, (string)gap["where"]!)).ToList();
+        if (coredumpctl is "listed" or "unsaved")
         {
-            // The newest three: two taken whole past 20 MB, one over 200 MB only named; and one this user may not take.
-            Assert.Equal(["dumps/core.thermi.4101", "dumps/core.thermi.4103"], held);
-            Assert.Equal([4101L, 4103L], _rig.CoresSaved);
-            Assert.True((long)dumps["bytes"]! > ReportZip.Budget);
+            // The newest three: taken whole past 20 MB, one over 200 MB only named; one this user may not take, and one
+            // coredumpctl would not hand over.
+            var taken = coredumpctl == "unsaved" ? [4103L] : new[] { 4101L, 4103L };
+            Assert.Equal(taken.Select(pid => $"dumps/core.thermi.{pid}"), held);
+            Assert.Equal(taken.Length == 2, (long)dumps["bytes"]! > ReportZip.Budget);
             Assert.Contains(gaps, gap => gap.Item1 == "dumps/core.thermi-sensors.4102");
             Assert.Contains(gaps, gap => gap.Item1 == "dumps/core.thermi-sensors.4106");
+            Assert.Equal(taken.Length == 1, gaps.Any(gap => gap.Item1 == "dumps/core.thermi.4101"));
         }
         else
         {
-            Assert.Equal(apport ? ["dumps/_usr_lib_thermi_thermi.1000.crash"] : [], held);
+            // Only apport's file of thermi's own executable: not one named for it that another program left.
+            Assert.Equal(apport ? ["dumps/thermi.1000.crash"] : [], held);
         }
 
         Assert.Equal(held.Count > 0, dumps["dumpsHold"] is not null);
-        Assert.Equal(!coredumpctl && !apport, gaps.Contains(("dumps", AgentCommands.NoCores)));
+        Assert.Equal(coredumpctl == "failed", gaps.Contains(("dumps", "coredumpctl")));
+        Assert.Equal(coredumpctl is null && !apport, gaps.Contains(("dumps", "coredumpctl and apport")));
     }
 }

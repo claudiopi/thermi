@@ -9,9 +9,12 @@ internal sealed record JournalRead(IReadOnlyList<string> Lines, bool SystemRead)
 
 /// <summary>
 /// Where the system keeps its processes' core dumps: <c>coredumpctl</c>'s list, as its JSON, or null where systemd keeps
-/// none; and apport's folder of <c>.crash</c> files, or null where there is none.
+/// none; and apport's <c>.crash</c> files this user owns, each a file and no link, or null where apport keeps none.
 /// </summary>
-internal sealed record KeptCores(string? Coredumpctl, string? Apport)
+internal sealed record KeptCores(string? Coredumpctl, IReadOnlyList<string>? Apport)
 {
     public static KeptCores None { get; } = new(null, null);
+
+    /// <summary>Why <c>coredumpctl</c>, which is there, gave no list, or null where it gave one or is not there.</summary>
+    public string? Unlisted { get; init; }
 }

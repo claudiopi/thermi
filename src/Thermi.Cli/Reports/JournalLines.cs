@@ -24,24 +24,26 @@ internal static class JournalLines
 
     private static readonly string[] Priorities = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
-    /// <summary>thermi's entries among <paramref name="lines"/>, as <c>journalctl -o json</c> writes them, from <paramref name="since"/> on.</summary>
+    /// <summary>
+    /// thermi's entries among <paramref name="lines"/>, as <c>journalctl -o json</c> writes them, from <paramref name="since"/>
+    /// on, in time's order, as the system's journal and the person's are read one after the other.
+    /// </summary>
     public static string Of(IEnumerable<string> lines, DateTimeOffset since)
     {
         var text = new StringBuilder();
-        foreach (var line in lines)
+        foreach (var entry in lines.Select(Entry).OfType<Line>().Where(entry => entry.At >= since).OrderBy(entry => entry.At))
         {
-            if (Entry(line) is { } entry && entry.At >= since)
-            {
-                text.Append(
-                    CultureInfo.InvariantCulture, $"{entry.At:yyyy-MM-ddTHH:mm:ss.ffffffZ} {entry.From}[{entry.Pid}] {entry.Priority}: {entry.Message}\n");
-            }
+            text.Append(
+                CultureInfo.InvariantCulture, $"{entry.At:yyyy-MM-ddTHH:mm:ss.ffffffZ} {entry.From}[{entry.Pid}] {entry.Priority}: {entry.Said}\n");
         }
 
         return text.ToString();
     }
 
+    private sealed record Line(DateTimeOffset At, string From, string Pid, string Priority, string Said);
+
     // An entry of thermi's, or null for another's or a line that is no entry.
-    private static (DateTimeOffset At, string From, string Pid, string Priority, string Message)? Entry(string line)
+    private static Line? Entry(string line)
     {
         try
         {
@@ -56,7 +58,7 @@ internal static class JournalLines
 
             var priority = int.TryParse(Field(fields, "PRIORITY"), out var level) && level is >= 0 and < 8 ? Priorities[level] : "info";
             var message = Message(fields).TrimEnd('\n').ReplaceLineEndings("\n    ");
-            return (DateTimeOffset.UnixEpoch.AddTicks(micros * 10), unit ?? program!, Field(fields, "_PID") ?? "?", priority, message);
+            return new Line(DateTimeOffset.UnixEpoch.AddTicks(micros * 10), unit ?? program!, Field(fields, "_PID") ?? "?", priority, message);
         }
         catch (JsonException)
         {

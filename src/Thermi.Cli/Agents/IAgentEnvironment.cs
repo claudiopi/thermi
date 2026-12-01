@@ -106,7 +106,7 @@ internal interface IAgentEnvironment
     /// <summary>
     /// Since <paramref name="since"/>, each event of thermi's source in the event log, and of Windows' crash events, as its
     /// XML, for <see cref="EventLines"/> to pick thermi's from; null where the OS has no event log. An
-    /// <see cref="IOException"/> says why it could not be read.
+    /// <see cref="IOException"/> or an <see cref="UnauthorizedAccessException"/> says why it could not be read.
     /// </summary>
     IReadOnlyList<string>? Events(DateTimeOffset since) => null;
 

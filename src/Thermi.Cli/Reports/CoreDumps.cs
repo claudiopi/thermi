@@ -12,7 +12,7 @@ internal sealed record KeptCore(string Name, string Where, DateTimeOffset At, lo
 
 /// <summary>
 /// thermi's core dumps among those the system keeps: <c>coredumpctl</c>'s entries of thermi's executables, and apport's
-/// <c>.crash</c> files of them, which apport names for the executable's path, its slashes as underscores, and its user's id.
+/// <c>.crash</c> files of them.
 /// </summary>
 internal static class CoreDumps
 {
@@ -24,14 +24,19 @@ internal static class CoreDumps
     {
         var cores = new List<KeptCore>();
         var unread = new List<ReportGap>();
+        if (kept.Unlisted is { } why)
+        {
+            unread.Add(new ReportGap("dumps", "coredumpctl", why));
+        }
+
         if (kept.Coredumpctl is { } listed)
         {
             Systemd(listed, cores, unread);
         }
 
-        if (kept.Apport is { } folder)
+        if (kept.Apport is { } files)
         {
-            Apport(folder, cores, unread);
+            Apport(files, cores, unread);
         }
 
         return ([.. cores.OrderByDescending(core => core.At)], unread);
@@ -80,30 +85,51 @@ internal static class CoreDumps
         }
     }
 
-    private static void Apport(string folder, List<KeptCore> cores, List<ReportGap> unread)
+    // A file another user may have left in apport's folder, which every user writes, is taken only where it is no link and
+    // the executable it says crashed is the one its name says, a program of thermi's. Its name in the report is the
+    // program's and its user's id, as the executable's path may run through a user's folder.
+    private static void Apport(IReadOnlyList<string> files, List<KeptCore> cores, List<ReportGap> unread)
     {
-        foreach (var file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.crash") : [])
+        foreach (var file in files)
         {
-            // _usr_lib_thermi_thermi.1000.crash: the executable's path, then its user's id.
+            // _usr_lib_thermi_thermi.1000.crash: the executable's path, its slashes as underscores, then its user's id.
             var named = Path.GetFileNameWithoutExtension(file);
-            var program = Path.GetFileNameWithoutExtension(named).Split('_')[^1];
-            if (!JournalLines.Programs.Contains(program))
+            var path = Path.GetFileNameWithoutExtension(named);
+            var program = path.Split('_')[^1];
+            if (!JournalLines.Programs.Contains(program) || new FileInfo(file).LinkTarget is not null)
             {
                 continue;
             }
 
-            var name = $"dumps/{Path.GetFileName(file)}";
+            var name = $"dumps/{program}{Path.GetExtension(named)}.crash";
             try
             {
-                using var opened = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var at = new DateTimeOffset(System.IO.File.GetLastWriteTimeUtc(file), TimeSpan.Zero);
-                cores.Add(new KeptCore(name, file, at, opened.Length, File: file));
+                if (Executable(file)?.Replace('/', '_') == path)
+                {
+                    var at = new DateTimeOffset(System.IO.File.GetLastWriteTimeUtc(file), TimeSpan.Zero);
+                    cores.Add(new KeptCore(name, file, at, new FileInfo(file).Length, File: file));
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 unread.Add(new ReportGap(name, file, $"This user may not read it: {ex.Message}"));
             }
         }
+    }
+
+    // The executable a crash file says crashed, from its fields before the core, or null where it says none.
+    private static string? Executable(string crash)
+    {
+        using var reader = new StreamReader(new FileStream(crash, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        for (var line = reader.ReadLine(); line is not null && !line.StartsWith("CoreDump:", StringComparison.Ordinal); line = reader.ReadLine())
+        {
+            if (line.StartsWith("ExecutablePath: ", StringComparison.Ordinal))
+            {
+                return line["ExecutablePath: ".Length..].Trim();
+            }
+        }
+
+        return null;
     }
 
     private static string? Text(JsonElement entry, string name) =>

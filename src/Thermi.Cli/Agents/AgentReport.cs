@@ -59,7 +59,8 @@ internal sealed partial class AgentCommands
             ReportFiles.KeepNewest(folder, ReportsKept);
         }
 
-        return reply;
+        // The command to copy the dumps is in the answer's JSON; its plain copy on stderr is for a shell's person.
+        return reply with { Error = reply.Exit == AgentExit.Done ? null : reply.Error };
     }
 
     private Task<AgentReply> ReportAsync(AgentRequest request, CancellationToken stop) => ReportRefusal() is { } refused
@@ -74,12 +75,15 @@ internal sealed partial class AgentCommands
         AgentRules.ReportRefused(new AgentCaller(environment.Raised(), environment.Remote())) is { } refused ? Refused(refused) : null;
 
     // The zip is made new, so a file there, or one that comes as it is made, is never written over; one left half made goes.
+    // The command that copies the dumps goes on stderr too, as it is, where JSON would escape its quotes and backslashes.
     private async Task<AgentReply> ReportToAsync(Func<string> where, bool cores, bool keep, CancellationToken stop)
     {
-        var (file, path, refused) = Created(where);
+        var (file, path, failed) = Created(where);
         if (file is null)
         {
-            return new AgentReply(AgentExit.Refused, Error: $"The report was not written, as a report never writes over a file: {refused}");
+            return new AgentReply(AgentExit.Refused, Error: File.Exists(path)
+                ? $"The report was not written, as a report never writes over a file: {failed}"
+                : $"The report could not be written: {failed}");
         }
 
         ReportAnswer answer;
@@ -96,19 +100,28 @@ internal sealed partial class AgentCommands
             throw;
         }
 
-        return new AgentReply(AgentExit.Done, AgentJson.Write(answer with { Bytes = new FileInfo(path).Length }));
+        var copy = answer.CopyDumps is { } command ? $"To copy the service's dumps, run this in PowerShell as administrator:\n{command}" : null;
+        return new AgentReply(AgentExit.Done, AgentJson.Write(answer with { Bytes = new FileInfo(path).Length }), copy);
     }
 
-    private static (FileStream? File, string Path, string? Refused) Created(Func<string> where)
+    // On Linux only its person reads the zip, which holds their logs, wherever it is made.
+    private static (FileStream? File, string Path, string? Failed) Created(Func<string> where)
     {
+        var path = "";
         try
         {
-            var path = where();
-            return (new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None), path, null);
+            path = where();
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            return (new FileStream(path, options), path, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (null, "", ex.Message);
+            return (null, path, ex.Message);
         }
     }
 
@@ -171,8 +184,9 @@ internal sealed partial class AgentCommands
                 await AddedAsync(zip, "events.log", "the Application event log", EventLines.Of(events, since), stop);
             }
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // Windows refuses its event log to a network logon, as over SSH.
             zip.Missing.Add(new ReportGap("events.log", "the Application event log", $"It could not be read: {ex.Message}"));
         }
 
@@ -228,7 +242,7 @@ internal sealed partial class AgentCommands
     private async Task<string?> CoresAsync(ReportZip zip, CancellationToken stop)
     {
         var kept = await environment.CoresAsync(stop);
-        if (kept.Coredumpctl is null && kept.Apport is null)
+        if (kept.Coredumpctl is null && kept.Apport is null && kept.Unlisted is null)
         {
             zip.Missing.Add(new ReportGap("dumps", "coredumpctl and apport", NoCores));
             return null;
@@ -242,7 +256,7 @@ internal sealed partial class AgentCommands
             taken += await CoreAsync(zip, core, stop) ? 1 : 0;
         }
 
-        if (found.Count == 0)
+        if (found.Count == 0 && unread.Count == 0)
         {
             zip.Missing.Add(new ReportGap("dumps", "coredumpctl and apport", "The system keeps no core dump of thermi's."));
         }
