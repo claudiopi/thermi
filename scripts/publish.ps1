@@ -21,7 +21,7 @@ function Get-Processor {
     }
 }
 
-# Self-contained, with ReadyToRun for the processor, so both start without compiling their code first. A build given a
+# Self-contained, with ReadyToRun for the processor, so both start with little left to compile. A build given a
 # channel's address and keys checks it for updates; one given signers, SHA-256 certificate thumbprints separated by
 # semicolons, takes only versions whose catalog one of them signed. -CrashTest makes one that can be made to crash, for
 # the release check "A crash report", which Assert-NoCrashTest keeps out of every release and update.
@@ -52,12 +52,44 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
         if ($LASTEXITCODE -ne 0) { throw "Publishing $project failed." }
     }
 
+    Assert-VendorsSigned $Out
+
     # Every program and its launcher, as src/Thermi.Core/Install/InstallLayout.cs lists them: an update without one is refused.
     foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
         foreach ($file in "$program.exe", "launchers/$program.exe") {
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
     }
+}
+
+# Fails on an assembly the publish left unsigned but thermi's own, which its .deps.json files list as projects, and the
+# packages' nuget.org ships unsigned, which Directory.Build.targets lists: ReadyToRun drops a vendor's signature, and
+# Smart App Control then blocked WebView2's. It fails too on a listed one that is gone or now signed, so the list exempts
+# no more than it must, and on one of those two kinds that ReadyToRun did not compile.
+function Assert-VendorsSigned([string]$Folder) {
+    # Whole, as .NET's own file calls resolve a relative path against the process's folder, not PowerShell's.
+    $Folder = (Resolve-Path $Folder).Path
+    $root = Split-Path $PSScriptRoot -Parent
+    $upstream = @(([xml](Get-Content (Join-Path $root Directory.Build.targets) -Raw)).Project.ItemGroup.ThermiUnsignedUpstream.Include -split ';' |
+        ForEach-Object { "$_.dll" })
+    $own = foreach ($deps in Get-ChildItem $Folder -Filter *.deps.json) {
+        $json = Get-Content $deps.FullName -Raw | ConvertFrom-Json
+        $projects = $json.libraries.PSObject.Properties | Where-Object { $_.Value.type -eq 'project' } | ForEach-Object Name
+        foreach ($target in $json.targets.PSObject.Properties.Value) {
+            foreach ($name in $projects) { $target.$name.runtime.PSObject.Properties.Name | Where-Object { $_ } | Split-Path -Leaf }
+        }
+    }
+    $signed = @{}
+    Get-ChildItem $Folder -Filter *.dll | ForEach-Object { $signed[$_.Name] = (Get-AuthenticodeSignature $_.FullName).Status -eq 'Valid' }
+    $stripped = $signed.Keys | Where-Object { -not $signed[$_] -and $_ -notin $own -and $_ -notin $upstream } | Sort-Object
+    if ($stripped) { throw "The publish left these unsigned: $($stripped -join ', ')." }
+    $stale = $upstream | Where-Object { $signed[$_] -ne $false }
+    if ($stale) { throw "Directory.Build.targets lists as unsigned what the publish holds signed or not at all: $($stale -join ', ')." }
+    $interpreted = @($own) + $upstream | Sort-Object -Unique | Where-Object {
+        $reader = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead((Join-Path $Folder $_)))
+        try { $reader.PEHeaders.CorHeader.ManagedNativeHeaderDirectory.Size -eq 0 } finally { $reader.Dispose() }
+    }
+    if ($interpreted) { throw "ReadyToRun did not compile $($interpreted -join ', ')." }
 }
 
 # Whether the build in $Folder can be made to crash: its assemblies carry the ThermiCrashTest metadata, whose name
