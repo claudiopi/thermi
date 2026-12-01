@@ -16,9 +16,9 @@ The library has one switch for every GPU, `Computer.IsGpuEnabled`, and builds In
 - **The child's opening and its pinned reads run in the games' class**, through `UpdateThreads` with its pins, as ADR 0026 has the service's do.
 - **It writes, never reads.** Each second it writes its GPUs as one snapshot line, in the format `thermi-sensors --dump --seconds` writes, stamped with when each value was read, through an anonymous pipe passed to it alone (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). It exits when that pipe breaks. The host reads lines of at most 64 KB and takes a line it cannot parse as a missed one: the child is untrusted input, as a client is.
 - **The host turns its own GPUs off** and adds the child's values to each snapshot, each sent as missing once it is older than a snapshot may be (3 s), counted from when it was read. The child runs while the host reads, which is while a client listens (ADR 0003): a first snapshot has the GPUs missing, as a device updating for the first time.
-- **A death rests the GPUs a minute** before the next child, doubling to 10 minutes while children keep dying, as ADR 0025 rests a GPU that failed: a death is the strongest sign of a resetting driver. Each death goes to the host's log with its exit code; Windows' own Application Error event names the faulting module. A child that writes no first line within the read limit (60 s, ADR 0015), or no line for 10 s after it, is ended as dead. The 10 s restart after the PC resumes from sleep.
-- **A new child stands for opening the GPUs again.** ADR 0025's rest moves into the child; when a GPU wakes, the child exits with a code of its own, and the host starts the next one at once, with no log and no back-off. The GPUs' rescan every 10 minutes does the same. The new child's first line comes within the 3 s the old values last, so the GPUs do not blank.
-- **Both processes call `SetDefaultDllDirectories`** with System32 and the application's folder, which only administrators change, before the library loads: a vendor library named bare, as `nvml.dll`, `nvapi64.dll`, `atiadlxx.dll` and `ControlLib.dll` are, comes from nowhere else. NVML's fallback to `NVIDIA Corporation\NVSMI` is a full path under Program Files, which only administrators change too.
+- **A death rests the GPUs a minute** before the next child, doubling to 10 minutes while children keep dying, as ADR 0025 rests a GPU that failed: a death is the strongest sign of a resetting driver. Each death goes to the host's log with its exit code; Windows' own Application Error event names the faulting module. A child that writes no first line within the read limit (60 s, ADR 0015), or no line for 10 s after it, is ended as dead. After the PC resumes from sleep, the 10 s count starts over.
+- **A new child stands for opening the GPUs again.** ADR 0025's rest moves into the child; when a GPU wakes, the child exits with a code of its own, and the host starts the next one at once, with no log and no back-off. The GPUs' rescan every 10 minutes does the same. The next child starts before the old one exits, which it does once the new one's first line came, so the GPUs do not blank.
+- **Both processes call `SetDefaultDllDirectories`** with System32 and the application's folder before the library loads, a folder only administrators change for the service, and the user's own for `--user`, whose child runs as that user: a vendor library named bare, as `nvml.dll`, `nvapi64.dll`, `atiadlxx.dll` and `ControlLib.dll` are, comes from nowhere else. NVML's fallback to `NVIDIA Corporation\NVSMI` is a full path under Program Files, which only administrators change too.
 - **`thermi-sensors --dump` stays one process**: a dump is taken by hand, and a fault there costs only the dump.
 
 ### The budget
@@ -45,7 +45,7 @@ ADR 0011 measured the service under 80 MB of private memory and 3 % of one core.
 
 - A fault in a vendor library blanks only the GPUs, for a minute; every other device never stops.
 - A driver updated under the host is read within 10 minutes, by the next child.
-- On an Intel PC, each new child pins its opening to each core, at least once every 10 minutes, beside whatever game runs.
+- On a PC with an Intel CPU or GPU, each new child pins its opening to each core, at least once every 10 minutes, beside whatever game runs.
 - Task Manager shows `thermi-sensors` twice, and a GPU's values are up to a second older than the others'.
 - What to watch: the child's deaths in the host's log, slow CPU lines while a child opens, and the child's memory after a .NET or library update.
 
@@ -55,4 +55,4 @@ ADR 0011 measured the service under 80 MB of private memory and 3 % of one core.
 - `docs/adr/0011-sensor-service-memory-budget.md`: the service's "80 MB ... 3 % of one core" becomes the table above.
 - `docs/adr/0015-a-stalled-device-holds-back-none.md`: for the GPUs, an update past the read limit ends the child, not the host.
 - `docs/adr/0025-a-resetting-gpu-is-left-alone.md`: the GPUs opened again in place, as an update of their own that holds the GPUs back and rests them a minute more when it fails, become a new child; and its rejection of a process for the GPUs no longer holds, as a driver updated under the host needs one.
-- `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`: "once as the service starts" becomes once per child on Intel PCs.
+- `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`: "once as the service starts" becomes once per child on PCs with an Intel CPU or GPU.
