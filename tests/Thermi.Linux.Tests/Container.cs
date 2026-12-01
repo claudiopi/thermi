@@ -32,7 +32,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
     // file is taken where its hash is the one the signed index gives for the package and version its name says, as apt
-    // itself trusts a file in its folder by its size; only sha256sum reads a file before that. A file whose package the
+    // itself trusts a file in its folder by its size; only a name of apt's own form is looked at, so none reaches apt-cache as
+    // an option, and only sha256sum reads a file before that. A file whose package the
     // index lists without that hash, as one the mirror replaced since, is dropped; one whose index did not come stays. After
     // each install, what apt downloaded is kept, each file moved in whole, as containers side by side share the folder; a
     // move a killed container left half done goes after a while.
@@ -42,12 +43,13 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         #!/bin/sh
         cd /thermi-apt || exit 0
         find . -maxdepth 1 -name '.*.deb.*' -mmin +10 -delete
-        name() { basename "$1" .deb | sed 's/_.*//'; }
-        ref() { basename "$1" .deb | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
-        signed=$(for deb in *.deb; do [ -e "$deb" ] && name "$deb"; done | sort -u | xargs -r apt-cache show 2>/dev/null \
+        debs=$(ls -1 | grep -E '^[a-z0-9][a-z0-9+.-]*_[^_/]+_[a-z0-9]+\.deb$')
+        name() { printf '%s\n' "$1" | sed 's/_.*//'; }
+        ref() { printf '%s\n' "$1" | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
+        signed=$(for deb in $debs; do name "$deb"; done | sort -u | xargs -r apt-cache show 2>/dev/null \
             | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
-        for deb in *.deb; do
-            [ -e "$deb" ] && [ ! -e "/var/cache/apt/archives/$deb" ] || continue
+        for deb in $debs; do
+            [ ! -e "/var/cache/apt/archives/$deb" ] || continue
             if printf '%s\n' "$signed" | grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)"; then
                 cp "$deb" /var/cache/apt/archives/
             elif printf '%s\n' "$signed" | awk -v n="$(name "$deb")=" 'index($0, n) == 1 { f = 1 } END { exit !f }'; then
