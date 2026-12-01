@@ -22,7 +22,8 @@ public sealed class DeviceUpdatesTests
         var clock = new FakeTimeProvider();
         var blocked = new TaskCompletionSource();
         var (started, said) = (0, new List<(string Name, TimeSpan Took)>());
-        var updates = new DeviceUpdates(clock, (name, took, _) => said.Add((name, took)), () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
+        var updates = new DeviceUpdates(
+            clock, (name, took, _) => said.Add((name, took)), (_, _) => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
         DeviceUpdate[] devices =
         [
             new("/cpu", "CPU", () => Task.CompletedTask, Due: true),
@@ -75,7 +76,7 @@ public sealed class DeviceUpdatesTests
         var clock = new FakeTimeProvider();
         var (board, gpu, broken, drive, said) = (0, 0, 0, 0, new List<string>());
         var updates = new DeviceUpdates(
-            clock, (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"), () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
+            clock, (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"), (_, _) => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
         DeviceUpdate[] devices =
         [
             new("/gpu", "GPU", () => ++gpu == 3 ? Task.FromException(new IOException("The driver reset.")) : Task.CompletedTask, Due: true),
@@ -135,7 +136,7 @@ public sealed class DeviceUpdatesTests
     {
         var clock = new FakeTimeProvider();
         var (failing, stalling, cpu) = (0, 0, 0);
-        var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
+        var updates = new DeviceUpdates(clock, (_, _, _) => { }, (_, _) => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
         var rest = TimeSpan.FromMinutes(1);
         DeviceUpdate[] devices =
         [
@@ -217,14 +218,17 @@ public sealed class DeviceUpdatesTests
     }
 
     // A stop that comes while an update still runs leaves it running, and the library open under it, as closing or
-    // scanning it again would pull the device from under the update; one still running past the read limit ends the process.
+    // scanning it again would pull the device from under the update. An i9-12900K running Zwift: one still running past the read
+    // limit ended the whole service; in the host it is said once, reads as missing while the others are read on, and
+    // ends the process only once stuck past a limit of its own, which frees the bus locks the library holds.
     [Fact]
-    public async Task AnUpdateStillRunningKeepsTheLibraryOpenAndPastTheReadLimitEndsTheProcess()
+    public async Task AnUpdateStillRunningIsSaidOncePastTheReadLimitAndEndsTheProcessPastTheStuckLimit()
     {
         var clock = new FakeTimeProvider();
         using var blocked = new CancellationTokenSource();
-        var hung = 0;
-        var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => hung++, DeviceUpdates.Patience);
+        var said = new List<string>();
+        var stuck = 0;
+        var updates = DeviceUpdates.Host(clock, (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"), DeviceUpdates.Patience, () => stuck++);
         DeviceUpdate[] devices =
         [
             new("/board", "Board", () => Task.Delay(Timeout.InfiniteTimeSpan, clock, blocked.Token), Due: true),
@@ -237,18 +241,29 @@ public sealed class DeviceUpdatesTests
         await stopped;
         var busy = updates.Busy;
         clock.Advance(SensorPipeServer.ReadLimit - TimeSpan.FromSeconds(0.1));
-        await Read();
-        var atTheLimit = hung;
+        var atTheLimit = (await Read())["/gpu"];
+        var saidAtTheLimit = said.Count;
         clock.Advance(TimeSpan.FromSeconds(1));
         await Read();
-        var past = hung;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var past = await Read();
+        var saidPast = said.ToList();
+        clock.Advance(DeviceUpdates.StuckLimit - SensorPipeServer.ReadLimit - TimeSpan.FromSeconds(2));
+        await Read();
+        var stuckAtItsLimit = stuck;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await Read();
+        var stuckPast = stuck;
         await blocked.CancelAsync();
         await Read();
 
-        Assert.Equal((true, 0, 1, false), (busy, atTheLimit, past, updates.Busy));
+        Assert.Equal((true, 0, false), (busy, saidAtTheLimit, updates.Busy));
+        Assert.Equal((DeviceRead.Updated, DeviceRead.Updated, DeviceRead.Missing), (atTheLimit, past["/gpu"], past["/board"]));
+        Assert.Equal(["Board TimeoutException"], saidPast);
+        Assert.Equal((0, 1), (stuckAtItsLimit, stuckPast));
 
         // A pass that waits on the fake clock would wait for ever; the real one only bounds the test.
-        Task Read()
+        Task<IReadOnlyDictionary<string, DeviceRead>> Read()
         {
             var token = TestContext.Current.CancellationToken;
             return updates.UpdateAsync(devices, token).WaitAsync(Patience, TimeProvider.System, token);

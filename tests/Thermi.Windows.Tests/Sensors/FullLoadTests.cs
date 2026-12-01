@@ -98,10 +98,10 @@ public sealed class FullLoadTests
         var after = (Priority: 0, Cores: (nuint)0);
         await threads.Run(() => after = Current()).WaitAsync(Patience, clock, token);
 
-        // Above 15, the most a thread of the service's class reaches, as a game's thread of the games' class runs at 16; the
-        // next update neither raised nor pinned.
+        // At "Pro Audio"'s critical level, above any game's thread, as Zwift's ran at 21, the "Audio" class's level, where
+        // "Games" reaches 19 at most; the next update neither raised nor pinned.
         Assert.True(
-            ended && longest < DeviceUpdates.Patience && raisedTo >= 16 && after.Priority < 16 && after.Cores != (nuint)core,
+            ended && longest < DeviceUpdates.Patience && raisedTo >= 26 && after.Priority < 16 && after.Cores != (nuint)core,
             $"The update ended: {ended}; the longest collection took {longest.TotalSeconds:F1} s; it ran at {raisedTo}, the next at {after}.");
     }
 

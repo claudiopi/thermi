@@ -1,6 +1,6 @@
 # 0015. One stalled device never holds back the others' readings
 
-**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: a GPU's update past the read limit ends the GPUs' process, not the host.
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: a GPU's update past the read limit ends the GPUs' process, not the host; and by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: in the host, a device's update past the read limit is said once and read as missing, and ends the process only once stuck for 5 minutes.
 
 ## Context
 
