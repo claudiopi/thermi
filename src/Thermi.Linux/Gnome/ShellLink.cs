@@ -65,9 +65,9 @@ internal sealed class ShellLink : IDisposable
         // A proxy's signals come through GObject's own, which GirCore marshals, where a subscription's callback it does not.
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart;
         _signals = Gio.DBusProxy.NewSync(bus, Flags, null, Shell, ObjectPath, Interface, null);
-        _signals.OnGSignal += (_, heard) => Heard(heard.SignalName, heard.Parameters);
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _signals, (_, heard) => Heard(heard.SignalName, heard.Parameters));
         _extensions = Gio.DBusProxy.NewSync(bus, Flags, null, Shell, "/org/gnome/Shell", "org.gnome.Shell.Extensions", null);
-        _extensions.OnGSignal += (_, heard) => Changed(heard.SignalName, heard.Parameters);
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _extensions, (_, heard) => Changed(heard.SignalName, heard.Parameters));
     }
 
     public Action<uint> Ready { get; set; } = _ => { };

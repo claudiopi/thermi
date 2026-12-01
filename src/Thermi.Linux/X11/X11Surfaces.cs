@@ -51,7 +51,7 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
     {
         if (Gdk.Display.GetDefault() is { } display)
         {
-            display.GetMonitors().OnItemsChanged += (_, _) => Changed();
+            MainLoopRelease.Lasting.On(Gio.ListModelHelper.ItemsChangedSignal, display.GetMonitors(), (_, _) => Changed());
             _root = new RootWatch(log, () => XWindows.Front(display, Ours()))
             {
                 Panels = Changed,

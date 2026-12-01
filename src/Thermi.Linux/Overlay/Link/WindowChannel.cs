@@ -34,13 +34,13 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         // A proxy's owner comes through GObject's notify, which GirCore marshals, where a name watch's callback it does not.
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotConnectSignals | Gio.DBusProxyFlags.DoNotAutoStart;
         _owner = Gio.DBusProxy.NewSync(bus, Flags, null, WindowProcess.Id, WindowObject.Path, WindowObject.Name, null);
-        _owner.OnNotify += (_, e) =>
+        MainLoopRelease.Lasting.On(GObject.Object.NotifySignal, _owner, (_, e) =>
         {
             if (e.Pspec.GetName() == "g-name-owner")
             {
                 Changed();
             }
-        };
+        });
     }
 
     /// <summary>The window opened or closed, on the main loop.</summary>

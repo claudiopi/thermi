@@ -19,6 +19,12 @@ internal static partial class MainLoopRelease
 
     private static readonly List<nint> Held = [];
 
+    /// <summary>
+    /// The handlers on what lives as long as thermi, never disconnected: they hold their objects, so the finalizer never
+    /// invalidates their closures.
+    /// </summary>
+    public static readonly Handlers Lasting = new();
+
     // The main loop's thread, GTK's one.
     private static int _loop;
 
@@ -130,14 +136,20 @@ internal static partial class MainLoopRelease
 
         public void Disconnect()
         {
-            _connected.ForEach(disconnect => disconnect());
-            _connected.Clear();
+            lock (_connected)
+            {
+                _connected.ForEach(disconnect => disconnect());
+                _connected.Clear();
+            }
         }
 
         private void Connected(Action connect, Action disconnect)
         {
             connect();
-            _connected.Add(disconnect);
+            lock (_connected)
+            {
+                _connected.Add(disconnect);
+            }
         }
     }
 

@@ -30,6 +30,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
     private readonly Gio.DBusConnection _bus;
     private readonly Func<Texts> _texts;
     private readonly ILogger _log;
+    private readonly MainLoopRelease.Handlers _handlers = new();
     private Gio.DBusProxy? _shortcuts;
     private string? _session;
     private int _tokens;
@@ -102,6 +103,7 @@ internal sealed class PortalHotkeys : IHotkeyGrab
     {
         if (_shortcuts is not null)
         {
+            _handlers.Disconnect();
             MainLoopRelease.Hold(_log, _shortcuts);
             _shortcuts.Dispose();
         }
@@ -154,8 +156,8 @@ internal sealed class PortalHotkeys : IHotkeyGrab
 
         await Callbacks.OnMainLoop();
         _shortcuts = Listen(Desktop, Shortcuts);
-        _shortcuts.OnGSignal += (_, heard) =>
-            Callbacks.Safely(() => Activated(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex));
+        _handlers.On(Gio.DBusProxy.GSignalSignal, _shortcuts, (_, heard) =>
+            Callbacks.Safely(() => Activated(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex)));
     }
 
     // A portal's call answers with a request, whose Response comes later at a path thermi's token names: listened to before
