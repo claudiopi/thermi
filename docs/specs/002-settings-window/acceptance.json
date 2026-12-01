@@ -1019,7 +1019,7 @@
         "R33",
         "R148"
       ],
-      "description": "Given an overlay dragged near a corner's mark, with its marks showing, when it is let go, let go with Alt held, cancelled with Esc, or loses the mouse to another window, then it snaps to the corner, stays free where it was let go, or goes back to its snap with the file unchanged, and nothing of the drag is left on screen; Esc counts also with the mouse still.",
+      "description": "Given an overlay dragged near a corner's mark, with its marks showing, when it is let go, let go with Alt held, cancelled with Esc, loses the mouse to another window, or hides until the next paint, then it snaps to the corner, stays free where it was let go, or goes back to its snap with the file unchanged, and nothing of the drag is left on screen; Esc counts also with the mouse still.",
       "check": "ADragEndsWithNothingOfItLeftOnScreen",
       "passes": true
     },
