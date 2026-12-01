@@ -1,10 +1,10 @@
 # 004. thermi keeps itself up to date, silently and safely
 
-**Status**: done
+**Status**: approved
 
-**Budget**: 154 .NET and 0 page cases
+**Budget**: 163 .NET and 1 page cases
 
-thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author.
+thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author. The person who installs it may turn the checks off in the installer, and back on in About.
 
 The decisions, the threat model and the alternatives are in `docs/adr/0008-updates.md`; installing without administrator rights is in `docs/adr/0016-admin-on-demand.md`.
 
@@ -33,7 +33,9 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 
 - R5. The service checks a minute after it starts, every 4 hours, and after Windows resumes when its last check is 4 hours old or more.
 - R6. A check is one HTTPS GET of the channel's fixed address, with no query, no cookie, no identifier and `thermi` as the whole User-Agent.
-- R7. Under `HKLM\SOFTWARE\Policies\thermi`, `UpdateChannel` = `beta` follows the beta channel, anything else the stable one, and `Updates` = 0 turns checking off.
+- R7. Under `HKLM\SOFTWARE\Policies\thermi`, `UpdateChannel` = `beta` follows the beta channel, anything else the stable one, and `Updates` = 0 turns checking off. A policy's `Updates` set to any number decides over the install's choice (R36).
+- R36. Each MSI's first page has the box "Check for updates automatically from thermi's update server", checked, unless the install before turned updates off. Unchecked, or with `AUTOUPDATES=0` in an install without the page, the install writes `Updates` = 0 under `SOFTWARE\thermi`: the machine's for the machine MSI, the user's for the per-user one. Checked, or with `AUTOUPDATES=1`, it writes 1; an install without the page and without the property keeps what the install before wrote. With 0 there and no policy value, the service, or the user's host, never checks, and "install for everyone" opens thermi's download page (R29). The box's text is English, as every text of the MSIs.
+  Release check: Install the release's MSI.
 - R8. On a metered network the service checks, but downloads only a version marked urgent; it downloads nothing without three times the zip's size free.
 
 ### Trust
@@ -63,7 +65,9 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 
 ### What the user sees
 
-- R23. About shows the version, and one line on updates: up to date and when it last checked, a version ready and that it switches when the PC is quiet, updates turned off by the PC's policy, the beta channel, no successful check for 14 days, or a build that does not update itself. Nothing else ever shows an update.
+- R23. About shows the version, and one line on updates: up to date and when it last checked, a version ready and that it switches when the PC is quiet, updates turned off by the PC's policy, updates turned off at install (R37), the beta channel, no successful check for 14 days, or a build that does not update itself. Nothing else ever shows an update, but Linux's welcome (R38).
+- R37. When the install turned updates off (R36) and no policy decides, About says so and offers "Turn on updates". In a machine install it runs through the `thermi-elevated` service, behind one UAC prompt, which writes `Updates` = 1 under `HKLM\SOFTWARE\thermi` and nothing else; in a per-user install it writes the user's own value, with no prompt. Then About asks for a check (R25). A refused prompt changes nothing. Updates turned off by the PC's policy show the policy's line, with no button.
+- R38. On Linux, where the system's package manager updates thermi from the repository its package added and nothing of thermi's checks a server, the welcome (`docs/specs/009-first-run/spec.md`, R10) says so in one line under its heading: thermi updates with the system's packages, from a repository that may be removed.
 - R24. Each check that finds a version, each download, switch, rollback and refusal goes to the event log under `thermi-sensors`, and the service stays under the 80 MB of `docs/adr/0011-sensor-service-memory-budget.md`.
 - R25. Opening About asks the service for a check right then, as Chrome's About page does: its line says it checks until the service has, half a minute at most, then what it found, and up to date says checked just now for a minute. About and the service each heed the ask at most once a minute, so reopening About never hammers the channel. A version ready whose switch is not held offers Restart to update, which switches as soon as a check under way ends, and closes the window.
 
@@ -79,7 +83,7 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
   - holds the updater's lock so no check or switch begins meanwhile;
   - runs `msiexec.exe /i <msi> ADDDRIVER=1 /passive` without `runas`, so the one UAC prompt names thermi's signer, after the overlay or window let it take the foreground.
 
-  A refused prompt, a failed download or a wrong hash changes nothing and says so; a channel turned off, a withdrawn running version or the policy `Updates` = 0 opens thermi's download page instead. Once the install worked, the user's host ends, and the window says so only once its readings come from the service.
+  A refused prompt, a failed download or a wrong hash changes nothing and says so; a channel turned off, a withdrawn running version, or `Updates` = 0 from the policy or the install (R36) opens thermi's download page instead. Once the install worked, the user's host ends, and the window says so only once its readings come from the service.
 - R30. The machine MSI's `ADDDRIVER`, a secure property, acts only on a first install (`NOT Installed`): it starts `thermi-elevated` with `install-driver`, which installs nothing over the pinned driver or a later one already there, and then only starts the sensors again. The MSI ignores the result, so a driver that fails or needs a restart leaves thermi installed, the event log says why, and the window keeps offering its fix.
 - R31. Once the service serves, the per-user overlay points the user's Run value, if there is one, at the machine's launcher, marks the machine's Active Setup done in this profile, starts the machine's overlay and exits. The machine's overlay then removes the per-user product, found by its own UpgradeCode in the user's context, once nothing runs from its folder; its removal deletes the Run value only while it still names the per-user launcher. The settings, saved styles and log stay.
   Release check: A standard user's install.
@@ -102,6 +106,8 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 **Layout.** `C:\Program Files\thermi` holds `thermi.exe` and `thermi-sensors.exe`, .NET app hosts that start `<version>\thermi.dll` and `<version>\thermi-sensors.dll`; a folder per kept version, each a self-contained publish of both programs with its own launchers in `<version>\launchers\`; and `update\`, with the service's `state.json`, its downloads and the files it renamed aside. The services' image paths name `<version>\thermi-sensors.exe`. The launchers come from the SDK's own `CreateAppHost` task in `src/Launchers.targets`. `src/Thermi.Windows/Ui/StartWithWindows.cs` writes the launcher's path, and the tray icons' ids come from it, so they survive an update.
 
 **Builds.** `ThermiUpdatesFrom` and its keys in `Directory.Build.props` are empty by default, and a build without them never checks. The release workflow, `.github/workflows/release.yml`, builds with the real manifest address and both public keys, with the catalog required; `scripts/install.ps1 -UpdatesFrom <url> -UpdatesKeys <folder>` builds a test install that trusts the keys in that folder, without the catalog.
+
+**Off at install.** The first page's box sets `AUTOUPDATES` from `src/Thermi.Installer/Pages.wxs`, and `Package.wxs` writes it as `Updates` under `HKMU\SOFTWARE\thermi`, found again by a search on the next install, as `SensorsOnly` is. `UpdatePolicy.Of` reads that value beneath the policy's, so the service, the user's host and About decide alike. About's "Turn on updates" is `WindowUpdates.TurnOn`: the elevated mode's `updates-on` in a machine install, the user's own key in a per-user one. Turning updates off again is the installer's, or the policy's, as before: a switch in About would need the same prompt to turn the service off, for a choice the person already made once.
 
 **Settings.** `src/Thermi.App/SettingsFile/ConfigStore.cs` keeps the file of an earlier format beside the new one as `config.v<N>.json`, and reads it back after a rollback (R19).
 
