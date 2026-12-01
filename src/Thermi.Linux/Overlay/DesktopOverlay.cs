@@ -274,8 +274,8 @@ internal sealed class DesktopOverlay : IDisposable
         Tips.Left();
         _frame?.Dispose();
         _frame = null;
-        Pointer.Let();
-        // Its menu goes with it, without a word of its surface's.
+        // No release nor leave comes from a surface gone: its press ends as Esc ends it, and its menu closes.
+        Pointer.Cancel();
         Pointer.MenuClosed();
         Forget();
         return _parts.Call(_parts.Surfaces.Hide((uint)_index));

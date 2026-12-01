@@ -113,7 +113,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         }
     }
 
-    /// <summary>Esc, or another grab taking the pointer, while the overlay is held: the drag ends where it began, writing nothing.</summary>
+    /// <summary>Esc, another grab taking the pointer, or the overlay hiding, while it is held: the drag ends where it began, writing nothing.</summary>
     public void Cancel()
     {
         if (_held is null)

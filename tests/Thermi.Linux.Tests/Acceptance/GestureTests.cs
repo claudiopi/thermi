@@ -147,6 +147,7 @@ public sealed partial class GestureTests
         Assert.Equal(0, changed);
         Assert.Equal(ThermiConfigJson.Write(joined), ThermiConfigJson.Write(kept));
         Assert.Equal(first.Size + (2 * OverlaySizes.Step), grown.Overlays[0].Size, 6);
+        await HiddenMidDragAsync(desktop, thermi, height, cancel);
         await FadesAsync(desktop, thermi, row, 2 * value.Item2, cancel);
         if (row is Desktop.KWin or Desktop.X11)
         {
