@@ -198,13 +198,24 @@ function Format-Texts($Rows) {
     }
 }
 
+$hosts = 'Thermi.Sensors.Windows', 'Thermi.Windows', 'Thermi.Sensors.Linux', 'Thermi.Linux'
+# The owner's levers on the update channels, and the build's writer of the page's types, which run on no user's PC.
+$tools = 'Thermi.Releases', 'Thermi.Settings.Types'
+foreach ($project in Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.csproj) {
+    $kind = ([xml](Get-Content $project.FullName -Raw)).SelectSingleNode('//OutputType').InnerText
+    if ($kind -match 'Exe$' -and $project.BaseName -notin $hosts + $tools) {
+        throw "$($project.BaseName) is a program the notices do not read: add it to `$hosts in scripts/notices.ps1, or to `$tools if it ships to no one."
+    }
+}
 $sensors = @(Get-NuGetRows 'Thermi.Sensors.Windows')
 $thermi = @(Get-NuGetRows 'Thermi.Windows')
+$sensorsLinux = @(Get-NuGetRows 'Thermi.Sensors.Linux')
+$thermiLinux = @(Get-NuGetRows 'Thermi.Linux')
 $msis = @(Get-NuGetRows 'Thermi.Installer')
 $page = @(Get-NpmRows)
 # Each library and version once, in one order, so the text a license shows, its first library's, is the same on every run.
 $shipped = @{}
-foreach ($row in $sensors + $thermi + $msis + $page) { $shipped["$($row.Name) $($row.Version)"] = $row }
+foreach ($row in $sensors + $thermi + $sensorsLinux + $thermiLinux + $msis + $page) { $shipped["$($row.Name) $($row.Version)"] = $row }
 
 $text = @(
     '# Third-party notices'
@@ -213,13 +224,16 @@ $text = @(
     ''
     'thermi is MIT licensed. It ships these libraries unmodified; their sources are at the links below, and their licenses at the end.'
     ''
-    Format-Table 'thermi-sensors' 'The sensor service.' $sensors
-    Format-Table 'thermi' 'The overlay and the settings window.' $thermi
+    Format-Table 'thermi-sensors on Windows' 'The sensor service.' $sensors
+    Format-Table 'thermi on Windows' 'The overlay and the settings window.' $thermi
+    Format-Table 'thermi-sensors on Linux' 'The sensor service.' $sensorsLinux
+    Format-Table 'thermi on Linux' 'The overlay, the settings window and thermi-cli.' $thermiLinux
     Format-Table 'The MSIs' 'The custom actions each MSI carries and runs while it installs, and the pages it shows.' $msis
-    Format-Table 'The settings window''s page' 'Built into thermi.exe; only what the page imports ends up in it.' $page
+    Format-Table 'The settings window''s page' 'Built into thermi.exe, and beside thermi on Linux; only what the page imports ends up in it.' $page
     ('thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release ' +
         'when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), ' +
-        'and the runtime with Windows or from Microsoft (`scripts/install.ps1`).')
+        'and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries ' +
+        'GirCore binds come from the distribution, as the packages'' dependencies.')
     ''
     Format-Texts @(Get-Sorted $shipped.Keys | ForEach-Object { $shipped[$_] })
 ) -join "`r`n"
