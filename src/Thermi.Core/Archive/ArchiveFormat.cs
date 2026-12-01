@@ -101,7 +101,6 @@ public static class ArchiveFormat
         return output.ToArray();
     }
 
-    // The series of record that catalog lacks, added to it and to known, up to the most a file holds.
     private static List<Series> Lacking(ArchiveRecord record, List<Series> catalog, Dictionary<Series, int> known)
     {
         var added = record.Summaries.Where(Writable).Select(each => each.Key).Where(series => !known.ContainsKey(series))

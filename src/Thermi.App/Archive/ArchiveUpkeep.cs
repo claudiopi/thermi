@@ -75,11 +75,9 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         Trim(hours, file => MonthOf(file) is { } month && (month == hoursOld || Cleared(file, month, ArchivePeriod.Hour, cleared)), hoursBytes);
     }
 
-    // The first hour whose minutes are rolled up after a clear: the next whole one, or none for a clear in the last there is.
     private static DateTimeOffset After(DateTimeOffset cleared) =>
         cleared >= DateTimeOffset.MaxValue - ArchiveSpan.Hour ? DateTimeOffset.MaxValue : ArchiveSpan.StartOf(cleared, ArchiveSpan.Hour) + ArchiveSpan.Hour;
 
-    // The earliest date a file is named by, if it is before the date given.
     private static DateOnly? FirstBefore(List<string> files, Func<string, DateOnly?> of, DateOnly before) =>
         files.Select(of).Where(date => date < before).Min();
 
@@ -116,7 +114,6 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
     }
 
-    // The hours due put in their month's file, which it remembers as it leaves it; false when the file was cut at a torn block.
     private bool RolledInto(string path, IReadOnlyList<ArchiveRecord> due)
     {
         // A file that cannot be read now is left for the next roll-up, never taken for an empty one.
@@ -149,7 +146,6 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         return whole;
     }
 
-    // The hours appended to the month's file, its tail a crash left half written cut off first.
     private static void Append(string path, ArchiveRead? read, List<ArchiveRecord> lacking)
     {
         if (read is { Holds: > 0 })
@@ -237,7 +233,6 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         return false;
     }
 
-    // Deletes each file old says is old, then the oldest until the rest fit in most.
     private static void Trim(List<string> files, Func<string, bool> old, long most)
     {
         var total = files.Sum(file => Math.Max(0, LengthOf(file)));

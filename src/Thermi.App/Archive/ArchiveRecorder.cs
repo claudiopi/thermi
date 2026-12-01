@@ -44,7 +44,6 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     // the minutes until it clears.
     private bool _ready;
 
-    // The last write failed: nothing more is logged until a write succeeds.
     private bool _failing;
 
     public ArchiveRecorder(ArchiveStore store, TimeProvider time, ILogger log, bool raised)
