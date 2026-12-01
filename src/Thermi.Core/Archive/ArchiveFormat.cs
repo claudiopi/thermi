@@ -26,10 +26,12 @@ public static class ArchiveFormat
     /// <summary>The most records a reader takes of one file: a day of one session's minutes is 1440, a month's hours 744.</summary>
     public const int MostRecords = 16_384;
 
+    /// <summary>The bytes a record takes for each series it holds: its place, its readings, its lowest, average and highest.</summary>
+    public const int EntryLength = 16;
+
     private const byte CatalogBlock = 1;
     private const byte RecordBlock = 2;
     private const int HeaderLength = 6;
-    private const int EntryLength = 16;
 
     // A catalog block of the most series with the longest ids would pass the longest block.
     private const int SeriesPerBlock = 1024;

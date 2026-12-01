@@ -7,10 +7,16 @@ namespace Thermi.App.Archive;
 /// The archive's hourly upkeep, under its lock: the hours rolled up from the minutes on disk, every session's, each that its
 /// month's file lacks or holds with fewer readings than its minutes now do; then the files past their days, what a clear left,
 /// and the oldest past each kind's size dropped. It remembers which files it found settled, by their length then, so each hour
-/// reads only what changed since.
+/// reads only the days that changed since.
 /// </summary>
 internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minutesBytes, long hoursBytes)
 {
+    /// <summary>
+    /// The longest file of minutes the upkeep reads: eight times a day of 300 series, a minute of each an entry. Past it a file
+    /// is none thermi wrote, and is left unread for the drops, so a crafted one is never held whole each hour.
+    /// </summary>
+    public const long MostMinutesFile = 8L * 300 * 24 * 60 * ArchiveFormat.EntryLength;
+
     // The minutes files whose every hour was rolled up, by their length then.
     private readonly Dictionary<string, long> _rolled = new(StringComparer.Ordinal);
 
@@ -18,8 +24,9 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     // cut or another thermi leaves it, has its month's minutes read again.
     private readonly Dictionary<string, long> _months = new(StringComparer.Ordinal);
 
-    // The files of a clear's day or month found to hold nothing from before it, by their length then.
-    private readonly Dictionary<string, long> _clean = new(StringComparer.Ordinal);
+    // The files of a clear's day or month found to hold nothing from before it, by their length then and the clear's time: a
+    // later clear's may hold what came before it.
+    private readonly Dictionary<string, (long Length, DateTimeOffset Cleared)> _clean = new(StringComparer.Ordinal);
 
     // The days whose minutes the last roll-up could not read, which no drop takes before their hours are rolled up.
     private readonly HashSet<DateOnly> _unrolled = [];
@@ -32,7 +39,7 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     public void RollUp(DateTimeOffset? cleared)
     {
         var now = time.GetUtcNow();
-        var files = Kept(folder, MinutesPrefix);
+        var files = Kept(folder, MinutesPrefix).Where(file => LengthOf(file) <= MostMinutesFile).ToList();
         Forget(_rolled, files);
         foreach (var month in _months.Where(month => LengthOf(month.Key) != month.Value).Select(month => month.Key).ToList())
         {
@@ -42,9 +49,10 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         _unrolled.Clear();
         var after = cleared is { } at ? After(at) : DateTimeOffset.MinValue;
 
-        // A settled file's hours are all in their month's file, so a day is read only for its files that changed since.
-        var changed = files.Where(file => !_rolled.TryGetValue(file, out var was) || was != LengthOf(file));
-        foreach (var day in changed.GroupBy(file => DayOf(file)!.Value))
+        // A settled file's hours are all in their month's file, so a day is read again only once a file of it changed, and then
+        // whole, as an hour is rolled up from every session's minutes.
+        var changed = files.Where(file => !_rolled.TryGetValue(file, out var was) || was != LengthOf(file)).Select(file => DayOf(file)!.Value).ToHashSet();
+        foreach (var day in files.GroupBy(file => DayOf(file)!.Value).Where(day => changed.Contains(day.Key)))
         {
             RollUp(day.Key, [.. day], after, now);
         }
@@ -60,7 +68,10 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         var today = DayOf(time.GetUtcNow());
         var minutes = Every(folder, MinutesPrefix);
         var hours = Every(folder, HoursPrefix);
-        var minutesOld = FirstBefore(minutes, DayOf, today.AddDays(-(int)ArchiveStore.MinutesKept.TotalDays));
+        var rolled = minutes.Where(file => DayOf(file) is not { } day || !_unrolled.Contains(day)).ToList();
+
+        // Of the days rolled up alone, so one that could not be read holds back no other.
+        var minutesOld = FirstBefore(rolled, DayOf, today.AddDays(-(int)ArchiveStore.MinutesKept.TotalDays));
 
         // A month's file is old once its month has ended 400 days ago.
         var hoursOld = FirstBefore(hours, MonthOf, today.AddDays(-(int)ArchiveStore.HoursKept.TotalDays).AddMonths(-1));
@@ -70,7 +81,6 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
             Deleted(fresh);
         }
 
-        var rolled = minutes.Where(file => DayOf(file) is not { } day || !_unrolled.Contains(day)).ToList();
         Trim(rolled, file => DayOf(file) is { } day && (day == minutesOld || Cleared(file, day, ArchivePeriod.Minute, cleared)), minutesBytes);
         Trim(hours, file => MonthOf(file) is { } month && (month == hoursOld || Cleared(file, month, ArchivePeriod.Hour, cleared)), hoursBytes);
     }
@@ -180,7 +190,7 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
     }
 
-    private static void Forget(Dictionary<string, long> known, IReadOnlyCollection<string> files)
+    private static void Forget<T>(Dictionary<string, T> known, IReadOnlyCollection<string> files)
     {
         foreach (var gone in known.Keys.Except(files).ToList())
         {
@@ -205,7 +215,8 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
 
         var length = LengthOf(file);
-        if ((_clean.TryGetValue(file, out var was) && was == length) || ArchiveFiles.Read(file, period) is not { Records.Count: > 0 } read)
+        if ((_clean.TryGetValue(file, out var was) && was == (length, at)) || (period == ArchivePeriod.Minute && length > MostMinutesFile)
+            || ArchiveFiles.Read(file, period) is not { Records.Count: > 0 } read)
         {
             return false;
         }
@@ -229,7 +240,7 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
             }
         }
 
-        _clean[file] = LengthOf(file);
+        _clean[file] = (LengthOf(file), at);
         return false;
     }
 

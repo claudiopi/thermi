@@ -10,8 +10,8 @@ namespace Thermi.Tests.Acceptance;
 public sealed partial class ArchiveTests
 {
     // The window's clear: refused raised, and of a history that is a file or a link; one the files refuse answered as an error
-    // that leaves nothing beside; then one past a file held open and one a write cut short left, after which the bridge answers
-    // the size the files take.
+    // that leaves nothing beside; one while another thermi holds the lock past its second answered false, clearing nothing;
+    // then one past a file held open and one a write cut short left, after which the bridge answers the size the files take.
     private static async Task WindowClearsAsync()
     {
         using var settings = new SettingsFolder();
@@ -33,6 +33,15 @@ public sealed partial class ArchiveTests
         Directory.Delete(Path.Combine(history, "cleared"));
         await File.WriteAllTextAsync(Path.Combine(history, "new-hours-2026-11.v1"), "a", TestContext.Current.CancellationToken);
         await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig(), history);
+        using (new FileStream(Path.Combine(history, "history.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            var kept = Directory.GetFiles(history);
+            var waited = window.Bridge.ClearHistory();
+            await settings.StepWhileAsync(waited);
+            Assert.False(await waited);
+            Assert.Equal(kept, Directory.GetFiles(history));
+        }
+
         using (Held([Directory.GetFiles(history, "minutes-*")[0]]))
         {
             Assert.True(await window.Bridge.ClearHistory());

@@ -110,9 +110,10 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         }
 
         var now = time.GetUtcNow();
-        var oldest = Fresh(series, now) ? _read!.Oldest : store.Oldest();
+        var fresh = Fresh(series);
+        var oldest = fresh ? _read!.Oldest : store.Oldest();
         var (from, to) = ArchiveChart.Held(ask, now, oldest);
-        if (!Fresh(series, now) || from < _read!.From)
+        if (!fresh || from < _read!.From)
         {
             _read = Load(series, from, now, oldest);
         }
@@ -130,7 +131,8 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         return new ArchivedSpan(ask.Span, periods, empty, Time(from), end, Time);
     }
 
-    private bool Fresh(string series, DateTimeOffset now) => _read is { } read && read.Series == series && now - read.At < ReadEvery;
+    // On the clock's timestamp, so a clock set back never holds an old read past its minute.
+    private bool Fresh(string series) => _read is { } read && read.Series == series && time.GetElapsedTime(read.Taken) < ReadEvery;
 
     // The records of one series alone, so a year's hours of every sensor never stay in memory.
     private Read Load(string series, DateTimeOffset from, DateTimeOffset now, DateTimeOffset? oldest)
@@ -145,11 +147,11 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
 
         var (keptMinutes, keptHours) = (Only(minutes), Only(hours));
         var kind = keptMinutes.Concat(keptHours).Select(record => (Core.Sensors.SensorKind?)record.Summaries.Keys.First().Kind).FirstOrDefault();
-        return new Read(series, now, from, oldest, keptMinutes, keptHours) { Kind = kind };
+        return new Read(series, time.GetTimestamp(), from, oldest, keptMinutes, keptHours) { Kind = kind };
     }
 
     private sealed record Read(
-        string Series, DateTimeOffset At, DateTimeOffset From, DateTimeOffset? Oldest, List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours)
+        string Series, long Taken, DateTimeOffset From, DateTimeOffset? Oldest, List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours)
     {
         /// <summary>What the series measures, as the history recorded it, which its unit in a CSV says; null when it holds none.</summary>
         public Core.Sensors.SensorKind? Kind { get; init; }

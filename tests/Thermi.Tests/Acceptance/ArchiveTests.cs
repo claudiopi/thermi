@@ -35,8 +35,12 @@ public sealed partial class ArchiveTests : IDisposable
 
     private readonly FakeTimeProvider _clock = new(TenFiftyEight);
 
+    // Another thermi's lock, which a stretch may hold from its start until the session ends.
+    private FileStream? _held;
+
     public void Dispose()
     {
+        _held?.Dispose();
         if (Directory.Exists(_folder))
         {
             Directory.Delete(_folder, recursive: true);
@@ -44,24 +48,28 @@ public sealed partial class ArchiveTests : IDisposable
     }
 
     // Seconds of readings, "-" for a second whose reading was stale, "zN" for a sleep of N minutes, "d" for the folder deleted
-    // once what was closed has landed, and a leading "f" for a file where the folder goes as the recording starts, taken away
-    // then; then what each minute read back holds of the CPU's load, or of its temperature, which no driver read without admin
-    // rights. The minute the folder went with is lost; the next makes it again.
-    [Theory] // Rows: a kind of stretch each: whole minutes past an exit, a stale stretch, a sleep, no admin rights, a folder lost.
+    // once what was closed has landed, a leading "f" for a file where the folder goes as the recording starts, taken away
+    // then, and a leading "h" for another thermi's lock held from the start, which holds the task's upkeep and so the minutes
+    // it would write, until "e" ends the session as Windows does and lets the lock go, and "q" ends the recorder; then what
+    // each minute read back holds of the CPU's load, or of its temperature, which no driver read without admin rights. The
+    // minute the folder went with is lost; the next makes it again. Five minutes later thermi starts twice, and each whole
+    // hour is rolled up once.
+    [Theory] // Rows: a kind of stretch each: whole minutes past an exit, a stale stretch, no admin rights, a folder lost, a sleep and the session's end.
     [InlineData("r150", false, "60 60 30")]
     [InlineData("r20 -40 r30", false, "20 30")]
-    [InlineData("r30 z10 r10", false, "30 10")]
     [InlineData("r90", true, "")]
     [InlineData("f r70 d r60", false, "10")]
+    [InlineData("h r1 z10 r10 e q z1 r1 z1", false, "1 10 1")]
     public async Task TheArchiveKeepsEachMinutesSummary(string stretch, bool noAdmin, string readings)
     {
         var series = noAdmin ? [TestRecordings.Read(TestRecordings.NoAdmin)] : TestFiles.Series(TestRecordings.CpuLoad);
         var read = new List<Snapshot>();
+        _held = stretch.StartsWith('h') ? HeldLock() : null;
         await using (var recorder = Started(blocked: stretch.StartsWith('f')))
         {
-            foreach (var part in stretch.Split(' ').Where(part => part != "f"))
+            foreach (var part in stretch.Split(' ').Where(part => part is not ("f" or "h")))
             {
-                Run(recorder, part, series, read, With(On));
+                await RunAsync(recorder, part, series, read, With(On));
             }
         }
 
@@ -76,60 +84,32 @@ public sealed partial class ArchiveTests : IDisposable
                 .Select(each => SensorMap.Read(each, new Dictionary<string, string>())[metric].Usable!.Value).ToList();
             Assert.Equal((last.Min(), last.Average(), last.Max()), (cpu[^1].Value.Min, cpu[^1].Value.Average, cpu[^1].Value.Max), Close);
         }
+
+        await RolledUpOnceAsync(minutes, metric);
     }
 
-    [Fact]
-    public async Task EachWholeHourIsRolledUpOnceFromTheMinutes()
+    // Five minutes on, two starts of thermi: each whole hour of the minutes on disk is rolled up once, of all their readings.
+    private async Task RolledUpOnceAsync(List<ArchiveRecord> minutes, string metric)
     {
-        var read = new List<Snapshot>();
-        await using (var recorder = Recorder())
-        {
-            Run(recorder, "r150", TestFiles.Series(TestRecordings.CpuLoad), read, With(On));
-        }
-
         _clock.Advance(TimeSpan.FromMinutes(5));
         for (var start = 0; start < 2; start++)
         {
             await using var again = Recorder();
         }
 
-        var (minutes, hours) = Store().Read(TenFiftyEight, _clock.GetUtcNow());
-        var hour = Assert.Single(hours);
-        Assert.Equal(TenFiftyEight.AddMinutes(-58), hour.Start);
-        var cpu = hour.Summaries.Single(each => each.Key.Id == Cpu).Value;
-        var rolled = minutes.Where(minute => minute.Start < TenFiftyEight.AddMinutes(2))
-            .Select(minute => minute.Summaries.Single(each => each.Key.Id == Cpu).Value)
-            .Aggregate(default(Summary), (all, each) => all.Merge(each));
-        // The hour is stored in single precision, as each minute is.
-        Assert.Equal(rolled.Readings, cpu.Readings);
-        Assert.Equal((rolled.Min, rolled.Average, rolled.Max), (cpu.Min, cpu.Average, cpu.Max), Close);
-    }
-
-    // As Windows ends the session, the loop writes what the task has not taken yet, the task held here behind another thermi's
-    // lock, and the minute in progress; a tick in flight as the recorder ends writes the minute it closes itself.
-    [Fact]
-    public async Task TheMinutesLeftAsThermiEndsAreWritten()
-    {
-        var series = TestFiles.Series(TestRecordings.CpuLoad);
-        Directory.CreateDirectory(_folder);
-        var recorder = Recorder();
-        await using (new FileStream(Path.Combine(_folder, "history.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        var now = _clock.GetUtcNow();
+        var due = minutes.GroupBy(minute => ArchiveSpan.StartOf(minute.Start, ArchiveSpan.Hour))
+            .Where(hour => hour.Key + ArchiveSpan.Hour + TimeSpan.FromMinutes(2) <= now).OrderBy(hour => hour.Key).ToList();
+        var hours = Store().Read(TenFiftyEight, now).Hours;
+        Assert.Equal(due.Select(hour => hour.Key), hours.Select(hour => hour.Start));
+        foreach (var (hour, rolled) in due.Zip(hours))
         {
-            recorder.Record(On, series[0]);
-            _clock.Advance(TimeSpan.FromMinutes(1));
-            recorder.Record(On, series[1]);
-            recorder.End();
-            Assert.Equal("1 1", Readings(TenFiftyEight));
+            var merged = hour.SelectMany(minute => minute.Summaries).Where(each => each.Key.Id == metric)
+                .Aggregate(default(Summary), (all, each) => all.Merge(each.Value));
+            var stored = rolled.Summaries.FirstOrDefault(each => each.Key.Id == metric).Value;
+            Assert.Equal(hour.Sum(minute => minute.Summaries.Values.Sum(each => each.Readings)), rolled.Summaries.Values.Sum(each => each.Readings));
+            Assert.Equal((merged.Min, merged.Average, merged.Max), (stored.Min, stored.Average, stored.Max), Close);
         }
-
-        var disposed = recorder.DisposeAsync().AsTask();
-        await Stepped(disposed);
-        await disposed;
-        _clock.Advance(TimeSpan.FromMinutes(1));
-        recorder.Record(On, series[2]);
-        _clock.Advance(TimeSpan.FromMinutes(1));
-        recorder.Tick();
-        Assert.Equal("1 1 1", Readings(TenFiftyEight));
     }
 
     [Fact]
@@ -204,6 +184,7 @@ public sealed partial class ArchiveTests : IDisposable
 
     // A clear half a minute into a minute, as a reader holds the files it would delete: the oldest minutes, another version's of
     // the day, one a write cut short left beside, and a session's that gains a minute after the clear, which a drop writes anew.
+    // Then a second clear, that file held again: the next drop of a thermi that found it clean of the first takes it.
     private async Task ClearsWhileHeldAsync(IReadOnlyList<Snapshot> series, ThermiConfig on)
     {
         string[] left = [Directory.GetFiles(_folder, "minutes-*")[0], Planted("minutes-2026-12-01-zzzz.v2"), Planted("new-hours-2026-12.v1")];
@@ -215,9 +196,9 @@ public sealed partial class ArchiveTests : IDisposable
         {
             await using var recorder = Recorder();
             var read = new List<Snapshot>();
-            Run(recorder, "r30", series, read, With(on));
+            await RunAsync(recorder, "r30", series, read, With(on));
             Assert.True(await LockedAsync(store, store.Clear));
-            Run(recorder, "r40", series, read, With(on));
+            await RunAsync(recorder, "r40", series, read, With(on));
             store.AppendMinute(Minute(1), "both", session);
         }
 
@@ -230,6 +211,16 @@ public sealed partial class ArchiveTests : IDisposable
         Assert.DoesNotContain(left, File.Exists);
         Assert.All(ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records, minute => Assert.True(minute.Start >= store.ClearedAt()));
         Assert.Equal("21 1", Readings(TenFiftyEight));
+
+        Assert.True(await LockedAsync(store, store.Drop));
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        using (Held([both]))
+        {
+            Assert.True(await LockedAsync(store, store.Clear));
+        }
+
+        Assert.True(await LockedAsync(store, store.Drop));
+        Assert.False(File.Exists(both));
     }
 
     // A reader holding each file, sharing reads and writes but not deletes: where the OS has deletes wait, as Windows does,
@@ -256,21 +247,52 @@ public sealed partial class ArchiveTests : IDisposable
         return await locked;
     }
 
-    // Moves the clock while the work runs, as its waits are on it, with a moment of real time between steps for what another
-    // thread does meanwhile, as the recorder's own upkeep holding the lock: the steps alone would outrun it.
+    // Moves the clock while the work runs, as its waits are on it, a step only while no thermi holds the history's lock: the
+    // recorder's own upkeep holding it a moment of real time never runs a waiter out of its second. It gives up at Patience.
     private async Task Stepped(Task work)
     {
-        while (!work.IsCompleted)
+        var start = TimeProvider.System.GetTimestamp();
+        while (!work.IsCompleted && TimeProvider.System.GetElapsedTime(start) < Patience)
         {
-            _clock.Advance(TimeSpan.FromMilliseconds(50));
-            await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System);
+            if (LockFree())
+            {
+                _clock.Advance(TimeSpan.FromMilliseconds(50));
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(2), TimeProvider.System);
         }
+
+        Assert.True(work.IsCompleted, "The work did not end while the clock moved.");
+    }
+
+    // Whether the lock could be taken now: opened as a writer takes it, unshared, and let go at once.
+    private bool LockFree()
+    {
+        try
+        {
+            using var probe = new FileStream(Path.Combine(_folder, "history.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    private FileStream HeldLock()
+    {
+        Directory.CreateDirectory(_folder);
+        return new FileStream(Path.Combine(_folder, "history.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     private async Task RecordAsync(Action<ArchiveRecorder, Snapshot?> record, string stretch)
     {
         await using var recorder = Recorder();
-        Run(recorder, stretch, TestFiles.Series(TestRecordings.CpuLoad), [], record);
+        await RunAsync(recorder, stretch, TestFiles.Series(TestRecordings.CpuLoad), [], record);
     }
 
     // The minutes alone, which is what the history being off keeps as they were.
@@ -306,8 +328,15 @@ public sealed partial class ArchiveTests : IDisposable
 
     private static Action<ArchiveRecorder, Snapshot?> With(Settings settings) => (recorder, snapshot) => recorder.Record(settings, snapshot);
 
-    private void Run(ArchiveRecorder recorder, string part, IReadOnlyList<Snapshot> series, List<Snapshot> read, Action<ArchiveRecorder, Snapshot?> record)
+    private async Task RunAsync(
+        ArchiveRecorder recorder, string part, IReadOnlyList<Snapshot> series, List<Snapshot> read, Action<ArchiveRecorder, Snapshot?> record)
     {
+        if (part is "e" or "q")
+        {
+            await EndAsync(recorder, part);
+            return;
+        }
+
         if (part == "d")
         {
             // Once the minute closed last is on the disk, the recorder's task has nothing left to write.
@@ -336,6 +365,27 @@ public sealed partial class ArchiveTests : IDisposable
 
             _clock.Advance(TimeSpan.FromSeconds(1));
         }
+    }
+
+    // As Windows ends the session, the loop writes, itself, what the task held behind another thermi's lock has not taken
+    // and the minute in progress, the newest kept; then the lock goes. Once the recorder ends, a tick writes the minute it closes.
+    private async Task EndAsync(ArchiveRecorder recorder, string part)
+    {
+        if (part == "e")
+        {
+            recorder.End();
+            Assert.Equal(ArchiveSpan.StartOf(_clock.GetUtcNow(), ArchiveSpan.Minute), Store().LastRecorded());
+            if (_held is not null)
+            {
+                await _held.DisposeAsync();
+            }
+
+            return;
+        }
+
+        var disposed = recorder.DisposeAsync().AsTask();
+        await Stepped(disposed);
+        await disposed;
     }
 
     private sealed class Holding(List<FileStream> files) : IDisposable

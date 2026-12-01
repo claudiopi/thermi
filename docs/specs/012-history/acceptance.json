@@ -8,7 +8,7 @@
         "R2",
         "R3"
       ],
-      "description": "Given recorded series replayed through thermi's recorder on a fake clock, and a table of stretches (whole minutes past an exit, a recording without admin rights, stale readings, a sleep across a minute, a folder missing at the start and deleted midway), when it records, then the archive read back holds each minute's lowest, average, highest and readings of every usable sensor and every metric as thermi picks it, with no driver's zeros, address or time of day, no minute without a reading, the minute in progress written at the next tick and at the exit, the next minute written once the folder can be made again, and each whole hour rolled up once from the minutes on disk.",
+      "description": "Given recorded series replayed through thermi's recorder on a fake clock, and a table of stretches (whole minutes past an exit, a recording without admin rights, stale readings, a sleep across a minute then a session's end while another thermi's lock holds back the minutes to write, a folder missing at the start and deleted midway), when it records and thermi starts twice after, then the archive read back holds each minute's lowest, average, highest and readings of every usable sensor and every metric as thermi picks it, with no driver's zeros, address or time of day, no minute without a reading, the minute in progress written at the next tick and at the exit, the session's end writing what the task held back, a tick after it the minute it closes, the next minute written once the folder can be made again, and each whole hour rolled up once from the minutes on disk.",
       "check": "TheArchiveKeepsEachMinutesSummary",
       "passes": true
     },
@@ -18,7 +18,7 @@
         "R4",
         "R5"
       ],
-      "description": "Given a table of archive files (one cut in the middle of a block, a block whose CRC fails, a length or catalog or clear's time crafted past the limits, one of another format version, two sessions' files of the same day), when they are read while a writer appends, and an hour rolls up while the lock is held past a second, then a reader keeps what comes before the bad block, skips the unknown version, merges the same minute by its readings, opens nothing that blocks the writer and holds none open that stops its append, writes no block past 1 MB, and the hour waits for the next roll-up.",
+      "description": "Given a table of archive files (one cut in the middle of a block, a block whose CRC fails, a length or catalog or clear's time or file of minutes crafted past the limits, one of another format version, two sessions' files of the same day), when an hour rolls up while another thermi holds the lock past a second, and they are read while a writer appends, then the hour waits for the next roll-up, a reader keeps what comes before the bad block, skips the unknown version, merges the same minute by its readings, opens nothing that blocks the writer and holds none open that stops its append, writes no block past 1 MB, and the upkeep never holds the crafted file whole.",
       "check": "AnArchiveCutShortLosesOnlyItsTail",
       "passes": true
     },
@@ -27,7 +27,7 @@
       "covers": [
         "R6"
       ],
-      "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, a day whose minutes cannot be read, hours older than 400 days, a month of hours cut short, and minutes and hours past their sizes, when a clock a year ahead keeps it once, thermi starts with the history on and off, a minute lands in an hour already rolled up and an hour passes, then the clock ahead drops only the oldest day and month, the hours are rolled up before their minutes go, again where their minutes grew or their file was cut, the unread day stays, the old files are dropped, each kind drops its oldest file first until it fits, and the newest stay.",
+      "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, a day whose minutes cannot be read, two sessions' minutes of a past day, hours older than 400 days, a month of hours cut short, and minutes and hours past their sizes, when a clock a year ahead keeps it once, thermi starts with the history on, turned off before the next hour, a minute lands in an hour already rolled up, of today and of that past day, and an hour passes, then the clock ahead drops by their age only the oldest day it could read and the oldest month, the hours are rolled up before their minutes go, again where their minutes grew, from every session's, or their file was cut, the unread day stays, the old files are dropped, each kind drops its oldest file first until it fits, and the newest stay.",
       "check": "TheArchiveKeepsItsDaysWithinItsSize",
       "passes": true
     },
@@ -46,7 +46,7 @@
         "R10",
         "R11"
       ],
-      "description": "Given thermi recording, when the settings turn the history off and the edit is undone, the settings are not yet read or broken, an agent turns it off and on, and the history is cleared while a writer holds a minute and while files are held open, then the window asks to clear it raised, through a link or a file, and as its files refuse, then off records nothing and keeps the files, undo records again, settings unread or broken record nothing, the agent's on is refused, after the clear no reader sees anything from before it, the held files and other versions go at the next drop, a file with minutes on both sides of the clear is written anew with those after it, the next minute is written after it, the window's refused clears answer an error and delete nothing, and the size the bridge answers after its clear is what the files take.",
+      "description": "Given thermi recording, when the settings turn the history off and the edit is undone, the settings are not yet read or broken, an agent turns it off and on, and the history is cleared while a writer holds a minute and while files are held open, then cleared again with a file held, and while another thermi holds the lock, then the window asks to clear it raised, through a link or a file, and as its files refuse, then off records nothing and keeps the files, undo records again, settings unread or broken record nothing, the agent's on is refused, after the clear no reader sees anything from before it, the held files and other versions go at the next drop, after the second clear too, a file with minutes on both sides of the clear is written anew with those after it, the next minute is written after it, the window's refused clears answer an error and delete nothing, one the lock holds off answers false and deletes nothing, and the size the bridge answers after its clear is what the files take.",
       "check": "TheArchiveTurnsOffAndClears",
       "passes": true
     },

@@ -17,6 +17,26 @@ public sealed record HistoryWindow(DateTimeOffset From, DateTimeOffset To, TimeS
 public sealed record HistoryRead(HistoryAnswer Answer, IReadOnlyList<SeriesSpan> Spans);
 
 /// <summary>
+/// The ids <c>history</c> was asked for, each with what it reads, null for one it cannot; and the ids of the series those are,
+/// so the archive keeps no other of its records.
+/// </summary>
+public sealed class HistoryTargets
+{
+    internal HistoryTargets(List<(string Id, HistoryTarget? Target)> each)
+    {
+        Each = each;
+        Series = each.Select(one => one.Target?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
+    }
+
+    public IReadOnlySet<string> Series { get; }
+
+    internal List<(string Id, HistoryTarget? Target)> Each { get; }
+}
+
+/// <summary>What an id reads: the series, the offset it adds, and its kind where the id tells it.</summary>
+internal sealed record HistoryTarget(string Id, ValueSource Source, string? Name, string Series, double Offset, SensorKind? Kind);
+
+/// <summary>
 /// <c>thermi-cli history</c>: the span asked, at a step that keeps every
 /// series within <see cref="MostPoints"/> periods, and each metric, sensor or item as the archive recorded it, an item through
 /// the meter its chart reads, with its offset.
@@ -65,32 +85,33 @@ public static class HistoryReads
         return error is null ? (new HistoryWindow(start, end, ArchiveSpan.StepFor(start, end, step, MostPoints)), null) : (null, error);
     }
 
+    /// <summary>What each of <paramref name="ids"/> reads, or every metric the archive keeps when none.</summary>
+    public static HistoryTargets Targets(ThermiConfig config, IReadOnlyList<string> ids) =>
+        new([.. Asked(ids).Select(id => (id, TargetOf(config, id)))]);
+
     /// <summary>
-    /// Each of <paramref name="ids"/>, or every metric the archive keeps when none, over <paramref name="window"/> from
-    /// <paramref name="minutes"/> and <paramref name="hours"/>, at its step or the hour <see cref="ArchiveSpan.StepKept"/> raises
-    /// it to, with each period where <paramref name="points"/>; whether a
-    /// series with no reading there was ever recorded is asked of <paramref name="catalogued"/>, which reads every file.
+    /// Each of <paramref name="targets"/> over <paramref name="window"/> from <paramref name="minutes"/> and
+    /// <paramref name="hours"/>, at its step or the hour <see cref="ArchiveSpan.StepKept"/> raises it to, with each period where
+    /// <paramref name="points"/>; whether a series with no reading there was ever recorded is asked of
+    /// <paramref name="catalogued"/>, which reads every file.
     /// </summary>
     public static HistoryRead Read(
-        ThermiConfig config,
-        IReadOnlyList<string> ids,
+        HistoryTargets targets,
         HistoryWindow window,
         IEnumerable<ArchiveRecord> minutes,
         IEnumerable<ArchiveRecord> hours,
         Func<IReadOnlySet<Series>> catalogued,
         bool points)
     {
-        var targets = Asked(ids).Select(id => (id, Target: TargetOf(config, id))).ToList();
-        var wanted = targets.Select(each => each.Target?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var step = ArchiveSpan.StepKept(window.Step, window.From, window.To, minutes, hours);
-        var read = ArchiveSpan.Read(minutes, hours, window.From, window.To, step, wanted)
+        var read = ArchiveSpan.Read(minutes, hours, window.From, window.To, step, targets.Series)
             .GroupBy(span => span.Series.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         var catalog = new Lazy<IReadOnlySet<Series>>(catalogued);
         var series = new List<HistorySeries>();
         var spans = new List<SeriesSpan>();
         var unknown = new List<string>();
-        foreach (var (id, target) in targets)
+        foreach (var (id, target) in targets.Each)
         {
             var span = target is null ? null : read.GetValueOrDefault(target.Series);
             var kept = target is null || span is not null ? null
@@ -115,15 +136,11 @@ public static class HistoryReads
         return new HistoryRead(answer, spans);
     }
 
-    /// <summary>The ids of the series <see cref="Read"/> reads for <paramref name="ids"/>, so the archive keeps no other of its records.</summary>
-    public static HashSet<string> Wanted(ThermiConfig config, IReadOnlyList<string> ids) =>
-        Asked(ids).Select(id => TargetOf(config, id)?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
-
     // An address or a time of day is never recorded, as its average means nothing; only an id asks for one.
     private static IReadOnlyList<string> Asked(IReadOnlyList<string> ids) =>
         ids.Count > 0 ? ids : [.. Metrics.All.Where(metric => metric.Kind is not (SensorKind.Address or SensorKind.Time)).Select(metric => metric.Id)];
 
-    private static HistorySeries Answered(Target target, SensorKind type, SeriesSpan? span, bool points) =>
+    private static HistorySeries Answered(HistoryTarget target, SensorKind type, SeriesSpan? span, bool points) =>
         new(target.Id, target.Source, type, AgentReads.UnitOf(type))
         {
             Name = target.Name,
@@ -141,20 +158,20 @@ public static class HistoryReads
         };
 
     // What an id reads: an item its chart's meter, with the offset it adds; a metric thermi's own pick; anything else a sensor's id.
-    private static Target? TargetOf(ThermiConfig config, string id)
+    private static HistoryTarget? TargetOf(ThermiConfig config, string id)
     {
         if (id.StartsWith(AgentReads.ItemPrefix, StringComparison.Ordinal))
         {
             return ConfigEdits.Find(config, id[AgentReads.ItemPrefix.Length..]) is var (at, index)
                 && config.Overlays[at].Items[index] is var item
                 && ArchiveMeter.Of(item, config.Overlays[at]) is var (meter, offset)
-                ? new Target(id, ValueSource.Item, item.Name ?? Names.OfUnnamed(item, null, Texts.English), meter, offset, Metrics.Find(meter)?.Kind)
+                ? new HistoryTarget(id, ValueSource.Item, item.Name ?? Names.OfUnnamed(item, null, Texts.English), meter, offset, Metrics.Find(meter)?.Kind)
                 : null;
         }
 
         return Metrics.Find(id) is { } metric
-            ? new Target(id, ValueSource.Metric, Texts.English.Of(metric.Name), id, 0, metric.Kind)
-            : new Target(id, ValueSource.Sensor, null, id, 0, null);
+            ? new HistoryTarget(id, ValueSource.Metric, Texts.English.Of(metric.Name), id, 0, metric.Kind)
+            : new HistoryTarget(id, ValueSource.Sensor, null, id, 0, null);
     }
 
     // The span under the id asked, its offset added, so the answer and the CSV read as the item shows.
@@ -201,6 +218,4 @@ public static class HistoryReads
 
         return DateTimeOffset.TryParseExact(text, WithOffset, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
     }
-
-    private sealed record Target(string Id, ValueSource Source, string? Name, string Series, double Offset, SensorKind? Kind);
 }

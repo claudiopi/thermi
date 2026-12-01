@@ -57,7 +57,8 @@ internal static class ArchiveFolder
     [SupportedOSPlatform("windows")]
     private static void MakeOnWindows(string folder)
     {
-        var person = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("No user to own the history.");
+        using var identity = WindowsIdentity.GetCurrent();
+        var person = identity.User ?? throw new UnauthorizedAccessException("No user to own the history.");
         var rules = new DirectorySecurity();
         rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         IdentityReference[] owners =
