@@ -20,7 +20,7 @@ namespace Thermi.Core.Privacy;
 /// <remarks>
 /// The facts are found as plain text, apart from the forms, and both a line at a time, so neither a PC that knows many Wi-Fi
 /// networks nor a long log makes one search that runs out of time; each line as written, and as its reader may see it, with URL's and JSON's
-/// escapes undone (<see cref="EscapedText"/>), so an escape before or inside a value hides it from neither.
+/// escapes undone layer after layer (<see cref="EscapedText"/>), so an escape before or inside a value hides it from neither.
 /// </remarks>
 public sealed class PersonalData
 {
@@ -77,7 +77,7 @@ public sealed class PersonalData
 
     /// <summary>Each personal value <paramref name="text"/> shows by its form alone, as a repo's file, which knows no PC's facts.</summary>
     public static IReadOnlyList<string> Found(string text) =>
-        [.. text.Split('\n').SelectMany(Read).SelectMany(line => ByForm._rule.Matches(line.Text))
+        [.. text.Split('\n').SelectMany(EscapedText.Levels).SelectMany(line => ByForm._rule.Matches(line.Text))
             .Where(match => ByForm.Personal(match) is not null).Select(match => match.Value)];
 
     /// <summary>
@@ -92,7 +92,7 @@ public sealed class PersonalData
         for (var start = 0; start < text.Length;)
         {
             var end = text.IndexOf('\n', start) is var newline and >= 0 ? newline : text.Length;
-            foreach (var line in Read(text[start..end]))
+            foreach (var line in EscapedText.Levels(text[start..end]))
             {
                 found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, start)));
             }
@@ -102,10 +102,6 @@ public sealed class PersonalData
 
         return found.Count == 0 ? text : Replaced(text, found);
     }
-
-    // A line as written, and as its reader may see it where it has escapes to undo.
-    private static IEnumerable<EscapedText> Read(string line) =>
-        EscapedText.Of(line) is { Plain: false } read ? [EscapedText.AsWritten(line), read] : [EscapedText.AsWritten(line)];
 
     // Each fact and form a line holds.
     private IEnumerable<Hit> HitsIn(string line)
