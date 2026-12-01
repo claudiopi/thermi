@@ -106,6 +106,8 @@ export interface FakeState {
   signOuts: number;
   /** Whether the page cleared the history, after which C# answers its charts and size from none. */
   historyCleared: boolean;
+  /** Whether the clear fails, as an exception on the C# side rejects it, and clears nothing. */
+  clearFails: boolean;
   /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
   span: { ask: SpanAsk; chart: ChartView | null } | null;
 }
