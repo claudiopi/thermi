@@ -1,11 +1,11 @@
 using System.CommandLine;
 using System.Diagnostics;
-using System.Globalization;
 using System.ServiceProcess;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Frames;
+using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Pipe;
 using Thermi.Sensors.Windows.Reading;
@@ -26,7 +26,11 @@ namespace Thermi.Sensors.Windows;
 /// </summary>
 internal static class Program
 {
-    private static Task<int> Main(string[] args) => RunAsync(args, SensorHostEnvironment.Default, CancellationToken.None);
+    private static Task<int> Main(string[] args)
+    {
+        GpuChild.LoadLibrariesSafely();
+        return RunAsync(args, SensorHostEnvironment.Default, CancellationToken.None);
+    }
 
     /// <summary>What <c>thermi-sensors</c> does with <paramref name="args"/>; <paramref name="stop"/> ends serving in a terminal, as Ctrl+C does.</summary>
     internal static async Task<int> RunAsync(IReadOnlyList<string> args, SensorHostEnvironment environment, CancellationToken stop)
@@ -62,18 +66,19 @@ internal static class Program
             return await RecordFramesAsync(environment, frames);
         }
 
-        var service = request is not (SensorServe { Console: true } or SensorDump);
-        // A single dump is all it reads, so it waits for every device, however slow: one it did not wait for would be missing.
-        using var source = Open(
-            environment,
-            service ? said => environment.Log(said, EventLogEntryType.Warning) : environment.Error.WriteLine,
-            request is SensorDump { Seconds: null } ? Timeout.InfiniteTimeSpan : DeviceUpdates.Patience);
-        if (request is SensorDump dump)
+        if (request is SensorGpus)
         {
-            await DumpAsync(source, dump, environment.Time);
-            return 0;
+            return environment.OpenGpus is { } gpus ? await GpuChild.RunAsync(gpus, environment.Time, stop) : 2;
         }
 
+        if (request is SensorDump dump)
+        {
+            return await DumpAsync(environment, dump);
+        }
+
+        var service = request is not SensorServe { Console: true };
+        Action<string> say = service ? said => environment.Log(said, EventLogEntryType.Warning) : environment.Error.WriteLine;
+        using var source = HostSensorSource.Open(environment, say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)));
         return await RunOrServeAsync(source, environment, service, stop);
     }
 
@@ -201,28 +206,24 @@ internal static class Program
         return 1;
     }
 
-    private static async Task DumpAsync(ISensorSource source, SensorDump dump, TimeProvider time)
+    // Every device in this one process, the GPUs too: a dump is taken by hand, and a fault there costs only the dump. A
+    // single dump is all it reads, so it waits for every device, however slow: one it did not wait for would be missing.
+    private static async Task<int> DumpAsync(SensorHostEnvironment environment, SensorDump dump)
     {
+        using var source = environment.Open(
+            (device, took, failed) => environment.Error.WriteLine(HostSensorSource.Slow(device, took, HostSensorSource.Failure(failed))),
+            dump.Seconds is null ? Timeout.InfiniteTimeSpan : DeviceUpdates.Patience,
+            true);
         if (dump.Seconds is not { } seconds)
         {
             await File.WriteAllTextAsync(dump.File, SnapshotJson.Write(await source.ReadAsync(CancellationToken.None)));
-            return;
+            return 0;
         }
 
         await using var writer = new StreamWriter(dump.File);
-        await SeriesRecorder.RecordAsync(source.ReadAsync, writer, seconds, time, CancellationToken.None);
+        await SeriesRecorder.RecordAsync(source.ReadAsync, writer, seconds, environment.Time, CancellationToken.None);
+        return 0;
     }
-
-    private static ISensorSource Open(SensorHostEnvironment environment, Action<string> say, TimeSpan patience) =>
-        environment.Open((device, took, failed) => say(Slow(device, took, failed)), patience);
-
-    // Another program holding the board's bus, as a fan controller, is the usual cause; the log tells it from a driver that hangs.
-    private static string Slow(string device, TimeSpan took, Exception? failed) =>
-        string.Create(CultureInfo.InvariantCulture, $"Reading {device} ")
-            + (failed is null
-                ? string.Create(CultureInfo.InvariantCulture, $"took {took.TotalSeconds:0.0} s; the other devices were read without waiting for it. ")
-                : string.Create(CultureInfo.InvariantCulture, $"failed after {took.TotalSeconds:0.0} s ({failed.GetType().Name}: {failed.Message}). "))
-            + "Another program that reads or controls the same hardware, as a fan controller, may be holding it, or its driver may be resetting.";
 
     // Ctrl+C stops serving, and only serving: a dump it ends as it ends any program.
     private static async Task ServeAsync(SensorPipeServer server, TextWriter output, CancellationToken stop)

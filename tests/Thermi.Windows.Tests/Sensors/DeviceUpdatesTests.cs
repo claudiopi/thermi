@@ -126,10 +126,10 @@ public sealed class DeviceUpdatesTests
     }
 
     // On a PC whose GPU reset under a game, the service kept asking the resetting driver every second, and LibreHardwareMonitor
-    // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is not asked again until it is
-    // woken, which its rest allows from when that update returned: its values go out for 3 s from when the update came due,
-    // then as missing, and a GPU that woke is not asked until it is woken, here a second later. A device with no rest is
-    // asked again the next second, and a GPU that never read never rests.
+    // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is never asked again: its values go
+    // out for 3 s from when the update came due, then as missing, and its rest tells when it woke, from when that update
+    // returned, for the GPUs' process to ask for a successor. A device with no rest is asked again the next second, and a GPU
+    // that never read never rests.
     [Fact]
     public async Task AGpuThatFailsOrStallsRestsAMinute()
     {
@@ -148,19 +148,11 @@ public sealed class DeviceUpdatesTests
             new("/gpu-intel/0", "Lost", () => Task.FromException(new IOException("No such GPU.")), Due: true) { Rest = rest },
         ];
 
-        var (seconds, woken, woke) = (new List<(int From, int To, string Read)>(), new List<string>(), new HashSet<string>());
+        var (seconds, woke) = (new List<(int From, int To, string Read)>(), new List<string>());
         for (var second = 0; second < 64; second++)
         {
-            // As the source does once it opened the GPUs again, a pass after one woke.
-            foreach (var device in devices.Where(device => updates.Woke(device.Id)))
-            {
-                if (!woke.Add(device.Id))
-                {
-                    updates.Wake(device.Id);
-                    woken.Add($"{second} {device.Name}");
-                }
-            }
-
+            woke.AddRange(devices.Where(device => updates.Woke(device.Id) && !woke.Any(each => each.EndsWith(device.Name, StringComparison.Ordinal)))
+                .Select(device => $"{second} {device.Name}"));
             Add(seconds, second, await PassAsync(updates, devices, devices, clock));
         }
 
@@ -169,80 +161,11 @@ public sealed class DeviceUpdatesTests
                 (0, 0, "Updated Updated Updated Failed"),
                 (1, 1, "Held Held Held Failed"),
                 (2, 4, "Held Held Updated Failed"),
-                (5, 61, "Missing Missing Updated Failed"),
-                (62, 62, "Updated Missing Updated Failed"),
-                (63, 63, "Updated Updated Updated Failed"),
+                (5, 63, "Missing Missing Updated Failed"),
             ],
             seconds);
-        Assert.Equal((4, 3, 64), (failing, stalling, cpu));
-        Assert.Equal(["62 GPU", "63 iGPU"], woken);
-        Assert.False(updates.Rests("/gpu-intel/0"));
-    }
-
-    // A GPU back from its rest is read only through the GPUs opened again, an update of its own that holds back no other
-    // device, and never while a GPU's update still runs, here the iGPU's for 1.7 s. While it runs, here 5 s, the GPUs are
-    // not read, and their last values go out for 3 s, then as missing; one that failed rests again and is said, so the
-    // next opening comes a minute later, and a GPU is read once one returned well.
-    [Fact]
-    public async Task TheGpusAreOpenedAgainBeforeAGpuBackFromItsRestIsRead()
-    {
-        var clock = new FakeTimeProvider();
-        var (gpu, igpu, opened, said) = (0, 0, new List<int>(), new List<string>());
-        var blocked = new TaskCompletionSource();
-        var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
-        var second = 0;
-        var reopening = new GpuReopening(
-            updates,
-            () =>
-            {
-                opened.Add(second);
-                return opened.Count == 1 ? blocked.Task : Task.CompletedTask;
-            },
-            (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"),
-            clock);
-        string[] gpus = ["/gpu-nvidia/0", "/gpu-intel/0"];
-        DeviceUpdate[] devices =
-        [
-            new(gpus[0], "GPU", () => ++gpu == 2 ? Task.FromException(new IOException("The driver reset.")) : Task.CompletedTask, Due: true)
-            {
-                Rest = TimeSpan.FromMinutes(1),
-            },
-            new(gpus[1], "iGPU", () => ++igpu == 61 ? Task.Delay(TimeSpan.FromSeconds(1.7), clock) : Task.CompletedTask, Due: true)
-            {
-                Rest = TimeSpan.FromMinutes(1),
-            },
-            new("/cpu", "CPU", () => Task.CompletedTask, Due: true),
-        ];
-
-        var seconds = new List<(int From, int To, string Read)>();
-        for (; second < 130; second++)
-        {
-            // The first opening, from second 63, fails 5 s later.
-            if (second == 68)
-            {
-                blocked.SetException(new IOException("The driver is still resetting."));
-            }
-
-            var (reopen, wait) = reopening.Next(gpus);
-            DeviceUpdate[] due = [.. reopen, .. devices.Select(device => device with { Due = !(wait && gpus.Contains(device.Id)) })];
-            Add(seconds, second, await PassAsync(updates, due, devices, clock));
-        }
-
-        Assert.Equal(
-            [
-                (0, 0, "Updated Updated Updated"),
-                (1, 4, "Held Updated Updated"),
-                (5, 59, "Missing Updated Updated"),
-                (60, 62, "Missing Held Updated"),
-                (63, 122, "Missing Missing Updated"),
-                (123, 127, "Missing Updated Updated"),
-                (128, 128, "Missing Held Updated"),
-                (129, 129, "Updated Updated Updated"),
-            ],
-            seconds);
-        Assert.Equal([63, 122, 128], opened);
-        Assert.Equal(3, gpu);
-        Assert.Equal(["the GPUs again IOException"], said);
+        Assert.Equal((2, 2, 64), (failing, stalling, cpu));
+        Assert.Equal(["61 GPU", "62 iGPU"], woke);
     }
 
     // A pass a second, as the service's: when a device stalls it waits the patience on the fake clock, the real one only

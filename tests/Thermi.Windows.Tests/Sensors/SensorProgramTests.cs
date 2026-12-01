@@ -316,7 +316,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
 
     private Task<int> RunAsync(string[] args)
     {
-        var environment = new SensorHostEnvironment((_, patience) => _sensors.Open(_clock, patience), _host, _out, _error, (said, _) => _logged.Enqueue(said))
+        var environment = new SensorHostEnvironment((_, wait, _) => _sensors.Open(_clock, wait), _host, _out, _error, (said, _) => _logged.Enqueue(said))
         {
             PipeName = _pipeName,
             UserLog = Path.Combine(_folder, "thermi-sensors.log"),

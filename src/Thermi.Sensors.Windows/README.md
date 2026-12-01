@@ -7,6 +7,7 @@ Fewer dependencies in a SYSTEM process is a security property, so it takes no lo
 | Folder | What lives there |
 | --- | --- |
 | `Reading` | LibreHardwareMonitor, each device updated on its own thread, so one that stalls holds back none (`docs/adr/0015-a-stalled-device-holds-back-none.md`), and what the service mends before it sends. |
+| `Gpus` | The GPUs read in a process of their own, `thermi-sensors --gpus`, so a driver's fault or reset ends only that process (`docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`): the child, how the host starts it, and the host's side, which starts, reads, replaces and ends it. |
 | `Pipe` | The `thermi-sensors` pipe, whose clients it takes in and hands to Core's `SnapshotBroadcast`, which sends the whole snapshot once, then the values alone (`docs/adr/0012-sensor-pipe-catalog-once.md`). |
 | `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes. |
 | `Frames` | The frames games present, from ETW (`docs/adr/0014-frames-from-etw.md`). |
@@ -17,7 +18,7 @@ Fewer dependencies in a SYSTEM process is a security property, so it takes no lo
 Entry points worth knowing:
 
 - `Program.cs` reads the arguments and runs the service, a console, a dump, a watchdog or an install.
-- `Reading/LhmSensorSource.cs` is the only class that talks to LibreHardwareMonitor.
+- `Reading/LhmSensorSource.cs` and `Gpus/LhmGpus.cs` are the only classes that talk to LibreHardwareMonitor: the host's own devices, and the GPUs in their own process.
 - `Pipe/SensorPipeServer.cs` takes in each client of the pipe and hands it to Core's `SnapshotBroadcast`, which writes each snapshot to every client and ends the process when a read hangs past 60 s, so Windows restarts it.
 - `Updates/Updater.cs` checks the channel and takes a version only when its signatures hold; `Updates/UpdateBuild.cs` says whether this build updates at all.
 

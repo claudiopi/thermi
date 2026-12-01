@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security;
 using Thermi.Core.Sensors;
+using Thermi.Core.Pipe;
 using Thermi.Sensors.Windows.Frames;
+using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Reading;
 
 namespace Thermi.Sensors.Windows.Service;
@@ -15,18 +17,19 @@ internal interface ISensorSource : IDisposable
 
 /// <summary>
 /// What <c>thermi-sensors</c> reaches outside its own code, which tests replace with their own: the sensors, opened only
-/// once the arguments make sense, told where to say a device that updates slowly or fails and how long to wait for each
-/// device, the clock, the terminal it answers in, the log its services write to, the pipe it serves, and the traces of presents.
+/// once the arguments make sense, told where to say a device that updates slowly or fails, how long to wait for each
+/// device and whether to read the GPUs too, the clock, the terminal it answers in, the log its services write to, the pipe
+/// it serves, the traces of presents, and the GPUs' processes a host starts and what one of them reads.
 /// </summary>
 internal sealed record SensorHostEnvironment(
-    Func<Action<string, TimeSpan, Exception?>, TimeSpan, ISensorSource> Open,
+    Func<Action<string, TimeSpan, Exception?>, TimeSpan, bool, ISensorSource> Open,
     TimeProvider Time,
     TextWriter Out,
     TextWriter Error,
     Action<string, EventLogEntryType> Log)
 {
     public static SensorHostEnvironment Default { get; } = new(
-        (slow, patience) => new LhmSensorSource(TimeProvider.System, slow, patience),
+        (slow, patience, gpus) => new LhmSensorSource(TimeProvider.System, slow, patience, gpus),
         TimeProvider.System,
         Console.Out,
         Console.Error,
@@ -35,7 +38,18 @@ internal sealed record SensorHostEnvironment(
         Trace = () => new PresentTrace(TimeProvider.System),
         Recording = () => new PresentTrace(TimeProvider.System, PresentTrace.RecordingName),
         SessionEnds = User.SessionEnd.Watch,
+        Gpus = GpuChildren.Shipped,
+        OpenGpus = () => new GpuReads(TimeProvider.System, LhmGpus.OfThisPc(), DeviceUpdates.Patience, SnapshotBroadcast.End),
     };
+
+    /// <summary>
+    /// The GPUs' processes a host reads its GPUs through (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md);
+    /// without them, a host reads no GPU.
+    /// </summary>
+    public GpuChildren? Gpus { get; init; }
+
+    /// <summary>What <c>--gpus</c> reads: the library's GPUs, or in tests a recording's; without it, <c>--gpus</c> exits with 2.</summary>
+    public Func<IGpuSource>? OpenGpus { get; init; }
 
     /// <summary>What tells the service of the presents games make, for their FPS; without it, the service serves no frames.</summary>
     public Func<IPresentTrace>? Trace { get; init; }

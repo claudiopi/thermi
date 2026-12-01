@@ -19,6 +19,12 @@ internal sealed record SensorDump(string File, int? Seconds) : ISensorRequest;
 /// <summary><c>--frames &lt;file&gt; --seconds &lt;n&gt;</c>: every present of every process for a while, as ids and times.</summary>
 internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
 
+/// <summary>
+/// <c>--gpus</c>: the GPUs' process, which a host starts and reads through a pipe
+/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md).
+/// </summary>
+internal sealed record SensorGpus : ISensorRequest;
+
 /// <summary><c>--elevated</c>: the <c>thermi-elevated</c> service, which runs one of the window's fixes as SYSTEM.</summary>
 internal sealed record SensorElevated : ISensorRequest;
 
@@ -57,7 +63,7 @@ internal static class SensorCommands
         var root = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
             options.Console, options.Dump, options.Frames, options.Seconds, options.Elevated, options.Watch, options.Adopt, options.Product,
-            options.Undo, options.Forget, options.Remove, options.User,
+            options.Undo, options.Forget, options.Remove, options.User, options.Gpus,
         };
         root.Validators.Add(result => Validate(result, root, options));
         var parsed = root.Parse(args);
@@ -87,7 +93,8 @@ internal static class SensorCommands
             result.AddError("--product needs --adopt.");
         }
 
-        foreach (var mode in new Option[] { options.Elevated, options.Watch, options.Adopt, options.Undo, options.Forget, options.Remove, options.User })
+        Option[] modes = [options.Elevated, options.Watch, options.Adopt, options.Undo, options.Forget, options.Remove, options.User, options.Gpus];
+        foreach (var mode in modes)
         {
             Alone(result, mode, [.. root.Options.Where(other => other != mode && !options.Goes(mode, other))]);
         }
@@ -144,17 +151,25 @@ internal static class SensorCommands
 
         public Option<bool> User { get; } = new("--user") { Description = "Serves readings as this user, which the overlay starts.", Hidden = true };
 
+        public Option<bool> Gpus { get; } = new("--gpus") { Description = "Reads the GPUs for the host that starts it.", Hidden = true };
+
         /// <summary>Whether <paramref name="other"/> may go with the mode <paramref name="mode"/>: an MSI's product, or a switch as the user.</summary>
         public bool Goes(Option mode, Option other) =>
             (mode == Adopt && other == Product)
             || (other == User && (mode == Watch || mode == Adopt || mode == Undo || mode == Forget || mode == Remove))
             || (mode == User && (other == Watch || other == Adopt || other == Product || other == Undo || other == Forget || other == Remove));
 
-        public ISensorRequest Request(ParseResult parsed) =>
+        public ISensorRequest Request(ParseResult parsed) => ProcessOf(parsed) ?? InstallOf(parsed) ?? ReadOf(parsed);
+
+        // The modes that are a process of their own: a service, the GPUs' process or a switch's watchdog.
+        private ISensorRequest? ProcessOf(ParseResult parsed) =>
             parsed.GetValue(Elevated) ? new SensorElevated()
+            : parsed.GetValue(Gpus) ? new SensorGpus()
             : parsed.GetValue(Watch) is { } to ? new SensorSwitch(to, parsed.GetValue(User))
-            : InstallOf(parsed) is { } install ? install
-            : parsed.GetValue(Frames) is { } recording ? new SensorFrames(recording, parsed.GetValue(Seconds)!.Value)
+            : null;
+
+        private ISensorRequest ReadOf(ParseResult parsed) =>
+            parsed.GetValue(Frames) is { } recording ? new SensorFrames(recording, parsed.GetValue(Seconds)!.Value)
             : parsed.GetValue(Dump) is { } file ? new SensorDump(file, parsed.GetValue(Seconds))
             : new SensorServe(parsed.GetValue(Console), parsed.GetValue(User));
 
