@@ -40,6 +40,9 @@ internal sealed record WindowEnvironment(
     /// <summary>Where WebView2's runtime is looked for: null for the one installed, wherever Windows has it.</summary>
     public string? BrowserFolder { get; init; }
 
+    /// <summary>Loads WebView2's library, which Windows may refuse.</summary>
+    public Action WebView { get; init; } = WebPage.Load;
+
     /// <summary>The ping <see cref="Sensors"/> adds, which follows the window's settings while it is open; null for none.</summary>
     public PingFeed? Ping { get; init; }
 

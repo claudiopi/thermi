@@ -2289,6 +2289,9 @@
   <data name="WindowText.WebViewMissing" xml:space="preserve">
     <value>It needs Microsoft Edge WebView2 Runtime, which Windows usually includes and this PC lacks. The overlay keeps working. Open its download page?</value>
   </data>
+  <data name="WindowText.WebViewRefused" xml:space="preserve">
+    <value>Windows refused a file of Microsoft Edge WebView2 that it needs, as Smart App Control does with a file it can't trust. The overlay keeps working, and the log names the file.</value>
+  </data>
   <data name="WindowText.PageEndedTitle" xml:space="preserve">
     <value>The settings window stopped</value>
   </data>

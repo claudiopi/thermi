@@ -2,8 +2,13 @@ using Thermi.App.Link;
 using Thermi.App.Window;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
+using Thermi.Windows.Logging;
 using Thermi.Windows.Win32;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Thermi.Windows.Ui.Web;
 
@@ -16,6 +21,11 @@ internal static class WindowSession
     /// <summary>Shows the window and returns once it has closed; a failure on its thread is thrown here.</summary>
     public static void Run(WindowStart start)
     {
+        if (Refused(start))
+        {
+            return;
+        }
+
         var turn = new WindowTurn();
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(turn);
@@ -52,6 +62,23 @@ internal static class WindowSession
         finally
         {
             SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    // Smart App Control refuses a library whose vendor's signature is gone; the window says so instead of only logging it.
+    private static bool Refused(WindowStart start)
+    {
+        try
+        {
+            start.Environment.WebView();
+            return false;
+        }
+        catch (Exception ex) when (ex is FileLoadException or FileNotFoundException or BadImageFormatException)
+        {
+            start.Environment.Log.WebViewRefused(ex);
+            const MESSAGEBOX_STYLE Style = MESSAGEBOX_STYLE.MB_OK | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND;
+            PInvoke.MessageBox(HWND.Null, start.Texts.Of(WindowText.WebViewRefused), start.Texts.Of(WindowText.WebViewMissingTitle), Style);
+            return true;
         }
     }
 

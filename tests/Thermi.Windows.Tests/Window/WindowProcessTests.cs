@@ -70,14 +70,21 @@ public sealed class WindowProcessTests : IDisposable
         Assert.IsType<DirectoryNotFoundException>(run.Exception?.InnerException);
     }
 
-    // Where WebView2's runtime is missing, the window says so in a message box, instead of vanishing with nothing but a
-    // line in the log; answered No, it closes and the session ends without failing.
-    [Fact]
-    public async Task WithoutWebView2TheWindowSaysWhyAndCloses()
+    // Where WebView2's runtime is missing, or Windows refuses its library, as Smart App Control refuses one whose signature
+    // is gone, the window says so in a message box, instead of vanishing with nothing but a line in the log; answered, it
+    // closes and the session ends without failing.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithoutWebView2TheWindowSaysWhyAndCloses(bool refused)
     {
         var settings = await _folder.LoadedAsync();
         var empty = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(_folder.File)!, "no-runtime")).FullName;
-        var environment = Environment() with { BrowserFolder = empty, DataFolder = Path.GetDirectoryName(_folder.File)! };
+        var environment = Environment() with { DataFolder = Path.GetDirectoryName(_folder.File)! };
+        environment = refused
+            ? environment with { WebView = () => throw new FileLoadException(Blocked, "Microsoft.Web.WebView2.Core, Version=1.0.4370.26") }
+            : environment with { BrowserFolder = empty };
+
         var told = false;
 
         TestWindows.OnOwnDesktop(() =>
@@ -89,6 +96,7 @@ public sealed class WindowProcessTests : IDisposable
                 {
                     told = true;
                     PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDNO, 0);
+                    PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDOK, 0);
                 }
             };
             var timer = PInvoke.SetTimer(HWND.Null, 0, 50, answer);
@@ -99,6 +107,9 @@ public sealed class WindowProcessTests : IDisposable
 
         Assert.True(told);
     }
+
+    // What Windows threw at the 12900K's thermi 0.9.1 as Smart App Control refused the library.
+    private const string Blocked = "An Application Control policy has blocked this file. (0x800711C7)";
 
     private WindowEnvironment Environment() =>
         new(
