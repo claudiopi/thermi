@@ -42,7 +42,7 @@ Beyond its own files, installing thermi makes these changes:
 | Windows | The PawnIO driver, when installed (see above) | Stays: it is a program of its own, with its own entry in Installed apps |
 | Linux | The sensor service, `thermi-sensors`, which its socket starts, running as a system user and group, `thermi`, with no home and no shell | The service goes; the user and group stay, and the .deb keeps the socket's enable link until a purge |
 | Linux | A udev rule that lets the `thermi` group read the CPU's energy counters, for its power. The kernel otherwise lets only root read them, since a side channel was found in them | Removed; the counters keep the group's access until the next restart |
-| Linux | The .deb's AppArmor profile, which lets thermi's program create the user namespaces WebKit's sandbox needs for the settings window. Ubuntu 24.04 and later otherwise keep them from programs with no profile | Unloaded; the file stays until a purge |
+| Linux | The .deb's AppArmor profile, which lets thermi's program create the user namespaces WebKit's sandbox needs for the settings window. Ubuntu 24.04 and later otherwise keep them from programs with no profile | Unloaded until the next boot; the file stays, and loads again at boot, until a purge |
 | Linux | The overlay starts in every signed-in session when the package installs | — |
 | Linux | Starting at sign-in, which thermi's first start turns on in your user's systemd units | Removed |
 | Linux | On GNOME, thermi turns on its extension in your settings | The setting stays |
