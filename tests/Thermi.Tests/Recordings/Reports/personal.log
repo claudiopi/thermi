@@ -21,4 +21,7 @@
 2026-11-22 15:30:40.200 +00:00 81.200123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: [{"kind":"thermi","field":"refresh","value":2},{"kind":"thermi","field":"pingHost","value":"wan.example.org"}]
 2026-11-22 15:30:40.210 +00:00 81.210123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"refresh","value":3}
 2026-11-22 15:30:40.220 +00:00 81.220123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":null}
+2026-11-22 15:30:40.221 +00:00 81.221123 4242 INF Thermi.Fixture: Sensor as a URL writes it /nic/%7B3F2504E0-4F89-41D3-9A0C-0305E82C3302%7D/data/2, again %7B3F2504E0-4F89-41D3-9A0C-0305E82C3301%7D
+2026-11-22 15:30:40.222 +00:00 81.222123 4242 INF Thermi.Fixture: As JSON escapes it \u007B3F2504E0-4F89-41D3-9A0C-0305E82C3303\u007D and \u002710.0.0.8\u0027, a backslash \\u0027 as written
+2026-11-22 15:30:40.223 +00:00 81.223123 4242 INF Thermi.Fixture: A MAC in a URL 02%3A00%3A5e%3A10%3A00%3A03, a folder C%3A%5CUsers%5Chazel%5CMusic and C%3A%5CUsers%5Crowan%5CMusic, 100%25 and 50%
 2026-11-22 15:30:40.230 +00:00 81.230123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"cut.exa

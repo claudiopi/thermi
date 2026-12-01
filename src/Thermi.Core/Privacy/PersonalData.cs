@@ -18,8 +18,9 @@ namespace Thermi.Core.Privacy;
 /// no rule tells the two apart.
 /// </summary>
 /// <remarks>
-/// The facts are found as plain text, apart from the forms, and the forms a line at a time, so neither a PC that knows many
-/// Wi-Fi networks nor a long log makes one search that runs out of time.
+/// The facts are found as plain text, apart from the forms, and both a line at a time, so neither a PC that knows many Wi-Fi
+/// networks nor a long log makes one search that runs out of time; each line as its reader sees it, with URL's and JSON's
+/// escapes undone (<see cref="EscapedText"/>), so an escape before or inside a value hides it from neither.
 /// </remarks>
 public sealed class PersonalData
 {
@@ -76,7 +77,8 @@ public sealed class PersonalData
 
     /// <summary>Each personal value <paramref name="text"/> shows by its form alone, as a repo's file, which knows no PC's facts.</summary>
     public static IReadOnlyList<string> Found(string text) =>
-        [.. ByForm._rule.Matches(text).Where(match => ByForm.Personal(match) is not null).Select(match => match.Value)];
+        [.. text.Split('\n').SelectMany(line => ByForm._rule.Matches(EscapedText.Of(line).Text))
+            .Where(match => ByForm.Personal(match) is not null).Select(match => match.Value)];
 
     /// <summary>
     /// <paramref name="text"/> with each personal value replaced by its placeholder, the one it had in every text before; the
@@ -86,23 +88,42 @@ public sealed class PersonalData
     public string Scrub(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var found = FactsIn(text);
+        var found = new List<Hit>();
         for (var start = 0; start < text.Length;)
         {
             var end = text.IndexOf('\n', start) is var newline and >= 0 ? newline : text.Length;
-            for (var match = _rule.Match(text, start, end - start); match.Success; match = match.NextMatch())
-            {
-                if (Personal(match) is var (part, kind, key))
-                {
-                    var bare = match.Groups["value"].Success && text[part.Index - 1] != '"';
-                    found.Add(new Hit(match.Index, match.Length, Known: false, part.Index, part.Length, kind, key, bare));
-                }
-            }
-
+            var line = EscapedText.Of(text[start..end]);
+            found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, start)));
             start = end + 1;
         }
 
         return found.Count == 0 ? text : Replaced(text, found);
+    }
+
+    // Each fact and form a line holds, as its reader sees it.
+    private IEnumerable<Hit> HitsIn(string line)
+    {
+        foreach (var fact in FactsIn(line))
+        {
+            yield return fact;
+        }
+
+        for (var match = _rule.Match(line); match.Success; match = match.NextMatch())
+        {
+            if (Personal(match) is var (part, kind, key))
+            {
+                var bare = match.Groups["value"].Success && line[part.Index - 1] != '"';
+                yield return new Hit(match.Index, match.Length, Known: false, part.Index, part.Length, kind, key, bare);
+            }
+        }
+    }
+
+    // A hit where it was written in the whole text, escapes and all.
+    private static Hit Placed(Hit hit, EscapedText line, int offset)
+    {
+        var (start, length) = line.Written(hit.Start, hit.Length);
+        var (part, partLength) = line.Written(hit.Part, hit.PartLength);
+        return hit with { Start = offset + start, Length = length, Part = offset + part, PartLength = partLength };
     }
 
     // Each hit from the left, a fact before a form where both start, and the longer first, as one search would take them; one
