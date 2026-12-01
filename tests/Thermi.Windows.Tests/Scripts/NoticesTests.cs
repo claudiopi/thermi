@@ -61,8 +61,7 @@ public sealed class NoticesTests : IDisposable
     }
 
     // A program built for one system, whose one package leads through runtime.native.* to a package for Windows, as real lock
-    // files do; a resource's case gives that
-    // package a real DLL, which carries the PCI and USB ID databases.
+    // files do; a resource's case gives Fake a real DLL, which carries the PCI and USB ID databases.
     private void Make(string made)
     {
         var system = made == "a package for another system" ? "linux-x64" : "win-x64";
