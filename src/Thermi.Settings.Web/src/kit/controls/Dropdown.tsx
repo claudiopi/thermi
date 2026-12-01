@@ -1,4 +1,4 @@
-import { Combobox, Option, makeStyles, mergeClasses, tokens, useMergedRefs } from '@fluentui/react-components';
+import { Combobox, Option, makeStyles, mergeClasses, tokens, useMergedRefs, type PositioningShorthand } from '@fluentui/react-components';
 import { steady } from '../steady';
 import { useState, type KeyboardEvent, type Ref } from 'react';
 import { fluentRef } from '../fluentRef';
@@ -41,6 +41,11 @@ export interface DropdownProps {
   ref?: Ref<HTMLInputElement>;
 }
 
+// Fluent sizes its list to the box's drawn width unless the key is there and undefined, which its types do not allow; the
+// list's own style sizes it instead (see `listbox`).
+const under = { matchTargetSize: undefined } as unknown as PositioningShorthand;
+const underEnd = { ...(under as object), position: 'below', align: 'end' } as PositioningShorthand;
+
 const useStyles = makeStyles({
   dropdown: {
     minWidth: '160px',
@@ -52,7 +57,9 @@ const useStyles = makeStyles({
   option: { display: 'flex', gap: '12px', width: '100%' },
   name: { flex: '1', minWidth: '0' },
   aside: { color: text.secondary, fontVariantNumeric: 'tabular-nums' },
-  listbox: { maxHeight: '320px', backgroundColor: tokens.colorNeutralBackground1 },
+  // The list takes the box's width from the layout, inline under it, not Fluent's copy of the box's drawn width: a dialog
+  // scaling in redraws the box at each frame, and a list resized in a ResizeObserver's callback is a ResizeObserver loop.
+  listbox: { width: '100%', boxSizing: 'border-box', maxHeight: '320px', backgroundColor: tokens.colorNeutralBackground1 },
   wide: { minWidth: '356px' },
   detail: { color: text.secondary },
   // Fluent's box keeps the width of twenty letters, which would push the chevron out of a narrow dropdown.
@@ -229,7 +236,7 @@ function DropdownBoxDrawn({
       appearance={inline ? 'underline' : 'outline'}
       inlinePopup
       listbox={{ className: mergeClasses(styles.listbox, wide && styles.wide) }}
-      {...(wide ? { positioning: 'below-end' as const } : {})}
+      positioning={wide ? underEnd : under}
       // A sensor's name, as "Core (Tctl/Tdie)", is no word to check.
       input={{ className: mergeClasses(styles.input, inline && styles.inlineInput), spellCheck: false }}
       aria-label={label}
