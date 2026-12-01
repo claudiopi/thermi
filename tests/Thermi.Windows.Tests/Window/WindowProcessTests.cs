@@ -85,7 +85,6 @@ public sealed class WindowProcessTests : IDisposable
             ? environment with { LoadWebView = () => throw new FileLoadException(Blocked, "Microsoft.Web.WebView2.Core, Version=1.0.4370.26") }
             : environment with { BrowserFolder = empty };
 
-        var told = false;
         bool? mutexFree = null;
         var ticks = 0;
 
@@ -96,9 +95,9 @@ public sealed class WindowProcessTests : IDisposable
                 var box = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "#32770", null);
                 if (!box.IsNull && PInvoke.IsWindowVisible(box))
                 {
-                    // No, which closes the box with OK alone too, as a posted OK does not; asked each tick, as a box just shown may drop it.
                     mutexFree ??= MutexFree();
-                    told = true;
+
+                    // No, which closes the box with OK alone too, as a posted OK does not; each tick, as a box just shown may drop it.
                     PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDNO, 0);
                 }
                 else if (++ticks == GiveUp)
@@ -113,7 +112,6 @@ public sealed class WindowProcessTests : IDisposable
             GC.KeepAlive(answer);
         });
 
-        Assert.True(told);
         Assert.Equal(refused, mutexFree);
         Assert.Single(_folder.Log.Entries, entry => entry.Error is not null && (entry.Error is FileLoadException) == refused);
     }
