@@ -1,5 +1,3 @@
-using Thermi.Core.Bridge;
-
 namespace Thermi.Linux.Gnome;
 
 /// <summary>Where thermi's extension stands in the person's GNOME Shell settings once thermi asked to turn it on.</summary>
@@ -18,7 +16,8 @@ internal enum ShellSwitch
 /// <summary>
 /// Whether thermi's extension is on in the person's GNOME Shell settings, which the Shell reads at each sign-in and follows
 /// as they change. A package only puts the extension's files in place, which GNOME leaves off: thermi turns it on, unless
-/// the person turned it off, or every extension of theirs.
+/// the person turned it off, or every extension of theirs. One they turned off thermi turns on only when they press the
+/// window's button for it.
 /// </summary>
 internal static class ShellSettings
 {
@@ -58,18 +57,18 @@ internal static class ShellSettings
         return settings is null || TurnedOff(settings);
     }
 
-    public static ExtensionState? FixOf(ShellExtensionState state) => state switch
+    /// <summary>
+    /// Whether the next sign-in shows the overlays, where <paramref name="unread"/> says the running Shell has yet to read
+    /// the extension, which it reads then: not where the person turned it off, or every extension of theirs.
+    /// </summary>
+    public static bool NextSignInShows(bool unread) => unread && !TurnedOff();
+
+    /// <summary>Whether the person turned every extension of theirs off, a switch of theirs alone.</summary>
+    public static bool AllTurnedOff()
     {
-        ShellExtensionState.Missing => ExtensionState.Missing,
-        // The package's copy, which the Shell reads at the next sign-in: a copy from extensions.gnome.org would be a second.
-        // One the person turned off a sign-in would not show, so it is off.
-        ShellExtensionState.Unread => TurnedOff() ? ExtensionState.Disabled : ExtensionState.NextSignIn,
-        ShellExtensionState.Off => ExtensionState.Disabled,
-        ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
-        // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
-        ShellExtensionState.Ours or ShellExtensionState.Earlier or ShellExtensionState.Starting => ExtensionState.Enabled,
-        _ => null,
-    };
+        using var settings = Open();
+        return settings is null || settings.GetBoolean(AllOff);
+    }
 
     /// <summary>
     /// Turns the extension the person turned off on again, as they asked: false where every extension of theirs is off, a

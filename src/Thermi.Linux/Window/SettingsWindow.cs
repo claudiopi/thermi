@@ -37,6 +37,8 @@ internal sealed class SettingsWindow : IDisposable
     private readonly Gtk.EventControllerLegacy _presses;
     private bool _shown;
 
+    private (bool Said, string? Fix) _fixSaid;
+
     // A coming in front the trace has not said yet, and the item it shows.
     private (bool Waiting, string? Item) _fronted;
 
@@ -76,7 +78,11 @@ internal sealed class SettingsWindow : IDisposable
         _bridge.Readings += OnReadings;
         _bridge.Picked += OnPicked;
         host.Window = _window;
-        host.DesktopChanged = bridge.DesktopChanged;
+        host.DesktopChanged = () =>
+        {
+            bridge.DesktopChanged();
+            TraceFix(first: false);
+        };
         host.Captioned = Caption;
         _window.SetChild(_view);
         _view.LoadUri(Origin + PageFiles.Index);
@@ -299,10 +305,25 @@ internal sealed class SettingsWindow : IDisposable
                 return true;
             }
 
-            _trace?.Write(TraceEvents.ExtensionFix, _desktop().ExtensionFix is { } fix ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{fix}") : null);
+            TraceFix(first: true);
             _trace?.Write(TraceEvents.WindowShown, _item);
             return false;
         });
+    }
+
+    private void TraceFix(bool first)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        var fix = _desktop().ExtensionFix is { } now ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{now}") : null;
+        if (first || (_fixSaid is (true, var said) && said != fix))
+        {
+            _fixSaid = (true, fix);
+            _trace.Write(TraceEvents.ExtensionFix, fix);
+        }
     }
 
     // The message is let go once read: GirCore warns of one the collector takes while WebKit still holds it.

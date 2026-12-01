@@ -269,7 +269,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
 
     /// <summary>
     /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, where the Shell has yet to read the
-    /// package's copy, signs out behind GNOME's own dialog: true once it runs or was asked; false when declined or failed.
+    /// package's copy, signs out behind GNOME's own dialog, or turns that copy on in the person's settings where they turned
+    /// it off: true once it runs or was asked; false when declined or failed.
     /// </summary>
     public async Task<bool> InstallExtension()
     {
@@ -283,12 +284,12 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             return await LinuxFixes.SignOut();
         }
 
-        // The Shell's own switch knows nothing of a copy it has yet to read: the person's settings turn it on for the next
-        // sign-in, which the window then offers.
+        // The Shell's own switch knows nothing of a copy it has yet to read, and says no change of it: the person's settings
+        // turn it on for the next sign-in, which the window then offers.
         if (fix == ExtensionState.Disabled && _link.State() == Gnome.ShellExtensionState.Unread)
         {
             var on = Gnome.ShellSettings.TurnOnTurnedOff();
-            _extension = ExtensionOf();
+            Changed();
             return on;
         }
 
@@ -385,7 +386,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The desktop did not open {Target}")]
     private static partial void OpenRefused(ILogger logger, string target, Exception error);
 
-    private ExtensionState? ExtensionOf() => _link is null || !_gnome ? null : Gnome.ShellSettings.FixOf(_link.State());
+    private ExtensionState? ExtensionOf() => _link is null || !_gnome ? null : LinuxFixes.ExtensionFix(_link.State());
 
     // The desktop's look or the extension changed: the extension is asked again, as a sign-in or the Shell may have changed it.
     private void Changed()

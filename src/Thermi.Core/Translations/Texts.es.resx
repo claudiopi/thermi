@@ -2202,7 +2202,7 @@
     <value>La extensión de thermi para GNOME Shell está desactivada.</value>
   </data>
   <data name="WindowText.ExtensionDisabledMore" xml:space="preserve">
-    <value>El overlay aparece en cuanto se active.</value>
+    <value>El overlay la necesita activada.</value>
   </data>
   <data name="WindowText.ExtensionOtherVersion" xml:space="preserve">
     <value>La extensión de thermi para GNOME Shell es de otra versión de thermi.</value>

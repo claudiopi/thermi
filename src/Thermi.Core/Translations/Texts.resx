@@ -2164,7 +2164,7 @@
     <value>thermi's GNOME Shell extension is off.</value>
   </data>
   <data name="WindowText.ExtensionDisabledMore" xml:space="preserve">
-    <value>The overlay shows as soon as it is on.</value>
+    <value>The overlay needs it on.</value>
   </data>
   <data name="WindowText.ExtensionOtherVersion" xml:space="preserve">
     <value>thermi's GNOME Shell extension is for another version of thermi.</value>

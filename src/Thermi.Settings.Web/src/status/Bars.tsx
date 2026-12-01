@@ -172,8 +172,9 @@ function ServiceBar({ data }: { data: WindowData }) {
 
 /**
  * The GNOME Shell extension's bar, while C# offers its fix: missing, to install behind GNOME's own prompt, or off, to
- * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
- * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
+ * turn on, which for a copy the Shell has yet to read turns it on for the next sign-in; refused, it says so and offers it
+ * again. Installed, on and not read by the Shell, the window shows nothing but that (SignInFirst). Once the Shell has it
+ * on, or nothing of thermi's can turn it on, C# offers no fix and the bar goes.
  */
 function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   const t = useText();

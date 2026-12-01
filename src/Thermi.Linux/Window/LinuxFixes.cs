@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Linux.Agents;
 
 namespace Thermi.Linux.Window;
@@ -5,7 +6,7 @@ namespace Thermi.Linux.Window;
 /// <summary>
 /// What the window starts on Linux: the overlay, as the person's user unit, the stopped sensor service, whose socket
 /// polkit's prompt starts, and GNOME's sign-out, which its own dialog confirms. thermi itself never runs as root; GNOME's
-/// extension is the Shell's, through <see cref="Gnome.ShellLink"/>.
+/// extension is the Shell's, through <see cref="Gnome.ShellLink"/>, and its fix the one <see cref="ExtensionFix"/> picks.
 /// </summary>
 internal static class LinuxFixes
 {
@@ -49,6 +50,24 @@ internal static class LinuxFixes
     public static Task<bool> SignOut() => RunAsync("/usr/bin/gdbus", [
         "call", "--session", "--dest", "org.gnome.SessionManager", "--object-path", "/org/gnome/SessionManager",
         "--method", "org.gnome.SessionManager.Logout", "0"]);
+
+    /// <summary>
+    /// The extension's fix the window offers where the Shell says it stands, or none. The package's copy, which the Shell
+    /// has yet to read, shows at the next sign-in, unless the person turned it off: then it is off, which the window turns
+    /// on for that sign-in, but not with every extension of theirs off, which nothing of thermi's turns on.
+    /// </summary>
+    public static ExtensionState? ExtensionFix(Gnome.ShellExtensionState state) => state switch
+    {
+        Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
+        // A sign-in, not an install: a copy from extensions.gnome.org would be a second.
+        Gnome.ShellExtensionState.Unread when Gnome.ShellSettings.NextSignInShows(unread: true) => ExtensionState.NextSignIn,
+        Gnome.ShellExtensionState.Unread when Gnome.ShellSettings.AllTurnedOff() => null,
+        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
+        Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
+        // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
+        Gnome.ShellExtensionState.Ours or Gnome.ShellExtensionState.Earlier or Gnome.ShellExtensionState.Starting => ExtensionState.Enabled,
+        _ => null,
+    };
 
     // Unbounded: polkit's prompt waits on the person, as long as they take.
     private static async Task<bool> RunAsync(string program, IReadOnlyList<string> args) =>

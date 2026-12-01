@@ -217,34 +217,67 @@ public sealed partial class OverlayTests
     // one, with every extension of theirs off, one whose button asks GNOME, which is the person's own asking.
     private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
     {
-        async Task SetAsync(string key, string value)
-        {
-            var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
-            Assert.True(set.Exit == 0, set.Error);
-        }
-
-        await SetAsync("disabled-extensions", $"['{uuid}']");
+        await ShellSetAsync(desktop, "disabled-extensions", $"['{uuid}']", cancel);
         await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
         await OffEverywhereAsync(desktop, cancel);
+        await TurnedOnByTheWindowAsync(desktop, uuid, cancel);
         Directory.Delete(Path.Combine(desktop.Session.Variables["XDG_DATA_HOME"], "gnome-shell", "extensions", uuid), recursive: true);
-        await SetAsync("disabled-extensions", "[]");
-        await SetAsync("disable-user-extensions", "true");
         await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Contains(ExtensionArrival.InstallAction), cancel);
     }
 
-    // A sign-in would not show the overlays of a copy turned off, so nothing says to sign in again: a first start's window
-    // offers to turn it on, and an agent hears that the desktop shows no overlay.
+    // A sign-in would not show the overlays of a copy turned off, so nothing says to sign in again: a first start keeps no
+    // welcome for after one, its window offers to turn the copy on, and an agent hears that the desktop shows no overlay.
     private static async Task OffEverywhereAsync(TestDesktop desktop, CancellationToken cancel)
     {
         File.Delete(Settings.PathOf(desktop.Session));
         var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
         var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
+        var owed = File.Exists(Path.Combine(desktop.Session.Variables["XDG_STATE_HOME"], "thermi", "welcome-owed"));
         var status = JsonNode.Parse((await desktop.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
         first.Kill();
         await first.WaitForExitAsync(cancel);
-        var problem = Assert.Single(status["problems"]!.AsArray(), problem => (string?)problem!["code"] == "overlay-cannot-show")!;
-        Assert.Equal("disabled", fix.About);
-        Assert.Equal(AgentStatus.Said(AgentProblem.OverlayCannotShow, os: HostOs.Linux, noOverlay: NoOverlayCause.Desktop).Fix, (string?)problem["fix"]);
+        var problems = status["problems"]!.AsArray();
+        var said = AgentStatus.Said(AgentProblem.OverlayCannotShow, os: HostOs.Linux, noOverlay: NoOverlayCause.Desktop).Fix;
+        Assert.Multiple(
+            () => Assert.Equal("disabled", fix.About),
+            () => Assert.False(owed, "The first start held the welcome back for a sign-in that shows no overlay."),
+            () => Assert.Equal(said, (string?)Assert.Single(problems, problem => (string?)problem!["code"] == "overlay-cannot-show")!["fix"]));
+    }
+
+    // The window's button turns the copy on in the person's settings, for the next sign-in, which the window offers then.
+    // With every extension of theirs off, a switch of theirs that nothing of thermi's turns on, it offers nothing to press.
+    private static async Task TurnedOnByTheWindowAsync(TestDesktop desktop, string uuid, CancellationToken cancel)
+    {
+        var (window, _) = await WindowAsync(desktop, cancel);
+        var turned = Traced.NextAsync(window.Error, Traced.ExtensionFix, cancel);
+        await Accessible.PressExtensionFixAsync(desktop.Session, cancel);
+        var fix = await turned;
+        window.Kill();
+        await window.WaitForExitAsync(cancel);
+        var disabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "disabled-extensions"], cancel: cancel);
+        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        await ShellSetAsync(desktop, "disable-user-extensions", "true", cancel);
+        var (allOff, none) = await WindowAsync(desktop, cancel);
+        allOff.Kill();
+        await allOff.WaitForExitAsync(cancel);
+        Assert.Multiple(
+            () => Assert.Equal("next-sign-in", fix.About),
+            () => Assert.DoesNotContain($"'{uuid}'", disabled.Out, StringComparison.Ordinal),
+            () => Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal),
+            () => Assert.Equal("", none.About));
+    }
+
+    // A settings window of its own, once it said the extension's fix it offers.
+    private static async Task<(SessionProcess Window, Traced Fix)> WindowAsync(TestDesktop desktop, CancellationToken cancel)
+    {
+        var window = await desktop.Session.StartAsync(Built.Program("thermi"), ["settings", "--trace"], cancel: cancel);
+        return (window, await Traced.FirstAsync(window.Error, Traced.ExtensionFix, cancel));
+    }
+
+    private static async Task ShellSetAsync(TestDesktop desktop, string key, string value, CancellationToken cancel)
+    {
+        var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+        Assert.True(set.Exit == 0, set.Error);
     }
 
     private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)
