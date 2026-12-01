@@ -22,6 +22,7 @@ internal static class SettingsWindows
         return new("thermi-tests", folder.File, "thermi.exe", folder.Log, folder.Clock.GetUtcNow(), sensors, startup)
         {
             History = Path.Combine(folder.Profile["LOCALAPPDATA"], "history"),
+            Raised = false,
             Screens = () => [],
             HotkeyStatus = () => null,
         };

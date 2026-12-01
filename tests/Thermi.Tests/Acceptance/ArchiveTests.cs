@@ -1,12 +1,16 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Archive;
+using Thermi.Cli.Agents;
+using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
 using Thermi.Core.Editing;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Tests.Agents;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -19,6 +23,8 @@ public sealed class ArchiveTests : IDisposable
     private const string Cpu = "cpu.load";
 
     private static readonly DateTimeOffset TenFiftyEight = new(2026, 12, 1, 10, 58, 0, TimeSpan.Zero);
+
+    private static readonly ThermiConfig On = new();
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "archives", Guid.NewGuid().ToString("N"));
 
@@ -47,7 +53,7 @@ public sealed class ArchiveTests : IDisposable
         {
             foreach (var part in stretch.Split(' '))
             {
-                Run(recorder, part, series, read);
+                Run(recorder, part, series, read, On);
             }
         }
 
@@ -69,7 +75,7 @@ public sealed class ArchiveTests : IDisposable
         var read = new List<Snapshot>();
         await using (var recorder = Recorder())
         {
-            Run(recorder, "r150", TestFiles.Series(TestRecordings.CpuLoad), read);
+            Run(recorder, "r150", TestFiles.Series(TestRecordings.CpuLoad), read, On);
         }
 
         _clock.Advance(TimeSpan.FromMinutes(5));
@@ -98,29 +104,65 @@ public sealed class ArchiveTests : IDisposable
         var off = ThermiEdits.SetHistory(on, HistoryMode.Off).Config;
         var undo = new UndoHistory();
         undo.Record(on, off);
-        var agent = AgentEdits.Of("""{"kind":"thermi","field":"history","value":"on"}""", series[0], Texts.English, () => new HashSet<int>())(off);
-        Assert.Equal((Refusal.HistoryOnlyByPerson, HistoryMode.Off), (agent.Refused, agent.Config.History));
 
-        // On for a minute and ten seconds, off for two minutes, then on again by the undo.
+        // An agent turns it on in no case or spacing the settings read, nor by undoing its own turning it off; nor lets
+        // agents change the settings so.
+        foreach (var value in new[] { "on", "On", " ON" })
+        {
+            var agent = AgentEdits.Of($$"""{"kind":"thermi","field":"history","value":"{{value}}"}""", series[0], Texts.English, () => new HashSet<int>())(off);
+            Assert.Equal((Refusal.HistoryOnlyByPerson, HistoryMode.Off), (agent.Refused, agent.Config.History));
+        }
+
+        var lets = AgentEdits.Of("""{"kind":"thermi","field":"agents","value":" Change"}""", series[0], Texts.English, () => new HashSet<int>());
+        Assert.Equal(Refusal.AgentsOnlyByPerson, lets(new ThermiConfig { Agents = AgentAccess.Read }).Refused);
+
+        await AgentUndoesAsync();
+
+        // On for a minute and ten seconds, off for two minutes, a minute with the settings not yet read, then on again by the undo.
         await RecordAsync(on, "r70");
         var before = Lengths();
         await RecordAsync(off, "r120");
+        await RecordAsync(null, "r60");
         Assert.Equal(before, Lengths());
         await RecordAsync(undo.Undo(off)!.Config, "r61");
         Assert.Equal("60 10 50 11", Readings(TenFiftyEight));
 
-        // A clear half a minute into a minute, with a reader holding the oldest file so that it cannot go.
+        // A clear half a minute into a minute, with a reader holding the oldest file so that it cannot go until the next drop.
         var store = Store();
-        using (new FileStream(Directory.GetFiles(_folder, "minutes-*")[0], FileMode.Open, FileAccess.Read, FileShare.Read))
+        var held = Directory.GetFiles(_folder, "minutes-*")[0];
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             await using var recorder = Recorder();
             var read = new List<Snapshot>();
-            Run(recorder, "r30", series, read);
+            Run(recorder, "r30", series, read, on);
             Assert.True(await LockedAsync(store, store.Clear));
-            Run(recorder, "r40", series, read);
+            Run(recorder, "r40", series, read, on);
         }
 
         Assert.Equal("21", Readings(TenFiftyEight));
+        await using (Recorder())
+        {
+            // Its start drops what the clear left.
+        }
+
+        Assert.False(File.Exists(held));
+    }
+
+    // An agent turns the history off, then takes it back: the undo is refused, and the file keeps it off.
+    private static async Task AgentUndoesAsync()
+    {
+        using var rig = new AgentRig();
+        rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
+        using var commands = new AgentCommands(rig.Environment, rig.Folder.Clock);
+        var off = new AgentRequest(AgentVerb.Edit) { Text = """{"kind":"thermi","field":"history","value":"off"}""" };
+        var edit = commands.RunAsync(off, CancellationToken.None);
+        await rig.Folder.StepWhileAsync(edit);
+        Assert.Equal(AgentExit.Done, (await edit).Exit);
+        var undone = commands.UndoAsync(CancellationToken.None);
+        await rig.Folder.StepWhileAsync(undone);
+        var reply = await undone;
+        Assert.Equal((AgentExit.Refused, Texts.Key(Refusal.HistoryOnlyByPerson)), (reply.Exit, (string?)JsonNode.Parse(reply.Json!)!["refusal"]));
+        Assert.Equal(HistoryMode.Off, ThermiConfigJson.Read(rig.Folder.Text()).Config.History);
     }
 
     // The recorder's own roll-up may hold the lock a moment: its waits are on the fake clock, which moves until it lets go.
@@ -136,7 +178,7 @@ public sealed class ArchiveTests : IDisposable
         return await locked;
     }
 
-    private async Task RecordAsync(ThermiConfig config, string stretch)
+    private async Task RecordAsync(ThermiConfig? config, string stretch)
     {
         await using var recorder = Recorder();
         Run(recorder, stretch, TestFiles.Series(TestRecordings.CpuLoad), [], config);
@@ -155,7 +197,8 @@ public sealed class ArchiveTests : IDisposable
 
     private ArchiveStore Store() => new(_folder, _clock);
 
-    private void Run(ArchiveRecorder recorder, string part, IReadOnlyList<Snapshot> series, List<Snapshot> read, ThermiConfig? config = null)
+    // Null settings are those not yet read or broken, which the overlay holds before or instead of the file's.
+    private void Run(ArchiveRecorder recorder, string part, IReadOnlyList<Snapshot> series, List<Snapshot> read, ThermiConfig? config)
     {
         var count = int.Parse(part[1..], System.Globalization.CultureInfo.InvariantCulture);
         if (part[0] == 'z')
@@ -168,7 +211,7 @@ public sealed class ArchiveTests : IDisposable
         for (var second = 0; second < count; second++)
         {
             var snapshot = part[0] == 'r' ? series[read.Count % series.Count] : null;
-            recorder.Record(config ?? new ThermiConfig(), snapshot);
+            recorder.Record(config, snapshot);
             if (snapshot is not null)
             {
                 read.Add(snapshot);

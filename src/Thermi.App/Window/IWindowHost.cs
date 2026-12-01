@@ -126,4 +126,7 @@ internal sealed record PageStart(int Overlay, Texts Texts, TimeProvider Time, IS
 
     /// <summary>The folder of the history an item's chart reaches back through, the person's own unless a test gives its own.</summary>
     public string History { get; init; } = ArchiveFolder.Default;
+
+    /// <summary>Whether the window runs raised, as an administrator or root, which clears no history.</summary>
+    public bool Raised { get; init; }
 }

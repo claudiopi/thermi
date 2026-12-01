@@ -43,6 +43,9 @@ internal sealed record WindowEnvironment(
 
     public string History { get; init; } = ArchiveFolder.Default;
 
+    /// <summary>Whether the window runs raised, which clears no history.</summary>
+    public bool Raised { get; init; } = System.Environment.IsPrivilegedProcess;
+
     /// <summary>The ping <see cref="Sensors"/> adds, which follows the window's settings while it is open; null for none.</summary>
     public PingFeed? Ping { get; init; }
 
@@ -115,6 +118,7 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
         SizeRow = SizeRow,
         Welcome = Welcome,
         History = Environment.History,
+        Raised = Environment.Raised,
     };
 
     private void StartLoad(CancellationToken stop) =>

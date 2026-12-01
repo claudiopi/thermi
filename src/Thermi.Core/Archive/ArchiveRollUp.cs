@@ -9,13 +9,16 @@ public static class ArchiveRollUp
     /// <summary>How long after its end an hour waits, for the minutes still held by a session to be written.</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromMinutes(2);
 
-    /// <summary>The hours of <paramref name="minutes"/> later than <paramref name="lastRolled"/> that may be rolled up at <paramref name="now"/>.</summary>
-    public static IReadOnlyList<ArchiveRecord> Due(IEnumerable<ArchiveRecord> minutes, DateTimeOffset? lastRolled, DateTimeOffset now) =>
+    /// <summary>The hours of <paramref name="minutes"/> that may be rolled up at <paramref name="now"/>, oldest first.</summary>
+    public static IReadOnlyList<ArchiveRecord> Due(IEnumerable<ArchiveRecord> minutes, DateTimeOffset now) =>
         [.. minutes
             .GroupBy(record => ArchiveSpan.StartOf(record.Start, ArchiveSpan.Hour))
-            .Where(hour => (lastRolled is null || hour.Key > lastRolled) && hour.Key + ArchiveSpan.Hour + Settle <= now)
+            .Where(hour => Ended(hour.Key, now))
             .OrderBy(hour => hour.Key)
             .Select(hour => new ArchiveRecord(hour.Key, Merged(hour)))];
+
+    /// <summary>Whether the hour from <paramref name="hour"/> has ended and settled at <paramref name="now"/>.</summary>
+    public static bool Ended(DateTimeOffset hour, DateTimeOffset now) => hour <= now - ArchiveSpan.Hour - Settle;
 
     private static Dictionary<Series, Summary> Merged(IEnumerable<ArchiveRecord> records)
     {

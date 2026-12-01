@@ -325,7 +325,7 @@ internal sealed partial class OverlayHost : IDisposable
 
     private void Record()
     {
-        Archive?.Record(_settings.Config, _latest());
+        Archive?.Record(_settings, Recorded());
         if (_latest() is not { } snapshot)
         {
             return;

@@ -11,8 +11,11 @@ internal static class UserFolders
 
     public static string Local => Of("LOCALAPPDATA", Environment.SpecialFolder.LocalApplicationData);
 
-    /// <summary>Where Linux keeps what a program leaves of its own, as logs: <c>$XDG_STATE_HOME</c>, or <c>~/.local/state</c>.</summary>
-    public static string State => Environment.GetEnvironmentVariable("XDG_STATE_HOME") is { Length: > 0 } named
+    /// <summary>
+    /// Where Linux keeps what a program leaves of its own, as logs: <c>$XDG_STATE_HOME</c>, or <c>~/.local/state</c> where it
+    /// is unset or no absolute path, which the XDG spec says to ignore, as one would land in whatever folder thermi started in.
+    /// </summary>
+    public static string State => Environment.GetEnvironmentVariable("XDG_STATE_HOME") is { Length: > 0 } named && Path.IsPathFullyQualified(named)
         ? named
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
 

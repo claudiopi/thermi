@@ -46,8 +46,13 @@ public sealed class ArchiveLinuxTests
         Assert.Equal(linked ? 0 : 1, files.Length);
         if (!linked)
         {
+            // The lock and the clear's time are the person's alone as the minutes are.
             Assert.Equal(Private, File.GetUnixFileMode(history));
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(files[0]));
+            var store = new ArchiveStore(history, TimeProvider.System);
+            Assert.True(await store.UnderLockAsync(store.Clear, cancel));
+            string[] own = [Path.Combine(history, "history.lock"), Path.Combine(history, "cleared")];
+            Assert.All(own, file => Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file)));
         }
 
         // As root, which a sudo leaves the person's HOME and XDG_STATE_HOME to, thermi makes and writes nothing there.

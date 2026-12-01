@@ -23,15 +23,24 @@ public static class ArchiveFormat
     /// <summary>The longest id, in UTF-8 bytes.</summary>
     public const int MostId = 256;
 
+    /// <summary>The most records a reader takes of one file: a day of one session's minutes is 1440, a month's hours 744.</summary>
+    public const int MostRecords = 16_384;
+
     private const byte CatalogBlock = 1;
     private const byte RecordBlock = 2;
     private const int HeaderLength = 6;
     private const int EntryLength = 16;
 
+    // A catalog block of the most series with the longest ids would pass the longest block.
+    private const int SeriesPerBlock = 1024;
+
     private static ReadOnlySpan<byte> Magic => "THMA"u8;
 
-    /// <summary>Every record of <paramref name="file"/>, and how many of its bytes hold, up to the first block that does not.</summary>
-    public static ArchiveRead Read(ReadOnlySpan<byte> file, ArchivePeriod period)
+    /// <summary>
+    /// Every record of <paramref name="file"/>, with only the series <paramref name="wanted"/> takes, a record with none left
+    /// out, and how many of its bytes hold, up to the first block that does not.
+    /// </summary>
+    public static ArchiveRead Read(ReadOnlySpan<byte> file, ArchivePeriod period, Func<Series, bool>? wanted = null)
     {
         var records = new List<ArchiveRecord>();
         var catalog = new List<Series>();
@@ -41,12 +50,35 @@ public static class ArchiveFormat
         }
 
         var at = HeaderLength;
-        while (BodyLength(file, at) is { } length && Took(file[at + 4], file.Slice(at + 5, length - 1), catalog, records))
+        var taken = new Taken(catalog, [], records, wanted);
+        while (BodyLength(file, at) is { } length && Took(file[at + 4], file.Slice(at + 5, length - 1), taken))
         {
             at += 8 + length;
         }
 
         return new ArchiveRead(records, catalog, at);
+    }
+
+    /// <summary>
+    /// A whole file of <paramref name="period"/> holding <paramref name="records"/> under <paramref name="catalog"/>, its series
+    /// in the same places, so a writer appending to it with that catalog still names each series right.
+    /// </summary>
+    public static byte[] Rewritten(ArchivePeriod period, List<Series> catalog, IEnumerable<ArchiveRecord> records)
+    {
+        using var output = new MemoryStream();
+        output.Write(Header(period));
+        foreach (var chunk in catalog.Chunk(SeriesPerBlock))
+        {
+            WriteBlock(output, CatalogBlock, CatalogPayload([.. chunk]));
+        }
+
+        var known = Places(catalog);
+        foreach (var record in records)
+        {
+            WriteBlock(output, RecordBlock, RecordPayload(record, known));
+        }
+
+        return output.ToArray();
     }
 
     /// <summary>The bytes that start a new file of <paramref name="period"/>.</summary>
@@ -58,9 +90,9 @@ public static class ArchiveFormat
     /// </summary>
     public static byte[] Append(ArchiveRecord record, List<Series> catalog)
     {
-        var known = catalog.Select((series, place) => (series, place)).ToDictionary(each => each.series, each => each.place);
-        var added = record.Summaries.Keys.Where(series => !known.ContainsKey(series) && Encoding.UTF8.GetByteCount(series.Id) <= MostId)
-            .Take(MostSeries - catalog.Count).ToList();
+        var known = Places(catalog);
+        var added = record.Summaries.Where(Writable).Select(each => each.Key).Where(series => !known.ContainsKey(series))
+            .Take(Math.Max(0, MostSeries - catalog.Count)).ToList();
         using var output = new MemoryStream();
         if (added.Count > 0)
         {
@@ -72,7 +104,29 @@ public static class ArchiveFormat
             }
         }
 
-        var entries = record.Summaries.Where(each => known.ContainsKey(each.Key) && each.Value.Readings > 0).ToList();
+        WriteBlock(output, RecordBlock, RecordPayload(record, known));
+        return output.ToArray();
+    }
+
+    // A value past a float's range would be written as an infinity, which a reader takes for a torn block.
+    private static bool Writable(KeyValuePair<Series, Summary> each) =>
+        each.Value.Readings > 0 && Encoding.UTF8.GetByteCount(each.Key.Id) <= MostId
+        && float.IsFinite((float)each.Value.Min) && float.IsFinite((float)each.Value.Average) && float.IsFinite((float)each.Value.Max);
+
+    private static Dictionary<Series, int> Places(List<Series> catalog)
+    {
+        var known = new Dictionary<Series, int>();
+        for (var place = 0; place < catalog.Count; place++)
+        {
+            known.TryAdd(catalog[place], place);
+        }
+
+        return known;
+    }
+
+    private static byte[] RecordPayload(ArchiveRecord record, Dictionary<Series, int> known)
+    {
+        var entries = record.Summaries.Where(each => known.ContainsKey(each.Key) && Writable(each)).ToList();
         var payload = new byte[10 + (entries.Count * EntryLength)];
         BinaryPrimitives.WriteInt64LittleEndian(payload, record.Start.ToUnixTimeSeconds());
         BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(8), (ushort)entries.Count);
@@ -88,8 +142,7 @@ public static class ArchiveFormat
             place += EntryLength;
         }
 
-        WriteBlock(output, RecordBlock, payload);
-        return output.ToArray();
+        return payload;
     }
 
     // The length of the block at at, its type and payload, or null where none holds there.
@@ -110,17 +163,18 @@ public static class ArchiveFormat
         return Crc32.Of(body) == BinaryPrimitives.ReadUInt32LittleEndian(file[(at + 4 + (int)length)..]) ? (int)length : null;
     }
 
-    private static bool Took(byte type, ReadOnlySpan<byte> payload, List<Series> catalog, List<ArchiveRecord> records) => type switch
+    private static bool Took(byte type, ReadOnlySpan<byte> payload, Taken taken) => type switch
     {
-        CatalogBlock => TookCatalog(payload, catalog),
-        RecordBlock => TookRecord(payload, catalog, records),
+        CatalogBlock => TookCatalog(payload, taken),
+        RecordBlock => TookRecord(payload, taken),
         _ => false,
     };
 
-    private static bool TookCatalog(ReadOnlySpan<byte> payload, List<Series> catalog)
+    // A catalog that names a series twice would give a writer appending to the file two places for it.
+    private static bool TookCatalog(ReadOnlySpan<byte> payload, Taken taken)
     {
         var count = payload.Length < 2 ? MostSeries + 1 : BinaryPrimitives.ReadUInt16LittleEndian(payload);
-        if (catalog.Count + count > MostSeries)
+        if (taken.Catalog.Count + count > MostSeries)
         {
             return false;
         }
@@ -136,22 +190,25 @@ public static class ArchiveFormat
             }
 
             var kind = payload[at + 2 + length];
-            if (!Enum.IsDefined((SensorKind)kind))
+            var series = new Series(Encoding.UTF8.GetString(payload.Slice(at + 2, length)), (SensorKind)kind);
+            // The read stops at a block that fails, so what it named of it is never asked again.
+            if (!Enum.IsDefined((SensorKind)kind) || !taken.Named.Add(series))
             {
                 return false;
             }
 
-            added.Add(new Series(Encoding.UTF8.GetString(payload.Slice(at + 2, length)), (SensorKind)kind));
+            added.Add(series);
             at += 3 + length;
         }
 
-        catalog.AddRange(added);
+        taken.Catalog.AddRange(added);
         return true;
     }
 
-    private static bool TookRecord(ReadOnlySpan<byte> payload, List<Series> catalog, List<ArchiveRecord> records)
+    private static bool TookRecord(ReadOnlySpan<byte> payload, Taken taken)
     {
-        if (payload.Length < 10 || payload.Length != 10 + (BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) * EntryLength))
+        if (payload.Length < 10 || payload.Length != 10 + (BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) * EntryLength)
+            || ++taken.Count > MostRecords)
         {
             return false;
         }
@@ -164,7 +221,7 @@ public static class ArchiveFormat
             return false;
         }
 
-        var summaries = new Dictionary<Series, Summary>();
+        Dictionary<Series, Summary>? summaries = null;
         for (var each = 0; each < count; each++)
         {
             var entry = payload.Slice(10 + (each * EntryLength), EntryLength);
@@ -174,15 +231,24 @@ public static class ArchiveFormat
                 BinaryPrimitives.ReadSingleLittleEndian(entry[8..]),
                 BinaryPrimitives.ReadSingleLittleEndian(entry[12..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]));
-            if (place >= catalog.Count || summary.Readings == 0 || !double.IsFinite(summary.Min + summary.Average + summary.Max))
+            if (place >= taken.Catalog.Count || summary.Readings == 0 || !double.IsFinite(summary.Min + summary.Average + summary.Max))
             {
                 return false;
             }
 
-            summaries[catalog[place]] = summaries.TryGetValue(catalog[place], out var was) ? was.Merge(summary) : summary;
+            var series = taken.Catalog[place];
+            if (taken.Wanted?.Invoke(series) != false)
+            {
+                summaries ??= [];
+                summaries[series] = summaries.TryGetValue(series, out var was) ? was.Merge(summary) : summary;
+            }
         }
 
-        records.Add(new ArchiveRecord(DateTimeOffset.FromUnixTimeSeconds(seconds), summaries));
+        if (summaries is not null || taken.Wanted is null)
+        {
+            taken.Records.Add(new ArchiveRecord(DateTimeOffset.FromUnixTimeSeconds(seconds), summaries ?? new Dictionary<Series, Summary>()));
+        }
+
         return true;
     }
 
@@ -215,6 +281,12 @@ public static class ArchiveFormat
         output.Write(body);
         BinaryPrimitives.WriteUInt32LittleEndian(four, Crc32.Of(body));
         output.Write(four);
+    }
+
+    // What a read has taken so far, and what it is asked to take.
+    private sealed record Taken(List<Series> Catalog, HashSet<Series> Named, List<ArchiveRecord> Records, Func<Series, bool>? Wanted)
+    {
+        public int Count { get; set; }
     }
 }
 
