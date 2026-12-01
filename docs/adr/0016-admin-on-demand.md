@@ -1,6 +1,6 @@
 # 0016. thermi installs and runs without administrator rights; one prompt adds what needs them
 
-**Status**: Accepted
+**Status**: Accepted, amended by `docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`
 
 ## Context
 
