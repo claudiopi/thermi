@@ -1390,7 +1390,7 @@
       "covers": [
         "R198"
       ],
-      "description": "Given a GPU back from its rest beside one that did not rest, and an opening of the GPUs that blocks 5 s and fails, then one that returns, when the service reads them each second, then the GPUs are not read while an opening runs, the one that did not rest sends its last values for 3 s and then as missing, the failure is logged and the next opening comes a minute later, and the GPU is read once one returned well, while the CPU is read every second.",
+      "description": "Given a GPU back from its rest beside one that did not rest, whose update stalls as the first wakes, and an opening of the GPUs that blocks 5 s and fails, then one that returns, when the service reads them each second, then no opening starts until that update returned, the GPUs are not read while one runs, the one that did not rest sends its last values for 3 s and then as missing, the failure is logged and the next opening comes a minute later, and the GPU is read once one returned well, while the CPU is read every second.",
       "check": "TheGpusAreOpenedAgainBeforeAGpuBackFromItsRestIsRead",
       "passes": true
     },

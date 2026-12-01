@@ -15,7 +15,9 @@ internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Act
     private const string Name = "the GPUs again";
 
     private Task? _running;
+    private Task? _opened;
     private long _began;
+    private long _ended;
     private List<string> _waking = [];
 
     /// <summary>The opening to update first in this pass, if one is due, and whether the GPUs, by id, wait for it.</summary>
@@ -27,9 +29,9 @@ internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Act
             return ([], true);
         }
 
-        if (_running is { } done)
+        if (_running is not null)
         {
-            Returned(done);
+            Returned();
         }
 
         var woke = gpus.Where(updates.Woke).ToList();
@@ -43,25 +45,35 @@ internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Act
         return ([new DeviceUpdate(Id, Name, Start, Due: true)], true);
     }
 
-    // Its failure is told here, once, so the update the devices' updates wait for always returns well.
+    // Its failure is told here, once, so the update the devices' updates wait for always returns well; its end is stamped
+    // as it comes, as the next pass may be a second away.
     private Task Start()
     {
         _began = time.GetTimestamp();
-        _running = reopen();
-        return _running.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        _running = reopen().ContinueWith(
+            opened =>
+            {
+                _ended = time.GetTimestamp();
+                _opened = opened;
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return _running;
     }
 
-    private void Returned(Task done)
+    private void Returned()
     {
-        _running = null;
-        if (done.IsCompletedSuccessfully)
+        var opened = _opened;
+        (_running, _opened) = (null, null);
+        if (opened is { IsCompletedSuccessfully: true })
         {
             _waking.ForEach(updates.Wake);
         }
         else
         {
             _waking.ForEach(updates.RestAgain);
-            slow(Name, time.GetElapsedTime(_began), done.Exception?.InnerException ?? done.Exception);
+            slow(Name, time.GetElapsedTime(_began, _ended), opened?.Exception?.InnerException ?? opened?.Exception);
         }
 
         _waking = [];

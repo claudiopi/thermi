@@ -161,21 +161,7 @@ public sealed class DeviceUpdatesTests
                 }
             }
 
-            var pass = updates.UpdateAsync(devices, TestContext.Current.CancellationToken);
-            var waited = pass.IsCompleted ? TimeSpan.Zero : DeviceUpdates.Patience;
-            clock.Advance(waited);
-            var each = await pass.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
-            var read = string.Join(' ', devices.Select(device => each[device.Id]));
-            if (seconds is [.., var last] && last.Read == read)
-            {
-                seconds[^1] = last with { To = second };
-            }
-            else
-            {
-                seconds.Add((second, second, read));
-            }
-
-            clock.Advance(TimeSpan.FromSeconds(1) - waited);
+            Add(seconds, second, await PassAsync(updates, devices, devices, clock));
         }
 
         Assert.Equal(
@@ -194,13 +180,15 @@ public sealed class DeviceUpdatesTests
     }
 
     // A GPU back from its rest is read only through the GPUs opened again, an update of its own that holds back no other
-    // device. While it runs, here 5 s, the GPUs are not read, and their last values go out for 3 s, then as missing; one
-    // that failed rests again and is said, so the next opening comes a minute later, and the GPU is read once one returned.
+    // device, and never while a GPU's update still runs, here the iGPU's for 1.7 s. While it runs, here 5 s, the GPUs are
+    // not read, and their last values go out for 3 s, then as missing; one that failed rests again and is said, so the
+    // next opening comes a minute later, and a GPU is read once one returned well.
     [Fact]
     public async Task TheGpusAreOpenedAgainBeforeAGpuBackFromItsRestIsRead()
     {
         var clock = new FakeTimeProvider();
-        var (gpu, opened, said) = (0, new List<int>(), new List<string>());
+        var (gpu, igpu, opened, said) = (0, 0, new List<int>(), new List<string>());
+        var blocked = new TaskCompletionSource();
         var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
         var second = 0;
         var reopening = new GpuReopening(
@@ -208,7 +196,7 @@ public sealed class DeviceUpdatesTests
             () =>
             {
                 opened.Add(second);
-                return opened.Count == 1 ? FailsAfter(TimeSpan.FromSeconds(5), clock) : Task.CompletedTask;
+                return opened.Count == 1 ? blocked.Task : Task.CompletedTask;
             },
             (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"),
             clock);
@@ -219,52 +207,66 @@ public sealed class DeviceUpdatesTests
             {
                 Rest = TimeSpan.FromMinutes(1),
             },
-            new(gpus[1], "iGPU", () => Task.CompletedTask, Due: true) { Rest = TimeSpan.FromMinutes(1) },
+            new(gpus[1], "iGPU", () => ++igpu == 61 ? Task.Delay(TimeSpan.FromSeconds(1.7), clock) : Task.CompletedTask, Due: true)
+            {
+                Rest = TimeSpan.FromMinutes(1),
+            },
             new("/cpu", "CPU", () => Task.CompletedTask, Due: true),
         ];
 
         var seconds = new List<(int From, int To, string Read)>();
-        for (; second < 128; second++)
+        for (; second < 130; second++)
         {
-            var (reopen, wait) = reopening.Next(gpus);
-            DeviceUpdate[] due = [.. reopen, .. devices.Select(device => device with { Due = !(wait && gpus.Contains(device.Id)) })];
-            var pass = updates.UpdateAsync(due, TestContext.Current.CancellationToken);
-            var waited = pass.IsCompleted ? TimeSpan.Zero : DeviceUpdates.Patience;
-            clock.Advance(waited);
-            var each = await pass.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
-            var read = string.Join(' ', devices.Select(device => each[device.Id]));
-            if (seconds is [.., var last] && last.Read == read)
+            // The first opening, from second 63, fails 5 s later.
+            if (second == 68)
             {
-                seconds[^1] = last with { To = second };
-            }
-            else
-            {
-                seconds.Add((second, second, read));
+                blocked.SetException(new IOException("The driver is still resetting."));
             }
 
-            clock.Advance(TimeSpan.FromSeconds(1) - waited);
+            var (reopen, wait) = reopening.Next(gpus);
+            DeviceUpdate[] due = [.. reopen, .. devices.Select(device => device with { Due = !(wait && gpus.Contains(device.Id)) })];
+            Add(seconds, second, await PassAsync(updates, due, devices, clock));
         }
 
         Assert.Equal(
             [
                 (0, 0, "Updated Updated Updated"),
                 (1, 4, "Held Updated Updated"),
-                (5, 60, "Missing Updated Updated"),
-                (61, 64, "Missing Held Updated"),
-                (65, 65, "Missing Missing Updated"),
-                (66, 125, "Missing Updated Updated"),
-                (126, 126, "Missing Held Updated"),
-                (127, 127, "Updated Updated Updated"),
+                (5, 59, "Missing Updated Updated"),
+                (60, 62, "Missing Held Updated"),
+                (63, 122, "Missing Missing Updated"),
+                (123, 127, "Missing Updated Updated"),
+                (128, 128, "Missing Held Updated"),
+                (129, 129, "Updated Updated Updated"),
             ],
             seconds);
-        Assert.Equal([61, 126], opened);
+        Assert.Equal([63, 122, 128], opened);
         Assert.Equal(3, gpu);
         Assert.Equal(["the GPUs again IOException"], said);
+    }
 
-        static async Task FailsAfter(TimeSpan delay, TimeProvider clock)
+    // A pass a second, as the service's: when a device stalls it waits the patience on the fake clock, the real one only
+    // bounding the test.
+    private static async Task<string> PassAsync(DeviceUpdates updates, IReadOnlyList<DeviceUpdate> due, IEnumerable<DeviceUpdate> shown, FakeTimeProvider clock)
+    {
+        var pass = updates.UpdateAsync(due, TestContext.Current.CancellationToken);
+        var waited = pass.IsCompleted ? TimeSpan.Zero : DeviceUpdates.Patience;
+        clock.Advance(waited);
+        var each = await pass.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(1) - waited);
+        return string.Join(' ', shown.Select(device => each[device.Id]));
+    }
+
+    // Seconds in a row that read the same are one run.
+    private static void Add(List<(int From, int To, string Read)> seconds, int second, string read)
+    {
+        if (seconds is [.., var last] && last.Read == read)
         {
-            await Task.Delay(delay, clock);
-            throw new IOException("The driver is still resetting.");
+            seconds[^1] = last with { To = second };
+        }
+        else
+        {
+            seconds.Add((second, second, read));
         }
     }
 

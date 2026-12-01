@@ -62,8 +62,8 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     /// <summary>Ends a device's rest, so it is updated again when next due.</summary>
     public void Wake(string id) => _resting.Remove(id);
 
-    /// <summary>Whether a device's update has not returned yet.</summary>
-    public bool Updating(string id) => _running.TryGetValue(id, out var running) && !running.Update.IsCompleted;
+    /// <summary>Whether a device's update was left running and not taken back in by a pass yet, even if it returned since.</summary>
+    public bool Updating(string id) => _running.ContainsKey(id);
 
     /// <summary>Whether a device rests, woke or not.</summary>
     public bool Rests(string id) => _resting.ContainsKey(id);
@@ -77,7 +77,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         }
     }
 
-    /// <summary>Makes a device held back, not due, late from now: its last values go out as any late device's.</summary>
+    /// <summary>Makes a device late from now, unless it already is, for one its caller holds back: its last values go out as any late device's.</summary>
     public void Hold(string id) => _late.TryAdd(id, time.GetTimestamp());
 
     public async Task<IReadOnlyDictionary<string, DeviceRead>> UpdateAsync(IReadOnlyList<DeviceUpdate> devices, CancellationToken stop)
