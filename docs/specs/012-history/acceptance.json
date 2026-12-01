@@ -109,7 +109,7 @@
       ],
       "description": "Given a recorded archive and a table of calls (no argument, ids with an item and a step, a span by --last, one by --from and --to, bad arguments), each with neither the sensors nor thermi running, from a raised and a remote caller where agents only read too, when thermi-cli history runs, then each answers the span and step it used, each series' summary, points only with a step, at whole minutes or hours and at most 1000, validates against its schema, makes no folder or file, and bad arguments end with 2.",
       "check": "TheAgentsReadTheHistory",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A12",
@@ -118,7 +118,7 @@
       ],
       "description": "Given an archive that recorded until an hour ago and settings with the history on and off, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, when it last recorded, the folder it read, and whether each series was ever recorded.",
       "check": "TheHistorySaysWhyItIsEmpty",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A13",
@@ -128,7 +128,7 @@
       ],
       "description": "Given a recorded archive, when history --csv names a new file, one that is there, and a new file from a raised caller, then the new file holds a row per series and period with its UTC start, id, unit, lowest, average, highest and readings, a text starting with = quoted, the answer its path and rows, and the file that is there, or the raised call, writes nothing and ends with 1.",
       "check": "TheHistoryExportsToCsv",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A14",
@@ -137,7 +137,7 @@
       ],
       "description": "Given the MCP server, when its tools are listed and history is called with ids and a span, then history is marked read-only, takes no csv, and answers what the command answers.",
       "check": "TheMcpServerOffersTheHistory",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A15",

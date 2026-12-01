@@ -29,6 +29,7 @@ internal enum AgentVerb
     FindCpuFan,
     StartWithWindows,
     Report,
+    History,
     Mcp,
 }
 
@@ -77,6 +78,12 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
 
     /// <summary>Whether a report keeps the names of the PC, its person and its network, as the person chose.</summary>
     public bool KeepNames { get; init; }
+
+    /// <summary>The span of the history to read, as its texts came.</summary>
+    public HistoryAsk Span { get; init; } = new();
+
+    /// <summary>The CSV the history's points go to, from the current folder when relative; none when null.</summary>
+    public string? Csv { get; init; }
 
     /// <summary>Whether it may write the settings, a look, the finder's mark of its last run or the start at sign-in.</summary>
     public bool Writes => Verb is AgentVerb.Edit or AgentVerb.FindCpuFan
@@ -149,7 +156,7 @@ internal static class AgentCommandLine
         root.Options.Add(Schema);
         var looks = LookCommands(out var look);
         root.Subcommands.Add(look);
-        foreach (var (command, request) in Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(looks))
+        foreach (var (command, request) in Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(looks))
         {
             // A host's own top-level command of the name is the one parsed, as Windows' preview, which paints a saved snapshot too.
             var top = !look.Subcommands.Contains(command);
@@ -230,6 +237,34 @@ internal static class AgentCommandLine
         {
             [new Command("report", "Gathers thermi's logs, status, a snapshot and the settings into one zip for a bug report.") { output, dumps, keep }] =
                 it => new AgentRequest(AgentVerb.Report) { Out = it.GetValue(output), Dumps = it.GetValue(dumps), KeepNames = it.GetValue(keep) },
+        };
+    }
+
+    // Its texts are checked as the MCP tool's are, by Core, so a bad one ends both with the same words.
+    private static Dictionary<Command, Func<ParseResult, IThermiRequest>> Histories()
+    {
+        var ids = new Argument<string[]>("ids")
+        {
+            Arity = ArgumentArity.ZeroOrMore,
+            Description = $"Metrics as cpu.temperature, sensor ids, or items as {AgentReads.ItemPrefix}<id>; every metric when none.",
+        };
+        var last = new Option<string?>("--last") { Description = "The span up to now, or to --to, as 90m, 6h or 7d; the last hour when none." };
+        var from = new Option<string?>("--from") { Description = "Its start, in ISO 8601, as 2026-11-22T15:30; the PC's time when it has no offset." };
+        var to = new Option<string?>("--to") { Description = "Its end, as --from; now when none." };
+        var step = new Option<string?>("--step") { Description = "Adds each series' points, one each 5m or 1h as asked, or more apart for 1000 at most." };
+        var csv = new Option<string?>("--csv") { Description = "Writes the points to this CSV file, which must not exist." };
+        var history = new Command("history", "Reads the history on disk: each series' lowest, average and highest over a span, and its points.")
+        {
+            ids, last, from, to, step, csv,
+        };
+        return new()
+        {
+            [history] = it => new AgentRequest(AgentVerb.History)
+            {
+                Ids = it.GetValue(ids) ?? [],
+                Span = new HistoryAsk(it.GetValue(last), it.GetValue(from), it.GetValue(to), it.GetValue(step)),
+                Csv = it.GetValue(csv),
+            },
         };
     }
 

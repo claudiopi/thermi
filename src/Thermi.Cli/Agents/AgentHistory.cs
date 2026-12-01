@@ -1,0 +1,65 @@
+using System.Text;
+using Thermi.App.Archive;
+using Thermi.Cli.Commands;
+using Thermi.Core.Agents;
+using Thermi.Core.Archive;
+using Thermi.Core.Settings;
+
+namespace Thermi.Cli.Agents;
+
+/// <summary>
+/// <c>history</c> (<c>docs/specs/012-history/spec.md</c>, R19 to R22): the person's history read from its files alone, with
+/// neither the sensors nor thermi running, which makes no folder or file of it; and with <c>--csv</c>, its points written to
+/// a new file as <c>report</c> writes its zip, which a raised caller is refused.
+/// </summary>
+internal sealed partial class AgentCommands
+{
+    private async Task<AgentReply> HistoryAsync(AgentRequest request, CancellationToken stop)
+    {
+        var (window, error) = HistoryReads.Window(request.Span, time.GetUtcNow(), time.LocalTimeZone);
+        if (window is null)
+        {
+            return new AgentReply(AgentExit.BadArguments, Error: error);
+        }
+
+        if (request.Csv is not null && ReportRefusal() is { } refused)
+        {
+            return refused;
+        }
+
+        var settings = (await SettingsAsync()).Config;
+        var store = new ArchiveStore(environment.HistoryFolder, time);
+        var (minutes, hours) = store.Read(window.From, window.To);
+        var points = request.Span.Step is not null && request.Csv is null;
+        var read = HistoryReads.Read(settings, request.Ids, window, minutes, hours, store.Catalogued, points);
+        if (read.Answer.Unknown.Count > 0)
+        {
+            return new AgentReply(
+                AgentExit.BadArguments,
+                Error: $"The history keeps no metric, sensor or item named {string.Join(", ", read.Answer.Unknown)}, or the item combines sensors.");
+        }
+
+        var answer = read.Answer with { On = settings.History == HistoryMode.On, LastRecorded = store.LastRecorded(), Folder = store.Folder };
+        return request.Csv is { } csv ? await CsvAsync(csv, answer, read.Spans, stop) : new AgentReply(AgentExit.Done, AgentJson.Write(answer));
+    }
+
+    // Never over a file that is there, which ends with 1 and nothing on stdout, as a report's zip.
+    private async Task<AgentReply> CsvAsync(string csv, HistoryAnswer answer, IReadOnlyList<SeriesSpan> spans, CancellationToken stop)
+    {
+        var (file, path, failed) = Created(() => Path.GetFullPath(csv, environment.Here));
+        if (file is null)
+        {
+            return new AgentReply(AgentExit.Refused, Error: File.Exists(path)
+                ? $"The CSV was not written, as history never writes over a file: {failed}"
+                : $"The CSV could not be written: {failed}");
+        }
+
+        var (text, rows) = ArchiveCsv.Of(spans);
+        await using (file)
+        {
+            await file.WriteAsync(Encoding.UTF8.GetBytes(text), stop);
+        }
+
+        return new AgentReply(AgentExit.Done, AgentJson.Write(answer with { Csv = path, Rows = rows }));
+    }
+}

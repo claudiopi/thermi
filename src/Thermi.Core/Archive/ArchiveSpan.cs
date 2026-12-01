@@ -29,7 +29,12 @@ public static class ArchiveSpan
         var least = TimeSpan.FromTicks((long)Math.Ceiling((to - from).Ticks / (double)Math.Max(most, 1)));
         var step = asked is { } wanted && wanted > least ? wanted : least;
         var minutes = Math.Max(1, (long)Math.Ceiling(step.TotalMinutes - 1e-9));
-        return minutes < 60 ? TimeSpan.FromMinutes(minutes) : TimeSpan.FromHours(Math.Ceiling(minutes / 60.0));
+        var whole = minutes < 60 ? TimeSpan.FromMinutes(minutes) : TimeSpan.FromHours(Math.Ceiling(minutes / 60.0));
+
+        // Periods start at whole steps from 1970, so a span that starts within one straddles one period more than it fills.
+        return to > from && (StartOf(to - TimeSpan.FromTicks(1), whole) - StartOf(from, whole)).Ticks / whole.Ticks >= Math.Max(most, 1)
+            ? StepFor(from, to, whole + Minute, most)
+            : whole;
     }
 
     /// <summary>Each series of <paramref name="wanted"/>, or every series when null, over [<paramref name="from"/>, <paramref name="to"/>).</summary>
