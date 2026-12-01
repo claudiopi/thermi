@@ -12,10 +12,10 @@ The library has one switch for every GPU, `Computer.IsGpuEnabled`, and builds In
 
 ## Decision
 
-- **A child reads the GPUs**: `thermi-sensors --gpus`, the same signed binary from the same folder, started by whichever host reads the sensors (the service, `--user` or `--console`), in a job object, at the host's priority, with the host's `DOTNET_GCgen0size` set in its environment. It opens the library with the GPUs alone, and with the CPU group too when Windows lists an Intel display adapter, so Intel's group exists; it never updates the CPU. On a Ryzen with an Arc card that makes it a second client of the CPU's registers and SMU, which the library's global mutexes serialize.
+- **A child reads the GPUs**: `thermi-sensors --gpus`, the same signed binary from the same folder, started by whichever host reads the sensors (the service, `--user` or `--console`), in a job object, at the host's priority, with ADR 0011's `DOTNET_GCgen0size` set in its environment by the host, whatever the host's own. It opens the library with the GPUs alone, and with the CPU group too when Windows lists an Intel display adapter, so Intel's group exists; it never updates the CPU. On a Ryzen with an Arc card that makes it a second client of the CPU's registers and SMU, which the library's global mutexes serialize.
 - **The child's opening and its pinned reads run in the games' class**, through `UpdateThreads` with its pins, as ADR 0026 has the service's do.
-- **It writes, never reads.** Each second it writes its GPUs as one snapshot line, in the format `thermi-sensors --dump --seconds` writes, stamped with when each value was read, through an anonymous pipe passed to it alone (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). It exits when that pipe breaks. The host reads lines of at most 64 KB and takes a line it cannot parse as a missed one: the child is untrusted input, as a client is.
-- **The host turns its own GPUs off** and adds the child's values to each snapshot, each sent as missing once it is older than a snapshot may be (3 s), counted from when it was read. The child runs while the host reads, which is while a client listens (ADR 0003): a first snapshot has the GPUs missing, as a device updating for the first time.
+- **It writes, never reads.** Each second it writes its GPUs as one snapshot line, in the format `thermi-sensors --dump --seconds` writes, with one field more, when its GPUs were read, which the host never takes as later than its own clock, through an anonymous pipe passed to it alone (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`). It exits when that pipe breaks. The host reads lines of at most 64 KB and takes a line it cannot parse as a missed one: the child is untrusted input, as a client is.
+- **The host turns its own GPUs off** and adds the child's values to each snapshot, each sent as missing once it is older than a snapshot may be (3 s), counted from when it was read. The child starts with the host's first read, which is when a client starts listening (ADR 0003), and that read waits for its first line, up to 3 s, so a one-shot read by `thermi-cli` gets the GPUs; past that they are sent as a device's first update is, and the overlay's GPU items show missing until it comes. The child stays a minute after the last client leaves, so calls of `thermi-cli` in a row reuse it.
 - **A death rests the GPUs a minute** before the next child, doubling to 10 minutes while children keep dying, as ADR 0025 rests a GPU that failed: a death is the strongest sign of a resetting driver. Each death goes to the host's log with its exit code; Windows' own Application Error event names the faulting module. A child that writes no first line within the read limit (60 s, ADR 0015), or no line for 10 s after it, is ended as dead. After the PC resumes from sleep, the 10 s count starts over.
 - **A new child stands for opening the GPUs again.** ADR 0025's rest moves into the child; when a GPU wakes, the child exits with a code of its own, and the host starts the next one at once, with no log and no back-off. The GPUs' rescan every 10 minutes does the same. The next child starts before the old one exits, which it does once the new one's first line came, so the GPUs do not blank.
 - **Both processes call `SetDefaultDllDirectories`** with System32 and the application's folder before the library loads, a folder only administrators change for the service, and the user's own for `--user`, whose child runs as that user: a vendor library named bare, as `nvml.dll`, `nvapi64.dll`, `atiadlxx.dll` and `ControlLib.dll` are, comes from nowhere else. NVML's fallback to `NVIDIA Corporation\NVSMI` is a full path under Program Files, which only administrators change too.
@@ -23,7 +23,7 @@ The library has one switch for every GPU, `Computer.IsGpuEnabled`, and builds In
 
 ### The budget
 
-ADR 0011 measured the service under 80 MB of private memory and 3 % of one core. A second .NET process costs its runtime, the library and the vendor libraries, which the host sheds:
+ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A second .NET process costs its runtime, the library and the vendor libraries, which the host sheds:
 
 | Process | Private memory | One core |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ ADR 0011 measured the service under 80 MB of private memory and 3 % of one core.
 | The GPU process | under 40 MB | under 1 % |
 | Both, averaged over a minute | under 110 MB, tighter than the sum on purpose | under 3.5 % |
 
-`scripts/measure.ps1` measures the child too and fails past any line. The figures are estimates until the first build is measured, as ADR 0001's were; this ADR is accepted once they hold.
+`scripts/measure.ps1` measures the child too and fails past any line, and times the next child's first line, which must come before the old values are 3 s old. The figures are estimates until the first build is measured, as ADR 0001's were; this ADR is accepted once they hold.
 
 ## Rejected
 
@@ -45,7 +45,7 @@ ADR 0011 measured the service under 80 MB of private memory and 3 % of one core.
 
 - A fault in a vendor library blanks only the GPUs, for a minute; every other device never stops.
 - A driver updated under the host is read within 10 minutes, by the next child.
-- On a PC with an Intel CPU or GPU, each new child pins its opening to each core, at least once every 10 minutes, beside whatever game runs.
+- On a PC with an Intel display adapter, an iGPU or an Arc card, each new child pins its opening to each core, at least once every 10 minutes, beside whatever game runs.
 - Task Manager shows `thermi-sensors` twice, and a GPU's values are up to a second older than the others'.
 - What to watch: the child's deaths in the host's log, slow CPU lines while a child opens, and the child's memory after a .NET or library update.
 
@@ -55,4 +55,4 @@ ADR 0011 measured the service under 80 MB of private memory and 3 % of one core.
 - `docs/adr/0011-sensor-service-memory-budget.md`: the service's "80 MB ... 3 % of one core" becomes the table above.
 - `docs/adr/0015-a-stalled-device-holds-back-none.md`: for the GPUs, an update past the read limit ends the child, not the host.
 - `docs/adr/0025-a-resetting-gpu-is-left-alone.md`: the GPUs opened again in place, as an update of their own that holds the GPUs back and rests them a minute more when it fails, become a new child; and its rejection of a process for the GPUs no longer holds, as a driver updated under the host needs one.
-- `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`: "once as the service starts" becomes once per child on PCs with an Intel CPU or GPU.
+- `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`: "once as the service starts" becomes once per child on PCs with an Intel display adapter.
