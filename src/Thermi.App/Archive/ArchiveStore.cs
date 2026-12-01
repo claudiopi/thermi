@@ -67,6 +67,16 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
             .FirstOrDefault(last => last is not null);
     }
 
+    /// <summary>Every series a kept file names, which says whether the archive ever recorded one, of files from the clear's day on.</summary>
+    public HashSet<Series> Catalogued()
+    {
+        var cleared = DateOnly.FromDateTime((ClearedAt() ?? DateTimeOffset.MinValue).UtcDateTime);
+        var minutes = Files(MinutesPrefix).Where(file => DayOf(file) >= cleared).Select(file => (File: file, Period: ArchivePeriod.Minute));
+        var hours = Files(HoursPrefix).Where(file => MonthOf(file) >= new DateOnly(cleared.Year, cleared.Month, 1))
+            .Select(file => (File: file, Period: ArchivePeriod.Hour));
+        return [.. minutes.Concat(hours).SelectMany(each => ReadShared(each.File) is { } bytes ? ArchiveFormat.Read(bytes, each.Period).Catalog : [])];
+    }
+
     /// <summary>How many bytes the archive takes.</summary>
     public long Size() => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles().Sum(file => file.Length) : 0;
 

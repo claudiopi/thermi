@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Archive;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.Cli.Reports;
@@ -91,6 +92,9 @@ internal interface IAgentEnvironment
 
     /// <summary>The folder of the person's own logs, thermi's, the window's, the agents' and a per-user host's.</summary>
     string UserLogs => ThermiLog.Folder;
+
+    /// <summary>The folder of the person's history, which <c>history</c> only reads, beside their logs on each OS.</summary>
+    string HistoryFolder => ArchiveFolder.Default;
 
     /// <summary>
     /// The folder of the logs the processes that run for the PC write, and why they are not to be trusted where they are not;

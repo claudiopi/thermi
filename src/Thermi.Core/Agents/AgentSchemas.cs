@@ -18,6 +18,7 @@ public static class AgentSchemas
         ["sensors"] = Of(AgentJsonContext.Default.SensorsAnswer, "sensors"),
         ["preview"] = Of(AgentJsonContext.Default.PreviewAnswer, "preview"),
         ["report"] = Of(AgentJsonContext.Default.ReportAnswer, "report"),
+        ["history"] = Of(AgentJsonContext.Default.HistoryAnswer, "history"),
     };
 
     private static JsonObject Of(JsonTypeInfo type, string command)
