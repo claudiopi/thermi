@@ -1377,6 +1377,15 @@
       "passes": true
     },
     {
+      "id": "A381",
+      "covers": [
+        "R198"
+      ],
+      "description": "Given a GPU whose read fails, one whose read stalls past half a second and returns, and a CPU whose read fails, when the service reads them each second, then neither GPU is read again for a minute from when its read came due, their last values go out for 3 s and then as missing, and the CPU is read again the next second.",
+      "check": "AGpuThatFailsOrStallsRestsAMinute",
+      "passes": false
+    },
+    {
       "id": "A346",
       "covers": [
         "R30",

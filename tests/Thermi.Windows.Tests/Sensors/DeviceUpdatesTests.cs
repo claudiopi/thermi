@@ -125,6 +125,59 @@ public sealed class DeviceUpdatesTests
         }
     }
 
+    // On a PC whose GPU reset under a game, the service kept asking the resetting driver every second, and LibreHardwareMonitor
+    // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is not asked again for its rest,
+    // from when that update came due: its values go out for 3 s, then as missing. A device with no rest is asked again
+    // the next second.
+    [Fact]
+    public async Task AGpuThatFailsOrStallsRestsAMinute()
+    {
+        var clock = new FakeTimeProvider();
+        var (failing, stalling, cpu) = (0, 0, 0);
+        var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
+        var rest = TimeSpan.FromMinutes(1);
+        DeviceUpdate[] devices =
+        [
+            new("/gpu-nvidia/0", "GPU", () => ++failing == 2 ? Task.FromException(new IOException("The driver reset.")) : Task.CompletedTask, Due: true)
+            {
+                Rest = rest,
+            },
+            new("/gpu-amd/0", "iGPU", () => ++stalling == 2 ? Task.Delay(TimeSpan.FromSeconds(0.7), clock) : Task.CompletedTask, Due: true) { Rest = rest },
+            new("/cpu", "CPU", () => ++cpu == 2 ? Task.FromException(new IOException("The driver answered nothing.")) : Task.CompletedTask, Due: true),
+        ];
+
+        var seconds = new List<(int From, int To, string Read)>();
+        for (var second = 0; second < 63; second++)
+        {
+            var pass = updates.UpdateAsync(devices, TestContext.Current.CancellationToken);
+            var waited = pass.IsCompleted ? TimeSpan.Zero : DeviceUpdates.Patience;
+            clock.Advance(waited);
+            var each = await pass.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+            var read = string.Join(' ', devices.Select(device => each[device.Id]));
+            if (seconds is [.., var last] && last.Read == read)
+            {
+                seconds[^1] = last with { To = second };
+            }
+            else
+            {
+                seconds.Add((second, second, read));
+            }
+
+            clock.Advance(TimeSpan.FromSeconds(1) - waited);
+        }
+
+        Assert.Equal(
+            [
+                (0, 0, "Updated Updated Updated"),
+                (1, 1, "Held Held Held"),
+                (2, 4, "Held Held Updated"),
+                (5, 60, "Missing Missing Updated"),
+                (61, 62, "Updated Updated Updated"),
+            ],
+            seconds);
+        Assert.Equal((4, 4, 63), (failing, stalling, cpu));
+    }
+
     // The library's update blocks the thread it runs on, as one waiting on a bus does: the next devices' run on another
     // thread while it waits, and none on the pool's, which a stall as long as the read limit would starve.
     [Fact]

@@ -19,7 +19,11 @@ internal enum DeviceRead
 }
 
 /// <summary>A device to read, by its id and its name: how to update it, and whether its pace has it updated now.</summary>
-internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, bool Due);
+internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, bool Due)
+{
+    /// <summary>How long it is not updated after an update of it failed or stalled, from when that update came due.</summary>
+    public TimeSpan Rest { get; init; }
+}
 
 /// <summary>
 /// Updates a source's devices one after another, as the library does, waiting for each at most its patience: one still
