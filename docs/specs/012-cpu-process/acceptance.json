@@ -1,0 +1,40 @@
+{
+  "spec": "012-cpu-process",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R7", "R10", "R13"],
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, faults with an access violation, or reports failed reads under many names, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or dead is ended and logged with its exit code, the next starts once its rest has passed, and the reads logged are the CPU's, capped.",
+      "check": "ACpuChildThatStallsBlanksOnlyTheCpu",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R1", "R2", "R3", "R4"],
+      "description": "Given the tests' executable as the host above normal, starting the shipped thermi-sensors --cpu with an nvapi64.dll planted in the working folder, when it reads and its pipe is closed, then the child runs above normal, not in the real-time class, with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines of the CPU's sensors alone that never ask for a successor, and exits once its pipe breaks.",
+      "check": "ACpuChildStartsAsItsHostSays",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R5", "R6"],
+      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a line stamped later than the host's counter, values whose stamp is older than 3 s, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, a later stamp is taken as read now, old values go out as missing, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
+      "check": "TheHostTakesFromEachChildItsOwnKind",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R8", "R9", "R11"],
+      "description": "Given the tests' executable as the host, when a first read comes with both children's first lines before the 2 s wait ends, with the CPU's child's after it, and with the CPU's child resting, when the GPUs' child asks for a successor and their rescan comes due, and when the last read was a minute ago and the user's host ends, then the first snapshot holds the CPU and the GPUs after one wait of at most 2 s, leaves the CPU out with a warning in the host's log, or does not wait for it, the CPU's child is never replaced, and it ends a minute after the last read and with the user's host.",
+      "check": "TheCpuChildLivesWhileTheHostReads",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R12"],
+      "description": "Given the CPU's child on a fake clock reading a recorded CPU, when an update runs past its patience and when one runs past the read limit, then its lines send the CPU's last values, then missing, and past the read limit the child ends.",
+      "check": "ACpuChildEndsPastTheReadLimit",
+      "passes": false
+    }
+  ]
+}
