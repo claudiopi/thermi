@@ -37,16 +37,10 @@ Zwift's 21 is the "Audio" class's level, so no level of "Games" can win against 
 
 ## Consequences
 
-- With Windows' own table of classes, only a thread of "Pro Audio" at critical ties the pinned update. Audio workstations use that class; a game seldom does. The levels come from the registry, so a table tuned by hand, or a game's real-time process, can tie or beat 26.
-- A device stuck for up to 5 minutes keeps one thread, and the library stays open under it: the service looks for new devices again only once it returns. A device that waits on a lock the stuck one holds gives up its wait and keeps its last values, which go out as read, as when another program holds the bus (ADR 0015).
-- The snapshot's limit is seen by managed code, which cannot run while a collection waits: it fires only once the collection ends, and one that never ends leaves the service hung while Windows lists it as running. The pinned update at 26 is what keeps the collection from waiting on a starved thread; a thread at 26 or above spinning on the pinned core is the case left.
-- An update that spins in managed code, or blocks while pinned, keeps the class at 26 until it returns or the stuck limit ends the process; a spin is bounded meanwhile only by MMCSS's share for other threads.
-- A device stuck for good is missing for 5 minutes, then the process ends and Windows starts it again, as the read limit's end did at once before.
-- A device stuck inside a driver's call, as PawnIO's, keeps even an ending process from finishing: it stays half ended, and Windows cannot start it again, until the call returns. Ending sooner, as before, met the same; only the driver's own return frees it.
-- Opening the library runs at 26 for 0.1 to 0.2 s on one core, as the service starts and as each GPUs' process starts on a PC with an Intel display adapter: above an audio workstation's threads, once in a while.
-- The update now runs above audio threads for a few microseconds per core each second, which no person hears.
-- The log says a stuck device as one that failed after however long it had run when noticed, with "It is still running".
-- What to watch: slow CPU lines while a game runs, and "has not returned" lines, the new sign of a device stuck for good.
+- **The level**: with Windows' own table of classes, only a thread of "Pro Audio" at critical ties the pinned update; audio workstations use that class, a game seldom does. The levels come from the registry, so a table tuned by hand, or a game's real-time process, can tie or beat 26. Each second's update runs above audio threads for microseconds per core, which no person hears; opening the library holds one core at 26 for 0.1 to 0.2 s, as the service starts and as each GPUs' process starts on a PC with an Intel display adapter.
+- **A stuck device**: it keeps one thread, the class at 26 if it was pinned, and the library open under it, so new devices are looked for again only once it returns. It reads as missing, and the log says it once, as failed after however long it had run, with "It is still running". After 5 minutes the process ends and Windows starts it again. A device that waits on a lock the stuck one holds gives up its wait and keeps its last values meanwhile, which go out as read, as when another program holds the bus (ADR 0015). A spin in managed code is bounded the same way, and meanwhile only by MMCSS's share for other threads. One stuck inside a driver's call, as PawnIO's, keeps even an ending process half ended, and Windows cannot start it again, until the call returns: ending sooner, as before, met the same.
+- **The snapshot's limit** is seen by managed code, which cannot run while a collection waits: it fires only once the collection ends, and one that never ends leaves the service hung while Windows lists it as running. The pinned update at 26 is what keeps the collection from waiting on a starved thread; a thread at 26 or above spinning on the pinned core is the case left.
+- **What to watch**: slow CPU lines while a game runs, and "It is still running" lines, the sign of a device stuck in its driver.
 
 ## What it replaces in earlier ADRs
 
