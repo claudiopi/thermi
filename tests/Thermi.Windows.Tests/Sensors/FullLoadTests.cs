@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using sensors::Thermi.Sensors.Windows.Pipe;
 using sensors::Thermi.Sensors.Windows.Reading;
 using Windows.Win32;
+using Windows.Win32.System.SystemInformation;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Tests.Processes;
 
@@ -21,7 +22,6 @@ public sealed class FullLoadTests
     private static readonly TimeSpan Loaded = TimeSpan.FromSeconds(8);
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
-
 
     // Night QA: "Find it" said the readings stopped as its load started. With every core spun by the finder's own load,
     // `thermi cpu-load`, the sensor pipe still gives a snapshot each second, and the load runs at idle priority. The pipe
@@ -95,12 +95,13 @@ public sealed class FullLoadTests
         var ended = update.IsCompleted;
         load.Kill();
         await update.WaitAsync(Patience, clock, token);
-        var after = 0;
-        await threads.Run(() => after = CurrentPriority()).WaitAsync(Patience, clock, token);
+        var after = (Priority: 0, Cores: (nuint)0);
+        await threads.Run(() => after = Current()).WaitAsync(Patience, clock, token);
 
-        // Above 15, the most a thread of the service's class reaches, as a game's thread of the games' class runs at 16.
+        // Above 15, the most a thread of the service's class reaches, as a game's thread of the games' class runs at 16; the
+        // next update neither raised nor pinned.
         Assert.True(
-            ended && longest < DeviceUpdates.Patience && raisedTo >= 16 && after < 16,
+            ended && longest < DeviceUpdates.Patience && raisedTo >= 16 && after.Priority < 16 && after.Cores != (nuint)core,
             $"The update ended: {ended}; the longest collection took {longest.TotalSeconds:F1} s; it ran at {raisedTo}, the next at {after}.");
     }
 
@@ -113,30 +114,26 @@ public sealed class FullLoadTests
         var thread = self.Threads.Cast<ProcessThread>().First(each => each.Id == id);
         var priority = thread.CurrentPriority;
         thread.ProcessorAffinity = core;
-        try
+        var worked = TimeSpan.Zero;
+        while (worked < TimeSpan.FromMilliseconds(300))
         {
-            var worked = TimeSpan.Zero;
-            while (worked < TimeSpan.FromMilliseconds(300))
-            {
-                var from = clock.GetTimestamp();
-                Thread.SpinWait(1000);
-                var took = clock.GetElapsedTime(from);
-                worked += took < TimeSpan.FromMilliseconds(5) ? took : TimeSpan.Zero;
-            }
+            var from = clock.GetTimestamp();
+            Thread.SpinWait(1000);
+            var took = clock.GetElapsedTime(from);
+            worked += took < TimeSpan.FromMilliseconds(5) ? took : TimeSpan.Zero;
+        }
 
-            return priority;
-        }
-        finally
-        {
-            thread.ProcessorAffinity = self.ProcessorAffinity;
-        }
+        // Left pinned, as the library's AMD update leaves it when another program holds the PCI bus.
+        return priority;
     }
 
-    private static int CurrentPriority()
+    private static unsafe (int Priority, nuint Cores) Current()
     {
         var id = (int)TestPInvoke.GetCurrentThreadId();
         using var self = Process.GetCurrentProcess();
-        return self.Threads.Cast<ProcessThread>().First(each => each.Id == id).CurrentPriority;
+        GROUP_AFFINITY cores;
+        Assert.True(TestPInvoke.GetThreadGroupAffinity(TestPInvoke.GetCurrentThread(), &cores));
+        return (self.Threads.Cast<ProcessThread>().First(each => each.Id == id).CurrentPriority, cores.Mask);
     }
 
     private static async Task ReadUnderLoadAsync()

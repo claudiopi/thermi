@@ -6,9 +6,9 @@
 
 On an i9-12900K running Zwift, the sensor service sent nothing for 4 to 59 s at a time, and the overlay showed every item as missing, the CPU's included. The event log said "Reading 12th Gen Intel Core i9-12900K took 29.5 s", then 39.0 s.
 
-Zwift's render thread joins the Multimedia Class Scheduler's (MMCSS) class for games, runs at priority 16, and spins a whole core, moving from core to core. LibreHardwareMonitor's CPU update pins its thread to each core in turn, to read that core's registers through PawnIO. On the core Zwift's thread holds, the service's thread (10, in an above-normal process) gets no turn: Windows lifts a starved thread only to 15. Stopped in managed code, the pinned thread holds back every collection of the runtime, which waits for every thread, and so the whole service. ADR 0015's "one stalled device holds back none" did not hold for it.
+Zwift's render thread, read live during the gaps, ran at priority 16, the range of the Multimedia Class Scheduler's (MMCSS) class for games, and spun a whole core, moving from core to core. LibreHardwareMonitor's CPU update pins its thread to each core in turn, to read that core's registers through PawnIO. On a core a thread above it holds, the service's thread (10, in an above-normal process) gets no turn, and Windows lifts a starved thread only to 15. Stopped in managed code, the pinned thread holds back every collection of the runtime, which waits for every thread, and so the whole service. ADR 0015's "one stalled device holds back none after it" did not hold for it.
 
-A test PC (i7-7700K) with high-priority loops on all cores but one reproduced it. Loops at normal priority did not.
+A test PC (i7-7700K) with high-priority loops on all cores but one reproduced it; loops at normal priority did not. A spinning thread of the games' class alone did not starve a normal thread on a Ryzen 9 9950X, as MMCSS lends the others a share of each period, so what kept that share from the service's thread on the 12900K is not known: a lower `SystemResponsiveness`, or a game raised above the class's default. Its 15-minute watch with Zwift after this change is what shows the fix holds there.
 
 ## Decision
 
@@ -19,7 +19,7 @@ A test PC (i7-7700K) with high-priority loops on all cores but one reproduced it
 
 ## Rejected
 
-- **Time-critical alone**: it reaches 15 at most, below the game's 16. It beats the test's high-priority load, but not the incident.
+- **Time-critical alone**: it reaches 15 at most, below the game's 16 that was read during the gaps. It beats the test's high-priority load; whether it would have been enough on the 12900K was not tried.
 - **A real-time process class**: every thread of the service would run above the game, and a driver that spins would freeze the PC.
 - **Reading the CPU in a process of its own**: a stall there could not hold back the service's collections. It is weighed with the GPUs' in their own ADR, and is larger than 0.9.1 allows.
 
@@ -28,8 +28,9 @@ A test PC (i7-7700K) with high-priority loops on all cores but one reproduced it
 - A game that raises its own MMCSS priority above the class's default can still starve the CPU's update. It then holds back the service as before.
 - Joining fails silently: the event log's slow CPU lines are the sign.
 - The service joins and leaves the class once a second, two calls into the scheduler's service.
+- Opening the library runs every device's opening in the class too, once as the service starts: about 0.1 to 0.2 s, most of it the CPU's clock estimate pinned to its first core.
 - What to watch: slow CPU lines in the event log while a game runs, and a game's frame time with and without thermi.
 
 ## What it replaces in earlier ADRs
 
-- `docs/adr/0015-a-stalled-device-holds-back-none.md`: "a device whose update stalls holds back none of the others" holds for a pinned update only while it runs in the games' class.
+- `docs/adr/0015-a-stalled-device-holds-back-none.md`: "one stalled device holds back none after it" holds for an update that pins its thread only while it runs in the games' class.
