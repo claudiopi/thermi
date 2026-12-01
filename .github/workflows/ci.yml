@@ -278,6 +278,12 @@ jobs:
             }
           }
           Save-Stats 'msi' @{ files = $files }
+      # A pull request's build, unsigned, to install on a test PC before it merges.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi-x64
+          path: thermi-*-x64*.msi
+          retention-days: 3
       # What the job measured, for the 📊 Stats dashboard.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
