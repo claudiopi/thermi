@@ -1,0 +1,75 @@
+{
+  "spec": "010-crash-reports",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1"],
+      "description": "Given the service's log folder, empty, with a log past 1 MB, and with the file or the folder a link elsewhere, when the service logs information, a warning and an error, then the file holds all three and the Event Log the warning and the error, the log rolls keeping the three newest, and a link is refused with only the Event Log written.",
+      "check": "TheServiceLogsToItsOwnFileAndNeverThroughALink",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R2", "R3"],
+      "description": "Given the per-user host, the service, the overlay and thermi-cli, when each starts, then its log's first line names thermi's version, the OS, the architecture and whether it is elevated, with no PC, user or network name, and the per-user host's log rolls as the service's.",
+      "check": "EachLogStartsWithWhatRuns",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R4"],
+      "description": "Given a process of thermi's, a service and a user's, when an exception no code catches is thrown, then its last line names the version and the exception with its stack, in its log and for a service in the Event Log, and the process ends with a failure.",
+      "check": "AnUncaughtExceptionLeavesALastLine",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R5"],
+      "description": "Given the machine MSI's tables and the per-user MSI's, when they are read, then the machine MSI writes local dumps for thermi.exe and thermi-sensors.exe, mini and three kept, with no folder, and removes them on uninstall, and the per-user MSI writes none.",
+      "check": "TheMachineInstallKeepsSmallDumps",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R6", "R9", "R10"],
+      "description": "Given a PC with the user's and the service's logs, Event Log lines of thermi's sources and of Windows' crash events naming thermi or another program, a service log it cannot read, and logs larger than the limit, when report runs, then the zip holds each part R6 names and only thermi's crash events, the answer names what it holds, what it could not read with why and where, and what the limit left out, and nothing elevates.",
+      "check": "TheReportGathersWhatABugNeeds",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R7"],
+      "description": "Given texts holding the PC's and the user's names, a user folder, IPv4, IPv6 and MAC addresses, a Wi-Fi name and a serial, when they are scrubbed, and again with names kept, then each is a placeholder, the same one wherever it repeats, the address sensors are left out, and with names kept nothing changes.",
+      "check": "AReportNamesNoPcUserOrNetwork",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R8", "R13"],
+      "description": "Given crash dumps of thermi's processes and another program's, some the user cannot read, on Windows and as coredumpctl's entries on Linux, when report runs without and with --dumps, then without it lists thermi's alone and holds none, and with it holds the newest three the user can read and warns that they hold memory.",
+      "check": "DumpsGoOnlyWhenAsked",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R11"],
+      "description": "Given the MCP server, when its tools are listed and report is called, then report is offered with no dumps argument, and its answer validates against report's schema.",
+      "check": "TheMcpServerOffersTheReport",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R12"],
+      "description": "Given the journal's lines of thermi's units and another's, and a user who may not read the journal, when report runs on Linux, then the zip holds thermi's lines from the last 7 days alone, and without the right the answer names the systemd-journal group.",
+      "check": "TheLinuxReportReadsTheJournal",
+      "passes": false
+    },
+    {
+      "id": "A10",
+      "covers": ["R14"],
+      "description": "Given docs/BUGS.md and the bug template, when they are read, then each asks for thermi-cli report's zip and names --keep-names and --dumps.",
+      "check": "TheBugReportAsksForTheZip",
+      "passes": false
+    }
+  ]
+}
