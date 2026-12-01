@@ -2,16 +2,16 @@
 
 thermi has no telemetry, analytics, account or ads, and your readings and settings stay on your PC. It still talks to other systems in a few cases, some without your asking. This page lists each one, and how to turn it off.
 
-No request thermi makes carries an identifier, a reading or a setting of yours. Every server still sees your IP address, and an update's download names your processor (x64 or Arm64).
+No request thermi makes carries an identifier, a reading or a setting of yours. Every server still sees your IP address, and an update's download names your processor (x64 or Arm64). Updates and the Linux repository are served as static files, so thermi learns nothing about who updated.
 
 ## What connects, and when
 
 | What | When | To turn it off |
 | --- | --- | --- |
-| Ping | An overlay item shows the ping or warns by it, so thermi pings once a second, to the host you set (1.1.1.1 until you change it). Each process that shows it pings on its own, and so does each `thermi-cli read` while the settings hold such an item. A host given by name is looked up each time. No layout thermi starts with has one. | Remove the item, or its ping warning. |
-| The PawnIO driver, on Windows | The machine installer downloads PawnIO's signed setup from its GitHub release when its "Read CPU temperature, power and clocks" box is checked, as it is by default on a first install. The sensors-only installer always downloads it. The overlay's lock and the settings window download it when you ask them to install the driver. | Uncheck the box. The sensors-only installer has no way, and a silent install brings it only with `ADDDRIVER=1`. |
-| The GNOME Shell extension, on Linux | While the extension is missing, each start of the overlay asks GNOME to install it. GNOME then looks it up on extensions.gnome.org, with the Shell's version, before it asks you. If you click the button on thermi's notice that the extension is outdated, GNOME checks all your installed extensions there, with their versions. | Install the extension. thermi asks nothing once it is there. |
-| Updates, on Windows | Only in a build signed for updates, and never in the unsigned files on GitHub's releases or a build from source. The sensor service, or a per-user install's own process, asks thermi's update server for its channel's version: a minute after it starts, every 4 hours, after a wake once 4 hours have passed, and when About opens. Then it downloads any newer version. In a per-user install, **Install for everyone** downloads the machine installer from the same server. | An administrator sets a DWORD `Updates` = 0 (a string "0" does not count) under `HKLM\SOFTWARE\Policies\thermi`. |
+| Ping | thermi pings once a second, to the host you set (1.1.1.1 until you change it), only while an overlay item shows the ping or warns by it. Each program that reads it pings on its own: the overlay, the settings window, and `thermi-cli`'s `read`, `sensors` and `watch` and the MCP tools behind them. A host given by name is looked up each time. No layout thermi starts with has one. | Remove the item, or its ping warning. |
+| The PawnIO driver, on Windows | The machine installer downloads PawnIO's signed setup from its GitHub release when its "Read CPU temperature, power and clocks" box is checked, as it is by default on a first install. The same installer with `SENSORSONLY=1` always does, unless PawnIO 2.2.0 or later is already there. The overlay's lock and the settings window download it when you ask them to install the driver. | Uncheck the box. A silent install brings the driver only with `ADDDRIVER=1`. |
+| The GNOME Shell extension, on Linux | The package installs the extension, but GNOME Shell loads it only at the next sign-in. Until then, each start of the overlay asks GNOME to install it from extensions.gnome.org. That includes the start the package itself makes in every signed-in session. GNOME looks the extension up there, with the Shell's version, before it asks you. If you click the button on thermi's notice that the extension is outdated, GNOME checks all your installed extensions there, with their versions. | Turn thermi's extension off in GNOME's Extensions app. thermi then asks nothing. |
+| Updates, on Windows | Only in a build signed for updates. It never happens in the unsigned files on GitHub's releases or in a build from source. The sensor service asks thermi's update server for its channel's version a minute after it starts, every 4 hours, after a wake once 4 hours have passed, and when About opens. In a per-user install, its own process does the same, except after a wake. A newer version is downloaded. In a per-user install, **Install for everyone** downloads the machine installer from the same server. | An administrator sets a DWORD `Updates` = 0 under `HKLM\SOFTWARE\Policies\thermi`. A string "0" does not count. |
 | Updates, on Linux | A signed .deb or .rpm adds thermi's repository, `/etc/apt/sources.list.d/thermi.sources` or `/etc/yum.repos.d/thermi.repo`, which apt or dnf then checks on their own schedule. | Turn the repository off with `Enabled: no` or `enabled=0`. Don't delete the file: an upgrade writes it again when it is gone. |
 
 Also:
@@ -22,24 +22,30 @@ Also:
 
 The services thermi reaches have their own privacy policies:
 
-- [Cloudflare](https://www.cloudflare.com/privacypolicy/), for the ping's default host;
-- [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), for the driver's download;
-- [GNOME](https://www.gnome.org/privacy-policy/), for the extension's site;
-- [Microsoft](https://privacy.microsoft.com/privacystatement), for WebView2.
+| Service | What it serves thermi |
+| --- | --- |
+| [Cloudflare](https://www.cloudflare.com/privacypolicy/) | The ping's default host, the update server and the Linux repository |
+| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | The driver's download |
+| [GNOME](https://www.gnome.org/privacy-policy/) | The extension's site |
+| [Microsoft](https://privacy.microsoft.com/privacystatement) | WebView2 |
 
 ## What installing thermi changes
 
-Beyond its own files, installing thermi makes these changes. Uninstalling removes all of them except three: the PawnIO driver on Windows, and on Linux the `thermi` user and the extension's setting.
+Beyond its own files, installing thermi makes these changes:
 
-| System | Change |
-| --- | --- |
-| Windows | Two services: `thermi-sensors`, which reads the hardware, and `thermi-elevated`, which runs as SYSTEM only for the settings window's two fixes. |
-| Windows | A Windows Error Reporting setting that keeps the service's crash dumps, which stay on the PC. |
-| Windows | thermi's entry in Installed apps. |
-| Windows | The PawnIO driver, when installed (see above). It is a program of its own, with its own uninstaller. |
-| Linux | The sensor service, `thermi-sensors`, which its socket starts. It runs as a system user and group, `thermi`, with no home and no shell. |
-| Linux | A udev rule that lets the `thermi` group read the CPU's energy counters, for its power. The kernel otherwise lets only root read them, since a side channel was found in them. |
-| Linux | The overlay starts in every signed-in session when the package installs. |
-| Linux | On GNOME, thermi turns on its extension in your settings. |
+| System | Change | After uninstalling |
+| --- | --- | --- |
+| Windows | Two services: `thermi-sensors`, which reads the hardware, and `thermi-elevated`, which runs as SYSTEM only for the settings window's two fixes | Removed |
+| Windows | Event Log sources, and a Windows Error Reporting setting that keeps the service's crash dumps on the PC | Removed |
+| Windows | thermi's folder on the PATH, for `thermi-cli`, and its entry in Installed apps | Removed |
+| Windows | Starting at sign-in, turned on once in every profile at its next sign-in | Stays in each profile until turned off; it then starts nothing |
+| Windows | The PawnIO driver, when installed (see above) | Stays: it is a program of its own, with its own entry in Installed apps |
+| Linux | The sensor service, `thermi-sensors`, which its socket starts, running as a system user and group, `thermi`, with no home and no shell | The service goes; the user and group stay |
+| Linux | A udev rule that lets the `thermi` group read the CPU's energy counters, for its power. The kernel otherwise lets only root read them, since a side channel was found in them | Removed; the counters keep the group's access until the next restart |
+| Linux | An AppArmor profile for the overlay, where AppArmor runs | Removed |
+| Linux | The overlay starts in every signed-in session when the package installs | — |
+| Linux | On GNOME, thermi turns on its extension in your settings | The setting stays |
 
-Uninstall on Windows from Installed apps. On Linux, uninstall with your package manager, as `sudo apt remove thermi` or `sudo dnf remove thermi`.
+Each person's settings and logs stay in their own folders: under `%APPDATA%` and `%LOCALAPPDATA%` on Windows, and in their home on Linux. The service's logs and dumps stay in `%ProgramData%\thermi`.
+
+Uninstall on Windows from Installed apps. On Linux, uninstall with your package manager: `sudo apt remove thermi` or `sudo dnf remove thermi`, or `thermi-sensors` on a box with no screen.

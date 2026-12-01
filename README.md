@@ -42,7 +42,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
 - 0.9 doesn't update itself: to update, download the new version and install it over the old one.
-- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. The PawnIO driver stays: it has its own entry in Installed apps.
+- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. The PawnIO driver stays, with its own entry in Installed apps, and so do your settings: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
 
