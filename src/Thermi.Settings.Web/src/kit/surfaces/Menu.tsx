@@ -9,10 +9,11 @@ import {
   MenuTrigger,
   makeStyles,
 } from '@fluentui/react-components';
-import { useCallback, useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useFocusOnOpen } from './focus';
 import { fluentRef } from '../fluentRef';
-import { useWidthOf } from '../controls/listBox';
+import { layoutWidth } from '../controls/listBox';
+import { useMeasured } from '../measured';
 import { Icon, type IconName } from '../controls/Icon';
 
 export type MenuEntry =
@@ -142,16 +143,10 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
   const popover = useRef<HTMLDivElement>(null);
   const styles = useStyles();
   // A row's menu is as wide as the row it opens under, as the prototype's row menus are.
-  const rowWide = useWidthOf(trigger === undefined ? at : undefined);
-  const placedRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      popover.current = element;
-      return rowWide(element);
-    },
-    [rowWide],
-  );
   useFocusOnOpen(open, chosen);
   usePlacedFocus(open && trigger === undefined, popover);
+  const row = useMemo(() => ({ current: trigger === undefined ? (at ?? null) : null }), [trigger, at]);
+  const rowWidth = useMeasured(row, layoutWidth, 0);
   const chosenOnes = chosenOf(entries);
   const checkedOnes = checkedOf(entries);
   const change = (next: boolean): void => {
@@ -163,7 +158,7 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
     }
   };
   const list = (
-    <MenuPopover ref={fluentRef(placedRef)} className={styles.popover}>
+    <MenuPopover ref={fluentRef(popover)} className={styles.popover} style={rowWidth > 0 ? { width: rowWidth } : undefined}>
       <MenuList hasCheckmarks={checksIn(entries)}>
         {entries.map((entry) => (
           <Entry key={entry.id} entry={entry} chosen={chosen} />
@@ -178,6 +173,8 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
     inline: true,
   };
   return trigger === undefined ? (
+    // As wide as the row it opens under, as the prototype's row menus are, from the row's width in the layout: Fluent's
+    // copy of the row's drawn width would resize it inside a ResizeObserver's callback, a loop wherever the row is scaled.
     <FluentMenu {...props} positioning={{ ...floating, target: at ?? null, position: 'below', align: 'start' }}>
       {list}
     </FluentMenu>

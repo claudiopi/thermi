@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import {
   chooseByKeys,
   expect,
@@ -26,6 +26,14 @@ const ids = (settings: Settings, overlay: number): string[] => overlayOf(setting
 // The browser draws the same row a level or two apart from one frame to the next on a busy run, as it rasterizes the
 // backdrop's gradient and the text again; no person sees that, while a focus ring is far past it.
 const unseen = 2;
+
+/** Whether a menu spans its row: inset alike on both sides, by no more than its own frame. */
+async function insets(row: Locator, menu: Locator): Promise<[boolean, boolean]> {
+  const [at, open] = [await row.boundingBox(), await menu.boundingBox()];
+  if (at === null || open === null) return [false, false];
+  const [left, right] = [open.x - at.x, at.x + at.width - (open.x + open.width)];
+  return [Math.abs(left - right) <= 1, left >= 0 && left <= 8];
+}
 
 /** How far apart two shots of the same size are: the most any channel of any pixel differs, in levels of 255. */
 async function levelsApart(page: Page, one: string, other: string): Promise<number> {
@@ -83,8 +91,13 @@ test('TheListWorksWithTheKeyboard', async ({ page }) => {
     { name: 'and the next edit keeps the selection', keys: ['F2'], type: 'CPU cores', selected: 'CPU cores' },
     { name: 'Alt+Down moves the item within its overlay', keys: ['Alt+ArrowDown'], check: (settings) => ids(settings, 0).indexOf('cpu.load'), expected: 3 },
     { name: 'Alt+Up moves it back', keys: ['Alt+ArrowUp'], check: (settings) => ids(settings, 0).indexOf('cpu.load'), expected: 2 },
+    // The menu spans its row, as it opens and as the window narrows, inset alike on both sides.
     { name: 'Shift+F10 opens the row menu and Esc gives the row back', keys: ['Shift+F10'], then: async (on) => {
       await expect(on.getByRole('menu')).toBeVisible();
+      for (const width of [1200, 760, 620]) {
+        await on.setViewportSize({ width, height: 800 });
+        await expect.poll(() => insets(selectedRow(on), on.getByRole('menu'))).toEqual([true, true]);
+      }
       await on.keyboard.press('Escape');
       await expect(selectedRow(on)).toBeFocused();
     } },

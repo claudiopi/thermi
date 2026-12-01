@@ -1,9 +1,8 @@
 import { makeStyles, tokens, type PositioningShorthand } from '@fluentui/react-components';
-import { useCallback } from 'react';
 
 // Fluent copies a box's drawn width into its list inside a ResizeObserver's callback, unless the key is there and
 // undefined, which its types do not allow. A dialog scaling in redraws the box at each frame, and a list resized in that
-// callback is a ResizeObserver loop, so the list's own style sizes it instead (see `useListStyles`), or `useWidthOf`. This leans on Fluent
+// callback is a ResizeObserver loop, so the list's own style sizes it instead (see `useListStyles`), or `layoutWidth`. This leans on Fluent
 // spreading these over its defaults: check it again with each Fluent update.
 export const under = { matchTargetSize: undefined } as unknown as PositioningShorthand;
 export const underEnd = { matchTargetSize: undefined, position: 'below', align: 'end' } as unknown as PositioningShorthand;
@@ -21,31 +20,7 @@ export const useListStyles = makeStyles({
   underlined: { width: '100%' },
 });
 
-/**
- * A ref for a list or menu that opens in a portal or fixed, where no style can name its box's width: it takes the box's
- * width in the layout as it opens, and again a frame after the box resizes, outside the observer's callback.
- */
-export function useWidthOf(box: HTMLElement | null | undefined): (popup: HTMLElement | null) => (() => void) | undefined {
-  return useCallback(
-    (popup: HTMLElement | null) => {
-      if (popup === null || box == null) {
-        return undefined;
-      }
-      const fit = (): void => {
-        popup.style.width = `${box.offsetWidth}px`;
-      };
-      fit();
-      let frame = 0;
-      const observer = new ResizeObserver(() => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(fit);
-      });
-      observer.observe(box);
-      return () => {
-        observer.disconnect();
-        cancelAnimationFrame(frame);
-      };
-    },
-    [box],
-  );
+/** A box's width in the layout, which no transform changes, for a list or menu in a portal or fixed, which no style can size. */
+export function layoutWidth(box: HTMLElement): number {
+  return box.offsetWidth;
 }
