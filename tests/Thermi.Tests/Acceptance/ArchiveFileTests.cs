@@ -51,7 +51,8 @@ public sealed class ArchiveFileTests : IDisposable
     {
         var file = Minutes([60, 61, 62]);
         var path = Path.Combine(_folder, damage == "version" ? "minutes-2026-12-01-aaaa.v2" : "minutes-2026-12-01-aaaa.v1");
-        var store = new ArchiveStore(_folder, _clock);
+        // Room for a crafted file longer than thermi writes beside the day's, which the size would drop first by its name.
+        var store = new ArchiveStore(_folder, _clock, minutesBytes: 2 * ArchiveFormat.LongestFile);
         if (damage is "torn" or "refused")
         {
             Appended(store, path, damage);
@@ -76,7 +77,7 @@ public sealed class ArchiveFileTests : IDisposable
                 allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             },
             TestContext.Current.CancellationToken));
-        Assert.InRange(allocated, 0, ArchiveUpkeep.MostMinutesFile);
+        Assert.InRange(allocated, 0, ArchiveFormat.LongestFile);
 
         var (minutes, hours) = store.Read(Noon, Noon.AddHours(1));
         var spans = ArchiveSpan.Read(minutes, [], Noon, Noon.AddHours(1), ArchiveSpan.Minute);
@@ -245,13 +246,13 @@ public sealed class ArchiveFileTests : IDisposable
 
     // Files a person or a program could leave in the folder: names too short for a date or with one past what a month
     // adds to, a clear's time, past any date or at the last there is, a minute near the last date, a month's hours whose
-    // catalog names a series twice, and a file of minutes past the longest the upkeep reads.
+    // catalog names a series twice, and a file of minutes longer than thermi writes, of the last day, which a clear's is.
     private void Crafted(long cleared)
     {
-        using (var huge = File.Create(Path.Combine(_folder, "minutes-2026-12-01-dddd.v1")))
+        using (var huge = File.Create(Path.Combine(_folder, "minutes-9999-12-31-dddd.v1")))
         {
             huge.Write(ArchiveFormat.Header(ArchivePeriod.Minute));
-            huge.SetLength(ArchiveUpkeep.MostMinutesFile + 1);
+            huge.SetLength(ArchiveFormat.LongestFile + 1);
         }
 
         File.WriteAllBytes(Path.Combine(_folder, "minutes-x.v1"), [1]);

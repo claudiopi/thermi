@@ -93,6 +93,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     start: null,
     editing: null,
     lateReplies: false,
+    lateCharts: false,
     os: 'windows',
     accent: null,
     contrast: false,

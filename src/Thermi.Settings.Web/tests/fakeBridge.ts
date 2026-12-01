@@ -287,6 +287,26 @@ function installLateReplies(): void {
       return fake.state.lateReplies ? new Promise((resolve) => held.push(() => resolve(now))) : now;
     };
   }
+  // Whether the page has heard of the last change: a chart it asks as it hears, with the change's own reads, comes, and one
+  // asked after, as the change's render asks, is held while the state holds charts late. This listener is the first.
+  let heard = false;
+  window.thermi?.changed(() => {
+    heard = false;
+    queueMicrotask(() => {
+      heard = true;
+    });
+  });
+  for (const method of ['chart', 'spanChart']) {
+    const answer = bridge[method];
+    if (answer === undefined) {
+      throw new Error(`The fake has no ${method}.`);
+    }
+    bridge[method] = async (...args: unknown[]) => {
+      const late = fake.state.lateCharts && heard;
+      const now = await answer(...args);
+      return late ? new Promise((resolve) => held.push(() => resolve(now))) : now;
+    };
+  }
   fake.release = () => {
     fake.state.lateReplies = false;
     held.splice(0).reverse().forEach((answer) => answer());

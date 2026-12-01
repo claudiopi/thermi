@@ -15,9 +15,6 @@ internal static class ArchiveFiles
     /// <summary>The start of a file written beside the one it replaces, which only a write cut short leaves.</summary>
     public const string FreshPrefix = "new-";
 
-    // Past a file of 4096 series a minute for a day, which a crafted file alone outgrows.
-    private const long MostBytes = 256L * 1024 * 1024;
-
     private const string DayFormat = "yyyy-MM-dd";
     private const string MonthFormat = "yyyy-MM";
 
@@ -66,7 +63,7 @@ internal static class ArchiveFiles
         return read.Records.All(Within) ? read : read with { Records = [.. read.Records.Where(Within)] };
     }
 
-    public static byte[]? ReadShared(string path, long most = MostBytes)
+    public static byte[]? ReadShared(string path, long most = ArchiveFormat.LongestFile)
     {
         try
         {

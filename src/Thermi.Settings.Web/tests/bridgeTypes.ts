@@ -84,6 +84,11 @@ export interface FakeState {
   editing: { overlay: number | null; selected: string | null; pointed: string | null } | null;
   /** While true, every read is answered with what C# held when asked, but only once a test lets the answers go. */
   lateReplies: boolean;
+  /**
+   * While true, a chart asked once the page has heard of a change, as the render that change commits asks it, is answered
+   * only once a test lets it go: as Edge holds a commit's layout behind a font it looks up for the first time.
+   */
+  lateCharts: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */

@@ -101,8 +101,9 @@ test('TheChartsKnobsWorkByPointerAndKeys', async ({ page }) => {
     await expect(page.getByRole('button', { name: text('UiText.AddCriticalLine') })).toBeFocused();
   });
 
+  // A chart asked only once the stop's render committed would wait behind that render's layout, as Edge's can.
   await test.step('without readings the chart keeps its lines, and is no slider with nothing to move along', async () => {
-    await setFake(page, { service: 'stopped' });
+    await setFake(page, { service: 'stopped', lateCharts: true });
     await expect(warning).toBeVisible();
     await expect(page.getByRole('slider', { name: text('UiText.ChartOf', text('MetricName.CpuTemperature')) })).toHaveCount(0);
   });

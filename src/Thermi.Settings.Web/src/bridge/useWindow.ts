@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Bridge, ChartView, Edit, Problem, SensorView, Settings, SpanAsk, UndoSteps, WindowStatus, WindowView } from './bridge.g';
 
 /** Everything the window shows, as the C# side last gave it. */
@@ -86,7 +86,8 @@ function withReadings(before: WindowData, next: Readings): WindowData {
 /** A read the page shows live, like a chart: read again with each second's readings and each change, and shown in the same render as they. */
 interface LiveRead {
   read: (from: Bridge) => Promise<unknown>;
-  show: (value: unknown) => void;
+  /** Shows an answer, read with a change when `change`, whose render then need not read it again. */
+  show: (value: unknown, change?: boolean) => void;
 }
 
 const liveReads = new Set<LiveRead>();
@@ -127,7 +128,7 @@ export function useWindowData(): WindowData | null {
           reads.forEach((one, index) => {
             const answer = values[index];
             if (answer !== null && answer !== undefined) {
-              one.show(answer.value);
+              one.show(answer.value, true);
             }
           });
           setData((before) => ({ ...next, version: (before?.version ?? 0) + 1, changes: mine }));
@@ -189,9 +190,9 @@ export function editsAsOneStep(edits: readonly Edit[]): Promise<void> {
 
 /**
  * What the bridge answers to `read` for `arg`, read again each time `version` changes and, when `live`, with each
- * second's readings too; null until it answers, or when `held`, the answer to the last `arg` until then. An answer that
- * holds what the last did keeps it, which draws nothing. `read` must be the same function each time, so it is declared
- * once, outside the component.
+ * second's readings and each change too, whose render then reads it no more; null until it answers, or when
+ * `held`, the answer to the last `arg` until then. An answer that holds what the last did keeps it, which draws nothing.
+ * `read` must be the same function each time, so it is declared once, outside the component.
  */
 export function useBridgeRead<A extends string | number, T>(
   read: (from: Bridge, arg: A) => Promise<T>,
@@ -201,6 +202,9 @@ export function useBridgeRead<A extends string | number, T>(
   held = false,
 ): T | null {
   const [answer, setAnswer] = useState<{ arg: A; value: T } | null>(null);
+  // What a change's refresh read live and showed with the change: the effect its render runs would read it again for
+  // nothing, and each read of a span costs C# a read of the history.
+  const readWithChange = useRef<{ arg: A } | null>(null);
   useEffect(() => {
     let mounted = true;
     const from = bridge();
@@ -212,8 +216,20 @@ export function useBridgeRead<A extends string | number, T>(
         setAnswer((before) => (before?.arg === arg && same(before.value, value) ? before : { arg, value }));
       }
     };
-    void read(from, arg).then(show);
-    const each: LiveRead = { read: (source) => read(source, arg), show: (value) => show(value as T) };
+    const answered = live && readWithChange.current?.arg === arg;
+    readWithChange.current = null;
+    if (!answered) {
+      void read(from, arg).then(show);
+    }
+    const each: LiveRead = {
+      read: (source) => read(source, arg),
+      show: (value, change) => {
+        if (change === true && mounted) {
+          readWithChange.current = { arg };
+        }
+        show(value as T);
+      },
+    };
     if (live) {
       liveReads.add(each);
     }

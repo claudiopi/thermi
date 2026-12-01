@@ -11,12 +11,6 @@ namespace Thermi.App.Archive;
 /// </summary>
 internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minutesBytes, long hoursBytes)
 {
-    /// <summary>
-    /// The longest file of minutes the upkeep reads: eight times a day of 300 series, a minute of each an entry. Past it a file
-    /// is none thermi wrote, and is left unread for the drops, so a crafted one is never held whole each hour.
-    /// </summary>
-    public const long MostMinutesFile = 8L * 300 * 24 * 60 * ArchiveFormat.EntryLength;
-
     // The minutes files whose every hour was rolled up, by their length then.
     private readonly Dictionary<string, long> _rolled = new(StringComparer.Ordinal);
 
@@ -39,7 +33,9 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     public void RollUp(DateTimeOffset? cleared)
     {
         var now = time.GetUtcNow();
-        var files = Kept(folder, MinutesPrefix).Where(file => LengthOf(file) <= MostMinutesFile).ToList();
+
+        // A file longer than thermi writes is left unread for the drops, so a crafted one is never held whole each hour.
+        var files = Kept(folder, MinutesPrefix).Where(file => LengthOf(file) <= ArchiveFormat.LongestFile).ToList();
         Forget(_rolled, files);
         foreach (var month in _months.Where(month => LengthOf(month.Key) != month.Value).Select(month => month.Key).ToList())
         {
@@ -199,8 +195,8 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     }
 
     // Whether a file holds nothing from the clear on, and so goes: one of a day or month before the clear's at once, and one of
-    // the clear's own of another version, which this thermi cannot write anew; one of its own version once read, with nothing in
-    // it from before the clear written anew without it, in its catalog's places.
+    // the clear's own of another version, which this thermi cannot write anew; one of its own version, no longer than thermi
+    // writes, once read, with nothing in it from before the clear written anew without it, in its catalog's places.
     private bool Cleared(string file, DateOnly start, ArchivePeriod period, DateTimeOffset? cleared)
     {
         if (cleared is not { } at)
@@ -215,7 +211,7 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         }
 
         var length = LengthOf(file);
-        if ((_clean.TryGetValue(file, out var was) && was == (length, at)) || (period == ArchivePeriod.Minute && length > MostMinutesFile)
+        if ((_clean.TryGetValue(file, out var was) && was == (length, at)) || length > ArchiveFormat.LongestFile
             || ArchiveFiles.Read(file, period) is not { Records.Count: > 0 } read)
         {
             return false;

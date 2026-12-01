@@ -15,7 +15,7 @@ public static class ArchiveFormat
     /// <summary>The version this thermi writes, which a file's name carries, so a newer or older thermi never writes into it.</summary>
     public const int Version = 1;
 
-    /// <summary>The longest block a reader takes; a minute of 4096 series is under 60 KB.</summary>
+    /// <summary>The longest block a reader takes; a minute of 4096 series is 64 KB.</summary>
     public const int MostBlock = 1 << 20;
 
     public const int MostSeries = 4096;
@@ -28,6 +28,14 @@ public static class ArchiveFormat
 
     /// <summary>The bytes a record takes for each series it holds: its place, its readings, its lowest, average and highest.</summary>
     public const int EntryLength = 16;
+
+    /// <summary>
+    /// The longest file thermi writes, a day of one session's minutes of the most series: the header; at worst a catalog block
+    /// for each series, as appends that each add one leave, its length, type and CRC, count, and the id with its length and
+    /// kind; and a record block a minute, its length, type and CRC, start and count, and an entry for each series. A month's
+    /// hours, 744 records at most, are shorter. Past it a file is none of thermi's, which is never read whole.
+    /// </summary>
+    public const long LongestFile = HeaderLength + (MostSeries * (9L + 2 + 3 + MostId)) + (24 * 60 * (9L + 10 + (MostSeries * EntryLength)));
 
     private const byte CatalogBlock = 1;
     private const byte RecordBlock = 2;
