@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 163 .NET and 1 page cases
+**Budget**: 162 .NET and 1 page cases
 
 thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author. The person who installs it may turn the checks off in the installer, and back on in About.
 
