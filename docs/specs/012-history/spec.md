@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 44 .NET and 6 page cases
+**Budget**: 45 .NET and 2 page cases
 
 thermi keeps what the sensors read on disk, each minute's lowest, average and highest, for a week by the minute and a year by the hour, so a person sees what the CPU reached last night and an agent answers "how hot did the CPU get in the last hour?". The item's chart in the settings window reaches back through it with a zoom, a span exports to CSV, and `thermi-cli history` and its MCP tool read it with no overlay running. `docs/adr/0031-the-history-is-the-persons-own.md` decides who writes it, where, in what format and for how long.
 

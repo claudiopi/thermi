@@ -10,7 +10,7 @@
       ],
       "description": "Given recorded series replayed through thermi's recorder on a fake clock, and a table of stretches (whole minutes, a recording without admin rights, stale readings, a sleep across a minute, an exit within an hour), when it records, then the archive read back holds each minute's lowest, average, highest and readings of every usable sensor and every metric as thermi picks it, with no driver's zeros, address or time of day, no minute without a reading, the minute in progress written at the next tick and at the exit, and each whole hour rolled up once from the minutes on disk.",
       "check": "TheArchiveKeepsEachMinutesSummary",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A2",
@@ -20,7 +20,7 @@
       ],
       "description": "Given a table of archive files (one cut in the middle of a block, a block whose CRC fails, a crafted length or catalog past the limits, one of another format version, two sessions' files of the same day), when they are read while a writer appends, and an hour rolls up while the lock is held past a second, then a reader keeps what comes before the bad block, skips the unknown version, merges the same minute by its readings, opens nothing that blocks the writer, and the hour waits for the next roll-up.",
       "check": "AnArchiveCutShortLosesOnlyItsTail",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A3",
@@ -29,7 +29,7 @@
       ],
       "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, hours older than 400 days, and minutes and hours past their sizes, when thermi starts with the history on and off and an hour passes, then the hours are rolled up before their minutes go, the old files are dropped, each kind drops its oldest file first until it fits, and the newest stay.",
       "check": "TheArchiveKeepsItsDaysWithinItsSize",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A4",
@@ -38,7 +38,7 @@
       ],
       "description": "Given thermi recording as the person on Windows, when it makes the history's folder under a LOCALAPPDATA whose rules let every user read, then the folder's rules are protected and grant only the person, SYSTEM and administrators.",
       "check": "TheWindowsArchiveIsThePersonsAlone",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A5",
@@ -48,7 +48,7 @@
       ],
       "description": "Given thermi recording, when the settings turn the history off and the edit is undone, an agent turns it off and on, and the window clears it while a writer holds a minute and while a file is held open, then off records nothing and keeps the files, undo records again, the agent's on is refused, after the clear no reader sees anything from before it, the held file included, the next minute is written after it, and the size the bridge answers is what the files take.",
       "check": "TheArchiveTurnsOffAndClears",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",
