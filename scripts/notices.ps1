@@ -140,11 +140,12 @@ function Get-NuGetRows([string]$Project) {
         $id = $queue.Dequeue()
         if ($seen[$id]) { continue }
         $seen[$id] = $true
-        # A package for one system ships only where the program is built for it; runtime.native.* only points to those.
-        if ($id -match '^runtime\.([^.]+)\.' -and $Matches[1] -notin $systems) { continue }
+        # A package for one system ships only where the program is built for it; runtime.native.* ships nothing of its own,
+        # and only leads to those.
+        if ($id -match '^runtime\.([^.]+)\.' -and $Matches[1] -notin @($systems) + 'native') { continue }
         $entry = $graph[$id]
         if ($entry.dependencies) { foreach ($dependency in $entry.dependencies.Keys) { $queue.Enqueue($dependency) } }
-        if ($entry.type -ne 'Project') { Get-NuGetRow $id $entry.resolved }
+        if ($entry.type -ne 'Project' -and $id -notlike 'runtime.native.*') { Get-NuGetRow $id $entry.resolved }
     }
 }
 
@@ -387,7 +388,7 @@ if (-not $Check) {
 
 $current = if (Test-Path $notices) { (Get-Content $notices -Raw) -replace "`r?`n", "`r`n" } else { '' }
 if ($current -ne $text) {
-    Write-Host 'THIRD-PARTY-NOTICES.md is out of date with the lock files. Write it again with: pwsh scripts/notices.ps1'
+    Write-Host 'THIRD-PARTY-NOTICES.md is out of date with the lock files or the SDK global.json pins. Write it again with: pwsh scripts/notices.ps1'
     exit 1
 }
 exit 0

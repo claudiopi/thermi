@@ -60,7 +60,8 @@ public sealed class NoticesTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    // A program built for one system, whose one package depends on a package for Windows; a resource's case gives that
+    // A program built for one system, whose one package leads through runtime.native.* to a package for Windows, as real lock
+    // files do; a resource's case gives that
     // package a real DLL, which carries the PCI and USB ID databases.
     private void Make(string made)
     {
@@ -70,7 +71,8 @@ public sealed class NoticesTests : IDisposable
             $"<Project><PropertyGroup><OutputType>Exe</OutputType><RuntimeIdentifiers>{system}</RuntimeIdentifiers></PropertyGroup></Project>");
         File.WriteAllText(
             Path.Combine(_folder, "src", "App", "packages.lock.json"),
-            """{ "dependencies": { "net10.0": { "Fake": { "type": "Direct", "resolved": "1.0.0", "dependencies": { "runtime.win-x64.Native": "1.0.0" } }, """
+            """{ "dependencies": { "net10.0": { "Fake": { "type": "Direct", "resolved": "1.0.0", "dependencies": { "runtime.native.Native": "1.0.0" } }, """
+            + """ "runtime.native.Native": { "type": "Transitive", "resolved": "1.0.0", "dependencies": { "runtime.win-x64.Native": "1.0.0" } }, """
             + """ "runtime.win-x64.Native": { "type": "Transitive", "resolved": "1.0.0" } } } }""");
         Package("Fake", copyright: made != "a package with no license file and no copyright" && made != "a package whose copyright the list gives");
         Package("runtime.win-x64.Native", copyright: true);
@@ -101,7 +103,8 @@ public sealed class NoticesTests : IDisposable
         var lists = $"$root = '{_folder}'; $nuget = '{Path.Combine(_folder, "nuget")}'; $programs = @{{ 'App' = 'App', '' }}; $tools = @(); "
             + "$declared = @{}; $copyrights = @{}; $ownResources = @(); $embedded = @{}; $runtime = '1.0.0'; "
             + "$licenseFile = '^LICENSE$'; $noticeFile = '^NOTICE$'; ";
-        var run = "try { Assert-Programs; $rows = @(Get-NuGetRows App) + @(Get-RuntimeRows App) } catch { Write-Host $_; if ($_.Exception.Message -like '* in scripts/notices.ps1.') { exit 3 }; exit 4 }; "
+        var run = "try { Assert-Programs; $rows = @(Get-NuGetRows App) + @(Get-RuntimeRows App) } "
+            + "catch { Write-Host $_; if ($_.Exception.Message -like '*scripts/notices.ps1*') { exit 3 }; exit 4 }; "
             + "Write-Host ('|' + ($rows.Name -join '|') + '|'); exit 0";
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + lists + settings + run], TimeSpan.FromMinutes(2));
