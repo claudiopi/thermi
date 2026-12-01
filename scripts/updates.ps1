@@ -67,6 +67,7 @@ if (-not $Processor) {
 . (Join-Path $PSScriptRoot 'publish.ps1')
 $staging = Join-Path $root "artifacts/pack/$Version-$Processor"
 Publish-Thermi $staging $Processor $Version $UpdatesFrom $UpdatesKeys $options['signers']
+Assert-NoCrashTest $staging
 
 Remove-Item $Out -ErrorAction SilentlyContinue
 [System.IO.Compression.ZipFile]::CreateFromDirectory($staging, [IO.Path]::GetFullPath($Out), 'Optimal', $false)

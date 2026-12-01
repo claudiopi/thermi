@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- What thermi trusts on Windows before it runs or changes anything as SYSTEM: the overlay's driver install and the
-       service's updates both ask it. See docs/adr/0008-updates.md. -->
+       service's updates both ask it. See docs/adr/0008-updates.md. And the event log both Windows hosts write as SYSTEM
+       or raised, docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Thermi.Trust</RootNamespace>
@@ -11,7 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+    <PackageReference Include="System.Diagnostics.EventLog" />
   </ItemGroup>
 
 </Project>

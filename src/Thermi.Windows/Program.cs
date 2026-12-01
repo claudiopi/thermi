@@ -10,10 +10,10 @@ using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Core.Updates;
+using Thermi.Trust;
 using Thermi.Windows.Agents;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
-using Thermi.Windows.Logging;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Tray;
 using Thermi.Windows.Ui;
@@ -30,10 +30,35 @@ namespace Thermi.Windows;
 
 internal static class Program
 {
+#if THERMI_CRASH_TEST
+    // A crash-test build's failure on purpose, for the release check "A crash report": the overlay's log gets its last
+    // line, never as an administrator, whose write in the user's folder a link would send anywhere.
+    private static async Task<int> CrashTestAsync(TimeProvider time)
+    {
+        if (Elevation.Raised())
+        {
+            CommandLineOutput.Borrow(STD_HANDLE.STD_ERROR_HANDLE);
+            await Console.Error.WriteLineAsync(Elevation.Refusal);
+            return 1;
+        }
+
+        using var crashing = ThermiLog.Create(ThermiLog.OverlayPath, time, trace: false);
+        return await ThermiLog.RunLoggedAsync(
+            crashing.CreateLogger("Thermi.Overlay"), () => throw new InvalidOperationException("thermi --crash-test failed on purpose."));
+    }
+#endif
+
     // Arguments that make no sense say why on stderr and exit with 2, before anything else runs.
     private static async Task<int> Main(string[] args)
     {
         var time = TimeProvider.System;
+#if THERMI_CRASH_TEST
+        if (args is ["--crash-test"])
+        {
+            return await CrashTestAsync(time);
+        }
+#endif
+
         // The console door runs the agents' commands, preview and cpu-load alone: never the overlay, the window or the elevated mode.
         var door = ThermiCommands.IsConsoleDoor(Environment.ProcessPath);
         var request = ThermiCommands.Parse(args, door, out var errors);

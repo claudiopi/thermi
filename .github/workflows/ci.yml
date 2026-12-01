@@ -271,6 +271,7 @@ jobs:
           $files = @()
           foreach ($processor in 'x64', 'arm64') {
             Publish-Thermi "artifacts/ci-msi-$processor" $processor $version
+            Assert-NoCrashTest "artifacts/ci-msi-$processor"
             Build-Msi "artifacts/ci-msi-$processor" $processor $version "thermi-$version-$processor.msi"
             Build-Msi "artifacts/ci-msi-$processor" $processor $version "thermi-$version-$processor-user.msi" -PerUser
             foreach ($msi in "thermi-$version-$processor.msi", "thermi-$version-$processor-user.msi") {
@@ -278,6 +279,13 @@ jobs:
             }
           }
           Save-Stats 'msi' @{ files = $files }
+      # The crash-test build of the release check "A crash report", built on each run so it never breaks unseen, and
+      # proved to carry the mark the release and the pack refuse.
+      - shell: pwsh
+        run: |
+          . ./scripts/publish.ps1
+          Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest
+          if (-not (Test-CrashTest artifacts/ci-crash-test)) { throw 'The crash-test build carries no ThermiCrashTest mark.' }
       # A pull request's build, unsigned, to install on a test PC before it merges; never a fork's.
       - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -36,7 +36,7 @@ $megabytes = @{ Overlay = 48 }
 $sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 40, 1.0; 'Service and GPUs' = 110, 3.5 }
 # What a host logs when its GPUs' process died or wrote its first line late (src/Thermi.Sensors.Windows/Gpus/GpuHost.cs).
 $gpuTrouble = "The GPUs' process (\d+ (ended|wrote no|wrote its first line)|could not start)"
-$userLog = Join-Path $env:LOCALAPPDATA 'thermi\thermi-sensors.log'
+$userLogs = Join-Path $env:LOCALAPPDATA 'thermi'
 
 # The overlay draws nothing while nobody sees it, so a run behind a lock or a screen saver, or with the display off,
 # would measure less than it costs: the display is kept from going off while it runs, and a session away as it starts
@@ -97,22 +97,22 @@ function Get-Thermi {
 }
 
 # What the host logged of its GPUs' process since $Since: the service in the Application log, whose source only a machine
-# install registers, and a per-user host in its own file, each line opening with when, in UTC.
+# install registers, and a per-user host in its own file and those it rolled to, each line opening with when, with its
+# offset, as ThermiLog writes it.
 function Get-HostTrouble([datetime]$Since) {
-    $at = [datetime]::MinValue
+    $at = [datetimeoffset]::MinValue
     $lines = @(try {
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'thermi-sensors'; StartTime = $Since } -ErrorAction Stop |
                 ForEach-Object Message
         }
         catch { @() })
-    if (Test-Path $userLog) {
-        $stream = [System.IO.FileStream]::new($userLog, 'Open', 'Read', 'ReadWrite, Delete')
+    foreach ($log in @(Get-ChildItem $userLogs -Filter 'thermi-sensors*.log' -ErrorAction SilentlyContinue)) {
+        $stream = [System.IO.FileStream]::new($log.FullName, 'Open', 'Read', 'ReadWrite, Delete')
         try { $text = [System.IO.StreamReader]::new($stream).ReadToEnd() }
         finally { $stream.Dispose() }
-        $utc = [System.Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
         $lines += $text -split "`n" | Where-Object {
-            $_.Length -gt 20 -and [datetime]::TryParseExact($_.Substring(0, 20), "yyyy-MM-dd HH:mm:ss'Z'", $null, $utc, [ref]$at) -and
-            $at -ge $Since.ToUniversalTime()
+            $_.Length -gt 30 -and [datetimeoffset]::TryParseExact($_.Substring(0, 30), 'yyyy-MM-dd HH:mm:ss.fff zzz', $null, 'None', [ref]$at) -and
+            $at -ge [datetimeoffset]$Since
         }
     }
     $lines | Where-Object { $_ -match $gpuTrouble }

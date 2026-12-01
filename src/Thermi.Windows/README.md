@@ -15,7 +15,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | `Win32/Taskbar` | The taskbar's buttons read with UI Automation, for the first overlay's first place on thermi's first start. |
 | `Install` | Which sensor pipe to trust, the per-user sensor host, and the move to a machine install. |
 | `Updates` | The overlay's and the window's side of an update: the quiet moment, the hand-over, About's check. |
-| `Logging` | The events of Windows' own code, each a `[LoggerMessage]`, and the Event Log the elevated mode writes to. |
+| `Logging` | The events of Windows' own code, each a `[LoggerMessage]`. |
 | `Commands` | Windows' own command beside `src/Thermi.Cli`'s shared command line, the elevated mode with its two fixes, and how Windows runs `thermi preview`, whose painting `thermi-cli preview` shares. |
 | `Agents` | What `thermi-cli`'s commands, `src/Thermi.Cli`'s, reach on Windows: the pipe, the service's registration, the overlay's mutex, the Run key, the monitors, `thermi preview`'s painting, and what a report reads: the event log, the PC's logs, the Wi-Fi networks' names and the user's folder's short form. |
 | `Ui` | The settings window's process, its beacon, "Start with Windows" and the elevation check. |
