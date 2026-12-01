@@ -14,12 +14,10 @@ using Windows.Win32.System.Threading;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
-/// <summary>A GPUs' process the host started, as the host sees it.</summary>
 internal interface IGpuChild : IDisposable
 {
     int Id { get; }
 
-    /// <summary>Its exit code once it ended; null while it runs.</summary>
     int? Exit { get; }
 
     /// <summary>Closes the host's end of its pipe, which it exits on at its next line.</summary>

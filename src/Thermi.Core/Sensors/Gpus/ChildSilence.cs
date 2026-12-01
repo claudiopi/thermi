@@ -24,7 +24,6 @@ public sealed class ChildSilence(TimeProvider time, TimeSpan firstLine, TimeSpan
     private bool _heard;
     private long? _ticked;
 
-    /// <summary>A child that started now, with the limits of a real host.</summary>
     public ChildSilence(TimeProvider time)
         : this(time, FirstLine, Quiet)
     {

@@ -40,7 +40,6 @@ internal static class GpuChild
         return await WriteAsync(source, output, time, stop);
     }
 
-    /// <summary>Writes a line each second to <paramref name="output"/> until it breaks.</summary>
     public static async Task<int> WriteAsync(IGpuSource source, Stream output, TimeProvider time, CancellationToken stop)
     {
         using var tick = new PeriodicTimer(Every, time);

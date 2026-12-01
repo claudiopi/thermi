@@ -27,13 +27,10 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
     {
     }
 
-    /// <summary>How long a rest still holds the next start back.</summary>
     public TimeSpan Left => _until is { } until && time.GetElapsedTime(time.GetTimestamp(), until) is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero;
 
-    /// <summary>The child read was heard from: the GPUs read.</summary>
     public void Read() => _readingSince ??= time.GetTimestamp();
 
-    /// <summary>A child died, or a successor before its first line.</summary>
     public void Died()
     {
         var now = time.GetTimestamp();
@@ -46,7 +43,6 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
         Hold(now, Rest(_deaths++));
     }
 
-    /// <summary>The child read asked for a successor, once.</summary>
     public void Asked()
     {
         var now = time.GetTimestamp();
@@ -56,7 +52,6 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
         Hold(now, soon ? Rest(_asks++) : TimeSpan.Zero);
     }
 
-    /// <summary>A child started, which answers the ask, if one waited.</summary>
     public void Started()
     {
         if (_asked)
