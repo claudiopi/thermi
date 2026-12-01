@@ -83,7 +83,7 @@ function withReadings(before: WindowData, next: Readings): WindowData {
   return view === before.view && status === before.status ? before : { ...before, view, status, version: before.version + 1 };
 }
 
-/** A read the page shows live, like a chart: read again with each second's readings, and shown in the same render as they. */
+/** A read the page shows live, like a chart: read again with each second's readings and each change, and shown in the same render as they. */
 interface LiveRead {
   read: (from: Bridge) => Promise<unknown>;
   show: (value: unknown) => void;
@@ -93,7 +93,7 @@ const liveReads = new Set<LiveRead>();
 
 /**
  * The window's data, read whole each time the C# side says something changed, an edit or an undo, and only what
- * readings change for each second's new readings, with the live reads, drawn once. The page holds no copy of its own,
+ * readings change for each second's new readings, each with the live reads, drawn once. The page holds no copy of its own,
  * so what it shows is always what the settings hold. A hidden page, minimized, reads nothing until it shows again.
  */
 export function useWindowData(): WindowData | null {
@@ -115,10 +115,21 @@ export function useWindowData(): WindowData | null {
       sensorsChanged ||= sensors;
       const mine = changes;
       const readsSensors = sensorsChanged;
-      void readAll(from, showing, readsSensors).then((next) => {
+      // The live reads come with the change and show in its render: read again only once it committed, a chart would
+      // wait behind whatever that commit's layout waits on, as a font Edge looks up for the first time. One that fails
+      // keeps what it showed and holds back nothing else.
+      const reads = [...liveReads];
+      const answers = reads.map((one) => one.read(from).then((value) => ({ value }), () => null));
+      void Promise.all([readAll(from, showing, readsSensors), ...answers]).then(([next, ...values]) => {
         if (live && mine === changes) {
           showing = next;
           sensorsChanged &&= !readsSensors;
+          reads.forEach((one, index) => {
+            const answer = values[index];
+            if (answer !== null && answer !== undefined) {
+              one.show(answer.value);
+            }
+          });
           setData((before) => ({ ...next, version: (before?.version ?? 0) + 1, changes: mine }));
         }
       });
