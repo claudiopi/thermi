@@ -198,7 +198,8 @@ public sealed class SettingsFileTests
 
     // The owner, 2026-11-24: version 6 splits the meter in two, what an item warns by and what it draws beside its value,
     // and a version 5 file draws and warns as it did. The everything file of version 6 is this one migrated, with its
-    // first overlay's bars chosen, which draw what it drew already, and the window's theme and the agents' switch, which version 6 brought.
+    // first overlay's bars chosen, which draw what it drew already, and the window's theme, the agents' switch, the ping's host
+    // and FPS's apps, which version 6 brought.
     [Fact]
     public void AVersionFiveFileMigratesToVersionSix()
     {
@@ -209,6 +210,8 @@ public sealed class SettingsFileTests
             WindowTheme = WindowTheme.System,
             Agents = AgentAccess.Change,
             PingHost = null,
+            FpsAnyApp = false,
+            FpsApps = null,
             Overlays = [six.Overlays[0] with { Graph = GraphStyle.Auto }, six.Overlays[1]],
         };
 

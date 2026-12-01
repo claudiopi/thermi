@@ -3,10 +3,12 @@ namespace Thermi.Core.Frames;
 /// <summary>
 /// Which app's frames FPS shows: the game, not the focus. The game is an app that presents with a window that fills its
 /// monitor (full screen, borderless or maximized), and stays it only while it does both. With no game, the app that
-/// presents at <see cref="TakesOverAt"/> or more with such a window is the game at once, one that presents from its own
-/// window first, then the one in front, then the fastest: a browser's or a terminal's frames come from a child, a game's
-/// from itself. An app in front takes over from the game after <see cref="HeldFor"/> seconds in a row of doing so, when
-/// it beats the game the same way and no window of the game's shows on another monitor.
+/// presents at <see cref="TakesOverAt"/> or more with such a window is the game at once, one the OS knows as a game first,
+/// then one the person marked, then the rest, and within each one that presents from its own window first, then the one
+/// in front, then the fastest: a browser's or a terminal's frames come from a child, a game's from itself. An app in front
+/// takes over from the game after <see cref="HeldFor"/> seconds in a row of doing so, when it beats the game the same way
+/// and no window of the game's shows on another monitor, or when it ranks above the game. While only games count, an app
+/// that is neither known nor marked is never the game. A marked app counts at any rate and with any window it shows.
 /// </summary>
 public sealed class FrontGame
 {
@@ -20,26 +22,41 @@ public sealed class FrontGame
     private int? _taking;
     private int _held;
 
+    private enum Rank
+    {
+        App,
+        Marked,
+        Game,
+    }
+
     /// <summary>
     /// The process whose frames to show this second. Null <paramref name="rates"/> means frames cannot be read;
-    /// <paramref name="fills"/> is the monitor the front window fills, null when it fills none.
+    /// <paramref name="front"/> is the window in front, null for none or the desktop's. <paramref name="windows"/> lists an
+    /// app's shown windows, which lists every window on the desktop, so it is asked only of the apps that may be the game.
     /// </summary>
-    public int? Next(IReadOnlyList<FrameRate>? rates, int? front, nint? fills, Func<FrameRate, IReadOnlyList<AppWindow>> windows)
+    public int? Next(
+        IReadOnlyList<FrameRate>? rates,
+        FrontWindow? front,
+        Func<FrameRate, IReadOnlyList<AppWindow>> windows,
+        Func<FrameRate, AppName> names,
+        GameChoice choice)
     {
         ArgumentNullException.ThrowIfNull(windows);
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(choice);
         if (rates is null)
         {
             return _game;
         }
 
-        var candidates = new Candidates(windows, front);
+        var candidates = new Candidates(windows, names, choice, front?.Process);
         var game = Kept(rates, candidates);
         if (game is null)
         {
             _game = null;
         }
 
-        var taking = game is null ? Best(rates, candidates.Of) : Challenger(rates, front, fills, game, candidates.Of);
+        var taking = game is null ? Best(rates, candidates) : Challenger(rates, front, game, candidates);
         (_taking, _held) = taking is { } next ? (next, next == _taking ? _held + 1 : 1) : ((int?)null, 0);
         // With no game, the service's own 3 s of steady frames are wait enough.
         if (_held >= (game is null ? 1 : HeldFor))
@@ -51,25 +68,29 @@ public sealed class FrontGame
     }
 
     private Candidate? Kept(IReadOnlyList<FrameRate> rates, Candidates candidates) =>
-        _game is { } current && GameSensors.RateOf(rates, current) is { } playing && candidates.Of(playing) is { Fills: true } kept ? kept : null;
+        _game is { } current && GameSensors.RateOf(rates, current) is { } playing && candidates.Of(playing) is { Counts: true, Fills: true } kept
+            ? kept
+            : null;
 
     // As when thermi starts with a game running behind a terminal maximized in front on the other monitor.
-    private static int? Best(IReadOnlyList<FrameRate> rates, Func<FrameRate, Candidate> of) =>
-        rates.Where(rate => rate.Fps >= TakesOverAt).Select(of).Where(candidate => candidate.Fills)
-            .OrderByDescending(candidate => candidate.Own).ThenByDescending(candidate => candidate.InFront).ThenByDescending(candidate => candidate.Rate.Fps)
+    private static int? Best(IReadOnlyList<FrameRate> rates, Candidates candidates) =>
+        rates.Select(candidates.Of).Where(candidate => candidate is { Counts: true, Fast: true, Fills: true })
+            .OrderByDescending(candidate => candidate.Rank).ThenByDescending(candidate => candidate.Own)
+            .ThenByDescending(candidate => candidate.InFront).ThenByDescending(candidate => candidate.Rate.Fps)
             .FirstOrDefault() is { Rate.Process: > 0 } best
             ? best.Rate.Process
             : null;
 
-    private static int? Challenger(IReadOnlyList<FrameRate> rates, int? front, nint? fills, Candidate game, Func<FrameRate, Candidate> of) =>
-        front is { } process && fills is { } monitor && GameSensors.RateOf(rates, process) is { Fps: >= TakesOverAt } rate
-            && !game.InFront && of(rate).Beats(game)
-            && !game.Windows.Any(window => window.Monitor != monitor)
-            ? process
+    private static int? Challenger(IReadOnlyList<FrameRate> rates, FrontWindow? front, Candidate game, Candidates candidates) =>
+        front is { } window && !game.InFront && GameSensors.RateOf(rates, window.Process) is { } rate
+            && candidates.Of(rate) is { Counts: true, Fast: true } challenger && (window.Fills || challenger.Loose)
+            && challenger.Beats(game)
+            && (challenger.Rank > game.Rank || !game.Windows.Any(shown => shown.Monitor != window.Monitor))
+            ? window.Process
             : null;
 
-    // Each app's windows, asked of once a second at most, as each asking lists every window on the desktop.
-    private sealed class Candidates(Func<FrameRate, IReadOnlyList<AppWindow>> windows, int? front)
+    // Each app's name and windows, asked of once a second at most, as each asking of windows lists every window on the desktop.
+    private sealed class Candidates(Func<FrameRate, IReadOnlyList<AppWindow>> windows, Func<FrameRate, AppName> names, GameChoice choice, int? front)
     {
         private readonly Dictionary<FrameRate, Candidate> _asked = [];
 
@@ -77,7 +98,10 @@ public sealed class FrontGame
         {
             if (!_asked.TryGetValue(rate, out var candidate))
             {
-                candidate = new Candidate(rate, windows(rate), front);
+                var name = names(rate);
+                var marked = choice.Marks(name.Program);
+                var rank = name.KnownGame ? Rank.Game : marked ? Rank.Marked : Rank.App;
+                candidate = new Candidate(rate, () => windows(rate), front, rank, marked, choice.AnyApp || rank > Rank.App);
                 _asked[rate] = candidate;
             }
 
@@ -85,14 +109,27 @@ public sealed class FrontGame
         }
     }
 
-    private sealed record Candidate(FrameRate Rate, IReadOnlyList<AppWindow> Windows, int? Front)
+    private sealed class Candidate(FrameRate rate, Func<IReadOnlyList<AppWindow>> windows, int? front, Rank rank, bool loose, bool counts)
     {
-        public bool Fills => Windows.Any(window => window.Fills);
+        public FrameRate Rate => rate;
 
-        public bool Own => Windows.Any(window => window.Fills && window.Own);
+        public Rank Rank => rank;
 
-        public bool InFront => Front is { } front && (Rate.Process == front || Rate.Parent == front);
+        /// <summary>A marked app, whose every shown window counts as one that fills its monitor, at any rate.</summary>
+        public bool Loose => loose;
 
-        public bool Beats(Candidate game) => Own != game.Own ? Own : Rate.Fps > game.Rate.Fps;
+        public bool Counts => counts;
+
+        public bool Fast => loose || rate.Fps >= TakesOverAt;
+
+        public IReadOnlyList<AppWindow> Windows => field ??= windows();
+
+        public bool Fills => Windows.Any(window => window.Fills || loose);
+
+        public bool Own => Windows.Any(window => (window.Fills || loose) && window.Own);
+
+        public bool InFront => front is { } process && (rate.Process == process || rate.Parent == process);
+
+        public bool Beats(Candidate game) => Rank != game.Rank ? Rank > game.Rank : Own != game.Own ? Own : rate.Fps > game.Rate.Fps;
     }
 }

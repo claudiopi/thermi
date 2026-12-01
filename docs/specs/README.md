@@ -12,7 +12,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [002. The settings window](002-settings-window/spec.md) | `done` | Shipped. |
 | [003. AI agents](003-agents/spec.md) | `done` | Shipped: `thermi-cli` and its MCP server. |
 | [004. Updates](004-updates/spec.md) | `done` | Built and tested, but off in 0.9: its builds name no update channel, so they never update themselves (`docs/RELEASES.md`). |
-| [005. FPS and voltages](005-fps/spec.md) | `done` | Shipped, FPS on Windows alone. |
+| [005. FPS and voltages](005-fps/spec.md) | `approved` | Shipped, FPS on Windows alone; Only while playing and the marked apps (R16 to R21) in progress. |
 | [006. Linux](006-linux/spec.md) | `approved` | In progress: every acceptance step passes and Linux ships in 0.9; the last task, the Linux release checks on the test machines and the physical PC, is open. Its apt and dnf repositories and the AUR are built but not turned on. |
 | [008. macOS](008-macos/spec.md) | `approved` | In progress, out of the repo for now: its code comes back in a pull request of its own (`008-macos/tasks.md`). |
 | [009. The first run](009-first-run/spec.md) | `done` | Shipped. |

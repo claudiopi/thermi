@@ -31,6 +31,8 @@ internal static class ConfigFields
         new(ChangedField.WindowTheme, config => config.WindowTheme, (config, value) => config with { WindowTheme = (WindowTheme)value! }),
         new(ChangedField.Agents, config => config.Agents, (config, value) => config with { Agents = (AgentAccess)value! }),
         new(ChangedField.PingHost, config => config.PingHost, (config, value) => config with { PingHost = (string?)value }),
+        new(ChangedField.FpsAnyApp, config => config.FpsAnyApp, (config, value) => config with { FpsAnyApp = (bool)value! }),
+        new(ChangedField.FpsApps, config => config.FpsApps, (config, value) => config with { FpsApps = (IReadOnlyList<string>?)value }),
         new(
             ChangedField.SensorName,
             config => config.SensorNames,
@@ -90,6 +92,7 @@ internal static class ConfigFields
     {
         ItemConfig item => second is ItemConfig other && Same(item, other),
         IReadOnlyDictionary<string, string> names => second is IReadOnlyDictionary<string, string> others && Same(names, others),
+        IReadOnlyList<string> apps => second is IReadOnlyList<string> others && apps.SequenceEqual(others, StringComparer.Ordinal),
         _ => Equals(first, second),
     };
 

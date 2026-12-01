@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Thermi.Core.Frames;
+using Thermi.Windows.Win32.Games;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
@@ -14,36 +15,68 @@ namespace Thermi.Windows.Win32;
 /// The process of the app in front, and the monitor its window fills, from which <c>FrontGame</c> tells the game:
 /// the foreground window's, or while a window of thermi's or of a process it started is in front, the first window under
 /// it that is shown. The desktop, the taskbar and any of Explorer's windows give none: Explorer starts nearly every app,
-/// so frames matched by their parent would name any game behind it.
+/// so frames matched by their parent would name any game behind it. Each app that presents is named by the program that
+/// shows its window, and Windows says whether it knows it as a game (<see cref="KnownGames"/>), kept a minute for each.
 /// </summary>
-internal sealed class FrontApp
+internal sealed class FrontApp(TimeProvider time)
 {
     // Far more windows than any desktop stacks between thermi's and the app under them.
     private const int Deepest = 64;
 
     private static readonly string[] Shell = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "CabinetWClass"];
 
+    private static readonly TimeSpan NameKept = TimeSpan.FromMinutes(1);
+
+    private readonly KnownGames _games = new(time);
+    private readonly Dictionary<(int Process, int Parent), (AppName Name, DateTimeOffset At)> _names = [];
+
     // The last process asked of, which is the same one nearly every second, and whether it is a thermi.
     private uint _asked;
     private bool _ours;
 
-    public (int? Process, nint? Fills) Front()
+    public FrontWindow? Front()
     {
         var window = PInvoke.GetForegroundWindow();
         for (var depth = 0; !window.IsNull && depth < Deepest; depth++, window = PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_HWNDNEXT))
         {
             if (PInvoke.GetWindowThreadProcessId(window, out var process) == 0)
             {
-                return (null, null);
+                return null;
             }
 
             if ((depth == 0 || Shown(window)) && !Ours(process))
             {
-                return Shell.Contains(HiddenWindow.ClassOf(window)) || IsShell(process) ? (null, null) : ((int)process, Filled(window));
+                return Shell.Contains(HiddenWindow.ClassOf(window)) || IsShell(process) || Placed(window) is not { } placed
+                    ? null
+                    : new FrontWindow((int)process, placed.Monitor, placed.Fills);
             }
         }
 
-        return (null, null);
+        return null;
+    }
+
+    /// <summary>
+    /// The program that shows the app's window, the process that presents or, when it shows none, as a browser's child,
+    /// the one that started it, and whether Windows knows it as a game.
+    /// </summary>
+    public AppName NameOf(FrameRate rate)
+    {
+        var now = time.GetUtcNow();
+        if (_names.TryGetValue((rate.Process, rate.Parent), out var known) && now - known.At < NameKept)
+        {
+            return known.Name;
+        }
+
+        foreach (var stale in _names.Where(pair => now - pair.Value.At >= NameKept).Select(pair => pair.Key).ToList())
+        {
+            _names.Remove(stale);
+        }
+
+        var shows = rate.Parent == 0 || Windows(rate).Any(window => window.Own) ? rate.Process : rate.Parent;
+        var path = HiddenWindow.PathOf((uint)shows);
+        var name = new AppName(path is null ? null : Path.GetFileName(path), _games.IsGame(path));
+        _names[(rate.Process, rate.Parent)] = (name, now);
+        return name;
     }
 
     /// <summary>
@@ -69,8 +102,6 @@ internal sealed class FrontApp
             0);
         return windows;
     }
-
-    private static nint? Filled(HWND window) => Placed(window) is { Fills: true } placed ? placed.Monitor : null;
 
     // The monitor a window is on, and whether it fills it: maximized, or as large as the monitor's work area, as a game
     // full screen, borderless or in a window of the monitor's size is, wherever that window sits.
