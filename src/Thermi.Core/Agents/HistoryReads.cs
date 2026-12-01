@@ -67,7 +67,8 @@ public static class HistoryReads
 
     /// <summary>
     /// Each of <paramref name="ids"/>, or every metric the archive keeps when none, over <paramref name="window"/> from
-    /// <paramref name="minutes"/> and <paramref name="hours"/>, with each period where <paramref name="points"/>; whether a
+    /// <paramref name="minutes"/> and <paramref name="hours"/>, at its step or the hour <see cref="ArchiveSpan.StepKept"/> raises
+    /// it to, with each period where <paramref name="points"/>; whether a
     /// series with no reading there was ever recorded is asked of <paramref name="catalogued"/>, which reads every file.
     /// </summary>
     public static HistoryRead Read(
@@ -84,7 +85,8 @@ public static class HistoryReads
             : [.. Metrics.All.Where(metric => metric.Kind is not (SensorKind.Address or SensorKind.Time)).Select(metric => metric.Id)];
         var targets = asked.Select(id => (id, Target: TargetOf(config, id))).ToList();
         var wanted = targets.Select(each => each.Target?.Series).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var read = ArchiveSpan.Read(minutes, hours, window.From, window.To, window.Step, wanted)
+        var step = ArchiveSpan.StepKept(window.Step, window.From, window.To, minutes, hours);
+        var read = ArchiveSpan.Read(minutes, hours, window.From, window.To, step, wanted)
             .GroupBy(span => span.Series.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         var catalog = new Lazy<IReadOnlySet<Series>>(catalogued);
@@ -112,7 +114,7 @@ public static class HistoryReads
             series.Add(Answered(target, type, shifted, points) with { Recorded = span is not null || kept is not null });
         }
 
-        var answer = new HistoryAnswer(window.From, window.To, (long)window.Step.TotalSeconds, series, unknown);
+        var answer = new HistoryAnswer(window.From, window.To, (long)step.TotalSeconds, series, unknown);
         return new HistoryRead(answer, spans);
     }
 
@@ -153,13 +155,10 @@ public static class HistoryReads
     // The span under the id asked, its offset added, so the answer and the CSV read as the item shows.
     private static SeriesSpan Shifted(SeriesSpan span, string id, double offset) => new(
         span.Series with { Id = id },
-        [.. span.Periods.Select(period => period with { Summary = Plus(period.Summary, offset) })],
-        span.Whole is { } whole ? Plus(whole, offset) : null,
+        [.. span.Periods.Select(period => period with { Summary = period.Summary.Plus(offset) })],
+        span.Whole?.Plus(offset),
         span.LowestAt,
         span.HighestAt);
-
-    private static Summary Plus(Summary summary, double offset) =>
-        summary with { Min = summary.Min + offset, Average = summary.Average + offset, Max = summary.Max + offset };
 
     // The archive keeps single precision: more decimals than these are its rounding, not the sensor's.
     private static double Rounded(double value) => Math.Round(value, 3);

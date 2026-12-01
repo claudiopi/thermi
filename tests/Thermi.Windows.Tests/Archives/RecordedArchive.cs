@@ -18,6 +18,9 @@ internal static class RecordedArchive
     private static readonly Dictionary<DateTimeOffset, Task<string>> Written = [];
     private static readonly Lock Writing = new();
 
+    private static readonly Lazy<List<List<(Series Series, double Value)>>> Readings = new(() =>
+        [.. Recordings.Select(name => MinuteBook.ReadingsOf(TestRecordings.Read(name)).Where(each => Kept(each.Series.Id)).ToList())]);
+
     /// <summary>The day the PC was off in the afternoon, from 12:00 to 16:00 UTC, counted back from now's.</summary>
     public const int OffDaysAgo = 2;
 
@@ -47,20 +50,41 @@ internal static class RecordedArchive
         }
     }
 
+    /// <summary>
+    /// Each reading of <paramref name="series"/> the history written up to <paramref name="now"/> was given, and when, as the
+    /// snapshots hold it: what a test expects back from the files, read by none of thermi's code.
+    /// </summary>
+    public static IEnumerable<(DateTimeOffset At, double Value)> Given(DateTimeOffset now, string series)
+    {
+        double? valueOf(int turn)
+        {
+            return Readings.Value[turn % Readings.Value.Count].Where(each => each.Series.Id == series).Select(each => (double?)each.Value).FirstOrDefault();
+        }
+
+        return Instants(now).Select((at, turn) => (At: at, Value: valueOf(turn)))
+            .Where(each => each.Value is not null)
+            .Select(each => (each.At, each.Value!.Value));
+    }
+
     private static async Task<string> Write(string folder, DateTimeOffset now)
     {
         Directory.CreateDirectory(folder);
-        var readings = Recordings.Select(name => MinuteBook.ReadingsOf(TestRecordings.Read(name)).Where(each => Kept(each.Series.Id)).ToList()).ToList();
-        var first = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(-9);
-        var clock = new FakeTimeProvider(first);
+        var clock = new FakeTimeProvider(First(now));
         var store = new ArchiveStore(folder, clock);
-        var minutes = Enumerable.Range(0, (int)((ArchiveSpan.StartOf(now, ArchiveSpan.Minute) - first) / ArchiveSpan.Minute))
-            .Select(minute => first.AddMinutes(minute)).Where(minute => On(minute, now));
-        Replay(store, clock, minutes.SelectMany(minute => new[] { minute.AddSeconds(10), minute.AddSeconds(40) }), readings);
+        Replay(store, clock, Instants(now), Readings.Value);
         clock.SetUtcNow(now);
         Assert.True(await store.UnderLockAsync(() => { store.RollUp(); store.Drop(); }, CancellationToken.None));
         return folder;
     }
+
+    private static DateTimeOffset First(DateTimeOffset now) => new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(-9);
+
+    // The 10th and the 40th second of each minute the PC was on, up to the minute in progress at now.
+    private static IEnumerable<DateTimeOffset> Instants(DateTimeOffset now) =>
+        Enumerable.Range(0, (int)((now - First(now)).Ticks / TimeSpan.TicksPerMinute))
+            .Select(minute => First(now).AddMinutes(minute))
+            .Where(minute => On(minute, now))
+            .SelectMany(minute => new[] { minute.AddSeconds(10), minute.AddSeconds(40) });
 
     /// <summary>
     /// Each reading in turn at each of <paramref name="instants"/>, through thermi's minute book into

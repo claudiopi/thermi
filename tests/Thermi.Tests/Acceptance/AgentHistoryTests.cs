@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
@@ -33,6 +34,7 @@ public sealed class AgentHistoryTests : IDisposable
     [InlineData(0, true, false, "cpu.temperature", "item:cpu.temperature", "--step", "5m")]
     [InlineData(0, false, true, "cpu.load", "--last", "7d", "--to", "2026-11-22T15:30Z", "--step", "1m")]
     [InlineData(0, true, true, "gpu.load", "--from", "2026-11-22T10:00", "--to", "2026-11-22T12:00", "--step", "1h")]
+    [InlineData(0, false, false, "cpu.temperature", "--last", "30d", "--step", "1m")]
     [InlineData(2, false, false, "--last", "1h", "--from", "2026-11-22T10:00")]
     [InlineData(2, false, false, "--last", "0m")]
     [InlineData(2, false, false, "--step", "5x")]
@@ -41,10 +43,13 @@ public sealed class AgentHistoryTests : IDisposable
     [InlineData(2, false, false, "item:nobody")]
     public async Task TheAgentsReadTheHistory(int exit, bool raised, bool remote, params string[] args)
     {
+        // Two hours of 8 days ago, whose minutes are no longer kept, before the afternoon's.
+        RecordedArchive.Write(_rig.HistoryFolder, _rig.Folder.Clock, Recorded.AddDays(-8), Recorded.AddDays(-8).AddHours(2));
         RecordedArchive.Write(_rig.HistoryFolder, _rig.Folder.Clock, Recorded, Recorded.AddHours(3.5));
         var overlay = new ThermiConfig().Overlays[0];
         var offset = overlay with { Items = [.. overlay.Items.Select(item => item.Id == "cpu.temperature" ? item with { Offset = 5 } : item)] };
-        _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig { Overlays = [offset] }));
+        var agents = remote ? AgentAccess.Read : AgentAccess.Change;
+        _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig { Overlays = [offset], Agents = agents }));
         var kept = Kept();
         (_rig.Raised, _rig.Remote) = (raised, remote);
 
@@ -74,6 +79,10 @@ public sealed class AgentHistoryTests : IDisposable
             Assert.All(points ?? [], point => Assert.Equal(ArchiveSpan.StartOf((DateTimeOffset)point["at"]!, step), (DateTimeOffset)point["at"]!));
             Assert.All(points ?? [], point => Assert.InRange((DateTimeOffset)point["at"]!, ArchiveSpan.StartOf(from, step), to));
             Assert.Equal(points?.Sum(point => (int)point["readings"]!) ?? (int)each["readings"]!, (int)each["readings"]!);
+
+            // The recording gives a reading each 10 s, so a shorter period holding more is an hour's record cut into it, with a
+            // gap beside it that the PC never had.
+            Assert.All(points ?? [], point => Assert.True(step >= ArchiveSpan.Hour || (int)point["readings"]! <= step.TotalMinutes * 6));
             var (min, average, max) = ((double?)each["min"], (double?)each["average"], (double?)each["max"]);
             Assert.True(each["readings"]!.GetValue<int>() == 0 || (min <= average && average <= max));
         }
@@ -117,17 +126,19 @@ public sealed class AgentHistoryTests : IDisposable
     public async Task TheHistoryExportsToCsv()
     {
         RecordedArchive.Write(_rig.HistoryFolder, _rig.Folder.Clock, Recorded, Recorded.AddHours(3.5));
-        RecordedArchive.Add(_rig.HistoryFolder, Recorded.AddHours(3), new Series("=1+2", SensorKind.Load), 7);
-        string[] args = ["history", "cpu.temperature", "=1+2", "--last", "2h", "--step", "10m"];
+        string[] formulas = ["=1+2", "+1", "-1", "@1"];
+        RecordedArchive.Add(_rig.HistoryFolder, Recorded.AddHours(3), 7, formulas.Select(formula => new Series(formula, SensorKind.Load)));
+        string[] args = ["history", "cpu.temperature", .. formulas, "--last", "2h", "--step", "10m"];
         var series = Series((await _rig.RunAsync(args)).Json);
 
         var written = await _rig.RunAsync([.. args, "--csv", "history.csv"]);
         var path = Path.Combine(_rig.Here, "history.csv");
-        var csv = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        var csv = new UTF8Encoding(false, true).GetString(bytes[3..]);
 
         var rows = series.SelectMany(each => each["points"]!.AsArray().Select(point => string.Join(',',
             ((DateTimeOffset)point!["at"]!).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-            ((string)each["id"]!).StartsWith('=') ? $"'{each["id"]}" : (string)each["id"]!,
+            formulas.Contains((string)each["id"]!) ? $"'{each["id"]}" : (string)each["id"]!,
             (string)each["unit"]!,
             Number(point["min"]!),
             Number(point["average"]!),
@@ -135,13 +146,15 @@ public sealed class AgentHistoryTests : IDisposable
             (int)point["readings"]!))).ToList();
         Assert.Equal(0, written.Exit);
         Assert.Equal((path, rows.Count), ((string)written.Json["csv"]!, (int)written.Json["rows"]!));
+        // UTF-8 behind its mark, as Excel reads °C.
+        Assert.Equal(Encoding.UTF8.Preamble.ToArray(), bytes[..3]);
         Assert.Equal(string.Join('\n', [ArchiveCsv.Header, .. rows]) + "\n", csv);
-        Assert.Contains(",'=1+2,%,7,7,7,1\n", csv, StringComparison.Ordinal);
+        Assert.All(formulas, formula => Assert.Contains($",'{formula},%,7,7,7,1\n", csv, StringComparison.Ordinal));
 
         // A file that is there is never written over; a raised caller writes none.
         var again = await _rig.RunAsync([.. args, "--csv", "history.csv"]);
         Assert.Equal((1, ""), (again.Exit, again.Out));
-        Assert.Equal(csv, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
         _rig.Raised = true;
         Assert.Equal(1, (await _rig.RunAsync([.. args, "--csv", "raised.csv"])).Exit);
         Assert.False(File.Exists(Path.Combine(_rig.Here, "raised.csv")));

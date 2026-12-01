@@ -8,8 +8,6 @@ namespace Thermi.Core.Archive;
 /// </summary>
 public sealed class MinuteBook(TimeProvider time)
 {
-    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
-
     private readonly Dictionary<Series, Summary> _open = [];
     private DateTimeOffset? _start;
 
@@ -37,7 +35,7 @@ public sealed class MinuteBook(TimeProvider time)
     public ArchiveRecord? Add(IEnumerable<(Series Series, double Value)> readings)
     {
         var closed = Tick();
-        _start ??= StartOf(time.GetUtcNow());
+        _start ??= ArchiveSpan.StartOf(time.GetUtcNow(), ArchiveSpan.Minute);
         foreach (var (series, value) in readings)
         {
             _open[series] = _open.TryGetValue(series, out var was) ? was.Merge(Summary.Of(value)) : Summary.Of(value);
@@ -47,7 +45,7 @@ public sealed class MinuteBook(TimeProvider time)
     }
 
     /// <summary>The minute in progress, once the clock has left it.</summary>
-    public ArchiveRecord? Tick() => _start is { } start && StartOf(time.GetUtcNow()) != start ? End() : null;
+    public ArchiveRecord? Tick() => _start is { } start && ArchiveSpan.StartOf(time.GetUtcNow(), ArchiveSpan.Minute) != start ? End() : null;
 
     /// <summary>The minute in progress, closed now, or null when it holds no reading.</summary>
     public ArchiveRecord? End()
@@ -64,8 +62,6 @@ public sealed class MinuteBook(TimeProvider time)
         _open.Clear();
         _start = null;
     }
-
-    internal static DateTimeOffset StartOf(DateTimeOffset now) => new(now.UtcTicks - (now.UtcTicks % Minute.Ticks), TimeSpan.Zero);
 
     private static bool Kept(SensorKind kind) => kind is not (SensorKind.Time or SensorKind.Address);
 }

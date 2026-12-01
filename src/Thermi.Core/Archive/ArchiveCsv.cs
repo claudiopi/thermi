@@ -14,8 +14,17 @@ public static class ArchiveCsv
 {
     public const string Header = "start,id,unit,min,average,max,readings";
 
-    /// <summary>The CSV of <paramref name="spans"/>, and how many rows it holds besides its header.</summary>
-    public static (string Text, int Rows) Of(IEnumerable<SeriesSpan> spans)
+    /// <summary>
+    /// The file of <paramref name="spans"/>' CSV, and how many rows it holds besides its header: UTF-8 behind its byte order
+    /// mark, without which Excel reads the units' symbols, as °C, in the PC's own code page.
+    /// </summary>
+    public static (byte[] Bytes, int Rows) Of(IEnumerable<SeriesSpan> spans)
+    {
+        var (text, rows) = TextOf(spans);
+        return ([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(text)], rows);
+    }
+
+    private static (string Text, int Rows) TextOf(IEnumerable<SeriesSpan> spans)
     {
         var text = new StringBuilder().Append(Header).Append('\n');
         var rows = 0;
