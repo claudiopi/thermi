@@ -54,23 +54,30 @@ internal static class RecordedArchive
         var first = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(-9);
         var clock = new FakeTimeProvider(first);
         var store = new ArchiveStore(folder, clock);
+        var minutes = Enumerable.Range(0, (int)((ArchiveSpan.StartOf(now, ArchiveSpan.Minute) - first) / ArchiveSpan.Minute))
+            .Select(minute => first.AddMinutes(minute)).Where(minute => On(minute, now));
+        Replay(store, clock, minutes.SelectMany(minute => new[] { minute.AddSeconds(10), minute.AddSeconds(40) }), readings);
+        clock.SetUtcNow(now);
+        Assert.True(await store.UnderLockAsync(() => { store.RollUp(); store.Drop(); }, CancellationToken.None));
+        return folder;
+    }
+
+    /// <summary>
+    /// Each reading in turn at each of <paramref name="instants"/>, through thermi's minute book into
+    /// <paramref name="store"/>, the last minute too, as one session writes them.
+    /// </summary>
+    public static void Replay(
+        ArchiveStore store, FakeTimeProvider clock, IEnumerable<DateTimeOffset> instants, IReadOnlyList<IEnumerable<(Series Series, double Value)>> readings)
+    {
         var book = new MinuteBook(clock);
         var file = new SessionFile();
         var turn = 0;
-        for (var minute = first; minute < ArchiveSpan.StartOf(now, ArchiveSpan.Minute); minute += ArchiveSpan.Minute)
+        foreach (var instant in instants)
         {
-            if (!On(minute, now))
+            clock.SetUtcNow(instant);
+            if (book.Add(readings[turn++ % readings.Count]) is { } closed)
             {
-                continue;
-            }
-
-            foreach (var second in new[] { 10, 40 })
-            {
-                clock.SetUtcNow(minute.AddSeconds(second));
-                if (book.Add(readings[turn++ % readings.Count]) is { } closed)
-                {
-                    store.AppendMinute(closed, "recorded", file);
-                }
+                store.AppendMinute(closed, "recorded", file);
             }
         }
 
@@ -78,10 +85,6 @@ internal static class RecordedArchive
         {
             store.AppendMinute(last, "recorded", file);
         }
-
-        clock.SetUtcNow(now);
-        Assert.True(await store.UnderLockAsync(() => { store.RollUp(); store.Drop(); }, CancellationToken.None));
-        return folder;
     }
 
     private static bool Kept(string id) => Metrics.Find(id) is not null || id.StartsWith("/amdcpu/0/temperature/", StringComparison.Ordinal);

@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Archive;
 using Thermi.Core.Archive;
-using Thermi.Core.Sensors;
 
 namespace Thermi.Tests.Agents;
 
@@ -15,28 +14,11 @@ internal static class RecordedArchive
     public static void Write(string folder, TimeProvider now, DateTimeOffset from, DateTimeOffset to)
     {
         Directory.CreateDirectory(folder);
-        Snapshot[] series = [.. new[] { TestRecordings.Admin, TestRecordings.NetDisk, TestRecordings.AdminVoltages }.Select(TestRecordings.Read)];
+        var readings = new[] { TestRecordings.Admin, TestRecordings.NetDisk, TestRecordings.AdminVoltages }
+            .Select(name => MinuteBook.ReadingsOf(TestRecordings.Read(name)).ToList()).ToList();
         var store = new ArchiveStore(folder, now);
-        var file = new SessionFile();
-        var clock = new FakeTimeProvider(from);
-        var book = new MinuteBook(clock);
-        var at = 0;
-        while (clock.GetUtcNow() < to)
-        {
-            if (book.Add(MinuteBook.ReadingsOf(series[at % series.Length])) is { } minute)
-            {
-                store.AppendMinute(minute, "recorded", file);
-            }
-
-            clock.Advance(TimeSpan.FromSeconds(10));
-            at++;
-        }
-
-        if (book.End() is { } last)
-        {
-            store.AppendMinute(last, "recorded", file);
-        }
-
+        var instants = Enumerable.Range(0, (int)((to - from) / TimeSpan.FromSeconds(10))).Select(each => from.AddSeconds(each * 10));
+        Windows.Tests.Archives.RecordedArchive.Replay(store, new FakeTimeProvider(from), instants, readings);
         store.RollUp();
     }
 
