@@ -719,6 +719,26 @@
       "codeTests": 36760.0,
       "code": 95195.0,
       "passed": true
+    },
+    {
+      "commit": "6fa6f3d",
+      "date": "2026-12-01T23:27:59.0019014Z",
+      "dotnet": 1913,
+      "web": 277,
+      "tests": 2190,
+      "coreLines": 96.33,
+      "coreBranches": 90.95,
+      "bugsCaught": null,
+      "doctor": 100,
+      "ciSeconds": 1152.0,
+      "msiX64": 46.75455665588379,
+      "debX64": 39.21811485290527,
+      "rpmX64": 40.29853820800781,
+      "aurX64": 38.205777168273926,
+      "codeProduct": 58432.0,
+      "codeTests": 36766.0,
+      "code": 95198.0,
+      "passed": true
     }
   ]
 }
