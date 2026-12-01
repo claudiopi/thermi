@@ -19,7 +19,7 @@ namespace Thermi.Core.Privacy;
 /// </summary>
 /// <remarks>
 /// The facts are found as plain text, apart from the forms, and both a line at a time, so neither a PC that knows many Wi-Fi
-/// networks nor a long log makes one search that runs out of time; each line as its reader sees it, with URL's and JSON's
+/// networks nor a long log makes one search that runs out of time; each line as written, and as its reader may see it, with URL's and JSON's
 /// escapes undone (<see cref="EscapedText"/>), so an escape before or inside a value hides it from neither.
 /// </remarks>
 public sealed class PersonalData
