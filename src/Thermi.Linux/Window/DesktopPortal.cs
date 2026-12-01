@@ -40,7 +40,7 @@ internal sealed class DesktopPortal : IDisposable
         // it does not marshal, and the process dies at the first change.
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart;
         _signals = Gio.DBusProxy.NewSync(bus, Flags, null, DesktopLooks.Portal, DesktopLooks.PortalPath, DesktopLooks.PortalFace, null);
-        _signals.OnGSignal += (_, heard) => Heard(heard.SignalName, heard.Parameters);
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _signals, (_, heard) => Heard(heard.SignalName, heard.Parameters));
     }
 
     /// <summary>True for dark, false for light, null where the desktop prefers neither.</summary>

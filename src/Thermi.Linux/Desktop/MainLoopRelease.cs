@@ -9,7 +9,8 @@ namespace Thermi.Linux.Desktop;
 /// object thermi let go of before that copy is freed there, with what GTK shares with the main loop's own objects, its
 /// styles among them, while the main loop uses them, and thermi crashes later on a double free. What is let go of here
 /// is held until a collection on the main loop had every such copy let go, and only then freed, here, or with the process
-/// once the main loop ended; an object watched that dies on another thread is logged.
+/// once the main loop ended; an object watched that dies on another thread is logged. What thermi connected to an object it
+/// lets go of it disconnects first (<see cref="Handlers"/>).
 /// </summary>
 internal static partial class MainLoopRelease
 {
@@ -17,6 +18,12 @@ internal static partial class MainLoopRelease
     private const uint Batch = 10;
 
     private static readonly List<nint> Held = [];
+
+    /// <summary>
+    /// The handlers on what lives as long as thermi, never disconnected: they hold their objects, so the finalizer never
+    /// invalidates their closures.
+    /// </summary>
+    public static readonly Handlers Lasting = new();
 
     // The main loop's thread, GTK's one.
     private static int _loop;
@@ -94,6 +101,55 @@ internal static partial class MainLoopRelease
         if (Watched.TryRemove(where, out var watch) && watch.Thread != Environment.CurrentManagedThreadId)
         {
             DiedOffLoop(watch.Log, watch.Type, Environment.CurrentManagedThreadId);
+        }
+    }
+
+    /// <summary>
+    /// The handlers thermi connected to GTK's objects it lets go of, each disconnected on the main loop before it does.
+    /// GirCore invalidates a handler's closure on .NET's finalizer thread, and lets go of its object on the main loop: GLib
+    /// aborts thermi where the object dies there while the closure, still connected to it, is invalidated. One
+    /// disconnected first is tied to nothing.
+    /// </summary>
+    internal sealed class Handlers
+    {
+        private readonly List<Action> _connected = [];
+
+        public void On<TSender>(GObject.Signal<TSender> signal, TSender sender, GObject.SignalHandler<TSender> handler)
+            where TSender : GObject.NativeObject, GObject.GTypeProvider =>
+            Connected(() => signal.Connect(sender, handler), () => signal.Disconnect(sender, handler));
+
+        public void On<TSender, TArgs>(GObject.Signal<TSender, TArgs> signal, TSender sender, GObject.SignalHandler<TSender, TArgs> handler)
+            where TSender : GObject.NativeObject, GObject.GTypeProvider
+            where TArgs : GObject.SignalArgs, new() =>
+            Connected(() => signal.Connect(sender, handler), () => signal.Disconnect(sender, handler));
+
+        public void On<TSender, TReturn>(
+            GObject.ReturningSignal<TSender, TReturn> signal, TSender sender, GObject.ReturningSignalHandler<TSender, TReturn> handler)
+            where TSender : GObject.NativeObject, GObject.GTypeProvider =>
+            Connected(() => signal.Connect(sender, handler), () => signal.Disconnect(sender, handler));
+
+        public void On<TSender, TArgs, TReturn>(
+            GObject.ReturningSignal<TSender, TArgs, TReturn> signal, TSender sender, GObject.ReturningSignalHandler<TSender, TArgs, TReturn> handler)
+            where TSender : GObject.NativeObject, GObject.GTypeProvider
+            where TArgs : GObject.SignalArgs, new() =>
+            Connected(() => signal.Connect(sender, handler), () => signal.Disconnect(sender, handler));
+
+        public void Disconnect()
+        {
+            lock (_connected)
+            {
+                _connected.ForEach(disconnect => disconnect());
+                _connected.Clear();
+            }
+        }
+
+        private void Connected(Action connect, Action disconnect)
+        {
+            connect();
+            lock (_connected)
+            {
+                _connected.Add(disconnect);
+            }
         }
     }
 

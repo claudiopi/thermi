@@ -23,6 +23,7 @@ internal sealed class PictureWindow : IDisposable
     private readonly Gtk.DrawingArea _area = Gtk.DrawingArea.New();
     private readonly List<TaskCompletionSource> _waiting = [];
     private readonly PicturePointer _pointer;
+    private readonly MainLoopRelease.Handlers _handlers = new();
     private bool _drawn;
     private Cairo.ImageSurface? _image;
     private (int X, int Y) _offset;
@@ -32,8 +33,11 @@ internal sealed class PictureWindow : IDisposable
     private IReadOnlyList<PillBox> _clicks = [];
     private Action _unmenu = () => { };
 
-    /// <summary>The window of picture <paramref name="id"/>; a leave during a press loses it where <paramref name="leaveLoses"/>.</summary>
-    public PictureWindow(uint id, Action<Gtk.Window> made, bool leaveLoses, Microsoft.Extensions.Logging.ILogger log)
+    /// <summary>
+    /// The window of picture <paramref name="id"/>, readied by <paramref name="made"/> with the handlers that go with it; a
+    /// leave during a press loses it where <paramref name="leaveLoses"/>.
+    /// </summary>
+    public PictureWindow(uint id, Action<Gtk.Window, MainLoopRelease.Handlers> made, bool leaveLoses, Microsoft.Extensions.Logging.ILogger log)
     {
         Unpainted(Window);
         _log = log;
@@ -46,14 +50,14 @@ internal sealed class PictureWindow : IDisposable
         // whose Cursor the shape is.
         _area.SetCanTarget(false);
         Window.SetChild(_area);
-        _pointer = new PicturePointer(id, Window, () => Origin, leaveLoses);
-        Window.OnRealize += (_, _) => Region();
-        Window.OnCloseRequest += (_, _) =>
+        _pointer = new PicturePointer(id, Window, () => Origin, leaveLoses, _handlers);
+        _handlers.On(Gtk.Widget.RealizeSignal, Window, (_, _) => Region());
+        _handlers.On(Gtk.Window.CloseRequestSignal, Window, (_, _) =>
         {
             Closed();
             return true;
-        };
-        made(Window);
+        });
+        made(Window, _handlers);
     }
 
     /// <summary>Where the window's corner is on the stage, in logical pixels, from which its pointer is told.</summary>
@@ -229,14 +233,6 @@ internal sealed class PictureWindow : IDisposable
         window.AddCssClass(Style);
     }
 
-    /// <summary>A window of thermi's that the pointer passes through everywhere.</summary>
-    public static void TakeNoPointer(Gtk.Window window)
-    {
-        using var mask = new Cairo.ImageSurface(Cairo.Format.A8, 1, 1);
-        using var region = Gdk.Functions.CairoRegionCreateFromSurface(mask);
-        window.GetSurface()?.SetInputRegion(region);
-    }
-
     /// <summary>
     /// Shows a menu of <paramref name="rows"/> against <paramref name="anchor"/>, a box of the stage, as GTK's own, in place
     /// of one open, where <see cref="PictureMenu.Place"/> puts it off the <paramref name="room"/> the monitor's panels keep;
@@ -245,7 +241,8 @@ internal sealed class PictureWindow : IDisposable
     public void Menu(IReadOnlyList<ShellRow> rows, PillBox anchor, PanelRoom room, Action<int> chosen, Action closed)
     {
         _unmenu();
-        var menu = PictureMenu.New(rows, chosen);
+        var handlers = new MainLoopRelease.Handlers();
+        var menu = PictureMenu.New(rows, chosen, handlers);
         menu.SetParent(_area);
         var open = true;
         void Unmenu()
@@ -255,13 +252,14 @@ internal sealed class PictureWindow : IDisposable
                 open = false;
                 _unmenu = () => { };
                 menu.Popdown();
+                handlers.Disconnect();
                 menu.Unparent();
                 MainLoopRelease.Hold(_log, menu);
                 menu.Dispose();
             }
         }
 
-        menu.OnClosed += (_, _) =>
+        handlers.On(Gtk.Popover.ClosedSignal, menu, (_, _) =>
         {
             // One shown in its place, or the window going, closes it without a word.
             if (open)
@@ -274,7 +272,7 @@ internal sealed class PictureWindow : IDisposable
                     return false;
                 });
             }
-        };
+        });
         _unmenu = Unmenu;
         // GTK shows a menu's separators only in an idle of its own, while a menu shown before it keeps the height it had
         // without them, its foot cut off: the menu is measured and shown once that idle ran.
@@ -294,6 +292,7 @@ internal sealed class PictureWindow : IDisposable
     {
         _unmenu();
         Shown();
+        _handlers.Disconnect();
         Window.Destroy();
         MainLoopRelease.Hold(_log, Window, _area);
         Window.Dispose();

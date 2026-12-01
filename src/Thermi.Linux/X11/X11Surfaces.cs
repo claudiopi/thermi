@@ -51,7 +51,7 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
     {
         if (Gdk.Display.GetDefault() is { } display)
         {
-            display.GetMonitors().OnItemsChanged += (_, _) => Changed();
+            MainLoopRelease.Lasting.On(Gio.ListModelHelper.ItemsChangedSignal, display.GetMonitors(), (_, _) => Changed());
             _root = new RootWatch(log, () => XWindows.Front(display, Ours()))
             {
                 Panels = Changed,
@@ -227,9 +227,9 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
 
         public Shown(uint id, X11Surfaces surfaces, ILogger log)
         {
-            Window = new PictureWindow(id, window =>
+            Window = new PictureWindow(id, (window, handlers) =>
             {
-                window.OnRealize += (_, _) =>
+                handlers.On(Gtk.Widget.RealizeSignal, window, (_, _) =>
                 {
                     var surface = window.GetSurface()!;
                     XWindows.Realized(surface);
@@ -237,13 +237,13 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
                     // A window manager's frame takes the pointer where the window's shape left it when it framed or
                     // resized the window, as xfwm4's does, and looks again only once the shape changes: shaped again at
                     // each size, the frame lets through what the window does.
-                    surface.OnLayout += (_, _) => Shape();
-                };
-                window.OnMap += (_, _) =>
+                    handlers.On(Gdk.Surface.LayoutSignal, surface, (_, _) => Shape());
+                });
+                handlers.On(Gtk.Widget.MapSignal, window, (_, _) =>
                 {
                     _mapped = true;
                     Move(raise: false);
-                };
+                });
             }, leaveLoses: false, log)
             {
                 Pointer = each => surfaces.Pointer(Rooted(each)),

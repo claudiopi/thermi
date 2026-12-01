@@ -153,7 +153,7 @@ internal static class WindowProcess
         }
 
         // The other process ends once told it is done, as the line is freed: on the main loop, once GirCore's copy of it went.
-        app.OnCommandLine += (application, line) =>
+        MainLoopRelease.Lasting.On(Gio.Application.CommandLineSignal, app, (application, line) =>
         {
             using var command = line.CommandLine;
             MainLoopRelease.Hold(start.Log, command);
@@ -164,7 +164,7 @@ internal static class WindowProcess
 
             first = false;
             return 0;
-        };
+        });
         start.Sensors.Received += Arrived;
         try
         {
