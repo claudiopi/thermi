@@ -38,7 +38,7 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
     /// <summary>
     /// Lays <paramref name="version"/> down from <paramref name="from"/>; 0 when it runs, 1 when a step failed, which puts
     /// back what was there. An install while an update runs a later version leaves the later one. A build of no version
-    /// an update keeps, null, installs nothing: no folder of the layout could name it.
+    /// an update keeps, null, installs nothing: no folder could name it.
     /// </summary>
     public async Task<int> AdoptAsync(ReleaseVersion? version, string from, string? product, CancellationToken stop)
     {
