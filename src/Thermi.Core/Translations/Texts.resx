@@ -2904,4 +2904,16 @@
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>What the overlay shows</value>
   </data>
+  <data name="HistoryMode.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="HistoryMode.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="ChangedField.History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
+    <value>Only a person turns the history on, in thermi&apos;s Settings, under History.</value>
+  </data>
 </root>

@@ -2954,4 +2954,16 @@
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>Lo que muestra la superposición</value>
   </data>
+  <data name="HistoryMode.On" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="HistoryMode.Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="ChangedField.History" xml:space="preserve">
+    <value>Historial</value>
+  </data>
+  <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
+    <value>Solo una persona activa el historial, en Configuración de thermi, en Historial.</value>
+  </data>
 </root>

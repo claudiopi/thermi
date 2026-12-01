@@ -71,6 +71,7 @@ public enum ChangedField
     Preset,
     Changes,
     PingHost,
+    History,
 }
 
 /// <summary>The texts that tell a step: on the Undo and Redo buttons, and after an undo.</summary>

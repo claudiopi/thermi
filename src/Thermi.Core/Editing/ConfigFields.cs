@@ -31,6 +31,7 @@ internal static class ConfigFields
         new(ChangedField.WindowTheme, config => config.WindowTheme, (config, value) => config with { WindowTheme = (WindowTheme)value! }),
         new(ChangedField.Agents, config => config.Agents, (config, value) => config with { Agents = (AgentAccess)value! }),
         new(ChangedField.PingHost, config => config.PingHost, (config, value) => config with { PingHost = (string?)value }),
+        new(ChangedField.History, config => config.History, (config, value) => config with { History = (HistoryMode)value! }),
         new(
             ChangedField.SensorName,
             config => config.SensorNames,
