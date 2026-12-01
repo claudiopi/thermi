@@ -62,10 +62,7 @@ internal sealed record SensorHostEnvironment(
 
     public string PipeName { get; init; } = SnapshotJson.PipeName;
 
-    /// <summary>
-    /// <c>%ProgramData%\thermi</c>, where the processes that run for the PC keep their logs and the service's dumps, how
-    /// its folders are checked and made, and what turns Windows' local dumps on and off; a test's own folder and fakes.
-    /// </summary>
+    /// <summary><c>%ProgramData%\thermi</c> and what sets it up; a test's own folder and fakes.</summary>
     public MachineSetup Machine { get; init; } = new(MachineFolders.Root, FolderAccess.Admins, new WindowsSetup());
 
     /// <summary>

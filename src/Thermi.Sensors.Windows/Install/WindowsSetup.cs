@@ -69,7 +69,7 @@ internal sealed class WindowsSetup : ISystemSetup
 
     public void EventSource(string service, bool registered) => ApplicationLog.Register(service, registered);
 
-    // A mini dump, the three newest kept: the threads' stacks, the faulting exception's record and the loaded modules.
+    // A mini dump: the threads' stacks, the faulting exception's record and the loaded modules.
     public void Dumps(bool kept)
     {
         if (!kept)

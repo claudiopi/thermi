@@ -6,8 +6,8 @@ namespace Thermi.Sensors.Windows.Install;
 /// <summary>
 /// <c>%ProgramData%\thermi</c>, its <c>logs</c>, which every user reads, and its <c>dumps</c>, which only administrators
 /// read, as the processes that run as SYSTEM or raised write them
-/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). The setup runs first in <c>--adopt</c> and at each
-/// start of the service, and changes nothing where all is so already. A folder that fails its check, as an earlier build's,
+/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). The setup changes nothing where all is so already.
+/// A folder that fails its check, as an earlier build's,
 /// one a user made first or one with a rule added since, is never walked into, changed or emptied: it is renamed aside
 /// whole, which follows no link inside, and made anew. Windows' local dumps of the service are kept only while
 /// <c>dumps</c> holds.

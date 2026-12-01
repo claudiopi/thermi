@@ -63,7 +63,6 @@ internal static class Program
         return await ThermiLog.RunLoggedAsync(log, () => RunModeAsync(request, environment, log, stop));
     }
 
-    // Every mode but the GPUs' process runs inside its log, so a failure no code catches leaves its last line there.
     private static async Task<int> RunModeAsync(ISensorRequest request, SensorHostEnvironment environment, HostLog log, CancellationToken stop)
     {
         if (request is SensorElevated or SensorSwitch or SensorInstall)

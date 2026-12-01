@@ -18,7 +18,7 @@ internal sealed class SensorService : ServiceBase
     private Task _running = Task.CompletedTask;
 
     /// <param name="run">The server, until the token stops it.</param>
-    /// <param name="report">Where a failure goes: the Application log, through the sink Main hands down.</param>
+    /// <param name="report">Where a failure goes: the log Main hands down.</param>
     /// <param name="stopOnFailure">How to stop after a failure; the service's own <see cref="ServiceBase.Stop"/> unless a test says otherwise.</param>
     /// <param name="resumed">What runs on waking from sleep; without it, the service asks Windows for no power events.</param>
     public SensorService(Func<CancellationToken, Task> run, Action<Exception> report, Action? stopOnFailure = null, Action? resumed = null)
