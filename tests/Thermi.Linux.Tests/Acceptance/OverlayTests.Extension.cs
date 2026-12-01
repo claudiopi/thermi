@@ -215,8 +215,10 @@ public sealed partial class OverlayTests
     // one, with every extension of theirs off, one whose button asks GNOME, which is the person's own asking.
     private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
     {
-        async Task SetAsync(string key, string value) =>
+        async Task SetAsync(string key, string value)
+        {
             await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+        }
 
         await SetAsync("disabled-extensions", $"['{uuid}']");
         await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
