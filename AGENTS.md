@@ -107,7 +107,7 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | No secret anywhere in the history: a finding is revoked, then removed, and only a proven false positive is allowed, in `.gitleaks.toml`, with its reason. | gitleaks in `.github/workflows/security.yml` |
 | Recordings and snapshots name no PC, person or network: no machine or user names, user folders, addresses, serial numbers or Wi-Fi names, and a network adapter's id is a made-up GUID. | `RepoRulesTests` |
 | `thermi-cli` never elevates, installs anything or starts a service itself. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too (`docs/adr/0019-linux.md`). | `RepoRulesTests` |
-| Only the files listed open a connection or look a name up, each with why: the update check, the downloads of the driver and the machine MSI, the ping an item asks for. A new one is said in the README's Privacy. | `RepoRulesTests` |
+| Only the files listed open a connection or look a name up, each with why: the update check, the downloads of the driver and the machine MSI, the ping an item asks for. A new one is said in `docs/PRIVACY.md`. | `RepoRulesTests` |
 | Every answer of the agents' contract validates against its schema, and a schema only grows. | `ContractTests` |
 | `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. | `scripts/notices.ps1 -Check` in `scripts/check.ps1` |
 | thermi's version lives only in `Directory.Build.props`, and About shows it. | `BridgeContractTests` |
