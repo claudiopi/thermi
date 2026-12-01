@@ -23,6 +23,13 @@ public static class AgentRules
         : null;
 
     /// <summary>
+    /// Why <paramref name="caller"/> may not write a report, or null when it may: one run raised would write as an
+    /// administrator where the person writes (<c>docs/adr/0016-admin-on-demand.md</c>). A report changes none of the
+    /// person's settings, so one from elsewhere, or while agents only read, writes it.
+    /// </summary>
+    public static Refusal? ReportRefused(AgentCaller caller) => caller.Raised ? Refusal.RaisedReadsOnly : null;
+
+    /// <summary>
     /// <paramref name="edit"/>, refused on settings whose agents only read: each write finds the file as it is then, so a
     /// person who stops them between an agent's read and its write stops that write too.
     /// </summary>

@@ -1,0 +1,10 @@
+ProblemType: Crash
+Architecture: amd64
+Date: Sat Nov 21 18:12:04 2026
+DistroRelease: Ubuntu 26.04
+ExecutablePath: /usr/lib/thermi/thermi
+ExecutableTimestamp: 1795100000
+ProcCmdline: /usr/lib/thermi/thermi
+Signal: 11
+CoreDump: base64
+ H4sICAAAAAAC/0NvcmVEdW1wAA==

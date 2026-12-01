@@ -1,0 +1,24 @@
+2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Fixture: [pc-1] started thermi for [user-1], as [user-1] signed in
+2026-11-22 15:30:40.010 +00:00 81.010123 4242 INF Thermi.Fixture: Settings in [folder-1]\AppData\Roaming\thermi\config.json, or [folder-1]\AppData\Roaming\thermi
+2026-11-22 15:30:40.020 +00:00 81.020123 4242 INF Thermi.Fixture: As JSON writes it: {"path": "[folder-1]\\AppData\\Local\\thermi"}, and on Linux /home/[user-2]/.config/thermi
+2026-11-22 15:30:40.030 +00:00 81.030123 4242 INF Thermi.Fixture: Another user's folder C:\Users\[user-2]\Documents, a shared one C:\Users\Public\Documents, and [pc-2]
+2026-11-22 15:30:40.040 +00:00 81.040123 4242 INF Thermi.Fixture: The adapter has [ipv4-1] and [ipv4-2], the router [ipv4-1] again; loopback 127.0.0.1 and documentation 192.0.2.10, 198.51.100.7, 203.0.113.9
+2026-11-22 15:30:40.050 +00:00 81.050123 4242 INF Thermi.Fixture: IPv6 [ipv6-1] and [ipv6-2]; loopback ::1 and documentation 2001:db8::1
+2026-11-22 15:30:40.060 +00:00 81.060123 4242 INF Thermi.Fixture: MAC [mac-1] and [mac-2], Linux's [nic-1] and [nic-2]
+2026-11-22 15:30:40.070 +00:00 81.070123 4242 INF Thermi.Fixture: Sensor /nic/{[guid-1]}/throughput/7 of {[guid-1]}; made up 00000000-0000-4000-8000-000000000001
+2026-11-22 15:30:40.080 +00:00 81.080123 4242 INF Thermi.Fixture: Account [sid-1] on Wi-Fi [wifi-1], and S-1-5-18
+2026-11-22 15:30:40.090 +00:00 81.090123 4242 INF Thermi.Fixture: {"serialNumber": "[serial-1]", "ssid": "[wifi-1]", "hostname": "[pc-1]", "user_name": "[user-2]"}
+2026-11-22 15:30:40.100 +00:00 81.100123 4242 INF Thermi.Fixture: Overlay snapped to [monitor-1], the ping goes to [ping-host-1]
+2026-11-22 15:30:40.110 +00:00 81.110123 4242 INF Thermi.Fixture: A rowanberry stays, as do Windows 10.0.26100.4061, the driver 32.0.15.6094 and 1.2.3.4.5; thermi [ipv4-3] does not
+2026-11-22 15:30:40.120 +00:00 81.120123 4242 INF Thermi.Fixture: Older settings {"serial": "[serial-2]", "ssid": "[wifi-2]", "hostname": null, "user_name": "", "machineName": "[pc-1]"}
+2026-11-22 15:30:40.130 +00:00 81.130123 4242 INF Thermi.Fixture: An older look {"pingHost": "[ping-host-2]", "monitor": "[monitor-2]"}
+2026-11-22 15:30:40.140 +00:00 81.140123 4242 INF Thermi.Fixture: IPv4 in IPv6 [ipv6-3], and an Entra account [sid-2]
+2026-11-22 15:30:40.150 +00:00 81.150123 4242 INF Thermi.Fixture: On its domain, [pc-3] of [pc-4]
+2026-11-22 15:30:40.160 +00:00 81.160123 4242 INF Thermi.App.Ping.PingReader: Ping [ping-host-3]: TimedOut
+2026-11-22 15:30:40.170 +00:00 81.170123 4242 WRN Thermi.App.Ping.PingReader: Ping [ping-host-4] failed
+2026-11-22 15:30:40.180 +00:00 81.180123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"[ping-host-5]"}
+2026-11-22 15:30:40.190 +00:00 81.190123 4242 INF Thermi.Fixture: Hosts pinged before: [ping-host-3], [ping-host-4] and [ping-host-5]
+2026-11-22 15:30:40.200 +00:00 81.200123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: [{"kind":"thermi","field":"refresh","value":2},{"kind":"thermi","field":"pingHost","value":"[ping-host-6]"}]
+2026-11-22 15:30:40.210 +00:00 81.210123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"refresh","value":3}
+2026-11-22 15:30:40.220 +00:00 81.220123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":null}
+2026-11-22 15:30:40.230 +00:00 81.230123 5150 INF Thermi.Cli.Agents.AgentCommands: An agent's "Edit" changed: {"kind":"thermi","field":"pingHost","value":"cut.exa
