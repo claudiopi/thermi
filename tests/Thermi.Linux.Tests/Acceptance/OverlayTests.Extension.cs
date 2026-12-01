@@ -222,7 +222,7 @@ public sealed partial class OverlayTests
         await notices.SyncAsync(cancel);
         thermi.Kill();
         await thermi.WaitForExitAsync(cancel);
-        Assert.False(lookedUp.IsCompleted, thermi.Error.Text);
+        Assert.False(lookedUp.IsCompleted, $"GNOME was asked to install a turned-off extension. {thermi.Error.Text}");
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again
