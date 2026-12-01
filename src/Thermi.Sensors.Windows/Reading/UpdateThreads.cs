@@ -6,7 +6,7 @@ namespace Thermi.Sensors.Windows.Reading;
 
 /// <summary>
 /// The threads the library's devices are updated on, one update at a time, on a thread of the service's own and never the
-/// pool's: an update may block in a driver up to the read limit, and the pool's threads serve the pipe. One still running
+/// pool's: an update may block in a driver for minutes, and the pool's threads serve the pipe. One still running
 /// when the next device's is asked, as a board whose bus another program holds, keeps its thread, which ends once it
 /// returns, and the next goes to a new one; so a stall ties up one thread, and the second it ends.
 /// </summary>

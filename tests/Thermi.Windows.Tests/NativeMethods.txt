@@ -81,5 +81,3 @@ CompareObjectHandles
 CreateToolhelp32Snapshot
 Process32FirstW
 Process32NextW
-// Which thread a test runs on, to read the priority a pinned update runs at
-GetCurrentThreadId

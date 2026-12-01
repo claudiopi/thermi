@@ -359,7 +359,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
         public FakeSensors Open(TimeProvider clock, TimeSpan patience)
         {
             Opened++;
-            (_clock, _updates) = (clock, new DeviceUpdates(clock, (_, _, _) => { }, _ => { }, patience));
+            (_clock, _updates) = (clock, new DeviceUpdates(clock, (_, _, _) => { }, (_, _) => { }, patience));
             return this;
         }
 
