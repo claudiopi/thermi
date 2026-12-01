@@ -9,9 +9,10 @@ import {
   MenuTrigger,
   makeStyles,
 } from '@fluentui/react-components';
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useFocusOnOpen } from './focus';
 import { fluentRef } from '../fluentRef';
+import { useWidthOf } from '../controls/listBox';
 import { Icon, type IconName } from '../controls/Icon';
 
 export type MenuEntry =
@@ -140,6 +141,15 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
   const chosen = useRef<HTMLDivElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const styles = useStyles();
+  // A row's menu is as wide as the row it opens under, as the prototype's row menus are.
+  const rowWide = useWidthOf(trigger === undefined ? at : undefined);
+  const placedRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      popover.current = element;
+      return rowWide(element);
+    },
+    [rowWide],
+  );
   useFocusOnOpen(open, chosen);
   usePlacedFocus(open && trigger === undefined, popover);
   const chosenOnes = chosenOf(entries);
@@ -153,7 +163,7 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
     }
   };
   const list = (
-    <MenuPopover ref={fluentRef(popover)} className={styles.popover}>
+    <MenuPopover ref={fluentRef(placedRef)} className={styles.popover}>
       <MenuList hasCheckmarks={checksIn(entries)}>
         {entries.map((entry) => (
           <Entry key={entry.id} entry={entry} chosen={chosen} />
@@ -168,8 +178,7 @@ export function Menu({ trigger, entries, context = false, at, open: placed = fal
     inline: true,
   };
   return trigger === undefined ? (
-    // As wide as the row it opens under, as the prototype's row menus are.
-    <FluentMenu {...props} positioning={{ ...floating, target: at ?? null, position: 'below', align: 'start', matchTargetSize: 'width' }}>
+    <FluentMenu {...props} positioning={{ ...floating, target: at ?? null, position: 'below', align: 'start' }}>
       {list}
     </FluentMenu>
   ) : (

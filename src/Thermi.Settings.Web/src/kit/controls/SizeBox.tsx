@@ -1,8 +1,10 @@
 import { Combobox, Option, makeStyles, tokens } from '@fluentui/react-components';
 import { steady } from '../steady';
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import type { Choice } from './Dropdown';
 import { useTypedBox } from './typedBox';
+import { under, useWidthOf } from './listBox';
+import { fluentRef } from '../fluentRef';
 
 export interface SizeBoxProps {
   label: string;
@@ -26,6 +28,8 @@ const listKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 
 /** A list of sizes whose box also takes one typed, as a word processor's font size does. */
 function SizeBoxDrawn({ label, choices, value, onPick, onTyped, className }: SizeBoxProps) {
   const styles = useStyles();
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const sized = useWidthOf(root);
   const box = useTypedBox(onTyped);
   const current = choices.find((choice) => choice.value === value);
   // Typed text is what Enter keeps; moving through the list with the keys puts the box back, so Enter picks the size there.
@@ -44,7 +48,9 @@ function SizeBoxDrawn({ label, choices, value, onPick, onTyped, className }: Siz
         className={className}
         // Focused, its size is selected, so what is typed replaces it, as a word processor's box does.
         input={{ className: styles.input, onFocus: (event) => event.currentTarget.select() }}
-        listbox={{ className: styles.listbox }}
+        root={{ ref: fluentRef(setRoot) }}
+        listbox={{ className: styles.listbox, ref: fluentRef(sized) }}
+        positioning={under}
         freeform
         aria-label={label}
         value={box.typed ?? current?.text ?? value}
