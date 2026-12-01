@@ -8,9 +8,9 @@ using Thermi.Core.Settings;
 namespace Thermi.App.Archive;
 
 /// <summary>
-/// What the overlay's host feeds the archive (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): each reading and
-/// tick on its loop, which only add to the minute in progress, and the minutes they close, which a task of its own appends,
-/// so a slow disk never holds a paint. As the recording starts and each hour, the same task rolls hours up and drops old
+/// What the overlay feeds the archive (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): each reading and tick, from
+/// any thread, which only add to the minute in progress, and the minutes they close, which a task of its own appends, so a
+/// slow disk never holds a paint or a reading. As the recording starts and each hour, the same task rolls hours up and drops old
 /// files, with the history on or off.
 /// </summary>
 internal sealed partial class ArchiveRecorder : IAsyncDisposable
@@ -28,6 +28,9 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
     // The session's file is written by the task, and by the end of a session on the loop, never both at once.
     private readonly Lock _writes = new();
+
+    // The minute in progress, which a reading and a tick may reach from threads of their own.
+    private readonly Lock _minute = new();
     private readonly bool _ready;
     private DateTimeOffset _maintained;
 
@@ -53,18 +56,27 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     /// <summary>One reading of the overlay's, with the settings it showed it by: nothing is kept while the history is off.</summary>
     public void Record(ThermiConfig config, Snapshot? snapshot)
     {
-        if (!_ready || config.History == HistoryMode.Off)
+        lock (_minute)
         {
-            _book.Forget();
-            Hand(null);
-            return;
-        }
+            if (!_ready || config.History == HistoryMode.Off)
+            {
+                _book.Forget();
+                Hand(null);
+                return;
+            }
 
-        Hand(snapshot is null ? _book.Tick() : _book.Add(MinuteBook.ReadingsOf(snapshot)));
+            Hand(snapshot is null ? _book.Tick() : _book.Add(MinuteBook.ReadingsOf(snapshot)));
+        }
     }
 
     /// <summary>The overlay's tick: a minute the clock has left is written though no reading came, as after a sleep.</summary>
-    public void Tick() => Hand(_ready ? _book.Tick() : null);
+    public void Tick()
+    {
+        lock (_minute)
+        {
+            Hand(_ready ? _book.Tick() : null);
+        }
+    }
 
     /// <summary>
     /// Writes the minute in progress at once, on the caller's thread, as Windows ends the session: the process is ended as
@@ -72,7 +84,13 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     /// </summary>
     public void End()
     {
-        if (!_ready || _book.End() is not { } minute)
+        ArchiveRecord? minute;
+        lock (_minute)
+        {
+            minute = _ready ? _book.End() : null;
+        }
+
+        if (minute is null)
         {
             return;
         }

@@ -26,6 +26,9 @@ internal sealed partial class OverlayHost
     private bool _dark;
     private long _darkAt;
 
+    /// <summary>Where each reading's minute goes, the history kept on disk, whether or not anybody sees the overlays.</summary>
+    internal App.Archive.ArchiveRecorder? Archive { get; init; }
+
     // Whether a full-screen app was in front on any monitor at the last paint, or the last tick while nobody sees the overlays.
     private bool _fullScreen;
 

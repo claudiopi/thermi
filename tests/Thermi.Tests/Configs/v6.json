@@ -14,6 +14,7 @@
     "/lpc/it8689e/0/temperature/1": "Chipset"
   },
   "pingHost": "eu.game-server.example",
+  "history": "off",
   "overlays": [
     {
       "size": 1.25,

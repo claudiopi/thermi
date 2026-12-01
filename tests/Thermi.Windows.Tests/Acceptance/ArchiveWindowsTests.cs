@@ -20,8 +20,8 @@ public sealed class ArchiveWindowsTests : IDisposable
         // A LOCALAPPDATA every user of the PC may read, as a profile moved by hand or a tool's copy can leave it.
         var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
         var open = new DirectorySecurity();
-        open.AddAccessRule(new FileSystemAccessRule(
-            everyone, FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        var inherited = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        open.AddAccessRule(new FileSystemAccessRule(everyone, FileSystemRights.ReadAndExecute, inherited, PropagationFlags.None, AccessControlType.Allow));
         Directory.CreateDirectory(_local).SetAccessControl(open);
         var folder = Path.Combine(_local, "thermi", "history");
 
@@ -30,7 +30,8 @@ public sealed class ArchiveWindowsTests : IDisposable
 
         var rules = new DirectoryInfo(folder).GetAccessControl();
         var granted = rules.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
-            .Cast<FileSystemAccessRule>().Where(rule => rule.AccessControlType == AccessControlType.Allow).Select(rule => rule.IdentityReference.Value).ToHashSet();
+            .Cast<FileSystemAccessRule>().Where(rule => rule.AccessControlType == AccessControlType.Allow)
+            .Select(rule => rule.IdentityReference.Value).ToHashSet();
         string[] owners =
         [
             WindowsIdentity.GetCurrent().User!.Value,

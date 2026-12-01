@@ -61,7 +61,13 @@ internal static class ArchiveFolder
         var person = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("No user to own the history.");
         var rules = new DirectorySecurity();
         rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        foreach (var who in new IdentityReference[] { person, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null) })
+        IdentityReference[] owners =
+        [
+            person,
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+        ];
+        foreach (var who in owners)
         {
             rules.AddAccessRule(new FileSystemAccessRule(
                 who,

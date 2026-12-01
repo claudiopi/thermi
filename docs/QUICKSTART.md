@@ -18,6 +18,10 @@ People who care about their PC want to see its temperatures, loads and fans whil
 
 If a value cannot be read, thermi shows `–`. Never a zero, and never an old number that looks live. What the PC does not report at all, as the fans of a laptop whose board reports none, takes no room, and the settings window says so in its list.
 
+## The history
+
+While thermi runs, it keeps each minute's lowest, average and highest of every value it reads, for a week, and each hour's for a year, in your own folder and nowhere else. It is your overlay that writes them, never the sensor service, so they are yours alone, and nothing is kept while thermi is not running. An item's chart in the settings window reaches back through them, and `thermi-cli history` reads them for an agent.
+
 ## The journey of a setting
 
 The settings are a JSON file in your profile. When it changes, the overlay reloads it at once. If it is broken, the overlay keeps the last good settings, says so, and never writes over your file.

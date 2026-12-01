@@ -54,6 +54,7 @@ Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNO
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
+| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z takes it back. In English and Spanish. |
 
 ## For AI agents
@@ -67,6 +68,7 @@ claude mcp add thermi -- thermi-cli mcp
 | Agents can | |
 | --- | --- |
 | Read every sensor | with its unit, with or without an overlay on screen; a value it cannot read comes back empty with the reason, never as a zero. |
+| Read the history | how hot the PC ran over the last hour or week, with when each high was, even with no overlay running. |
 | See the overlay | as a picture, as you see it, on Windows. |
 | Change it | the same edits as the settings window, with undo. |
 | Read from another PC | over SSH: `claude mcp add thermi -- ssh <pc> thermi-cli mcp`. Changes stay at the PC itself. |
@@ -87,7 +89,6 @@ claude mcp add thermi -- thermi-cli mcp
 - FPS for any app, as mpv or a browser
 - Real vs generated FPS
 - A signed installer with silent updates
-- History, with CSV export
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
 - The bar on every monitor, in one click
@@ -98,6 +99,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
 - It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- The history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
 - It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt.
 
 ## Tested on

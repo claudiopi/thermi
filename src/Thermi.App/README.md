@@ -14,6 +14,7 @@ What the overlay and the settings window decide beyond Core that needs a package
 | `Window` | The settings window's bridge, which answers the page alike on every OS and asks its host, `IWindowHost`, for the rest: its edits and undo, the sensors' readings and charts it keeps, the views, previews, places and looks. |
 | `Painting` | What every OS's overlay painter answers the window, `IOverlayPainter`, and how an overlay is fitted to a room or its monitor, or an agent's picture to its longest side. |
 | `Preview` | What `thermi preview` does around each OS's painter: the settings and snapshots it reads, the items it paints, the PNG written whole or not at all. |
+| `Archive` | The history's folder, the person's alone, its files, lock, roll-up, drops and clear, and the recorder each OS's overlay feeds each reading, which writes off the overlay's loop. |
 | `Logging` | The user's logs in their local folder, the agents' log read back for the window, the events of what lives here, each a `[LoggerMessage]`, the user's folders, and the events `--trace` writes for a test to wait on. |
 
 Its tests run where each part can: `tests/Thermi.Tests`, on every OS, drives its gestures, tooltips, link and menus as a host does; `tests/Thermi.Windows.Tests` drives it with real files, other writers and the clock; and `tests/Thermi.Linux.Tests` through Linux's thermi, on desktops of the tests' own.

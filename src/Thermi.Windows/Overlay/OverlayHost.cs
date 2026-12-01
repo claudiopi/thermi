@@ -101,9 +101,6 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>Whether this is thermi's first start, which found no settings file: the window opens on the welcome.</summary>
     internal bool FirstStart { get; init; }
 
-    /// <summary>Where each reading's minute goes, the history kept on disk, or null where none is kept.</summary>
-    internal App.Archive.ArchiveRecorder? Archive { get; init; }
-
     /// <summary>Windows woke from sleep or hibernation: the sensors are read again at once.</summary>
     internal Action Resumed { get; init; } = () => { };
 

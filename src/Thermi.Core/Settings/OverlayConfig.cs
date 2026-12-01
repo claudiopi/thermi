@@ -320,7 +320,10 @@ public enum AgentAccess
     Read,
 }
 
-/// <summary>Whether thermi keeps each minute of the readings on disk (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): on, the default, or off.</summary>
+/// <summary>
+/// Whether thermi keeps each minute of the readings on disk (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): on,
+/// the default, or off.
+/// </summary>
 [Translated]
 [JsonConverter(typeof(ConfigEnum<HistoryMode>))]
 public enum HistoryMode

@@ -82,7 +82,8 @@ public sealed class ArchiveTests : IDisposable
         var hour = Assert.Single(hours);
         Assert.Equal(TenFiftyEight.AddMinutes(-58), hour.Start);
         var cpu = hour.Summaries.Single(each => each.Key.Id == Cpu).Value;
-        var rolled = minutes.Where(minute => minute.Start < TenFiftyEight.AddMinutes(2)).Select(minute => minute.Summaries.Single(each => each.Key.Id == Cpu).Value)
+        var rolled = minutes.Where(minute => minute.Start < TenFiftyEight.AddMinutes(2))
+            .Select(minute => minute.Summaries.Single(each => each.Key.Id == Cpu).Value)
             .Aggregate(default(Summary), (all, each) => all.Merge(each));
         // The hour is stored in single precision, as each minute is.
         Assert.Equal(rolled.Readings, cpu.Readings);

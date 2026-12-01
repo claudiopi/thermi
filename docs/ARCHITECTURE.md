@@ -160,6 +160,8 @@ sequenceDiagram
     Mcp-->>Agent: done
 ```
 
+**The history, kept on disk.** Each OS's `OverlayHost` hands every reading and tick to the `ArchiveRecorder`, whether or not an overlay shows. Its `MinuteBook` adds the reading to the minute in progress on the overlay's loop; the minute it closes goes to a task of the recorder's own, which appends it to this session's file of the day through `ArchiveStore`, so a slow disk never holds a paint. Each hour, under a lock every thermi of the PC shares, the same task rolls the whole hours up from the minutes on disk, once `ArchiveRollUp` says they settled, and drops what is past its days or size. The window and `thermi-cli` only read the files, taking no lock, and keep nothing from before a clear. Why the person's own process writes it, and not the service: `docs/adr/0031-the-history-is-the-persons-own.md`.
+
 **A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. It runs only in a build given an update channel's address, and 0.9's builds have none: they never update themselves (`docs/RELEASES.md`). On Linux none of this runs: once thermi's signed repositories are live, the system's package manager installs a new version from them, and the package restarts the service on its new files (`docs/adr/0019-linux.md`); until then a person installs the new package over the old one.
 
 ```mermaid
@@ -230,6 +232,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | **Snap** | A place on a taskbar or a corner, worked out at every paint, never written as a position. | `Snaps` |
 | **Bridge** | All the page may read and ask of C#, one interface whose TypeScript the build writes. | `IWindowBridge` |
 | **Host** | The overlay process's loop, its tick, the hotkeys and the tray: a hidden window's on Windows, one GLib main loop on Linux. | `OverlayHost` |
+| **Archive** | The history on disk: each minute's and hour's summary of every value, the person's alone. The in-memory `ItemHistory` behind the overlay's graphs is another thing. | `ArchiveRecorder`, `ArchiveStore`, `ArchiveFormat` |
 | **Agent door** | `thermi-cli`: commands that print one JSON document, or an MCP server. | `AgentCommands`, `McpTools` |
 
 ## Rules of the road

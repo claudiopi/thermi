@@ -78,19 +78,27 @@ internal static class OverlayStart
     }
 
     // The overlay's loop, until it ends, with the settings and the history it keeps for as long.
-    private static async Task<int> RunHostAsync(Gio.DBusConnection bus, ConfigStore store, PingFeed sensors, ThermiStart start, bool trace, TimeProvider time, ILoggerFactory logs)
+    private static async Task<int> RunHostAsync(
+        Gio.DBusConnection bus, ConfigStore store, PingFeed sensors, ThermiStart start, bool trace, TimeProvider time, ILoggerFactory logs)
     {
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
         await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
-        using var host = new OverlayHost(bus, settings, sensors, new TraceEvents(time, trace ? Console.Error : null), logs.CreateLogger<OverlayHost>(), start)
+        using var host = new OverlayHost(bus, settings, sensors, new TraceEvents(time, trace ? Console.Error : null), logs.CreateLogger<OverlayHost>(), start);
+
+        // Each reading goes into the history as it comes, whatever the overlays show, and the tick closes a minute no reading did.
+        void Recorded(object? sender, EventArgs e)
         {
-            Archive = archive,
-        };
+            archive.Record(settings.Config, sensors.Latest);
+        }
+
+        sensors.Received += Recorded;
+        using var ticks = time.CreateTimer(_ => archive.Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
         // The ping follows the settings this overlay holds, and stops with it.
         sensors.Follow(() => settings.Loaded ? settings.Config : null);
         var code = host.Run();
         sensors.Follow(null);
+        sensors.Received -= Recorded;
         return code;
     }
 

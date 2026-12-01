@@ -3,6 +3,7 @@
     { "version": 6, "shape": "14d731c3d10827f8", "why": "The shape of version 6 when this rule began, with what a later version adds kept unknown." },
     { "version": 6, "shape": "2e4d3d79f7175d0f", "why": "pingHost, the ping's host: an earlier version 6 keeps it as a field it does not know, and pings nothing." },
     { "version": 6, "shape": "33a5268e2ae9f152", "why": "tipsSeen, that the window's tips showed: an earlier version 6 keeps it as a field it does not know, and shows no tips." },
-    { "version": 6, "shape": "e60205202914bdb6", "why": "pingHost and tipsSeen together: an earlier version 6 keeps either as a field it does not know, as each row above says." }
+    { "version": 6, "shape": "e60205202914bdb6", "why": "pingHost and tipsSeen together: an earlier version 6 keeps either as a field it does not know, as each row above says." },
+    { "version": 6, "shape": "a10b0bd56fd732cc", "why": "history, whether thermi keeps the history on disk: an earlier version 6 keeps it as a field it does not know, and keeps no history; pingHost and tipsSeen as above." }
   ]
 }

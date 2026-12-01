@@ -62,7 +62,8 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
     {
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
         return Files(MinutesPrefix).GroupBy(DayOf).OrderByDescending(day => day.Key)
-            .Select(day => day.SelectMany(file => Records(file, ArchivePeriod.Minute)).Select(record => (DateTimeOffset?)record.Start).Where(start => start >= cleared).Max())
+            .Select(day => day.SelectMany(file => Records(file, ArchivePeriod.Minute))
+                .Select(record => (DateTimeOffset?)record.Start).Where(start => start >= cleared).Max())
             .FirstOrDefault(last => last is not null);
     }
 
@@ -113,7 +114,9 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
             file.Start(path);
         }
 
-        var bytes = file.Length == 0 ? [.. ArchiveFormat.Header(ArchivePeriod.Minute), .. ArchiveFormat.Append(record, file.Catalog)] : ArchiveFormat.Append(record, file.Catalog);
+        var bytes = file.Length == 0
+            ? [.. ArchiveFormat.Header(ArchivePeriod.Minute), .. ArchiveFormat.Append(record, file.Catalog)]
+            : ArchiveFormat.Append(record, file.Catalog);
         AppendTo(path, bytes);
         file.Length += bytes.Length;
     }
@@ -223,17 +226,24 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
     }
 
     private static DateOnly? DayOf(string file) =>
-        DateOnly.TryParseExact(Path.GetFileName(file).AsSpan(MinutesPrefix.Length, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+        DateOnly.TryParseExact(
+            Path.GetFileName(file).AsSpan(MinutesPrefix.Length, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : null;
 
     private static DateOnly? MonthOf(string file) =>
-        DateOnly.TryParseExact(Path.GetFileName(file).AsSpan(HoursPrefix.Length, 7), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month) ? month : null;
+        DateOnly.TryParseExact(
+            Path.GetFileName(file).AsSpan(HoursPrefix.Length, 7), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
+            ? month
+            : null;
 
     private static DateOnly FirstOfMonth(DateTimeOffset at) => new(at.UtcDateTime.Year, at.UtcDateTime.Month, 1);
 
     // The files of one kind that this thermi reads: of its format's version, named as it names them.
     private List<string> Files(string prefix) =>
         Directory.Exists(folder)
-            ? [.. Directory.EnumerateFiles(folder, $"{prefix}*{Suffix}").Where(file => (prefix == MinutesPrefix ? DayOf(file) : MonthOf(file)) is not null).Order(StringComparer.Ordinal)]
+            ? [.. Directory.EnumerateFiles(folder, $"{prefix}*{Suffix}")
+                .Where(file => (prefix == MinutesPrefix ? DayOf(file) : MonthOf(file)) is not null).Order(StringComparer.Ordinal)]
             : [];
 
     private void Trim(string prefix, Func<string, bool> old, long most)

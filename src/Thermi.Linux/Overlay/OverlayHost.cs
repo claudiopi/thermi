@@ -158,9 +158,6 @@ internal sealed class OverlayHost : IDisposable
         return _links.ExitCode;
     }
 
-    /// <summary>Where each reading's minute goes, the history kept on disk, or null where none is kept.</summary>
-    public App.Archive.ArchiveRecorder? Archive { get; init; }
-
     public void Dispose()
     {
         _overlays.ForEach(overlay => overlay.Dispose());
@@ -212,7 +209,6 @@ internal sealed class OverlayHost : IDisposable
 
     private void Tick()
     {
-        Archive?.Tick();
         _links.Tick();
         PaintIfLate();
     }
@@ -230,7 +226,6 @@ internal sealed class OverlayHost : IDisposable
     {
         var snapshot = _feed.Shown;
         var config = Settings.Config;
-        Archive?.Record(config, snapshot);
         _parts.History.Add(config, snapshot);
         _desk.Notices.Readings(config, snapshot, _screens.Monitors.Any(monitor => monitor.FullScreen));
         _readAt = _parts.Time.GetTimestamp();

@@ -95,10 +95,12 @@ public sealed class ArchiveFileTests : IDisposable
         for (var day = 0; day < 10; day++)
         {
             var date = Noon.AddDays(-day);
-            await File.WriteAllBytesAsync(Path.Combine(_folder, $"minutes-{date:yyyy-MM-dd}-aaaa.v1"), Minutes([50 + day], date), TestContext.Current.CancellationToken);
+            var path = Path.Combine(_folder, $"minutes-{date:yyyy-MM-dd}-aaaa.v1");
+            await File.WriteAllBytesAsync(path, Minutes([50 + day], date), TestContext.Current.CancellationToken);
         }
 
-        await File.WriteAllBytesAsync(Path.Combine(_folder, "hours-2025-09.v1"), [.. ArchiveFormat.Header(ArchivePeriod.Hour), .. ArchiveFormat.Append(Record(Noon.AddDays(-450), 40), [])], TestContext.Current.CancellationToken);
+        byte[] old = [.. ArchiveFormat.Header(ArchivePeriod.Hour), .. ArchiveFormat.Append(Record(Noon.AddDays(-450), 40), [])];
+        await File.WriteAllBytesAsync(Path.Combine(_folder, "hours-2025-09.v1"), old, TestContext.Current.CancellationToken);
         var size = new FileInfo(Directory.GetFiles(_folder, "minutes-*")[0]).Length;
         var store = new ArchiveStore(_folder, _clock, minutesBytes: size * 5);
 
@@ -106,7 +108,8 @@ public sealed class ArchiveFileTests : IDisposable
 
         var (minutes, hours) = store.Read(Noon.AddDays(-500), _clock.GetUtcNow());
         Assert.Equal([50, 51, 52, 53, 54], minutes.Select(minute => (int)minute.Summaries[Cpu].Min).Order());
-        Assert.Equal(Enumerable.Range(51, 9).Select(value => (double)value), hours.Where(hour => hour.Start < Noon).Select(hour => hour.Summaries[Cpu].Min).Order());
+        var rolled = hours.Where(hour => hour.Start < Noon).Select(hour => hour.Summaries[Cpu].Min).Order();
+        Assert.Equal(Enumerable.Range(51, 9).Select(value => (double)value), rolled);
         Assert.DoesNotContain(Directory.GetFiles(_folder), file => file.EndsWith("hours-2025-09.v1", StringComparison.Ordinal));
     }
 
