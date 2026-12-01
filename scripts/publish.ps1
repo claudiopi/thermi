@@ -67,6 +67,8 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
 # Smart App Control then blocked WebView2's. It fails too on a listed one that is gone or now signed, so the list exempts
 # no more than it must, and on one of those two kinds that ReadyToRun did not compile.
 function Assert-VendorsSigned([string]$Folder) {
+    # Whole, as .NET's own file calls resolve a relative path against the process's folder, not PowerShell's.
+    $Folder = (Resolve-Path $Folder).Path
     $root = Split-Path $PSScriptRoot -Parent
     $upstream = @(([xml](Get-Content (Join-Path $root Directory.Build.targets) -Raw)).Project.ItemGroup.ThermiUnsignedUpstream.Include -split ';' |
         ForEach-Object { "$_.dll" })

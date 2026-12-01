@@ -287,7 +287,7 @@ jobs:
           Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest
           if (-not (Test-CrashTest artifacts/ci-crash-test)) { throw 'The crash-test build carries no ThermiCrashTest mark.' }
           # And the signatures' check proved to trip: a vendor's assembly altered after its signature no longer passes.
-          [IO.File]::AppendAllText('artifacts/ci-crash-test/Microsoft.Web.WebView2.Core.dll', ' ')
+          [IO.File]::AppendAllText((Resolve-Path artifacts/ci-crash-test/Microsoft.Web.WebView2.Core.dll).Path, ' ')
           try { Assert-VendorsSigned artifacts/ci-crash-test; $said = '' } catch { $said = "$_" }
           if ($said -notlike '*Microsoft.Web.WebView2.Core.dll*') { throw "The signatures' check missed a vendor's broken signature: $said" }
       # A pull request's build, unsigned, to install on a test PC before it merges; never a fork's.
