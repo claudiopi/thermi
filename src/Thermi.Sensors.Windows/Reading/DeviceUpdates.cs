@@ -34,8 +34,7 @@ internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, b
 /// for as long after a read that failed. See docs/adr/0015-a-stalled-device-holds-back-none.md. An update that took
 /// longer than its patience, or failed, is told to <c>slow</c> once it returns, with its failure, at most once a minute a
 /// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>. A device with a
-/// <see cref="DeviceUpdate.Rest"/>, as a GPU whose driver may be resetting, is late from an update that failed or stalled
-/// and is not updated again for its rest from when that update came due.
+/// <see cref="DeviceUpdate.Rest"/> is late, and not updated, for that long after an update of it failed or stalled.
 /// </summary>
 internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, Exception?> slow, Action hung, TimeSpan patience)
 {
@@ -48,10 +47,13 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     private readonly Dictionary<string, long> _updated = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _late = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _said = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, long> _resting = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Since, TimeSpan For)> _resting = new(StringComparer.Ordinal);
 
     /// <summary>Whether an update is still running, which closing the library or scanning it again must not pull from under.</summary>
     public bool Busy => _running.Values.Any(running => !running.Update.IsCompleted);
+
+    /// <summary>Whether a device's rest has passed and it has not been updated since.</summary>
+    public bool Woke(string id) => _resting.TryGetValue(id, out var resting) && time.GetElapsedTime(resting.Since) >= resting.For;
 
     public async Task<IReadOnlyDictionary<string, DeviceRead>> UpdateAsync(IReadOnlyList<DeviceUpdate> devices, CancellationToken stop)
     {
@@ -69,6 +71,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     private async Task<DeviceRead> UpdateAsync(DeviceUpdate device, CancellationToken stop)
     {
         var began = time.GetTimestamp();
+        _resting.Remove(device.Id);
         var update = device.Update();
 
         // Drivers fail in many ways (a GPU driver reset, a busy bus): one device's failure only holds its own values back.
@@ -134,15 +137,14 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         _late.Remove(id);
     }
 
-    private bool Resting(DeviceUpdate device) =>
-        _resting.TryGetValue(device.Id, out var since) && time.GetElapsedTime(since) < device.Rest;
+    private bool Resting(DeviceUpdate device) => _resting.ContainsKey(device.Id) && !Woke(device.Id);
 
-    // A driver that is resetting is asked nothing while it rests, and what it read last goes out as any late device's.
+    // Marking it late too keeps its last values going out, then missing, as for any late device.
     private void Rest(string id, TimeSpan rest, long began)
     {
         if (rest > TimeSpan.Zero)
         {
-            _resting[id] = began;
+            _resting[id] = (began, rest);
             _late.TryAdd(id, began);
         }
     }

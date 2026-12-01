@@ -45,8 +45,8 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     public static TimeSpan RescanEvery { get; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// How long a GPU whose update failed or stalled is left alone: its driver may be resetting after a TDR, which takes
-    /// seconds, and is best asked nothing through NVAPI and NVML until it is back.
+    /// How long a GPU whose update failed or stalled is left alone: its driver may be resetting after a TDR,
+    /// and asking it through NVAPI or NVML meanwhile crashed the service.
     /// </summary>
     public static TimeSpan GpuRest { get; } = TimeSpan.FromMinutes(1);
 
@@ -56,6 +56,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         try
         {
             OpenOrRescan();
+            var woke = !ReopenedGpus() && _computer.Hardware.Any(Woke);
             var adapters = _adapters.Of([.. _computer.Hardware
                 .Where(hardware => hardware.HardwareType == HardwareType.Network)
                 .Select(hardware => hardware.Identifier.ToString())]);
@@ -77,7 +78,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                     each.Device.Identifier.ToString(),
                     each.Device.Name,
                     () => _threads.Run(each.Device.Update),
-                    Due: each.Pace == _reads || drivesDue) { Rest = RestOf(each.Device) })],
+                    Due: (each.Pace == _reads || drivesDue) && !(woke && Woke(each.Device))) { Rest = RestOf(each.Device) })],
                 stop);
             var sensors = new List<RawSensor>();
             foreach (var (device, pace) in devices)
@@ -119,6 +120,23 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private static TimeSpan RestOf(IHardware hardware) =>
         hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel ? GpuRest : TimeSpan.Zero;
+
+    private bool Woke(IHardware hardware) => RestOf(hardware) > TimeSpan.Zero && _updates.Woke(hardware.Identifier.ToString());
+
+    // A GPU back from its rest is read through the GPUs opened again: the library keeps NVML's handle from before a driver
+    // reset, which then faults in a way .NET cannot catch. Not while an update runs, which closing pulls from under, so a
+    // GPU that woke waits for it.
+    private bool ReopenedGpus()
+    {
+        if (_updates.Busy || !_computer.Hardware.Any(Woke))
+        {
+            return false;
+        }
+
+        _computer.IsGpuEnabled = false;
+        _computer.IsGpuEnabled = true;
+        return true;
+    }
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 

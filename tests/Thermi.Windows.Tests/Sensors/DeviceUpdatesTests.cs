@@ -128,7 +128,7 @@ public sealed class DeviceUpdatesTests
     // On a PC whose GPU reset under a game, the service kept asking the resetting driver every second, and LibreHardwareMonitor
     // crashed it. A GPU whose update fails, or stalls past the patience and returns well, is not asked again for its rest,
     // from when that update came due: its values go out for 3 s, then as missing. A device with no rest is asked again
-    // the next second.
+    // the next second. A GPU woke once its rest has passed, until it is updated, as the source opens the GPUs again then.
     [Fact]
     public async Task AGpuThatFailsOrStallsRestsAMinute()
     {
@@ -146,9 +146,14 @@ public sealed class DeviceUpdatesTests
             new("/cpu", "CPU", () => ++cpu == 2 ? Task.FromException(new IOException("The driver answered nothing.")) : Task.CompletedTask, Due: true),
         ];
 
-        var seconds = new List<(int From, int To, string Read)>();
+        var (seconds, woke) = (new List<(int From, int To, string Read)>(), new List<int>());
         for (var second = 0; second < 63; second++)
         {
+            if (devices.Take(2).All(device => updates.Woke(device.Id)))
+            {
+                woke.Add(second);
+            }
+
             var pass = updates.UpdateAsync(devices, TestContext.Current.CancellationToken);
             var waited = pass.IsCompleted ? TimeSpan.Zero : DeviceUpdates.Patience;
             clock.Advance(waited);
@@ -176,6 +181,7 @@ public sealed class DeviceUpdatesTests
             ],
             seconds);
         Assert.Equal((4, 4, 63), (failing, stalling, cpu));
+        Assert.Equal([61], woke);
     }
 
     // The library's update blocks the thread it runs on, as one waiting on a bus does: the next devices' run on another
