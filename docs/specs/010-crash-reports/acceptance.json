@@ -9,7 +9,7 @@
       ],
       "description": "Given each process kind of thermi-sensors, its GPU process and a terminal mode, when each logs, then each writes a file of its own, the PC's opened unshared, the install modes' only while they hold the switch's lock and --forget's to the event log alone, the GPU process none, and the terminal mode to the terminal alone.",
       "check": "EachProcessLogsToAFileOfItsOwn",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A2",
@@ -18,7 +18,7 @@
       ],
       "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line.",
       "check": "ALogStartsWithTheVersionAndTheOs",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A3",
@@ -27,7 +27,7 @@
       ],
       "description": "Given the service logging information, a warning and an error, when they are written, then the event log gets each of them as it did without the file.",
       "check": "TheEventLogKeepsEveryLineItGot",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A4",
@@ -36,7 +36,7 @@
       ],
       "description": "Given thermi-sensors' entry, when a failure no code catches comes, then its log and the event log get one last line naming the version and the exception with its stack, and the process ends with a failure.",
       "check": "AServiceThatFailsLeavesALastLine",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A5",
@@ -46,7 +46,7 @@
       ],
       "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link, dumps carrying a user's read rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess, dumps with a read rule as well, with nothing inside touched and made anew, and a blocked rename writes no file and no dump keys, with one event log line.",
       "check": "TheLogsGoOnlyInAFolderOfAdministrators",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",
@@ -55,7 +55,7 @@
       ],
       "description": "Given a PC an update reached, with no folder and no dump keys, and an adopt that fails after its start, when the service starts as SYSTEM or the adopt runs, then the service's start sets up the folders and the dump keys of thermi-sensors.exe, mini and three kept, and the failed adopt's lines are in thermi-install.log.",
       "check": "TheSetupRunsAtTheServicesStartAndFirstInAnAdopt",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",
@@ -65,7 +65,7 @@
       ],
       "description": "Given thermi installed with its logs and dumps, when it is removed, then the local dumps' keys are gone and the logs and dumps stay.",
       "check": "ARemoveTakesThermiOffButTheFolderItRunsFrom",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A8",
@@ -76,7 +76,7 @@
       ],
       "description": "Given the repo's code, the release's workflow, the pack script and the CI's, when they are read, then --crash-test and the control code's handler are only under the crash test's constant, the release and the pack refuse a build carrying its metadata, and the CI builds one.",
       "check": "TheCrashTestShipsInNoRelease",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A9",
