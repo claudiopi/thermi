@@ -77,6 +77,9 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         }
     }
 
+    /// <summary>Rests a device from now, as after an update of it failed, for one its caller found wrong.</summary>
+    public void Rest(string id, TimeSpan span) => _resting[id] = (time.GetTimestamp(), span);
+
     /// <summary>Makes a device late from now, unless it already is, for one its caller holds back: its last values go out as any late device's.</summary>
     public void Hold(string id) => _late.TryAdd(id, time.GetTimestamp());
 

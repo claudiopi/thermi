@@ -86,6 +86,8 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                 Collect(device, sensors, read[device.Identifier.ToString()], pace.SpeedsHold);
             }
 
+            TellGpus(read);
+
             List<string> virtualAdapters = [.. adapters.Where(adapter => adapter.Value == AdapterKind.Virtual).Select(adapter => adapter.Key)];
             return new Snapshot(ReadingRules.Sampled(sensors)) { VirtualAdapters = virtualAdapters.Count > 0 ? virtualAdapters : null };
         }
@@ -120,6 +122,17 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private static bool IsGpu(IHardware hardware) =>
         hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel;
+
+    private void TellGpus(IReadOnlyDictionary<string, DeviceRead> read)
+    {
+        foreach (var gpu in _computer.Hardware.Where(IsGpu))
+        {
+            var id = gpu.Identifier.ToString();
+            Reopening.Read(id, read.GetValueOrDefault(id, DeviceRead.Failed), Each(gpu).Any(ReadsAValue));
+        }
+    }
+
+    private static bool ReadsAValue(IHardware hardware) => hardware.Sensors.Any(sensor => sensor.Value is { } value && float.IsFinite(value));
 
     private static TimeSpan RestOf(IHardware hardware) => IsGpu(hardware) ? GpuRest : TimeSpan.Zero;
 

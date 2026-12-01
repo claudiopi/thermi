@@ -14,15 +14,41 @@ internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Act
 
     private const string Name = "the GPUs again";
 
+    private const int SilentReads = 3;
+
+    // The GPUs that read values, each with the updates in a row since that read none.
+    private readonly Dictionary<string, int> _silent = new(StringComparer.Ordinal);
+
     private Task? _running;
     private Task? _opened;
     private long _began;
     private long _ended;
     private List<string> _waking = [];
 
+    /// <summary>
+    /// Takes what a GPU's update read. One that read values and then none, <see cref="SilentReads"/> updates in a row, as
+    /// after its driver was replaced under the service, rests and is opened again as one back from a failed update. That
+    /// happens once, until it reads values again: one whose driver is gone for good waits for the next rescan instead.
+    /// </summary>
     public void Read(string gpu, DeviceRead read, bool values)
     {
-        _ = (gpu, read, values, rest);
+        if (read != DeviceRead.Updated)
+        {
+            return;
+        }
+
+        if (values)
+        {
+            _silent[gpu] = 0;
+        }
+        else if (_silent.TryGetValue(gpu, out var reads) && reads + 1 < SilentReads)
+        {
+            _silent[gpu] = reads + 1;
+        }
+        else if (_silent.Remove(gpu))
+        {
+            updates.Rest(gpu, rest);
+        }
     }
 
     /// <summary>The opening to update first in this pass, if one is due, and whether the GPUs, by id, wait for it.</summary>
