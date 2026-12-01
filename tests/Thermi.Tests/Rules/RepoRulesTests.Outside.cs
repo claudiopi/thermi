@@ -41,8 +41,8 @@ public sealed partial class RepoRulesTests
     // The files that open a connection, and why each may: nothing else leaves the PC (docs/adr/0020-ping.md).
     private static readonly Dictionary<string, string> ReachTheNetwork = new(StringComparer.Ordinal)
     {
-        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the update check and its zip (docs/adr/0008-updates.md)",
-        ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer and the machine MSI (docs/adr/0010-driver-and-service-from-the-window.md)",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the update check, its zip and the machine MSI (docs/adr/0008-updates.md)",
+        ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer (docs/adr/0010-driver-and-service-from-the-window.md)",
         ["Thermi.Core/Sensors/SystemSensors.cs"] = "a datagram socket connected only to learn the default route's address, which sends nothing",
         ["Thermi.Linux/Overlay/Link/Watchdog.cs"] = "a Unix socket to systemd on this PC, which reaches no network",
         ["Thermi.App/Sensors/SensorReader.cs"] = "the Unix socket of the sensor service on this PC, on Linux and macOS, which reaches no network",
