@@ -1,6 +1,6 @@
 # 0030. The CPU is read in a process of its own
 
-**Status**: Proposed
+**Status**: Accepted
 
 ## Context
 

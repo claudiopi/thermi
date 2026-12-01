@@ -18,7 +18,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [009. The first run](009-first-run/spec.md) | `done` | Shipped. |
 | [010. Crash reports](010-crash-reports/spec.md) | `approved` | Built and every acceptance step passes: the services' own logs, a last line and small dumps on a crash, and `thermi-cli report`; waiting for the release check "A crash report". |
 | [011. The GPUs' own process](011-gpu-process/spec.md) | `draft` | Waiting for approval: the GPUs read in a child of the host, so a fault or a driver update blanks only them (ADR 0027). |
-| [013. The CPU's own process](013-cpu-process/spec.md) | `draft` | Waiting for approval: the CPU read in a child of the host beside the GPUs', so a starved or stuck CPU read blanks only the CPU (ADR 0030). |
+| [013. The CPU's own process](013-cpu-process/spec.md) | `draft` | Approved, to turn `approved` with its acceptance tests once ADR 0029 lands: the CPU read in a child of the host beside the GPUs', so a starved or stuck CPU read blanks only the CPU (ADR 0030). |
 
 ## The folder
 

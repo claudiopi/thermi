@@ -1,6 +1,6 @@
 # 013-cpu-process: Tasks
 
-**Status**: draft. Progress: 0 of 8 tasks. Current block: B1, once a person approves the spec, and after ADR 0029 lands; this spec and ADR 0030 cite it by its number until then, and by its path once it is on main. Reaching a PC with Smart App Control on also needs a signed build, which is not this spec's work.
+**Status**: draft, approved by a person on 2026-12-01, turning `approved` with T1's tests. Progress: 0 of 8 tasks. Current block: B1, after ADR 0029 lands; this spec and ADR 0030 cite it by its number until then, and by its path once it is on main. Reaching a PC with Smart App Control on also needs a signed build, which is not this spec's work.
 
 Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 in `Thermi.Windows.Tests`, with the tests' executable as the host above normal, on a desktop of the tests' own, unelevated, and test children that act only on the test's signal; A5 on the child's source on a fake clock, A6 on the host's starter's class, A7 on the host on a fake clock, and A9 on the host's own library, all in `Thermi.Windows.Tests`.
 
