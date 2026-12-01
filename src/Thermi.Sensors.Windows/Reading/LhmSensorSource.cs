@@ -44,12 +44,19 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     /// </summary>
     public static TimeSpan RescanEvery { get; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// How long a GPU whose update failed or stalled is left alone: its driver may be resetting after a TDR,
+    /// and asking it through NVAPI or NVML meanwhile crashed the service.
+    /// </summary>
+    public static TimeSpan GpuRest { get; } = TimeSpan.FromMinutes(1);
+
     public async Task<Snapshot> ReadAsync(CancellationToken stop)
     {
         await _gate.WaitAsync(stop);
         try
         {
             OpenOrRescan();
+            var (reopen, gpusWait) = Reopening.Next([.. _computer.Hardware.Where(IsGpu).Select(gpu => gpu.Identifier.ToString())]);
             var adapters = _adapters.Of([.. _computer.Hardware
                 .Where(hardware => hardware.HardwareType == HardwareType.Network)
                 .Select(hardware => hardware.Identifier.ToString())]);
@@ -67,11 +74,11 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                 .SelectMany(hardware => Each(hardware).Select(device => (Device: device, Pace: PaceOf(hardware))))
                 .ToList();
             var read = await _updates.UpdateAsync(
-                [.. devices.Select(each => new DeviceUpdate(
+                [.. reopen, .. devices.Select(each => new DeviceUpdate(
                     each.Device.Identifier.ToString(),
                     each.Device.Name,
                     () => _threads.Run(each.Device.Update),
-                    Due: each.Pace == _reads || drivesDue))],
+                    Due: (each.Pace == _reads || drivesDue) && !(gpusWait && IsGpu(each.Device))) { Rest = RestOf(each.Device) })],
                 stop);
             var sensors = new List<RawSensor>();
             foreach (var (device, pace) in devices)
@@ -111,6 +118,19 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     // A device and the ones on it, each updated on its own, as the library's own update visits them.
     private static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
 
+    private static bool IsGpu(IHardware hardware) =>
+        hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel;
+
+    private static TimeSpan RestOf(IHardware hardware) => IsGpu(hardware) ? GpuRest : TimeSpan.Zero;
+
+    private GpuReopening Reopening => field ??= new GpuReopening(_updates, () => _threads.Run(ReopenGpus), slow, time);
+
+    private void ReopenGpus()
+    {
+        _computer.IsGpuEnabled = false;
+        _computer.IsGpuEnabled = true;
+    }
+
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 
     private void OpenOrRescan()
@@ -135,7 +155,13 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     private void Rescan()
     {
         _rescans.Updated();
-        _computer.IsGpuEnabled = false;
+
+        // A GPU that rests is not asked, as its driver may still be resetting: the GPUs are opened again once it woke.
+        if (!_computer.Hardware.Any(hardware => IsGpu(hardware) && _updates.Rests(hardware.Identifier.ToString())))
+        {
+            _computer.IsGpuEnabled = false;
+        }
+
         _computer.IsControllerEnabled = false;
         _computer.IsStorageEnabled = false;
         _computer.IsGpuEnabled = true;
