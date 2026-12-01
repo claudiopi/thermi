@@ -27,7 +27,7 @@ The library has one switch for every GPU, `Computer.IsGpuEnabled`, and builds In
 
 ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A second .NET process costs its runtime, the library and the vendor libraries, which the host sheds:
 
-| Process, to confirm with the first build's measure | Private memory | One core |
+| Process, as 0.9.2's measure set it | Private memory | One core |
 | --- | --- | --- |
 | The host, without the GPUs | under 80 MB | under 3 % |
 | The GPU process | under 48 MB | under 1 % |
@@ -35,7 +35,15 @@ ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A se
 
 `scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures were estimates, as ADR 0001's were, to confirm with the first build's measure.
 
-**Measured with 0.9.2**, the GPU process's line moved from 40 to 48 MB, because NVIDIA's library alone takes what the estimate left free. With an Intel HD 630, the child held 12 MB. With an NVIDIA card it held 36.6 MB (i9-12900K, RTX 5050) and 38.8 MB (Ryzen 9 9950X, RTX 5060 Ti). Loaded alone, in a process of its own, NVML's `nvmlInit_v2` adds 20.6 and 17.4 MB of private memory on those PCs, and NVAPI's initialization 2.3 and 0.2 MB. That is the vendor's floor, which no setting of ours reaches; 40 MB left one to three MB for a driver update. The host held 44.3 and 46.3 MB, so both stay under 110 MB with 25 MB to spare.
+The GPU process's line was 40 MB until 0.9.2 was measured. It held 12 MB with an Intel GPU (0.9) and three times that with an NVIDIA card (0.9.2), of which NVIDIA's libraries take 18 to 23 MB that no setting of ours reaches. 40 MB left one to three MB for a driver update, so the line moved to 48 MB. NVML was measured as its initialization and a first read add to a process of its own, and NVAPI as its initialization does:
+
+| PC | The GPU process | NVML | NVAPI | The host |
+| --- | --- | --- | --- | --- |
+| Intel HD 630, 0.9 | 12.0 MB | | | 31.9 MB |
+| i9-12900K, RTX 5050 | 36.6 MB | 20.6 MB | 2.3 MB | 44.3 MB |
+| Ryzen 9 9950X, RTX 5060 Ti and an AMD iGPU | 38.8 MB | 17.4 MB | 0.4 MB | 46.3 MB |
+
+On the Ryzen, 9 MB are not accounted for; AMD's ADL added nothing measurable. Both processes stay under 110 MB with 25 MB to spare.
 
 ## Rejected
 

@@ -33,7 +33,7 @@ In LibreHardwareMonitor 0.9.6 only the CPU's code pins its thread: the opening r
 | The CPU's process | under 30 MB | under 1 % |
 | All three, averaged over a minute | under 110 MB | under 3.5 % |
 
-The totals stay ADR 0027's: the CPU's update moves out of the host rather than adding one, and only a runtime is added. On a PC with an Intel HD 630, 0.9's service measured 31.9 MB and 1.77 %, and its GPUs' process 12.0 MB and 0.36 %. With an NVIDIA card, 0.9.2's service and GPUs' process held 81 to 85 MB together, so the CPU's process has 25 MB there before the total breaks.
+The totals stay ADR 0027's: the CPU's update moves out of the host rather than adding one, and only a runtime is added. On a PC with an Intel HD 630, 0.9's service measured 31.9 MB and 1.77 %, and its GPUs' process 12.0 MB and 0.36 %. With an NVIDIA card, 0.9.2's service and GPUs' process held 81 to 85 MB together, so with the CPU's process at its 30 MB line the total holds there only if the host sheds 5 MB as the CPU's update moves out.
 
 ## Rejected
 
