@@ -73,7 +73,7 @@ public sealed partial class RepoRulesTests
             .ToHashSet(StringComparer.Ordinal);
 
         AssertNone(reaching.Where(name => !ReachTheNetwork.ContainsKey(name))
-            .Select(name => $"src/{name} opens a connection: list it here with why, and say so in README's Privacy")
+            .Select(name => $"src/{name} opens a connection: list it here with why, and say so in docs/PRIVACY.md")
             .Concat(ReachTheNetwork.Keys.Where(name => !reaching.Contains(name))
                 .Select(name => $"src/{name} is listed as reaching the network, but it is gone or opens none: drop it from the list"))
             .Concat(ReachTheNetwork.Where(entry => entry.Value.Contains("Unix socket", StringComparison.Ordinal) && reaching.Contains(entry.Key))
