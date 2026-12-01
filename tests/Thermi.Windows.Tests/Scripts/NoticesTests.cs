@@ -41,7 +41,7 @@ public sealed class NoticesTests : IDisposable
             _ => string.Empty,
         };
 
-        // 3 is the refusal; anything else but 0, the script failing.
+        // 3 is a refusal that asks a person to fill one of the script's lists; 4, any other failure.
         var (code, said) = await NoticesAsync(settings);
         Assert.Equal(read is null ? 3 : 0, code);
         if (read is not null)
@@ -101,7 +101,7 @@ public sealed class NoticesTests : IDisposable
         var lists = $"$root = '{_folder}'; $nuget = '{Path.Combine(_folder, "nuget")}'; $programs = @{{ 'App' = 'App', '' }}; $tools = @(); "
             + "$declared = @{}; $copyrights = @{}; $ownResources = @(); $embedded = @{}; $runtime = '1.0.0'; "
             + "$licenseFile = '^LICENSE$'; $noticeFile = '^NOTICE$'; ";
-        var run = "try { Assert-Programs; $rows = @(Get-NuGetRows App) + @(Get-RuntimeRows App) } catch { Write-Host $_; exit 3 }; "
+        var run = "try { Assert-Programs; $rows = @(Get-NuGetRows App) + @(Get-RuntimeRows App) } catch { Write-Host $_; if ($_.Exception.Message -like '* in scripts/notices.ps1.') { exit 3 }; exit 4 }; "
             + "Write-Host ('|' + ($rows.Name -join '|') + '|'); exit 0";
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + lists + settings + run], TimeSpan.FromMinutes(2));

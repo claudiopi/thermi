@@ -216,7 +216,7 @@ Built into thermi.exe, and beside thermi on Linux; only what the page imports en
 | tslib | 0BSD | https://www.npmjs.com/package/tslib |
 | use-sync-external-store | MIT | https://www.npmjs.com/package/use-sync-external-store |
 
-What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.14, and Windows Forms' in https://github.com/dotnet/dotnet/blob/v10.0.14/src/winforms/THIRD-PARTY-NOTICES.TXT.
+What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as https://github.com/dotnet/dotnet/blob/v10.0.14/src/runtime/THIRD-PARTY-NOTICES.TXT, and Windows Forms' in https://github.com/dotnet/dotnet/blob/v10.0.14/src/winforms/THIRD-PARTY-NOTICES.TXT.
 
 thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries GirCore binds come from the distribution, as the packages' dependencies.
 

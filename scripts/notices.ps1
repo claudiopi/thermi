@@ -175,14 +175,14 @@ function Get-NuGetRow([string]$Id, [string]$Version) {
 function Get-EmbeddedRows([string]$Package, [string]$Folder) {
     $names = [Collections.Generic.HashSet[string]]::new()
     foreach ($dll in Get-ChildItem (Join-Path $Folder 'lib'), (Join-Path $Folder 'runtimes') -Recurse -Filter *.dll -ErrorAction Ignore) {
-        $stream = [IO.File]::OpenRead($dll.FullName)
+        # The reader owns the stream it reads, and closes it with itself.
+        $pe = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($dll.FullName))
         try {
-            $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
             if (-not $pe.HasMetadata) { continue }
             $reader = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
             foreach ($handle in $reader.ManifestResources) { [void]$names.Add($reader.GetString($reader.GetManifestResource($handle).Name)) }
         }
-        finally { $stream.Dispose() }
+        finally { $pe.Dispose() }
     }
     $carried = @($names | Where-Object { $name = $_; $_ -notmatch '\.resources$' -and -not ($ownResources | Where-Object { $name -like $_ }) })
     if (-not $carried) { return }
@@ -368,7 +368,7 @@ $text = @(
     foreach ($table in $tables) { Format-Table $table.Title $table.Lead $table.Rows }
     Format-Table 'The settings window''s page' 'Built into thermi.exe, and beside thermi on Linux; only what the page imports ends up in it.' $page
     ('What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as ' +
-        "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/$runtime, and Windows Forms' in " +
+        "https://github.com/dotnet/dotnet/blob/v$runtime/src/runtime/THIRD-PARTY-NOTICES.TXT, and Windows Forms' in " +
         "https://github.com/dotnet/dotnet/blob/v$runtime/src/winforms/THIRD-PARTY-NOTICES.TXT.")
     ''
     ('thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release ' +
