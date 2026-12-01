@@ -83,12 +83,10 @@ public sealed class InstallationTests : IAsyncDisposable
     }
 
     // A step that fails over a thermi, with an exception of the registry's, or on a PC with none, with the service
-    // manager's, or a build whose version no update could keep, as 0.9.1-atl.1, which said it installed and left the
-    // thermi before running: what was there stays, services, launchers, versions, state and Installed apps' entry.
+    // manager's: what was there stays, services, launchers, versions, state and Installed apps' entry.
     [Theory]
     [InlineData("environment", false)]
     [InlineData("create", true)]
-    [InlineData("version", false)]
     public async Task AFailedStepLeavesWhatWasThere(string failing, bool fresh)
     {
         if (fresh)
@@ -99,20 +97,18 @@ public sealed class InstallationTests : IAsyncDisposable
         var before = Snapshot();
         _system.Fails = failing;
 
-        var exit = failing == "version"
-            ? await Install().AdoptAsync(null, Setup, "{PRODUCT}", TestContext.Current.CancellationToken)
-            : await AdoptAsync();
-
-        Assert.Equal((1, before), (exit, Snapshot()));
+        Assert.Equal((1, before), (await AdoptAsync(), Snapshot()));
     }
 
     // The MSI's rollback, after an install that went well, over a thermi or on a PC with none, whose services it then
     // deletes, or that left a later version an update switched to running, with what an install before it recorded still
-    // in update\; once the install committed, a later rollback keeps it.
+    // in update\, or after a build of a version no update keeps, which installs nothing, with such a record too; once the
+    // install committed, a later rollback keeps it.
     [Theory]
     [InlineData("a thermi", false)]
     [InlineData("nothing", false)]
     [InlineData("a later version", false)]
+    [InlineData("a build of no version", false)]
     [InlineData("a thermi", true)]
     public async Task AnInstallRolledBackLeavesWhatWasThere(string there, bool committed)
     {
@@ -125,21 +121,25 @@ public sealed class InstallationTests : IAsyncDisposable
             _pc.Lay(Later);
             _system.Images[Sensors] = Service(Later);
             _pc.Folder().PlaceLaunchers(Later);
-            var earlier = new AdoptUndo(Service(UpdatePc.Running), null, VersionThere: true, State: null, App: null);
-            Directory.CreateDirectory(_pc.Folder().Update);
-            await File.WriteAllTextAsync(Path.Combine(_pc.Folder().Update, "adopt-undo.json"), earlier.ToJson(), TestContext.Current.CancellationToken);
+            await RecordEarlierAsync(UpdatePc.Running);
+        }
+        else if (there == "a build of no version")
+        {
+            _pc.Lay(Later);
+            await RecordEarlierAsync(Later);
         }
 
         var before = Snapshot();
         var installation = Install();
         var stop = TestContext.Current.CancellationToken;
+        var versioned = there != "a build of no version";
 
-        var adopted = await installation.AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", stop);
+        var adopted = await installation.AdoptAsync(versioned ? UpdatePc.Built : null, Setup, "{PRODUCT}", stop);
         var installed = Snapshot();
         var forgot = committed ? installation.Forget(Setup) : 0;
         var undone = await installation.UndoAsync(UpdatePc.Built, Setup, stop);
 
-        Assert.Equal((0, 0, 0, committed ? installed : before), (adopted, forgot, undone, Snapshot()));
+        Assert.Equal((versioned ? 0 : 1, 0, 0, committed ? installed : before), (adopted, forgot, undone, Snapshot()));
     }
 
     // A watchdog switching versions holds the lock: the install waits for it rather than change the services under it.
@@ -190,6 +190,14 @@ public sealed class InstallationTests : IAsyncDisposable
     private Installation Install() => new(_pc.Folder(), _system, _pc.Clock, _said.Add);
 
     private Task<int> AdoptAsync() => Install().AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken);
+
+    // What an install before this one recorded in update\, to put the service back on that version.
+    private Task RecordEarlierAsync(ReleaseVersion version)
+    {
+        var earlier = new AdoptUndo(Service(version), null, VersionThere: true, State: null, App: null);
+        Directory.CreateDirectory(_pc.Folder().Update);
+        return File.WriteAllTextAsync(Path.Combine(_pc.Folder().Update, "adopt-undo.json"), earlier.ToJson(), TestContext.Current.CancellationToken);
+    }
 
     // A PC thermi never ran on: no services, launchers, versions, state or entry.
     private void Fresh()
