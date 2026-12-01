@@ -26,7 +26,6 @@ internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceMana
 {
     public ILogger Log { get; init; } = NullLogger.Instance;
 
-    /// <summary>Turns a machine install's update checks back on, where the install turned them off.</summary>
     public Action UpdatesOn { get; init; } = () => InstallChoice.TurnOn(perUser: false);
 
     public static ElevatedParts Windows(ILogger log) =>

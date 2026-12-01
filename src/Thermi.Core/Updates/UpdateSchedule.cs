@@ -9,7 +9,7 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
 {
     public const string Key = @"SOFTWARE\Policies\thermi";
 
-    /// <summary>Where the install writes its choice: under the machine's key, or the user's for a per-user install.</summary>
+    /// <summary>Under the machine's key, or the user's for a per-user install.</summary>
     public const string InstallKey = @"SOFTWARE\thermi";
 
     /// <summary>The MSIs' public property that answers the first page's box where no page shows.</summary>

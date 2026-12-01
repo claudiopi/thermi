@@ -35,7 +35,6 @@ public enum UpdateLineKind
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
 public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false)
 {
-    /// <summary>Whether About offers to turn updates back on: only where the install turned them off.</summary>
     public bool TurnOn => Kind == UpdateLineKind.OffAtInstall;
 }
 

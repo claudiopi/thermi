@@ -4,13 +4,10 @@ using Thermi.Windows.Logging;
 
 namespace Thermi.Windows.Updates;
 
-/// <summary>What About reads of updates and reaches on this PC, which tests replace.</summary>
-/// <param name="Policy">The PC's policy, with the install's choice beneath it.</param>
-/// <param name="State">The service's state, as its newest copy for users says it.</param>
-/// <param name="Tell">Sends the service, or the user's own host, one of its update codes.</param>
-/// <param name="PerUser">Whether this is a per-user install, whose choice of updates is the user's own to write.</param>
-/// <param name="TurnOnOwn">Writes a per-user install's choice on.</param>
-/// <param name="Elevate">The elevated mode's verb, behind its UAC prompt: its exit code, or null when the prompt was refused.</param>
+/// <summary>
+/// What About reads of updates and reaches on this PC, which tests replace; <c>Elevate</c> answers the elevated mode's
+/// exit code, or null when its UAC prompt was refused.
+/// </summary>
 internal sealed record UpdatesReach(
     Func<UpdatePolicy> Policy, Func<UpdateState> State, Action<int> Tell, bool PerUser, Action TurnOnOwn, Func<string, Task<int?>> Elevate)
 {

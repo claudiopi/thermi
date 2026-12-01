@@ -2928,7 +2928,7 @@
     <value>Omitir</value>
   </data>
   <data name="WindowText.WelcomeUpdates" xml:space="preserve">
-    <value>thermi se actualiza con los paquetes del sistema, desde su propio repositorio, que puedes quitar.</value>
+    <value>thermi se actualiza con los paquetes del sistema, desde su propio repositorio, que puedes desactivar.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Arrastra la superposición a cualquier lugar de la pantalla.</value>

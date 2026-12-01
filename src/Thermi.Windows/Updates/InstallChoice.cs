@@ -4,12 +4,11 @@ using Thermi.Core.Updates;
 namespace Thermi.Windows.Updates;
 
 /// <summary>
-/// Whether the person who installed thermi let it check for updates (docs/specs/004-updates, R36): the value the MSI wrote
-/// under the machine's key, or the user's own in a per-user install, which About turns back on.
+/// Whether the person who installed thermi let it check for updates: the value the MSI wrote under the machine's key, or
+/// the user's own in a per-user install, which About turns back on.
 /// </summary>
 internal static class InstallChoice
 {
-    /// <summary>The elevated mode's verb that turns a machine install's checks back on.</summary>
     public const string Verb = "updates-on";
 
     public static object? Read(bool perUser)

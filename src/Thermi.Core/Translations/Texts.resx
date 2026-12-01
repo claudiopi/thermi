@@ -2878,7 +2878,7 @@
     <value>Skip</value>
   </data>
   <data name="WindowText.WelcomeUpdates" xml:space="preserve">
-    <value>thermi updates with your system's packages, from its own repository, which you can remove.</value>
+    <value>thermi updates with your system's packages, from its own repository, which you can turn off.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Drag the overlay anywhere on screen.</value>
