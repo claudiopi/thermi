@@ -222,7 +222,7 @@ public sealed class DeviceUpdatesTests
     // limit ended the whole service; in the host it is said once, reads as missing while the others are read on, and
     // ends the process only once stuck past a limit of its own, which frees the bus locks the library holds.
     [Fact]
-    public async Task AnUpdateStillRunningKeepsTheLibraryOpenAndPastTheReadLimitIsSaidOnce()
+    public async Task AnUpdateStillRunningIsSaidOncePastTheReadLimitAndEndsTheProcessPastTheStuckLimit()
     {
         var clock = new FakeTimeProvider();
         using var blocked = new CancellationTokenSource();
