@@ -42,11 +42,8 @@ public sealed class FullLoadTests
         }
     }
 
-    // On a PC with a game's threads above the service's on all cores but one, the service sent nothing for 4 to 59 s at a
-    // time. The library's CPU update pins its thread to each core in turn; on a core a busier thread holds, it runs only
-    // when Windows lends it a turn every few seconds, and stopped in managed code it holds back the runtime's collections,
-    // which wait for every thread, and so the whole service. An update that pins runs in the games' class meanwhile: beside one pinned
-    // to a core that a high-priority load holds, a collection takes less than the patience, and the update ends.
+    // With a game's threads above the service's on every core but one, the service sent nothing for 4 to 59 s: the CPU
+    // update pins its thread to the busy core, waits for a turn, and the GC waits for it. Pinned, it must not hold a collection.
     [Fact]
     public async Task AnUpdatePinnedToABusyCoreHoldsBackNoCollection()
     {

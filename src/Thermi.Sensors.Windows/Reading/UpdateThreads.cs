@@ -15,11 +15,10 @@ internal sealed class UpdateThreads : IDisposable
 
     /// <summary>
     /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
-    /// <paramref name="pins"/> its thread to each core in turn, as the CPU's to read its registers there, runs in the
-    /// Multimedia Class Scheduler's class for games, and leaves it as it returns: on a core a game's thread of that class
-    /// holds, as Zwift's at 16, a thread at the service's priority waited seconds for a turn, and stopped in managed code it
-    /// held back the runtime's collections, which wait for every thread, and so every read. Where that class cannot be
-    /// joined, it runs at the highest priority short of it.
+    /// <paramref name="pins"/> its thread to each core (the CPU's) runs in the MMCSS "Games" class: a game's thread of it
+    /// holds its core above the service's priority (Zwift's at 16), Windows' starvation boost stops at 15, and a pinned
+    /// thread stopped in managed code holds back the GC, which waits for every thread. Where the class cannot be joined,
+    /// it runs at time-critical priority.
     /// </summary>
     public Task Run(Action update, bool pins = false)
     {
