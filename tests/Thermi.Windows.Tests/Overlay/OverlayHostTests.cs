@@ -71,6 +71,7 @@ public sealed class OverlayHostTests : IDisposable
 
         Assert.Equal((true, true, false), (hid, back, left));
     }
+
     // Night QA: the overlay painted on its own second's tick, so the window, which shows each snapshot as it comes, could
     // show the next one. A snapshot shows on the overlay as it comes, before any tick.
     [Fact]

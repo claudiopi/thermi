@@ -86,8 +86,11 @@ internal static class HostRun
         return done();
     }
 
-    /// <summary>What a start of thermi asks, on the fake clock: its answer once it came, null while it waits.</summary>
-    public static StrongBox<bool?> Asking(LaunchAsk ask, TimeProvider clock)
+    /// <summary>
+    /// What a start of thermi asks, on the fake clock, while an overlay of another version is <paramref name="due"/> to hand
+    /// over at once or not: its answer once it came, null while it waits.
+    /// </summary>
+    public static StrongBox<bool?> Asking(LaunchAsk ask, TimeProvider clock, bool due = true)
     {
         var answer = new StrongBox<bool?>();
         _ = AnswerAsync();
@@ -95,7 +98,7 @@ internal static class HostRun
 
         async Task AnswerAsync()
         {
-            answer.Value = await WindowLink.AskLaunchedAsync(ask, clock);
+            answer.Value = await WindowLink.AskLaunchedAsync(ask, clock, () => due);
         }
     }
 

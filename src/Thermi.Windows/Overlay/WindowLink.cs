@@ -54,16 +54,18 @@ internal sealed class WindowLink : IWindowChannel
 
     /// <summary>
     /// Asks the overlay that runs to do what this start of thermi asks: false when it leaves the window to this start, which
-    /// the click that started it lets take the front, or when none answers. One of another version's program, as the one an
-    /// install's start finds still running, is asked a plain start's again until this version's own runs, for up to
-    /// <see cref="HandoverWait"/>: a window opened beside it would hold its handover back until the window closed. One that
-    /// never hands over, after a failed handover or beside a developer's build, leaves the window to this start after all.
+    /// the click that started it lets take the front, or when none answers. While one of another version's program is
+    /// <paramref name="due"/> to hand over to this one at once, as the one an install's start finds still running, a plain
+    /// start asks again until its window is gone or this version's answers, for up to <see cref="HandoverWait"/>: a window
+    /// opened beside it would hold that handover back until the window closed. One that never hands over, after a failed
+    /// handover or beside a developer's build, leaves the window to this start after all.
     /// </summary>
-    public static async Task<bool> AskLaunchedAsync(LaunchAsk ask, TimeProvider time)
+    public static async Task<bool> AskLaunchedAsync(LaunchAsk ask, TimeProvider time, Func<bool> due)
     {
         var started = time.GetTimestamp();
         var (done, ours) = Ask(ask);
-        while (ask == LaunchAsk.Open && !done && !ours && time.GetElapsedTime(started) < HandoverWait)
+        var waits = ask == LaunchAsk.Open && !done && !ours && due();
+        while (waits && !done && !ours && time.GetElapsedTime(started) < HandoverWait)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(500), time);
             (done, ours) = Ask(ask);
