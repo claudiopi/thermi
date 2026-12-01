@@ -199,7 +199,8 @@ public sealed class DeviceUpdatesTests
                 return opened.Count == 1 ? blocked.Task : Task.CompletedTask;
             },
             (name, _, failed) => said.Add($"{name} {failed?.GetType().Name}"),
-            clock);
+            clock,
+            TimeSpan.FromMinutes(1));
         string[] gpus = ["/gpu-nvidia/0", "/gpu-intel/0"];
         DeviceUpdate[] devices =
         [
@@ -243,6 +244,43 @@ public sealed class DeviceUpdatesTests
         Assert.Equal([63, 122, 128], opened);
         Assert.Equal(3, gpu);
         Assert.Equal(["the GPUs again IOException"], said);
+    }
+
+    // A driver replaced under the running service, as an NVIDIA install does: the GPU's update returns well, with no value.
+    // One that read values, then none three reads in a row, rests and is opened again; one that never read a value, as one
+    // with no driver, is left as it is, and so is one whose values come back.
+    [Fact]
+    public async Task AGpuThatWentSilentIsOpenedAgainAfterItsRest()
+    {
+        var clock = new FakeTimeProvider();
+        var updates = new DeviceUpdates(clock, (_, _, _) => { }, () => Assert.Fail("No update should hang."), DeviceUpdates.Patience);
+        var (second, opened) = (0, new List<int>());
+        var reopening = new GpuReopening(
+            updates,
+            () =>
+            {
+                opened.Add(second);
+                return Task.CompletedTask;
+            },
+            (_, _, _) => { },
+            clock,
+            TimeSpan.FromMinutes(1));
+        string[] gpus = ["/gpu-nvidia/0", "/gpu-intel/0", "/gpu-amd/0"];
+        DeviceUpdate[] devices = [.. gpus.Select(gpu => new DeviceUpdate(gpu, gpu, () => Task.CompletedTask, Due: true) { Rest = TimeSpan.FromMinutes(1) })];
+        for (; second < 100; second++)
+        {
+            var (reopen, wait) = reopening.Next(gpus);
+            var reads = (await PassAsync(updates, [.. reopen, .. devices.Select(device => device with { Due = !wait })], devices, clock)).Split(' ');
+
+            // The NVIDIA GPU's driver is replaced at 10 s, and the AMD one blinks once at 20 s.
+            bool[] values = [second < 10 || opened.Count > 0, false, second != 20];
+            for (var each = 0; each < gpus.Length; each++)
+            {
+                reopening.Read(gpus[each], Enum.Parse<DeviceRead>(reads[each]), values[each]);
+            }
+        }
+
+        Assert.Equal(("73", false, false), (string.Join(" ", opened), updates.Rests(gpus[1]), updates.Rests(gpus[2])));
     }
 
     // A pass a second, as the service's: when a device stalls it waits the patience on the fake clock, the real one only

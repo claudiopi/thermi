@@ -8,7 +8,7 @@ namespace Thermi.Sensors.Windows.Reading;
 /// held back. Those that woke are woken once it returned well; when it failed they rest again, and <c>slow</c> is told.
 /// See docs/adr/0025-a-resetting-gpu-is-left-alone.md.
 /// </summary>
-internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Action<string, TimeSpan, Exception?> slow, TimeProvider time)
+internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Action<string, TimeSpan, Exception?> slow, TimeProvider time, TimeSpan rest)
 {
     public const string Id = "/gpus/reopened";
 
@@ -19,6 +19,11 @@ internal sealed class GpuReopening(DeviceUpdates updates, Func<Task> reopen, Act
     private long _began;
     private long _ended;
     private List<string> _waking = [];
+
+    public void Read(string gpu, DeviceRead read, bool values)
+    {
+        _ = (gpu, read, values, rest);
+    }
 
     /// <summary>The opening to update first in this pass, if one is due, and whether the GPUs, by id, wait for it.</summary>
     public (DeviceUpdate[] Reopen, bool GpusWait) Next(IReadOnlyList<string> gpus)

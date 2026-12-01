@@ -123,7 +123,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private static TimeSpan RestOf(IHardware hardware) => IsGpu(hardware) ? GpuRest : TimeSpan.Zero;
 
-    private GpuReopening Reopening => field ??= new GpuReopening(_updates, () => _threads.Run(ReopenGpus), slow, time);
+    private GpuReopening Reopening => field ??= new GpuReopening(_updates, () => _threads.Run(ReopenGpus), slow, time, GpuRest);
 
     private void ReopenGpus()
     {
