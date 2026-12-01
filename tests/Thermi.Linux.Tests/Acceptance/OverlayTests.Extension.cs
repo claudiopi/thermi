@@ -205,6 +205,24 @@ public sealed partial class OverlayTests
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
+        first.Kill();
+        await first.WaitForExitAsync(cancel);
+        await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);
+    }
+
+    // The copy the Shell has yet to read, which the person turned off, thermi never asks GNOME to install: GNOME would look
+    // it up on extensions.gnome.org before it asks anything. Its notice says how to turn it on.
+    private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
+    {
+        await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", "disabled-extensions", $"['{uuid}']"], cancel: cancel);
+        var lookedUp = notices.NextInstallAsync(cancel);
+        var off = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
+        var thermi = await desktop.StartThermiAsync([], cancel);
+        await off;
+        await notices.SyncAsync(cancel);
+        thermi.Kill();
+        await thermi.WaitForExitAsync(cancel);
+        Assert.False(lookedUp.IsCompleted, thermi.Error.Text);
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again
