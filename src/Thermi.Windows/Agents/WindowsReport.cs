@@ -22,6 +22,8 @@ internal static class WindowsReport
     private const string Untrusted =
         "It, or thermi's folder above it, is one another user than an administrator could change, so its logs could be links to anyone's files.";
 
+    private const string NoFolder = "There is no such folder yet.";
+
     /// <summary>
     /// The PC's log folder in <paramref name="programData"/>, which every user reads
     /// (<c>docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md</c>), and why its logs are not taken where
@@ -30,7 +32,8 @@ internal static class WindowsReport
     /// account too.
     /// </summary>
     /// <remarks>
-    /// <c>thermi</c> is checked whenever it is there: a user who may change it could make <c>logs</c> after the check.
+    /// <c>thermi</c> is checked whenever it is there, and with none none is read: a user who may change or make it could make
+    /// <c>logs</c> after the check.
     /// </remarks>
     public static PcLogFolder? PcLogs(string programData, bool perUser, Func<string, bool>? adminsOnly = null)
     {
@@ -42,13 +45,18 @@ internal static class WindowsReport
         var only = adminsOnly ?? (path => AdminFolder.AdminsOnly(path));
         var thermi = Path.Combine(programData, "thermi");
         var logs = Path.Combine(thermi, "logs");
-        var trusted = new[] { thermi, logs }.All(folder => !Directory.Exists(folder) || only(folder));
-        return new PcLogFolder(logs, trusted ? null : Untrusted);
+        if (!Directory.Exists(thermi))
+        {
+            return new PcLogFolder(logs, NoFolder);
+        }
+
+        return new PcLogFolder(logs, only(thermi) && (!Directory.Exists(logs) || only(logs)) ? null : Untrusted);
     }
 
     /// <summary>
     /// The folders the service's dumps were in before the service set them aside as not only administrators', which a user may
-    /// have made and owns: <c>thermi\dumps.aside-*</c> and <c>thermi.aside-*</c>, by name, or none where they cannot be listed.
+    /// have made and owns: <c>thermi\dumps.aside-*</c> and <c>thermi.aside-*</c> named as the service names them, or none
+    /// where they cannot be listed.
     /// </summary>
     public static IReadOnlyList<string> AsideDumps(string programData)
     {
@@ -56,12 +64,23 @@ internal static class WindowsReport
         {
             var thermi = Path.Combine(programData, "thermi");
             var inside = Directory.Exists(thermi) ? Directory.EnumerateDirectories(thermi, "dumps.aside-*") : [];
-            return [.. inside.Concat(Directory.EnumerateDirectories(programData, "thermi.aside-*")).Order(StringComparer.OrdinalIgnoreCase)];
+            var beside = Directory.EnumerateDirectories(programData, "thermi.aside-*");
+            return [.. inside.Concat(beside).Where(SetAsideName).Order(StringComparer.OrdinalIgnoreCase)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return [];
         }
+    }
+
+    // The service names a folder it sets aside as the folder, .aside- and 16 hexadecimal digits; any user may make one
+    // named otherwise, as to fill a report with names of their choosing.
+    private static bool SetAsideName(string folder)
+    {
+        const string Aside = ".aside-";
+        var name = Path.GetFileName(folder);
+        var at = name.IndexOf(Aside, StringComparison.Ordinal);
+        return at > 0 && name.Length == at + Aside.Length + 16 && name[(at + Aside.Length)..].All(char.IsAsciiHexDigit);
     }
 
     /// <summary>Each event of thermi's source and of Windows' crash events since <paramref name="since"/>, as its XML.</summary>

@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Thermi.Cli.Reports;
 using Thermi.Core.Bridge;
@@ -96,7 +95,7 @@ public sealed partial class ReportTests : IDisposable
         _rig.Sensors = () => new RecordedFeed([], ServiceState.Stopped);
         _rig.Folder.Write("""{ "overlays": [""");
         _rig.EventsRefused = true;
-        _rig.PcLogsUntrusted = "Another user could change it.";
+        _rig.PcLogsUnread = "Another user could change it.";
         var stopped = await _rig.RunAsync("report", "--out", "stopped.zip");
         Assert.Equal(0, stopped.Exit);
         var held = Zip(Checked(stopped));
@@ -178,11 +177,10 @@ public sealed partial class ReportTests : IDisposable
         _rig.PcLogs = Log(Path.Combine(_rig.Here, "..", "programdata", "logs"), "thermi-sensors.log", "a line\n");
 
         // The service's dumps, beside its logs and among them, where a report that took a folder whole would take them; and
-        // a folder they were in before it was set aside.
+        // the folders they were in before they were set aside, more than a report names one by one.
         Log(Path.Combine(_rig.PcLogs, "..", "dumps"), "thermi-sensors.exe.4120.dmp", "MDMP");
         Log(_rig.PcLogs, "thermi-sensors.exe.4121.dmp", "MDMP");
-        var aside = Path.Combine(_rig.PcLogs, "..", "dumps.aside-1F2E");
-        _rig.AsideDumps = [aside];
+        _rig.AsideDumps = [.. Enumerable.Range(0, 7).Select(each => Path.Combine(_rig.PcLogs, "..", $"dumps.aside-{each:X16}"))];
 
         // Three logs of 13 MB, the oldest first, that compress to 8 MB each, which no 20 MB holds together: random symbols,
         // which no personal value's form starts with, so the scrub is quick.
@@ -200,19 +198,21 @@ public sealed partial class ReportTests : IDisposable
         var without = Checked(await _rig.RunAsync("report", "--out", Path.Combine(quoted, "without.zip")));
         Assert.True(JsonNode.DeepEquals(dumps["holds"], without["holds"]));
         Assert.True(JsonNode.DeepEquals(dumps["missing"], without["missing"]));
-        Assert.Equal(Unstamped((string?)dumps["copyDumps"]), Unstamped((string?)without["copyDumps"]));
+        Assert.Equal(((string)dumps["copyDumps"]!).Replace("dumps-dumps", "dumps-without", StringComparison.Ordinal), (string?)without["copyDumps"]);
+        Assert.True(dumps["dumpsHold"] is not null && without["dumpsHold"] is not null);
 
         var holds = dumps["holds"]!.AsArray().Select(name => (string)name!).ToList();
         Assert.DoesNotContain(holds, name => name.StartsWith("dumps/", StringComparison.Ordinal) || name.EndsWith(".dmp", StringComparison.Ordinal));
         Assert.Equal([logs[2], logs[1]], holds.Where(logs.Contains));
-        Assert.Contains(dumps["missing"]!.AsArray(), gap => (string)gap!["part"]! == "dumps" && (string)gap["where"]! == aside);
+        var aside = dumps["missing"]!.AsArray().Where(gap => (string)gap!["part"]! == "dumps").Select(gap => (string)gap!["where"]!);
+        Assert.Equal([.. _rig.AsideDumps.Take(5), "2 more folders set aside"], aside);
         Assert.Contains(logs[0], Parts(dumps));
         Assert.InRange(new FileInfo((string)dumps["path"]!).Length, 1, ReportZip.Budget);
 
         // Into a folder beside the zip that the command makes, which Thermi.Windows.Tests' WindowsReportTests runs; on stderr
         // as it is, to paste.
         var copy = (string)dumps["copyDumps"]!;
-        Assert.Contains($"'{Path.Combine(quoted.Replace("’", "’’", StringComparison.Ordinal), "thermi-dumps-")}", copy, StringComparison.Ordinal);
+        Assert.Contains($"'{Path.Combine(quoted.Replace("’", "’’", StringComparison.Ordinal), "thermi-dumps-dumps")}'", copy, StringComparison.Ordinal);
         Assert.Contains(copy, asked.Error, StringComparison.Ordinal);
         Assert.Empty(Directory.EnumerateDirectories(quoted));
     }
@@ -238,7 +238,7 @@ public sealed partial class ReportTests : IDisposable
                 Assert.False(error, said);
                 var answer = McpSession.Answer(said);
                 Assert.False((bool)answer["namesKept"]!);
-                Assert.Null((string?)answer["dumpsHold"]);
+                Assert.Equal(answer["copyDumps"] is not null, answer["dumpsHold"] is not null);
                 Assert.True(File.Exists((string)answer["path"]!));
                 paths.Add((string)answer["path"]!);
             }
@@ -283,10 +283,6 @@ public sealed partial class ReportTests : IDisposable
     }
 
     // A command without the time its folder is named for, which moves on between two reports.
-    private static string? Unstamped(string? command) => command is null ? null : Stamp().Replace(command, "");
-
-    [GeneratedRegex(@"\d{8}-\d{6}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Stamp();
 
     private static List<string> Parts(JsonObject answer) => [.. answer["missing"]!.AsArray().Select(gap => (string)gap!["part"]!)];
 

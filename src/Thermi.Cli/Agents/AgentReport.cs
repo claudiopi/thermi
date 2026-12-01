@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -34,6 +35,13 @@ internal sealed partial class AgentCommands
     private const string CoresHold =
         "The cores hold the memory of thermi's processes as they crashed, which no placeholder reaches: whatever they read, as files' "
         + "names and the settings. Look them over before you share the report.";
+
+    private const string CopiedHold =
+        "The dumps the command copies hold the memory of thermi's service as it crashed, which no placeholder reaches: whatever it read, "
+        + "as files' names and the settings. Attaching them is your choice: look them over first.";
+
+    // The most folders set aside a report names one by one.
+    private const int MostAside = 5;
 
     private const string SetAside =
         "It was set aside as a folder not only administrators change, so a user may have put any file there: its dumps are not copied.";
@@ -158,9 +166,9 @@ internal sealed partial class AgentCommands
         await LogsAsync(zip, logs, stop);
         var held = cores ? await CoresAsync(zip, stop) : null;
         var copy = environment.Os == HostOs.Windows && !environment.PerUser() && environment.UserSid is { } user
-            ? ReportFiles.CopyDumps(path, time.GetLocalNow(), user)
+            ? ReportFiles.CopyDumps(path, user)
             : null;
-        zip.Missing.AddRange(copy is null ? [] : environment.AsideDumps.Select(folder => new ReportGap("dumps", folder, SetAside)));
+        zip.Missing.AddRange(copy is null ? [] : Aside(environment.AsideDumps));
         var version = environment.About().Version ?? BuildVersion.Of(typeof(AgentCommands).Assembly);
         var about = new ReportAbout(version, RuntimeInformation.OSDescription, $"{RuntimeInformation.ProcessArchitecture}", time.GetUtcNow(), zip.Missing);
         if (await zip.AddSummaryAsync("report.json", AgentJson.Write(about with { NamesKept = keep }), stop) is { } left)
@@ -168,7 +176,16 @@ internal sealed partial class AgentCommands
             zip.Missing.Add(new ReportGap("report.json", "the report", left));
         }
 
-        return new ReportAnswer(path, 0, [.. zip.Holds], [.. zip.Missing]) { NamesKept = keep, CopyDumps = copy, DumpsHold = held };
+        var hold = held ?? (copy is null ? null : CopiedHold);
+        return new ReportAnswer(path, 0, [.. zip.Holds], [.. zip.Missing]) { NamesKept = keep, CopyDumps = copy, DumpsHold = hold };
+    }
+
+    // Each folder set aside, as a part not copied; a user may make any number of such folders, so past the first few, how many.
+    private static IEnumerable<ReportGap> Aside(IReadOnlyList<string> folders)
+    {
+        var shown = folders.Take(MostAside).Select(folder => new ReportGap("dumps", folder, SetAside));
+        var more = string.Create(CultureInfo.InvariantCulture, $"{folders.Count - MostAside} more folders set aside");
+        return folders.Count > MostAside ? shown.Append(new ReportGap("dumps", more, SetAside)) : shown;
     }
 
     // Status's document and the snapshot it was made from, as thermi-sensors --dump writes one, but for the sensors that read

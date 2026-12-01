@@ -1,10 +1,10 @@
 namespace Thermi.Cli.Reports;
 
 /// <summary>
-/// The folder of the logs the processes that run for the PC write, and why its logs are not to be trusted, where a user could
-/// have changed it: a link there could lead a report to any file the reporter reads.
+/// The folder of the logs the processes that run for the PC write, and why its logs are not read: there is none yet, or a
+/// user could have changed it, and a link there could lead a report to any file the reporter reads.
 /// </summary>
-internal sealed record PcLogFolder(string Path, string? Untrusted = null);
+internal sealed record PcLogFolder(string Path, string? Unread = null);
 
 /// <summary>
 /// The journal's entries of thermi's units as <c>journalctl -o json</c> writes them, one a line, and whether the system's

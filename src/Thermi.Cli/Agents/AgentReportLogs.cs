@@ -23,7 +23,7 @@ internal sealed partial class AgentCommands
                 continue;
             }
 
-            if (part == "pc" && pc?.Untrusted is { } why)
+            if (part == "pc" && pc?.Unread is { } why)
             {
                 unlisted.Add(new ReportGap("logs/pc", folder, why));
                 continue;

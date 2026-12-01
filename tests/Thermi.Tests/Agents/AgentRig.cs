@@ -164,8 +164,8 @@ internal sealed class AgentRig : IDisposable
     /// <summary>The PC's log folder, none as on Linux when null.</summary>
     public string? PcLogs { get; set; }
 
-    /// <summary>Why the PC's log folder is not to be trusted, as one another user could change.</summary>
-    public string? PcLogsUntrusted { get; set; }
+    /// <summary>Why the PC's log folder is not read, as one another user could change.</summary>
+    public string? PcLogsUnread { get; set; }
 
     /// <summary>The folders the service's dumps were in before they were set aside.</summary>
     public IReadOnlyList<string> AsideDumps { get; set; } = [];
@@ -319,7 +319,7 @@ internal sealed class AgentRig : IDisposable
 
         public string UserLogs => rig.UserLogs;
 
-        public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUntrusted) : null;
+        public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUnread) : null;
 
         public IReadOnlyList<string> AsideDumps => rig.AsideDumps;
 

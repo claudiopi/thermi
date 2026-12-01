@@ -17,6 +17,9 @@ public sealed class WindowsReportTests : IDisposable
     // A made-up account's.
     private const string Person = "S-1-5-21-1000000001-2000000002-3000000003-1001";
 
+    // A dump Windows may still be writing, which the copy cannot open.
+    private const string Writing = "thermi-sensors.exe.4124.dmp";
+
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
 
     private static readonly string SystemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null).Value;
@@ -43,14 +46,16 @@ public sealed class WindowsReportTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    // Rows: each PowerShell creates the folders its own way; each refusal is a way the dumps could be another's: thermi a
-    // link, owned by someone else, a user's rule on dumps, or the folder to make there already.
+    // Rows: each PowerShell creates the folders its own way, and a dump Windows still writes is skipped; each refusal is a
+    // way the dumps could be another's: thermi a link, owned by someone else, a user's rule on dumps, a shell not raised, or the folder to make there already.
     [Theory]
     [InlineData("pwsh", "kept")]
     [InlineData("powershell", "kept")]
+    [InlineData("pwsh", "held")]
     [InlineData("pwsh", "linked")]
     [InlineData("pwsh", "foreign")]
     [InlineData("pwsh", "writable")]
+    [InlineData("pwsh", "unraised")]
     [InlineData("pwsh", "there")]
     public async Task TheDumpsCopyTakesOnlyTheServicesOwnDumps(string shell, string tree)
     {
@@ -58,25 +63,33 @@ public sealed class WindowsReportTests : IDisposable
         var thermi = Path.Combine(data, tree == "linked" ? "moved" : "thermi");
         var links = Tree(data, thermi, tree);
 
-        var zip = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "o’brien")).FullName, "thermi-report.zip");
+        var zip = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "o’brien")).FullName, "thermi-report-20261122-153045.zip");
         var to = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(zip)!, "thermi-dumps-20261122-153045"));
         if (tree == "there")
         {
             to.Create();
         }
 
-        // Someone else's: the administrators, where the test's account stands for them, are no owner the command trusts.
+        // Someone else's: the administrators, where the test's account stands for them, are no owner the command trusts; and
+        // a shell not raised, as no account is the made-up person's.
         var owners = tree == "foreign" ? "$owners = 'S-1-5-18'" : $"$owners = 'S-1-5-18', 'S-1-5-32-544', '{Tests}'";
-        var copy = ReportFiles.CopyDumps(zip, new DateTimeOffset(2026, 11, 22, 15, 30, 45, TimeSpan.Zero), Person)
+        const string Raised = "IsInRole([Security.Principal.SecurityIdentifier]'S-1-5-32-544')";
+        var copy = ReportFiles.CopyDumps(zip, Person)
+            .Replace(Raised, Raised.Replace("S-1-5-32-544", tree == "unraised" ? Person : Tests, StringComparison.Ordinal), StringComparison.Ordinal)
             .Replace("$owners = 'S-1-5-18', 'S-1-5-32-544'", owners, StringComparison.Ordinal)
             .Replace("('S-1-5-32-544', 'FullControl')", $"('{Tests}', 'FullControl')", StringComparison.Ordinal);
 
         // Windows PowerShell finds its own modules, as an administrator's does, not this test's PowerShell 7's.
         var modules = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "Modules");
         var redirected = new Dictionary<string, string> { ["ProgramData"] = data, ["PSModulePath"] = modules };
-        var (code, said) = await DesktopProcess.RunAsync(shell, ["-NoProfile", "-NonInteractive", "-Command", links + copy], Patience, redirected);
+        int code;
+        string said;
+        await using (var held = tree == "held" ? File.Open(Path.Combine(thermi, "dumps", Writing), FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
+        {
+            (code, said) = await DesktopProcess.RunAsync(shell, ["-NoProfile", "-NonInteractive", "-Command", links + copy], Patience, redirected);
+        }
 
-        if (tree != "kept")
+        if (tree is not ("kept" or "held"))
         {
             Assert.NotEqual(0, code);
             Assert.Contains("nothing was copied", said, StringComparison.Ordinal);
@@ -85,12 +98,16 @@ public sealed class WindowsReportTests : IDisposable
             return;
         }
 
-        // Only the dump directly in dumps: no other kind, deeper, link to anyone's file, nor any folder set aside, which
-        // the report names instead.
-        Assert.True(code == 0 && said.Trim().Length == 0, said);
-        Assert.Equal(["thermi-sensors.exe.4120.dmp"], to.EnumerateFileSystemInfos().Select(each => each.Name));
+        // Only the dumps directly in dumps: no other kind, deeper, link to anyone's file, nor any folder set aside, which
+        // the report names instead; one being written is said, and never left empty.
+        Assert.Equal(0, code);
+        Assert.Equal(tree == "held", said.Contains(Writing, StringComparison.Ordinal));
         Assert.Equal(
-            [Path.Combine(data, "thermi.aside-3D4C"), Path.Combine(thermi, "dumps.aside-1F2E"), Path.Combine(thermi, "dumps.aside-5B6A")],
+            tree == "held" ? ["thermi-sensors.exe.4120.dmp"] : ["thermi-sensors.exe.4120.dmp", Writing],
+            to.EnumerateFileSystemInfos().Select(each => each.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            [Path.Combine(data, "thermi.aside-3D4C5B6A79801F2E"), Path.Combine(thermi, "dumps.aside-1F2E3D4C5B6A7980"),
+                Path.Combine(thermi, "dumps.aside-5B6A7980A1B2C3D4")],
             WindowsReport.AsideDumps(data));
 
         // The person reads and deletes them, beside SYSTEM and the administrators, whatever the folder they are in lets
@@ -110,16 +127,19 @@ public sealed class WindowsReportTests : IDisposable
         Locked(logs);
 
         Assert.Equal(logs, WindowsReport.PcLogs(data, perUser: false, AsTests)!.Path);
-        Assert.Null(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Untrusted);
+        Assert.Null(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Unread);
         Assert.Null(WindowsReport.PcLogs(data, perUser: true, AsTests));
-        Assert.Null(WindowsReport.PcLogs(Path.Combine(_folder, "none"), perUser: false)!.Untrusted);
+        Assert.NotNull(WindowsReport.PcLogs(Path.Combine(_folder, "none"), perUser: false)!.Unread);
+        Directory.Delete(logs);
+        Assert.Null(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Unread);
+        Directory.CreateDirectory(logs);
 
         // A folder every user may change, as one a user made first lets them, whoever owns it; one with no logs yet too,
         // where a user could make them after the check.
         Writable(thermi);
-        Assert.NotNull(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Untrusted);
+        Assert.NotNull(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Unread);
         Directory.Delete(logs);
-        Assert.NotNull(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Untrusted);
+        Assert.NotNull(WindowsReport.PcLogs(data, perUser: false, AsTests)!.Unread);
     }
 
     [Fact]
@@ -137,10 +157,12 @@ public sealed class WindowsReportTests : IDisposable
         var outside = Directory.CreateDirectory(Path.Combine(_folder, "outside")).FullName;
         Locked(Path.Combine(thermi, "dumps"));
         Dump(thermi, "dumps", "thermi-sensors.exe.4120.dmp");
+        Dump(thermi, "dumps", Writing);
         Dump(thermi, "dumps", "thermi-sensors.exe.4121.dmpx");
         Dump(thermi, Path.Combine("dumps", "deeper"), "thermi-sensors.exe.4122.dmp");
-        Dump(thermi, "dumps.aside-1F2E", "thermi-sensors.exe.3100.dmp");
-        Dump(data, Path.Combine("thermi.aside-3D4C", "dumps"), "thermi-sensors.exe.2100.dmp");
+        Dump(thermi, "dumps.aside-1F2E3D4C5B6A7980", "thermi-sensors.exe.3100.dmp");
+        Dump(data, Path.Combine("thermi.aside-3D4C5B6A79801F2E", "dumps"), "thermi-sensors.exe.2100.dmp");
+        Dump(data, Path.Combine("thermi.aside-made-by-a-user", "dumps"), "thermi-sensors.exe.2200.dmp");
         Dump(outside, "planted", "thermi-sensors.exe.5100.dmp");
         Dump(outside, "", "secret.dmp");
         if (tree == "writable")
@@ -148,7 +170,7 @@ public sealed class WindowsReportTests : IDisposable
             Writable(Path.Combine(thermi, "dumps"));
         }
 
-        return Link("Junction", Path.Combine(thermi, "dumps.aside-5B6A"), Path.Combine(outside, "planted"))
+        return Link("Junction", Path.Combine(thermi, "dumps.aside-5B6A7980A1B2C3D4"), Path.Combine(outside, "planted"))
             + Link("HardLink", Path.Combine(thermi, "dumps", "thermi-sensors.exe.4123.dmp"), Path.Combine(outside, "secret.dmp"))
             + (tree == "linked" ? Link("Junction", Path.Combine(data, "thermi"), thermi) : "");
     }
