@@ -311,8 +311,8 @@ internal sealed partial class OverlayWindow : IDisposable
         _actions.RequestPaint();
     }
 
-    // Esc, the overlay's hotkey while pressed, or its hiding, after which no release comes, puts it back as another window
-    // taking the mouse does: with no drop, its paint posted to the host's loop.
+    // Esc, the overlay's hotkey while pressed, or its hiding, whose held capture would let the release drop it unseen, puts it
+    // back as another window taking the mouse does: with no drop, its paint posted to the host's loop.
     private void Cancel()
     {
         if (_mouse.Cancel())
