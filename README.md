@@ -98,7 +98,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
 - It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
-- It connects to other systems only for what the [code signing policy](#code-signing-policy) lists: the ping, while an overlay item reads it; the driver's installer, when you or the installer's box install the driver; on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt; and, in a signed build that updates itself, its update channel.
+- What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy
 
@@ -109,18 +109,9 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 | Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
 | Approvers | [claudiopi](https://github.com/claudiopi) |
 
-Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, with its build scripts and workflows in [`.github/workflows`](.github/workflows).
+Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
 
-**Privacy.** thermi sends no telemetry, and no request it makes carries anything about you or your PC. It connects to another system only in these cases:
-
-| What | When | To turn it off |
-| --- | --- | --- |
-| Ping | Only while an overlay item reads it, once a second, to the host you set (1.1.1.1 until you change it). No layout thermi starts with has one. | Remove the item. |
-| The PawnIO driver | The Windows installer downloads PawnIO's signed setup from its GitHub release when its "Read CPU temperature, power and clocks" box is checked. That box is checked by default on a first install, and the sensors-only install always brings the driver. The overlay's lock and the settings window download it too, when you ask them to install it. | Uncheck the box. |
-| The GNOME Shell extension | On GNOME's first start, thermi asks GNOME to install it from extensions.gnome.org, and GNOME asks you first. | Decline GNOME's prompt. |
-| Updates | Only in a build signed for updates. Each installed service asks thermi's update server for its channel's version a minute after it starts and every 4 hours, and downloads a newer one. A signed Linux package adds thermi's apt or dnf repository, which the system's own updater checks. Releases built from a tag, such as 0.9, and builds from source never check. | On Windows, set `Updates` to 0 under `HKLM\SOFTWARE\Policies\thermi`. On Linux, remove the repository. |
-
-Links you click, such as the GitHub issues page or the WebView2 runtime's download page, open in your browser. When thermi checks a file's signature, Windows may also check whether the certificate was revoked.
+Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 
 ## Tested on
 
