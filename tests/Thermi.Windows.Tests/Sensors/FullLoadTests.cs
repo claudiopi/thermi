@@ -103,7 +103,7 @@ public sealed class FullLoadTests
     // Only the bits of work that ran at once count, so a thread kept waiting does not count the wait as work.
     private static void WorkOn(nint core, TimeProvider clock)
     {
-        var id = (int)PInvoke.GetCurrentThreadId();
+        var id = (int)TestPInvoke.GetCurrentThreadId();
         using var self = Process.GetCurrentProcess();
         var thread = self.Threads.Cast<ProcessThread>().First(each => each.Id == id);
         thread.ProcessorAffinity = core;
