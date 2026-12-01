@@ -1,9 +1,11 @@
-using System.Collections;
+extern alias sensors;
+
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using sensors::Thermi.Sensors.Windows.Service;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Security;
@@ -44,7 +46,7 @@ internal sealed class DesktopProcess : IDisposable
             _input = new(PipeDirection.Out, HandleInheritability.Inheritable);
             _output = new(PipeDirection.In, HandleInheritability.Inheritable);
             _error = new(PipeDirection.In, HandleInheritability.Inheritable);
-            _process = Create(CommandLine(exe, args), EnvironmentBlock(environment), desktop, unelevated, folder, out var id);
+            _process = Create(ProcessText.CommandLine(exe, args), ProcessText.EnvironmentBlock(environment), desktop, unelevated, folder, out var id);
             Id = id;
             _input.DisposeLocalCopyOfClientHandle();
             _output.DisposeLocalCopyOfClientHandle();
@@ -207,58 +209,6 @@ internal sealed class DesktopProcess : IDisposable
         {
             TestPInvoke.SaferCloseLevel(level);
         }
-    }
-
-    // Windows' rules for one argument: quoted when it holds a space, a tab or a quote, or is empty, its quotes and the
-    // backslashes before them escaped.
-    private static string CommandLine(string exe, IReadOnlyList<string> args)
-    {
-        var line = new StringBuilder();
-        foreach (var argument in args.Prepend(exe))
-        {
-            line.Append(line.Length > 0 ? " " : "");
-            if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '"']) < 0)
-            {
-                line.Append(argument);
-                continue;
-            }
-
-            line.Append('"');
-            var slashes = 0;
-            foreach (var character in argument)
-            {
-                slashes = character == '\\' ? slashes + 1 : 0;
-                line.Append(character == '"' ? new string('\\', slashes + 1) + "\"" : character);
-            }
-
-            line.Append('\\', slashes).Append('"');
-        }
-
-        return line.ToString();
-    }
-
-    // The test's own variables with those given, sorted as Windows keeps them, each "name=value", the block ending with an
-    // empty one.
-    private static string EnvironmentBlock(IReadOnlyDictionary<string, string>? given)
-    {
-        var variables = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
-        {
-            variables[(string)entry.Key] = (string?)entry.Value ?? "";
-        }
-
-        foreach (var (name, value) in given ?? new Dictionary<string, string>())
-        {
-            variables[name] = value;
-        }
-
-        var block = new StringBuilder();
-        foreach (var (name, value) in variables)
-        {
-            block.Append(name).Append('=').Append(value).Append('\0');
-        }
-
-        return block.Append('\0').ToString();
     }
 
     /// <summary>A desktop made for one process alone, closed once the test is done with it.</summary>

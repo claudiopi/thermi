@@ -77,7 +77,7 @@ internal sealed class SignalledGpus : IGpuSource
             Successor = signal == "ask",
             Slow = signal switch
             {
-                "slow" => [.. Enumerable.Repeat(new SlowRead(Gpu, 0.7, new string('x', 300)), 15), new SlowRead("Not a GPU of the host's", 0.7, null)],
+                "slow" => [new SlowRead("Not a GPU of the host's", 0.7, null), .. Enumerable.Repeat(new SlowRead(Gpu, 0.7, new string('x', 300)), 15)],
                 "report" => [new SlowRead(Report(), 0, null)],
                 _ => [],
             },
@@ -93,16 +93,18 @@ internal sealed class SignalledGpus : IGpuSource
     }
 
     // The host's event, named and its handle's value given: held when that value here is the very event the name opens.
-    private static bool HoldsTheHostsEvent()
+    private static string HoldsTheHostsEvent()
     {
         if (Environment.GetEnvironmentVariable(GpuTestModes.HeldVariable)?.Split(' ') is not [var name, var value])
         {
-            return false;
+            return "unknown";
         }
 
         using var opened = EventWaitHandle.OpenExisting(name);
 #pragma warning disable S3869 // CompareObjectHandles takes raw handles; the event's is held while it compares.
-        return TestPInvoke.CompareObjectHandles((HANDLE)nint.Parse(value, CultureInfo.InvariantCulture), (HANDLE)opened.SafeWaitHandle.DangerousGetHandle());
+        return TestPInvoke.CompareObjectHandles((HANDLE)nint.Parse(value, CultureInfo.InvariantCulture), (HANDLE)opened.SafeWaitHandle.DangerousGetHandle())
+            ? "yes"
+            : "no";
 #pragma warning restore S3869
     }
 }

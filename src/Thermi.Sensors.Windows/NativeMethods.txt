@@ -96,5 +96,7 @@ GetPriorityClass
 TerminateProcess
 GetExitCodeProcess
 CloseHandle
+SetHandleInformation
+HANDLE_FLAGS
 // A crash-test build's fault in native code, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md)
 RaiseException

@@ -1,6 +1,6 @@
 # 0026. The CPU's update runs in the games' class
 
-**Status**: Accepted
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the opening runs once per GPUs' process on a PC with an Intel display adapter.
 
 ## Context
 

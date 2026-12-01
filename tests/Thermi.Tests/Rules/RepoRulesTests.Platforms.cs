@@ -19,6 +19,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
         ["Thermi.Sensors.Windows/Gpus/GpuHost.cs"] = "the sensor host's side of its GPUs' processes: when each starts, is read, replaced or ended",
+        ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",
         ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
         ["Thermi.Sensors.Windows/Logging/HostLog.cs"] = "a mode's log of the Windows service: the event log beside its file",

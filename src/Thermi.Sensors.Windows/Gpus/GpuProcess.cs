@@ -1,12 +1,11 @@
-using System.Collections;
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Gpus;
 using Thermi.Sensors.Windows.Install;
+using Thermi.Sensors.Windows.Service;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.JobObjects;
@@ -38,21 +37,26 @@ internal delegate IGpuChild GpuStart(Action<IGpuChild, GpuLine> line);
 /// </summary>
 internal sealed class GpuProcess : IGpuChild
 {
-    private static readonly Lazy<SafeFileHandle> Job = new(MakeJob);
+    // A job that could not be made is tried again for the next child, as a child that could not start is.
+    private static readonly Lazy<SafeFileHandle> Job = new(MakeJob, LazyThreadSafetyMode.PublicationOnly);
 
-    private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In, HandleInheritability.Inheritable);
+    // Not inheritable until the child's start, so no process another thread of the host starts meanwhile takes its end.
+    private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In, HandleInheritability.None);
     private readonly SafeFileHandle _process;
 
     private GpuProcess(string exe, IReadOnlyList<string> args, Action<IGpuChild, GpuLine> line)
     {
         try
         {
-            (_process, Id) = Create(CommandLine(exe, args), _pipe.ClientSafePipeHandle);
+            (_process, Id) = Create(ProcessText.CommandLine(exe, args), _pipe.ClientSafePipeHandle);
         }
-        finally
+        catch (Exception)
         {
-            _pipe.DisposeLocalCopyOfClientHandle();
+            _pipe.Dispose();
+            throw;
         }
+
+        _pipe.DisposeLocalCopyOfClientHandle();
 
         new Thread(() => Read(line)) { IsBackground = true, Name = "thermi GPUs' lines" }.Start();
     }
@@ -82,17 +86,14 @@ internal sealed class GpuProcess : IGpuChild
     private static unsafe SafeFileHandle MakeJob()
     {
         var job = SensorPInvoke.CreateJobObject(null, null);
-        if (job.IsInvalid)
-        {
-            throw new Win32Exception();
-        }
-
         var limits = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         var bytes = new ReadOnlySpan<byte>(&limits, sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION));
-        if (!SensorPInvoke.SetInformationJobObject(job, JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, bytes))
+        if (job.IsInvalid || !SensorPInvoke.SetInformationJobObject(job, JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation, bytes))
         {
-            throw new Win32Exception();
+            var failed = new Win32Exception();
+            job.Dispose();
+            throw failed;
         }
 
         return job;
@@ -100,12 +101,13 @@ internal sealed class GpuProcess : IGpuChild
 
     private static unsafe (SafeFileHandle Process, int Id) Create(string commandLine, SafePipeHandle output)
     {
+        var job = Job.Value;
         nuint size = 0;
         _ = SensorPInvoke.InitializeProcThreadAttributeList(default, 2, 0, &size);
         var list = (LPPROC_THREAD_ATTRIBUTE_LIST)(void*)Marshal.AllocHGlobal((nint)size);
 #pragma warning disable S3869 // The attribute list and STARTUPINFOEXW take raw handles; the pipe and the job hold theirs past the process's start.
         var handles = stackalloc HANDLE[] { (HANDLE)output.DangerousGetHandle() };
-        var jobs = stackalloc HANDLE[] { (HANDLE)Job.Value.DangerousGetHandle() };
+        var jobs = stackalloc HANDLE[] { (HANDLE)job.DangerousGetHandle() };
 #pragma warning restore S3869
         try
         {
@@ -149,7 +151,13 @@ internal sealed class GpuProcess : IGpuChild
         var flags = PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT | PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT
             | PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | priority;
         var line = (commandLine + "\0").ToCharArray();
-        var environment = EnvironmentBlock();
+        var young = Installation.YoungGeneration.Split('=');
+        var environment = ProcessText.EnvironmentBlock(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [young[0]] = young[1] });
+        if (!SensorPInvoke.SetHandleInformation(output, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, HANDLE_FLAGS.HANDLE_FLAG_INHERIT))
+        {
+            throw new Win32Exception();
+        }
+
         fixed (char* command = line)
         fixed (char* variables = environment)
         {
@@ -168,7 +176,7 @@ internal sealed class GpuProcess : IGpuChild
     private void Read(Action<IGpuChild, GpuLine> line)
     {
         var chunk = new byte[16 * 1024];
-        var lines = new Lines();
+        var lines = new LineBuffer(GpuLines.MaxLength, dropLong: true);
         try
         {
             int count;
@@ -186,93 +194,6 @@ internal sealed class GpuProcess : IGpuChild
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             // Closed by the host, or by the child's end.
-        }
-    }
-
-    // The host's own variables, sorted as Windows keeps them, with the service's young generation set whatever the host's.
-    private static string EnvironmentBlock()
-    {
-        var variables = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
-        {
-            variables[(string)entry.Key] = (string?)entry.Value ?? "";
-        }
-
-        var young = Installation.YoungGeneration.Split('=');
-        variables[young[0]] = young[1];
-        var block = new StringBuilder();
-        foreach (var (name, value) in variables)
-        {
-            block.Append(name).Append('=').Append(value).Append('\0');
-        }
-
-        return block.Append('\0').ToString();
-    }
-
-    // Windows' rules for one argument: quoted when it holds a space, a tab or a quote, or is empty, its quotes and the
-    // backslashes before them escaped.
-    private static string CommandLine(string exe, IReadOnlyList<string> args)
-    {
-        var line = new StringBuilder();
-        foreach (var argument in args.Prepend(exe))
-        {
-            line.Append(line.Length > 0 ? " " : "");
-            if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '"']) < 0)
-            {
-                line.Append(argument);
-                continue;
-            }
-
-            line.Append('"');
-            var slashes = 0;
-            foreach (var character in argument)
-            {
-                slashes = character == '\\' ? slashes + 1 : 0;
-                line.Append(character == '"' ? new string('\\', slashes + 1) + "\"" : character);
-            }
-
-            line.Append('\\', slashes).Append('"');
-        }
-
-        return line.ToString();
-    }
-
-    /// <summary>
-    /// Cuts what the pipe reads into lines, as Core's <c>LineBuffer</c> does, but drops a line that outgrows
-    /// <see cref="GpuLines.MaxLength"/> to its end, as a line missed, rather than give up on the pipe.
-    /// </summary>
-    private sealed class Lines
-    {
-        private readonly byte[] _pending = new byte[GpuLines.MaxLength];
-        private int _length;
-        private bool _over;
-
-        public void Add(ReadOnlySpan<byte> bytes, LineHandler line)
-        {
-            int end;
-            while ((end = bytes.IndexOf((byte)'\n')) >= 0)
-            {
-                Keep(bytes[..end]);
-                if (!_over)
-                {
-                    line(_pending.AsSpan(0, _length));
-                }
-
-                (_length, _over) = (0, false);
-                bytes = bytes[(end + 1)..];
-            }
-
-            Keep(bytes);
-        }
-
-        private void Keep(ReadOnlySpan<byte> bytes)
-        {
-            _over = _over || _length + bytes.Length > _pending.Length;
-            if (!_over)
-            {
-                bytes.CopyTo(_pending.AsSpan(_length));
-                _length += bytes.Length;
-            }
         }
     }
 }

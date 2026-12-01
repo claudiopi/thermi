@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
+using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Gpus;
 
@@ -18,7 +19,6 @@ public sealed class GpuProcessTests
     // "line" to the child's silence, "tn" n of the host's ticks a second apart, and "+s" s that pass. What a death or
     // an ask leaves is the rest until the next start, in seconds; what ticks leave, whether the child is silent by then.
     [Theory] // Rows: each a rest's step, the cap's and the quiet's boundaries, and each side of the silence's and a late tick's limits
-    [InlineData("die", "60")]
     [InlineData("die +60 start die +120 start die +240 start die +480 start die +600 start die", "60 120 240 480 600 600")]
     [InlineData("die +60 start read +600 die", "60 60")]
     [InlineData("die +60 start read +599 die", "60 120")]
@@ -29,6 +29,7 @@ public sealed class GpuProcessTests
     [InlineData("line t10 t1", "alive silent")]
     [InlineData("line t9 +30 t9", "alive alive")]
     [InlineData("line t3 +4 t6", "alive silent")]
+    [InlineData("+60 t1", "alive")]
     public void TheNextGpuChildWaitsItsRest(string script, string left)
     {
         var clock = new FakeTimeProvider();
@@ -75,15 +76,19 @@ public sealed class GpuProcessTests
         Assert.Equal(left, string.Join(' ', said));
     }
 
-    // A line heard at second 0 and taken a few seconds later, as the host takes the last one each second.
+    // A line heard at second 0 through the host's line buffer, and taken a few seconds later, as the host takes the last one
+    // each second; a line too long is dropped, and the one after it read.
     [Theory] // Rows: each a way a line is worth less, the cap's boundary, and the age's
     [InlineData("in time", "50")]
     [InlineData("old", "- -")]
     [InlineData("later", "-")]
     [InlineData("theirs", "50")]
     [InlineData("at the cap", "50")]
-    [InlineData("too long", "missed")]
+    [InlineData("too long", "50")]
     [InlineData("not a line", "missed")]
+    [InlineData("not JSON", "missed")]
+    [InlineData("slow past belief", "missed")]
+    [InlineData("before the counter", "-")]
     public void TheHostTrustsNoGpuLineBlindly(string kind, string taken)
     {
         var clock = new FakeTimeProvider();
@@ -99,12 +104,15 @@ public sealed class GpuProcessTests
                 },
                 2),
             "later" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(60, clock))) }, 4),
+            "before the counter" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, long.MinValue + 1)) }, 0),
+            "slow past belief" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [new SlowRead(Gpu.Hardware, 1e300, null)] }, 0),
             "theirs" => (new GpuLine([Gpu with { HardwareType = "Cpu", Id = "/amdcpu/0/temperature/2" }, other, Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
             _ => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
         };
-        var bytes = Bytes(line, kind);
+        var lines = new List<GpuLine?>();
+        new LineBuffer(GpuLines.MaxLength, dropLong: true).Add([.. Bytes(line, kind), (byte)'\n'], each => lines.Add(GpuLines.Read(each)));
 
-        var read = GpuLines.Read(bytes);
+        var read = lines[^1];
         clock.Advance(TimeSpan.FromSeconds(after));
         var values = read is null
             ? "missed"
@@ -130,15 +138,18 @@ public sealed class GpuProcessTests
     private static Dictionary<string, long> Stamps((RawSensor Sensor, long At) read) =>
         new(StringComparer.Ordinal) { [GpuLines.DeviceOf(read.Sensor.Id)] = read.At };
 
-    // A line as the child writes it, padded by its sensor's name to exactly the cap or one byte past it, or not JSON at all.
+    // A line as the child writes it, padded by its sensor's name to exactly the cap, or one byte past it and then one in
+    // time; one whose sensor lacks its names; or one cut short, which is no JSON.
     private static byte[] Bytes(GpuLine line, string kind)
     {
         var written = Write(line);
         return kind switch
         {
             "at the cap" => Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length) }] }),
-            "too long" => Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length + 1) }] }),
+            "too long" => [.. Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length + 1) }] }),
+                (byte)'\n', .. written],
             "not a line" => Encoding.UTF8.GetBytes("{\"sensors\":[{\"id\":\"/gpu-nvidia/0/temperature/0\"}],\"read\":{}}"),
+            "not JSON" => [.. written[..^1]],
             _ => written,
         };
     }
