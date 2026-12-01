@@ -77,7 +77,6 @@ internal static class OverlayStart
         });
     }
 
-    // The overlay's loop, until it ends, with the settings and the history it keeps for as long.
     private static async Task<int> RunHostAsync(
         Gio.DBusConnection bus, ConfigStore store, PingFeed sensors, ThermiStart start, bool trace, TimeProvider time, ILoggerFactory logs)
     {
@@ -94,7 +93,6 @@ internal static class OverlayStart
         sensors.Received += Recorded;
         using var ticks = time.CreateTimer(_ => archive.Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
-        // The ping follows the settings this overlay holds, and stops with it.
         sensors.Follow(() => settings.Loaded ? settings.Config : null);
         var code = host.Run();
         sensors.Follow(null);

@@ -17,7 +17,7 @@ public sealed record HistoryWindow(DateTimeOffset From, DateTimeOffset To, TimeS
 public sealed record HistoryRead(HistoryAnswer Answer, IReadOnlyList<SeriesSpan> Spans);
 
 /// <summary>
-/// <c>thermi-cli history</c> (<c>docs/specs/012-history/spec.md</c>, R19 and R20): the span asked, at a step that keeps every
+/// <c>thermi-cli history</c>: the span asked, at a step that keeps every
 /// series within <see cref="MostPoints"/> periods, and each metric, sensor or item as the archive recorded it, an item through
 /// the meter its chart reads, with its offset.
 /// </summary>

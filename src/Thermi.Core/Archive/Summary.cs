@@ -6,7 +6,6 @@ namespace Thermi.Core.Archive;
 /// </summary>
 public readonly record struct Summary(double Min, double Average, double Max, int Readings)
 {
-    /// <summary>One reading alone.</summary>
     public static Summary Of(double value) => new(value, value, value, 1);
 
     /// <summary>Both, as one: the lower of the lows, the higher of the highs, the average weighted by their readings.</summary>

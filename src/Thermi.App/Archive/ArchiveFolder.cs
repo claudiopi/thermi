@@ -52,7 +52,6 @@ internal static class ArchiveFolder
         }
     }
 
-    /// <summary>The mode a file of the archive is made with on Linux and macOS.</summary>
     public static UnixFileMode FileMode => UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     [SupportedOSPlatform("windows")]

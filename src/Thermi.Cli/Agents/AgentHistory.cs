@@ -8,7 +8,7 @@ using Thermi.Core.Settings;
 namespace Thermi.Cli.Agents;
 
 /// <summary>
-/// <c>history</c> (<c>docs/specs/012-history/spec.md</c>, R19 to R22): the person's history read from its files alone, with
+/// <c>history</c>: the person's history read from its files alone, with
 /// neither the sensors nor thermi running, which makes no folder or file of it; and with <c>--csv</c>, its points written to
 /// a new file as <c>report</c> writes its zip, which a raised caller is refused.
 /// </summary>

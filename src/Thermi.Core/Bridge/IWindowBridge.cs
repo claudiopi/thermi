@@ -77,7 +77,7 @@ public interface IWindowBridge
     Task<ChartView?> Chart(string id);
 
     /// <summary>
-    /// An item's chart over a span of the history (<c>docs/specs/012-history/spec.md</c>), the span held to what the history
+    /// An item's chart over a span of the history, the span held to what the history
     /// holds, 10 minutes at least, ending by now; null for an item whose chart cannot read the history, as one whose meter
     /// combines sensors. The page asks it each second while it shows: the files are read at most once a minute.
     /// </summary>
@@ -86,7 +86,6 @@ public interface IWindowBridge
     /// <summary>Writes the span the chart shows, its periods as drawn, to a CSV file picked in the desktop's dialog: nothing when cancelled.</summary>
     Task ExportSpan(string id, SpanAsk ask);
 
-    /// <summary>How much of the disk the history takes now, as the History card says it.</summary>
     Task<string> HistorySize();
 
     /// <summary>Clears the history under its lock: false when another thermi held it for a second, and nothing was cleared.</summary>

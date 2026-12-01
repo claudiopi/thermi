@@ -8,7 +8,6 @@ import { xOf, yOf, type Plot } from './geometry';
 /** The spans the chart offers, the ten minutes the window keeps first. */
 export const chartSpans: readonly ChartSpan[] = ['minutes', 'hour', 'day', 'week', 'month', 'year'];
 
-/** A part of the history the person zoomed or moved to. */
 export interface Zoom {
   from: number;
   to: number;

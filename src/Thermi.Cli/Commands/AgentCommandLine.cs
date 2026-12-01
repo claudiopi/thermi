@@ -79,7 +79,6 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
     /// <summary>Whether a report keeps the names of the PC, its person and its network, as the person chose.</summary>
     public bool KeepNames { get; init; }
 
-    /// <summary>The span of the history to read, as its texts came.</summary>
     public HistoryAsk Span { get; init; } = new();
 
     /// <summary>The CSV the history's points go to, from the current folder when relative; none when null.</summary>

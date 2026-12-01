@@ -30,7 +30,7 @@ public sealed record ChartPeriods(DateTimeOffset From, DateTimeOffset To, TimeSp
 }
 
 /// <summary>
-/// What an item's chart reads from the history (<c>docs/specs/012-history/spec.md</c>, R13 to R15): the span it shows,
+/// What an item's chart reads from the history: the span it shows,
 /// held to what the history can hold, the step that draws a period each two pixels, and the periods themselves.
 /// </summary>
 public static class ArchiveChart

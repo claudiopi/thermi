@@ -49,7 +49,6 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         _work.Writer.TryWrite(null);
     }
 
-    /// <summary>The person's own recorder, into their folder.</summary>
     public static ArchiveRecorder ForPerson(TimeProvider time, ILoggerFactory logs) =>
         new(new ArchiveStore(ArchiveFolder.Default, time), time, logs.CreateLogger<ArchiveRecorder>(), Environment.IsPrivilegedProcess);
 
@@ -105,7 +104,6 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         }
     }
 
-    /// <summary>Waits for every write, then writes the minute in progress, as the overlay ends.</summary>
     public async ValueTask DisposeAsync()
     {
         _work.Writer.TryComplete();

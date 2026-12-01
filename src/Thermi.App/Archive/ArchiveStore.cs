@@ -94,7 +94,6 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         return new[] { First(MinutesPrefix, DayOf, ArchivePeriod.Minute), First(HoursPrefix, MonthOf, ArchivePeriod.Hour) }.Min();
     }
 
-    /// <summary>How many bytes the archive takes.</summary>
     public long Size() => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles().Sum(file => file.Length) : 0;
 
     /// <summary>
@@ -136,7 +135,6 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         var path = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{MinutesPrefix}{record.Start.UtcDateTime:yyyy-MM-dd}-{session}{Suffix}"));
         if (file.Path != path || !File.Exists(path) || new FileInfo(path).Length != file.Length)
         {
-            // The session's file was cleared, or is another day's: it starts anew, with its catalog.
             File.Delete(path);
             file.Start(path);
         }

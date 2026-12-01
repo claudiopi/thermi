@@ -18,7 +18,6 @@ public static class ArchiveFormat
     /// <summary>The longest block a reader takes; a minute of 4096 series is under 60 KB.</summary>
     public const int MostBlock = 1 << 20;
 
-    /// <summary>The most series a file names.</summary>
     public const int MostSeries = 4096;
 
     /// <summary>The longest id, in UTF-8 bytes.</summary>

@@ -15,7 +15,7 @@ internal sealed record ArchivedSpan(
     ChartSpan Span, ChartPeriods Periods, ChartEmpty Empty, string StartText, string EndText, Func<DateTimeOffset, string> TimeOf);
 
 /// <summary>
-/// The window's reads of the history (<c>docs/specs/012-history/spec.md</c>, R11 to R18): an item's chart over a span, its
+/// The window's reads of the history: an item's chart over a span, its
 /// export, the size of the history and its clear. It reads the files only when asked for a span, and the same meter's at
 /// most once a minute, from the earliest it was asked for then: the page asks each second while a span shows, and a zoom
 /// within it reads nothing new. Used on the window's thread alone.
@@ -62,7 +62,6 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         }
     }
 
-    /// <summary>How much of the disk the history takes now, as the History card says it.</summary>
     public string Size(ValueFormat format) =>
         format.Texts.Format(format.Numbers, WindowText.HistoryTakes, Math.Round(store.Size() / 1e6, 1).ToString("0.0", format.Numbers));
 

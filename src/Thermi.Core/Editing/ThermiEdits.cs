@@ -79,7 +79,6 @@ public static class ThermiEdits
     public static EditResult SetAgents(ThermiConfig config, AgentAccess access) =>
         ConfigEdits.Apply(config, current => current with { Agents = access });
 
-    /// <summary>Whether thermi keeps the history; an agent's own edit of it is refused when it turns it on.</summary>
     public static EditResult SetHistory(ThermiConfig config, HistoryMode mode) =>
         ConfigEdits.Apply(config, current => current with { History = mode });
 

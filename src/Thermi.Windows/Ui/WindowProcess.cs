@@ -41,7 +41,6 @@ internal sealed record WindowEnvironment(
     /// <summary>Where WebView2's runtime is looked for: null for the one installed, wherever Windows has it.</summary>
     public string? BrowserFolder { get; init; }
 
-    /// <summary>The history's folder, which an item's chart reaches back through.</summary>
     public string History { get; init; } = ArchiveFolder.Default;
 
     /// <summary>The ping <see cref="Sensors"/> adds, which follows the window's settings while it is open; null for none.</summary>
