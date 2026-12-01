@@ -16,7 +16,7 @@
       "covers": [
         "R5"
       ],
-      "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line, in one case.",
+      "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line.",
       "check": "ALogStartsWithTheVersionAndTheOs",
       "passes": false
     },
@@ -44,7 +44,7 @@
         "R2",
         "R8"
       ],
-      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link, dumps carrying a user's rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess with nothing inside touched and made anew, and a blocked rename writes no file and no dump keys, with one event log line.",
+      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link, dumps carrying a user's read rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess, dumps with a read rule as well, with nothing inside touched and made anew, and a blocked rename writes no file and no dump keys, with one event log line.",
       "check": "TheLogsGoOnlyInAFolderOfAdministrators",
       "passes": false
     },
@@ -104,7 +104,7 @@
       "covers": [
         "R17"
       ],
-      "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes, in one case.",
+      "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes.",
       "check": "AReportNamesNoPcUserOrNetwork",
       "passes": false
     },
