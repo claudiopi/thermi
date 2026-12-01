@@ -1,6 +1,6 @@
 # 013-cpu-process: Tasks
 
-**Status**: draft. Progress: 0 of 8 tasks. Current block: B1, once a person approves the spec, and after ADR 0029 lands, which this spec and ADR 0030 then cite by its path. Reaching a PC with Smart App Control on also needs a signed build, which is not this spec's work.
+**Status**: draft. Progress: 0 of 8 tasks. Current block: B1, once a person approves the spec, and after ADR 0029 lands; this spec and ADR 0030 cite it by its number until then, and by its path once it is on main. Reaching a PC with Smart App Control on also needs a signed build, which is not this spec's work.
 
 Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 in `Thermi.Windows.Tests`, with the tests' executable as the host above normal, on a desktop of the tests' own, unelevated, and test children that act only on the test's signal; A5 on the child's source on a fake clock, A6 on the host's starter's class, A7 on the host on a fake clock, and A9 on the host's own library, all in `Thermi.Windows.Tests`.
 
@@ -18,7 +18,7 @@ Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 i
 
 ## B4. The host
 
-- [ ] T4. `GpuHost` made the host of any child, given its command, its periods and its kind; each start logged with its kind and process id; `HostSensorSource` reading both children, with one first wait for both; an ended child waited for before the next, and its death's kind told from its exit code; a line dropped for its length logged once; the high class in place of the real-time one for every child (R2, R3, R7–R13, R15).
+- [ ] T4. `GpuHost` made the host of any child, given its command, its periods and its kind; each start logged with its kind and process id; `HostSensorSource` reading both children, with one first wait for both; an ended child waited for before the next, and its death's kind told from its exit code; a line dropped for its length logged once (R5); the high class in place of the real-time one for every child (R2, R3, R7–R13, R15).
 - [ ] T5. The service, `--user` and `--console` on it, the host's own library without the CPU group and its opening no longer pinned; `--dump` left as one process (R1).
 
 ## B5. Costs, checks and docs

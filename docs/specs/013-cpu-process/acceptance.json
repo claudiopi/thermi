@@ -3,8 +3,8 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R3", "R7", "R10", "R15"],
-      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, reports failed reads under its CPU's name and a GPU's, or says its MMCSS class was refused, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or killed is ended and logged with its exit code, only the CPU's failed reads are logged, and the refused join is logged once.",
+      "covers": ["R3", "R5", "R7", "R10", "R15"],
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, reports failed reads under its CPU's name and a GPU's, says its MMCSS class was refused, or writes a line over its cap, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or killed is ended and logged with its exit code, only the CPU's failed reads are logged, and the refused join and the dropped line are each logged once.",
       "check": "ACpuChildThatStallsBlanksOnlyTheCpu",
       "passes": false
     },
@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R5", "R6"],
-      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a CPU's line over 64 KB and under 256 KB, one over 256 KB, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, the CPU's line counts up to its cap and as no line past it, logged once, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
+      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a CPU's line over 64 KB and under 256 KB, one over 256 KB, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, the CPU's line counts up to its cap and as no line past it, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
       "check": "TheHostTakesFromEachChildItsOwnKind",
       "passes": false
     },
@@ -46,21 +46,21 @@
     {
       "id": "A7",
       "covers": ["R11", "R12"],
-      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, and one that ends itself with its own exit code while the host's ending waits, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, the death counts as the kind its exit code says, and the host logs one still there a minute later.",
+      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, and one that faults while the host's ending waits, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, the death counts as the fault its exit code says, and the host logs one still there a minute later.",
       "check": "AnEndedCpuChildExitsBeforeTheNextStarts",
       "passes": false
     },
     {
       "id": "A8",
       "covers": ["R10", "R11"],
-      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with a stamp 70 s old, lines that hold no CPU at all, silences and faults in a row, and either followed by 10 minutes of reads, when the rules say whether the child is to be ended and when the next may start, then fresh stamps keep it, a stamp or a missing first line 70 s old ends it, lines with no CPU keep it while they come, silences rest a minute doubling to 4, faults a minute doubling to 10, and both a minute again after the quiet 10 minutes.",
+      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with the CPU's stamp 70 s old or listing a CPU never stamped, lines that hold no CPU at all, silences, faults and both mixed in a row, and either followed by 10 minutes of reads, when the rules say whether the child is to be ended and when the next may start, then fresh stamps keep it, a stamp, or a child's start with no stamp or no first line since, 70 s old ends it, lines with no CPU keep it while they come, silences rest a minute doubling to 4, faults a minute doubling to 10, one count running over both with the last death's cap, and both a minute again after the quiet 10 minutes.",
       "check": "ACpuChildIsDeadOnceItsCpuStopsReading",
       "passes": false
     },
     {
       "id": "A9",
       "covers": ["R1"],
-      "description": "Given the host's own library opened as a host opens it, unelevated, and a dump of the same PC, when each reads once, then the host's lists no CPU, and the dump lists it.",
+      "description": "Given the host's own library opened as a host opens it, unelevated, and a dump of the same PC, when each reads once, then the host's lists no CPU and its pinned path reports no MMCSS join, and the dump lists the CPU.",
       "check": "TheHostOpensNoCpuOfItsOwn",
       "passes": false
     }
