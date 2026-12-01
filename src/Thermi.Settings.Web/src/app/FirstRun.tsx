@@ -35,8 +35,11 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
   // What came after the welcome, or null while nothing did: the welcome shows whenever its answer comes before that.
   const [after, setAfter] = useState<'tips' | 'done' | null>(null);
   const [shown, show] = useState(0);
-  const fromSystem = useBridgeRead(readAbout, '', 0)?.fromSystem === true;
-  const stage = after === null ? (welcome !== null && welcome.length > 0 ? 'welcome' : null) : after === 'tips' ? 'tips' : null;
+  // Read before the welcome shows, so its line is there as it opens and a screen reader reads it.
+  const about = useBridgeRead(readAbout, '', 0);
+  const fromSystem = about?.fromSystem === true;
+  const opens = about !== null && welcome !== null && welcome.length > 0;
+  const stage = after === null ? (opens ? 'welcome' : null) : after === 'tips' ? 'tips' : null;
   const welcomed = (): void => {
     focusHome();
     setAfter('tips');

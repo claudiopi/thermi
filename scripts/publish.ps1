@@ -92,12 +92,15 @@ function Assert-VendorsSigned([string]$Folder) {
     if ($interpreted) { throw "ReadyToRun did not compile $($interpreted -join ', ')." }
 }
 
-# Whether the build in $Folder can be made to crash: its assemblies carry the ThermiCrashTest metadata, whose name
-# Directory.Build.props writes into each, and a property of MSBuild's, an environment variable's too, could set.
-function Test-CrashTest([string]$Folder) {
+# Whether the build in $Folder carries the metadata $Name, whose name Directory.Build.props writes into each assembly
+# only when its property is set, which a property of MSBuild's, an environment variable's too, could do.
+function Test-Metadata([string]$Folder, [string]$Name) {
     $bytes = [IO.File]::ReadAllBytes((Join-Path $Folder 'thermi-sensors.dll'))
-    [Text.Encoding]::ASCII.GetString($bytes).Contains('ThermiCrashTest')
+    [Text.Encoding]::ASCII.GetString($bytes).Contains($Name)
 }
+
+# Whether the build in $Folder can be made to crash.
+function Test-CrashTest([string]$Folder) { Test-Metadata $Folder 'ThermiCrashTest' }
 
 # Refuses a build that can be made to crash: no release or update ever ships one.
 function Assert-NoCrashTest([string]$Folder) {
@@ -105,9 +108,10 @@ function Assert-NoCrashTest([string]$Folder) {
 }
 
 # The MSI of the version published in $Folder, which Windows Installer takes only with a version of numbers alone:
-# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md). -Updates, for a build given a
-# channel, puts the box of updates on its first page.
-function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser, [switch]$Updates) {
+# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md). A build given a channel gets the
+# box of updates on its first page, which -Updates $true forces, for the CI to build it from a build with none.
+function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser,
+    [bool]$Updates = (Test-Metadata $Folder 'ThermiUpdatesFrom')) {
     $root = Split-Path $PSScriptRoot -Parent
     $numbers = ($Version -split '-')[0]
     $scope, $suffix = if ($PerUser) { 'perUser', '-user' } else { 'perMachine', '' }

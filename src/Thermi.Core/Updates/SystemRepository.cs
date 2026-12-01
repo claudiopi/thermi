@@ -9,8 +9,7 @@ namespace Thermi.Core.Updates;
 public static class SystemRepository
 {
     /// <summary>
-    /// beta where the file names it, else stable: the packages add stable, and a PC with no repository of thermi's, as one
-    /// on the AUR, has no other.
+    /// beta where the file names it, else stable, which the packages add.
     /// </summary>
     public static string Channel(string? aptSources, string? dnfRepo)
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Look;
 using Thermi.Core.Tray;
 using Thermi.Core.Translations;
 using Thermi.Core.Updates;
@@ -30,7 +31,7 @@ public sealed class StatusAboutTests
 
     // About on Linux says what status says: a build the packages installed updates with the system's, on the channel the
     // repository names; a package that added no repository, or a run from the repo, updates from nothing and names no
-    // channel, whatever repository the PC has. Each language says it.
+    // channel, whatever repository the PC has. Each language says it, and the window's welcome says it only for the first.
     [Theory] // Rows: installed on beta, installed on stable, installed with no repository, and a build from the repo with one.
     [InlineData(true, "Suites: beta\n", UpdateLineKind.FromSystem, true)]
     [InlineData(true, "Suites: stable\n", UpdateLineKind.FromSystem, false)]
@@ -49,6 +50,10 @@ public sealed class StatusAboutTests
         Assert.Equal((kind, beta), (line.Kind, line.Beta));
         Assert.Equal((line.Kind == UpdateLineKind.FromSystem, line.Beta), (status.Updates == "system", status.Channel == "beta"));
         Assert.All(Texts.Languages, language =>
-            Assert.NotEmpty(UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc)));
+        {
+            var format = new ValueFormat(Texts.Of(language), CultureInfo.GetCultureInfo(language));
+            var shown = WindowFacts.About("1.2.3", CultureInfo.InvariantCulture, line, format, TimeZoneInfo.Utc);
+            Assert.Equal((true, kind == UpdateLineKind.FromSystem), (shown.Updates.Length > 0, shown.FromSystem));
+        });
     }
 }

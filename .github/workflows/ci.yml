@@ -343,6 +343,8 @@ jobs:
               $files += @{ name = $msi; processor = $processor; perUser = $msi -like '*-user.msi'; megabytes = (Get-Item $msi).Length / 1MB }
             }
           }
+          # The first page's box of updates, which only a build given a channel shows, built so it never breaks unseen.
+          Build-Msi "artifacts/ci-msi-x64" x64 $version "thermi-$version-x64-updates.msi" -Updates $true
           Save-Stats 'msi' @{ files = $files }
       # The crash-test build of the release check "A crash report", built on each run so it never breaks unseen, and
       # proved to carry the mark the release and the pack refuse.
