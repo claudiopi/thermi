@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, 
 import type { ChartEmpty, ChartView, Edit, Line } from '../bridge/bridge.g';
 import { bridge, inOrder } from '../bridge/useWindow';
 import { Creature } from '../app/Creature';
-import { useMeasured } from '../app/measured';
+import { useMeasured } from '../kit';
 import { useText } from '../texts/Texts';
 import { ChartFoot } from './ChartFoot';
 import { chartHeight, emptyBand, knobColumn, knobTops, nearestLine, valueAt, type Plot } from './geometry';

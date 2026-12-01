@@ -30,7 +30,7 @@ Entry points worth knowing:
 - `src/bridge` is all the page may ask of C#.
 - `tests/oracle.ts` and `tests/oracle/edits.json`: the real bridge's answers, written by `pwsh scripts/oracle.ps1`.
 
-ESLint forbids importing Fluent outside the kit, and any text in JSX: every text comes from the translations. Each Playwright test's title is one PascalCase word, so a spec's acceptance step can name it.
+ESLint forbids importing Fluent outside the kit, and any text in JSX: every text comes from the translations. A ref handed to a Fluent part never gets its cleanup called, as Fluent merges refs and drops what one returns: what must stop with the element goes in an effect (`src/kit/fluentRef.ts`). Each Playwright test's title is one PascalCase word, so a spec's acceptance step can name it.
 
 Every version in `package.json` is exact, `package-lock.json` is committed, and `.npmrc` never runs install scripts. With Node 22.12 or later, each `npm run <script> --prefix src/Thermi.Settings.Web`:
 
