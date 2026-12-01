@@ -41,14 +41,13 @@ internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
         await _threads.Run(_computer.Open, pins: true);
         return [.. _computer.Hardware
             .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
-            .SelectMany(Each)
+            .SelectMany(LhmSensorSource.Each)
             .Select(device => new GpuDevice(device.Identifier.ToString(), device.Name, () => _threads.Run(device.Update), read => Sensors(device, read)))];
     }
 
     // The library is left to the process's end, which closes its handles even under an update still running.
     public void Dispose() => _threads.Dispose();
 
-    private static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
 
     // Read each second, a GPU's speeds always hold.
     private static List<RawSensor> Sensors(IHardware device, DeviceRead read)

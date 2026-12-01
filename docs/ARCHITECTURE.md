@@ -260,7 +260,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | What the page shows and does | `src/Thermi.Settings.Web/src`, tested in `src/Thermi.Settings.Web/tests` |
 | What the page may ask of C# | `src/Thermi.Core/Bridge/IWindowBridge.cs`, answered in `src/Thermi.App/Window` on every OS |
 | What an agent's command answers | `src/Thermi.Core/Agents`, served by `src/Thermi.Cli`, which reaches Windows through `src/Thermi.Windows/Agents` and Linux through `src/Thermi.Linux/Agents` |
-| What the service reads | `src/Thermi.Sensors.Windows/Reading`, `src/Thermi.Sensors.Linux/Reading` |
+| What the service reads | `src/Thermi.Sensors.Windows/Reading`, the GPUs in `src/Thermi.Sensors.Windows/Gpus`, `src/Thermi.Sensors.Linux/Reading` |
 | How updates switch and roll back | `src/Thermi.Core/Updates`, `src/Thermi.Sensors.Windows/Updates`; on Linux, the repositories' levers in `scripts/repository.ps1` |
 | Install and uninstall | `scripts/install.ps1`, `src/Thermi.Installer`; on Linux, `scripts/linux-packages.ps1` with `src/Thermi.Linux/Packaging` and `src/Thermi.Sensors.Linux/Packaging` |
 

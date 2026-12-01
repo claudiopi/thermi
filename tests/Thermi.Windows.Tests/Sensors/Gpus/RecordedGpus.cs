@@ -4,7 +4,6 @@ using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Gpus;
 using sensors::Thermi.Sensors.Windows.Reading;
 using Thermi.Core.Sensors;
-using Thermi.Core.Sensors.Gpus;
 
 namespace Thermi.Windows.Tests.Sensors.Gpus;
 
@@ -21,7 +20,7 @@ internal sealed class RecordedGpus(FakeTimeProvider clock) : IGpuDevices
     {
         Opened++;
         IReadOnlyList<GpuDevice> devices = [.. GpuTestModes.Recorded.Sensors.Where(GpuTestModes.IsGpu)
-            .GroupBy(sensor => GpuLines.DeviceOf(sensor.Id))
+            .GroupBy(SensorMap.DeviceIdOf)
             .Select(device => new GpuDevice(device.Key, device.First().Hardware, () => Update(device.Key), read => Sensors([.. device], read)))];
         return Task.FromResult(devices);
     }

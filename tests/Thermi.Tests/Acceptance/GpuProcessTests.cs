@@ -76,8 +76,8 @@ public sealed class GpuProcessTests
         Assert.Equal(left, string.Join(' ', said));
     }
 
-    // A line heard at second 0 through the host's line buffer, and taken a few seconds later, as the host takes the last one
-    // each second; a line too long is dropped, and the one after it read.
+    // A line heard at second 0 through the host's line buffer, in the pieces the host reads, and taken a few seconds later,
+    // as the host takes the last one each second; a line too long is dropped, and the one after it read.
     [Theory] // Rows: each a way a line is worth less, the cap's boundary, and the age's
     [InlineData("in time", "50")]
     [InlineData("old", "- -")]
@@ -88,6 +88,7 @@ public sealed class GpuProcessTests
     [InlineData("not a line", "missed")]
     [InlineData("not JSON", "missed")]
     [InlineData("slow past belief", "missed")]
+    [InlineData("slow before it began", "missed")]
     [InlineData("before the counter", "-")]
     public void TheHostTrustsNoGpuLineBlindly(string kind, string taken)
     {
@@ -106,13 +107,18 @@ public sealed class GpuProcessTests
             "later" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(60, clock))) }, 4),
             "before the counter" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, long.MinValue + 1)) }, 0),
             "slow past belief" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [new SlowRead(Gpu.Hardware, 1e300, null)] }, 0),
+            "slow before it began" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [new SlowRead(Gpu.Hardware, -1e300, null)] }, 0),
             "theirs" => (new GpuLine([Gpu with { HardwareType = "Cpu", Id = "/amdcpu/0/temperature/2" }, other, Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
             _ => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
         };
         var lines = new List<GpuLine?>();
-        new LineBuffer(GpuLines.MaxLength, dropLong: true).Add([.. Bytes(line, kind), (byte)'\n'], each => lines.Add(GpuLines.Read(each)));
+        var buffer = new LineBuffer(GpuLines.MaxLength, dropLong: true);
+        foreach (var piece in ((byte[])[.. Bytes(line, kind), (byte)'\n']).Chunk(16 * 1024))
+        {
+            buffer.Add(piece, each => lines.Add(GpuLines.Read(each)));
+        }
 
-        var read = lines[^1];
+        var read = lines[0];
         clock.Advance(TimeSpan.FromSeconds(after));
         var values = read is null
             ? "missed"
@@ -136,17 +142,18 @@ public sealed class GpuProcessTests
     private static long Seconds(double seconds, TimeProvider clock) => (long)(seconds * clock.TimestampFrequency);
 
     private static Dictionary<string, long> Stamps((RawSensor Sensor, long At) read) =>
-        new(StringComparer.Ordinal) { [GpuLines.DeviceOf(read.Sensor.Id)] = read.At };
+        new(StringComparer.Ordinal) { [SensorMap.DeviceIdOf(read.Sensor)] = read.At };
 
-    // A line as the child writes it, padded by its sensor's name to exactly the cap, or one byte past it and then one in
-    // time; one whose sensor lacks its names; or one cut short, which is no JSON.
+    // A line as the child writes it, padded by its sensor's name to exactly the cap, or, with another value, one byte past it
+    // and then one in time; one whose sensor lacks its names; or one cut short, which is no JSON.
     private static byte[] Bytes(GpuLine line, string kind)
     {
         var written = Write(line);
         return kind switch
         {
             "at the cap" => Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length) }] }),
-            "too long" => [.. Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length + 1) }] }),
+            "too long" => [
+                .. Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length + 1), Value = 60 }] }),
                 (byte)'\n', .. written],
             "not a line" => Encoding.UTF8.GetBytes("{\"sensors\":[{\"id\":\"/gpu-nvidia/0/temperature/0\"}],\"read\":{}}"),
             "not JSON" => [.. written[..^1]],

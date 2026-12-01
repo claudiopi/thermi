@@ -33,7 +33,8 @@ public static class GpuLines
     // Far above a read that ends the child, as the read limit does: a longer one is no read's.
     private const double MostSeconds = 24 * 60 * 60;
 
-    private static readonly HashSet<string> GpuTypes = new(["GpuNvidia", "GpuAmd", "GpuIntel"], StringComparer.Ordinal);
+    // What LibreHardwareMonitor lists before the GPUs: the board with its chips, the CPU and the memory.
+    private static readonly HashSet<string> BeforeGpus = new(["Motherboard", "SuperIO", "EmbeddedController", "Cpu", "Memory"], StringComparer.Ordinal);
 
     public static void WriteLine(GpuLine line, IBufferWriter<byte> to)
     {
@@ -83,18 +84,22 @@ public static class GpuLines
         ArgumentNullException.ThrowIfNull(own);
         ArgumentNullException.ThrowIfNull(time);
         return [.. line.Sensors
-            .Where(sensor => GpuTypes.Contains(sensor.HardwareType) && !own.Contains(sensor.Id))
-            .Select(sensor => line.Read.TryGetValue(DeviceOf(sensor.Id), out var read) && time.GetElapsedTime(read, now) <= LatestSnapshot.MaxAge
+            .Where(sensor => SensorMap.IsGpu(sensor) && !own.Contains(sensor.Id))
+            .Select(sensor => line.Read.TryGetValue(SensorMap.DeviceIdOf(sensor), out var read) && time.GetElapsedTime(read, now) <= LatestSnapshot.MaxAge
                 ? sensor
                 : sensor with { Value = null })];
     }
 
-    /// <summary>The device a sensor's id names: the library's ids are the device's, then the sensor's type and index.</summary>
-    public static string DeviceOf(string sensor)
+    /// <summary>
+    /// The host's sensors with the GPUs' where one process would list them, after the board, the CPU and the memory: the
+    /// window's catalog and the agents' list keep the order a snapshot gives.
+    /// </summary>
+    public static IReadOnlyList<RawSensor> Among(IReadOnlyList<RawSensor> own, IReadOnlyList<RawSensor> gpus)
     {
-        ArgumentNullException.ThrowIfNull(sensor);
-        var type = sensor.LastIndexOf('/');
-        return type > 0 && sensor.LastIndexOf('/', type - 1) is var device and >= 0 ? sensor[..device] : "";
+        ArgumentNullException.ThrowIfNull(own);
+        ArgumentNullException.ThrowIfNull(gpus);
+        var after = own.TakeWhile(sensor => BeforeGpus.Contains(sensor.HardwareType)).Count();
+        return [.. own.Take(after), .. gpus, .. own.Skip(after)];
     }
 
     private static bool IsComplete(SlowRead? slow) => slow is { Name: not null, Seconds: >= 0 and <= MostSeconds };

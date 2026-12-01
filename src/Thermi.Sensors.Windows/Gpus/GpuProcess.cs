@@ -48,10 +48,12 @@ internal sealed class GpuProcess : IGpuChild
     {
         try
         {
-            (_process, Id) = Create(ProcessText.CommandLine(exe, args), _pipe.ClientSafePipeHandle);
+            (_process, Id) = Create(exe, ProcessText.CommandLine(exe, args), _pipe.ClientSafePipeHandle);
         }
         catch (Exception)
         {
+            // Once handed out, the child's end is closed only this way, not with the pipe.
+            _pipe.DisposeLocalCopyOfClientHandle();
             _pipe.Dispose();
             throw;
         }
@@ -99,7 +101,7 @@ internal sealed class GpuProcess : IGpuChild
         return job;
     }
 
-    private static unsafe (SafeFileHandle Process, int Id) Create(string commandLine, SafePipeHandle output)
+    private static unsafe (SafeFileHandle Process, int Id) Create(string exe, string commandLine, SafePipeHandle output)
     {
         var job = Job.Value;
         nuint size = 0;
@@ -120,7 +122,7 @@ internal sealed class GpuProcess : IGpuChild
             {
                 Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles);
                 Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs);
-                return Start(commandLine, list, handles[0]);
+                return Start(exe, commandLine, list, handles[0]);
             }
             finally
             {
@@ -141,7 +143,7 @@ internal sealed class GpuProcess : IGpuChild
         }
     }
 
-    private static unsafe (SafeFileHandle Process, int Id) Start(string commandLine, LPPROC_THREAD_ATTRIBUTE_LIST list, HANDLE output)
+    private static unsafe (SafeFileHandle Process, int Id) Start(string exe, string commandLine, LPPROC_THREAD_ATTRIBUTE_LIST list, HANDLE output)
     {
         var startup = new STARTUPINFOEXW { lpAttributeList = list };
         startup.StartupInfo.cb = (uint)sizeof(STARTUPINFOEXW);
@@ -158,11 +160,13 @@ internal sealed class GpuProcess : IGpuChild
             throw new Win32Exception();
         }
 
+        // The executable named, so no path of the command line is searched, as an unquoted one with a space would be.
+        fixed (char* application = exe)
         fixed (char* command = line)
         fixed (char* variables = environment)
         {
             PROCESS_INFORMATION process;
-            if (!SensorPInvoke.CreateProcess(null, command, null, null, true, flags, variables, null, (STARTUPINFOW*)&startup, &process))
+            if (!SensorPInvoke.CreateProcess(application, command, null, null, true, flags, variables, null, (STARTUPINFOW*)&startup, &process))
             {
                 throw new Win32Exception();
             }

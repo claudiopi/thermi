@@ -127,19 +127,21 @@ public sealed class GpuProcessWindowsTests
     }
 
     // A host's first read: its child's first line in time, late, held back by a rest, after the child ended with the host's
-    // last read, and the user's host ending with its child.
+    // last read, and the user's host ending with its child; and a successor's ask soon after the last, held back as a death.
     [Theory] // Rows: each a way a first read meets its child, and the user's host's own end
     [InlineData("in time")]
     [InlineData("late")]
     [InlineData("resting")]
     [InlineData("ended")]
     [InlineData("user")]
+    [InlineData("asking")]
     public async Task TheGpuChildLivesWhileTheHostReads(string kind)
     {
         var periods = kind switch
         {
             "late" => "firstWait=1",
             "resting" => "firstWait=20;rest=60;linger=2",
+            "asking" => "firstWait=20;rest=60",
             "ended" => "firstWait=20;linger=2",
             _ => "firstWait=20",
         };
@@ -182,6 +184,18 @@ public sealed class GpuProcessWindowsTests
                 }
 
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
+                break;
+            case "asking":
+                child.Tell("line");
+                child.Tell("ask");
+                using (var next = await rig.NextChildAsync())
+                {
+                    next.Tell("line");
+                    next.Tell("ask");
+                    await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
+                    Assert.False(rig.ChildJoined, "A second ask within ten rests was answered at once.");
+                }
+
                 break;
             default:
                 child.Tell("line");

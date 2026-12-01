@@ -112,7 +112,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     }
 
     // A device and the ones on it, each updated on its own, as the library's own update visits them.
-    private static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
+    internal static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 

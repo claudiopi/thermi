@@ -1,5 +1,6 @@
 using System.Globalization;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Gpus;
 using Thermi.Sensors.Windows.Reading;
 using Thermi.Sensors.Windows.Service;
 
@@ -18,7 +19,7 @@ internal sealed class HostSensorSource(ISensorSource own, GpuHost gpus) : ISenso
         var snapshot = await own.ReadAsync(stop);
         await first;
         var taken = gpus.Sensors(snapshot.Sensors.Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal));
-        return taken.Count == 0 ? snapshot : snapshot with { Sensors = [.. snapshot.Sensors, .. taken] };
+        return taken.Count == 0 ? snapshot : snapshot with { Sensors = GpuLines.Among(snapshot.Sensors, taken) };
     }
 
     public void Dispose()

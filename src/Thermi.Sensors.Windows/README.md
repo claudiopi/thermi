@@ -17,7 +17,7 @@ Fewer dependencies in a SYSTEM process is a security property, so it takes no lo
 
 Entry points worth knowing:
 
-- `Program.cs` reads the arguments and runs the service, a console, a dump, a watchdog or an install.
+- `Program.cs` reads the arguments and runs the service, a console, a dump, a watchdog, an install or the GPUs' process.
 - `Reading/LhmSensorSource.cs` and `Gpus/LhmGpus.cs` are the only classes that talk to LibreHardwareMonitor: the host's own devices, and the GPUs in their own process.
 - `Pipe/SensorPipeServer.cs` takes in each client of the pipe and hands it to Core's `SnapshotBroadcast`, which writes each snapshot to every client and ends the process when a read hangs past 60 s, so Windows restarts it.
 - `Updates/Updater.cs` checks the channel and takes a version only when its signatures hold; `Updates/UpdateBuild.cs` says whether this build updates at all.
