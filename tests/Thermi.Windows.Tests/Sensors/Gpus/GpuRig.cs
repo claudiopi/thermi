@@ -3,6 +3,7 @@ extern alias sensors;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Pipes;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading.Channels;
@@ -76,7 +77,15 @@ internal sealed class GpuRig : IAsyncDisposable
     public async Task ListenAsync()
     {
         _client = new NamedPipeClientStream(".", Pipe, PipeDirection.In);
-        await _client.ConnectAsync(Patience, TestContext.Current.CancellationToken);
+        try
+        {
+            await _client.ConnectAsync(Patience, TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"The host's pipe never opened in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+        }
+
         _reading = ReadAsync(_client, _stop.Token);
     }
 
@@ -98,9 +107,18 @@ internal sealed class GpuRig : IAsyncDisposable
     public bool ChildJoined => _children.Reader.TryPeek(out _);
 
     /// <summary>The next GPUs' process that joined, in the order they started.</summary>
-    public Task<GpuTestChild> NextChildAsync() =>
-        _children.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
-            .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+    public async Task<GpuTestChild> NextChildAsync()
+    {
+        try
+        {
+            return await _children.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
+                .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"No GPUs' process joined in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+        }
+    }
 
     /// <summary>Waits for a snapshot that came after <paramref name="after"/> and holds what <paramref name="holds"/> asks.</summary>
     public async Task<Snapshot> SnapshotAsync(Func<Snapshot, bool> holds, long after = 0, string? what = null)
@@ -116,7 +134,7 @@ internal sealed class GpuRig : IAsyncDisposable
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
         }
 
-        throw new TimeoutException($"No snapshot {what} in {Patience.TotalSeconds:0} s. The host said: {string.Join(" | ", Log)}");
+        throw new TimeoutException($"No snapshot {what} in {Patience.TotalSeconds:0} s. {Said()}");
     }
 
     /// <summary>Waits for the host to say what <paramref name="said"/> asks.</summary>
@@ -133,8 +151,11 @@ internal sealed class GpuRig : IAsyncDisposable
             await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
         }
 
-        throw new TimeoutException($"The host never said {what}. It said: {string.Join(" | ", Log)}");
+        throw new TimeoutException($"The host never said {what}. {Said()}");
     }
+
+    private string Said() =>
+        $"The host {(Host.WaitForExit(TimeSpan.Zero) ? $"exited with {Host.ExitCode}" : "runs")} and said: {string.Join(" | ", Log)}";
 
     public static bool HasGpus(Snapshot snapshot) => snapshot.Sensors.Any(sensor => GpuTestModes.IsGpu(sensor) && sensor.Value is not null);
 
@@ -167,6 +188,15 @@ internal sealed class GpuRig : IAsyncDisposable
         return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
+    // The host runs as a basic user, whose administrators' rights only deny: a pipe the tests made elevated, as on a GitHub
+    // runner, lets in only administrators unless it names the user.
+    private static PipeSecurity SignalsSecurity()
+    {
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return security;
+    }
+
     // Each GPUs' process joins on an instance of its own and says its id first.
     private async Task ServeAsync(CancellationToken stop)
     {
@@ -175,8 +205,9 @@ internal sealed class GpuRig : IAsyncDisposable
             while (!stop.IsCancellationRequested)
             {
 #pragma warning disable CA2000 // The child it is handed to disposes it.
-                var server = new NamedPipeServerStream(
-                    _signals, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                var server = NamedPipeServerStreamAcl.Create(
+                    _signals, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+                    0, 0, SignalsSecurity());
 #pragma warning restore CA2000
                 await server.WaitForConnectionAsync(stop);
                 using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
