@@ -146,7 +146,9 @@ public sealed class AgentEditTests
 
     private static bool IsAgents(JsonNode call) => (string)call["method"]! switch
     {
-        "edit" => !WindowsOwn.Contains((string)call["args"]![0]!["kind"]!),
+        // Only the person turns the history on, which an agent is refused.
+        "edit" => !WindowsOwn.Contains((string)call["args"]![0]!["kind"]!)
+            && call["args"]![0]!.ToJsonString() != """{"kind":"thermi","field":"history","value":"on"}""",
         "gesture" => true,
         _ => false,
     };
