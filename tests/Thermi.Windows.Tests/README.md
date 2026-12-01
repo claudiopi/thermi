@@ -2,7 +2,7 @@
 
 The tests that need Windows: real named pipes, real windows, the painter, the settings file shared by two processes, the tray and the settings window's C# side. Core's behavior is tested in `tests/Thermi.Tests`; these check what Windows itself does to thermi.
 
-They never touch the user's PC. Windows go on a desktop of the test's own (`TestWindows.OnOwnDesktop`), and every process a test starts goes through `DesktopProcess` to such a desktop, so nothing shows on the user's screen; a repo rule holds both. Files go under the test's output (`SettingsFolder.cs`), tray icons to a fake notification area (`FakeTray.cs`), logs to a `ListLogger`. They need no admin rights and run on a fake clock, except `FullLoadTests`, which loads every core for real and so runs last, alone.
+They never touch the user's PC. Windows go on a desktop of the test's own (`TestWindows.OnOwnDesktop`), and every process a test starts goes through `DesktopProcess` to such a desktop, so nothing shows on the user's screen; a repo rule holds both. Files go under the test's output (`SettingsFolder.cs`), tray icons to a fake notification area (`FakeTray.cs`), logs to a `ListLogger`. They need no admin rights and run on a fake clock, except `FullLoadTests`, which loads the CPU for real and so runs last, alone.
 
 | Folder | What lives there |
 | --- | --- |

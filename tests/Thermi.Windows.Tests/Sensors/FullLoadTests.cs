@@ -3,12 +3,15 @@ extern alias sensors;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using sensors::Thermi.Sensors.Windows.Pipe;
+using sensors::Thermi.Sensors.Windows.Reading;
+using Windows.Win32;
+using Windows.Win32.System.SystemInformation;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Tests.Processes;
 
 namespace Thermi.Windows.Tests.Sensors;
 
-/// <summary>The test that spins every core, alone, after the others: any test beside it would only measure the load.</summary>
+/// <summary>The tests that load the CPU, alone, after the others: any test beside them would only measure the load.</summary>
 [CollectionDefinition(nameof(FullLoadTests), DisableParallelization = true)]
 public sealed class AloneUnderLoad;
 
@@ -38,6 +41,99 @@ public sealed class FullLoadTests
         {
             self.PriorityClass = before;
         }
+    }
+
+    // With a game's threads above the service's on every core but one, the service sent nothing for 4 to 59 s: the CPU
+    // update pins its thread to the busy core, waits for a turn, and the GC waits for it. Pinned, it must not hold a collection.
+    [Fact]
+    public async Task AnUpdatePinnedToABusyCoreHoldsBackNoCollection()
+    {
+        using var self = Process.GetCurrentProcess();
+        var before = self.PriorityClass;
+        self.PriorityClass = ProcessPriorityClass.AboveNormal;
+        try
+        {
+            await CollectBesideAPinnedUpdateAsync();
+        }
+        finally
+        {
+            self.PriorityClass = before;
+        }
+    }
+
+    private static async Task CollectBesideAPinnedUpdateAsync()
+    {
+        var clock = TimeProvider.System;
+        var token = TestContext.Current.CancellationToken;
+        var core = (nint)1 << (Environment.ProcessorCount - 1);
+        using var load = DesktopProcess.Start(Path.Combine(AppContext.BaseDirectory, "thermi.exe"), ["cpu-load", $"{Loaded.TotalSeconds}"]);
+        using var busy = Process.GetProcessById(load.Id);
+
+        // The load lowers itself to idle as it starts: only then is it raised, onto the one core.
+        while (busy.PriorityClass != ProcessPriorityClass.Idle)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), clock, token);
+            busy.Refresh();
+        }
+
+        busy.ProcessorAffinity = core;
+        busy.PriorityClass = ProcessPriorityClass.High;
+        using var threads = new UpdateThreads();
+        var raisedTo = 0;
+        var update = threads.Run(() => raisedTo = WorkOn(core, clock), pins: true);
+        var (longest, from) = (TimeSpan.Zero, clock.GetTimestamp());
+        while (!update.IsCompleted && clock.GetElapsedTime(from) < Loaded)
+        {
+            var collecting = clock.GetTimestamp();
+#pragma warning disable S1215 // The runtime's own collection is what waited on the pinned thread.
+            GC.Collect();
+#pragma warning restore S1215
+            longest = TimeSpan.FromTicks(Math.Max(longest.Ticks, clock.GetElapsedTime(collecting).Ticks));
+            await Task.Delay(TimeSpan.FromMilliseconds(100), clock, token);
+        }
+
+        var ended = update.IsCompleted;
+        load.Kill();
+        await update.WaitAsync(Patience, clock, token);
+        var after = (Priority: 0, Cores: (nuint)0);
+        await threads.Run(() => after = Current()).WaitAsync(Patience, clock, token);
+
+        // Above 15, the most a thread of the service's class reaches, as a game's thread of the games' class runs at 16; the
+        // next update neither raised nor pinned.
+        Assert.True(
+            ended && longest < DeviceUpdates.Patience && raisedTo >= 16 && after.Priority < 16 && after.Cores != (nuint)core,
+            $"The update ended: {ended}; the longest collection took {longest.TotalSeconds:F1} s; it ran at {raisedTo}, the next at {after}.");
+    }
+
+    // As the library's CPU update: its thread pinned to a core, then work in managed code longer than a turn of Windows'.
+    // Only the bits of work that ran at once count, so a thread kept waiting does not count the wait as work.
+    private static int WorkOn(nint core, TimeProvider clock)
+    {
+        var id = (int)TestPInvoke.GetCurrentThreadId();
+        using var self = Process.GetCurrentProcess();
+        var thread = self.Threads.Cast<ProcessThread>().First(each => each.Id == id);
+        var priority = thread.CurrentPriority;
+        thread.ProcessorAffinity = core;
+        var worked = TimeSpan.Zero;
+        while (worked < TimeSpan.FromMilliseconds(300))
+        {
+            var from = clock.GetTimestamp();
+            Thread.SpinWait(1000);
+            var took = clock.GetElapsedTime(from);
+            worked += took < TimeSpan.FromMilliseconds(5) ? took : TimeSpan.Zero;
+        }
+
+        // Left pinned, as the library's AMD update leaves it when another program holds the PCI bus.
+        return priority;
+    }
+
+    private static unsafe (int Priority, nuint Cores) Current()
+    {
+        var id = (int)TestPInvoke.GetCurrentThreadId();
+        using var self = Process.GetCurrentProcess();
+        GROUP_AFFINITY cores;
+        Assert.True(TestPInvoke.GetThreadGroupAffinity(TestPInvoke.GetCurrentThread(), &cores));
+        return (self.Threads.Cast<ProcessThread>().First(each => each.Id == id).CurrentPriority, cores.Mask);
     }
 
     private static async Task ReadUnderLoadAsync()
