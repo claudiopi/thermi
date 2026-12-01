@@ -14,6 +14,7 @@ public sealed partial class RepoRulesTests
         "new OtherProcess(",
         "WindowSession.Run(",
         "WindowProcess.RunAsync(",
+        "WindowProcess.Open(",
         "HiddenWindow.Create(",
         "TopLevelWindow.Create(",
     ];

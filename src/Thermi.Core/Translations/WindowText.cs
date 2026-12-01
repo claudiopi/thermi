@@ -148,8 +148,10 @@ public enum WindowText
     WebViewMissingTitle,
     WebViewMissing,
 
-    /// <summary>The message box that shows, under the same title, where Windows refused WebView2's library.</summary>
+    /// <summary>The message box that shows, under the same title, where WebView2's library, shipped with thermi, did not load.</summary>
     WebViewRefused,
+
+    /// <summary>The message box that shows where the window's page ended unexpectedly: its title, and that the window closes.</summary>
     PageEndedTitle,
     PageEnded,
 

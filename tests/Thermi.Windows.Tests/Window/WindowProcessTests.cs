@@ -1,7 +1,6 @@
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Windows.Ui;
-using Thermi.Windows.Ui.Web;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -70,9 +69,10 @@ public sealed class WindowProcessTests : IDisposable
         Assert.IsType<DirectoryNotFoundException>(run.Exception?.InnerException);
     }
 
-    // Where WebView2's runtime is missing, or Windows refuses its library, as Smart App Control refuses one whose signature
-    // is gone, the window says so in a message box, instead of vanishing with nothing but a line in the log; answered, it
-    // closes and the session ends without failing.
+    // Where WebView2's runtime is missing, or its library does not load, as Smart App Control refused one ReadyToRun had
+    // rewritten, the window says so in a message box, instead of vanishing with nothing but a line in the log; answered, it
+    // closes and the session ends without failing. The refused library is told before the window's mutex is taken, so the
+    // overlay's updates never wait on the box.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -82,10 +82,12 @@ public sealed class WindowProcessTests : IDisposable
         var empty = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(_folder.File)!, "no-runtime")).FullName;
         var environment = Environment() with { DataFolder = Path.GetDirectoryName(_folder.File)! };
         environment = refused
-            ? environment with { WebView = () => throw new FileLoadException(Blocked, "Microsoft.Web.WebView2.Core, Version=1.0.4370.26") }
+            ? environment with { LoadWebView = () => throw new FileLoadException(Blocked, "Microsoft.Web.WebView2.Core, Version=1.0.4370.26") }
             : environment with { BrowserFolder = empty };
 
         var told = false;
+        bool? mutexFree = null;
+        var ticks = 0;
 
         TestWindows.OnOwnDesktop(() =>
         {
@@ -94,18 +96,44 @@ public sealed class WindowProcessTests : IDisposable
                 var box = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "#32770", null);
                 if (!box.IsNull && PInvoke.IsWindowVisible(box))
                 {
+                    // No, which closes the box with OK alone too, as a posted OK does not; asked each tick, as a box just shown may drop it.
+                    mutexFree ??= MutexFree();
                     told = true;
                     PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDNO, 0);
-                    PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDOK, 0);
+                }
+                else if (++ticks == GiveUp)
+                {
+                    // No box in 10 s: the window opened instead, and is closed, so the test fails rather than hangs.
+                    PInvoke.PostMessage(PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null), PInvoke.WM_CLOSE, 0, 0);
                 }
             };
             var timer = PInvoke.SetTimer(HWND.Null, 0, 50, answer);
-            WindowSession.Run(new WindowStart(1, settings, Texts.English, environment, _folder.Clock));
+            Assert.True(WindowProcess.Open(new WindowStart(1, settings, Texts.English, environment, _folder.Clock), () => { }));
             TestPInvoke.KillTimer(HWND.Null, timer);
             GC.KeepAlive(answer);
         });
 
         Assert.True(told);
+        Assert.Equal(refused, mutexFree);
+        Assert.Single(_folder.Log.Entries, entry => entry.Error is not null && (entry.Error is FileLoadException) == refused);
+    }
+
+    // Ticks of 50 ms.
+    private const int GiveUp = 200;
+
+    // Asked from a thread of its own: the thread that holds a mutex takes it again.
+    private bool MutexFree()
+    {
+        var free = false;
+        var other = new Thread(() =>
+        {
+            using var mutex = WindowProcess.Hold(_mutex);
+            free = mutex is not null;
+            mutex?.ReleaseMutex();
+        });
+        other.Start();
+        other.Join();
+        return free;
     }
 
     // What Windows threw at the 12900K's thermi 0.9.1 as Smart App Control refused the library.

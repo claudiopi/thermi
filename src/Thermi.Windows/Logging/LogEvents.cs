@@ -15,7 +15,7 @@ internal static partial class LogEvents
     [LoggerMessage(Level = LogLevel.Error, Message = "WebView2's runtime is missing: the settings window cannot open")]
     public static partial void WebViewMissing(this ILogger logger, Exception error);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Windows refused WebView2's library: the settings window cannot open")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "WebView2's library did not load: the settings window cannot open")]
     public static partial void WebViewRefused(this ILogger logger, Exception error);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Windows did not take the tray icon of {Item}; it is tried again every {Seconds} s")]

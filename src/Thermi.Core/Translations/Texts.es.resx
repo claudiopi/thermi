@@ -2328,7 +2328,7 @@
     <value>Necesita Microsoft Edge WebView2 Runtime, que Windows suele traer y a este PC le falta. La superposición sigue funcionando. ¿Abrir su página de descarga?</value>
   </data>
   <data name="WindowText.WebViewRefused" xml:space="preserve">
-    <value>Windows rechazó un archivo de Microsoft Edge WebView2 que necesita, como hace Control inteligente de aplicaciones con un archivo en el que no confía. La superposición sigue funcionando, y el registro dice qué archivo.</value>
+    <value>Uno de los archivos de thermi no se cargó: puede que lo haya bloqueado el Control inteligente de aplicaciones de Windows. La superposición sigue funcionando; instalar la última versión de thermi puede arreglar la ventana.</value>
   </data>
   <data name="WindowText.PageEndedTitle" xml:space="preserve">
     <value>La ventana de configuración se detuvo</value>

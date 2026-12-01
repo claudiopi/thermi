@@ -21,11 +21,6 @@ internal static class WindowSession
     /// <summary>Shows the window and returns once it has closed; a failure on its thread is thrown here.</summary>
     public static void Run(WindowStart start)
     {
-        if (Refused(start))
-        {
-            return;
-        }
-
         var turn = new WindowTurn();
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(turn);
@@ -65,22 +60,29 @@ internal static class WindowSession
         }
     }
 
-    // Smart App Control refuses a library whose vendor's signature is gone; the window says so instead of only logging it.
-    private static bool Refused(WindowStart start)
+    /// <summary>
+    /// Whether WebView2's library, which thermi ships, could not load, which the window then says before it would open:
+    /// Smart App Control refuses a copy whose signature is gone, and a file gone or damaged fails the same way.
+    /// </summary>
+    public static bool Refused(WindowStart start)
     {
         try
         {
-            start.Environment.WebView();
+            start.Environment.LoadWebView();
             return false;
         }
         catch (Exception ex) when (ex is FileLoadException or FileNotFoundException or BadImageFormatException)
         {
             start.Environment.Log.WebViewRefused(ex);
-            const MESSAGEBOX_STYLE Style = MESSAGEBOX_STYLE.MB_OK | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND;
-            PInvoke.MessageBox(HWND.Null, start.Texts.Of(WindowText.WebViewRefused), start.Texts.Of(WindowText.WebViewMissingTitle), Style);
+            CannotOpen(start.Texts, WindowText.WebViewRefused, MESSAGEBOX_STYLE.MB_OK);
             return true;
         }
     }
+
+    /// <summary>The message box that shows in place of the window, with no window to own it, and its answer.</summary>
+    public static MESSAGEBOX_RESULT CannotOpen(Texts texts, WindowText why, MESSAGEBOX_STYLE answers) =>
+        PInvoke.MessageBox(
+            HWND.Null, texts.Of(why), texts.Of(WindowText.WebViewMissingTitle), answers | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
 
     // Off the window's thread, so a busy overlay never holds the page.
     private static void Tell(Edited edited) => _ = Task.Run(() => HiddenWindow.Send(HiddenWindow.HostClass, edited));
