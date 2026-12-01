@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    ReadyToRun rewrites each assembly it compiles, which drops its Authenticode signature, and Smart App Control blocks an
+    assembly its vendor signed once it is not, as WebView2's, which the settings window loads. Only thermi's own
+    assemblies, which no one signs yet, are compiled ahead; the runtime's come compiled and signed.
+  -->
+  <Target Name="ThermiReadyToRunOwnOnly" BeforeTargets="_PrepareForReadyToRunCompilation" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <PublishReadyToRunExclude Include="@(ResolvedFileToPublish->'%(Filename)%(Extension)')"
+        Condition="'%(ResolvedFileToPublish.Extension)' == '.dll' and !$([System.String]::new('%(ResolvedFileToPublish.Filename)').StartsWith('thermi', StringComparison.OrdinalIgnoreCase))" />
+    </ItemGroup>
+  </Target>
+</Project>

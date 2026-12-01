@@ -52,12 +52,28 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
         if ($LASTEXITCODE -ne 0) { throw "Publishing $project failed." }
     }
 
+    Assert-VendorsSigned $Out
+
     # Every program and its launcher, as src/Thermi.Core/Install/InstallLayout.cs lists them: an update without one is refused.
     foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
         foreach ($file in "$program.exe", "launchers/$program.exe") {
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
     }
+}
+
+# The assemblies thermi ships unsigned: its own, until it is signed, and the packages' that come unsigned from nuget.org.
+$UnsignedUpstream = 'BlackSharp.Core', 'DiskInfoToolkit', 'HidSharp', 'LibreHardwareMonitorLib', 'ModelContextProtocol.Core',
+    'RAMSPDToolkit-NDD', 'Serilog', 'Serilog.Extensions.Logging', 'Serilog.Sinks.File'
+
+# Fails on any other assembly the publish left unsigned: Smart App Control blocks one its vendor signed once ReadyToRun
+# rewrote it, as it blocked WebView2's and with it the settings window (Directory.Build.targets). A package added unsigned
+# goes on the list above.
+function Assert-VendorsSigned([string]$Folder) {
+    $stripped = Get-ChildItem $Folder -Filter *.dll | Where-Object {
+        $_.BaseName -notlike 'thermi*' -and $_.BaseName -notin $UnsignedUpstream -and (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid'
+    }
+    if ($stripped) { throw "The publish left these unsigned: $($stripped.Name -join ', ')." }
 }
 
 # Whether the build in $Folder can be made to crash: its assemblies carry the ThermiCrashTest metadata, whose name
