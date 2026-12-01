@@ -105,8 +105,9 @@ function Assert-NoCrashTest([string]$Folder) {
 }
 
 # The MSI of the version published in $Folder, which Windows Installer takes only with a version of numbers alone:
-# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md).
-function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser) {
+# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md). -Updates, for a build given a
+# channel, puts the box of updates on its first page.
+function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser, [switch]$Updates) {
     $root = Split-Path $PSScriptRoot -Parent
     $numbers = ($Version -split '-')[0]
     $scope, $suffix = if ($PerUser) { 'perUser', '-user' } else { 'perMachine', '' }
@@ -116,7 +117,8 @@ function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [strin
     if ($LASTEXITCODE -ne 0) { throw 'Restoring the installer failed.' }
     # Built whole each time, so the other scope's build in obj\ is never taken for this one's.
     dotnet build $project -c Release -o $built --no-incremental --no-restore --nologo -v quiet "-p:Platform=$Processor" `
-        "-p:ThermiVersion=$Version" "-p:ThermiMsiVersion=$numbers" "-p:ThermiPublishDir=$([IO.Path]::GetFullPath($Folder))\" "-p:ThermiScope=$scope"
+        "-p:ThermiVersion=$Version" "-p:ThermiMsiVersion=$numbers" "-p:ThermiPublishDir=$([IO.Path]::GetFullPath($Folder))\" "-p:ThermiScope=$scope" `
+        "-p:ThermiUpdates=$(if ($Updates) { 'yes' } else { 'no' })"
     if ($LASTEXITCODE -ne 0) { throw "Building the $scope MSI of $Version for $Processor failed." }
     Copy-Item (Join-Path $built "thermi-$Version-$Processor$suffix.msi") $Out -Force
 }

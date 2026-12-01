@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import type { PresetView } from '../bridge/bridge.g';
+import type { About, Bridge, PresetView } from '../bridge/bridge.g';
+import { useBridgeRead } from '../bridge/useWindow';
 import { focusPane } from './paneFocus';
 import { ShowTips } from './showTips';
 import { Tips } from './Tips';
 import { PresetDialog } from './PresetDialog';
 import './firstRun.css';
+
+const readAbout = (from: Bridge): Promise<About> => from.about();
 
 // Where the window's own focus rests: the list's selected row, or the page where the list is folded away.
 function focusHome(): void {
@@ -25,13 +28,14 @@ export interface FirstRunProps {
 
 /**
  * The window as its first start opens it: the welcome over it, then the tips, which About's "Show tips again" shows
- * again from the first. Both are the page's own, the same on every OS, and draw nothing on the overlay; on Linux, where
- * the system's packages bring thermi's updates and nothing of thermi's checks a server, the welcome says so.
+ * again from the first. Both are the page's own, the same on every OS, and draw nothing on the overlay. Where the system's
+ * packages bring thermi's updates, as C# tells from the repository thermi's package added, the welcome says so.
  */
 export function FirstRun({ welcome, os, children }: FirstRunProps) {
   // What came after the welcome, or null while nothing did: the welcome shows whenever its answer comes before that.
   const [after, setAfter] = useState<'tips' | 'done' | null>(null);
   const [shown, show] = useState(0);
+  const fromSystem = useBridgeRead(readAbout, '', 0)?.fromSystem === true;
   const stage = after === null ? (welcome !== null && welcome.length > 0 ? 'welcome' : null) : after === 'tips' ? 'tips' : null;
   const welcomed = (): void => {
     focusHome();
@@ -49,7 +53,7 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
           overlay={0}
           first={welcome}
           heading="WindowText.WelcomeTitle"
-          {...(os === 'linux' ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
+          {...(fromSystem ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
           keep="WindowText.WelcomeSkip"
           onDone={welcomed}
         />

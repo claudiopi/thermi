@@ -69,14 +69,19 @@
     <!-- Whether the service, or a per-user install's own host, checks thermi's update server: AUTOUPDATES=0 or the first
          page's box unchecked writes 0 under the scope's own key, read beneath the policy's (docs/adr/0008-updates.md).
          Secure, so a standard user's answer reaches the elevated part; an install that says nothing keeps the value the
-         install before wrote, which About's "Turn on updates" may have set to 1 since. -->
+         install before wrote, which About's "Turn on updates" may have set to 1 since, or where the machine holds none, the
+         0 of the person's own per-user install. Any value but 1 turns them off, so a mistyped "no" never turns them on. -->
     <Property Id="AUTOUPDATES" Secure="yes" />
     <Property Id="AUTOUPDATESBEFORE" Secure="yes">
       <RegistrySearch Id="UpdatesBefore" Root="$(var.Hive)" Key="SOFTWARE\thermi" Name="Updates" Type="raw" />
     </Property>
-    <SetProperty Id="AUTOUPDATES" After="AppSearch" Sequence="both" Value="0" Condition="NOT AUTOUPDATES AND AUTOUPDATESBEFORE = &quot;#0&quot;" />
+    <Property Id="AUTOUPDATESUSER" Secure="yes">
+      <RegistrySearch Id="UpdatesOfUser" Root="HKCU" Key="SOFTWARE\thermi" Name="Updates" Type="raw" />
+    </Property>
+    <SetProperty Id="AUTOUPDATES" After="AppSearch" Sequence="both" Value="0"
+                 Condition="NOT AUTOUPDATES AND (AUTOUPDATESBEFORE = &quot;#0&quot; OR (NOT AUTOUPDATESBEFORE AND AUTOUPDATESUSER = &quot;#0&quot;))" />
     <Property Id="UpdatesChoice" Value="1" />
-    <SetProperty Id="UpdatesChoice" After="SetAUTOUPDATES" Sequence="both" Value="0" Condition="AUTOUPDATES = 0" />
+    <SetProperty Id="UpdatesChoice" After="SetAUTOUPDATES" Sequence="both" Value="0" Condition="AUTOUPDATES AND NOT AUTOUPDATES = 1" />
     <Component Id="Updates" Directory="installfolder">
       <RegistryValue Root="$(var.Hive)" Key="SOFTWARE\thermi" Name="Updates" Type="integer" Value="[UpdatesChoice]" KeyPath="yes" />
     </Component>
@@ -180,7 +185,8 @@
 
     <InstallExecuteSequence>
       <Custom Action="TakeOff" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <Custom Action="Undo" After="InstallFiles" Condition="NOT REMOVE" />
+      <!-- After the registry, so the service Adopt starts reads the install's choice of updates from its first check. -->
+      <Custom Action="Undo" After="WriteRegistryValues" Condition="NOT REMOVE" />
       <Custom Action="Adopt" After="Undo" Condition="NOT REMOVE" />
       <Custom Action="Forget" After="Adopt" Condition="NOT REMOVE" />
       <!-- An install, never a repair, which sets Installed. With the UI, ADDDRIVER comes only from a first install's box,

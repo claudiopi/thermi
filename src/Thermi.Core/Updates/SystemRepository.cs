@@ -20,10 +20,13 @@ public static class SystemRepository
 
     /// <summary>
     /// What About and status say on Linux: a build the packages installed updates with the system, on the channel its
-    /// repository names; one run from anywhere else, as from the repo, updates from nothing and follows no channel.
+    /// repository names, only while that repository is there; a package that added none, as 0.9's or the AUR's, or a run
+    /// from anywhere else, as from the repo, updates from nothing and follows no channel.
     /// </summary>
     public static AboutFacts About(string? version, bool installed, string? aptSources, string? dnfRepo) =>
-        installed ? new(version, Channel(aptSources, dnfRepo), "system") : new(version, Channel: null, Updates: null);
+        installed && (aptSources ?? dnfRepo) is not null
+            ? new(version, Channel(aptSources, dnfRepo), "system")
+            : new(version, Channel: null, Updates: null);
 
     /// <summary>What About's line says of <paramref name="about"/>.</summary>
     public static UpdateLine Line(AboutFacts about) =>

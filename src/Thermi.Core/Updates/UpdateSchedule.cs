@@ -9,11 +9,11 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
 {
     public const string Key = @"SOFTWARE\Policies\thermi";
 
-    /// <summary>Under the machine's key, or the user's for a per-user install.</summary>
+    /// <summary>
+    /// The installer's own key, under the machine's or, for a per-user install, the user's: what it was told, as this
+    /// choice and whether it installed the sensors alone.
+    /// </summary>
     public const string InstallKey = @"SOFTWARE\thermi";
-
-    /// <summary>The MSIs' public property that answers the first page's box where no page shows.</summary>
-    public const string InstallProperty = "AUTOUPDATES";
 
     public const string UpdatesValue = "Updates";
 

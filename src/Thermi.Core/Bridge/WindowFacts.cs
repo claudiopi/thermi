@@ -72,9 +72,10 @@ public sealed record Language(string Code, string Name);
 
 /// <summary>
 /// <see cref="Restart"/>: About offers to switch to the version ready now; <see cref="TurnOn"/>: to turn updates back on,
-/// which the install turned off.
+/// which the install turned off; <see cref="FromSystem"/>: the system's package manager brings the updates, from the
+/// repository thermi's package added, which the welcome says.
 /// </summary>
-public sealed record About(string Version, IReadOnlyList<Language> Languages, string Windows, string Updates, bool Restart, bool TurnOn);
+public sealed record About(string Version, IReadOnlyList<Language> Languages, string Windows, string Updates, bool Restart, bool TurnOn, bool FromSystem);
 
 /// <summary>What an undo or a redo changed back: the toast's words, and the item, or else the overlay, to show.</summary>
 public sealed record Undone(
@@ -155,7 +156,8 @@ public static class WindowFacts
             Texts.For(null, windows).Of(UiText.LanguageName),
             UpdateStatus.Say(updates, format.Texts, format.Numbers, zone),
             updates.Restart,
-            updates.TurnOn);
+            updates.TurnOn,
+            updates.Kind == UpdateLineKind.FromSystem);
 
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from

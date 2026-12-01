@@ -270,7 +270,7 @@
     {
       "id": "A48",
       "covers": ["R38"],
-      "description": "Given the welcome on Linux and on Windows, when it opens, then on Linux it says under its heading that thermi updates with the system's packages, and on Windows it says nothing of updates.",
+      "description": "Given the welcome where the system's packages bring the updates and where they do not, when it opens, then the first says under its heading that thermi updates with the system's packages, and the other says nothing of updates.",
       "check": "TheWelcomeAppliesAChoiceAsOneStep",
       "passes": true
     }

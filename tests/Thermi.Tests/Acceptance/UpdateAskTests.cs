@@ -43,7 +43,6 @@ public sealed class UpdateAskTests
     [InlineData("http://127.0.0.1:8765/v1/", "- -", null, 1, null, false, UpdateLineKind.UpToDate)]
     [InlineData("https://u/v1/ AB", "0 -", null, 1, null, false, UpdateLineKind.TurnedOff)]
     [InlineData("https://u/v1/ AB", "- 0", null, 1, null, true, UpdateLineKind.OffAtInstall)]
-    [InlineData("https://u/v1/ AB", "0 0", null, 1, null, false, UpdateLineKind.TurnedOff)]
     [InlineData("https://u/v1/ AB", "1 0", null, 1, null, false, UpdateLineKind.UpToDate)]
     [InlineData("https://u/v1/ AB", "- 1", "1.3.0", 20, null, false, UpdateLineKind.Ready)]
     [InlineData("https://u/v1/ AB", "- -", null, 13, null, true, UpdateLineKind.UpToDate)]

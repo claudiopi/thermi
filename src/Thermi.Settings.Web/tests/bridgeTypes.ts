@@ -60,6 +60,8 @@ export interface FakeState {
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;
+  /** Whether the system's package manager brings the updates, from the repository thermi's package added. */
+  fromSystem: boolean;
   /** The AI agents section as C# words it: the setups for thermi-cli, and the last changes agents made. */
   agents: AgentsView;
   heldHotkeys: string[];

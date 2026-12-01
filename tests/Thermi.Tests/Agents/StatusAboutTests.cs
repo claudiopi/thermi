@@ -29,11 +29,12 @@ public sealed class StatusAboutTests
     }
 
     // About on Linux says what status says: a build the packages installed updates with the system's, on the channel the
-    // repository names; one run from the repo updates from nothing and names no channel, whatever repository the PC has.
-    // Each language says it.
-    [Theory] // Rows: installed on beta, installed on stable, and a build from the repo on a PC with thermi's beta repository.
+    // repository names; a package that added no repository, or a run from the repo, updates from nothing and names no
+    // channel, whatever repository the PC has. Each language says it.
+    [Theory] // Rows: installed on beta, installed on stable, installed with no repository, and a build from the repo with one.
     [InlineData(true, "Suites: beta\n", UpdateLineKind.FromSystem, true)]
-    [InlineData(true, null, UpdateLineKind.FromSystem, false)]
+    [InlineData(true, "Suites: stable\n", UpdateLineKind.FromSystem, false)]
+    [InlineData(true, null, UpdateLineKind.NotUpdating, false)]
     [InlineData(false, "Suites: beta\n", UpdateLineKind.NotUpdating, false)]
     public void AboutOnLinuxSaysWhatStatusSays(bool installed, string? aptSources, UpdateLineKind kind, bool beta)
     {

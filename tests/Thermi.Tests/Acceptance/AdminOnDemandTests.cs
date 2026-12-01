@@ -241,35 +241,43 @@ public sealed class AdminOnDemandTests
                 (string?)all.Single(element => element.Name.LocalName == "MajorUpgrade").Attribute("MigrateFeatures")));
     }
 
-    // Spec 004, R36: both MSIs' first page asks whether to check for updates, checked unless the install before said no;
-    // its answer, or AUTOUPDATES where no page shows, is the value under the scope's own key that the service, the user's
-    // host and About read beneath the policy, and an install that says nothing keeps the value it found.
+    // Spec 004, R36: in a build that updates itself, both MSIs' first page asks whether to check for updates, checked
+    // unless the install before, or the person's own per-user install where the machine holds none, said no; its answer,
+    // or AUTOUPDATES where no page shows, any value but 1 meaning no, is the value under the scope's own key that the
+    // service, the user's host and About read beneath the policy, written before the service starts.
     [Fact]
     public void TheMsiAsksWhetherToCheckForUpdatesAndKeepsTheAnswer()
     {
+        const string Property = "AUTOUPDATES";
         var folder = Path.Combine(Root(), "src", "Thermi.Installer");
-        var all = new[] { "Package.wxs", "Pages.wxs" }.SelectMany(file => XDocument.Load(Path.Combine(folder, file)).Descendants()).ToList();
+        var pages = XDocument.Load(Path.Combine(folder, "Pages.wxs"));
+        var all = pages.Descendants().Concat(XDocument.Load(Path.Combine(folder, "Package.wxs")).Descendants()).ToList();
         string? Of(string name, string id, string attribute)
         {
             return (string?)all.Single(element => element.Name.LocalName == name && (string?)element.Attribute("Id") == id).Attribute(attribute);
         }
         var value = all.Single(element => element.Name.LocalName == "RegistryValue" && (string?)element.Attribute("Name") == UpdatePolicy.UpdatesValue);
-        var search = all.Single(element => element.Name.LocalName == "RegistrySearch" && (string?)element.Attribute("Name") == UpdatePolicy.UpdatesValue);
-        var box = all.Single(element => element.Name.LocalName == "Control" && (string?)element.Attribute("Property") == "UpdatesBox");
+        var searches = all.Where(element => element.Name.LocalName == "RegistrySearch" && (string?)element.Attribute("Name") == UpdatePolicy.UpdatesValue)
+            .Select(search => ((string?)search.Parent!.Attribute("Id"), (string?)search.Attribute("Root"), (string?)search.Attribute("Key")));
         var install = all.Single(element => element.Name.LocalName == "Control" && (string?)element.Attribute("Id") == "Install").Elements()
-            .Where(element => (string?)element.Attribute("Property") == UpdatePolicy.InstallProperty)
+            .Where(element => (string?)element.Attribute("Property") == Property)
             .Select(element => ((string?)element.Attribute("Value"), (string?)element.Attribute("Condition")));
 
         Assert.Equal(
             ("yes", "$(var.Hive)", UpdatePolicy.InstallKey, "[UpdatesChoice]", "integer"),
-            (Of("Property", UpdatePolicy.InstallProperty, "Secure"), (string?)value.Attribute("Root"), (string?)value.Attribute("Key"),
+            (Of("Property", Property, "Secure"), (string?)value.Attribute("Root"), (string?)value.Attribute("Key"),
                 (string?)value.Attribute("Value"), (string?)value.Attribute("Type")));
+        Assert.Equal([("AUTOUPDATESBEFORE", "$(var.Hive)", UpdatePolicy.InstallKey), ("AUTOUPDATESUSER", "HKCU", UpdatePolicy.InstallKey)], searches);
         Assert.Equal(
-            ("$(var.Hive)", UpdatePolicy.InstallKey, "NOT AUTOUPDATES AND AUTOUPDATESBEFORE = \"#0\"", "AUTOUPDATES = 0", "NOT AUTOUPDATES = 0"),
-            ((string?)search.Attribute("Root"), (string?)search.Attribute("Key"), Of("SetProperty", UpdatePolicy.InstallProperty, "Condition"),
-                Of("SetProperty", "UpdatesChoice", "Condition"), Of("SetProperty", "UpdatesBox", "Condition")));
+            ("NOT AUTOUPDATES AND (AUTOUPDATESBEFORE = \"#0\" OR (NOT AUTOUPDATESBEFORE AND AUTOUPDATESUSER = \"#0\"))",
+                "AUTOUPDATES AND NOT AUTOUPDATES = 1", "NOT AUTOUPDATES OR AUTOUPDATES = 1"),
+            (Of("SetProperty", Property, "Condition"), Of("SetProperty", "UpdatesChoice", "Condition"), Of("SetProperty", "UpdatesBox", "Condition")));
         Assert.Equal([("1", "UpdatesBox = 1"), ("0", "NOT UpdatesBox = 1")], install);
-        Assert.Equal(("1", null), ((string?)box.Attribute("CheckBoxValue"), (string?)box.Attribute("HideCondition")));
+        Assert.Equal(("1", null), (Of("Control", "Updates", "CheckBoxValue"), Of("Control", "Updates", "HideCondition")));
+        Assert.Equal(
+            [("SetProperty", "UpdatesBox"), ("Publish", Property), ("Publish", Property), ("Control", "Updates"), ("Control", "UpdatesNote")],
+            OnlyWithUpdates(pages));
+        Assert.Equal("WriteRegistryValues", (string?)all.Single(element => (string?)element.Attribute("Action") == "Undo").Attribute("After"));
         Assert.Equal(2, all.Count(element => element.Name.LocalName == "ComponentRef" && (string?)element.Attribute("Id") == "Updates"));
     }
 
@@ -285,6 +293,37 @@ public sealed class AdminOnDemandTests
             .Data.Split('"')[1];
 
         Assert.Equal(InstallForEveryone.PerUserUpgradeCode, code);
+    }
+
+    // The elements a build with no update channel leaves out of the pages: those under <?if $(var.Updates) = "yes" ?>.
+    private static List<(string, string?)> OnlyWithUpdates(XDocument pages)
+    {
+        var open = new Stack<bool>();
+        var kept = new List<(string, string?)>();
+        foreach (var node in pages.DescendantNodes())
+        {
+            switch (node)
+            {
+                case XProcessingInstruction { Target: "if" } test:
+                    open.Push(test.Data.Contains("$(var.Updates)", StringComparison.Ordinal));
+                    break;
+                case XProcessingInstruction { Target: "else" }:
+                    // No else follows the updates' test: one is another define's.
+                    open.Pop();
+                    open.Push(false);
+                    break;
+                case XProcessingInstruction { Target: "endif" }:
+                    open.Pop();
+                    break;
+                case XElement element when open.Contains(true):
+                    kept.Add((element.Name.LocalName, (string?)element.Attribute("Id") ?? (string?)element.Attribute("Property")));
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return kept;
     }
 
     private static string Root()
