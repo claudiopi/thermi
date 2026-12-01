@@ -9,7 +9,7 @@ export interface About {
   updates: string;
   restart: boolean;
   turnOn: boolean;
-  fromSystem: boolean;
+  repository: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';

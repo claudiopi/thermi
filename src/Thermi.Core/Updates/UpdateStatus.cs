@@ -28,7 +28,7 @@ public enum UpdateLineKind
 
     NotChecked,
 
-    /// <summary>The system's package manager updates thermi, as on Linux, from the repository its packages added.</summary>
+    /// <summary>The system's package manager updates thermi, as on Linux, from thermi's repository or the AUR.</summary>
     FromSystem,
 }
 

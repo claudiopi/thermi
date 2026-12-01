@@ -55,7 +55,7 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   await expect.poll(() => metricsOf(page)).toEqual(standard);
 
   // On Linux, where the system's packages bring the updates from thermi's repository, the welcome says so (spec 004, A48).
-  const again = await windowWith(context, { ...start, os: 'linux', extension: 'disabled', fromSystem: true });
+  const again = await windowWith(context, { ...start, os: 'linux', extension: 'disabled', repository: true });
   await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toHaveAccessibleDescription(text('WindowText.WelcomeUpdates'));
   await again.keyboard.press('Escape');
   await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toBeHidden();

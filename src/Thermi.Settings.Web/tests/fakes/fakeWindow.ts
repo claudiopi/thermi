@@ -63,7 +63,7 @@ export function installFakeWindow(): void {
     updates: state.updatesOff ? say('WindowText.UpdatesOffAtInstall') : 'Up to date',
     restart: false,
     turnOn: state.updatesOff,
-    fromSystem: state.fromSystem,
+    repository: state.repository,
   });
   // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
   bridge.turnUpdatesOn = async () => {

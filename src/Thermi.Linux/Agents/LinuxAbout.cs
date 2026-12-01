@@ -20,9 +20,15 @@ internal static class LinuxAbout
 
     public static bool Installed => AppContext.BaseDirectory.StartsWith(InstallFolder, StringComparison.Ordinal);
 
-    public static UpdateLine Updates() => SystemRepository.Line(Read(), File.Exists(AptSources) || File.Exists(DnfRepo));
+    public static UpdateLine Updates()
+    {
+        var (apt, dnf) = (Text(AptSources), Text(DnfRepo));
+        return SystemRepository.Line(Read(apt, dnf), apt, dnf);
+    }
 
-    public static AboutFacts Read() => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, Text(AptSources), Text(DnfRepo));
+    public static AboutFacts Read() => Read(Text(AptSources), Text(DnfRepo));
+
+    private static AboutFacts Read(string? apt, string? dnf) => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, apt, dnf);
 
     private static string? Text(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
 }

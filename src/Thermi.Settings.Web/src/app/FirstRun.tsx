@@ -8,7 +8,7 @@ import { PresetDialog } from './PresetDialog';
 import './firstRun.css';
 
 // About's answer, or none where it fails, which costs the welcome only its line.
-const readFromSystem = (from: Bridge): Promise<boolean> => from.about().then((about) => about.fromSystem, () => false);
+const readRepository = (from: Bridge): Promise<boolean> => from.about().then((about) => about.repository, () => false);
 
 // Where the window's own focus rests: the list's selected row, or the page where the list is folded away.
 function focusHome(): void {
@@ -37,8 +37,8 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
   const [after, setAfter] = useState<'tips' | 'done' | null>(null);
   const [shown, show] = useState(0);
   // Read before the welcome shows, so its line is there as it opens and a screen reader reads it.
-  const fromSystem = useBridgeRead(readFromSystem, '', 0);
-  const opens = fromSystem !== null && welcome !== null && welcome.length > 0;
+  const repository = useBridgeRead(readRepository, '', 0);
+  const opens = repository !== null && welcome !== null && welcome.length > 0;
   const stage = after === null ? (opens ? 'welcome' : null) : after === 'tips' ? 'tips' : null;
   const welcomed = (): void => {
     focusHome();
@@ -56,7 +56,7 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
           overlay={0}
           first={welcome}
           heading="WindowText.WelcomeTitle"
-          {...(fromSystem === true ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
+          {...(repository === true ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
           keep="WindowText.WelcomeSkip"
           onDone={welcomed}
         />

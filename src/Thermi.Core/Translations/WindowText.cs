@@ -180,7 +180,7 @@ public enum WindowText
     WelcomeTitle,
     WelcomeSkip,
 
-    /// <summary>The welcome's line on Linux, where the system's packages bring thermi's updates.</summary>
+    /// <summary>The welcome's line on Linux, where the system's packages bring thermi's updates from its own repository.</summary>
     WelcomeUpdates,
 
     /// <summary>The tips after the welcome, a bubble each, the last naming the keys that undo, as "Ctrl+Z" or "⌘Z".</summary>
