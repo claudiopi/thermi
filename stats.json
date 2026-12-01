@@ -482,7 +482,7 @@
     },
     {
       "commit": "deaf0d5",
-      "date": "2026-12-01T12:32:28.7458140Z",
+      "date": "2026-12-01T12:32:28.745814Z",
       "dotnet": 1910,
       "web": 277,
       "tests": 2187,
@@ -499,6 +499,26 @@
       "codeTests": 36578.0,
       "code": 94756.0,
       "passed": false
+    },
+    {
+      "commit": "eb5021d",
+      "date": "2026-12-01T13:21:45.8203086Z",
+      "dotnet": 1910,
+      "web": 277,
+      "tests": 2187,
+      "coreLines": 96.33,
+      "coreBranches": 90.92,
+      "bugsCaught": null,
+      "doctor": 100,
+      "ciSeconds": 1055.0,
+      "msiX64": 47.95768165588379,
+      "debX64": 39.216726303100586,
+      "rpmX64": 40.2988395690918,
+      "aurX64": 38.20368671417236,
+      "codeProduct": 58294.0,
+      "codeTests": 36578.0,
+      "code": 94872.0,
+      "passed": true
     }
   ]
 }
