@@ -30,10 +30,12 @@ ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A se
 | Process, to confirm with the first build's measure | Private memory | One core |
 | --- | --- | --- |
 | The host, without the GPUs | under 80 MB | under 3 % |
-| The GPU process | under 40 MB | under 1 % |
+| The GPU process | under 48 MB | under 1 % |
 | Both, averaged over a minute | under 110 MB, tighter than the sum on purpose | under 3.5 % |
 
-`scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures are estimates, as ADR 0001's were, to confirm with the first build's measure.
+`scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures were estimates, as ADR 0001's were, to confirm with the first build's measure.
+
+**Measured with 0.9.2**, the GPU process's line moved from 40 to 48 MB, because NVIDIA's library alone takes what the estimate left free. With an Intel HD 630, the child held 12 MB. With an NVIDIA card it held 36.6 MB (i9-12900K, RTX 5050) and 38.8 MB (Ryzen 9 9950X, RTX 5060 Ti). Loaded alone, in a process of its own, NVML's `nvmlInit_v2` adds 20.6 and 17.4 MB of private memory on those PCs, and NVAPI's initialization 2.3 and 0.2 MB. That is the vendor's floor, which no setting of ours reaches; 40 MB left one to three MB for a driver update. The host held 44.3 and 46.3 MB, so both stay under 110 MB with 25 MB to spare.
 
 ## Rejected
 
