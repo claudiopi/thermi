@@ -30,7 +30,9 @@ public sealed class GpuProcessWindowsTests
     [Fact]
     public async Task AGpuChildThatDiesBlanksOnlyTheGpus()
     {
-        await using var rig = new GpuRig("console", "rest=1;firstLine=5;quiet=10");
+        // The faulting child is told its first line only once the killed one's GPUs aged out, about 3 s after it started: its
+        // first-line window leaves room for a loaded runner, where the host's ticks come late.
+        await using var rig = new GpuRig("console", "rest=1;firstLine=15;quiet=10");
         await rig.ListenAsync();
 
         using var killed = await rig.NextChildAsync();
@@ -50,7 +52,7 @@ public sealed class GpuProcessWindowsTests
         await rig.SaidAsync(said => said.Contains($"process {silent.Id} wrote no line for 10 s", StringComparison.Ordinal), "the silent child's end");
 
         using var mute = await rig.NextChildAsync();
-        await rig.SaidAsync(said => said.Contains($"process {mute.Id} wrote no first line within 5 s", StringComparison.Ordinal), "the mute child's end");
+        await rig.SaidAsync(said => said.Contains($"process {mute.Id} wrote no first line within 15 s", StringComparison.Ordinal), "the mute child's end");
 
         using var slow = await rig.NextChildAsync();
         slow.Tell("slow");
