@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting.Display;
 using Serilog.Extensions.Logging;
+using Thermi.Core.Install;
 
 namespace Thermi.App.Logging;
 
@@ -12,9 +14,11 @@ namespace Thermi.App.Logging;
 /// The logs of the overlay, the window and the agents' commands in the user's own folder, <c>%LOCALAPPDATA%\thermi</c> on
 /// Windows, <c>~/.local/state/thermi</c> on Linux and <c>~/Library/Logs/thermi</c> on a Mac, where Console finds them:
 /// <c>thermi.log</c>, <c>thermi-window.log</c> and <c>thermi-agents.log</c>,
-/// which the agents' many short processes share. A process an administrator runs writes none there, nor do the
-/// services, which log to the OS's own log. Each rolls at 1 MB into numbered files, the three newest kept, so a burst
-/// of errors never wipes what came before. Information and up always; with <c>--trace</c>, the debug events too.
+/// which the agents' many short processes share. A process an administrator runs writes none there; Windows' services
+/// write theirs in a folder only administrators change, and Linux's to the journal
+/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). Each rolls at 1 MB into numbered files, the three
+/// newest kept, so a burst of errors never wipes what came before, and each but the agents' starts with what runs it.
+/// Information and up always; with <c>--trace</c>, the debug events too.
 /// Writing never throws: Serilog keeps a sink's failure to itself, and the overlay matters more than its log.
 /// </summary>
 internal static class ThermiLog
@@ -39,8 +43,12 @@ internal static class ThermiLog
     // The agents' commands are many short processes at once: they share one file, of what went wrong and what they changed.
     public static string AgentsPath { get; } = Path.Combine(Folder, "thermi-agents.log");
 
-    /// <summary>The log at <paramref name="path"/>; what goes wrong, warnings and up, also to <paramref name="errors"/> where given.</summary>
-    public static ILoggerFactory Create(string path, TimeProvider time, bool trace, TextWriter? errors = null)
+    /// <summary>
+    /// The log at <paramref name="path"/>; what goes wrong, warnings and up, also to <paramref name="errors"/> where given.
+    /// <paramref name="unshared"/> for a file one process kind writes, as SYSTEM's are: a shared file takes a named mutex,
+    /// which from session 0 sits where any user can make it first and stall each write.
+    /// </summary>
+    public static ILoggerFactory Create(string path, TimeProvider time, bool trace, TextWriter? errors = null, bool unshared = false)
     {
         var configuration = new LoggerConfiguration()
             .MinimumLevel.Is(trace ? LogEventLevel.Debug : LogEventLevel.Information)
@@ -52,15 +60,35 @@ internal static class ThermiLog
                 fileSizeLimitBytes: FileBytes,
                 rollOnFileSizeLimit: true,
                 retainedFileCountLimit: Files,
-                // Still shared: a second thermi that only brings the open window to the front writes a line or two.
-                shared: true);
+                // The overlay's and the window's stay shared: a second thermi that only brings the open window to the front
+                // writes a line or two.
+                shared: !unshared);
         if (errors is not null)
         {
             configuration = configuration.WriteTo.Sink(new Echo(errors), LogEventLevel.Warning);
         }
 
-        return new SerilogLoggerFactory(configuration.CreateLogger(), dispose: true);
+        var logs = new SerilogLoggerFactory(configuration.CreateLogger(), dispose: true);
+        if (Path.GetFileName(path) != Path.GetFileName(AgentsPath))
+        {
+            Started(logs.CreateLogger("thermi"));
+        }
+
+        return logs;
     }
+
+    /// <summary>
+    /// The line a process's log starts with: what a report needs to tell one PC's failure from another's, and nothing that
+    /// names the PC, its user or its network. The agents' shared file has none, as its many short processes would bury
+    /// their lines under it.
+    /// </summary>
+    private static void Started(Microsoft.Extensions.Logging.ILogger log)
+    {
+        var architecture = RuntimeInformation.ProcessArchitecture.ToString();
+        log.Started(Version, RuntimeInformation.OSDescription, architecture, Environment.IsPrivilegedProcess ? "raised" : "not raised");
+    }
+
+    private static string Version => BuildVersion.Of(typeof(ThermiLog).Assembly);
 
     /// <summary>
     /// Runs a process's work and logs what escapes it, which then ends the process as it would have: otherwise a failure
@@ -82,7 +110,7 @@ internal static class ThermiLog
         }
         catch (Exception ex)
         {
-            log.Ended(ex);
+            log.Ended(Version, ex);
             throw;
         }
         finally
@@ -96,7 +124,7 @@ internal static class ThermiLog
     {
         if (e.ExceptionObject is Exception ex)
         {
-            log.Ended(ex);
+            log.Ended(Version, ex);
         }
     }
 

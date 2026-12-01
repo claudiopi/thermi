@@ -9,14 +9,14 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | Path | What lives there |
 | --- | --- |
 | `src/Thermi.Core` | Everything that needs no OS: readings, sensor mapping, config and layout. No dependencies. |
-| `src/Thermi.App` | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file, the sensors' client, the window's bridge, the overlay and window's link, the gestures and tooltips a desktop only feeds and draws, the ping, and the logs. `net10.0`. |
+| `src/Thermi.App` | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file, the sensors' client, the window's bridge, the overlay and window's link, the gestures and tooltips a desktop only feeds and draws, the ping, and the logs, the Windows services' too. `net10.0`. |
 | `src/Thermi.Cli` | `thermi-cli`'s commands and its MCP server, the same commands over stdio, for any OS: what an OS answers comes in through `IAgentEnvironment`. `net10.0`. |
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe` on Windows, as the user: the overlay and its tray, painting, the sensors' pipe client, the settings window that hosts the page in WebView2, what an agent's command reaches on Windows, and `thermi elevated`, which only `thermi-elevated` runs. |
 | `src/Thermi.Settings.Web` | The settings window's page: React and Fluent, holding no logic, talking to C# only through the bridge. |
 | `src/Thermi.Settings.Types` | Writes the settings window page's TypeScript from Core in the build: the bridge's types and the texts' keys; and the agents' JSON Schemas. Then installs and builds the page, once for every host. |
 | `src/Thermi.Client` | The .NET SDK of the agents' contract, which starts `thermi-cli`: `net10.0`, MIT, no dependencies. |
-| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only program that loads LibreHardwareMonitor, with the GPUs in a child process of its own, and the updater, which runs only in a build given an update channel, as 0.9's are not; the same host as the user's own process in a per-user install; and the `thermi-elevated` service, which runs the window's two fixes as SYSTEM. |
-| `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock. |
+| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only program that loads LibreHardwareMonitor, with the GPUs in a child process of its own, and the updater, which runs only in a build given an update channel, as 0.9's are not; the same host as the user's own process in a per-user install; the `thermi-elevated` service, which runs the window's two fixes as SYSTEM; and where each logs, with the setup of `%ProgramData%\thermi`, the services' logs and the service's dumps. |
+| `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, unused until the channels are set up (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket. |
@@ -53,7 +53,7 @@ Requires the .NET SDK in `global.json` and PowerShell 7.
 | `pwsh scripts/audit.ps1` | Fails on a package with a known vulnerability, as the CI does on every PR and each day. Run it after adding or updating a package. |
 | `pwsh scripts/notices.ps1` | Writes `THIRD-PARTY-NOTICES.md` again, after adding, removing or updating a package. |
 | `pwsh scripts/mark-icon.ps1` | Draws the program's icon, `src/Thermi.Windows/thermi.ico`, the README's logo in `docs/images` and the MSIs' pictures in `src/Thermi.Installer`, after changing thermi's mark. |
-| `pwsh scripts/install.ps1` | Installs this build on your PC, as yourself; it asks for admin rights once. `-SensorsOnly` installs the sensors and `thermi-cli` alone; `-Uninstall` removes it. |
+| `pwsh scripts/install.ps1` | Installs this build on your PC, as yourself; it asks for admin rights once. `-SensorsOnly` installs the sensors and `thermi-cli` alone; `-CrashTest` a build that can be made to crash, for the release check "A crash report", which no release ships; `-Uninstall` removes it. |
 | `pwsh scripts/updates.ps1 <command>` | Packs a version and its MSIs, makes keys, and pulls the update channels' levers: `docs/RELEASES.md`. |
 | `thermi-sensors --dump <file> [--seconds <n>]` | Saves what the sensors read now, or a series of one snapshot a second, to report a bug or record test data. As administrator it sees everything; without, it records the no-admin case. |
 | `thermi-sensors --frames <file> --seconds <n>` | As administrator, records every present for n seconds, to replay frames in tests. It never records a process's name. |

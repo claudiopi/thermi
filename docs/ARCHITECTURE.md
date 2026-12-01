@@ -203,7 +203,7 @@ sequenceDiagram
 | `src/Thermi.Settings.Web` | the page in WebView2 on Windows, in WebKitGTK on Linux | The settings window's page, in React and Fluent UI. It holds no logic: it reads and edits through the bridge. |
 | `src/Thermi.Settings.Types` | the build | Writes the page's TypeScript and the agents' JSON Schemas from Core, then installs and builds the page once for every host, which only takes its `dist`. |
 | `src/Thermi.Client` | a library other programs ship | The .NET SDK of the agents' contract. |
-| `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs. |
+| `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases.exe`, the owner | Signs the update channels' manifests. |
 | `src/Thermi.Installer` | the MSIs | The machine's and the per-user installer, built with WiX. |
 | `tests/Thermi.Tests` | the test runner | Behavior from recordings, file formats, the agents' commands and MCP server, and the repo rules. |
@@ -242,7 +242,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | Settings | A broken or newer file is never written over. Every writer holds the file's mutex. | `docs/adr/0005-settings-window-process.md` |
 | Budget | The overlay, the idle window, the service and its GPUs' process each stay under a CPU and memory budget. | `docs/adr/0001-architecture.md`, `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`, `scripts/measure.ps1` |
 | Updates | Off in 0.9, whose builds name no channel. Once on: on Windows, each version has its own folder behind launchers that never move, and a version runs only when its signatures hold; on Linux, the system's package manager updates thermi from its signed repository. | `docs/adr/0008-updates.md`, `docs/adr/0019-linux.md` |
-| Logs | The overlay, the window and the agents each log to `%LOCALAPPDATA%\thermi`, on Linux to `~/.local/state/thermi`; the service to the Application event log, on Linux to the journal, and the per-user sensors to `%LOCALAPPDATA%\thermi\thermi-sensors.log`. | `AGENTS.md` |
+| Logs | The overlay, the window and the agents each log to `%LOCALAPPDATA%\thermi`, on Linux to `~/.local/state/thermi`, and the per-user sensors to `%LOCALAPPDATA%\thermi\thermi-sensors.log`. Each process that runs for the PC on Windows, the service, the elevated service, the switch and an install, logs to the Application event log and to a file of its own kind in `%ProgramData%\thermi\logs`, only while that folder is administrators' alone; on Linux the service logs to the journal. Windows keeps the service's last three crashes as mini dumps in `%ProgramData%\thermi\dumps` (`docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`). | `AGENTS.md` |
 
 ## Where to change what
 

@@ -8,7 +8,7 @@ public sealed partial class RepoRulesTests
     private static readonly string[] EventLogSinks =
     [
         Path.Combine("src", "Thermi.Sensors.Windows", "Service", "SensorHostEnvironment.cs"),
-        Path.Combine("src", "Thermi.Windows", "Logging", "EventLogger.cs"),
+        Path.Combine("src", "Thermi.Trust", "EventLogger.cs"),
     ];
 
     // What reaches those sinks from a test: the sinks themselves, and the environment that holds the service's.

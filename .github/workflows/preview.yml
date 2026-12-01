@@ -85,6 +85,7 @@ jobs:
           . ./scripts/publish.ps1
           New-Item out -ItemType Directory | Out-Null
           Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION
+          Assert-NoCrashTest "artifacts/preview-$env:PROCESSOR"
           Build-Msi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR.msi"
           Build-Msi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

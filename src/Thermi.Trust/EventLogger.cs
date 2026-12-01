@@ -3,14 +3,15 @@ using System.Diagnostics;
 using System.Security;
 using Microsoft.Extensions.Logging;
 
-namespace Thermi.Windows.Logging;
+namespace Thermi.Trust;
 
 /// <summary>
-/// The elevated mode's log: the Application event log, under the sensor service's source, which thermi's install
-/// registers and its uninstall removes. A file in the user's folder would be written as administrator where the user can
-/// put a link, which sends the writes, and a roll's deletes, anywhere.
+/// The Application event log, under the sensor service's source, which thermi's install registers and its uninstall
+/// removes: where the processes that run as SYSTEM or raised log beside their file, and alone where they have none
+/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). A file in the user's folder would be written as
+/// administrator where the user can put a link, which sends the writes, and a roll's deletes, anywhere.
 /// </summary>
-internal sealed class EventLogger(string source) : ILogger
+public sealed class EventLogger(string source) : ILogger
 {
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
@@ -30,9 +31,13 @@ internal sealed class EventLogger(string source) : ILogger
         var message = exception is null ? formatter(state, exception) : $"{formatter(state, exception)}{Environment.NewLine}{exception}";
         try
         {
-            EventLog.WriteEntry(source, message, type);
+            // WriteEntry registers a missing source itself for an administrator, which would leave one behind a remove.
+            if (EventLog.SourceExists(source))
+            {
+                EventLog.WriteEntry(source, message, type);
+            }
         }
-        // A source not registered, as in a thermi never installed, or a full log: the fix matters more than its log.
+        // A source a standard user cannot look up, or a full log: the fix matters more than its log.
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception or SecurityException)
         {
             return;

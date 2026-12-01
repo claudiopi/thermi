@@ -125,6 +125,7 @@ jobs:
           Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
           . ./scripts/publish.ps1
           Publish-Thermi "artifacts/release/$env:PROCESSOR" $env:PROCESSOR $env:VERSION $env:FROM $keys $env:SIGNERS
+          Assert-NoCrashTest "artifacts/release/$env:PROCESSOR"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-${{ matrix.processor }}

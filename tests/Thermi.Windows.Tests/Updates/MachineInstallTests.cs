@@ -49,7 +49,7 @@ public sealed class MachineInstallTests
         // on a PC slow enough.
         using var client = new ManifestClient(new FakeTimeProvider());
         var host = new UpdateHost(() => pc.Policy, () => false, _ => { });
-        var log = new FileLog(Path.Combine(pc.Top, "thermi-sensors.log"), pc.Clock);
+        var log = new ListLogger();
         using var busy = new SemaphoreSlim(1, 1);
         var install = new MachineInstaller(pc.Build(catalog: channel == "unsigned"), pc.Folder(), client, host, pc.Clock, log, busy);
         byte[]? seen = null;

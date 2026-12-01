@@ -14,6 +14,8 @@ public sealed class ThermiLogTests : IDisposable
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "logs", Guid.NewGuid().ToString("N"));
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 22, 15, 30, 45, TimeSpan.Zero));
 
+    private static string Ended => $"thermi {Thermi.Core.Install.BuildVersion.Of(typeof(ThermiLog).Assembly)} ended on an error";
+
     private string File => Path.Combine(_folder, "thermi.log");
 
     public void Dispose()
@@ -42,7 +44,7 @@ public sealed class ThermiLogTests : IDisposable
             log.WatchFailed(new IOException("no folder"));
         }
 
-        var lines = System.IO.File.ReadAllLines(File).Where(line => line.StartsWith("2026", StringComparison.Ordinal)).ToList();
+        var lines = System.IO.File.ReadAllLines(File).Where(line => line.StartsWith("2026", StringComparison.Ordinal)).Skip(1).ToList();
         var pid = Environment.ProcessId.ToString(CultureInfo.InvariantCulture);
         string[] expected = trace
             ? [
@@ -114,7 +116,7 @@ public sealed class ThermiLogTests : IDisposable
         ThermiLog.Unhandled(log, new UnhandledExceptionEventArgs("not an exception", isTerminating: true));
 
         Assert.Equal(
-            [(Microsoft.Extensions.Logging.LogLevel.Critical, "The process ended on an error", failure)],
+            [(Microsoft.Extensions.Logging.LogLevel.Critical, Ended, failure)],
             log.Entries.Select(entry => (entry.Level, entry.Message, entry.Error)));
     }
 
@@ -137,7 +139,7 @@ public sealed class ThermiLogTests : IDisposable
 
         var log = System.IO.File.Exists(File) ? await System.IO.File.ReadAllTextAsync(File, TestContext.Current.CancellationToken) : "";
         Assert.NotEqual(0, code);
-        Assert.True(log.Split("The process ended on an error").Length == 2, $"{log}{Environment.NewLine}{output}");
+        Assert.True(log.Split(Ended).Length == 2, $"{log}{Environment.NewLine}{output}");
         Assert.Contains($"System.InvalidOperationException: the {failure}'s failure", log, StringComparison.Ordinal);
     }
 

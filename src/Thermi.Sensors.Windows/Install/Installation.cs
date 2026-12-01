@@ -12,9 +12,10 @@ namespace Thermi.Sensors.Windows.Install;
 /// <c>thermi-sensors --adopt</c> copies its own version beside any other, points both services at it with the settings
 /// docs/adr/0003-sensor-service.md measured, puts its launchers at the top and starts the service. <c>--undo</c> puts back
 /// what the last one changed, for the MSI's rollback, and <c>--remove</c> takes thermi off. Each runs as SYSTEM or an
-/// administrator, from a folder of thermi's own, and holds the switch's lock, so no update switches meanwhile.
+/// administrator, from a folder of thermi's own, and holds the switch's lock, so no update switches meanwhile; while it
+/// holds it, it writes its log's file too, <paramref name="held"/>, which no other install then writes.
 /// </summary>
-internal sealed class Installation(InstallFolder folder, ISystemSetup system, TimeProvider time, Action<string> say)
+internal sealed class Installation(InstallFolder folder, ISystemSetup system, TimeProvider time, Action<string> say, Func<IDisposable?>? held = null)
 {
     public const string ElevatedRights = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLORC;;;IU)(A;;CCLCSWLORC;;;SU)";
 
@@ -56,13 +57,14 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
             return 1;
         }
 
-        using var held = await new SwitchLock(folder, time).HoldAsync(LockTries, stop);
-        if (held is null)
+        using var locked = await new SwitchLock(folder, time).HoldAsync(LockTries, stop);
+        if (locked is null)
         {
             say(Switching);
             return 1;
         }
 
+        using var logged = held?.Invoke();
         var there = Directory.Exists(folder.VersionOf(version));
         var undo = new AdoptUndo(system.ImagePath(Sensors), system.ImagePath(Elevated), there, folder.StateText(), system.App());
         await WriteUndoAsync(undo, stop);
@@ -84,13 +86,14 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
             return 1;
         }
 
-        using var held = await new SwitchLock(folder, time).HoldAsync(LockTries, stop);
-        if (held is null)
+        using var locked = await new SwitchLock(folder, time).HoldAsync(LockTries, stop);
+        if (locked is null)
         {
             say(Switching);
             return 1;
         }
 
+        using var logged = held?.Invoke();
         if (AdoptUndo.Read(File.Exists(UndoPath) ? await File.ReadAllTextAsync(UndoPath, stop) : null) is { } undo)
         {
             Restore(undo, version);
@@ -113,7 +116,8 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
     }
 
     /// <summary>
-    /// Removes both services, their log source, Installed apps' entry, every version, the launchers and <c>update\</c>,
+    /// Removes both services, their log source, the service's local dumps, Installed apps' entry, every version, the
+    /// launchers and <c>update\</c>, leaving the logs and dumps in <c>%ProgramData%\thermi</c>,
     /// all but the folder it runs from, <paramref name="own"/>, and the MSI's, which the MSI removes, or scripts/install.ps1.
     /// </summary>
     public async Task<int> RemoveAsync(string own, CancellationToken stop)
@@ -124,14 +128,15 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         }
 
         // The lock lives in update\, so it is let go before update\ goes.
-        using (var held = await new SwitchLock(folder, time).HoldAsync(LockTries, stop))
+        using (var locked = await new SwitchLock(folder, time).HoldAsync(LockTries, stop))
         {
-            if (held is null)
+            if (locked is null)
             {
                 say(Switching);
                 return 1;
             }
 
+            using var logged = held?.Invoke();
             try
             {
                 TakeOff();
@@ -182,6 +187,7 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         }
 
         system.EventSource(Sensors, registered: false);
+        system.Dumps(null);
         system.App(null, folder.Top);
         system.StartAtSignIn(folder.Top, on: false);
         system.EndPrograms(folder.Top);
@@ -239,6 +245,7 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         if (undo.Sensors is null)
         {
             Try(() => system.EventSource(Sensors, registered: false));
+            Try(() => system.Dumps(null));
             Try(() => system.StartAtSignIn(folder.Top, on: false));
         }
 

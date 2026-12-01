@@ -38,8 +38,11 @@ internal static partial class AppLog
     [LoggerMessage(Level = LogLevel.Debug, Message = "input {Input}")]
     public static partial void Input(this ILogger logger, string input);
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "The process ended on an error")]
-    public static partial void Ended(this ILogger logger, Exception error);
+    [LoggerMessage(Level = LogLevel.Critical, Message = "thermi {Version} ended on an error")]
+    public static partial void Ended(this ILogger logger, string version, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi {Version} on {Os}, {Architecture}, {Rights}")]
+    public static partial void Started(this ILogger logger, string version, string os, string architecture, string rights);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The window's page asked for {Method}, which failed")]
     public static partial void PageCallFailed(this ILogger logger, string method, Exception error);
