@@ -1,4 +1,4 @@
-# 012-cpu-process: Tasks
+# 013-cpu-process: Tasks
 
 **Status**: draft. Progress: 0 of 8 tasks. Current block: B1, once a person approves the spec, and after ADR 0029's change lands. Reaching a PC with Smart App Control on also needs a signed build, which is not this spec's work.
 
