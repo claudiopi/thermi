@@ -31,9 +31,13 @@ public sealed class EventLogger(string source) : ILogger
         var message = exception is null ? formatter(state, exception) : $"{formatter(state, exception)}{Environment.NewLine}{exception}";
         try
         {
-            EventLog.WriteEntry(source, message, type);
+            // WriteEntry registers a missing source itself for an administrator, which would leave one behind a remove.
+            if (EventLog.SourceExists(source))
+            {
+                EventLog.WriteEntry(source, message, type);
+            }
         }
-        // A source not registered, as in a thermi never installed, or a full log: the fix matters more than its log.
+        // A source a standard user cannot look up, or a full log: the fix matters more than its log.
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception or SecurityException)
         {
             return;

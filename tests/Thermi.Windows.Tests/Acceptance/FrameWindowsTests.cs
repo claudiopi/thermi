@@ -9,6 +9,7 @@ using sensors::Thermi.Sensors.Windows.Service;
 using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Windows.Tests.Sensors;
+using Thermi.Windows.Tests.Logging;
 
 namespace Thermi.Windows.Tests.Acceptance;
 
@@ -86,6 +87,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
     {
         var environment = new SensorHostEnvironment((_, _, _) => new NoSensors(), _clock, _out, _error, new ListLogger())
         {
+            Machine = LogPc.Nowhere,
             PipeName = _pipeName,
             Trace = () => new OwnPresents(_clock),
         };

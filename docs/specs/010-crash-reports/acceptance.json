@@ -53,7 +53,7 @@
       "covers": [
         "R3"
       ],
-      "description": "Given a PC an update reached, with no folder and no dump keys, and an adopt that fails after its start, when the service starts as SYSTEM or the adopt runs, then the service's start sets up the folders and the dump keys of thermi-sensors.exe, mini and three kept, and the failed adopt's lines are in thermi-install.log.",
+      "description": "Given a PC an update reached, with no folder and no dump keys, and an adopt that fails after its start, when the service starts as SYSTEM or the adopt runs, then the service's start sets up the folders and the dump keys of thermi-sensors.exe, and the failed adopt's lines are in thermi-install.log.",
       "check": "TheSetupRunsAtTheServicesStartAndFirstInAnAdopt",
       "passes": true
     },

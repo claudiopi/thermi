@@ -38,6 +38,7 @@ internal sealed record SensorHostEnvironment(
         Console.Error,
         new EventLogger(SensorService.Name))
     {
+        Machine = new(MachineFolders.Root, FolderAccess.Admins, new WindowsSetup()),
         Trace = () => new PresentTrace(TimeProvider.System),
         Recording = () => new PresentTrace(TimeProvider.System, PresentTrace.RecordingName),
         SessionEnds = User.SessionEnd.Watch,
@@ -63,7 +64,7 @@ internal sealed record SensorHostEnvironment(
     public string PipeName { get; init; } = SnapshotJson.PipeName;
 
     /// <summary><c>%ProgramData%\thermi</c> and what sets it up; a test's own folder and fakes.</summary>
-    public MachineSetup Machine { get; init; } = new(MachineFolders.Root, FolderAccess.Admins, new WindowsSetup());
+    public required MachineSetup Machine { get; init; }
 
     /// <summary>
     /// Tells the user's host the session ends, through a hidden window, and where to say the window could not be made; none

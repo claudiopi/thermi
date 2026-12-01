@@ -52,8 +52,8 @@
 
   <!-- A build that can be made to crash, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md):
        thermi, given crash-test, throws, and the service faults in native code on control code 200, which any
-       interactive user may send. The CrashTest switch of scripts/install.ps1 builds one; every publish but the CI's own
-       refuses one by its metadata, the release's and scripts/updates.ps1 pack's among them. -->
+       interactive user may send. The CrashTest switch of scripts/install.ps1 builds one; every publish that ships, the
+       release's, the preview's, the CI's MSIs and scripts/updates.ps1 pack's, refuses one by its metadata. -->
   <PropertyGroup Condition="'$(ThermiCrashTest)' == 'true'">
     <DefineConstants>$(DefineConstants);THERMI_CRASH_TEST</DefineConstants>
   </PropertyGroup>

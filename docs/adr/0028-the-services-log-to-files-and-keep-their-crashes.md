@@ -32,7 +32,7 @@ ADR 0006 kept the sensor service free of any logging library, as fewer dependenc
 
 - The service loads Serilog and `Microsoft.Extensions.Logging`, about 2 MB more, within the host's line of ADR 0027's budget table, as `scripts/measure.ps1` checks.
 - Every user of the PC may read the logs; only an administrator reads the dumps, so a report gives the command that copies them, and those of every `dumps` renamed aside, from an administrator's PowerShell into a fresh folder it makes, never a folder to browse.
-- What to watch: folders renamed aside that a race leaves behind; a setup at each start that keeps losing it; and the time between two starts, in which a rule added to `dumps` stands until the next check.
+- What to watch: folders renamed aside that a race leaves behind; a setup at each start that keeps losing it, as one does to a user who made `%ProgramData%\thermi` first and denied SYSTEM its deletion, which blocks the rename at every start, not once; a log file a user holds open between two starts, which sends the writes to the next numbered file; and the time between two starts, in which a rule added to `dumps`, or the folder an administrator deleted, stands until the next check, the dump keys with it.
 
 ## What it replaces in earlier ADRs
 

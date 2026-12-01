@@ -12,6 +12,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Gpus;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Thermi.Windows.Tests.Logging;
 
 namespace Thermi.Windows.Tests.Sensors.Gpus;
 
@@ -156,7 +157,10 @@ internal static class GpuTestModes
     }
 
     private static SensorHostEnvironment Setup() =>
-        new((_, _, gpus) => new RecordedDevices(gpus), TimeProvider.System, Console.Out, Console.Out, new TerminalLog(Console.Out));
+        new((_, _, gpus) => new RecordedDevices(gpus), TimeProvider.System, Console.Out, Console.Out, new TerminalLog(Console.Out))
+        {
+            Machine = LogPc.Nowhere,
+        };
 
     // "firstWait=2;quiet=10;...", in seconds, each a period of GpuPeriods; the rest as shipped.
     private static GpuPeriods Periods(string given)

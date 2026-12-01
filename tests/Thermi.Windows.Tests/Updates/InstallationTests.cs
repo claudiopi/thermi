@@ -202,11 +202,11 @@ public sealed class InstallationTests : IAsyncDisposable
 
         using (var log = HostLogs.For(request, logs.Environment()))
         {
-            var adopted = start == "adopt"
-                ? await new Installation(_pc.Folder(), _system, _pc.Clock, log.Warns(), log.Held)
-                    .AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken)
-                : 1;
-            Assert.Equal(1, adopted);
+            if (start == "adopt")
+            {
+                var installation = new Installation(_pc.Folder(), _system, _pc.Clock, log.Warns(), log.Held);
+                Assert.Equal(1, await installation.AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken));
+            }
         }
 
         var failed = File.Exists(logs.Install) && LogPc.Read(logs.Install).Contains("could not be installed", StringComparison.Ordinal);

@@ -1,6 +1,6 @@
 # Thermi.App
 
-What the overlay and the settings window decide beyond Core that needs a package, as the logs do, or the file system and its waits, which any OS's host shares: the settings file every process writes and the settings as a host holds them, the sensor service's client, the fan finder's run, the ping, what a desktop gesture leaves, and the settings window's edits and readings. It targets plain `net10.0`, so no Windows type gets in (`RepoRulesTests`), and its types are internal, seen by the hosts and the tests its project names. Core keeps what needs neither; `docs/adr/0018-shared-and-windows-projects.md` says how a host for another OS takes the rest.
+What the overlay and the settings window decide beyond Core that needs a package, as the logs do, or the file system and its waits, which any OS's host shares: the settings file every process writes and the settings as a host holds them, the sensor service's client, the fan finder's run, the ping, what a desktop gesture leaves, and the settings window's edits and readings. It targets plain `net10.0`, so no Windows type gets in (`RepoRulesTests`), and its types are internal, seen by the hosts, the Windows sensor service, which logs through it (`docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`), and the tests its project names. Core keeps what needs neither; `docs/adr/0018-shared-and-windows-projects.md` says how a host for another OS takes the rest.
 
 | Folder | What lives there |
 | --- | --- |

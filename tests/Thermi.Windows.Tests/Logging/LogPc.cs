@@ -19,6 +19,10 @@ internal sealed class LogPc : IDisposable
 {
     public static readonly SecurityIdentifier Me = WindowsIdentity.GetCurrent().User!;
 
+    /// <summary>A <c>%ProgramData%\thermi</c> that is never there and is never made, for a host that logs to no PC's.</summary>
+    public static MachineSetup Nowhere { get; } =
+        new(Path.Combine(AppContext.BaseDirectory, "no-machine", "thermi"), new FolderAccess(_ => false, (_, _) => null, () => null), new FakeSystem());
+
     /// <summary>A PC with <c>%ProgramData%</c> and nothing of thermi's in it.</summary>
     public LogPc()
     {
@@ -57,14 +61,21 @@ internal sealed class LogPc : IDisposable
             PipeName = "thermi-log-pc-" + Guid.NewGuid().ToString("N"),
         };
 
-    /// <summary>Adds a rule granting every user <paramref name="rights"/>, as a person or a program may have added since.</summary>
-    public static void Grant(string folder, FileSystemRights rights)
+    /// <summary>
+    /// Adds a rule granting every user <paramref name="rights"/>, as a person or a program may have added since, on what the
+    /// folder holds alone when <paramref name="childrenOnly"/>.
+    /// </summary>
+    public static void Grant(string folder, FileSystemRights rights, bool childrenOnly = false)
     {
         var info = new DirectoryInfo(folder);
         var security = info.GetAccessControl();
         const InheritanceFlags All = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
         security.AddAccessRule(new FileSystemAccessRule(
-            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), rights, All, PropagationFlags.None, AccessControlType.Allow));
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+            rights,
+            All,
+            childrenOnly ? PropagationFlags.InheritOnly : PropagationFlags.None,
+            AccessControlType.Allow));
         info.SetAccessControl(security);
     }
 

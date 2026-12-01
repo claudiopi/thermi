@@ -51,7 +51,10 @@ public sealed class HostLogTests : IDisposable
             }
         }
 
-        var gpus = await sensors::Thermi.Sensors.Windows.Program.RunAsync(["--gpus"], environment, TestContext.Current.CancellationToken);
+        var files = _pc.Files();
+        var gpus = environment with { OpenGpus = () => throw new InvalidOperationException("A vendor's library failed.") };
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sensors::Thermi.Sensors.Windows.Program.RunAsync(["--gpus"], gpus, TestContext.Current.CancellationToken));
 
         Assert.Equal(
             [
@@ -66,7 +69,10 @@ public sealed class HostLogTests : IDisposable
             ],
             modes.Select(mode => (mode.Name, Where(mode.Name), Where($"{mode.Name} held"))));
         Assert.Equal(_pc.Files(), unshared.Order(StringComparer.Ordinal));
-        Assert.Equal(2, gpus);
+        var ended = _pc.Error.ToString().Contains("ended on an error", StringComparison.Ordinal)
+            || _pc.Events.Entries.Any(entry => entry.Message.Contains("ended on an error", StringComparison.Ordinal));
+        Assert.Equal(files, _pc.Files());
+        Assert.False(ended);
     }
 
     // The service's information, warning and error reach the event log at their own level, as they did before it had a file.

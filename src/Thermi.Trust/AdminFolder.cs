@@ -35,7 +35,7 @@ public static class AdminFolder
     public static string? Fresh(string parent, string prefix, SecurityIdentifier? user = null)
     {
         var fresh = Path.Combine(parent, prefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)));
-        return AdminsOnly(parent, user) && Make(fresh, everyoneReads: true, user) ? fresh : null;
+        return AdminsOnly(parent, user) && Make(fresh, everyoneReads: user is null, user) ? fresh : null;
     }
 
     /// <summary>
@@ -48,11 +48,11 @@ public static class AdminFolder
 
     /// <summary>
     /// Whether <paramref name="path"/> passes <see cref="AdminsOnly"/> and nobody else may read it or what it holds either,
-    /// as a folder of crash dumps, which hold a process's memory: a rule only its children inherit grants reading them.
-    /// Read only, and never throws.
+    /// as a folder of crash dumps, which hold a process's memory: a rule only its children inherit counts too, as one that
+    /// grants changing a dump's rules would grant reading it. Read only, and never throws.
     /// </summary>
     public static bool AdminsAlone(string path, SecurityIdentifier? user = null) =>
-        AdminsOnly(path, user) && Holds(path, user, Reads, inherited: true);
+        AdminsOnly(path, user) && Holds(path, user, Reads | Writes, inherited: true);
 
     /// <summary>
     /// Makes the folder <paramref name="path"/> with administrators' access from its first moment, every user's to read
@@ -132,7 +132,8 @@ public static class AdminFolder
         {
             security.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, All, PropagationFlags.None, AccessControlType.Allow));
         }
-        else if (everyoneReads)
+
+        if (everyoneReads)
         {
             security.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, All, PropagationFlags.None, AccessControlType.Allow));
         }

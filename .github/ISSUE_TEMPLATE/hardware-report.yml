@@ -87,9 +87,7 @@ body:
     id: wrong
     attributes:
       label: What looked wrong
-      description: >-
-        A missing or wrong value, the overlay out of place, a notice, a crash. Or "nothing". For a crash, attach the zip
-        `thermi-cli report` makes, as docs/BUGS.md says.
+      description: A missing or wrong value, the overlay out of place, a notice, a crash. Or "nothing".
     validations:
       required: true
   - type: textarea

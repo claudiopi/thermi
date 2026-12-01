@@ -17,8 +17,8 @@ public sealed partial class MachineFoldersTests : IDisposable
 
     public void Dispose() => _pc.Dispose();
 
-    // Rows: a missing folder, one that passes with logs and dumps missing, one a user may write, a link, dumps a user may
-    // read, a rename a handle held inside blocks, and a race a user wins as the folder is made anew.
+    // Rows: a missing folder, one that passes with logs and dumps missing, one a user may write, a link, dumps whose files a
+    // user may read, a rename a handle held inside blocks, and a race a user wins as the folder is made anew.
     [Theory]
     [InlineData("missing", "logs, dumps kept, 0 aside, 0 said")]
     [InlineData("passing", "logs, dumps kept, 0 aside, 0 said")]
@@ -88,7 +88,7 @@ public sealed partial class MachineFoldersTests : IDisposable
                 Made(_pc.Root, everyoneReads: true, null);
                 Made(_pc.Logs, everyoneReads: true, "kept.log");
                 Made(_pc.Dumps, everyoneReads: false, "thermi-sensors.exe.1.dmp");
-                LogPc.Grant(_pc.Dumps, FileSystemRights.ReadAndExecute);
+                LogPc.Grant(_pc.Dumps, FileSystemRights.ReadAndExecute, childrenOnly: true);
                 break;
         }
 

@@ -21,6 +21,7 @@ internal sealed class HostLog(TimeProvider time, params ILogger[] always) : ILog
     {
         lock (_lock)
         {
+            _files?.Dispose();
             _files = ThermiLog.Create(path, time, trace: false, unshared: true);
             _file = _files.CreateLogger("thermi-sensors");
         }
