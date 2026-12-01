@@ -4,9 +4,11 @@ using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
+using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Linux.Desktop;
@@ -20,8 +22,8 @@ namespace Thermi.Linux.Agents;
 /// What an agent's command reaches on Linux: the sensors from <c>thermi-sensors</c>' socket, the service installed when
 /// systemd has its socket unit, an overlay running when it owns its name on the session bus, the start at sign-in as its
 /// user unit, the monitors as the running overlay measures them, the load of a <c>thermi cpu-load</c> at the scheduler's
-/// idle priority, the kernel's answer for a file another process holds, and a network logon as sshd or logind tell it,
-/// which only reads. Linux reads no game's frames. It asks only
+/// idle priority, the kernel's answer for a file another process holds, a network logon as sshd or logind tell it,
+/// which only reads, and what a report gathers through <see cref="LinuxReport"/>. Linux reads no game's frames. It asks only
 /// through Gio, never GTK, so it answers with the sensors' package alone and over SSH, where there is no display.
 /// </summary>
 internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
@@ -121,6 +123,20 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
         };
 
     public AboutFacts About() => LinuxAbout.Read();
+
+    public async Task<PersonalFacts> PersonalAsync(CancellationToken stop) => new()
+    {
+        Pc = Environment.MachineName,
+        User = Environment.UserName,
+        Folders = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)],
+        WiFi = await LinuxReport.WiFiAsync(stop),
+    };
+
+    public Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => LinuxReport.JournalAsync(since, stop);
+
+    public Task<KeptCores> CoresAsync(CancellationToken stop) => LinuxReport.CoresAsync(stop);
+
+    public Task SaveCoreAsync(long pid, string file, CancellationToken stop) => LinuxReport.SaveCoreAsync(pid, file, stop);
 
     // Its painter needs Cairo and Pango, which only the overlay's package brings, where thermi-cli comes with the sensors'
     // alone too; thermi preview paints a saved snapshot's picture where the overlay is installed.

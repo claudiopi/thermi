@@ -1,0 +1,12 @@
+2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Fixture: [pc-1] started thermi for [user-1], as [user-1] signed in
+2026-11-22 15:30:40.010 +00:00 81.010123 4242 INF Thermi.Fixture: Settings in [folder-1]\AppData\Roaming\thermi\config.json, or [folder-1]\AppData\Roaming\thermi
+2026-11-22 15:30:40.020 +00:00 81.020123 4242 INF Thermi.Fixture: As JSON writes it: {"path": "[folder-1]\\AppData\\Local\\thermi"}, and on Linux /home/[user-2]/.config/thermi
+2026-11-22 15:30:40.030 +00:00 81.030123 4242 INF Thermi.Fixture: Another user's folder C:\Users\[user-2]\Documents, a shared one C:\Users\Public\Documents, and [pc-2]
+2026-11-22 15:30:40.040 +00:00 81.040123 4242 INF Thermi.Fixture: The adapter has [ipv4-1] and [ipv4-2], the router [ipv4-1] again; loopback 127.0.0.1 and documentation 192.0.2.10, 198.51.100.7, 203.0.113.9
+2026-11-22 15:30:40.050 +00:00 81.050123 4242 INF Thermi.Fixture: IPv6 [ipv6-1] and [ipv6-2]; loopback ::1 and documentation 2001:db8::1
+2026-11-22 15:30:40.060 +00:00 81.060123 4242 INF Thermi.Fixture: MAC [mac-1] and [mac-2], Linux's [nic-1] and [nic-2]
+2026-11-22 15:30:40.070 +00:00 81.070123 4242 INF Thermi.Fixture: Sensor /nic/{[guid-1]}/throughput/7 of {[guid-1]}; made up 00000000-0000-4000-8000-000000000001
+2026-11-22 15:30:40.080 +00:00 81.080123 4242 INF Thermi.Fixture: Account [sid-1] on Wi-Fi [wifi-1], and S-1-5-18
+2026-11-22 15:30:40.090 +00:00 81.090123 4242 INF Thermi.Fixture: {"serialNumber": "[serial-1]", "ssid": "[wifi-1]", "hostname": "[pc-1]", "user_name": "[user-2]"}
+2026-11-22 15:30:40.100 +00:00 81.100123 4242 INF Thermi.Fixture: Overlay snapped to [monitor-1], the ping goes to [ping-host-1]
+2026-11-22 15:30:40.110 +00:00 81.110123 4242 INF Thermi.Fixture: A rowanberry stays, as do Windows 10.0.26100.4061, the driver 32.0.15.6094 and 1.2.3.4.5; thermi [ipv4-3] does not

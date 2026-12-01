@@ -8,6 +8,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Windows.Commands;
@@ -110,6 +111,12 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     (int Width, int Height) IAgentEnvironment.Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) =>
         Measure(settings, overlay, snapshot, scale);
+
+    string? IAgentEnvironment.PcLogs => WindowsReport.PcLogs;
+
+    Task<PersonalFacts> IAgentEnvironment.PersonalAsync(CancellationToken stop) => Task.FromResult(WindowsReport.Personal());
+
+    IReadOnlyList<string>? IAgentEnvironment.Events(DateTimeOffset since) => WindowsReport.Events(since);
 
     // Only a share or a lock another process holds: any other failure is no run under way elsewhere.
     bool IAgentEnvironment.HeldElsewhere(IOException error) =>

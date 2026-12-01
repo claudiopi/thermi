@@ -10,7 +10,11 @@ namespace Thermi.Linux.Agents;
 /// </summary>
 internal static class SystemProgram
 {
-    public static async Task<int> RunAsync(string program, IReadOnlyList<string> args, CancellationToken cancel)
+    public static async Task<int> RunAsync(string program, IReadOnlyList<string> args, CancellationToken cancel) =>
+        (await ReadAsync(program, args, cancel)).Exit;
+
+    /// <summary>The program's exit code, as <see cref="RunAsync"/> waits for it, and what it wrote on its standard output.</summary>
+    public static async Task<(int Exit, string Out)> ReadAsync(string program, IReadOnlyList<string> args, CancellationToken cancel)
     {
         Process? process;
         try
@@ -24,19 +28,18 @@ internal static class SystemProgram
         }
         catch (Win32Exception)
         {
-            return -1;
+            return (-1, "");
         }
 
         if (process is null)
         {
-            return -1;
+            return (-1, "");
         }
 
         using (process)
         {
-            var read = Task.WhenAll(
-                process.StandardOutput.ReadToEndAsync(CancellationToken.None),
-                process.StandardError.ReadToEndAsync(CancellationToken.None));
+            var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+            var read = Task.WhenAll(output, process.StandardError.ReadToEndAsync(CancellationToken.None));
             try
             {
                 await process.WaitForExitAsync(cancel);
@@ -50,7 +53,7 @@ internal static class SystemProgram
             }
 
             await read;
-            return process.ExitCode;
+            return (process.ExitCode, await output);
         }
     }
 }

@@ -1,0 +1,12 @@
+2026-11-22 15:30:40.000 +00:00 81.000123 4242 INF Thermi.Fixture: ORCHARD-7 started thermi for rowan, as Rowan signed in
+2026-11-22 15:30:40.010 +00:00 81.010123 4242 INF Thermi.Fixture: Settings in C:\Users\rowan\AppData\Roaming\thermi\config.json, or C:\Users\ROWAN~1\AppData\Roaming\thermi
+2026-11-22 15:30:40.020 +00:00 81.020123 4242 INF Thermi.Fixture: As JSON writes it: {"path": "C:\\Users\\rowan\\AppData\\Local\\thermi"}, and on Linux /home/hazel/.config/thermi
+2026-11-22 15:30:40.030 +00:00 81.030123 4242 INF Thermi.Fixture: Another user's folder C:\Users\hazel\Documents, a shared one C:\Users\Public\Documents, and DESKTOP-4F7K2QZ
+2026-11-22 15:30:40.040 +00:00 81.040123 4242 INF Thermi.Fixture: The adapter has 10.0.0.7 and 172.16.4.20, the router 10.0.0.7 again; loopback 127.0.0.1 and documentation 192.0.2.10, 198.51.100.7, 203.0.113.9
+2026-11-22 15:30:40.050 +00:00 81.050123 4242 INF Thermi.Fixture: IPv6 fd00::7 and fe80::1c2b:3aff:fe4d:5e6f; loopback ::1 and documentation 2001:db8::1
+2026-11-22 15:30:40.060 +00:00 81.060123 4242 INF Thermi.Fixture: MAC 02:00:5e:10:00:01 and 02-00-5E-10-00-02, Linux's enx02005e100001 and wlx02005e100002
+2026-11-22 15:30:40.070 +00:00 81.070123 4242 INF Thermi.Fixture: Sensor /nic/{3F2504E0-4F89-41D3-9A0C-0305E82C3301}/throughput/7 of {3f2504e0-4f89-41d3-9a0c-0305e82c3301}; made up 00000000-0000-4000-8000-000000000001
+2026-11-22 15:30:40.080 +00:00 81.080123 4242 INF Thermi.Fixture: Account S-1-5-21-1111111111-2222222222-3333333333-1001 on Wi-Fi Blue Heron, and S-1-5-18
+2026-11-22 15:30:40.090 +00:00 81.090123 4242 INF Thermi.Fixture: {"serialNumber": "S6B0NJ0R123456", "ssid": "Blue Heron", "hostname": "orchard-7", "user_name": "hazel"}
+2026-11-22 15:30:40.100 +00:00 81.100123 4242 INF Thermi.Fixture: Overlay snapped to GSM-5B7F-0001A2B3, the ping goes to game.example.net
+2026-11-22 15:30:40.110 +00:00 81.110123 4242 INF Thermi.Fixture: A rowanberry stays, as do Windows 10.0.26100.4061, the driver 32.0.15.6094 and 1.2.3.4.5; thermi 0.9.0.0 does not

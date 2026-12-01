@@ -28,6 +28,7 @@ internal enum AgentVerb
     Look,
     FindCpuFan,
     StartWithWindows,
+    Report,
     Mcp,
 }
 
@@ -67,6 +68,15 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
 
     /// <summary>For the finder, whether its fan becomes the CPU fan; for the start at sign-in, on or off, or null to ask.</summary>
     public bool? Switch { get; init; }
+
+    /// <summary>A report's zip, from the current folder when relative; one named for the time in it when null.</summary>
+    public string? Out { get; init; }
+
+    /// <summary>Whether a report takes the core dumps the user may read, which only Linux lets it.</summary>
+    public bool Dumps { get; init; }
+
+    /// <summary>Whether a report keeps the names of the PC, its person and its network, as the person chose.</summary>
+    public bool KeepNames { get; init; }
 
     /// <summary>Whether it may write the settings, a look, the finder's mark of its last run or the start at sign-in.</summary>
     public bool Writes => Verb is AgentVerb.Edit or AgentVerb.FindCpuFan
@@ -139,7 +149,7 @@ internal static class AgentCommandLine
         root.Options.Add(Schema);
         var looks = LookCommands(out var look);
         root.Subcommands.Add(look);
-        foreach (var (command, request) in Reads().Concat(Pictures()).Concat(Changes()).Concat(looks))
+        foreach (var (command, request) in Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(looks))
         {
             // A host's own top-level command of the name is the one parsed, as Windows' preview, which paints a saved snapshot too.
             var top = !look.Subcommands.Contains(command);
@@ -208,6 +218,18 @@ internal static class AgentCommandLine
             [new Command("start-with-windows", "Says or sets whether the overlay starts at sign-in.") { on }] = it =>
                 new AgentRequest(AgentVerb.StartWithWindows) { Switch = it.GetValue(on) is { } said ? said == "on" : null },
             [new Command("mcp", "Serves these commands as an MCP server on stdio.")] = _ => new AgentRequest(AgentVerb.Mcp),
+        };
+    }
+
+    private static Dictionary<Command, Func<ParseResult, IThermiRequest>> Reports()
+    {
+        var output = new Option<string?>("--out") { Description = "The zip to write, which must not exist; thermi-report-<time>.zip here when none." };
+        var dumps = new Option<bool>("--dumps") { Description = "On Linux, adds the core dumps of thermi's you may read, which hold its memory." };
+        var keep = new Option<bool>("--keep-names") { Description = "Keeps the names of the PC, its user and its network, which are replaced otherwise." };
+        return new()
+        {
+            [new Command("report", "Gathers thermi's logs, status, a snapshot and the settings into one zip for a bug report.") { output, dumps, keep }] =
+                it => new AgentRequest(AgentVerb.Report) { Out = it.GetValue(output), Dumps = it.GetValue(dumps), KeepNames = it.GetValue(keep) },
         };
     }
 

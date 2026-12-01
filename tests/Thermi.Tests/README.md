@@ -6,7 +6,7 @@ Run them with `pwsh scripts/check.ps1`, or some of them with `pwsh scripts/test.
 
 | Folder | What lives there |
 | --- | --- |
-| `Recordings` | Snapshots from real PCs, made with `thermi-sensors --dump`, named by CPU and GPU; `Trees` holds Linux's recorded files beside the snapshots their replay makes, and `Mac` the snapshots a Mac's virtual machine gave, which the agents' commands read for a Mac's problems. A `.jsonl` file is a series, one snapshot a second. A new recording is how a sensor bug is reproduced. |
+| `Recordings` | Snapshots from real PCs, made with `thermi-sensors --dump`, named by CPU and GPU; `Trees` holds Linux's recorded files beside the snapshots their replay makes, and `Mac` the snapshots a Mac's virtual machine gave, which the agents' commands read for a Mac's problems; `Reports` the event log's, the journal's and the cores' answers a report reads, and a log of made-up names with what a report makes of it. A `.jsonl` file is a series, one snapshot a second. A new recording is how a sensor bug is reproduced. |
 | `Configs` | Settings files as each version wrote them, and as Linux writes them, so every version and OS keeps reading. |
 | `Golden` | The pipe's lines byte for byte, as the service writes them. |
 | `Acceptance` | The tests a spec's acceptance steps name. |

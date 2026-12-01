@@ -1,0 +1,122 @@
+using System.Diagnostics.Eventing.Reader;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using Thermi.Cli.Reports;
+using Thermi.Core.Privacy;
+using Windows.Win32;
+
+namespace Thermi.Windows.Agents;
+
+/// <summary>
+/// What a report gathers of Windows': the Application log's events of thermi's source and of Windows' crash events, the
+/// folder of the logs the processes that run for the PC write, and what names the PC and its person that no pattern
+/// finds, the 8.3 short form of the person's folder and the Wi-Fi networks Windows knows.
+/// </summary>
+internal static class WindowsReport
+{
+    // WLAN API's version 2, Windows Vista's and every one since.
+    private const uint WlanVersion = 2;
+
+    /// <summary>The PC's log folder, which every user reads (<c>docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md</c>).</summary>
+    public static string PcLogs { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "thermi", "logs");
+
+    /// <summary>Each event of thermi's source and of Windows' crash events since <paramref name="since"/>, as its XML.</summary>
+    public static IReadOnlyList<string> Events(DateTimeOffset since)
+    {
+        var sources = string.Join(" or ", EventLines.Crashes.Prepend(EventLines.Source).Select(source => $"@Name='{source}'"));
+        var from = since.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        var query = new EventLogQuery("Application", PathType.LogName, $"*[System[Provider[{sources}] and TimeCreated[@SystemTime>='{from}']]]");
+        var events = new List<string>();
+        try
+        {
+            using var reader = new EventLogReader(query);
+            for (var record = reader.ReadEvent(); record is not null; record = reader.ReadEvent())
+            {
+                using (record)
+                {
+                    events.Add(record.ToXml());
+                }
+            }
+        }
+        catch (EventLogException ex)
+        {
+            throw new IOException(ex.Message, ex);
+        }
+
+        return events;
+    }
+
+    /// <summary>The PC's name, the person's, their folder by its full path and its short form, and the Wi-Fi networks Windows knows.</summary>
+    public static PersonalFacts Personal()
+    {
+        var folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return new PersonalFacts
+        {
+            Pc = Environment.MachineName,
+            User = Environment.UserName,
+            Folders = [folder, .. ShortForm(folder) is { } named && named != folder ? [named] : Array.Empty<string>()],
+            WiFi = WiFi(),
+        };
+    }
+
+    // The folder's 8.3 name, its own cut to six letters and ~1, which old programs and some paths Windows writes use.
+    private static string? ShortForm(string folder)
+    {
+        Span<char> named = stackalloc char[1024];
+        var length = PInvoke.GetShortPathName(folder, named);
+        return length is > 0 and < 1024 ? named[..(int)length].ToString() : null;
+    }
+
+    // The profiles of every wireless adapter, by the names Windows shows, its networks' names. A PC with no Wi-Fi, or with
+    // its service stopped, knows none.
+    private static List<string> WiFi()
+    {
+        try
+        {
+            var opened = PInvoke.WlanOpenHandle(WlanVersion, out _, out var handle);
+            using (handle)
+            {
+                return opened == 0 ? Profiles(handle) : [];
+            }
+        }
+        catch (DllNotFoundException)
+        {
+            // A Windows Server without its wireless feature has no WLAN API at all.
+            return [];
+        }
+    }
+
+    private static unsafe List<string> Profiles(SafeHandle wlan)
+    {
+        var names = new List<string>();
+        if (PInvoke.WlanEnumInterfaces(wlan, out var interfaces) != 0)
+        {
+            return names;
+        }
+
+        try
+        {
+            foreach (var adapter in interfaces->InterfaceInfo.AsSpan((int)interfaces->dwNumberOfItems))
+            {
+                if (PInvoke.WlanGetProfileList(wlan, adapter.InterfaceGuid, out var profiles) != 0)
+                {
+                    continue;
+                }
+
+                foreach (var profile in profiles->ProfileInfo.AsSpan((int)profiles->dwNumberOfItems))
+                {
+                    names.Add(profile.strProfileName.ToString());
+                }
+
+                PInvoke.WlanFreeMemory(profiles);
+            }
+        }
+        finally
+        {
+            PInvoke.WlanFreeMemory(interfaces);
+        }
+
+        return names;
+    }
+}

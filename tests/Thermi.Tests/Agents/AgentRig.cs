@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -7,10 +8,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Ping;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
+using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -153,6 +156,29 @@ internal sealed class AgentRig : IDisposable
     /// <summary>When each run of the fan finder's load started and ended, on the folder's clock.</summary>
     public List<(long Started, long? Ended)> Loads { get; } = [];
 
+    /// <summary>The folder a command's relative paths start from, the person's logs and the PC's, each of the test's own.</summary>
+    public string Here => Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Folder.File)!, "here")).FullName;
+
+    public string UserLogs => Path.Combine(Path.GetDirectoryName(Folder.File)!, "logs");
+
+    /// <summary>The PC's log folder, none as on Linux when null.</summary>
+    public string? PcLogs { get; set; }
+
+    /// <summary>What names the PC and its person, none of the test's PC's own.</summary>
+    public PersonalFacts Personal { get; set; } = PersonalFacts.None;
+
+    /// <summary>Each event the event log holds, as its XML, or null for an OS with none.</summary>
+    public IReadOnlyList<string>? Events { get; set; }
+
+    public JournalRead? Journal { get; set; }
+
+    public KeptCores Cores { get; set; } = KeptCores.None;
+
+    /// <summary>The size of each core coredumpctl hands over, and the processes it handed over.</summary>
+    public int CoreBytes { get; set; }
+
+    public List<long> CoresSaved { get; } = [];
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -273,5 +299,26 @@ internal sealed class AgentRig : IDisposable
 
         // A test holds the file the finder claims, and nothing else fails to open it here.
         public bool HeldElsewhere(IOException error) => true;
+
+        public string Here => rig.Here;
+
+        public string UserLogs => rig.UserLogs;
+
+        public string? PcLogs => rig.PcLogs;
+
+        public Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(rig.Personal);
+
+        public IReadOnlyList<string>? Events(DateTimeOffset since) => rig.Events;
+
+        public Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => Task.FromResult(rig.Journal);
+
+        public Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(rig.Cores);
+
+        // A core is the process's memory, which compresses no better than random bytes do.
+        public Task SaveCoreAsync(long pid, string file, CancellationToken stop)
+        {
+            rig.CoresSaved.Add(pid);
+            return File.WriteAllBytesAsync(file, RandomNumberGenerator.GetBytes(rig.CoreBytes), stop);
+        }
     }
 }

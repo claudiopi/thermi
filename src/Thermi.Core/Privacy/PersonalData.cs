@@ -26,7 +26,7 @@ public sealed class PersonalData
         + @"|(?<ipv6>(?<![\w:.])(?:[0-9A-F]{0,4}:){2,7}[0-9A-F]{0,4}(?![\w:]))"
         + @"|(?:\b[A-Z]:(?:\\|/)+Users(?:\\|/)+|/home/)(?!(?:Public|Default)\b)(?<home>[^\\/\s""'<>:;,|*?\[\]]+)"
         + @"|(?<pc>\b(?:DESKTOP|LAPTOP)-[A-Z0-9]{7}\b)"
-        + @"|""(?<key>(?:machine|computer|host|user)_?name|ssid|serial|serialNumber|serial_number)""\s*:\s*""(?<value>[^""\\]+)""";
+        + @"|""(?<key>(?:machine|computer|host|user)_?name|ssid|serial|serialNumber|serial_number)""\s*:\s*""(?!\[[a-z-]+-\d+\]"")(?<value>[^""\\]+)""";
 
     // Words a short name may sit inside and stay: letters, digits and the underscore.
     private const string NotAWord = @"[\p{L}\p{N}_]";

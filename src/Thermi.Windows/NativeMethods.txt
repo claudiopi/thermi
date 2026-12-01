@@ -301,3 +301,10 @@ IUIAutomationElementArray
 MsiEnumRelatedProducts
 MsiGetProductInfoEx
 MSIINSTALLCONTEXT
+// What names the person's folder and the Wi-Fi networks the PC knows, which a report replaces with placeholders
+GetShortPathName
+WlanOpenHandle
+WlanCloseHandle
+WlanEnumInterfaces
+WlanGetProfileList
+WlanFreeMemory
