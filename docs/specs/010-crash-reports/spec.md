@@ -25,7 +25,7 @@ When thermi fails on someone's PC, what it leaves behind is enough to fix it, an
 
 ### The crash test
 
-- R9. A crash-test build can be made to fail: `thermi --crash-test` throws, and the service's host, not its GPU process, faults in native code on control code 200.
+- R9. A crash-test build can be made to fail: `thermi --crash-test`, run as the user, throws, and refuses as the overlay does when raised, and the service's host, not its GPU process, faults in native code on control code 200.
   Release check: A crash report.
 - R10. `--crash-test` and the control code's handler are compiled only in a build made with `-p:ThermiCrashTest=true`.
 - R11. Such a build carries an `AssemblyMetadata` that says so, as `ThermiUpdatesFrom` is carried, and the release and `scripts/updates.ps1 pack` refuse a build that has it.

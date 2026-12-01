@@ -26,8 +26,9 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
     private string LogsPath => Path.Combine(root, Logs);
 
     /// <summary>
-    /// Keeps or makes the folders, with <paramref name="keys"/> turns the dumps' keys on or off, and answers the logs'
-    /// folder, or null when a rename or a make failed, which the event log says once and the next start tries again.
+    /// Keeps or makes the folders, takes the dumps' keys off where <c>dumps</c> fails and with <paramref name="keys"/> on
+    /// where it holds, and answers the logs' folder, or null when a rename or a make failed, which the event log says once
+    /// and the next start tries again.
     /// </summary>
     public string? Prepare(bool keys)
     {
@@ -37,7 +38,7 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
         var dumps = top is null ? null : Kept(Path.Combine(root, Dumps), everyoneReads: false, access.AdminsAlone, "no dumps", failed);
         try
         {
-            if (keys)
+            if (keys || dumps is null)
             {
                 system.Dumps(dumps);
             }

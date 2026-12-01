@@ -72,19 +72,20 @@ public sealed partial class RepoRulesTests
             .Where(path => Relative(path).StartsWith("src", StringComparison.Ordinal))
             .SelectMany(path => Unguarded(File.ReadAllLines(path)).Select(line => $"{Relative(path)}:{line} fails on purpose outside #if THERMI_CRASH_TEST"));
         var shipped = Directory.EnumerateFiles(Path.Combine(Root, ".github", "workflows"))
-            .Concat(Directory.EnumerateFiles(Path.Combine(Root, "scripts")).Where(path => Path.GetFileName(path) is not ("install.ps1" or "publish.ps1")));
+            .Concat(Directory.EnumerateFiles(Path.Combine(Root, "scripts")).Where(path => Path.GetFileName(path) != "install.ps1"));
         var unverified = shipped
             .Select(path => (Path: Relative(path), Lines: File.ReadAllText(path).Split('\n').Select(line => line.Trim()).ToList()))
-            .Where(file => file.Lines.Count(line => line.StartsWith("Publish-Thermi ", StringComparison.Ordinal)
-                    && !line.EndsWith("-CrashTest", StringComparison.Ordinal))
+            .Where(file => file.Lines.Count(line => line.StartsWith("Publish-Thermi ", StringComparison.Ordinal) && line != CiCrashTest)
                 != file.Lines.Count(line => line.StartsWith("Assert-NoCrashTest ", StringComparison.Ordinal)))
             .Select(file => $"{file.Path} publishes a build it does not check with Assert-NoCrashTest");
         var ci = Read(".github", "workflows", "ci.yml");
 
         AssertNone(unguarded.Concat(unverified));
-        Assert.True(ci.Contains("Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest", StringComparison.Ordinal)
+        Assert.True(ci.Contains(CiCrashTest, StringComparison.Ordinal)
             && ci.Contains("Test-CrashTest artifacts/ci-crash-test", StringComparison.Ordinal));
     }
+
+    private const string CiCrashTest = "Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest";
 
     // The lines that fail on purpose and sit outside every #if THERMI_CRASH_TEST.
     private static IEnumerable<int> Unguarded(string[] lines)

@@ -97,7 +97,15 @@ public sealed partial class MachineFoldersTests : IDisposable
                 Made(_pc.Root, everyoneReads: true, null);
                 Made(_pc.Logs, everyoneReads: true, "kept.log");
                 Made(_pc.Dumps, everyoneReads: false, "thermi-sensors.exe.1.dmp");
-                LogPc.Grant(_pc.Dumps, there == "readable dumps" ? FileSystemRights.ReadAndExecute : FileSystemRights.Write, childrenOnly: true);
+                if (there == "readable dumps")
+                {
+                    LogPc.Grant(_pc.Dumps, FileSystemRights.ReadAndExecute, childrenOnly: true);
+                }
+                else
+                {
+                    LogPc.GrantGenericWrite(_pc.Dumps);
+                }
+
                 break;
             default:
                 Made(_pc.Root, everyoneReads: true, "kept.txt");

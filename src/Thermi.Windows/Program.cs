@@ -37,8 +37,15 @@ internal static class Program
 #if THERMI_CRASH_TEST
         // A crash-test build's failure on purpose, for the release check "A crash report": the overlay's log gets its last
         // line, never as an administrator, whose write in the user's folder a link would send anywhere.
-        if (args is ["--crash-test"] && !Elevation.Raised())
+        if (args is ["--crash-test"])
         {
+            if (Elevation.Raised())
+            {
+                CommandLineOutput.Borrow(STD_HANDLE.STD_ERROR_HANDLE);
+                await Console.Error.WriteLineAsync(Elevation.Refusal);
+                return 1;
+            }
+
             using var crashing = ThermiLog.Create(ThermiLog.OverlayPath, time, trace: false);
             return await ThermiLog.RunLoggedAsync(
                 crashing.CreateLogger("Thermi.Overlay"), () => throw new InvalidOperationException("thermi --crash-test failed on purpose."));

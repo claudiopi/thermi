@@ -5,9 +5,10 @@
       "id": "A1",
       "covers": [
         "R1",
+        "R3",
         "R4"
       ],
-      "description": "Given each process kind of thermi-sensors, its GPU process and a terminal mode, when each logs, then each writes a file of its own, the PC's opened unshared, the install modes' only while they hold the switch's lock and --forget's to the event log alone, the GPU process none, and the terminal mode to the terminal alone.",
+      "description": "Given each process kind of thermi-sensors, its GPU process and a terminal mode, when each logs, then each writes a file of its own, the PC's opened unshared, the install modes' only while they hold the switch's lock and --forget's to the event log alone, the GPU process none, the terminal mode to the terminal alone, and a standard user's run of the service sets nothing up.",
       "check": "EachProcessLogsToAFileOfItsOwn",
       "passes": true
     },
@@ -44,7 +45,7 @@
         "R2",
         "R8"
       ],
-      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link, dumps carrying a user's read rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess, dumps with a read rule as well, with nothing inside touched and made anew, and a blocked rename writes no file and no dump keys, with one event log line.",
+      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link or a file, dumps carrying a user's read or write rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess, dumps with such a rule as well, with nothing inside touched and made anew, the dump keys name the folder kept, keys Windows refuses keep the logs with one event log line, and a blocked rename writes no file and no dump keys, with one event log line.",
       "check": "TheLogsGoOnlyInAFolderOfAdministrators",
       "passes": true
     },

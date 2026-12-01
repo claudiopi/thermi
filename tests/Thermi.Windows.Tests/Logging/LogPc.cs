@@ -80,6 +80,25 @@ internal sealed class LogPc : IDisposable
         info.SetAccessControl(security);
     }
 
+    /// <summary>
+    /// Adds a rule, on what the folder holds alone, granting every user generic write, as a program may write one and as
+    /// <see cref="FileSystemAccessRule"/> cannot.
+    /// </summary>
+    public static void GrantGenericWrite(string folder)
+    {
+        const int GenericWrite = 0x40000000;
+        var info = new DirectoryInfo(folder);
+        var raw = new RawSecurityDescriptor(info.GetAccessControl().GetSecurityDescriptorBinaryForm(), 0);
+        var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+        const AceFlags ChildrenOnly = AceFlags.ObjectInherit | AceFlags.ContainerInherit | AceFlags.InheritOnly;
+        raw.DiscretionaryAcl!.InsertAce(raw.DiscretionaryAcl.Count, new CommonAce(ChildrenOnly, AceQualifier.AccessAllowed, GenericWrite, users, false, null));
+        var bytes = new byte[raw.BinaryLength];
+        raw.GetBinaryForm(bytes, 0);
+        var security = new DirectorySecurity();
+        security.SetSecurityDescriptorBinaryForm(bytes, AccessControlSections.Access);
+        info.SetAccessControl(security);
+    }
+
     /// <summary>A junction at <paramref name="link"/> to <paramref name="target"/>, as any user can make one.</summary>
     public static async Task LinkAsync(string link, string target)
     {

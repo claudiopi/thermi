@@ -214,8 +214,7 @@ public sealed class InstallationTests : IAsyncDisposable
         }
 
         var failed = File.Exists(logs.Install) && LogPc.Read(logs.Install).Contains("could not be installed", StringComparison.Ordinal);
-        Assert.Equal((start == "service", true, start == "adopt"), (_system.Dumps, Directory.Exists(logs.Dumps), failed));
-        Assert.True(!_system.Dumps || _system.DumpFolder == logs.Dumps);
+        Assert.Equal((start == "service" ? logs.Dumps : null, true, start == "adopt"), (_system.DumpFolder, Directory.Exists(logs.Dumps), failed));
     }
 
     public ValueTask DisposeAsync() => _pc.DisposeAsync();
