@@ -3,37 +3,65 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R1", "R7", "R10", "R13"],
-      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, faults with an access violation, or reports failed reads under many names, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or dead is ended and logged with its exit code, the next starts once its rest has passed, and the reads logged are the CPU's, capped.",
+      "covers": ["R3", "R7", "R10", "R15"],
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, reports failed reads under its CPU's name and a GPU's, or says its MMCSS join was refused, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or killed is ended and logged with its exit code, only the CPU's failed reads are logged, and the refused join is logged once.",
       "check": "ACpuChildThatStallsBlanksOnlyTheCpu",
       "passes": false
     },
     {
       "id": "A2",
-      "covers": ["R1", "R2", "R3", "R4"],
-      "description": "Given the tests' executable as the host above normal, starting the shipped thermi-sensors --cpu with an nvapi64.dll planted in the working folder, when it reads and its pipe is closed, then the child runs above normal, not in the real-time class, with ADR 0011's GC variable, holds no handle of the host's but its pipe, never loads the planted file, writes stamped lines of the CPU's sensors alone that never ask for a successor, and exits once its pipe breaks.",
+      "covers": ["R3", "R4"],
+      "description": "Given the tests' executable as the host, starting the shipped thermi-sensors --cpu, when it reads and its pipe is closed, then it writes stamped lines of the CPU's sensors alone, saying whether its MMCSS join was refused and never asking for a successor, and exits once its pipe breaks.",
       "check": "ACpuChildStartsAsItsHostSays",
       "passes": false
     },
     {
       "id": "A3",
       "covers": ["R5", "R6"],
-      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a line stamped later than the host's counter, values whose stamp is older than 3 s, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, a later stamp is taken as read now, old values go out as missing, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
+      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a CPU's line over 64 KB and under 256 KB, one over 256 KB, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, the CPU's line counts up to its cap and as no line past it, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
       "check": "TheHostTakesFromEachChildItsOwnKind",
       "passes": false
     },
     {
       "id": "A4",
-      "covers": ["R8", "R9", "R11"],
-      "description": "Given the tests' executable as the host, when a first read comes with both children's first lines before the 2 s wait ends, with the CPU's child's after it, and with the CPU's child resting, when the GPUs' child asks for a successor and their rescan comes due, and when the last read was a minute ago and the user's host ends, then the first snapshot holds the CPU and the GPUs after one wait of at most 2 s, leaves the CPU out with a warning in the host's log, or does not wait for it, the CPU's child is never replaced, and it ends a minute after the last read and with the user's host.",
+      "covers": ["R8", "R9", "R13", "R16"],
+      "description": "Given the tests' executable as the host, when a first read comes with both children's first lines before the 2 s wait ends, with the CPU's child's after it, and with the CPU's child resting, when the GPUs' child asks for a successor and their rescan comes due, and when the last read was a minute ago and the user's host ends, then each child's start is logged with its kind and process id, the first snapshot holds the CPU and the GPUs after one wait of at most 2 s, leaves the CPU out with a warning in the host's log, or does not wait for it, the CPU's child is never replaced, and it ends a minute after the last read and with the user's host.",
       "check": "TheCpuChildLivesWhileTheHostReads",
       "passes": false
     },
     {
       "id": "A5",
-      "covers": ["R12"],
-      "description": "Given the CPU's child on a fake clock reading a recorded CPU, when an update runs past its patience and when one runs past the read limit, then its lines send the CPU's last values, then missing, and past the read limit the child ends.",
+      "covers": ["R14"],
+      "description": "Given the CPU's child on a fake clock reading a recorded CPU, when an update fails, when one stalls and returns, and when one runs past the read limit, then the CPU is updated again at the next second with no rest and no ask, and past the read limit the child ends with its own exit code rather than a crash.",
       "check": "ACpuChildEndsPastTheReadLimit",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R2"],
+      "description": "Given a table of the host's priority classes: normal, above normal, high and real-time, when the host picks its children's class, then each child gets the host's own, and the high class in place of the real-time one.",
+      "check": "AChildNeverRunsInTheRealTimeClass",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R12"],
+      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, and the host logs one still there a minute later.",
+      "check": "AnEndedCpuChildExitsBeforeTheNextStarts",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R10", "R11"],
+      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with a stamp 60 s old, no first line within 60 s, silent deaths in a row, and exits in a row followed by 10 minutes of reads, when the rules say whether the child is dead and when the next may start, then fresh stamps keep it alive, a stale stamp or a missing first line past 60 s is a death, a silent death rests a minute each time, and exits double the rest to 10 minutes and back to a minute after the quiet 10 minutes.",
+      "check": "ACpuChildIsDeadOnceItsCpuStopsReading",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R1"],
+      "description": "Given the host's own library opened as a host opens it, unelevated, and a dump of the same PC, when each reads once, then the host's lists no CPU and its opening and reads never run on the thread that pins, and the dump lists the CPU and starts no child.",
+      "check": "TheHostOpensNoCpuOfItsOwn",
       "passes": false
     }
   ]
