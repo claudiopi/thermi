@@ -17,10 +17,10 @@ In LibreHardwareMonitor 0.9.6 only the CPU's code pins its thread: the opening r
 - **Its pinned opening and updates run as ADR 0029 has them**, at 26 in "Pro Audio". Where MMCSS refuses that class or level, the read runs at 15, which a game starves; the child says so in its line, and the host logs it once a child.
 - **The host opens no CPU group**, so nothing it runs pins or is raised. It reads the board, the memory, the drives, the network, the controllers, the battery and the frames, and lists the CPU's values where one process would, after the board.
 - **It writes ADR 0027's line**, read as the GPUs' is, with a cap of 256 KB rather than 64 KB: the CPU's sensors take about half a KB a thread, so a 96-core CPU passes 64 KB. The host takes only the CPU's sensors from it. It never asks for a successor and is never rescanned, as a CPU neither comes nor goes, and it ends a minute after the host's last read.
-- **It is dead once its CPU has read nothing fresh for 60 s**, the read limit, counted from the CPU's last stamp rather than its last line. A child a game starves writes again once the game yields its core, as the stall of 30 s did, and one started in its place would pin its opening beside the same game. Its values go out as missing after 3 s meanwhile.
-- **A silent death rests the CPU a minute, and only an exit doubles the rest**, up to 10 minutes. A silence means a game held a core, which says nothing of the next child; an exit is a fault, which the next would repeat.
-- **The host waits for an ended child to exit** before it starts the next, since one whose thread is in a driver's call exits only once the call returns, and two must not hold PawnIO at once.
-- **Inside the child**, a CPU whose update stalled is read again at its next second, with no rest. An update still running past the read limit ends the child with an exit code of its own, not a crash, so it leaves no dump.
+- **The host ends it once its CPU has read nothing fresh for 70 s**, counted from the CPU's last stamp rather than its last line, and ends it with an exit code of its own. A child a game starves writes again once the game yields its core, as the stall of 30 s did, and one started in its place would pin its opening beside the same game. Its values go out as missing after 3 s meanwhile.
+- **Inside the child**, a CPU whose update stalled is read again at its next second, with no rest. An update still running past the read limit, 60 s, ends the child before the host's 70 s, with `TerminateProcess` on itself and an exit code of its own: not a crash, so it leaves no dump, and not `Environment.Exit`, whose handlers could wait on the collection the stuck thread holds back.
+- **The host waits for an ended child to exit** before it starts the next, since one whose thread is in a driver's call exits only once the call returns, and two processes must not read the CPU at once: on a Ryzen the old one may still hold `Global\Access_PCI`. Only then is the death's kind known, from the exit code, whichever ending came first.
+- **The host's ending is a silence, any other exit a fault.** A silence rests the CPU a minute, doubling to 4 minutes, so a game that starves every child costs one opening every few minutes, and the CPU reads again within 4 minutes of the game yielding. A fault, the child's own read limit included, rests a minute, doubling to 10, as a stuck driver would repeat it. Both go back to a minute once the CPU reads for 10 minutes with no death.
 - **The host is ended only by the snapshot's read limit**, as ADR 0029 leaves it, or by a fault in what it loads, never by a CPU read.
 - **Unchanged**: the GPUs' child still opens the CPU group on a PC with an Intel display adapter, and never updates it; `thermi-sensors --dump` stays one process.
 
@@ -49,9 +49,9 @@ The totals stay ADR 0027's: the CPU's update moves out of the host rather than a
 
 ## Consequences
 
-- A starved, stuck or faulting CPU read blanks only the CPU's values: while it is starved, up to a minute, then a minute's rest. The service never restarts for it.
+- A starved, stuck or faulting CPU read blanks only the CPU's values: while it is starved, up to 70 s, then a rest of 1 to 4 minutes. The service never restarts for it.
 - The raised span is the whole CPU update: its managed code, the PawnIO calls and, on a Ryzen, the SMU's calls and the wait for `Global\Access_PCI`. The opening's clock estimate spins up to about 130 ms on the first core at 26, above audio and input there, at each start of a child, not once per service start.
-- On a Ryzen, a starved child holds `Global\Access_PCI`, which other monitors such as HWiNFO and FanControl wait on, up to 60 s, as they waited on the service before.
+- On a Ryzen, a starved child holds `Global\Access_PCI`, which other monitors such as HWiNFO and FanControl wait on, until it is ended, as they waited on the service before.
 - The host and both children share `thermi-sensors.exe`'s three crash dumps, so a child that faults three times leaves none of the host's.
 - Task Manager shows `thermi-sensors` three times, and the CPU's values are up to a second older than the board's.
 - What to watch: the CPU's child's deaths and refused MMCSS joins in the host's log while a game runs, and the three processes' costs with `scripts/measure.ps1`.

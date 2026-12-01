@@ -10,19 +10,19 @@ Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 i
 
 ## B2. The rules, in Core
 
-- [ ] T2. Spec 011's line, rests and silence made a child's, given its kind, its line's cap, its silence counted from its devices' stamps and its rests by how it died; the snapshot's order with the CPU's sensors after the board (R5, R6, R10, R11).
+- [ ] T2. Spec 011's line, rests and silence made a child's, given its kind, its line's cap, its silence counted from its devices' stamps and its rests by how it died, silence or fault; the snapshot's order with the CPU's sensors after the board (R5, R6, R10, R11).
 
 ## B3. The child
 
-- [ ] T3. `thermi-sensors --cpu`: the startup every child shares, the CPU group alone, its opening and updates on the raised thread, a refused MMCSS join in its line, the stamped lines with no ask, no rest for a stalled CPU, the read limit ending it with an exit code of its own, and the exit on a broken pipe (R3, R4, R14).
+- [ ] T3. `thermi-sensors --cpu`: the startup every child shares, the CPU group alone, its opening and updates on the raised thread, a refused MMCSS join in its line, the stamped lines with no ask, no rest for a stalled CPU, the read limit ending it with `TerminateProcess` on itself and an exit code of its own, and the exit on a broken pipe (R3, R4, R14).
 
 ## B4. The host
 
-- [ ] T4. `GpuHost` made the host of any child, given its command, its periods and its kind; each start logged with its kind and process id; `HostSensorSource` reading both children, with one first wait for both; an ended child waited for before the next; the high class in place of the real-time one for every child (R2, R3, R7–R13, R15).
+- [ ] T4. `GpuHost` made the host of any child, given its command, its periods and its kind; each start logged with its kind and process id; `HostSensorSource` reading both children, with one first wait for both; an ended child waited for before the next, and its death's kind told from its exit code; a line dropped for its length logged once; the high class in place of the real-time one for every child (R2, R3, R7–R13, R15).
 - [ ] T5. The service, `--user` and `--console` on it, the host's own library without the CPU group and its opening no longer pinned; `--dump` left as one process (R1).
 
 ## B5. Costs, checks and docs
 
-- [ ] T6. `scripts/measure.ps1`: each child by the process id the host's log gives, the CPU's child's first line, and the new budgets (R16).
+- [ ] T6. `scripts/measure.ps1`: each child by the process id the host's log gives, still checked as `thermi-sensors.exe`, a child of the host, started after that line, the CPU's child's first line, and the new budgets (R16).
 - [ ] T7. `docs/RELEASES.md` once the code lands: "Costs at rest" names the three budgets; a new check runs a game whose thread holds a core above the games' class, or high-priority loops on every core, with the overlay showing, and expects every value but the CPU's never to stop and the service never to restart, then is named under R15 with the person's approval (R15, R16).
 - [ ] T8. The docs the code makes false: `AGENTS.md` (the map's sensors row and `scripts/measure.ps1`'s budgets), `docs/ARCHITECTURE.md`, `SECURITY.md`'s one SYSTEM child, spec 010's R1, R7 and R8 on the GPU process alone, spec 011's design for `GpuHost`, `tests/Thermi.Windows.Tests/README.md`, `scripts/measure.ps1`'s header, the project's README, the status lines of the ADRs 0030 amends, and ADR 0030's budget once measured.

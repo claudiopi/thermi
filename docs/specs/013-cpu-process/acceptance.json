@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R5", "R6"],
-      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a CPU's line over 64 KB and under 256 KB, one over 256 KB, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, the CPU's line counts up to its cap and as no line past it, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
+      "description": "Given a table of the two children's lines beside the host's own board and memory: a CPU's line holding a GPU's id, a GPUs' line holding the CPU's ids, a CPU's line over 64 KB and under 256 KB, one over 256 KB, and both children's lines at once, when the host takes them into a snapshot, then each child's line gives only its own kind, the CPU's line counts up to its cap and as no line past it, logged once, and the snapshot lists the board, the CPU, the memory and the GPUs in that order.",
       "check": "TheHostTakesFromEachChildItsOwnKind",
       "passes": false
     },
@@ -45,15 +45,15 @@
     },
     {
       "id": "A7",
-      "covers": ["R12"],
-      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, and the host logs one still there a minute later.",
+      "covers": ["R11", "R12"],
+      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, and one that ends itself with its own exit code while the host's ending waits, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, the death counts as the kind its exit code says, and the host logs one still there a minute later.",
       "check": "AnEndedCpuChildExitsBeforeTheNextStarts",
       "passes": false
     },
     {
       "id": "A8",
       "covers": ["R10", "R11"],
-      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with a stamp 60 s old, no first line within 60 s, silent deaths in a row, and exits in a row followed by 10 minutes of reads, when the rules say whether the child is dead and when the next may start, then fresh stamps keep it alive, a stale stamp or a missing first line past 60 s is a death, a silent death rests a minute each time, and exits double the rest to 10 minutes and back to a minute after the quiet 10 minutes.",
+      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with a stamp 70 s old, silences in a row, faults in a row, and either followed by 10 minutes of reads, when the rules say whether the child is to be ended and when the next may start, then fresh stamps keep it, a stamp or a missing first line 70 s old ends it, silences rest a minute doubling to 4, faults a minute doubling to 10, and both a minute again after the quiet 10 minutes.",
       "check": "ACpuChildIsDeadOnceItsCpuStopsReading",
       "passes": false
     },
