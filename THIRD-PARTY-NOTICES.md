@@ -11,6 +11,7 @@ The sensor service.
 | Library | License | Source |
 | --- | --- | --- |
 | BlackSharp.Core | MPL-2.0 | https://github.com/Blacktempel/BlackSharp |
+| ChromiumOS EC, which PawnIO.Modules' LpcCrOSEC was ported from | BSD-3-Clause | https://chromium.googlesource.com/chromiumos/platform/ec/ |
 | DiskInfoToolkit | MPL-2.0 | https://github.com/Blacktempel/DiskInfoToolkit |
 | HidSharp | Apache-2.0 | https://software.seekye.com/hidsharp |
 | LibreHardwareMonitorLib | MPL-2.0 | https://github.com/LibreHardwareMonitor/LibreHardwareMonitor |
@@ -20,8 +21,9 @@ The sensor service.
 | Microsoft.Extensions.Logging.Abstractions | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Options | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | Mono.Posix.NETStandard | MIT | https://go.microsoft.com/fwlink/?linkid=869051 |
-| PawnIO.Modules, inside LibreHardwareMonitorLib | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules |
+| PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules/tree/0.2.2 |
 | RAMSPDToolkit-NDD | MPL-2.0 | https://github.com/Blacktempel/RAMSPDToolkit |
 | Serilog | Apache-2.0 | https://github.com/serilog/serilog |
 | Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
@@ -34,10 +36,12 @@ The sensor service.
 | System.IO.Ports | MIT | https://github.com/dotnet/dotnet |
 | System.Management | MIT | https://github.com/dotnet/dotnet |
 | System.ServiceProcess.ServiceController | MIT | https://github.com/dotnet/dotnet |
+| pci.ids 2025.11.16, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | https://pci-ids.ucw.cz/ |
+| usb.ids 2025.09.15, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | http://www.linux-usb.org/usb-ids.html |
 
 ## thermi on Windows
 
-The overlay and the settings window.
+The overlay, the settings window and thermi-cli.
 
 | Library | License | Source |
 | --- | --- | --- |
@@ -48,7 +52,9 @@ The overlay and the settings window.
 | Microsoft.Extensions.Logging.Abstractions | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Options | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | Microsoft.Web.WebView2 | BSD-3-Clause | https://aka.ms/webview |
+| Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | ModelContextProtocol.Core | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
 | Serilog | Apache-2.0 | https://github.com/serilog/serilog |
 | Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
@@ -63,6 +69,7 @@ The sensor service.
 
 | Library | License | Source |
 | --- | --- | --- |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | System.CommandLine | MIT | https://github.com/dotnet/dotnet |
 
 ## thermi on Linux
@@ -94,6 +101,7 @@ The overlay, the settings window and thermi-cli.
 | Microsoft.Extensions.Logging.Abstractions | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Options | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | ModelContextProtocol.Core | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
 | Serilog | Apache-2.0 | https://github.com/serilog/serilog |
 | Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
@@ -207,6 +215,8 @@ Built into thermi.exe, and beside thermi on Linux; only what the page imports en
 | tabster | MIT | https://www.npmjs.com/package/tabster |
 | tslib | 0BSD | https://www.npmjs.com/package/tslib |
 | use-sync-external-store | MIT | https://www.npmjs.com/package/use-sync-external-store |
+
+What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.14, and Windows Forms' in https://github.com/dotnet/dotnet/blob/v10.0.14/src/winforms/THIRD-PARTY-NOTICES.TXT.
 
 thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries GirCore binds come from the distribution, as the packages' dependencies.
 
@@ -721,7 +731,41 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ````
 
-### BSD-3-Clause
+### BSD-3-Clause, text 1 of 3
+
+ChromiumOS EC, which PawnIO.Modules' LpcCrOSEC was ported from
+
+````text
+Copyright 2010 The ChromiumOS Authors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
+### BSD-3-Clause, text 2 of 3
 
 Microsoft.Web.WebView2
 
@@ -755,15 +799,37 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````
 
-### LGPL-2.1-or-later
+### BSD-3-Clause, text 3 of 3
 
-PawnIO.Modules, inside LibreHardwareMonitorLib
+pci.ids 2025.11.16, inside DiskInfoToolkit; usb.ids 2025.09.15, inside DiskInfoToolkit
 
 ````text
+Copyright (c) Martin Mares and Albert Pool
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
+### LGPL-2.1-or-later
+
+PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib
+
+````text
+Copyright (C) 2007 - 2014 Jean Delvare <jdelvare@suse.de>, in Linux's i2c-i801.c, which SmbusI801 was ported from
+Copyright (C) 2010 Intel Corporation, David Woodhouse <dwmw2@infradead.org>, in Linux's i2c-i801.c, which SmbusI801 was ported from
 Copyright (C) 2023 namazso <admin@namazso.eu>
 Copyright (C) 2025 Adam Honse <calcprogrammer1@gmail.com>
 Copyright (C) 2025 Steve-Tech <me@stevetech.au>
 Copyright (C) 2025 namazso <admin@namazso.eu>
+Copyright (c) 1998 - 2002 Frodo Looijaard <frodol@dds.nl> and Philip Edelbrock <phil@netroedge.com>, in Linux's i2c-piix4.c (GPL-2.0-or-later), which SmbusPIIX4 was ported from
+Copyright (c) 1998 - 2002 Frodo Looijaard <frodol@dds.nl>, Philip Edelbrock <phil@netroedge.com>, and Mark D. Studebaker <mdsxyz123@yahoo.com>, in Linux's i2c-i801.c (GPL-2.0-or-later), which SmbusI801 was ported from
 
 GNU LESSER GENERAL PUBLIC LICENSE
 
@@ -945,9 +1011,10 @@ That's all there is to it!
 
 ### MIT, text 1 of 16
 
-@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
+@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained; Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
 
 ````text
+Copyright (c) .NET Foundation and Contributors
 Copyright (c) 2014-present Sebastian McKenzie and other contributors
 Copyright (c) 2016-present Sultan Tarimo
 Copyright (c) 2020 Gir-Core
