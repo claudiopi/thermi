@@ -33,7 +33,9 @@ internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, b
 /// more than a snapshot may be old, then as missing, so a drive read every few seconds keeps them between its reads and
 /// for as long after a read that failed. See docs/adr/0015-a-stalled-device-holds-back-none.md. An update that took
 /// longer than its patience, or failed, is told to <c>slow</c> once it returns, with its failure, at most once a minute a
-/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>.
+/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>. A device with a
+/// <see cref="DeviceUpdate.Rest"/>, as a GPU whose driver may be resetting, is late from an update that failed or stalled
+/// and is not updated again for its rest from when that update came due.
 /// </summary>
 internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, Exception?> slow, Action hung, TimeSpan patience)
 {
@@ -46,6 +48,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     private readonly Dictionary<string, long> _updated = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _late = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _said = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _resting = new(StringComparer.Ordinal);
 
     /// <summary>Whether an update is still running, which closing the library or scanning it again must not pull from under.</summary>
     public bool Busy => _running.Values.Any(running => !running.Update.IsCompleted);
@@ -57,7 +60,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         foreach (var device in devices)
         {
             stop.ThrowIfCancellationRequested();
-            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due ? await UpdateAsync(device, stop) : Kept(device.Id);
+            read[device.Id] = !_running.ContainsKey(device.Id) && device.Due && !Resting(device) ? await UpdateAsync(device, stop) : Kept(device.Id);
         }
 
         return read;
@@ -72,7 +75,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         await update.WaitAsync(patience, time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (!update.IsCompleted)
         {
-            _running[device.Id] = new Running(device.Name, update, began, time);
+            _running[device.Id] = new Running(device.Name, update, began, time) { Rest = device.Rest };
             _late.TryAdd(device.Id, began);
             return Kept(device.Id);
         }
@@ -81,6 +84,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         // One that never read, as a device the library lists but cannot read, is left out every second without a word.
         if (!update.IsCompletedSuccessfully)
         {
+            Rest(device.Id, device.Rest, began);
             if (!_updated.ContainsKey(device.Id))
             {
                 _ = update.Exception;
@@ -119,6 +123,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
                 Read(id, ended);
             }
 
+            Rest(id, running.Rest, running.Began);
             Say(id, running.Name, time.GetElapsedTime(running.Began, ended), running.Update.Exception, ended);
         }
     }
@@ -127,6 +132,19 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     {
         _updated[id] = ended;
         _late.Remove(id);
+    }
+
+    private bool Resting(DeviceUpdate device) =>
+        _resting.TryGetValue(device.Id, out var since) && time.GetElapsedTime(since) < device.Rest;
+
+    // A driver that is resetting is asked nothing while it rests, and what it read last goes out as any late device's.
+    private void Rest(string id, TimeSpan rest, long began)
+    {
+        if (rest > TimeSpan.Zero)
+        {
+            _resting[id] = began;
+            _late.TryAdd(id, began);
+        }
     }
 
     // Reading the failure observes it, so it is no unobserved task exception; a task's own wraps the update's.
@@ -160,6 +178,8 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         }
 
         public string Name { get; }
+
+        public TimeSpan Rest { get; init; }
 
         public Task Update { get; }
 

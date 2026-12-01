@@ -44,6 +44,12 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     /// </summary>
     public static TimeSpan RescanEvery { get; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// How long a GPU whose update failed or stalled is left alone: its driver may be resetting after a TDR, which takes
+    /// seconds, and is best asked nothing through NVAPI and NVML until it is back.
+    /// </summary>
+    public static TimeSpan GpuRest { get; } = TimeSpan.FromMinutes(1);
+
     public async Task<Snapshot> ReadAsync(CancellationToken stop)
     {
         await _gate.WaitAsync(stop);
@@ -71,7 +77,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                     each.Device.Identifier.ToString(),
                     each.Device.Name,
                     () => _threads.Run(each.Device.Update),
-                    Due: each.Pace == _reads || drivesDue))],
+                    Due: each.Pace == _reads || drivesDue) { Rest = RestOf(each.Device) })],
                 stop);
             var sensors = new List<RawSensor>();
             foreach (var (device, pace) in devices)
@@ -110,6 +116,9 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     // A device and the ones on it, each updated on its own, as the library's own update visits them.
     private static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
+
+    private static TimeSpan RestOf(IHardware hardware) =>
+        hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel ? GpuRest : TimeSpan.Zero;
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 
