@@ -1,6 +1,6 @@
 {
-  "message": "passing",
   "label": "CI",
-  "color": "brightgreen",
-  "schemaVersion": 1
+  "schemaVersion": 1,
+  "message": "passing",
+  "color": "brightgreen"
 }
