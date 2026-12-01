@@ -2,18 +2,14 @@ namespace Thermi.Core.Sensors.Gpus;
 
 /// <summary>
 /// When the next GPUs' process may start (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). A death rests the
-/// GPUs <see cref="FirstRest"/>, doubling while children keep dying up to <see cref="MostRest"/>, and back to the first
-/// once the GPUs read for <see cref="Quiet"/> with no death: a death is the strongest sign of a resetting driver. An ask
-/// for a successor less than <see cref="Quiet"/> after the last one was answered is held back the same way, so a GPU that
-/// fails in every child costs one opening each rest. Tests give a shorter first rest, and the rest scale with it.
+/// GPUs <see cref="FirstRest"/>, doubling while children keep dying up to ten first rests, and back to the first once the
+/// GPUs read for ten first rests with no death: a death is the strongest sign of a resetting driver. An ask for a successor
+/// less than ten first rests after the last one was answered is held back the same way, so a GPU that fails in every child
+/// costs one opening each rest. Tests give a shorter first rest, and the rest scale with it.
 /// </summary>
 public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
 {
     public static readonly TimeSpan FirstRest = TimeSpan.FromMinutes(1);
-
-    public static readonly TimeSpan MostRest = FirstRest * 10;
-
-    public static readonly TimeSpan Quiet = FirstRest * 10;
 
     private int _deaths;
     private int _asks;
@@ -22,11 +18,6 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
     private bool _asked;
     private long? _until;
 
-    public ChildRests(TimeProvider time)
-        : this(time, FirstRest)
-    {
-    }
-
     public TimeSpan Left => _until is { } until && time.GetElapsedTime(time.GetTimestamp(), until) is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero;
 
     public void Read() => _readingSince ??= time.GetTimestamp();
@@ -34,7 +25,8 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
     public void Died()
     {
         var now = time.GetTimestamp();
-        if (_readingSince is { } since && time.GetElapsedTime(since, now) >= firstRest * 10)
+        // Reading counts only past the last rest: an old child read on through it, as successors kept dying, is no quiet.
+        if (_readingSince is { } since && time.GetElapsedTime(Math.Max(since, _until ?? since), now) >= firstRest * 10)
         {
             _deaths = 0;
         }

@@ -161,7 +161,8 @@ try {
     $named = @($instances.Values | Where-Object { $_ })
     if ($named) {
         $paths = $named | ForEach-Object { "\Process V2($_)\% Processor Time", "\Process V2($_)\Private Bytes" }
-        $samples = (Get-Counter $paths -SampleInterval 1 -MaxSamples $Seconds).CounterSamples
+        # A process that ends meanwhile, as a GPUs' process replaced, ends its series: the run then fails as replaced.
+        $samples = (Get-Counter $paths -SampleInterval 1 -MaxSamples $Seconds -ErrorAction SilentlyContinue).CounterSamples
     }
     else {
         Start-Sleep -Seconds $Seconds
@@ -170,7 +171,7 @@ try {
     $after = @{}; foreach ($part in $parts) { $after[$part] = Get-Cpu $found.$part }
     Assert-Seen 'as it ended'
     $trouble = @(Get-HostTrouble $since)
-    $replaced = $found.Service -and $found.Gpus -ne (Get-Thermi).Gpus
+    $replaced = $found.Service -and $found.Gpus -ne $(try { (Get-Thermi).Gpus } catch { $null })
 
     $rows = foreach ($part in $parts) {
         if ($found.$part.Count -eq 0) { continue }
@@ -194,15 +195,18 @@ try {
         $cpu = ($mine | Where-Object Path -like '*% processor time' | Measure-Object CookedValue -Sum).Sum / $Seconds
         $private = ($mine | Where-Object Path -like '*private bytes' | Measure-Object CookedValue -Sum).Sum / $Seconds / 1MB
         $memory, $budget = $sensors[$part]
+        # A counter that could not be read gives nothing, or 0 with a bad status: a series with seconds missing measures none.
+        $whole = @($mine | Where-Object Status -eq 0).Count -ge $of.Count * 2 * $Seconds
         $rows = @($rows) + [pscustomobject]@{
             Part = $part; Processes = $of.Count; CpuPercent = [Math]::Round($cpu, 2); PrivateMB = [Math]::Round($private, 1)
-            Budget = "$memory MB, $budget % CPU"; Within = $private -lt $memory -and $cpu -lt $budget
+            Budget = "$memory MB, $budget % CPU"; Within = $whole -and $private -lt $memory -and $cpu -lt $budget
         }
     }
     Write-Host "thermi over $([Math]::Round($elapsed)) s, CPU as a percent of one core, from $Exe"
     $rows | Format-Table -AutoSize | Out-Host
     if ($found.Service -and -not $found.Gpus) { Write-Host 'The sensor host runs no GPUs'' process.' }
-    if ($replaced) { Write-Host 'The GPUs'' process was replaced or ended during the run.' }
+    # The host replaces it every 10 minutes, so about one run in ten meets that: run it again.
+    if ($replaced) { Write-Host 'The GPUs'' process was replaced or ended during the run: run it again, and if again, look at the host''s log.' }
     $trouble | ForEach-Object { Write-Host "The sensor host logged: $_" }
     if (($rows | Where-Object { -not $_.Within }) -or ($found.Service -and -not $found.Gpus) -or $replaced -or $trouble) { exit 1 }
 }

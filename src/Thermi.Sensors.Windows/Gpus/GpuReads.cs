@@ -57,5 +57,5 @@ internal sealed class GpuReads : IGpuSource
 
     // Named as the host names the device's sensors, so it tells a GPU it kept by its name.
     private void Said(string name, TimeSpan took, Exception? failed) =>
-        _slow.Add(new SlowRead(ReadingRules.NameOf(name), took.TotalSeconds, failed is null ? null : $"{failed.GetType().Name}: {failed.Message}"));
+        _slow.Add(new SlowRead(ReadingRules.NameOf(name), took.TotalSeconds, HostSensorSource.Failure(failed)));
 }

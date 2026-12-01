@@ -24,8 +24,8 @@
     },
     {
       "id": "A4",
-      "covers": ["R10", "R11", "R18"],
-      "description": "Given the tests' executable as the host, when a first read comes with the child's first line before the 2 s wait ends, after it, during a rest, and after the child ended a minute past the last read, and when the user's host ends, then the first snapshot holds the GPUs, leaves them out with a warning in the host's log, and does not wait, a read after the end starts a child and waits for it, and the child ends a minute after the last read and with the user's host.",
+      "covers": ["R10", "R11", "R16", "R18"],
+      "description": "Given the tests' executable as the host, when a first read comes with the child's first line before the 2 s wait ends, after it, during a rest, and after the child ended a minute past the last read, and when the user's host ends, then the first snapshot holds the GPUs, leaves them out with a warning in the host's log, and does not wait, a read after the end starts a child and waits for it, and the child ends a minute after the last read and with the user's host; and when a successor asks again soon after the last ask was answered, no child starts until its rest has passed.",
       "check": "TheGpuChildLivesWhileTheHostReads",
       "passes": true
     },

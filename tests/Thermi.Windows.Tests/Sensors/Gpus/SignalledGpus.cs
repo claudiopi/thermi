@@ -73,7 +73,7 @@ internal sealed class SignalledGpus : IGpuSource
         var now = TimeProvider.System.GetTimestamp();
         return new GpuLine(_gpus)
         {
-            Read = _gpus.Select(sensor => GpuLines.DeviceOf(sensor.Id)).Distinct().ToDictionary(id => id, _ => now, StringComparer.Ordinal),
+            Read = _gpus.Select(SensorMap.DeviceIdOf).Distinct().ToDictionary(id => id, _ => now, StringComparer.Ordinal),
             Successor = signal == "ask",
             Slow = signal switch
             {
