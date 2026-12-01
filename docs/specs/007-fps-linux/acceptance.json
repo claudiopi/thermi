@@ -1,0 +1,54 @@
+{
+  "spec": "007-fps-linux",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R6", "R9"],
+      "description": "Given a Vulkan program of the tests' own on lavapipe presenting to a headless surface at a set rate through the layer built from source, alone or beside MangoHud's layer, with the service serving a recorded tree, when it presents for 5 s, then the service's frame slots hold its process, by the id the kernel gives, with FPS within 1 of its rate, its frame time and its lows, and every present returned what it returns without the layer.",
+      "check": "TheLayerTellsTheServiceEveryPresent",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R6", "R7", "R8"],
+      "description": "Given the same program presenting at a set rate, when a table of cases meets it: no service, a service that stops reading, a person's own process holding the socket's name, the loader's switch set, and the layer's own exclusions (a program in its folder, a compositor, a game on its list), then the program presents at its rate as without the layer and never stalls, the squatter receives nothing, and the service counts no frame where the layer is off.",
+      "check": "TheLayerNeverHoldsAGameBack",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R8", "R10"],
+      "description": "Given the service serving a recorded tree, when a table of clients connect to the frames' socket: one that sends what is no message, one that sends faster than a message every 50 ms, a fifth connection of one user, one whose times go back or run ahead of the clock, and one that writes another process's id, then each is dropped or its messages ignored as the requirement says, the others' frames still count, and every frame counts for the process the kernel names.",
+      "check": "TheFramesSocketTakesOnlyWellFormedFrames",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R2"],
+      "description": "Given a compositor of the test's own, GNOME Shell, KWin, Sway and an X11 desktop, with the Vulkan program full screen and a second one presenting faster in a window, and thermi running with an FPS item, when the full-screen one is in front, then the window in front loses the focus to the second, then the overlay, the settings window and thermi-cli read the full-screen program's FPS throughout, and thermi-cli with no overlay running reads no game.",
+      "check": "TheOverlayShowsTheFpsOfTheGameInFront",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R3", "R4"],
+      "description": "Given Linux snapshots with frame slots and a front app that presents through no layer, a service with no layer installed, a service whose frames' socket name was held, and no overlay to ask, when the default overlay and the window's items are laid out and status answers, then FPS items take no room in the overlay, the window shows them as missing and never 0, and the catalog and status say why: no frames from that app, the package FPS needs, the socket held, or no overlay running.",
+      "check": "LinuxSaysWhyFpsIsMissing",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R5"],
+      "description": "Given each distribution's clean container with the Vulkan loader and lavapipe, when the built thermi package is installed, then removed, and thermi-sensors installed alone, then the loader lists thermi's layer with thermi installed, for the container's architecture, and lists none after the removal or with thermi-sensors alone.",
+      "check": "ThePackageBringsTheLayer",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R11"],
+      "description": "Given the Vulkan program presenting through the layer, when thermi-sensors --frames records it for 3 s, then each line holds its process id and a time, the count matches what it presented, and no line names a program.",
+      "check": "TheServiceRecordsTheLayersFrames",
+      "passes": false
+    }
+  ]
+}
