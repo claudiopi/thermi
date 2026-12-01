@@ -4,4 +4,4 @@
 
 ## Open
 
-- The privacy policy names `AUTOUPDATES` once pull request 41, which adds it, merges.
+Nothing.
