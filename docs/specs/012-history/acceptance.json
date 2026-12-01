@@ -78,7 +78,7 @@
         "R14",
         "R15"
       ],
-      "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, and Zoom out is pressed, then the chart shows what the bridge answers for each span asked, a knob still moves its line, every control is reached and named by the keyboard, and axe finds nothing.",
+      "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, Zoom out is pressed, a span with nothing recorded is zoomed and moved, and a press is taken back, then the chart shows what the bridge answers for each span asked, a knob still moves its line, a press taken back zooms nothing, every control is reached and named by the keyboard, and axe finds nothing.",
       "check": "TheChartZoomsThroughTheHistory",
       "passes": true
     },
@@ -88,7 +88,7 @@
         "R11",
         "R12"
       ],
-      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, and after a confirm the card says the size the bridge answers then.",
+      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says nothing was cleared, and after a confirm the card says the size the bridge answers then.",
       "check": "TheHistoryCardTurnsItOffAndClears",
       "passes": true
     },
@@ -97,7 +97,7 @@
       "covers": [
         "R17"
       ],
-      "description": "Given an item's chart on a span from the history, when Export… is chosen and the person picks a file, and when the person cancels the dialog, then the file holds the chart's periods in history --csv's columns, and a cancel writes nothing.",
+      "description": "Given an item's chart with an offset on a span from the history, when Export… is chosen and the person picks a file, and when the person cancels the dialog, then the file holds the chart's periods in history --csv's columns under item:<id>, in UTF-8 behind its byte order mark, and a cancel writes nothing.",
       "check": "TheWindowExportsTheShownSpan",
       "passes": true
     },
@@ -107,7 +107,7 @@
         "R19",
         "R21"
       ],
-      "description": "Given a recorded archive and a table of calls (no argument, ids with an item and a step, a span by --last, one by --from and --to, bad arguments), each with neither the sensors nor thermi running, from a raised and a remote caller where agents only read too, when thermi-cli history runs, then each answers the span and step it used, each series' summary, points only with a step, at whole minutes or hours and at most 1000, validates against its schema, makes no folder or file, and bad arguments end with 2.",
+      "description": "Given a recorded archive and a table of calls (no argument, ids with an item and a step, a span by --last or by --from and --to, a month reaching hours whose minutes are gone, bad arguments), each with neither the sensors nor thermi running, from a raised and a remote caller where agents only read too, when thermi-cli history runs, then each answers the span and step it used, each series' summary, points only with a step, at whole minutes or hours, an hour where only hours are kept, and at most 1000, validates against its schema, makes no folder or file, and bad arguments end with 2.",
       "check": "TheAgentsReadTheHistory",
       "passes": true
     },
@@ -126,7 +126,7 @@
         "R22",
         "R21"
       ],
-      "description": "Given a recorded archive, when history --csv names a new file, one that is there, and a new file from a raised caller, then the new file holds a row per series and period with its UTC start, id, unit, lowest, average, highest and readings, a text starting with = quoted, the answer its path and rows, and the file that is there, or the raised call, writes nothing and ends with 1.",
+      "description": "Given a recorded archive, when history --csv names a new file, one that is there, and a new file from a raised caller, then the new file holds a row per series and period with its UTC start, id, unit, lowest, average, highest and readings, a text starting with =, +, - or @ quoted, in UTF-8 behind its byte order mark, the answer its path and rows, and the file that is there, or the raised call, writes nothing and ends with 1.",
       "check": "TheHistoryExportsToCsv",
       "passes": true
     },
