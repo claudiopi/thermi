@@ -86,3 +86,31 @@ public sealed record PreviewAnswer(int Overlay, float Scale, int Width, int Heig
 
     public int Schema { get; init; } = AgentSchema.Current;
 }
+
+/// <summary>A part a report could not take: what it is, where it was looked for, and why, in English.</summary>
+public sealed record ReportGap(string Part, string Where, string Why);
+
+/// <summary>
+/// A report written: the zip at <see cref="Path"/>, <see cref="Bytes"/> long, the files it holds by their names in it, and
+/// each part it could not take or left out. <see cref="CopyDumps"/> is, on Windows, the command an administrator's PowerShell
+/// copies the service's dumps with, which no report holds; <see cref="DumpsHold"/>, on Linux with its cores, what they hold.
+/// </summary>
+public sealed record ReportAnswer(string Path, long Bytes, IReadOnlyList<string> Holds, IReadOnlyList<ReportGap> Missing)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    /// <summary>Whether the names of the PC, its person and its network were kept, as the person asked, or replaced.</summary>
+    public bool NamesKept { get; init; }
+
+    public string? CopyDumps { get; init; }
+
+    public string? DumpsHold { get; init; }
+}
+
+/// <summary>A report's own <c>report.json</c>: where it was made, thermi's version and the OS's, and what it could not take.</summary>
+public sealed record ReportAbout(string Thermi, string Os, string Architecture, DateTimeOffset At, IReadOnlyList<ReportGap> Missing)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    public bool NamesKept { get; init; }
+}

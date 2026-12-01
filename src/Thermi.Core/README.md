@@ -23,6 +23,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Pipe` | The sensor pipe's and socket's lines: the catalog once, then the values; the broadcast that writes them to every client of each OS's service; the user at a socket's other end; and the feed a host reads them through. |
 | `Bridge` | The interface the settings page calls, and its wire. |
 | `Agents` | The answers of `thermi-cli`, the agents' contract; what the person lets agents do; and the window's AI agents section, how to connect one and what they changed. |
+| `Privacy` | What counts as personal in a text, one rule for a report's placeholders and the repo's recordings. |
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |
 | `Install` | The install folder's layout, the driver's version, the start at sign-in, the user's own sensor host, installing for everyone. |

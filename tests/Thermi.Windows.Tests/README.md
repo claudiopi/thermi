@@ -12,10 +12,11 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Sensors/Gpus` | A sensor host and its GPUs' processes, this assembly again: the host on the recording's devices, and children that write its GPUs, die or fall silent only as their test signals. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
 | `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |
-| `Updates` | The updater, the watchdog's switch and a machine install, on a folder of the test's own. |
+| `Updates` | The updater, the watchdog's switch, a machine install, on a folder of the test's own, and a start beside the overlay before. |
 | `Updates/Catalog` | A release's files and its `thermi.cat`, byte for byte, for the catalog's check. |
 | `Driver` | Installing the driver from the window. |
 | `Logging` | The overlay's and the window's logs, and a child process that ends on a failure, which they log. |
+| `Reports` | What a report takes of Windows' own: the administrator's copy of the dumps, run in both PowerShells, the PC's log folder and the real Application log. |
 | `Processes` | `DesktopProcess`, which starts a process on the test's desktop, unelevated when asked: WebView2 in an elevated process, as on a GitHub runner, starts its browser on the user's desktop instead. |
 | `Scripts` | The repo's own scripts' rules, as the ratchet's on a raise of its baseline, on a git repository of the test's own. |
 | `Acceptance` | The tests a spec's acceptance steps name. |

@@ -23,4 +23,5 @@ export { Sheet, type SheetProps } from './surfaces/Sheet';
 export { Toast, type ToastProps } from './surfaces/Toast';
 export { Tooltip, type TooltipProps } from './surfaces/Tooltip';
 export { KitProvider, useAccent, useContrast, type KitProviderProps } from './theme/KitProvider';
+export { useMeasured } from './measured';
 export { steady } from './steady';

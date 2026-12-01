@@ -27,7 +27,7 @@ internal sealed class GpuReads : IGpuSource
     public GpuReads(TimeProvider time, IGpuDevices gpus, TimeSpan patience, Action hung)
     {
         _gpus = gpus;
-        _updates = new DeviceUpdates(time, Said, hung, patience);
+        _updates = new DeviceUpdates(time, Said, (_, _) => hung(), patience);
     }
 
     public async Task<GpuLine> ReadAsync(CancellationToken stop)

@@ -20,6 +20,7 @@ RegisterWindowMessage
 SetTimer
 FindWindowEx
 GetClassName
+GetWindowText
 GetTopWindow
 EnumWindows
 GetWindow
@@ -301,3 +302,11 @@ IUIAutomationElementArray
 MsiEnumRelatedProducts
 MsiGetProductInfoEx
 MSIINSTALLCONTEXT
+// What names the PC, the person's folder and the Wi-Fi networks the PC knows, which a report replaces with placeholders
+GetComputerNameEx
+GetShortPathName
+WlanOpenHandle
+WlanCloseHandle
+WlanEnumInterfaces
+WlanGetProfileList
+WlanFreeMemory

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -13,8 +14,8 @@ namespace Thermi.Windows.Tests.OnTop;
 /// Another process's windows on a test's desktop, for <see cref="TopmostTests"/>: the overlay ignores what its own process
 /// reorders, so the taskbar it answers must be another's. It is the test assembly started again, which with
 /// <see cref="DesktopVariable"/> set joins that desktop before xunit starts, and raises a window above every other for
-/// each line it reads: "taskbar" one of the taskbar's class, a class of thermi's as itself, any other word one of a class
-/// of its own.
+/// each line it reads: "taskbar" one of the taskbar's class, a class of thermi's as itself, titled thermi as versions
+/// before this one titled it, or after an @ with its program as this one does, any other word one of a class of its own.
 /// </summary>
 internal sealed class OtherProcess : IDisposable
 {
@@ -104,12 +105,14 @@ internal sealed class OtherProcess : IDisposable
         {
             if (!windows.TryGetValue(kind, out var window))
             {
-                var className = kind == "taskbar" ? "Shell_TrayWnd" : kind.StartsWith("thermi-", StringComparison.Ordinal) ? kind : "thermi-test-" + kind;
+                var named = kind.Split('@');
+                var className = named[0] == "taskbar" ? "Shell_TrayWnd"
+                    : named[0].StartsWith("thermi-", StringComparison.Ordinal) ? named[0] : "thermi-test-" + kind;
                 HiddenWindow.Register(className, name => HiddenWindow.Plain(TestWindows.DefaultProcedure, name));
 
                 // Topmost from the start, as a taskbar is: one made topmost only once shown stays under the overlay at its first raise.
                 const WINDOW_EX_STYLE OnTop = WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_TOPMOST;
-                windows[kind] = window = TopLevelWindow.Create(className, OnTop, WINDOW_STYLE.WS_POPUP);
+                windows[kind] = window = TopLevelWindow.Create(className, OnTop, WINDOW_STYLE.WS_POPUP, named.Length > 1 ? ThermiPaths.Own : "thermi");
                 PInvoke.SetWindowPos(window, HWND.HWND_TOPMOST, 0, 0, 200, 40, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
             }
 

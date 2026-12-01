@@ -31,10 +31,11 @@ ADR 0006 kept the sensor service free of any logging library, as fewer dependenc
 ## Consequences
 
 - The service loads Serilog and `Microsoft.Extensions.Logging`, about 2 MB more, within the host's line of ADR 0027's budget table, as `scripts/measure.ps1` checks.
-- Every user of the PC may read the logs; only an administrator reads the dumps, so a report gives the command that copies them, and those of every `dumps` renamed aside, from an administrator's PowerShell into a fresh folder it makes, never a folder to browse.
+- Every user of the PC may read the logs; only an administrator reads the dumps, so a report gives the command that copies them from an administrator's PowerShell into a fresh folder it makes, never a folder to browse. It copies from `dumps` alone, checked again as `AdminFolder.AdminsOnly` checks, with `thermi` above it: a folder renamed aside is one a user may have made and owns, so the report names each instead, and its dumps stay where they are.
 - What to watch: folders renamed aside that a race leaves behind; a setup at each start that keeps losing it, as one does to a user who made `%ProgramData%\thermi` first and denied SYSTEM its deletion, which blocks the rename at every start, not once; a log file a user holds open between two starts, which sends the writes to the next numbered file; an install's setup and the service's at once, as when the service manager starts the service on its own during an install, of which the second can set aside the folder the first just made, costing the first its file log until it starts again; and the time between two starts, in which a rule added to `dumps`, or the folder an administrator deleted, stands until the next check, the dump keys with it.
 
 ## What it replaces in earlier ADRs
 
 - `docs/adr/0006-proven-libraries-for-logging-and-win32.md`: "The sensor service keeps no logging library ... and writes its few errors to the Windows event log" becomes the file logs above, beside the event log.
+- `docs/adr/0024-network-logons-read-the-sensors.md`: "Every write of the command line and of the MCP server asks it" leaves out `report`, which writes only its zip and changes no setting: it asks `AgentRules.ReportRefused`, so a network logon and settings whose agents only read report too, and only a raised caller is refused.
 - `docs/adr/0016-admin-on-demand.md`: the user's host "logs to `%LOCALAPPDATA%\thermi\thermi-sensors.log`" becomes that file rolled as the others are.

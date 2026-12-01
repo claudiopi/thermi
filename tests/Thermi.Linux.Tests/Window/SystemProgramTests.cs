@@ -13,4 +13,17 @@ public sealed class SystemProgramTests
 
         Assert.Equal(0, exit);
     }
+
+    // A program that would write without end, as coredumpctl handing over a core of gigabytes, is cut where the caller stops
+    // reading, ended, and counts as done.
+    [Fact(Timeout = Bound.Test)]
+    public async Task AProgramsOutputIsCutWhereTheCallerStops()
+    {
+        using var to = new MemoryStream();
+
+        var (exit, _) = await SystemProgram.CopyAsync("/usr/bin/yes", [], to, 1_000_000, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(1_000_000, to.Length);
+    }
 }

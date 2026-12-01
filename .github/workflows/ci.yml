@@ -160,11 +160,38 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      # The packages below come from a cache: a slow Ubuntu mirror can take most of the job's hour on them. apt trusts a
+      # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
+      # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that. The
+      # containers' check, in tests/Thermi.Linux.Tests/Container.cs, is its twin: a fix to one goes to both.
+      - id: apt-image
+        run: echo "os=apt-$ImageOS-" >> "$GITHUB_OUTPUT"
+      - id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-image.outputs.os }}
+          restore-keys: ${{ steps.apt-image.outputs.os }}
+      - run: |
+          sudo apt-get update
+          mkdir -p ~/apt-archives
+          cd ~/apt-archives
+          debs=$(ls -1 | grep -E '^[a-z0-9][a-z0-9+.-]*_[^_/]+_[a-z0-9]+\.deb$' || true)
+          ref() { sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g' <<<"$1"; }
+          signed=$(for deb in $debs; do ref "$deb"; done | xargs -r apt-cache show 2>/dev/null \
+            | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
+          kept=0
+          for deb in $debs; do
+            if grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)" <<<"$signed"; then
+              sudo cp "$deb" /var/cache/apt/archives/ && kept=$((kept + 1))
+            fi
+          done
+          echo "Kept $kept of $(find ~/apt-archives -name '*.deb' | wc -l) cached packages, as signed."
       # GNOME Shell headless, on Wayland and on Xvfb, with gjs, which runs the Shell's notifications service; the GTK and
       # Pango thermi paints with, the WebKitGTK its settings window shows its page in, AT-SPI for its menus, ImageMagick for
       # the screenshots, and the system monitor its menu opens.
       - run: >-
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-shell gjs mutter dbus-x11 dbus-user-session
+          sudo apt-get install -y --no-install-recommends gnome-shell gjs mutter dbus-x11 dbus-user-session
           at-spi2-core gir1.2-atspi-2.0 python3-gi libgtk-4-1 libwebkitgtk-6.0-4 imagemagick xvfb xwayland xdotool x11-utils
           gnome-system-monitor fonts-dejavu-core
       # KWin, with kscreen-doctor and Qt on Wayland, which moves its monitors, and Sway, both nested in Xvfb; Weston, which
@@ -172,15 +199,53 @@ jobs:
       # monitors, with xrandr; gtk4-layer-shell, and GTK and Cairo from Python for the tests' own windows and panel; KDE's
       # portal, which takes hotkeys on KWin, with the controls its dialog is made of.
       - run: >-
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends kwin-wayland kscreen qt6-wayland sway
+          sudo apt-get install -y --no-install-recommends kwin-wayland kscreen qt6-wayland sway
           weston xfwm4 xfce4-panel xfconf xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils libgtk4-layer-shell0
           gir1.2-gtk4layershell-1.0 gir1.2-gtk-4.0 python3-gi-cairo mesa-vulkan-drivers xdg-desktop-portal
           xdg-desktop-portal-kde qml6-module-org-kde-kquickcontrols
       # The shells thermi-cli is run from in the tests, beside bash, and the tools the repositories' indexes are written with.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
+      - run: sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
+      # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
+      # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
+      # lists any more is dropped first.
+      - id: apt-save
+        run: |
+          sudo apt-get autoclean
+          rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
+          echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-save.outputs.key }}
       # The tests' own user manager runs in a scope the runner's own delegates, which only a lingering user has.
       - run: sudo loginctl enable-linger "$(id -un)"
-      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # The package tests' containers install from the same mirrors, so what their apt downloads is kept too, a folder per
+      # distribution, which each container checks against its signed index before it takes a file (tests/Thermi.Linux.Tests/Container.cs).
+      - id: container-apt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-apt
+          key: container-apt-
+          restore-keys: container-apt-
+      - run: |
+          mkdir -p ~/container-apt && touch ~/container-apt.before
+          THERMI_APT_CACHE="$HOME/container-apt" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # Saved whatever the tests ended with, under a name of what it holds, when that differs from what was restored.
+      - id: container-apt-key
+        if: always()
+        run: |
+          for folder in ~/container-apt/*/; do
+            [ -d "$folder" ] || continue
+            new=$(find "$folder" -name '*.deb' -newer ~/container-apt.before | wc -l)
+            echo "$(basename "$folder"): $(find "$folder" -name '*.deb' | wc -l) kept, $new of them new"
+          done
+          echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.container-apt-key.outputs.key != steps.container-apt.outputs.cache-matched-key
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-apt
+          key: ${{ steps.container-apt-key.outputs.key }}
       # What the job measured, for the 📊 Stats dashboard.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -286,6 +351,10 @@ jobs:
           . ./scripts/publish.ps1
           Publish-Thermi artifacts/ci-crash-test x64 '' -CrashTest
           if (-not (Test-CrashTest artifacts/ci-crash-test)) { throw 'The crash-test build carries no ThermiCrashTest mark.' }
+          # And the signatures' check proved to trip: a vendor's assembly altered after its signature no longer passes.
+          [IO.File]::AppendAllText((Resolve-Path artifacts/ci-crash-test/Microsoft.Web.WebView2.Core.dll).Path, ' ')
+          try { Assert-VendorsSigned artifacts/ci-crash-test; $said = '' } catch { $said = "$_" }
+          if ($said -notlike '*Microsoft.Web.WebView2.Core.dll*') { throw "The signatures' check missed a vendor's broken signature: $said" }
       # A pull request's build, unsigned, to install on a test PC before it merges; never a fork's.
       - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

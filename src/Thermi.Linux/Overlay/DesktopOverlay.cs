@@ -274,8 +274,9 @@ internal sealed class DesktopOverlay : IDisposable
         Tips.Left();
         _frame?.Dispose();
         _frame = null;
+        // No release nor leave comes from a surface gone. Its press ends with no drop: Hide runs within the host's repaint,
+        // which a drop would run again.
         Pointer.Let();
-        // Its menu goes with it, without a word of its surface's.
         Pointer.MenuClosed();
         Forget();
         return _parts.Call(_parts.Surfaces.Hide((uint)_index));

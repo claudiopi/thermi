@@ -84,12 +84,11 @@
       "covers": [
         "R14",
         "R15",
-        "R20",
         "R24"
       ],
       "description": "Given recorded event log lines of thermi's source and of Windows' crash events naming thermi or another program, when report runs with the sensors serving, with them stopped, with the settings broken, with a file it cannot read, and with --out naming a file that exists, then the zip holds every part R14 names and only thermi's events, no hardware dump, says why a part is missing, ends with 0, and refuses to overwrite with 1.",
       "check": "TheReportGathersWhatABugNeeds",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A10",
@@ -98,7 +97,7 @@
       ],
       "description": "Given a raised caller, and a remote one on settings whose agents only read, when report is asked, then the raised one is refused, and the remote one writes the zip.",
       "check": "AReportIsRefusedOnlyToARaisedCaller",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A11",
@@ -107,7 +106,7 @@
       ],
       "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes.",
       "check": "AReportNamesNoPcUserOrNetwork",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A12",
@@ -115,9 +114,9 @@
         "R18",
         "R19"
       ],
-      "description": "Given the service's dumps in a folder only administrators read and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's Copy-Item command for the dumps and names what it left out.",
+      "description": "Given the service's dumps beside and among the PC's logs, a folder of dumps set aside and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's PowerShell command that copies %ProgramData%\\thermi\\dumps alone, names the folder set aside as not copied, and names what it left out.",
       "check": "TheServicesDumpsAreCopiedByAnAdministrator",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A13",
@@ -126,7 +125,7 @@
       ],
       "description": "Given the MCP server, when its tools are listed and report is called four times, then report takes no argument and is marked as writing, each answer names a zip in the reports folder, and the three newest are kept.",
       "check": "TheMcpServerOffersTheReport",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A14",
@@ -138,7 +137,16 @@
       ],
       "description": "Given a table of recorded systems (a readable journal, a user outside its groups, coredumpctl's cores, apport's crash files, neither), when report runs on Linux without and with --dumps, then the zip holds thermi's journal lines from the last 7 days, the cores only with --dumps, the newest three past 20 MB with one over 200 MB only listed and a warning that they hold memory, without the right names the three groups, and with neither tool says the system keeps no core dumps.",
       "check": "TheLinuxReportReadsTheJournalAndItsCores",
-      "passes": false
+      "passes": true
+    },
+    {
+      "id": "A15",
+      "covers": [
+        "R20"
+      ],
+      "description": "Given thermi-cli's code, the report's among it, when it is read, then none of it reaches the elevated mode, a UAC prompt, the service manager or an install, on Windows or Linux.",
+      "check": "AgentsNeverElevate",
+      "passes": true
     }
   ]
 }

@@ -111,7 +111,7 @@ public sealed class SensorClientTests : IAsyncDisposable
     }
 
     // Stopped once the host is gone, which the log says; then the client waits 2 s on the clock and reads again from the
-    // host that came back.
+    // host that came back, which the log says too, so a loss the service recovers from leaves both ends in it.
     // When a host that stays connected counts as stale is the snapshot's, in PipeTests.
     [Fact]
     public async Task WhenTheHostGoesTheClientSaysSoAndReconnectsTwoSecondsLater()
@@ -133,12 +133,14 @@ public sealed class SensorClientTests : IAsyncDisposable
         await SendAsync(back, Line(NoAdmin));
         var again = await NextAsync();
         states.Add(client.State);
+        await SendAsync(back, Line(NoAdmin));
+        await NextAsync();
 
         Assert.False(early, "The client came back before its 2 s.");
         Assert.Equal(NoAdmin.Sensors, again?.Sensors);
         Assert.Equal([ServiceState.Stopped, ServiceState.Running], states);
         Assert.False(client.Taken);
-        Assert.Equal(LogLevel.Warning, Assert.Single(_log.Entries).Level);
+        Assert.Equal([LogLevel.Warning, LogLevel.Information], _log.Entries.Select(entry => entry.Level));
     }
 
     // Windows woke after an hour asleep: the client reads from a new connection at once, without the 2 s wait, and while it

@@ -32,6 +32,9 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
     // When the last snapshot came, on the reader's thread alone; null before the first of a connection.
     private long? _heardAt;
 
+    // When a connection that was read was lost, on the reader's thread alone; null once readings came again.
+    private long? _lostAt;
+
     public event EventHandler? Received;
 
     public Snapshot? Latest => _latest.Current;
@@ -163,13 +166,21 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
         // The service restarts on its own.
     }
 
-    // A pause long enough to show as stale is said once it ends, so the log tells a service that paused from one that went.
+    // A pause long enough to show as stale is said once it ends, so the log tells a service that paused from one that went;
+    // a loss likewise, so a recovered one does not read as readings that never came back.
     private void Receive(Snapshot snapshot)
     {
         var now = time.GetTimestamp();
         if (_heardAt is { } heard && time.GetElapsedTime(heard, now) is var gap && gap > LatestSnapshot.MaxAge)
         {
             log.ReadingsPaused(Math.Round(gap.TotalSeconds, 1));
+        }
+
+        if (_lostAt is { } lost)
+        {
+            var away = Math.Round(time.GetElapsedTime(lost, now).TotalSeconds, 1);
+            log.SensorsBack(away);
+            _lostAt = null;
         }
 
         _heardAt = now;
@@ -184,6 +195,7 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
         {
             log.SensorsLost(Math.Round(time.GetElapsedTime(heard).TotalSeconds, 1), reason);
             _heardAt = null;
+            _lostAt = time.GetTimestamp();
         }
     }
 

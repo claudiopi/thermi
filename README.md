@@ -42,6 +42,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
 - 0.9 doesn't update itself: to update, download the new version and install it over the old one.
+- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. The PawnIO driver stays, with its own entry in Installed apps, and so do your settings: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
 
@@ -97,8 +98,23 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
-- It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+Signing starts with the first release built through SignPath. Until then, the files on GitHub's releases are unsigned.
+
+| Role | Who |
+| --- | --- |
+| Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
+| Approvers | [claudiopi](https://github.com/claudiopi) |
+
+Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
+
+Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 
 ## Tested on
 

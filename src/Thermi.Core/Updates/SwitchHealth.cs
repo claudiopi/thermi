@@ -101,11 +101,13 @@ public static class SwitchHealth
 
     /// <summary>
     /// The state once <paramref name="self"/> was installed by hand, from an MSI or a script: the PC runs it, with no
-    /// probation, and a version ready that is not later than it is dropped, or the PC would switch back down to it.
+    /// probation, and a version ready that is not later than it is dropped, or the PC would switch back down to it. Its
+    /// overlays switch as an urgent version's do, as the person who ran the install waits to see it, not three idle minutes.
     /// </summary>
     public static UpdateState InstalledByHand(UpdateState state, ReleaseVersion self) => state with
     {
         Installed = self,
+        InstalledUrgent = true,
         Probation = null,
         Refused = null,
         SwitchAfter = null,

@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Logging;
+using Thermi.App.Ping;
+using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
-using Thermi.App.Ping;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 
@@ -13,7 +16,8 @@ namespace Thermi.Cli.Agents;
 /// What an agent's command reaches outside thermi's own logic, which each OS's host answers and tests replace: the
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
-/// monitors, the keys AltGr types with, the fan finder's load and the file that says when it last ran, and the painter.
+/// monitors, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter, and
+/// what a report gathers of the OS's: the log folders, the event log or the journal, the core dumps and the PC's names.
 /// </summary>
 internal interface IAgentEnvironment
 {
@@ -81,6 +85,53 @@ internal interface IAgentEnvironment
 
     /// <summary>The size <see cref="Paint"/> would paint at, in pixels, without painting.</summary>
     (int Width, int Height) Measure(ThermiConfig settings, int overlay, Snapshot snapshot, float scale);
+
+    /// <summary>The folder a relative path starts from.</summary>
+    string Here => Environment.CurrentDirectory;
+
+    /// <summary>The folder of the person's own logs, thermi's, the window's, the agents' and a per-user host's.</summary>
+    string UserLogs => ThermiLog.Folder;
+
+    /// <summary>
+    /// The folder of the logs the processes that run for the PC write, and why they are not to be trusted where they are not;
+    /// or null where the OS's own log keeps them, or a per-user install's process writes the person's own.
+    /// </summary>
+    PcLogFolder? PcLogs => null;
+
+    /// <summary>The folders the service's dumps were in before they were set aside, which the copy of the dumps never reads.</summary>
+    IReadOnlyList<string> AsideDumps => [];
+
+    /// <summary>The SID of the Windows account thermi-cli runs as, which an administrator's copy of the dumps lets read them.</summary>
+    string? UserSid => null;
+
+    /// <summary>What names this PC and its person that no pattern finds, which a report replaces.</summary>
+    Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(new PersonalFacts
+    {
+        Pc = Environment.MachineName,
+        User = Environment.UserName,
+        Folders = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)],
+    });
+
+    /// <summary>
+    /// Since <paramref name="since"/>, each event of thermi's source in the event log, and of Windows' crash events, as its
+    /// XML, for <see cref="EventLines"/> to pick thermi's from; null where the OS has no event log. An
+    /// <see cref="IOException"/> or an <see cref="UnauthorizedAccessException"/> says why it could not be read.
+    /// </summary>
+    IReadOnlyList<string>? Events(DateTimeOffset since) => null;
+
+    /// <summary>The journal's entries of thermi's units since <paramref name="since"/>, or null where the OS keeps none.</summary>
+    Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => Task.FromResult<JournalRead?>(null);
+
+    /// <summary>Where the system keeps its processes' core dumps, which a report takes the user's own of with <c>--dumps</c>.</summary>
+    Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(KeptCores.None);
+
+    /// <summary>
+    /// Writes <paramref name="core"/>, which <c>coredumpctl</c> keeps, to <paramref name="to"/> as it is handed over: that of
+    /// its process, executable and time, never another's a reused process id names; and stops at <paramref name="most"/>
+    /// bytes, so a core of gigabytes is never written whole. An <see cref="IOException"/> says why it could not be.
+    /// </summary>
+    Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop) =>
+        throw new NotSupportedException("This OS keeps no core dumps for coredumpctl.");
 }
 
 /// <summary>A picture as a PNG file holds it, <see cref="Width"/> by <see cref="Height"/> pixels.</summary>

@@ -1,6 +1,6 @@
 # 010-crash-reports: Tasks
 
-**Status**: draft. Progress: 10 of 15 tasks. Current block: B3.
+**Status**: approved. Progress: 15 of 15 tasks. Current block: none; a person runs the release check "A crash report".
 
 ## B1. Logs
 
@@ -19,12 +19,12 @@
 
 ## B3. The report
 
-- [ ] T9. `PersonalData` in Core, shared with `RepoRulesTests` (R17).
-- [ ] T10. `thermi-cli report` on Windows: the zip, its answer, its default name, the limits, the dumps, and `AgentRules`' refusal of a raised caller (R14–R16, R18–R20, R24).
-- [ ] T11. `report` on Linux, from the journal, `coredumpctl` and apport, from recorded fixtures (R22, R23).
-- [ ] T12. The MCP tool, and the answer's schema in `docs/agents` (R21).
+- [x] T9. `PersonalData` in Core, shared with `RepoRulesTests` (R17).
+- [x] T10. `thermi-cli report` on Windows: the zip, its answer, its default name, the limits, the dumps, and `AgentRules`' refusal of a raised caller (R14–R16, R18–R20, R24).
+- [x] T11. `report` on Linux, from the journal, `coredumpctl` and apport, from recorded fixtures (R22, R23).
+- [x] T12. The MCP tool, and the answer's schema in `docs/agents` (R21).
 
 ## B4. Docs
 
 - [x] T13. What this makes false: `docs/ARCHITECTURE.md`'s Logs row; `ThermiLog`'s summary; `AGENTS.md`'s map rows for `Thermi.App`, `Thermi.Sensors.Windows` and `Thermi.Trust`, and its command table; `src/Thermi.Trust/README.md`'s first line, which says it depends on nothing; the event log's sink in `tests/Thermi.Tests/Rules/RepoRulesTests.Outside.cs`; the comment of `src/Thermi.App/Thermi.App.csproj`, which says only the hosts see it; and `scripts/install.ps1`'s uninstall, which deletes `%ProgramData%\thermi` and must keep the logs and dumps.
-- [ ] T14. `docs/BUGS.md`, the bug template and the hardware report's dumps, and the release check "A crash report" (R8, R9, R12, R25).
+- [x] T14. `docs/BUGS.md`, the bug template and the hardware report's dumps, and the release check "A crash report" (R8, R9, R12, R25).

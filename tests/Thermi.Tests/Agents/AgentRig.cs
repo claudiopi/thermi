@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
@@ -7,10 +8,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Ping;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
+using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -153,6 +156,44 @@ internal sealed class AgentRig : IDisposable
     /// <summary>When each run of the fan finder's load started and ended, on the folder's clock.</summary>
     public List<(long Started, long? Ended)> Loads { get; } = [];
 
+    /// <summary>The folder a command's relative paths start from, the person's logs and the PC's, each of the test's own.</summary>
+    public string Here => Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Folder.File)!, "here")).FullName;
+
+    public string UserLogs => Path.Combine(Path.GetDirectoryName(Folder.File)!, "logs");
+
+    /// <summary>The PC's log folder, none as on Linux when null.</summary>
+    public string? PcLogs { get; set; }
+
+    /// <summary>Why the PC's log folder is not read, as one another user could change.</summary>
+    public string? PcLogsUnread { get; set; }
+
+    /// <summary>The folders the service's dumps were in before they were set aside.</summary>
+    public IReadOnlyList<string> AsideDumps { get; set; } = [];
+
+    /// <summary>The account's SID, a made-up one.</summary>
+    public string UserSid { get; set; } = "S-1-5-21-1000000001-2000000002-3000000003-1001";
+
+    /// <summary>What names the PC and its person, none of the test's PC's own.</summary>
+    public PersonalFacts Personal { get; set; } = PersonalFacts.None;
+
+    /// <summary>Each event the event log holds, as its XML, or null for an OS with none.</summary>
+    public IReadOnlyList<string>? Events { get; set; }
+
+    /// <summary>Whether the event log refuses this logon, as it refuses a network logon over SSH.</summary>
+    public bool EventsRefused { get; set; }
+
+    public JournalRead? Journal { get; set; }
+
+    public KeptCores Cores { get; set; } = KeptCores.None;
+
+    /// <summary>The size of the core coredumpctl hands over of each process, and the processes it handed over.</summary>
+    public Func<long, long> CoreBytes { get; set; } = _ => 0;
+
+    public List<long> CoresSaved { get; } = [];
+
+    /// <summary>The processes whose core coredumpctl will not hand over, as one whose file went as it was asked.</summary>
+    public IReadOnlyCollection<long> CoresRefused { get; set; } = [];
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -273,5 +314,41 @@ internal sealed class AgentRig : IDisposable
 
         // A test holds the file the finder claims, and nothing else fails to open it here.
         public bool HeldElsewhere(IOException error) => true;
+
+        public string Here => rig.Here;
+
+        public string UserLogs => rig.UserLogs;
+
+        public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUnread) : null;
+
+        public IReadOnlyList<string> AsideDumps => rig.AsideDumps;
+
+        public string? UserSid => rig.UserSid;
+
+        public Task<PersonalFacts> PersonalAsync(CancellationToken stop) => Task.FromResult(rig.Personal);
+
+        // EventLogReader's own exception for a log this logon may not read.
+        public IReadOnlyList<string>? Events(DateTimeOffset since) =>
+            rig.EventsRefused ? throw new UnauthorizedAccessException("Attempted to perform an unauthorized operation.") : rig.Events;
+
+        public Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => Task.FromResult(rig.Journal);
+
+        public Task<KeptCores> CoresAsync(CancellationToken stop) => Task.FromResult(rig.Cores);
+
+        // A core is the process's memory, which compresses no better than random bytes do; past its first 16 MB, a large one
+        // is the zeros a sparse file holds, which cost no time to write. coredumpctl's is cut where the caller stops reading.
+        public async Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop)
+        {
+            var pid = core.Pid!.Value;
+            if (rig.CoresRefused.Contains(pid))
+            {
+                throw new IOException($"coredumpctl dump {pid} ended with 1.");
+            }
+
+            rig.CoresSaved.Add(pid);
+            var bytes = Math.Min(rig.CoreBytes(pid), most);
+            to.SetLength(bytes);
+            await to.WriteAsync(RandomNumberGenerator.GetBytes((int)Math.Min(bytes, 16 * 1024 * 1024)), stop);
+        }
     }
 }

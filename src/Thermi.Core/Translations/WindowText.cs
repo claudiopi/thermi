@@ -147,6 +147,11 @@ public enum WindowText
     /// <summary>The message box that shows in place of the window where WebView2's runtime is missing: its title, and what to do, asked as Yes or No.</summary>
     WebViewMissingTitle,
     WebViewMissing,
+
+    /// <summary>The message box that shows, under the same title, where WebView2's library, shipped with thermi, did not load.</summary>
+    WebViewRefused,
+
+    /// <summary>The message box that shows where the window's page ended unexpectedly: its title, and that the window closes.</summary>
     PageEndedTitle,
     PageEnded,
 
