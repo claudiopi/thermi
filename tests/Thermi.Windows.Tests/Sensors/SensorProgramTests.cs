@@ -12,7 +12,6 @@ using Thermi.Core.Frames;
 using Thermi.Core.Install;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
-using Thermi.Windows.Tests.Logging;
 
 namespace Thermi.Windows.Tests.Sensors;
 
@@ -318,7 +317,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
     {
         var environment = new SensorHostEnvironment((_, wait, _) => _sensors.Open(_clock, wait), _host, _out, _error, _logged)
         {
-            Machine = LogPc.Nowhere,
+            Machine = Logging.LogPc.Nowhere,
             PipeName = _pipeName,
             UserLog = Path.Combine(_folder, "thermi-sensors.log"),
         };
