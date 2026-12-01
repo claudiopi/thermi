@@ -9,6 +9,9 @@ public enum UpdateLineKind
 
     TurnedOff,
 
+    /// <summary>The person who installed thermi turned checks off, which About may turn back on.</summary>
+    OffAtInstall,
+
     /// <summary>A version waits for a quiet moment.</summary>
     Ready,
 
@@ -30,7 +33,11 @@ public enum UpdateLineKind
 }
 
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
-public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false);
+public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false)
+{
+    /// <summary>Whether About offers to turn updates back on: only where the install turned them off.</summary>
+    public bool TurnOn => Kind == UpdateLineKind.OffAtInstall;
+}
 
 /// <summary>The one line About shows on updates; nothing else ever shows one, since an update is meant to go unseen.</summary>
 public static class UpdateStatus
@@ -56,6 +63,11 @@ public static class UpdateStatus
         if (policy.TurnedOff)
         {
             return new UpdateLine(UpdateLineKind.TurnedOff, beta);
+        }
+
+        if (policy.OffAtInstall)
+        {
+            return new UpdateLine(UpdateLineKind.OffAtInstall, beta);
         }
 
         if (asked is { } ask && now >= ask && now - ask < CheckWait && (state.LastCheck is not { } check || check < ask - UpdateSchedule.AskEvery))
@@ -85,6 +97,7 @@ public static class UpdateStatus
         {
             UpdateLineKind.NotUpdating => texts.Of(WindowText.UpdatesNotUpdating),
             UpdateLineKind.TurnedOff => texts.Of(WindowText.UpdatesTurnedOff),
+            UpdateLineKind.OffAtInstall => texts.Of(WindowText.UpdatesOffAtInstall),
             UpdateLineKind.Ready => texts.Format(numbers, WindowText.UpdatesReady, line.Version),
             UpdateLineKind.Unreached => texts.Format(numbers, WindowText.UpdatesUnreached, date),
             UpdateLineKind.UpToDate => texts.Format(numbers, WindowText.UpdatesUpToDate, date),

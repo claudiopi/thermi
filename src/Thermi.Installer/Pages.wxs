@@ -9,8 +9,12 @@
 -->
 <?if $(var.Scope) = "perMachine" ?>
   <?define Shield = "yes" ?>
+  <?define UpdatesY = "184" ?>
+  <?define UpdatesNoteY = "200" ?>
 <?else?>
   <?define Shield = "no" ?>
+  <?define UpdatesY = "134" ?>
+  <?define UpdatesNoteY = "150" ?>
 <?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
@@ -27,6 +31,9 @@
     <!-- The box's, checked; only the first page's Install turns it into ADDDRIVER. -->
     <Property Id="DriverBox" Value="1" />
 <?endif?>
+    <!-- The updates box's, checked unless the command line or the install before turned updates off (Package.wxs); the
+         first page's Install turns it into AUTOUPDATES. -->
+    <SetProperty Id="UpdatesBox" After="SetAUTOUPDATES" Sequence="ui" Value="1" Condition="NOT AUTOUPDATES = 0" />
 
     <UI Id="ThermiPages">
       <!-- WiX's pages name the first three. -->
@@ -53,6 +60,8 @@
           <Publish Property="ADDDRIVER" Value="1" Condition="DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED" />
           <Publish Property="ADDDRIVER" Value="{}" Condition="NOT (DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED)" />
 <?endif?>
+          <Publish Property="AUTOUPDATES" Value="1" Condition="UpdatesBox = 1" />
+          <Publish Property="AUTOUPDATES" Value="0" Condition="NOT UpdatesBox = 1" />
           <Publish Event="SpawnDialog" Value="OutOfDiskDlg" Condition="OutOfDiskSpace = 1" />
           <Publish Event="EndDialog" Value="Return" Condition="OutOfDiskSpace &lt;&gt; 1" />
         </Control>
@@ -72,6 +81,11 @@
                  Text="{\ThermiFont_Note}Installs a small signed driver that only reads sensors. Some anti-cheat software refuses to run beside it."
                  HideCondition="DRIVERFOUND OR WIX_UPGRADE_DETECTED" />
 <?endif?>
+        <!-- On every install with the page, an upgrade's too, which shows the choice the install before made. -->
+        <Control Id="Updates" Type="CheckBox" X="135" Y="$(var.UpdatesY)" Width="220" Height="14" Property="UpdatesBox" CheckBoxValue="1"
+                 Text="Check for updates automatically" />
+        <Control Id="UpdatesNote" Type="Text" X="148" Y="$(var.UpdatesNoteY)" Width="207" Height="14" Transparent="yes" NoPrefix="yes"
+                 Text="{\ThermiFont_Note}From thermi's update server. About can turn it back on." />
       </Dialog>
 
       <Dialog Id="ThermiProgressDlg" Width="370" Height="270" Title="[ProductName]" Modeless="yes">

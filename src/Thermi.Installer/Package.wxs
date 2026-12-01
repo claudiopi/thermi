@@ -11,18 +11,21 @@
   out the overlay's feature, its Start menu entry and its start at sign-in, and gets the driver during setup instead of
   from the window; an upgrade keeps that choice, and SENSORSONLY=0 installs the overlay over it (docs/specs/003-agents).
   Per machine, ADDDRIVER=1 brings the driver, as the first page's box does for a person who installs by hand
-  (docs/adr/0022-the-installer-brings-the-driver.md).
+  (docs/adr/0022-the-installer-brings-the-driver.md). Either takes AUTOUPDATES=0, as the first page's updates box
+  unchecked, to turn update checks off (docs/specs/004-updates, R36).
 -->
 <?if $(var.Scope) = "perUser" ?>
   <?define UpgradeCode = "{E64A26FA-E001-4EDF-A31C-40957EC23FAB}" ?>
   <?define Impersonate = "yes" ?>
   <?define User = " --user" ?>
   <?define SystemPath = "no" ?>
+  <?define Hive = "HKCU" ?>
 <?else?>
   <?define UpgradeCode = "{DB4B32AF-CD73-400D-BFC1-1A144C2BE80C}" ?>
   <?define Impersonate = "no" ?>
   <?define User = "" ?>
   <?define SystemPath = "yes" ?>
+  <?define Hive = "HKLM" ?>
 <?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="thermi" Manufacturer="thermi" Version="$(var.Version)" UpgradeCode="$(var.UpgradeCode)"
@@ -62,6 +65,21 @@
       </Directory>
     </StandardDirectory>
 <?endif?>
+
+    <!-- Whether the service, or a per-user install's own host, checks thermi's update server: AUTOUPDATES=0 or the first
+         page's box unchecked writes 0 under the scope's own key, read beneath the policy's (docs/adr/0008-updates.md).
+         Secure, so a standard user's answer reaches the elevated part; an install that says nothing keeps the value the
+         install before wrote, which About's "Turn on updates" may have set to 1 since. -->
+    <Property Id="AUTOUPDATES" Secure="yes" />
+    <Property Id="AUTOUPDATESBEFORE" Secure="yes">
+      <RegistrySearch Id="UpdatesBefore" Root="$(var.Hive)" Key="SOFTWARE\thermi" Name="Updates" Type="raw" />
+    </Property>
+    <SetProperty Id="AUTOUPDATES" After="AppSearch" Sequence="both" Value="0" Condition="NOT AUTOUPDATES AND AUTOUPDATESBEFORE = &quot;#0&quot;" />
+    <Property Id="UpdatesChoice" Value="1" />
+    <SetProperty Id="UpdatesChoice" After="SetAUTOUPDATES" Sequence="both" Value="0" Condition="AUTOUPDATES = 0" />
+    <Component Id="Updates" Directory="installfolder">
+      <RegistryValue Root="$(var.Hive)" Key="SOFTWARE\thermi" Name="Updates" Type="integer" Value="[UpdatesChoice]" KeyPath="yes" />
+    </Component>
 
     <ComponentGroup Id="Bootstrap" Directory="setupfolder">
       <Files Include="$(var.PublishDir)**" />
@@ -103,6 +121,7 @@
       <ComponentGroupRef Id="Bootstrap" />
       <ComponentRef Id="Path" />
       <ComponentRef Id="Choice" />
+      <ComponentRef Id="Updates" />
       <Feature Id="Overlay">
         <Level Value="0" Condition="SENSORSONLY = 1" />
         <ComponentRef Id="StartMenu" />
@@ -114,6 +133,7 @@
     <Feature Id="Thermi">
       <ComponentGroupRef Id="Bootstrap" />
       <ComponentRef Id="Path" />
+      <ComponentRef Id="Updates" />
       <ComponentRef Id="StartMenu" />
     </Feature>
 <?endif?>

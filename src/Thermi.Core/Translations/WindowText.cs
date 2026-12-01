@@ -48,6 +48,8 @@ public enum WindowText
     UpdatesNotUpdating,
     UpdatesFromSystem,
     UpdatesTurnedOff,
+    UpdatesOffAtInstall,
+    TurnUpdatesOn,
     UpdatesReady,
     UpdatesUnreached,
     UpdatesUpToDate,
@@ -177,6 +179,9 @@ public enum WindowText
     /// <summary>The welcome on thermi's first start: its question, and its button that keeps Standard.</summary>
     WelcomeTitle,
     WelcomeSkip,
+
+    /// <summary>The welcome's line on Linux, where the system's packages bring thermi's updates.</summary>
+    WelcomeUpdates,
 
     /// <summary>The tips after the welcome, a bubble each, the last naming the keys that undo, as "Ctrl+Z" or "⌘Z".</summary>
     TipDrag,

@@ -241,6 +241,38 @@ public sealed class AdminOnDemandTests
                 (string?)all.Single(element => element.Name.LocalName == "MajorUpgrade").Attribute("MigrateFeatures")));
     }
 
+    // Spec 004, R36: both MSIs' first page asks whether to check for updates, checked unless the install before said no;
+    // its answer, or AUTOUPDATES where no page shows, is the value under the scope's own key that the service, the user's
+    // host and About read beneath the policy, and an install that says nothing keeps the value it found.
+    [Fact]
+    public void TheMsiAsksWhetherToCheckForUpdatesAndKeepsTheAnswer()
+    {
+        var folder = Path.Combine(Root(), "src", "Thermi.Installer");
+        var all = new[] { "Package.wxs", "Pages.wxs" }.SelectMany(file => XDocument.Load(Path.Combine(folder, file)).Descendants()).ToList();
+        string? Of(string name, string id, string attribute)
+        {
+            return (string?)all.Single(element => element.Name.LocalName == name && (string?)element.Attribute("Id") == id).Attribute(attribute);
+        }
+        var value = all.Single(element => element.Name.LocalName == "RegistryValue" && (string?)element.Attribute("Name") == UpdatePolicy.UpdatesValue);
+        var search = all.Single(element => element.Name.LocalName == "RegistrySearch" && (string?)element.Attribute("Name") == UpdatePolicy.UpdatesValue);
+        var box = all.Single(element => element.Name.LocalName == "Control" && (string?)element.Attribute("Property") == "UpdatesBox");
+        var install = all.Single(element => element.Name.LocalName == "Control" && (string?)element.Attribute("Id") == "Install").Elements()
+            .Where(element => (string?)element.Attribute("Property") == UpdatePolicy.InstallProperty)
+            .Select(element => ((string?)element.Attribute("Value"), (string?)element.Attribute("Condition")));
+
+        Assert.Equal(
+            ("yes", "$(var.Hive)", UpdatePolicy.InstallKey, "[UpdatesChoice]", "integer"),
+            (Of("Property", UpdatePolicy.InstallProperty, "Secure"), (string?)value.Attribute("Root"), (string?)value.Attribute("Key"),
+                (string?)value.Attribute("Value"), (string?)value.Attribute("Type")));
+        Assert.Equal(
+            ("$(var.Hive)", UpdatePolicy.InstallKey, "NOT AUTOUPDATES AND AUTOUPDATESBEFORE = \"#0\"", "AUTOUPDATES = 0", "NOT AUTOUPDATES = 0"),
+            ((string?)search.Attribute("Root"), (string?)search.Attribute("Key"), Of("SetProperty", UpdatePolicy.InstallProperty, "Condition"),
+                Of("SetProperty", "UpdatesChoice", "Condition"), Of("SetProperty", "UpdatesBox", "Condition")));
+        Assert.Equal([("1", "UpdatesBox = 1"), ("0", "NOT UpdatesBox = 1")], install);
+        Assert.Equal(("1", null), ((string?)box.Attribute("CheckBoxValue"), (string?)box.Attribute("HideCondition")));
+        Assert.Equal(2, all.Count(element => element.Name.LocalName == "ComponentRef" && (string?)element.Attribute("Id") == "Updates"));
+    }
+
     // The machine's overlay finds the per-user product to remove by the UpgradeCode the per-user MSI is built with.
     [Fact]
     public void ThePerUserMsiCarriesTheUpgradeCodeItIsRemovedBy()

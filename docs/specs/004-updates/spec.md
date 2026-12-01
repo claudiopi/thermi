@@ -1,6 +1,6 @@
 # 004. thermi keeps itself up to date, silently and safely
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 163 .NET and 1 page cases
 
@@ -34,8 +34,8 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 - R5. The service checks a minute after it starts, every 4 hours, and after Windows resumes when its last check is 4 hours old or more.
 - R6. A check is one HTTPS GET of the channel's fixed address, with no query, no cookie, no identifier and `thermi` as the whole User-Agent.
 - R7. Under `HKLM\SOFTWARE\Policies\thermi`, `UpdateChannel` = `beta` follows the beta channel, anything else the stable one, and `Updates` = 0 turns checking off. A policy's `Updates` set to any number decides over the install's choice (R36).
-- R36. Each MSI's first page has the box "Check for updates automatically from thermi's update server", checked, unless the install before turned updates off. Unchecked, or with `AUTOUPDATES=0` in an install without the page, the install writes `Updates` = 0 under `SOFTWARE\thermi`: the machine's for the machine MSI, the user's for the per-user one. Checked, or with `AUTOUPDATES=1`, it writes 1; an install without the page and without the property keeps what the install before wrote. With 0 there and no policy value, the service, or the user's host, never checks, and "install for everyone" opens thermi's download page (R29). The box's text is English, as every text of the MSIs.
-  Release check: Install the release's MSI.
+- R36. Each MSI's first page has the box "Check for updates automatically", with "From thermi's update server. About can turn it back on." under it, checked unless the install before turned updates off. Unchecked, or with `AUTOUPDATES=0` in an install without the page, the install writes `Updates` = 0 under `SOFTWARE\thermi`: the machine's for the machine MSI, the user's for the per-user one. Checked, or with `AUTOUPDATES=1`, it writes 1; an install without the page and without the property keeps what the install before wrote. With 0 there and no policy value, the service, or the user's host, never checks, and "install for everyone" opens thermi's download page (R29). The box's text is English, as every text of the MSIs.
+  Release check: Updates off at install.
 - R8. On a metered network the service checks, but downloads only a version marked urgent; it downloads nothing without three times the zip's size free.
 
 ### Trust
@@ -67,6 +67,7 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 
 - R23. About shows the version, and one line on updates: up to date and when it last checked, a version ready and that it switches when the PC is quiet, updates turned off by the PC's policy, updates turned off at install (R37), the beta channel, no successful check for 14 days, or a build that does not update itself. Nothing else ever shows an update, but Linux's welcome (R38).
 - R37. When the install turned updates off (R36) and no policy decides, About says so and offers "Turn on updates". In a machine install it runs through the `thermi-elevated` service, behind one UAC prompt, which writes `Updates` = 1 under `HKLM\SOFTWARE\thermi` and nothing else; in a per-user install it writes the user's own value, with no prompt. Then About asks for a check (R25). A refused prompt changes nothing. Updates turned off by the PC's policy show the policy's line, with no button.
+  Release check: Updates off at install.
 - R38. On Linux, where the system's package manager updates thermi from the repository its package added and nothing of thermi's checks a server, the welcome (`docs/specs/009-first-run/spec.md`, R10) says so in one line under its heading: thermi updates with the system's packages, from a repository that may be removed.
 - R24. Each check that finds a version, each download, switch, rollback and refusal goes to the event log under `thermi-sensors`, and the service stays under the 80 MB of `docs/adr/0011-sensor-service-memory-budget.md`.
 - R25. Opening About asks the service for a check right then, as Chrome's About page does: its line says it checks until the service has, half a minute at most, then what it found, and up to date says checked just now for a minute. About and the service each heed the ask at most once a minute, so reopening About never hammers the channel. A version ready whose switch is not held offers Restart to update, which switches as soon as a check under way ends, and closes the window.

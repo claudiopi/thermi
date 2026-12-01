@@ -2,17 +2,24 @@ namespace Thermi.Core.Updates;
 
 /// <summary>
 /// Whether the service checks at all, and which channel: only a build with a key checks, and an administrator's policy,
-/// under <c>HKLM\SOFTWARE\Policies\thermi</c>, turns checks off or picks the beta channel.
+/// under <c>HKLM\SOFTWARE\Policies\thermi</c>, turns checks off or picks the beta channel. Beneath the policy, the person
+/// who installed thermi may have turned checks off, <see cref="OffAtInstall"/>, which About may turn back on.
 /// </summary>
-public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel)
+public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bool OffAtInstall = false)
 {
     public const string Key = @"SOFTWARE\Policies\thermi";
+
+    /// <summary>Where the install writes its choice: under the machine's key, or the user's for a per-user install.</summary>
+    public const string InstallKey = @"SOFTWARE\thermi";
+
+    /// <summary>The MSIs' public property that answers the first page's box where no page shows.</summary>
+    public const string InstallProperty = "AUTOUPDATES";
 
     public const string UpdatesValue = "Updates";
 
     public const string ChannelValue = "UpdateChannel";
 
-    public bool Checks => Built && !TurnedOff;
+    public bool Checks => Built && !TurnedOff && !OffAtInstall;
 
     /// <summary>
     /// Whether a build pointed at <paramref name="from"/>, with the certificates' thumbprints <paramref name="signers"/>
@@ -26,11 +33,16 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel)
     public static string[] Signers(string? signers) =>
         signers?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
-    /// <summary>The policy from the registry's values as read: <c>Updates</c> = 0 turns checks off, <c>UpdateChannel</c> = beta picks beta.</summary>
-    public static UpdatePolicy Of(bool built, object? updates, object? channel) => new(
+    /// <summary>
+    /// The policy from the registry's values as read: <c>Updates</c> = 0 turns checks off, <c>UpdateChannel</c> = beta picks
+    /// beta, and the install's <c>Updates</c>, <paramref name="installed"/>, = 0 turns them off only where the policy sets no
+    /// number, as an administrator's word outranks the installer's.
+    /// </summary>
+    public static UpdatePolicy Of(bool built, object? updates, object? channel, object? installed) => new(
         built,
         updates is int off && off == 0,
-        channel is string named && string.Equals(named.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable);
+        channel is string named && string.Equals(named.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable,
+        updates is not int && installed is int chosen && chosen == 0);
 }
 
 public static class UpdateSchedule

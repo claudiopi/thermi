@@ -97,6 +97,9 @@ public interface IWindowBridge
     /// <summary>Switches to the version ready now when About offers it, which closes the window.</summary>
     Task RestartToUpdate();
 
+    /// <summary>Turns updates back on when About offers it, where the install turned them off.</summary>
+    Task TurnUpdatesOn();
+
     /// <summary>Opens the settings file in its editor, the agents' log, or one of About's pages in the browser.</summary>
     Task Open(Opened what);
 

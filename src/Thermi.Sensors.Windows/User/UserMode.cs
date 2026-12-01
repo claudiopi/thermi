@@ -98,8 +98,8 @@ internal static class UserMode
         var build = UpdateBuild.Of(typeof(UserMode).Assembly);
         var folder = PerUser(InstallFolder.Of(AppContext.BaseDirectory, build.Version, FolderAccess.ForUser(user)));
         using var client = new ManifestClient(time);
-        using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, target: each => new UserTarget(each, pipe, user));
-        var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.Windows, time, log, updater.Busy);
+        using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, UpdateHost.User, at => new UserTarget(at, pipe, user));
+        var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.User, time, log, updater.Busy);
         using var source = HostSensorSource.Open(
             environment,
             said => log.Say(said, EventLogEntryType.Warning),

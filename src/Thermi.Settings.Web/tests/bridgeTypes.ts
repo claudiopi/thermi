@@ -58,6 +58,8 @@ export interface FakeState {
   /** The text Windows' clipboard holds for a paste, or a copy put there, or null while another app holds the clipboard. */
   clipboard: string | null;
   startWithWindows: boolean;
+  /** Whether the install turned updates off, which About offers to turn back on. */
+  updatesOff: boolean;
   /** The AI agents section as C# words it: the setups for thermi-cli, and the last changes agents made. */
   agents: AgentsView;
   heldHotkeys: string[];

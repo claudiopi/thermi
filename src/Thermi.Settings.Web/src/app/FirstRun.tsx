@@ -25,7 +25,8 @@ export interface FirstRunProps {
 
 /**
  * The window as its first start opens it: the welcome over it, then the tips, which About's "Show tips again" shows
- * again from the first. Both are the page's own, the same on every OS, and draw nothing on the overlay.
+ * again from the first. Both are the page's own, the same on every OS, and draw nothing on the overlay; on Linux, where
+ * the system's packages bring thermi's updates and nothing of thermi's checks a server, the welcome says so.
  */
 export function FirstRun({ welcome, os, children }: FirstRunProps) {
   // What came after the welcome, or null while nothing did: the welcome shows whenever its answer comes before that.
@@ -44,7 +45,14 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
     <ShowTips value={again}>
       {children}
       {stage === 'welcome' && welcome !== null && (
-        <PresetDialog overlay={0} first={welcome} heading="WindowText.WelcomeTitle" keep="WindowText.WelcomeSkip" onDone={welcomed} />
+        <PresetDialog
+          overlay={0}
+          first={welcome}
+          heading="WindowText.WelcomeTitle"
+          {...(os === 'linux' ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
+          keep="WindowText.WelcomeSkip"
+          onDone={welcomed}
+        />
       )}
       {stage === 'tips' && <Tips key={shown} os={os} onDone={() => setAfter('done')} />}
     </ShowTips>

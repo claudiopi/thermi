@@ -1,9 +1,10 @@
 import { chooseByKeys, expect, fakeOf, fakeState, list, openWindow, setFake, settingsOf, startingWith, test, text, texts } from './fakeBridge';
 
 // A211: the Settings page changes thermi's own fields; Start with Windows stays outside undo, hotkeys are recorded, refused,
-// cleared and cancelled while thermi's rest, and Reset asks with Cancel as its default.
+// cleared and cancelled while thermi's rest, Reset asks with Cancel as its default, and About turns updates back on where
+// the install turned them off (spec 004, R37).
 test('TheSettingsPageChangesThermi', async ({ page }) => {
-  await openWindow(page, fakeState({ heldHotkeys: ['Ctrl+Alt+J'], failingHotkeys: ['Ctrl+Alt+K'] }));
+  await openWindow(page, fakeState({ heldHotkeys: ['Ctrl+Alt+J'], failingHotkeys: ['Ctrl+Alt+K'], updatesOff: true }));
   await list(page).waitFor();
   await page.keyboard.press('Control+Comma');
   const pane = page.getByRole('main');
@@ -74,6 +75,16 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
     await pane.getByRole('button', { name: text('UiText.ResetToDefaults') }).press('Enter');
     await dialog.getByRole('button', { name: text('WindowText.Reset'), exact: true }).press('Enter');
     await expect.poll(async () => (await settingsOf(page)).overlays.length).toBe(1);
+  });
+
+  await test.step('About turns updates back on', async () => {
+    await open('WindowText.AboutThermi');
+    const turnOn = pane.getByRole('button', { name: text('WindowText.TurnUpdatesOn') });
+    await turnOn.press('Enter');
+    await expect.poll(async () => (await fakeOf(page)).updatesOff).toBe(false);
+    // About reads its line again with the next second's readings.
+    await setFake(page, { sensors: (await fakeOf(page)).sensors });
+    await expect(turnOn).toBeHidden();
   });
 });
 

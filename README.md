@@ -41,7 +41,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: to update, download the new version and install it over the old one.
+- 0.9 doesn't update itself: to update, download the new version and install it over the old one. A release that does asks first: the installer's box "Check for updates automatically" turns its checks off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
 
@@ -98,7 +98,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
 - It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
-- It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt.
+- It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt. A Windows release that updates itself also asks thermi's update server for a new version every few hours, sending nothing that identifies you, unless you turn that off as you install it.
 
 ## Tested on
 
