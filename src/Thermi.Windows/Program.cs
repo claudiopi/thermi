@@ -254,11 +254,13 @@ internal static class Program
         await TaskbarButtons.WriteFirstPlaceAsync(store, time, logs.CreateLogger("Thermi.FirstPlace"));
 
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
+        await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
         using var host = new OverlayHost(settings, () => feed.Shown, CultureInfo.CurrentCulture, time, logs.CreateLogger<OverlayHost>())
         {
             Service = () => sensors.State,
             FirstStart = firstStart,
             Resumed = sensors.Resume,
+            Archive = archive,
         };
         feed.Follow(() => settings.Loaded ? settings.Config : null);
         try

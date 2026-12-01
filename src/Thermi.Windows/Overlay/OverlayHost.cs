@@ -101,6 +101,9 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>Whether this is thermi's first start, which found no settings file: the window opens on the welcome.</summary>
     internal bool FirstStart { get; init; }
 
+    /// <summary>Where each reading's minute goes, the history kept on disk, or null where none is kept.</summary>
+    internal App.Archive.ArchiveRecorder? Archive { get; init; }
+
     /// <summary>Windows woke from sleep or hibernation: the sensors are read again at once.</summary>
     internal Action Resumed { get; init; } = () => { };
 
@@ -270,6 +273,10 @@ internal sealed partial class OverlayHost : IDisposable
                 Resumed();
                 RequestPaint();
                 return true;
+            // Windows ends the process as soon as this returns, at sign-out and shutdown, so the minute is written now.
+            case PInvoke.WM_ENDSESSION when wParam != 0:
+                Archive?.End();
+                return true;
             case PInvoke.WM_DESTROY:
                 PInvoke.PostQuitMessage(0);
                 return true;
@@ -280,6 +287,7 @@ internal sealed partial class OverlayHost : IDisposable
 
     private void Tick()
     {
+        Archive?.Tick();
         _link.LookForWindow();
 
         // A window that closed or crashed while a row recorded leaves no hotkey resting.
@@ -320,6 +328,7 @@ internal sealed partial class OverlayHost : IDisposable
 
     private void Record()
     {
+        Archive?.Record(_settings.Config, _latest());
         if (_latest() is not { } snapshot)
         {
             return;

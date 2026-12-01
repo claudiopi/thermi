@@ -165,6 +165,8 @@ export interface Found {
 
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
 
+export type HistoryMode = 'on' | 'off';
+
 export type HostOs = 'windows' | 'linux' | 'macos';
 
 export type HotkeyRole = 'toggle' | 'nextStyle' | 'clickThrough' | 'resetMinMax';
@@ -369,6 +371,7 @@ export interface Settings {
   temperature?: TemperatureUnit;
   windowTheme?: WindowTheme;
   agents?: AgentAccess;
+  history?: HistoryMode;
   sensorNames?: Record<string, string>;
   pingHost?: string;
   tipsSeen?: boolean;

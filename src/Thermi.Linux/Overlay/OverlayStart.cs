@@ -70,21 +70,28 @@ internal static class OverlayStart
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);
-            int code;
-            await using (var settings = new Settings(store, time, logs.CreateLogger<Settings>()))
-            {
-                var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-                using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                // The ping follows the settings this overlay holds, and stops with it.
-                sensors.Follow(() => settings.Loaded ? settings.Config : null);
-                code = host.Run();
-                sensors.Follow(null);
-            }
-
+            var code = await RunHostAsync(bus, store, sensors, start, request.Trace, time, logs);
             await stop.CancelAsync();
             await reading;
             return code;
         });
+    }
+
+    // The overlay's loop, until it ends, with the settings and the history it keeps for as long.
+    private static async Task<int> RunHostAsync(Gio.DBusConnection bus, ConfigStore store, PingFeed sensors, ThermiStart start, bool trace, TimeProvider time, ILoggerFactory logs)
+    {
+        await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
+        await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
+        using var host = new OverlayHost(bus, settings, sensors, new TraceEvents(time, trace ? Console.Error : null), logs.CreateLogger<OverlayHost>(), start)
+        {
+            Archive = archive,
+        };
+
+        // The ping follows the settings this overlay holds, and stops with it.
+        sensors.Follow(() => settings.Loaded ? settings.Config : null);
+        var code = host.Run();
+        sensors.Follow(null);
+        return code;
     }
 
     /// <summary>Whether an overlay runs in this session, which holds thermi's name on the session's bus.</summary>

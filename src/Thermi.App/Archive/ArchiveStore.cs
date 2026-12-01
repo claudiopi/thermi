@@ -9,7 +9,11 @@ namespace Thermi.App.Archive;
 /// <c>cleared</c>, the time of the last clear, before which nothing is read or written. Readers take no lock and open every
 /// file sharing reads, writes and deletes; only a writer's methods make or change a file.
 /// </summary>
-internal sealed class ArchiveStore(string folder, TimeProvider time)
+/// <param name="folder">The person's folder of the archive.</param>
+/// <param name="time">The clock a writer dates the clear and the drops by.</param>
+/// <param name="minutesBytes">The most the minutes take, past which the oldest go.</param>
+/// <param name="hoursBytes">The most the hours take, past which the oldest go.</param>
+internal sealed class ArchiveStore(string folder, TimeProvider time, long minutesBytes = ArchiveStore.MinutesBytes, long hoursBytes = ArchiveStore.HoursBytes)
 {
     public static readonly TimeSpan MinutesKept = TimeSpan.FromDays(7);
 
@@ -133,8 +137,8 @@ internal sealed class ArchiveStore(string folder, TimeProvider time)
     public void Drop()
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        Trim(MinutesPrefix, file => DayOf(file) is { } day && day < today.AddDays(-(int)MinutesKept.TotalDays), MinutesBytes);
-        Trim(HoursPrefix, file => MonthOf(file) is { } month && month.AddMonths(1) < today.AddDays(-(int)HoursKept.TotalDays), HoursBytes);
+        Trim(MinutesPrefix, file => DayOf(file) is { } day && day < today.AddDays(-(int)MinutesKept.TotalDays), minutesBytes);
+        Trim(HoursPrefix, file => MonthOf(file) is { } month && month.AddMonths(1) < today.AddDays(-(int)HoursKept.TotalDays), hoursBytes);
     }
 
     /// <summary>Under the lock: writes the time of the clear, then deletes every other file it can; a file left goes with a later drop.</summary>
@@ -243,10 +247,12 @@ internal sealed class ArchiveStore(string folder, TimeProvider time)
                 continue;
             }
 
+            // The length is read first: a deleted file's info has none.
+            var length = file.Length;
             try
             {
                 file.Delete();
-                total -= file.Length;
+                total -= length;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

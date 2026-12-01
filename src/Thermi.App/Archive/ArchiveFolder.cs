@@ -17,11 +17,11 @@ internal static class ArchiveFolder
 
     /// <summary>
     /// Makes <paramref name="folder"/>, or takes it as it is when it is the person's, and says whether thermi may write in
-    /// it: never raised, never through a link, never into one another user made.
+    /// it: never <paramref name="raised"/>, as an elevated process or root, never through a link, never into one another user made.
     /// </summary>
-    public static bool Ready(string folder)
+    public static bool Ready(string folder, bool raised)
     {
-        if (Environment.IsPrivilegedProcess)
+        if (raised)
         {
             return false;
         }
