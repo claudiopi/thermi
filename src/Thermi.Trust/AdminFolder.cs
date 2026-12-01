@@ -17,6 +17,10 @@ public static class AdminFolder
         | FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
         | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
 
+    // Generic read and all, as a rule only children inherit may carry them, then mapped to each file's own rights.
+    private const FileSystemRights Reads = FileSystemRights.ReadData | FileSystemRights.ReadExtendedAttributes
+        | (FileSystemRights)unchecked((int)0x80000000) | (FileSystemRights)0x10000000;
+
     private static readonly SecurityIdentifier System = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier Installer = new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
@@ -31,7 +35,7 @@ public static class AdminFolder
     public static string? Fresh(string parent, string prefix, SecurityIdentifier? user = null)
     {
         var fresh = Path.Combine(parent, prefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)));
-        return AdminsOnly(parent, user) && Create(fresh, user) ? fresh : null;
+        return AdminsOnly(parent, user) && Make(fresh, everyoneReads: true, user) ? fresh : null;
     }
 
     /// <summary>
@@ -40,7 +44,33 @@ public static class AdminFolder
     /// already runs as them (docs/adr/0016-admin-on-demand.md). A rule only its children inherit is no access to it. Read
     /// only, and never throws.
     /// </summary>
-    public static bool AdminsOnly(string path, SecurityIdentifier? user = null)
+    public static bool AdminsOnly(string path, SecurityIdentifier? user = null) => Holds(path, user, Writes, inherited: false);
+
+    /// <summary>
+    /// Whether <paramref name="path"/> passes <see cref="AdminsOnly"/> and nobody else may read it or what it holds either,
+    /// as a folder of crash dumps, which hold a process's memory: a rule only its children inherit grants reading them.
+    /// Read only, and never throws.
+    /// </summary>
+    public static bool AdminsAlone(string path, SecurityIdentifier? user = null) =>
+        AdminsOnly(path, user) && Holds(path, user, Reads, inherited: true);
+
+    /// <summary>
+    /// Makes the folder <paramref name="path"/> with administrators' access from its first moment, every user's to read
+    /// when <paramref name="everyoneReads"/>, else nobody else's, and <paramref name="user"/>'s for a per-user install;
+    /// false when anything is there, which it never reuses.
+    /// </summary>
+    public static unsafe bool Make(string path, bool everyoneReads, SecurityIdentifier? user = null)
+    {
+        fixed (byte* descriptor = Protected(user, everyoneReads).GetSecurityDescriptorBinaryForm())
+        {
+            var attributes = new SECURITY_ATTRIBUTES { nLength = (uint)sizeof(SECURITY_ATTRIBUTES), lpSecurityDescriptor = descriptor };
+            return PInvoke.CreateDirectory(path, attributes);
+        }
+    }
+
+    // Whether the owner is trusted and no rule grants anyone else one of the refused rights; a rule only the children
+    // inherit counts only where what they hold matters.
+    private static bool Holds(string path, SecurityIdentifier? user, FileSystemRights refused, bool inherited)
     {
         try
         {
@@ -55,22 +85,13 @@ public static class AdminFolder
                 && now.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
                     .Cast<FileSystemAccessRule>()
                     .All(rule => rule.AccessControlType == AccessControlType.Deny
-                        || rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly)
-                        || ((int)rule.FileSystemRights & (int)Writes) == 0
+                        || (!inherited && rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly))
+                        || ((int)rule.FileSystemRights & (int)refused) == 0
                         || Trusted(rule.IdentityReference, user));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
-        }
-    }
-
-    private static unsafe bool Create(string path, SecurityIdentifier? user)
-    {
-        fixed (byte* descriptor = Protected(user).GetSecurityDescriptorBinaryForm())
-        {
-            var attributes = new SECURITY_ATTRIBUTES { nLength = (uint)sizeof(SECURITY_ATTRIBUTES), lpSecurityDescriptor = descriptor };
-            return PInvoke.CreateDirectory(path, attributes);
         }
     }
 
@@ -99,7 +120,7 @@ public static class AdminFolder
     private static bool Trusted(IdentityReference? who, SecurityIdentifier? user) =>
         who is SecurityIdentifier sid && (sid == System || sid == Administrators || sid == Installer || sid == user);
 
-    private static DirectorySecurity Protected(SecurityIdentifier? user)
+    private static DirectorySecurity Protected(SecurityIdentifier? user, bool everyoneReads)
     {
         var security = new DirectorySecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
@@ -107,9 +128,15 @@ public static class AdminFolder
         security.AddAccessRule(new FileSystemAccessRule(System, FileSystemRights.FullControl, All, PropagationFlags.None, AccessControlType.Allow));
         security.AddAccessRule(
             new FileSystemAccessRule(Administrators, FileSystemRights.FullControl, All, PropagationFlags.None, AccessControlType.Allow));
-        security.AddAccessRule(user is null
-            ? new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, All, PropagationFlags.None, AccessControlType.Allow)
-            : new FileSystemAccessRule(user, FileSystemRights.FullControl, All, PropagationFlags.None, AccessControlType.Allow));
+        if (user is not null)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, All, PropagationFlags.None, AccessControlType.Allow));
+        }
+        else if (everyoneReads)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, All, PropagationFlags.None, AccessControlType.Allow));
+        }
+
         return security;
     }
 }

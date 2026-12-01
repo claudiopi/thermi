@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using Thermi.Core.Install;
+using Microsoft.Extensions.Logging;
 using Thermi.Core.Updates;
+using Thermi.Sensors.Windows.Logging;
 using Thermi.Sensors.Windows.Updates;
 using Thermi.Trust;
 
@@ -16,7 +18,7 @@ namespace Thermi.Sensors.Windows.User;
 /// it came to goes in the state the window reads.
 /// </summary>
 internal sealed class MachineInstaller(
-    UpdateBuild build, InstallFolder folder, ManifestClient client, UpdateHost host, TimeProvider time, FileLog log, SemaphoreSlim busy)
+    UpdateBuild build, InstallFolder folder, ManifestClient client, UpdateHost host, TimeProvider time, ILogger log, SemaphoreSlim busy)
 {
     private const int LockTries = 25;
 

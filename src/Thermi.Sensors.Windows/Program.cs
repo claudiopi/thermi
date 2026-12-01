@@ -1,12 +1,15 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.ServiceProcess;
+using Microsoft.Extensions.Logging;
+using Thermi.App.Logging;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Frames;
 using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Install;
+using Thermi.Sensors.Windows.Logging;
 using Thermi.Sensors.Windows.Pipe;
 using Thermi.Sensors.Windows.Reading;
 using Thermi.Sensors.Windows.Service;
@@ -51,14 +54,27 @@ internal static class Program
             return await builtIn.Parsed.InvokeAsync(new InvocationConfiguration { Output = environment.Out, Error = environment.Error }, stop);
         }
 
+        // It has no log of its own: what its host logs of it is the host's, and .NET's own event in the event log tells a failure.
+        if (request is SensorGpus)
+        {
+            return environment.OpenGpus is { } gpus ? await GpuChild.RunAsync(gpus, environment.Time, stop) : 2;
+        }
+
+        using var log = HostLogs.For(request, environment);
+        return await ThermiLog.RunLoggedAsync(log, () => RunModeAsync(request, environment, log, stop));
+    }
+
+    // Every mode but the GPUs' process runs inside its log, so a failure no code catches leaves its last line there.
+    private static async Task<int> RunModeAsync(ISensorRequest request, SensorHostEnvironment environment, HostLog log, CancellationToken stop)
+    {
         if (request is SensorElevated or SensorSwitch or SensorInstall)
         {
-            return await RunModeAsync(request, environment, stop);
+            return await RunSensorlessAsync(request, environment, log, stop);
         }
 
         if (request is SensorServe { User: true })
         {
-            return await UserMode.RunAsync(environment, stop);
+            return await UserMode.RunAsync(environment, log, stop);
         }
 
         if (request is SensorFrames frames)
@@ -66,35 +82,28 @@ internal static class Program
             return await RecordFramesAsync(environment, frames);
         }
 
-        if (request is SensorGpus)
-        {
-            return environment.OpenGpus is { } gpus ? await GpuChild.RunAsync(gpus, environment.Time, stop) : 2;
-        }
-
         if (request is SensorDump dump)
         {
             return await DumpAsync(environment, dump);
         }
 
-        var service = request is not SensorServe { Console: true };
-        Action<string> say = service ? said => environment.Log(said, EventLogEntryType.Warning) : environment.Error.WriteLine;
+        var say = log.Warns();
         using var source = HostSensorSource.Open(environment, say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)));
-        return await RunOrServeAsync(source, environment, service, stop);
+        return await RunOrServeAsync(source, environment, log, service: request is not SensorServe { Console: true }, stop);
     }
 
     private static async Task<int> RunOrServeAsync(
-        ISensorSource source, SensorHostEnvironment environment, bool service, CancellationToken stop)
+        ISensorSource source, SensorHostEnvironment environment, HostLog log, bool service, CancellationToken stop)
     {
-        Action<string> say = service ? said => environment.Log(said, EventLogEntryType.Warning) : environment.Error.WriteLine;
-        using var framed = Framed(source, environment, say);
+        using var framed = Framed(source, environment, log.Warns());
         var read = (ISensorSource?)framed ?? source;
         using var server = new SensorPipeServer(read.ReadAsync, environment.Time, environment.PipeName)
         {
-            Squatted = () => Squatted(environment),
+            Squatted = () => Squatted(environment, log),
         };
         if (service)
         {
-            return RunService(server, source, environment);
+            return RunService(server, source, environment, log);
         }
 
         await ServeAsync(server, environment.Out, stop);
@@ -102,25 +111,25 @@ internal static class Program
     }
 
     // The updater runs beside the server and only in an installed layout; it never stops the service, whatever it meets.
-    private static int RunService(SensorPipeServer server, ISensorSource source, SensorHostEnvironment environment)
+    private static int RunService(SensorPipeServer server, ISensorSource source, SensorHostEnvironment environment, ILogger log)
     {
         var build = UpdateBuild.Of(typeof(Program).Assembly);
         var folder = InstallFolder.Of(AppContext.BaseDirectory, build.Version);
         if (build.Built && folder is null)
         {
             var where = AppContext.BaseDirectory;
-            environment.Log($"thermi runs from {where}, which is no version's folder, so it does not update itself.", EventLogEntryType.Warning);
+            log.Said(LogLevel.Warning, $"thermi runs from {where}, which is no version's folder, so it does not update itself.");
         }
 
         using var client = new ManifestClient(environment.Time);
-        using var updater = folder is null ? null : new Updater(build, folder, client, environment.Time, environment.Log);
+        using var updater = folder is null ? null : new Updater(build, folder, client, environment.Time, log.Say);
         using var service = new SensorService(
             stop =>
             {
                 _ = updater?.RunAsync(stop);
                 return server.RunAsync(stop);
             },
-            error => environment.Log(error.ToString(), EventLogEntryType.Error),
+            error => log.Said(LogLevel.Error, error.ToString()),
             resumed: () =>
             {
                 _ = source.ReadAsync(CancellationToken.None);
@@ -134,42 +143,43 @@ internal static class Program
     }
 
     // A switch's watchdog reads the note, so a version is never failed for a pipe another program held.
-    private static void Squatted(SensorHostEnvironment environment)
+    private static void Squatted(SensorHostEnvironment environment, ILogger log)
     {
-        environment.Log(
+        log.Said(
+            LogLevel.Warning,
             $"Another program holds the {environment.PipeName} pipe, so thermi's overlay and window get no readings. "
-                + "The service tries again every 5 s until that program closes it.",
-            EventLogEntryType.Warning);
+                + "The service tries again every 5 s until that program closes it.");
         InstallFolder.Of(AppContext.BaseDirectory, UpdateBuild.Of(typeof(Program).Assembly).Version)?.MarkPipeHeld();
     }
 
-    private static async Task<int> WatchAsync(ReleaseVersion to, SensorHostEnvironment environment, CancellationToken stop)
+    private static async Task<int> WatchAsync(ReleaseVersion to, SensorHostEnvironment environment, ILogger log, CancellationToken stop)
     {
         var build = UpdateBuild.Of(typeof(Program).Assembly);
         var folder = InstallFolder.Of(AppContext.BaseDirectory, build.Version);
         return folder is null
             ? 2
-            : await new Switcher(folder, environment.Time, environment.Log, shown: WindowsSetup.Show)
+            : await new Switcher(folder, environment.Time, log.Say, shown: WindowsSetup.Show)
                 .WatchAsync(to, environment.PipeName, stop);
     }
 
     // The modes that read no sensors.
-    private static async Task<int> RunModeAsync(ISensorRequest request, SensorHostEnvironment environment, CancellationToken stop) => request switch
-    {
-        SensorSwitch { User: true } watch => await UserMode.WatchAsync(watch.To, environment, stop),
-        SensorSwitch watch => await WatchAsync(watch.To, environment, stop),
-        SensorInstall install => await InstallAsync(install, environment, stop),
-        _ => RunElevated(environment),
-    };
+    private static async Task<int> RunSensorlessAsync(ISensorRequest request, SensorHostEnvironment environment, HostLog log, CancellationToken stop) =>
+        request switch
+        {
+            SensorSwitch { User: true } watch => await UserMode.WatchAsync(watch.To, environment, log, stop),
+            SensorSwitch watch => await WatchAsync(watch.To, environment, log, stop),
+            SensorInstall install => await InstallAsync(install, environment, log, stop),
+            _ => RunElevated(environment, log),
+        };
 
     // Run from the folder the MSI or scripts/install.ps1 put this version in, beside the versions an update keeps.
-    private static Task<int> InstallAsync(SensorInstall install, SensorHostEnvironment environment, CancellationToken stop)
+    private static Task<int> InstallAsync(SensorInstall install, SensorHostEnvironment environment, HostLog log, CancellationToken stop)
     {
         var build = UpdateBuild.Of(typeof(Program).Assembly);
         var own = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
         var installation = install.User
-            ? UserMode.Installation(Path.GetDirectoryName(own)!, environment)
-            : new Installation(new InstallFolder(Path.GetDirectoryName(own)!), new WindowsSetup(), environment.Time, environment.Error.WriteLine);
+            ? UserMode.Installation(Path.GetDirectoryName(own)!, environment, log)
+            : new Installation(new InstallFolder(Path.GetDirectoryName(own)!), environment.Machine.System, environment.Time, log.Warns(), log.Held);
         return install.Mode switch
         {
             InstallMode.Adopt => installation.AdoptAsync(build.Released, own, install.Product, stop),
@@ -180,10 +190,9 @@ internal static class Program
         };
     }
 
-    private static int RunElevated(SensorHostEnvironment environment)
+    private static int RunElevated(SensorHostEnvironment environment, ILogger log)
     {
-        using var elevated = new ElevatedService(
-            ElevatedService.RunThermiAsync, environment.Time, error => environment.Log(error.ToString(), EventLogEntryType.Error));
+        using var elevated = new ElevatedService(ElevatedService.RunThermiAsync, environment.Time, error => log.Said(LogLevel.Error, error.ToString()));
         ServiceBase.Run(elevated);
         return elevated.ExitCode;
     }

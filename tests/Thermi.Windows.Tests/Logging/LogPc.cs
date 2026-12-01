@@ -1,0 +1,101 @@
+extern alias sensors;
+
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Microsoft.Extensions.Time.Testing;
+using sensors::Thermi.Sensors.Windows.Service;
+using sensors::Thermi.Sensors.Windows.Updates;
+using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Tests.Updates;
+
+namespace Thermi.Windows.Tests.Logging;
+
+/// <summary>
+/// A PC's <c>%ProgramData%\thermi</c> as <c>thermi-sensors</c> sets it up and logs in it, in a folder of the test's own:
+/// its folders checked and made by the real rules, with the test's user standing for the administrators, as the tests run
+/// without admin rights; Windows' dump keys and its event log faked; and the user's own log folder beside it.
+/// </summary>
+internal sealed class LogPc : IDisposable
+{
+    public static readonly SecurityIdentifier Me = WindowsIdentity.GetCurrent().User!;
+
+    /// <summary>A PC with <c>%ProgramData%</c> and nothing of thermi's in it.</summary>
+    public LogPc()
+    {
+        Directory.CreateDirectory(Parent);
+    }
+
+    public string Parent { get; } = Path.Combine(AppContext.BaseDirectory, "log-pcs", Guid.NewGuid().ToString("N"));
+
+    public string Root => Path.Combine(Parent, "thermi");
+
+    public string Logs => Path.Combine(Root, "logs");
+
+    public string Dumps => Path.Combine(Root, "dumps");
+
+    public string UserLog => Path.Combine(Parent, "user", "thermi-sensors.log");
+
+    public FakeSystem System { get; init; } = new();
+
+    public ListLogger Events { get; } = new();
+
+    public StringWriter Error { get; } = new();
+
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+
+    /// <summary>How the folders are checked and made: by the real rules, the test's user trusted as an administrator is.</summary>
+    public FolderAccess Access { get; set; } = FolderAccess.ForUser(Me);
+
+    public string Install => Path.Combine(Logs, "thermi-install.log");
+
+    /// <summary>The host's environment on this PC, whose sensors fail to open with <paramref name="failure"/>, or never open.</summary>
+    public SensorHostEnvironment Environment(Exception? failure = null) =>
+        new((_, _, _) => throw failure ?? new InvalidOperationException("No test opens the sensors here."), Clock, TextWriter.Null, Error, Events)
+        {
+            Machine = new MachineSetup(Root, Access, System),
+            UserLog = UserLog,
+            PipeName = "thermi-log-pc-" + Guid.NewGuid().ToString("N"),
+        };
+
+    /// <summary>Adds a rule granting every user <paramref name="rights"/>, as a person or a program may have added since.</summary>
+    public static void Grant(string folder, FileSystemRights rights)
+    {
+        var info = new DirectoryInfo(folder);
+        var security = info.GetAccessControl();
+        const InheritanceFlags All = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), rights, All, PropagationFlags.None, AccessControlType.Allow));
+        info.SetAccessControl(security);
+    }
+
+    /// <summary>A junction at <paramref name="link"/> to <paramref name="target"/>, as any user can make one.</summary>
+    public static async Task LinkAsync(string link, string target)
+    {
+        var (code, said) = await DesktopProcess.RunAsync("cmd", ["/c", "mklink", "/J", link, target], TimeSpan.FromMinutes(1));
+        Assert.True(code == 0, said);
+    }
+
+    /// <summary>A log's text as the report reads it: beside the process that keeps it open for writing.</summary>
+    public static string Read(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Every log under the PC, by its path from it.</summary>
+    public IReadOnlyList<string> Files() =>
+        [.. Directory.EnumerateFiles(Parent, "*.log", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Parent, file)).Order(StringComparer.Ordinal)];
+
+    public void Dispose()
+    {
+        // A recursive delete refuses a junction, so the links go first, on their own.
+        foreach (var link in Directory.GetDirectories(Parent, "*", SearchOption.AllDirectories)
+            .Where(folder => File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)))
+        {
+            Directory.Delete(link);
+        }
+
+        Directory.Delete(Parent, recursive: true);
+    }
+}

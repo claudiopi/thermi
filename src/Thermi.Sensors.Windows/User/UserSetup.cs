@@ -49,6 +49,11 @@ internal sealed class UserSetup(InstallFolder folder, string pipe, SecurityIdent
         // Only an administrator registers one: the user's host logs to a file.
     }
 
+    public void Dumps(bool kept)
+    {
+        // Only an administrator writes Windows Error Reporting's keys, so a per-user install keeps no dumps.
+    }
+
     public InstalledApp? App() => WindowsSetup.AppOf(Registry.CurrentUser);
 
     public void App(InstalledApp? app, string top) => WindowsSetup.WriteApp(Registry.CurrentUser, app, top);

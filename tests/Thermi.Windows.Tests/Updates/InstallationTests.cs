@@ -1,9 +1,12 @@
 extern alias sensors;
 
 using sensors::Thermi.Sensors.Windows.Install;
+using sensors::Thermi.Sensors.Windows.Logging;
+using sensors::Thermi.Sensors.Windows.Service;
 using sensors::Thermi.Sensors.Windows.Updates;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
+using Thermi.Windows.Tests.Logging;
 
 namespace Thermi.Windows.Tests.Updates;
 
@@ -170,19 +173,44 @@ public sealed class InstallationTests : IAsyncDisposable
         var own = from switch { "setup" => Setup, "a version's" => Path.Combine(_pc.Top, UpdatePc.Running.ToString()), _ => Path.Combine(_pc.Top, from) };
         Directory.CreateDirectory(own);
         var before = (Snapshot(), Entries());
+        ((ISystemSetup)_system).Dumps(kept: true);
 
         var removed = await Install().RemoveAsync(own, TestContext.Current.CancellationToken);
 
         if (from == "elsewhere")
         {
-            Assert.Equal((1, before, false), (removed, (Snapshot(), Entries()), _system.Ended));
+            Assert.Equal((1, before, false, true), (removed, (Snapshot(), Entries()), _system.Ended, _system.Dumps));
         }
         else
         {
             var kept = string.Join(" ", new[] { Path.GetFileName(own), InstallLayout.Setup }.Distinct().Order(StringComparer.Ordinal));
             Assert.Equal((0, kept), (removed, Entries()));
-            Assert.True(_system.Images.Count == 0 && _system.Sources.Count == 0 && _system.Shown is null && _system.Ended);
+            Assert.True(_system.Images.Count == 0 && _system.Sources.Count == 0 && _system.Shown is null && _system.Ended && !_system.Dumps);
         }
+    }
+
+    // A PC an update reached has no folder and no dump keys: the service's start sets them up, and an install's adopt does
+    // first, whose lines from the moment it holds the switch's lock are in its file, even as it fails.
+    [Theory]
+    [InlineData("service")]
+    [InlineData("adopt")]
+    public async Task TheSetupRunsAtTheServicesStartAndFirstInAnAdopt(string start)
+    {
+        using var logs = new LogPc { System = _system };
+        _system.Fails = "environment";
+        ISensorRequest request = start == "service" ? new SensorServe(Console: false) : new SensorInstall(InstallMode.Adopt, "{PRODUCT}");
+
+        using (var log = HostLogs.For(request, logs.Environment()))
+        {
+            var adopted = start == "adopt"
+                ? await new Installation(_pc.Folder(), _system, _pc.Clock, log.Warns(), log.Held)
+                    .AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken)
+                : 1;
+            Assert.Equal(1, adopted);
+        }
+
+        var failed = File.Exists(logs.Install) && LogPc.Read(logs.Install).Contains("could not be installed", StringComparison.Ordinal);
+        Assert.Equal((true, true, start == "adopt"), (_system.Dumps, Directory.Exists(logs.Dumps), failed));
     }
 
     public ValueTask DisposeAsync() => _pc.DisposeAsync();
@@ -230,74 +258,4 @@ public sealed class InstallationTests : IAsyncDisposable
     private string Entries() => string.Join(" ", Directory.EnumerateFileSystemEntries(_pc.Top).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
     private string Service(ReleaseVersion version) => $"\"{Path.Combine(_pc.Top, version.ToString(), "thermi-sensors.exe")}\"";
-
-    /// <summary>The service manager and registry as the install changes them: an image path per service, set only when a step is taken.</summary>
-    private sealed class FakeSystem : ISystemSetup
-    {
-        public Dictionary<string, string> Images { get; } = [];
-
-        public HashSet<string> Sources { get; } = [];
-
-        public string? Fails { get; set; }
-
-        public InstalledApp? Shown { get; set; }
-
-        public bool Running { get; private set; } = true;
-
-        public bool Ended { get; private set; }
-
-        public string? ImagePath(string service) => Images.GetValueOrDefault(service);
-
-        public void Sc(params string[] arguments)
-        {
-            if (arguments[0] == Fails)
-            {
-                throw new SetupRefusedException($"{arguments[0]} refused");
-            }
-
-            if (arguments[0] is "create" or "config")
-            {
-                Images[arguments[1]] = arguments[3];
-            }
-            else if (arguments[0] == "delete")
-            {
-                Images.Remove(arguments[1]);
-            }
-        }
-
-        public void Stop(string service) => Running = false;
-
-        public void Start(string service) => Running = true;
-
-        public void Environment(string service, IReadOnlyList<string> variables)
-        {
-            if (Fails == "environment")
-            {
-                throw new UnauthorizedAccessException("the service's key refused");
-            }
-        }
-
-        public void EventSource(string service, bool registered)
-        {
-            if (registered)
-            {
-                Sources.Add(service);
-            }
-            else
-            {
-                Sources.Remove(service);
-            }
-        }
-
-        public InstalledApp? App() => Shown;
-
-        public void App(InstalledApp? app, string top) => Shown = app;
-
-        public void StartAtSignIn(string top, bool on)
-        {
-            // The machine's install leaves it to Active Setup.
-        }
-
-        public void EndPrograms(string top) => Ended = true;
-    }
 }

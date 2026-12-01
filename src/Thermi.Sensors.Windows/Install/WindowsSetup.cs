@@ -15,6 +15,8 @@ internal sealed class WindowsSetup : ISystemSetup
     public const string InstalledAppsKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\thermi";
 
     private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services\";
+
+    private const string DumpsKey = @"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\thermi-sensors.exe";
     private const string Uninstall = "MsiExec.exe /X";
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
@@ -66,6 +68,21 @@ internal sealed class WindowsSetup : ISystemSetup
     }
 
     public void EventSource(string service, bool registered) => ApplicationLog.Register(service, registered);
+
+    // A mini dump, the three newest kept: the threads' stacks, the faulting exception's record and the loaded modules.
+    public void Dumps(bool kept)
+    {
+        if (!kept)
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(DumpsKey, throwOnMissingSubKey: false);
+            return;
+        }
+
+        using var key = Registry.LocalMachine.CreateSubKey(DumpsKey);
+        key.SetValue("DumpFolder", @"%ProgramData%\thermi\dumps", RegistryValueKind.ExpandString);
+        key.SetValue("DumpType", 1, RegistryValueKind.DWord);
+        key.SetValue("DumpCount", 3, RegistryValueKind.DWord);
+    }
 
     public InstalledApp? App() => AppOf(Registry.LocalMachine);
 
