@@ -77,7 +77,7 @@ public sealed class PersonalData
 
     /// <summary>Each personal value <paramref name="text"/> shows by its form alone, as a repo's file, which knows no PC's facts.</summary>
     public static IReadOnlyList<string> Found(string text) =>
-        [.. text.Split('\n').SelectMany(line => ByForm._rule.Matches(EscapedText.Of(line).Text))
+        [.. text.Split('\n').SelectMany(Read).SelectMany(line => ByForm._rule.Matches(line.Text))
             .Where(match => ByForm.Personal(match) is not null).Select(match => match.Value)];
 
     /// <summary>
@@ -92,15 +92,22 @@ public sealed class PersonalData
         for (var start = 0; start < text.Length;)
         {
             var end = text.IndexOf('\n', start) is var newline and >= 0 ? newline : text.Length;
-            var line = EscapedText.Of(text[start..end]);
-            found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, start)));
+            foreach (var line in Read(text[start..end]))
+            {
+                found.AddRange(HitsIn(line.Text).Select(hit => Placed(hit, line, start)));
+            }
+
             start = end + 1;
         }
 
         return found.Count == 0 ? text : Replaced(text, found);
     }
 
-    // Each fact and form a line holds, as its reader sees it.
+    // A line as written, and as its reader may see it where it has escapes to undo.
+    private static IEnumerable<EscapedText> Read(string line) =>
+        EscapedText.Of(line) is { Plain: false } read ? [EscapedText.AsWritten(line), read] : [EscapedText.AsWritten(line)];
+
+    // Each fact and form a line holds.
     private IEnumerable<Hit> HitsIn(string line)
     {
         foreach (var fact in FactsIn(line))
@@ -126,23 +133,33 @@ public sealed class PersonalData
         return hit with { Start = offset + start, Length = length, Part = offset + part, PartLength = partLength };
     }
 
-    // Each hit from the left, a fact before a form where both start, and the longer first, as one search would take them; one
-    // that starts within another's is that one's. A number a field held becomes a quoted placeholder, so its JSON stays JSON.
+    // Each hit from the left, a fact before a form where both start, and the longer first, as one search would take them. One
+    // that starts within another's, as the same value found as written and as read, adds only what reaches past it, its own
+    // placeholder for the rest of its value. A number a field held becomes a quoted placeholder, so its JSON stays JSON.
     private string Replaced(string text, List<Hit> found)
     {
         var scrubbed = new StringBuilder(text.Length);
         var at = 0;
         foreach (var hit in found.OrderBy(hit => hit.Start).ThenByDescending(hit => hit.Known).ThenByDescending(hit => hit.Length))
         {
-            if (hit.Start < at)
+            var end = hit.Start + hit.Length;
+            if (end <= at)
             {
                 continue;
             }
 
-            var placeholder = Placeholder(hit.Kind, hit.Key);
-            scrubbed.Append(text, at, hit.Part - at).Append(hit.Bare ? $"\"{placeholder}\"" : placeholder);
-            at = hit.Start + hit.Length;
-            scrubbed.Append(text, hit.Part + hit.PartLength, at - hit.Part - hit.PartLength);
+            var part = Math.Max(at, hit.Part);
+            var partEnd = hit.Part + hit.PartLength;
+            scrubbed.Append(text, at, part - at);
+            if (partEnd > part)
+            {
+                var placeholder = Placeholder(hit.Kind, hit.Key);
+                scrubbed.Append(hit.Bare ? $"\"{placeholder}\"" : placeholder);
+            }
+
+            at = Math.Max(part, partEnd);
+            scrubbed.Append(text, at, end - at);
+            at = end;
         }
 
         return scrubbed.Append(text, at, text.Length - at).ToString();

@@ -4,53 +4,59 @@ using System.Text;
 namespace Thermi.Core.Privacy;
 
 /// <summary>
-/// A line as its reader sees it, with URL's <c>%XX</c>, UTF-8 included, and JSON's <c>\uXXXX</c> undone, and where each of its
-/// characters was written: an escape ending in a hex digit, as <c>%7B</c> before a sensor id's GUID, or one standing for a
-/// separator, as <c>%3A</c> in a MAC or <c>%5C</c> in a user's folder, hides no value from a search, and what the search finds
-/// is replaced where it was written. A quote or a backslash JSON escaped stays escaped, as undoing it would end a string early.
+/// A line as its reader may see it, with URL's <c>%XX</c>, UTF-8 included, and JSON's <c>\uXXXX</c> undone, and where each of
+/// its characters was written: an escape ending in a hex digit, as <c>%7B</c> before a sensor id's GUID, or one standing for a
+/// separator, as <c>%3A</c> in a MAC, would hide a value from a search of the line as written, and what a search of this text
+/// finds is replaced where it was written. A plain text's backslash may start no escape, as one before a user's folder named
+/// <c>u0123456</c>, so the line is searched as written too. A quote stays as written, escaped either way, as undoing it would end a JSON string
+/// early, and so does JSON's escaped backslash; URL's reads as a slash, which a path's every form takes.
 /// </summary>
 internal sealed class EscapedText
 {
     // Where each character of the text was written: the first character of its escape and the one past its last. Null for a
     // line with nothing to undo, which is the text as written.
-    private readonly List<int>? _from;
-    private readonly List<int>? _to;
+    private readonly List<(int From, int To)>? _written;
 
-    private EscapedText(string text, List<int>? from, List<int>? to)
+    private EscapedText(string text, List<(int From, int To)>? written)
     {
         Text = text;
-        _from = from;
-        _to = to;
+        _written = written;
     }
 
     /// <summary>The line with its escapes undone.</summary>
     public string Text { get; }
 
-    /// <summary>The line <paramref name="written"/> as its reader sees it.</summary>
+    /// <summary>Whether the line has nothing to undo, so its text is the line as written.</summary>
+    public bool Plain => _written is null;
+
+    /// <summary>The line <paramref name="written"/> as written, with nothing undone.</summary>
+    public static EscapedText AsWritten(string written) => new(written, null);
+
+    /// <summary>The line <paramref name="written"/> as its reader may see it.</summary>
     public static EscapedText Of(string written)
     {
         if (written.AsSpan().IndexOfAny('%', '\\') < 0)
         {
-            return new EscapedText(written, null, null);
+            return new EscapedText(written, null);
         }
 
-        var read = new Read(new StringBuilder(written.Length), new List<int>(written.Length), new List<int>(written.Length));
+        var read = new Read(new StringBuilder(written.Length), new List<(int From, int To)>(written.Length));
         for (var at = 0; at < written.Length;)
         {
             at = written[at] switch
             {
-                '%' when Hex(written, at + 1, 2) is not null => Url(written, at, read),
+                '%' when Byte(written, at) is not null => Url(written, at, read),
                 '\\' => Json(written, at, read),
                 _ => read.Add(written[at], at, at + 1),
             };
         }
 
-        return new EscapedText(read.Text.ToString(), read.From, read.To);
+        return new EscapedText(read.Text.ToString(), read.Written);
     }
 
-    /// <summary>Where the <paramref name="length"/> characters of the text from <paramref name="at"/> were written.</summary>
+    /// <summary>Where the <paramref name="length"/> characters of the text from <paramref name="at"/>, one at least, were written.</summary>
     public (int Start, int Length) Written(int at, int length) =>
-        _from is null || _to is null || length == 0 ? (at, length) : (_from[at], _to[at + length - 1] - _from[at]);
+        _written is null ? (at, length) : (_written[at].From, _written[at + length - 1].To - _written[at].From);
 
     // A run of %XX, read as UTF-8 a byte at a time; a sequence the run leaves unfinished stays as written.
     private static int Url(string written, int at, Read read)
@@ -58,9 +64,9 @@ internal sealed class EscapedText
         var decoder = Encoding.UTF8.GetDecoder();
         Span<char> chars = stackalloc char[2];
         var start = at;
-        while (at < written.Length && written[at] == '%' && Hex(written, at + 1, 2) is { } value)
+        while (Byte(written, at) is { } value)
         {
-            var count = decoder.GetChars([(byte)value], chars, flush: false);
+            var count = value == '\\' ? Slash(chars) : decoder.GetChars([(byte)value], chars, flush: false);
             at += 3;
             foreach (var each in chars[..count])
             {
@@ -78,6 +84,12 @@ internal sealed class EscapedText
         return at;
     }
 
+    private static int Slash(Span<char> chars)
+    {
+        chars[0] = '/';
+        return 1;
+    }
+
     // A backslash JSON escaped is two characters as written, and a \u escape of anything but a quote or a backslash is one.
     private static int Json(string written, int at, Read read)
     {
@@ -92,20 +104,23 @@ internal sealed class EscapedText
             : read.Add('\\', at, at + 1);
     }
 
+    // The byte a %XX at the place stands for, but a quote's.
+    private static int? Byte(string written, int at) =>
+        at < written.Length && written[at] == '%' && Hex(written, at + 1, 2) is { } value and not 0x22 ? value : null;
+
     private static int? Hex(string written, int at, int digits) =>
         at + digits <= written.Length
         && int.TryParse(written.AsSpan(at, digits), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value)
             ? value
             : null;
 
-    private sealed record Read(StringBuilder Text, List<int> From, List<int> To)
+    private sealed record Read(StringBuilder Text, List<(int From, int To)> Written)
     {
         // Adds a character written from start to end, and gives where the next one starts.
         public int Add(char each, int start, int end)
         {
             Text.Append(each);
-            From.Add(start);
-            To.Add(end);
+            Written.Add((start, end));
             return end;
         }
     }

@@ -198,7 +198,7 @@ public sealed partial class RepoRulesTests
         Assert.Contains(data, path => Path.GetFileName(path) == "edits.json");
 
         var paths = data.Where(path => Relative(path).StartsWith(trees, StringComparison.Ordinal))
-            .SelectMany(path => PersonalData.Found(Uri.UnescapeDataString(Relative(path)))
+            .SelectMany(path => PersonalData.Found(Relative(path))
                 .Select(found => $"{Relative(path)} is named for {found}: replace it with a made-up one"));
         AssertNone(data.SelectMany(path => PersonalData.Found(File.ReadAllText(path))
             .Select(found => $"{Relative(path)} holds {found}: replace it with a made-up one")).Concat(paths));
