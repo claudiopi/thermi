@@ -1,0 +1,68 @@
+{
+  "spec": "011-gpu-process",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R14"],
+      "description": "Given a host reading recorded sensors of a PC with an NVIDIA GPU, whose GPUs a real child started on the tests' own desktop replays, when the child is killed, then the CPU's and the fans' values go out every second as before, only the GPUs' go missing, and the host's log names the death with its exit code.",
+      "check": "AKilledGpuChildBlanksOnlyTheGpus",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R9"],
+      "description": "Given a host on a fake clock with a fake child, when the child exits, writes no first line within the read limit, falls silent for 10 s, or falls silent across a resume from sleep, then the next child starts a minute after a first death, two after a second in a row, never later than 10, and a minute again after a child that wrote for 10 minutes; a silence across a resume is no death.",
+      "check": "ADeadGpuChildRestsBeforeTheNext",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R10", "R11"],
+      "description": "Given a host on a fake clock with a child that writes, when its line asks for a successor, when the rescan's 10 minutes pass, and when the successor dies before its first line, then the GPUs never go missing, the old child's pipe closes only after the new one's first line, nothing is logged for a replaced child, and a dead successor is a death whose rest the old child keeps writing through.",
+      "check": "TheHostReplacesAGpuChildWithoutABlank",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R7", "R8"],
+      "description": "Given a host on a fake clock, when a first client connects with the child's first line coming after 1 s, after 3 s, and during a death's rest, and when the last client leaves the service and the user's host, then the first snapshot holds the GPUs, sends them as a first update, and does not wait, and the child ends a minute after the service's last client and with the user's host.",
+      "check": "TheGpuChildLivesWhileTheHostReads",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R5", "R6"],
+      "description": "Given a table of the child's lines: one in time, one over 64 KB, one that does not parse, one whose read time is later than the host's clock, and values older than 3 s, when the host takes each, then the first counts, the next two are missed lines that leave the last values to age, the fourth is taken as read now, and the old values go out as missing.",
+      "check": "TheHostTrustsNoGpuLineBlindly",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R3", "R4"],
+      "description": "Given a real child started on the tests' own desktop, with a file named as a vendor's library in its working folder, while the host starts another process, when it reads and when its pipe is closed, then its lines are the dump's with the read time, the other process holds no handle of the pipe, the file in the working folder is never loaded, and the child exits once its pipe breaks.",
+      "check": "AGpuChildWritesItsLineAndNothingElse",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R2"],
+      "description": "Given a table of display adapters: none, an Intel iGPU, an Arc card beside an AMD CPU, an NVIDIA GPU alone, and an NVIDIA GPU beside an Intel iGPU, when the child decides whether to open the CPU group, then it opens it exactly when an Intel adapter is listed.",
+      "check": "IntelsGroupOpensWithAnIntelAdapter",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R12"],
+      "description": "Given a child on a fake clock reading recorded GPUs, one of whose updates fails and then another stalls, when a minute passes after each, then its lines send that GPU's last values for 3 s, then as missing, and after its rest ask for a successor, and the child never opens the GPUs again in place.",
+      "check": "AResettingGpuMakesItsChildAskForASuccessor",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R1"],
+      "description": "Given thermi-sensors --dump without admin rights, when it records a snapshot, then the GPUs are in it and no child process was started.",
+      "check": "ADumpReadsTheGpusInItsOwnProcess",
+      "passes": false
+    }
+  ]
+}
