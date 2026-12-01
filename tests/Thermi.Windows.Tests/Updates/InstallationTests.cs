@@ -83,10 +83,12 @@ public sealed class InstallationTests : IAsyncDisposable
     }
 
     // A step that fails over a thermi, with an exception of the registry's, or on a PC with none, with the service
-    // manager's: what was there stays, services, launchers, versions, state and Installed apps' entry.
+    // manager's, or a build whose version no update could keep, as 0.9.1-atl.1, which said it installed and left the
+    // thermi before running: what was there stays, services, launchers, versions, state and Installed apps' entry.
     [Theory]
     [InlineData("environment", false)]
     [InlineData("create", true)]
+    [InlineData("version", false)]
     public async Task AFailedStepLeavesWhatWasThere(string failing, bool fresh)
     {
         if (fresh)
@@ -97,7 +99,11 @@ public sealed class InstallationTests : IAsyncDisposable
         var before = Snapshot();
         _system.Fails = failing;
 
-        Assert.Equal((1, before), (await AdoptAsync(), Snapshot()));
+        var exit = failing == "version"
+            ? await Install().AdoptAsync(null, Setup, "{PRODUCT}", TestContext.Current.CancellationToken)
+            : await AdoptAsync();
+
+        Assert.Equal((1, before), (exit, Snapshot()));
     }
 
     // The MSI's rollback, after an install that went well, over a thermi or on a PC with none, whose services it then

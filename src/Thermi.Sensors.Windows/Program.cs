@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Globalization;
 using System.ServiceProcess;
+using Thermi.Core.Install;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
@@ -167,7 +168,7 @@ internal static class Program
             : new Installation(new InstallFolder(Path.GetDirectoryName(own)!), new WindowsSetup(), environment.Time, environment.Error.WriteLine);
         return install.Mode switch
         {
-            InstallMode.Adopt => installation.AdoptAsync(version, own, install.Product, stop),
+            InstallMode.Adopt => installation.AdoptAsync(ReleaseVersion.Parse(BuildVersion.Of(typeof(Program).Assembly)), own, install.Product, stop),
             InstallMode.Undo => installation.UndoAsync(version, own, stop),
             InstallMode.Forget => Task.FromResult(installation.Forget(own)),
             InstallMode.Remove => installation.RemoveAsync(own, stop),

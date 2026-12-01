@@ -36,11 +36,12 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
     private string UndoPath => Path.Combine(folder.Update, "adopt-undo.json");
 
     /// <summary>
-    /// Lays <paramref name="version"/> down from <paramref name="from"/>; 0 when it runs, 1 when a step failed, which puts
+    /// Lays <paramref name="read"/> down from <paramref name="from"/>; 0 when it runs, 1 when a step failed, which puts
     /// back what was there. An install while an update runs a later version leaves the later one.
     /// </summary>
-    public async Task<int> AdoptAsync(ReleaseVersion version, string from, string? product, CancellationToken stop)
+    public async Task<int> AdoptAsync(ReleaseVersion? read, string from, string? product, CancellationToken stop)
     {
+        var version = read ?? new ReleaseVersion(0, 0, 0);
         if (Refuses(from))
         {
             return 1;
