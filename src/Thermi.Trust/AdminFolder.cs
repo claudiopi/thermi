@@ -17,14 +17,14 @@ namespace Thermi.Trust;
 /// </summary>
 public static class AdminFolder
 {
+    // Generic write and all, as a rule only children inherit may carry them, then mapped to each file's own rights.
     private const FileSystemRights Writes = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes
         | FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
-        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (FileSystemRights)0x40000000;
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (FileSystemRights)0x40000000 | (FileSystemRights)0x10000000;
 
-    // Generic read and all, as generic write above, as a rule only children inherit may carry them, then mapped to each
-    // file's own rights.
+    // Generic read, likewise.
     private const FileSystemRights Reads = FileSystemRights.ReadData | FileSystemRights.ReadExtendedAttributes
-        | (FileSystemRights)unchecked((int)0x80000000) | (FileSystemRights)0x10000000;
+        | (FileSystemRights)unchecked((int)0x80000000);
 
     private static readonly SecurityIdentifier System = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
