@@ -8,7 +8,7 @@ namespace Thermi.Linux.Gnome;
 
 /// <summary>
 /// Whether the overlays may show through the Shell's extension, and what thermi does while not: missing, or installed but
-/// not read yet by the Shell, it asks GNOME to install it from extensions.gnome.org, which GNOME asks the person and which
+/// not read yet by the Shell and not turned off by the person, it asks GNOME to install it from extensions.gnome.org, which GNOME asks the person and which
 /// shows the overlays at once; missing, off or without the overlay's own calls, nothing shows, and one notice of the
 /// desktop's says why, once a run, with a button that asks GNOME again; not read yet, only when GNOME did not install it
 /// does the notice say to sign in again, with no button. Once the extension runs, as its Ready says, the overlays show
@@ -59,6 +59,13 @@ internal sealed class ExtensionArrival
                 ShellSwitch.On => state,
                 _ => state,
             };
+        }
+
+        // Asked to install, GNOME looks the extension up on extensions.gnome.org before it asks the person anything, so a copy
+        // they turned off is never asked for.
+        if (state == ShellExtensionState.Unread && ShellSettings.TurnedOff())
+        {
+            state = ShellExtensionState.Off;
         }
 
         if (state == ShellExtensionState.Missing)

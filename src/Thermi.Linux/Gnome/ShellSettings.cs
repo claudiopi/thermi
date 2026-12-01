@@ -37,7 +37,7 @@ internal static class ShellSettings
 
         using var settings = Gio.Settings.New(Schema);
         var enabled = settings.GetStrv(Enabled);
-        if (settings.GetBoolean("disable-user-extensions") || settings.GetStrv("disabled-extensions").Contains(ShellLink.Uuid))
+        if (TurnedOff(settings))
         {
             return ShellSwitch.Off;
         }
@@ -51,4 +51,19 @@ internal static class ShellSettings
         Gio.Settings.Sync();
         return ShellSwitch.TurnedOn;
     }
+
+    /// <summary>Whether the person turned the extension off, or every extension of theirs, changing nothing.</summary>
+    public static bool TurnedOff()
+    {
+        if (Gio.SettingsSchemaSource.GetDefault()?.Lookup(Schema, true) is null)
+        {
+            return false;
+        }
+
+        using var settings = Gio.Settings.New(Schema);
+        return TurnedOff(settings);
+    }
+
+    private static bool TurnedOff(Gio.Settings settings) =>
+        settings.GetBoolean("disable-user-extensions") || settings.GetStrv("disabled-extensions").Contains(ShellLink.Uuid);
 }
