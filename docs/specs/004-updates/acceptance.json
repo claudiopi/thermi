@@ -256,7 +256,7 @@
     {
       "id": "A46",
       "covers": ["R36"],
-      "description": "Given both MSIs' source, when the box of updates and its property are read, then only a build that updates itself shows the box, checked on the first page unless the install before, or the person's per-user install where the machine holds none, wrote 0; its answer or AUTOUPDATES, a secure property whose every value but 1 means off, is written as Updates under the scope's SOFTWARE\\thermi before the service starts, and an install without either keeps the value found.",
+      "description": "Given both MSIs' source, when the box of updates and its property are read, then only a build given an update channel shows the box, checked on the first page unless the install before, or the person's per-user install where the machine holds none, wrote 0; its answer or AUTOUPDATES, a secure property whose every value but 1 means off, is written as Updates under the scope's SOFTWARE\\thermi before the service starts, and an install without either keeps the value found.",
       "check": "TheMsiAsksWhetherToCheckForUpdatesAndKeepsTheAnswer",
       "passes": true
     },

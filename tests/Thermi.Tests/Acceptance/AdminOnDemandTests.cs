@@ -241,7 +241,7 @@ public sealed class AdminOnDemandTests
                 (string?)all.Single(element => element.Name.LocalName == "MajorUpgrade").Attribute("MigrateFeatures")));
     }
 
-    // Spec 004, R36: in a build that updates itself, both MSIs' first page asks whether to check for updates, checked
+    // Spec 004, R36: in a build given an update channel, both MSIs' first page asks whether to check for updates, checked
     // unless the install before, or the person's own per-user install where the machine holds none, said no; its answer,
     // or AUTOUPDATES where no page shows, any value but 1 meaning no, is the value under the scope's own key that the
     // service, the user's host and About read beneath the policy, written before the service starts.

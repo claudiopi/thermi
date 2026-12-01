@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { About, Bridge, PresetView } from '../bridge/bridge.g';
+import type { Bridge, PresetView } from '../bridge/bridge.g';
 import { useBridgeRead } from '../bridge/useWindow';
 import { focusPane } from './paneFocus';
 import { ShowTips } from './showTips';
@@ -7,7 +7,8 @@ import { Tips } from './Tips';
 import { PresetDialog } from './PresetDialog';
 import './firstRun.css';
 
-const readAbout = (from: Bridge): Promise<About> => from.about();
+// About's answer, or none where it fails, which costs the welcome only its line.
+const readFromSystem = (from: Bridge): Promise<boolean> => from.about().then((about) => about.fromSystem, () => false);
 
 // Where the window's own focus rests: the list's selected row, or the page where the list is folded away.
 function focusHome(): void {
@@ -36,9 +37,8 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
   const [after, setAfter] = useState<'tips' | 'done' | null>(null);
   const [shown, show] = useState(0);
   // Read before the welcome shows, so its line is there as it opens and a screen reader reads it.
-  const about = useBridgeRead(readAbout, '', 0);
-  const fromSystem = about?.fromSystem === true;
-  const opens = about !== null && welcome !== null && welcome.length > 0;
+  const fromSystem = useBridgeRead(readFromSystem, '', 0);
+  const opens = fromSystem !== null && welcome !== null && welcome.length > 0;
   const stage = after === null ? (opens ? 'welcome' : null) : after === 'tips' ? 'tips' : null;
   const welcomed = (): void => {
     focusHome();
@@ -56,7 +56,7 @@ export function FirstRun({ welcome, os, children }: FirstRunProps) {
           overlay={0}
           first={welcome}
           heading="WindowText.WelcomeTitle"
-          {...(fromSystem ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
+          {...(fromSystem === true ? { line: 'WindowText.WelcomeUpdates' as const } : {})}
           keep="WindowText.WelcomeSkip"
           onDone={welcomed}
         />
