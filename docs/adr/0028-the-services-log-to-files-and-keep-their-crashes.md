@@ -1,6 +1,6 @@
 # 0028. The services log to files and keep their crashes
 
-**Status**: Proposed
+**Status**: Accepted
 
 ## Context
 
