@@ -66,6 +66,9 @@ internal sealed record SensorHostEnvironment(
     /// <summary><c>%ProgramData%\thermi</c> and what sets it up; a test's own folder and fakes.</summary>
     public required MachineSetup Machine { get; init; }
 
+    /// <summary>Whether this process runs as an administrator or SYSTEM, which alone may set up <see cref="Machine"/>.</summary>
+    public bool Raised { get; init; } = Environment.IsPrivilegedProcess;
+
     /// <summary>
     /// Tells the user's host the session ends, through a hidden window, and where to say the window could not be made; none
     /// in tests, which show no window.

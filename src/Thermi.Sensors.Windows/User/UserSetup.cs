@@ -49,7 +49,7 @@ internal sealed class UserSetup(InstallFolder folder, string pipe, SecurityIdent
         // Only an administrator registers one: the user's host logs to a file.
     }
 
-    public void Dumps(bool kept)
+    public void Dumps(string? folder)
     {
         // Only an administrator writes Windows Error Reporting's keys, so a per-user install keeps no dumps.
     }

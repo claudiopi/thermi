@@ -57,6 +57,7 @@ internal sealed class LogPc : IDisposable
         new((_, _, _) => throw failure ?? new InvalidOperationException("No test opens the sensors here."), Clock, TextWriter.Null, Error, Events)
         {
             Machine = new MachineSetup(Root, Access, System),
+            Raised = true,
             UserLog = UserLog,
             PipeName = "thermi-log-pc-" + Guid.NewGuid().ToString("N"),
         };

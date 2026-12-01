@@ -22,6 +22,7 @@ public sealed class InstallationTests : IAsyncDisposable
     private readonly UpdatePc _pc = new();
     private readonly FakeSystem _system = new();
     private readonly List<string> _said = [];
+    private int _held;
 
     public InstallationTests()
     {
@@ -115,6 +116,7 @@ public sealed class InstallationTests : IAsyncDisposable
     [InlineData("a thermi", true)]
     public async Task AnInstallRolledBackLeavesWhatWasThere(string there, bool committed)
     {
+        _system.DumpFolder = there == "nothing" ? null : "dumps";
         if (there == "nothing")
         {
             Fresh();
@@ -138,11 +140,13 @@ public sealed class InstallationTests : IAsyncDisposable
         var versioned = there != "a build of no version";
 
         var adopted = await installation.AdoptAsync(versioned ? UpdatePc.Built : null, Setup, "{PRODUCT}", stop);
+        _system.DumpFolder ??= "dumps";
         var installed = Snapshot();
         var forgot = committed ? installation.Forget(Setup) : 0;
         var undone = await installation.UndoAsync(UpdatePc.Built, Setup, stop);
 
         Assert.Equal((versioned ? 0 : 1, 0, 0, committed ? installed : before), (adopted, forgot, undone, Snapshot()));
+        Assert.Equal(versioned ? 2 : 1, _held);
     }
 
     // A watchdog switching versions holds the lock: the install waits for it rather than change the services under it.
@@ -172,19 +176,19 @@ public sealed class InstallationTests : IAsyncDisposable
         _pc.Lay(Later);
         var own = from switch { "setup" => Setup, "a version's" => Path.Combine(_pc.Top, UpdatePc.Running.ToString()), _ => Path.Combine(_pc.Top, from) };
         Directory.CreateDirectory(own);
+        _system.DumpFolder = "dumps";
         var before = (Snapshot(), Entries());
-        ((ISystemSetup)_system).Dumps(kept: true);
 
         var removed = await Install().RemoveAsync(own, TestContext.Current.CancellationToken);
 
         if (from == "elsewhere")
         {
-            Assert.Equal((1, before, false, true), (removed, (Snapshot(), Entries()), _system.Ended, _system.Dumps));
+            Assert.Equal((1, before, false, true, 0), (removed, (Snapshot(), Entries()), _system.Ended, _system.Dumps, _held));
         }
         else
         {
             var kept = string.Join(" ", new[] { Path.GetFileName(own), InstallLayout.Setup }.Distinct().Order(StringComparer.Ordinal));
-            Assert.Equal((0, kept), (removed, Entries()));
+            Assert.Equal((0, kept, 1), (removed, Entries(), _held));
             Assert.True(_system.Images.Count == 0 && _system.Sources.Count == 0 && _system.Shown is null && _system.Ended && !_system.Dumps);
         }
     }
@@ -210,12 +214,17 @@ public sealed class InstallationTests : IAsyncDisposable
         }
 
         var failed = File.Exists(logs.Install) && LogPc.Read(logs.Install).Contains("could not be installed", StringComparison.Ordinal);
-        Assert.Equal((true, true, start == "adopt"), (_system.Dumps, Directory.Exists(logs.Dumps), failed));
+        Assert.Equal((start == "service", true, start == "adopt"), (_system.Dumps, Directory.Exists(logs.Dumps), failed));
+        Assert.True(!_system.Dumps || _system.DumpFolder == logs.Dumps);
     }
 
     public ValueTask DisposeAsync() => _pc.DisposeAsync();
 
-    private Installation Install() => new(_pc.Folder(), _system, _pc.Clock, _said.Add);
+    private Installation Install() => new(_pc.Folder(), _system, _pc.Clock, _said.Add, () =>
+    {
+        _held++;
+        return null;
+    });
 
     private Task<int> AdoptAsync() => Install().AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken);
 
@@ -252,7 +261,8 @@ public sealed class InstallationTests : IAsyncDisposable
         var launcher = File.Exists(Path.Combine(_pc.Top, "thermi.exe")) ? _pc.LauncherAtTop("thermi") : "no launcher";
         var state = _pc.Folder().StateText() ?? "no state";
         var running = _system.Running && _system.Images.ContainsKey(Sensors);
-        return $"{images} | {launcher} | {string.Join(" ", _pc.Versions)} | {state} | {_system.Shown} | {running} | {_system.Sources.Count}";
+        return $"{images} | {launcher} | {string.Join(" ", _pc.Versions)} | {state} | {_system.Shown} | {running} | {_system.Sources.Count} | "
+            + $"{_system.DumpFolder}";
     }
 
     private string Entries() => string.Join(" ", Directory.EnumerateFileSystemEntries(_pc.Top).Select(Path.GetFileName).Order(StringComparer.Ordinal));

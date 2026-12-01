@@ -16,7 +16,7 @@ internal sealed class WindowsSetup : ISystemSetup
 
     private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services\";
 
-    private const string DumpsKey = @"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\thermi-sensors.exe";
+    public const string DumpsKey = @"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\thermi-sensors.exe";
     private const string Uninstall = "MsiExec.exe /X";
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
@@ -69,17 +69,20 @@ internal sealed class WindowsSetup : ISystemSetup
 
     public void EventSource(string service, bool registered) => ApplicationLog.Register(service, registered);
 
-    // A mini dump: the threads' stacks, the faulting exception's record and the loaded modules.
-    public void Dumps(bool kept)
+    public void Dumps(string? folder) => DumpsIn(Registry.LocalMachine, folder);
+
+    /// <summary>The local dumps' keys under <paramref name="hive"/>: a mini dump, the threads' stacks, the faulting exception's
+    /// record and the loaded modules, the three newest kept.</summary>
+    public static void DumpsIn(RegistryKey hive, string? folder)
     {
-        if (!kept)
+        if (folder is null)
         {
-            Registry.LocalMachine.DeleteSubKeyTree(DumpsKey, throwOnMissingSubKey: false);
+            hive.DeleteSubKeyTree(DumpsKey, throwOnMissingSubKey: false);
             return;
         }
 
-        using var key = Registry.LocalMachine.CreateSubKey(DumpsKey);
-        key.SetValue("DumpFolder", @"%ProgramData%\thermi\dumps", RegistryValueKind.ExpandString);
+        using var key = hive.CreateSubKey(DumpsKey);
+        key.SetValue("DumpFolder", folder, RegistryValueKind.String);
         key.SetValue("DumpType", 1, RegistryValueKind.DWord);
         key.SetValue("DumpCount", 3, RegistryValueKind.DWord);
     }

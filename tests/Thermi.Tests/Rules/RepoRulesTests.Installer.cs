@@ -62,7 +62,8 @@ public sealed partial class RepoRulesTests
         Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["name"].Value;
 
     // A crash-test build's ways to fail are compiled only under its constant, and no build a person installs from a
-    // release, a preview, a pull request or an update carries one: each publish is checked for its mark, which the CI's
+    // release, a preview, a pull request or an update carries one: each publish of a workflow or a script but the install
+    // script's, which builds one on purpose, is checked for its mark, which the CI's
     // own crash-test build proves is there, built on each run so it never breaks unseen.
     [Fact]
     public void TheCrashTestShipsInNoRelease()
@@ -70,9 +71,10 @@ public sealed partial class RepoRulesTests
         var unguarded = RepoFiles([".cs"])
             .Where(path => Relative(path).StartsWith("src", StringComparison.Ordinal))
             .SelectMany(path => Unguarded(File.ReadAllLines(path)).Select(line => $"{Relative(path)}:{line} fails on purpose outside #if THERMI_CRASH_TEST"));
-        string[] shipped = [".github/workflows/release.yml", ".github/workflows/preview.yml", ".github/workflows/ci.yml", "scripts/updates.ps1"];
+        var shipped = Directory.EnumerateFiles(Path.Combine(Root, ".github", "workflows"))
+            .Concat(Directory.EnumerateFiles(Path.Combine(Root, "scripts")).Where(path => Path.GetFileName(path) is not ("install.ps1" or "publish.ps1")));
         var unverified = shipped
-            .Select(path => (Path: path, Lines: Read(path.Split('/')).Split('\n').Select(line => line.Trim()).ToList()))
+            .Select(path => (Path: Relative(path), Lines: File.ReadAllText(path).Split('\n').Select(line => line.Trim()).ToList()))
             .Where(file => file.Lines.Count(line => line.StartsWith("Publish-Thermi ", StringComparison.Ordinal)
                     && !line.EndsWith("-CrashTest", StringComparison.Ordinal))
                 != file.Lines.Count(line => line.StartsWith("Assert-NoCrashTest ", StringComparison.Ordinal)))

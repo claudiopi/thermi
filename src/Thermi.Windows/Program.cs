@@ -35,8 +35,9 @@ internal static class Program
     {
         var time = TimeProvider.System;
 #if THERMI_CRASH_TEST
-        // A crash-test build's failure on purpose, for the release check "A crash report": the overlay's log gets its last line.
-        if (args is ["--crash-test"])
+        // A crash-test build's failure on purpose, for the release check "A crash report": the overlay's log gets its last
+        // line, never as an administrator, whose write in the user's folder a link would send anywhere.
+        if (args is ["--crash-test"] && !Elevation.Raised())
         {
             using var crashing = ThermiLog.Create(ThermiLog.OverlayPath, time, trace: false);
             return await ThermiLog.RunLoggedAsync(

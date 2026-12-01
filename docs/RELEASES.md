@@ -82,7 +82,7 @@ pwsh scripts/updates.ps1 pack --version 0.9.1 --out <zip> --updates-from http://
 pwsh scripts/updates.ps1 publish --folder <channels> --key <keys>/release.key.pem --channel stable --version 0.9.1 --zip x64=<zip> --base-url http://127.0.0.1:8765/v1/ --urgent
 ```
 
-The service writes each step to the Application event log under `thermi-sensors`.
+The service writes each step to the Application event log under `thermi-sensors`, and to `%ProgramData%\thermi\logs\thermi-sensors.log`.
 
 `pack --msi <msi>` also builds the version's MSIs: `<msi>`, which installs what `scripts/install.ps1` does, for every user, and beside it the same name ending in `-user.msi`, which installs thermi for the user alone with no prompt and no driver (`docs/adr/0016-admin-on-demand.md`). `msiexec /i <msi> /qn` installs either silently, and Installed apps uninstalls it.
 

@@ -22,7 +22,10 @@ internal sealed class FakeSystem : ISystemSetup
 
     public bool Ended { get; private set; }
 
-    public bool Dumps { get; private set; }
+    /// <summary>The folder the dumps' keys name, or null where there are none.</summary>
+    public string? DumpFolder { get; set; }
+
+    public bool Dumps => DumpFolder is not null;
 
     public string? ImagePath(string service) => Images.GetValueOrDefault(service);
 
@@ -67,7 +70,8 @@ internal sealed class FakeSystem : ISystemSetup
         }
     }
 
-    void ISystemSetup.Dumps(bool kept) => Dumps = kept;
+    void ISystemSetup.Dumps(string? folder) =>
+        DumpFolder = Fails == "dumps" ? throw new UnauthorizedAccessException("Access to the registry key is denied.") : folder;
 
     public InstalledApp? App() => Shown;
 

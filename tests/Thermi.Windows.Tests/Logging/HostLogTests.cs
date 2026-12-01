@@ -35,6 +35,7 @@ public sealed class HostLogTests : IDisposable
             ("user", new SensorServe(Console: false, User: true)),
             ("user-switch", new SensorSwitch(To, User: true)),
             ("adopt", new SensorInstall(InstallMode.Adopt, Product: null)),
+            ("user-adopt", new SensorInstall(InstallMode.Adopt, Product: null, User: true)),
             ("forget", new SensorInstall(InstallMode.Forget, Product: null)),
             ("console", new SensorServe(Console: true)),
         ];
@@ -51,6 +52,12 @@ public sealed class HostLogTests : IDisposable
             }
         }
 
+        using var unraised = new LogPc();
+        using (HostLogs.For(new SensorServe(Console: false), unraised.Environment() with { Raised = false }))
+        {
+            Assert.False(Path.Exists(unraised.Root));
+        }
+
         var files = _pc.Files();
         var gpus = environment with { OpenGpus = () => throw new InvalidOperationException("A vendor's library failed.") };
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -64,6 +71,7 @@ public sealed class HostLogTests : IDisposable
                 ("user", "user/thermi-sensors.log", "user/thermi-sensors.log"),
                 ("user-switch", "user/thermi-switch.log", "user/thermi-switch.log"),
                 ("adopt", "events terminal", "thermi/logs/thermi-install.log events terminal"),
+                ("user-adopt", "terminal", "terminal"),
                 ("forget", "events terminal", "events terminal"),
                 ("console", "terminal", "terminal"),
             ],
@@ -107,6 +115,7 @@ public sealed class HostLogTests : IDisposable
         Assert.Equal((failure, LogLevel.Critical, last, failure), (ended, logged.Level, logged.Message, logged.Error));
         var exception = "System.InvalidOperationException: The sensors' library failed.";
         Assert.Contains($"FTL thermi-sensors: {last}{Environment.NewLine}{exception}", file, StringComparison.Ordinal);
+        Assert.Equal(2, file.Split(last).Length);
         Assert.Contains("   at ", file, StringComparison.Ordinal);
     }
 

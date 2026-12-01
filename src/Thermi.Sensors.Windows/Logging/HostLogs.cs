@@ -36,7 +36,7 @@ internal static class HostLogs
     private static HostLog Machine(SensorHostEnvironment environment, string file, bool prepare)
     {
         var log = new HostLog(environment.Time, environment.Events);
-        if (Folder(environment, log, prepare) is { } logs)
+        if (Folder(environment, log, prepare, keys: prepare) is { } logs)
         {
             log.Open(Path.Combine(logs, file));
         }
@@ -48,7 +48,7 @@ internal static class HostLogs
     private static HostLog Installing(SensorHostEnvironment environment, bool prepare)
     {
         var log = new HostLog(environment.Time, environment.Events, new TerminalLog(environment.Error));
-        if (Folder(environment, log, prepare) is { } logs)
+        if (Folder(environment, log, prepare, keys: false) is { } logs)
         {
             log.Hold(Path.Combine(logs, Install));
         }
@@ -56,11 +56,13 @@ internal static class HostLogs
         return log;
     }
 
-    private static string? Folder(SensorHostEnvironment environment, HostLog log, bool prepare)
+    // Only a raised run sets the folders up: a standard user's would make %ProgramData%\thermi theirs. The dumps' keys wait
+    // for the service's start, which an install that goes well ends with, so a refused install leaves none.
+    private static string? Folder(SensorHostEnvironment environment, HostLog log, bool prepare, bool keys)
     {
         var machine = environment.Machine;
         var folders = new MachineFolders(machine.Root, machine.Access, machine.System, log.Warns());
-        return prepare ? folders.Prepare() : folders.Held();
+        return prepare && environment.Raised ? folders.Prepare(keys) : folders.Held();
     }
 
     private static HostLog User(SensorHostEnvironment environment, string file)

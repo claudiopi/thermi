@@ -23,10 +23,11 @@ internal interface ISystemSetup
     void EventSource(string service, bool registered);
 
     /// <summary>
-    /// Windows Error Reporting's local dumps of <c>thermi-sensors.exe</c>, machine-wide, in <c>%ProgramData%\thermi\dumps</c>,
-    /// or with false none (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md).
+    /// Windows Error Reporting's local dumps of <c>thermi-sensors.exe</c>, machine-wide, in <paramref name="folder"/>, the one
+    /// the setup checked, by its full path, which no process's environment changes; or with null none
+    /// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md).
     /// </summary>
-    void Dumps(bool kept);
+    void Dumps(string? folder);
 
     /// <summary>thermi's entry in Installed apps: the MSI it uninstalls through and the version it shows, or null.</summary>
     InstalledApp? App();

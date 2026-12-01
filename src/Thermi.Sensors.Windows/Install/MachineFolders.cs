@@ -26,27 +26,30 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
     private string LogsPath => Path.Combine(root, Logs);
 
     /// <summary>
-    /// Keeps or makes the folders, turns the dumps' keys on or off, and answers the logs' folder, or null when a rename or
-    /// a make failed, which the event log says once and the next start tries again.
+    /// Keeps or makes the folders, with <paramref name="keys"/> turns the dumps' keys on or off, and answers the logs'
+    /// folder, or null when a rename or a make failed, which the event log says once and the next start tries again.
     /// </summary>
-    public string? Prepare()
+    public string? Prepare(bool keys)
     {
-        string? failed = null;
-        var top = Kept(root, everyoneReads: true, access.AdminsOnly, ref failed);
-        var logs = top is null ? null : Kept(LogsPath, everyoneReads: true, access.AdminsOnly, ref failed);
-        var dumps = top is null ? null : Kept(Path.Combine(root, Dumps), everyoneReads: false, access.AdminsAlone, ref failed);
+        var failed = new List<string>();
+        var top = Kept(root, everyoneReads: true, access.AdminsOnly, "no file logs or dumps", failed);
+        var logs = top is null ? null : Kept(LogsPath, everyoneReads: true, access.AdminsOnly, "no file logs", failed);
+        var dumps = top is null ? null : Kept(Path.Combine(root, Dumps), everyoneReads: false, access.AdminsAlone, "no dumps", failed);
         try
         {
-            system.Dumps(dumps is not null);
+            if (keys)
+            {
+                system.Dumps(dumps);
+            }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
-            failed ??= $"Windows' local dumps of thermi-sensors.exe could not be set: {ex.Message}";
+            failed.Add($"Windows' local dumps of thermi-sensors.exe could not be set: {ex.Message}");
         }
 
-        if (failed is not null)
+        if (failed.Count > 0)
         {
-            say(failed);
+            say(string.Join(" ", failed));
         }
 
         return logs;
@@ -55,7 +58,7 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
     /// <summary>The logs' folder where it and its parent hold, for a process that only writes there; it changes nothing.</summary>
     public string? Held() => access.AdminsOnly(root) && access.AdminsOnly(LogsPath) ? LogsPath : null;
 
-    private string? Kept(string path, bool everyoneReads, Func<string, bool> holds, ref string? failed)
+    private string? Kept(string path, bool everyoneReads, Func<string, bool> holds, string lost, List<string> failed)
     {
         if (holds(path))
         {
@@ -69,8 +72,8 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            failed ??= $"{path} is not only administrators' and could not be renamed aside, so thermi keeps no file logs or dumps "
-                + $"until the service starts again: {ex.Message}";
+            failed.Add($"{path} is not only administrators' and could not be renamed aside, so thermi keeps {lost} until the "
+                + $"service starts again: {ex.Message}");
             return null;
         }
 
@@ -79,7 +82,7 @@ internal sealed class MachineFolders(string root, FolderAccess access, ISystemSe
             return path;
         }
 
-        failed ??= $"{path} could not be made anew, as something was there again, so thermi keeps no file logs or dumps until the service starts again.";
+        failed.Add($"{path} could not be made anew, so thermi keeps {lost} until the service starts again.");
         return null;
     }
 

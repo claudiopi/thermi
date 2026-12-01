@@ -18,13 +18,17 @@ public sealed partial class MachineFoldersTests : IDisposable
     public void Dispose() => _pc.Dispose();
 
     // Rows: a missing folder, one that passes with logs and dumps missing, one a user may write, a link, dumps whose files a
-    // user may read, a rename a handle held inside blocks, and a race a user wins as the folder is made anew.
+    // user may read or write, a file where the folder goes, the dumps' keys refused, a rename a handle held inside blocks,
+    // and a race a user wins as the folder is made anew.
     [Theory]
     [InlineData("missing", "logs, dumps kept, 0 aside, 0 said")]
     [InlineData("passing", "logs, dumps kept, 0 aside, 0 said")]
     [InlineData("a user's", "logs, dumps kept, 1 aside, 0 said")]
     [InlineData("a link", "logs, dumps kept, 1 aside, 0 said")]
     [InlineData("readable dumps", "logs, dumps kept, 1 aside, 0 said")]
+    [InlineData("writable dumps", "logs, dumps kept, 1 aside, 0 said")]
+    [InlineData("a file", "logs, dumps kept, 1 aside, 0 said")]
+    [InlineData("keys refused", "logs, no dumps kept, 0 aside, 1 said")]
     [InlineData("held open", "no logs, no dumps kept, 0 aside, 1 said")]
     [InlineData("a race", "no logs, no dumps kept, 1 aside, 1 said")]
     public async Task TheLogsGoOnlyInAFolderOfAdministrators(string there, string outcome)
@@ -33,12 +37,17 @@ public sealed partial class MachineFoldersTests : IDisposable
         using var held = await LayAsync(there, elsewhere);
         var inside = Tree(_pc.Parent);
         var said = new List<string>();
+        var folders = new MachineFolders(_pc.Root, _pc.Access, _pc.System, said.Add);
+        var before = folders.Held();
+        _pc.System.DumpFolder = "kept before";
+        _pc.System.Fails = there == "keys refused" ? "dumps" : null;
 
-        var logs = new MachineFolders(_pc.Root, _pc.Access, _pc.System, said.Add).Prepare();
+        var logs = folders.Prepare(keys: true);
 
         var asides = Directory.EnumerateFileSystemEntries(_pc.Parent, "*.aside-*", SearchOption.AllDirectories).ToList();
-        var summary = $"{(logs is null ? "no logs" : "logs")}, {(_pc.System.Dumps ? "dumps kept" : "no dumps kept")}, {asides.Count} aside, {said.Count} said";
-        Assert.Equal(outcome, summary);
+        var kept = _pc.System.DumpFolder == _pc.Dumps ? "dumps kept" : "no dumps kept";
+        Assert.Equal(outcome, $"{(logs is null ? "no logs" : "logs")}, {kept}, {asides.Count} aside, {said.Count} said");
+        Assert.Equal((there is "readable dumps" or "writable dumps" ? logs : null, logs), (before, folders.Held()));
         Assert.All(asides, aside => Assert.Matches(Unguessable(), Path.GetFileName(aside)));
         Assert.Equal(inside, Tree(_pc.Parent).Select(Unmoved).Where(inside.Contains));
         if (logs is not null)
@@ -64,9 +73,6 @@ public sealed partial class MachineFoldersTests : IDisposable
         {
             case "missing":
                 break;
-            case "passing":
-                Made(_pc.Root, everyoneReads: true, "kept.txt");
-                break;
             case "a user's" or "held open" or "a race":
                 Made(_pc.Root, everyoneReads: true, "planted.txt");
                 LogPc.Grant(_pc.Root, FileSystemRights.Modify);
@@ -84,11 +90,17 @@ public sealed partial class MachineFoldersTests : IDisposable
                 Made(elsewhere, everyoneReads: true, "elsewhere.txt");
                 await LogPc.LinkAsync(_pc.Root, elsewhere);
                 break;
-            default:
+            case "a file":
+                await File.WriteAllTextAsync(_pc.Root, "planted", TestContext.Current.CancellationToken);
+                break;
+            case "readable dumps" or "writable dumps":
                 Made(_pc.Root, everyoneReads: true, null);
                 Made(_pc.Logs, everyoneReads: true, "kept.log");
                 Made(_pc.Dumps, everyoneReads: false, "thermi-sensors.exe.1.dmp");
-                LogPc.Grant(_pc.Dumps, FileSystemRights.ReadAndExecute, childrenOnly: true);
+                LogPc.Grant(_pc.Dumps, there == "readable dumps" ? FileSystemRights.ReadAndExecute : FileSystemRights.Write, childrenOnly: true);
+                break;
+            default:
+                Made(_pc.Root, everyoneReads: true, "kept.txt");
                 break;
         }
 

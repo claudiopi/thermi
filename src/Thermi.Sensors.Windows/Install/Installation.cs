@@ -187,7 +187,7 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         }
 
         system.EventSource(Sensors, registered: false);
-        system.Dumps(kept: false);
+        system.Dumps(null);
         system.App(null, folder.Top);
         system.StartAtSignIn(folder.Top, on: false);
         system.EndPrograms(folder.Top);
@@ -245,7 +245,7 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         if (undo.Sensors is null)
         {
             Try(() => system.EventSource(Sensors, registered: false));
-            Try(() => system.Dumps(kept: false));
+            Try(() => system.Dumps(null));
             Try(() => system.StartAtSignIn(folder.Top, on: false));
         }
 

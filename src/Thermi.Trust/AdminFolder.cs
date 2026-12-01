@@ -1,8 +1,12 @@
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.Security;
+using Windows.Win32.Security.Authorization;
+using Windows.Win32.Storage.FileSystem;
 
 namespace Thermi.Trust;
 
@@ -15,9 +19,10 @@ public static class AdminFolder
 {
     private const FileSystemRights Writes = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.WriteExtendedAttributes
         | FileSystemRights.WriteAttributes | FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles
-        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
+        | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | (FileSystemRights)0x40000000;
 
-    // Generic read and all, as a rule only children inherit may carry them, then mapped to each file's own rights.
+    // Generic read and all, as generic write above, as a rule only children inherit may carry them, then mapped to each
+    // file's own rights.
     private const FileSystemRights Reads = FileSystemRights.ReadData | FileSystemRights.ReadExtendedAttributes
         | (FileSystemRights)unchecked((int)0x80000000) | (FileSystemRights)0x10000000;
 
@@ -51,8 +56,7 @@ public static class AdminFolder
     /// as a folder of crash dumps, which hold a process's memory: a rule only its children inherit counts too, as one that
     /// grants changing a dump's rules would grant reading it. Read only, and never throws.
     /// </summary>
-    public static bool AdminsAlone(string path, SecurityIdentifier? user = null) =>
-        AdminsOnly(path, user) && Holds(path, user, Reads | Writes, inherited: true);
+    public static bool AdminsAlone(string path, SecurityIdentifier? user = null) => Holds(path, user, Reads | Writes, inherited: true);
 
     /// <summary>
     /// Makes the folder <paramref name="path"/> with administrators' access from its first moment, every user's to read
@@ -72,26 +76,61 @@ public static class AdminFolder
     // inherit counts only where what they hold matters.
     private static bool Holds(string path, SecurityIdentifier? user, FileSystemRights refused, bool inherited)
     {
-        try
-        {
-            var folder = new DirectoryInfo(path);
-            if (!folder.Exists || folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            {
-                return false;
-            }
-
-            var now = folder.GetAccessControl();
-            return Trusted(now.GetOwner(typeof(SecurityIdentifier)), user)
-                && now.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
-                    .Cast<FileSystemAccessRule>()
-                    .All(rule => rule.AccessControlType == AccessControlType.Deny
-                        || (!inherited && rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly))
-                        || ((int)rule.FileSystemRights & (int)refused) == 0
-                        || Trusted(rule.IdentityReference, user));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        // One handle, which follows no link, answers both what the entry is and its rules: asked by its name twice, a user
+        // who owns it could swap in a junction between the two and have another folder's rules read.
+        using var folder = PInvoke.CreateFile(
+            path,
+            (uint)(FILE_ACCESS_RIGHTS.READ_CONTROL | FILE_ACCESS_RIGHTS.FILE_READ_ATTRIBUTES),
+            FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+            null,
+            FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAGS_AND_ATTRIBUTES.FILE_FLAG_OPEN_REPARSE_POINT,
+            null);
+        if (folder.IsInvalid || !IsFolder(folder) || RulesOf(folder) is not { } now)
         {
             return false;
+        }
+
+        return Trusted(now.GetOwner(typeof(SecurityIdentifier)), user)
+            && now.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .All(rule => rule.AccessControlType == AccessControlType.Deny
+                    || (!inherited && rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly))
+                    || ((int)rule.FileSystemRights & (int)refused) == 0
+                    || Trusted(rule.IdentityReference, user));
+    }
+
+    private static bool IsFolder(SafeFileHandle entry)
+    {
+        if (!PInvoke.GetFileInformationByHandle(entry, out var info))
+        {
+            return false;
+        }
+
+        var attributes = (FileAttributes)info.dwFileAttributes;
+        return attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint);
+    }
+
+    private static unsafe DirectorySecurity? RulesOf(SafeFileHandle entry)
+    {
+        const OBJECT_SECURITY_INFORMATION Asked = OBJECT_SECURITY_INFORMATION.OWNER_SECURITY_INFORMATION
+            | OBJECT_SECURITY_INFORMATION.DACL_SECURITY_INFORMATION;
+        if (PInvoke.GetSecurityInfo(entry, SE_OBJECT_TYPE.SE_FILE_OBJECT, Asked, out _, out _, out _, out _, out var descriptor)
+            != WIN32_ERROR.ERROR_SUCCESS)
+        {
+            return null;
+        }
+
+        try
+        {
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorBinaryForm(
+                new ReadOnlySpan<byte>(descriptor.Value, (int)PInvoke.GetSecurityDescriptorLength(descriptor)).ToArray());
+            return security;
+        }
+        finally
+        {
+            PInvoke.LocalFree((HLOCAL)descriptor.Value);
         }
     }
 
