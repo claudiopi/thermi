@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
+using Thermi.Core.Privacy;
 using Thermi.Core.Settings;
 
 namespace Thermi.Tests.Rules;
@@ -177,7 +178,8 @@ public sealed partial class RepoRulesTests
     // A public repo's recordings and snapshots are read by anyone, so they name no PC, person or network: an adapter's id is
     // its interface's GUID, so a recording's adapters carry made-up ones, 00000000-0000-4000-8000-000000000001 on. A Linux
     // tree's files are the kernel's, of any name, and all are read, and so are their paths, which name a device as the
-    // kernel does, a colon kept as %3A. A folder that moved fails here too, or this would pass without reading a thing.
+    // kernel does, a colon kept as %3A. A folder that moved fails here too, or this would pass without reading a thing. What
+    // is personal is Core's rule, which a report's placeholders follow, so the two agree.
     [Fact]
     public void RecordedDataNamesNoMachinePersonOrNetwork()
     {
@@ -192,22 +194,11 @@ public sealed partial class RepoRulesTests
         Assert.Contains(data, path => Path.GetFileName(path) == "edits.json");
 
         var paths = data.Where(path => Relative(path).StartsWith(trees, StringComparison.Ordinal))
-            .SelectMany(path => PersonalData().Matches(Uri.UnescapeDataString(Relative(path)))
-                .Select(match => $"{Relative(path)} is named for {match.Value}: replace it with a made-up one"));
-        AssertNone(data.SelectMany(path => PersonalData().Matches(File.ReadAllText(path))
-            .Select(match => $"{Relative(path)} holds {match.Value}: replace it with a made-up one")).Concat(paths));
+            .SelectMany(path => PersonalData.Found(Uri.UnescapeDataString(Relative(path)))
+                .Select(found => $"{Relative(path)} is named for {found}: replace it with a made-up one"));
+        AssertNone(data.SelectMany(path => PersonalData.Found(File.ReadAllText(path))
+            .Select(found => $"{Relative(path)} holds {found}: replace it with a made-up one")).Concat(paths));
     }
-
-    // Real GUIDs, MACs, Linux's adapters named by theirs, IPv4s (loopback and documentation ranges aside), Windows' and
-    // Linux's user folders, default PC names and identity fields.
-    [GeneratedRegex(
-        @"(?!00000000-0000-4000-8000-)[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}(?![0-9A-F])|\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b"
-        + @"|\b(?:enx|wlx)[0-9A-F]{12}\b"
-        + @"|\b(?!127\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)(?:\d{1,3}\.){3}\d{1,3}\b|[A-Z]:(?:\\|/)+Users(?:\\|/)+(?!Public\b)\w|/home/\w"
-        + @"|\b(?:DESKTOP|LAPTOP)-[A-Z0-9]{7}\b|""(?:machine|computer|host|user)_?name""|""(?:ssid|serial|serialNumber|serial_number)""",
-        RegexOptions.IgnoreCase,
-        matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PersonalData();
 
     // A silenced warning without a reason is how hundreds of suppressions pile up.
     [Fact]
