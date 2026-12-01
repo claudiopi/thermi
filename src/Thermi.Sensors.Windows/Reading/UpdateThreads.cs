@@ -16,10 +16,11 @@ internal sealed class UpdateThreads : IDisposable
 
     /// <summary>
     /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
-    /// <paramref name="pins"/> its thread to each core (the CPU's, and opening) runs in the MMCSS "Games" class: a game's thread of it
-    /// holds its core above the service's priority (Zwift's at 16), Windows' starvation boost stops at 15, and a pinned
-    /// thread stopped in managed code holds back the GC, which waits for every thread. Where the class cannot be joined,
-    /// it runs at time-critical priority.
+    /// <paramref name="pins"/> its thread to each core (the CPU's, and opening) runs in MMCSS's "Pro Audio" class at its
+    /// critical level, 26, above any game's thread, which MMCSS's "Games" and "Audio" classes put at 17 to 23 (Zwift's at
+    /// 21): Windows' starvation boost stops at 15, and a pinned thread stopped in managed code holds back the GC, which
+    /// waits for every thread (docs/adr/0029-a-pinned-update-outranks-any-game.md). Where the class cannot be joined, it
+    /// runs at time-critical priority.
     /// </summary>
     public Task Run(Action update, bool pins = false)
     {
@@ -98,8 +99,8 @@ internal sealed class UpdateThreads : IDisposable
             var thread = SensorPInvoke.GetCurrentThread();
             GROUP_AFFINITY before;
             var cores = SensorPInvoke.GetThreadGroupAffinity(thread, &before);
-            using var games = JoinGames();
-            bool raised = games is not { IsInvalid: false } && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
+            using var audio = JoinProAudio();
+            bool raised = audio is not { IsInvalid: false } && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
             try
             {
                 run.RunSynchronously();
@@ -118,13 +119,20 @@ internal sealed class UpdateThreads : IDisposable
             }
         }
 
-        // A Windows without the scheduler's library cannot join it either.
-        private static AvRevertMmThreadCharacteristicsSafeHandle? JoinGames()
+        // A Windows without the scheduler's library cannot join it either. Should the critical level be refused, the class's
+        // own, 24, still beats a game's.
+        private static AvRevertMmThreadCharacteristicsSafeHandle? JoinProAudio()
         {
             try
             {
                 uint index = 0;
-                return SensorPInvoke.AvSetMmThreadCharacteristics("Games", ref index);
+                var audio = SensorPInvoke.AvSetMmThreadCharacteristics("Pro Audio", ref index);
+                if (!audio.IsInvalid)
+                {
+                    _ = SensorPInvoke.AvSetMmThreadPriority(audio, AVRT_PRIORITY.AVRT_PRIORITY_CRITICAL);
+                }
+
+                return audio;
             }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
             {

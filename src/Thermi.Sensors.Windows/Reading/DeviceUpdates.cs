@@ -37,11 +37,11 @@ internal sealed record DeviceUpdate(string Id, string Name, Func<Task> Update, b
 /// more than a snapshot may be old, then as missing, so a drive read every few seconds keeps them between its reads and
 /// for as long after a read that failed. See docs/adr/0015-a-stalled-device-holds-back-none.md. An update that took
 /// longer than its patience, or failed, is told to <c>slow</c> once it returns, with its failure, at most once a minute a
-/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c>. A device with a
+/// device; one still running past <see cref="SensorPipeServer.ReadLimit"/> calls <c>hung</c> with its name, once. A device with a
 /// <see cref="DeviceUpdate.Rest"/> that has read is late, and not updated again, after an update of it failed or stalled:
 /// its rest only tells when it woke (<see cref="Woke"/>).
 /// </summary>
-internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, Exception?> slow, Action hung, TimeSpan patience)
+internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, Exception?> slow, Action<string> hung, TimeSpan patience)
 {
     /// <summary>How long the service waits for each device; a dump waits for every one, however long.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(500);
@@ -53,6 +53,16 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
     private readonly Dictionary<string, long> _late = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _said = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (long Since, TimeSpan For)> _resting = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The host's: one device stuck past the read limit is said, as a slow one is, and its values stay missing until it
+    /// returns, while the others are read; only a whole read past the limit ends the service
+    /// (docs/adr/0029-a-pinned-update-outranks-any-game.md).
+    /// </summary>
+    public static DeviceUpdates Host(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience) =>
+        new(time, slow, name => slow(name, SensorPipeServer.ReadLimit, new TimeoutException(NotReturned)), patience);
+
+    private const string NotReturned = "Its update has not returned; its values are missing until it does.";
 
     /// <summary>Whether an update is still running, which closing the library or scanning it again must not pull from under.</summary>
     public bool Busy => _running.Values.Any(running => !running.Update.IsCompleted);
@@ -118,9 +128,10 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         {
             if (!running.Update.IsCompleted)
             {
-                if (time.GetElapsedTime(running.Began) > SensorPipeServer.ReadLimit)
+                if (!running.Hung && time.GetElapsedTime(running.Began) > SensorPipeServer.ReadLimit)
                 {
-                    hung();
+                    running.Hung = true;
+                    hung(running.Name);
                 }
 
                 continue;
@@ -194,6 +205,8 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
         public Task Update { get; }
 
         public long Began { get; }
+
+        public bool Hung { get; set; }
 
         public long? Ended => Interlocked.Read(ref _ended) is var ended and >= 0 ? ended : null;
     }
