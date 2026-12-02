@@ -1,10 +1,12 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -277,30 +279,25 @@ internal sealed class OverlayHost : IDisposable
             return;
         }
 
-        while (_overlays.Count < config.Overlays.Count)
-        {
-            _overlays.Add(new DesktopOverlay(_overlays.Count, _parts));
-        }
-
-        while (_overlays.Count > config.Overlays.Count)
-        {
-            _ = _overlays[^1].Hide();
-            _overlays[^1].Dispose();
-            _overlays.RemoveAt(_overlays.Count - 1);
-        }
-
         var said = _feed.State is var state && (state != ServiceState.Running || _feed.Latest is not null);
         var scene = SceneOf(config, state);
+        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), Drop);
         // Full screen where each overlay shows, measured only for one shown by it.
-        var fullScreen = config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
+        var fullScreen = scene.Config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && _screens.FullScreen(Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens))).ToList();
-        var shown = _parts.Visibility.Decide(config, fullScreen);
+        var shown = _parts.Visibility.Decide(scene.Config, fullScreen);
         var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
         sent.Add(_desk.Hotkeys.Update(config));
         Announce(sent, second, said);
-        Watch(config, shown);
+        Watch(scene.Config, shown);
+    }
+
+    private static void Drop(DesktopOverlay overlay)
+    {
+        _ = overlay.Hide();
+        overlay.Dispose();
     }
 
     // The pointer anywhere is told only while an overlay that fades near it shows, so one without costs nothing.
@@ -351,7 +348,7 @@ internal sealed class OverlayHost : IDisposable
             BaseClock = _baseClock,
             Os = HostOs.Linux,
         };
-        return new OverlayPaint(config, Settings.Problem, _screens, input, _parts.Look.HighContrast);
+        return new OverlayPaint(MirrorCopies.Expand(config, _screens.Screens), Settings.Problem, _screens, input, _parts.Look.HighContrast);
     }
 
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
@@ -366,7 +363,7 @@ internal sealed class OverlayHost : IDisposable
             _overlays[(int)pointer.Overlay].Pointer.On(pointer, _screens);
         }
 
-        var overlays = Settings.Config.Overlays;
+        var overlays = MirrorCopies.Expand(Settings.Config, _screens.Screens).Config.Overlays;
         for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
         {
             _ = _overlays[at].Fade(overlays[at]);

@@ -1,6 +1,6 @@
 # 014-mirror: Tasks
 
-**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 4 of 8 tasks. Current block: B5.
+**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 5 of 8 tasks. Current block: B6.
 
 Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the page's edits and `thermi-cli`; A4 in `Thermi.Windows.Tests`, the overlay's process on a desktop of the tests' own with screens the test gives; A6 in the page's Playwright tests; A7 in `Thermi.Linux.Tests`, on an X11 desktop of two monitors.
 
@@ -22,7 +22,7 @@ Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the pag
 
 ## B5. Linux
 
-- [ ] T5. `OverlayHost` with a `DesktopOverlay` per copy, on every surface (R11).
+- [x] T5. `OverlayHost` with a `DesktopOverlay` per copy, on every surface (R11).
 
 ## B6. Costs, checks and docs
 

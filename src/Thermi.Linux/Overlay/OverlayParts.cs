@@ -5,8 +5,10 @@ using Thermi.App.Link;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
+using Thermi.Core.Tray;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
@@ -102,3 +104,15 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
 /// whether its panels are light, which "Match taskbar" follows.
 /// </summary>
 internal sealed record DesktopLook(HighContrastColors? HighContrast, Rgb Accent, bool Dark, bool LightPanels);
+
+/// <summary>
+/// What every overlay paints from at a paint: what shows, one overlay per surface with the mirrors' copies, the monitors,
+/// the readings and the desktop's contrast.
+/// </summary>
+internal sealed record OverlayPaint(MirrorView View, ConfigProblem? Problem, ShellScreens Screens, TrayInput Input, HighContrastColors? HighContrast)
+{
+    public ThermiConfig Config => View.Config;
+}
+
+/// <summary>What the surfaces were last sent of a picture besides its pixels and boxes: its size, scale and place on the stage.</summary>
+internal readonly record struct ShownAs(int Width, int Height, int Stride, double Scale, double X, double Y);

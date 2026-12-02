@@ -1,12 +1,28 @@
+using Thermi.Core.Settings;
+using Thermi.Linux.Tests.Desktops;
+
 namespace Thermi.Linux.Tests.Acceptance;
 
 /// <summary>A mirrored overlay on each monitor of the desktop, as on Windows (<c>docs/specs/014-mirror/spec.md</c>).</summary>
 public sealed partial class OverlayTests
 {
-    [Fact(Timeout = Bound.Test, Skip = "Waiting for its code")]
-    public Task EachMonitorOfAMirrorHasASurfaceOfItsOwn()
+    // An overlay in the top right corner, mirrored, on X11 with two monitors: it shows in that corner of each, a surface of
+    // its own on the second, and nowhere else at the top.
+    [Fact(Timeout = Bound.Test)]
+    public async Task EachMonitorOfAMirrorHasASurfaceOfItsOwn()
     {
-        TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
-        return Task.CompletedTask;
+        var cancel = TestContext.Current.CancellationToken;
+        TestMonitor[] two = [new(1920, 1080), new(1920, 1080)];
+        await using var desktop = await TestDesktop.StartAsync(DesktopKind.X11, two, cancel, PanelEdge.Bottom);
+        var mirrored = OverlayConfig.First with { Snap = new SnapConfig(SnapSpot.TopRight), Mirror = new MirrorConfig() };
+        await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [mirrored] }, cancel);
+        await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
+        var before = await desktop.ScreenshotAsync(cancel);
+        await desktop.ShowThermiAsync([], cancel);
+        var screen = await desktop.ScreenshotAsync(cancel);
+
+        Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920 - 300, 0, 300, 120), cancel));
+        Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (3840 - 300, 0, 300, 120), cancel));
+        Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920, 0, 1000, 120), cancel));
     }
 }
