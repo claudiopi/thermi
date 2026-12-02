@@ -6,9 +6,12 @@ namespace Thermi.Linux.X11;
 /// </summary>
 internal static partial class XWindows
 {
+    private const nint FewAtoms = 32;
+
     /// <summary>The active window, 0 for none, and the clients the window manager lists, the top of the stack first.</summary>
     public static (uint Active, IReadOnlyList<XClient> Stacked) Clients(Gdk.Display display)
     {
+        // A window's state and types are a few atoms each: a client that set thousands gets no more read each second.
         var x = DisplayPointer(display);
         long[] shell = [(long)InternAtom(x, "_NET_WM_WINDOW_TYPE_DOCK", 0), (long)InternAtom(x, "_NET_WM_WINDOW_TYPE_DESKTOP", 0)];
         var (hidden, full) = ((long)InternAtom(x, "_NET_WM_STATE_HIDDEN", 0), (long)InternAtom(x, "_NET_WM_STATE_FULLSCREEN", 0));
@@ -19,11 +22,11 @@ internal static partial class XWindows
             var active = Longs(x, root, "_NET_ACTIVE_WINDOW") is [var first, ..] ? (uint)first : 0;
             var stacked = Longs(x, root, "_NET_CLIENT_LIST_STACKING").Reverse().Select(window =>
             {
-                var state = Longs(x, (nuint)window, "_NET_WM_STATE");
+                var state = Longs(x, (nuint)window, "_NET_WM_STATE", FewAtoms);
                 return new XClient(
                     (uint)window,
-                    Longs(x, (nuint)window, "_NET_WM_PID") is [var process, ..] ? (int)process : 0,
-                    Longs(x, (nuint)window, "_NET_WM_WINDOW_TYPE").Any(shell.Contains),
+                    Longs(x, (nuint)window, "_NET_WM_PID", 1) is [var process, ..] ? (int)process : 0,
+                    Longs(x, (nuint)window, "_NET_WM_WINDOW_TYPE", FewAtoms).Any(shell.Contains),
                     state.Contains(hidden),
                     state.Contains(full) || (state.Contains(wide) && state.Contains(tall)));
             });
@@ -44,7 +47,7 @@ internal static partial class XWindows
 }
 
 /// <summary>
-/// A client's window: its process, 0 where it says none, as one of another host; whether it is the desktop's or a dock;
+/// A client's window: its process as it says it, 0 where it says none; whether it is the desktop's or a dock;
 /// minimized; and full screen or maximized, which fills its monitor.
 /// </summary>
 internal readonly record struct XClient(uint Window, int Process, bool Shell, bool Hidden, bool Fills);

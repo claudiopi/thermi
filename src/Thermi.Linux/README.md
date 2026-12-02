@@ -56,6 +56,7 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `hotkeys-refused` | The desktop gave none of the hotkeys: it has no way to give them, or the person said no. Said once, in place of a `hotkey-refused` for each. |
 | `lifted` | A hold lifted a value or a pill, and its ghost is on screen under the pointer. |
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
+| `game <process>` | The game whose frames FPS shows changed, about its process id, or about nothing as none is. The overlay writes it. |
 | `window-shown <item>` | The settings window showed or came to the front, about the item it shows, or about nothing. The window writes it. |
 | `extension-fix <fix>` | The settings window first showed, offering the GNOME Shell extension's fix, as `next-sign-in`, or none. The window writes it just before its first `window-shown`. |
 | `extension-unread <where>` | The extension the package put in place is still unread after GNOME's install, and thermi told it: `window`, by the settings window its first start opens, or `notice`. |

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Thermi.App.Sensors;
 using Thermi.Core.Frames;
 using Thermi.Windows.Win32.Games;
 using Windows.Win32;
@@ -18,23 +19,25 @@ namespace Thermi.Windows.Win32;
 /// so frames matched by their parent would name any game behind it. Each app that presents is named by its own program
 /// when it has a window, else by its parent's, and Windows says whether it knows it as a game (<see cref="KnownGames"/>).
 /// </summary>
-internal sealed class FrontApp(TimeProvider time)
+internal sealed class FrontApp
 {
     // Far more windows than any desktop stacks between thermi's and the app under them.
     private const int Deepest = 64;
 
     private static readonly string[] Shell = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "CabinetWClass"];
 
-    private static readonly TimeSpan NameKept = TimeSpan.FromMinutes(1);
-
-    private static readonly TimeSpan ParentKept = TimeSpan.FromSeconds(5);
-
-    private readonly KnownGames _games = new(time);
-    private readonly Dictionary<(int Process, int Parent), (AppName Name, DateTimeOffset At, bool Own)> _names = [];
+    private readonly KnownGames _games;
+    private readonly AppNames _names;
 
     // The last process asked of, which is the same one nearly every second, and whether it is a thermi.
     private uint _asked;
     private bool _ours;
+
+    public FrontApp(TimeProvider time)
+    {
+        _games = new KnownGames(time);
+        _names = new AppNames(time, process => Named((uint)process));
+    }
 
     public FrontWindow? Front()
     {
@@ -57,30 +60,8 @@ internal sealed class FrontApp(TimeProvider time)
         return null;
     }
 
-    /// <summary>
-    /// The program that shows the app's window, and whether Windows knows it as a game: the process that presents, when it
-    /// has a window, though minimized or behind another, or else, as a browser's child, the one that started it. A name is
-    /// kept a minute when it is the process's own, and a few seconds when it is the parent's, as one that shows no window
-    /// yet may show one in a moment, while asking each second costs a walk of every window.
-    /// </summary>
-    public AppName NameOf(FrameRate rate)
-    {
-        var now = time.GetUtcNow();
-        if (_names.TryGetValue((rate.Process, rate.Parent), out var known) && now - known.At < (known.Own ? NameKept : ParentKept))
-        {
-            return known.Name;
-        }
-
-        foreach (var stale in _names.Where(pair => now - pair.Value.At >= NameKept).Select(pair => pair.Key).ToList())
-        {
-            _names.Remove(stale);
-        }
-
-        var own = rate.Parent == 0 || HasWindow((uint)rate.Process);
-        var name = Named((uint)(own ? rate.Process : rate.Parent));
-        _names[(rate.Process, rate.Parent)] = (name, now, own);
-        return name;
-    }
+    /// <summary>The program that shows the app's window, and whether Windows knows it as a game (<see cref="AppNames"/>).</summary>
+    public AppName NameOf(FrameRate rate) => _names.NameOf(rate, process => HasWindow((uint)process));
 
     /// <summary>
     /// The windows the process that presents, or the one that started it, as a browser, shows on screen, never thermi's

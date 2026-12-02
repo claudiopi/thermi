@@ -161,10 +161,10 @@ internal static partial class XWindows
     public static int Scale(Gdk.Display display) => display.GetMonitors().GetObject(0) is Gdk.Monitor first ? first.GetScaleFactor() : 1;
 
     // A property of 32-bit items, which Xlib hands as longs; none where the window has none.
-    private static long[] Longs(nint display, nuint window, string name)
+    private static long[] Longs(nint display, nuint window, string name, nint most = MostItems)
     {
         var property = InternAtom(display, name, 0);
-        if (GetWindowProperty(display, window, property, 0, MostItems, 0, AnyType, out _, out var format, out var count, out _, out var data) != 0
+        if (GetWindowProperty(display, window, property, 0, most, 0, AnyType, out _, out var format, out var count, out _, out var data) != 0
             || data == 0)
         {
             return [];

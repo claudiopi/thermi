@@ -21,7 +21,8 @@ public sealed class GameInFrontTests
     }
 
     // A game full screen, which Steam started, as its environment says, then another presenting faster in a window, which
-    // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor.
+    // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor. A third full screen
+    // in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
     [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
@@ -56,10 +57,17 @@ public sealed class GameInFrontTests
             : new Ran(0, "", "");
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
+        var faulted = changed.IsFaulted;
+        var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
+        var (_, third) = await layer.PresentAsync(90, 30, cancel, ["full"], steam);
+        await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(third), "windowactivate", "--sync"], cancel: cancel);
+        var taken = await takes;
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
+        Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
+        Assert.Equal(Invariant(third), taken.About);
     }
 
     [Fact(Skip = "Waiting for its code")]
