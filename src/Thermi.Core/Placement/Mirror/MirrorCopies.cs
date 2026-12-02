@@ -14,7 +14,15 @@ public sealed record ShownOverlay(int Overlay, string? Monitor = null)
 /// copies, and which overlay and monitor each window is. A host places, sizes, shows and paints each as an overlay, from
 /// <see cref="Config"/>, and edits the person's settings through <see cref="Shown"/>.
 /// </summary>
-public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown);
+public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown)
+{
+    /// <summary>
+    /// The monitors window <paramref name="at"/> is placed among: a copy's own alone, so one too big for where its overlay's
+    /// distance from an edge puts it is kept whole on its monitor rather than shown on the next.
+    /// </summary>
+    public IReadOnlyList<Screen> ScreensOf(int at, IReadOnlyList<Screen> screens) =>
+        Shown[at].Monitor is { } monitor ? [.. screens.Where(screen => screen.Id == monitor)] : screens;
+}
 
 /// <summary>
 /// An overlay's copies on other monitors (<c>docs/adr/0033-a-mirrored-overlay-is-one-overlay-on-many-monitors.md</c>): each
@@ -80,19 +88,16 @@ public static class MirrorCopies
 
         return overlay.Snapped is null && overlay.Position is { } free && own.Bounds.Contains(free)
             ? copy with { Snap = null, Position = Across(free, own, screen) }
-            : copy with { Snap = (overlay.Snapped ?? Snaps.Default) with { Monitor = Named(screen) }, Position = null };
+            : copy with { Snap = (overlay.Snapped ?? Snaps.Default) with { Monitor = screen.SnapName }, Position = null };
     }
 
     private static OverlayConfig? Placed(MirrorPlace place, Screen screen) =>
-        place.Snap is { } snap ? new OverlayConfig { Snap = snap with { Monitor = Named(screen) } }
+        place.Snap is { } snap ? new OverlayConfig { Snap = snap with { Monitor = screen.SnapName } }
         : place.Position is { } free ? new OverlayConfig { Position = free }
         : null;
 
     private static bool Lies(OverlayConfig placed, Screen screen) =>
         placed.Snap is not null || (placed.Position is { } free && screen.Bounds.Contains(free));
-
-    // The main monitor's snap names none, as a spot chosen in the window does.
-    private static string? Named(Screen screen) => screen.Primary ? null : screen.Id;
 
     // The same distance from the nearest edges of the work area, each pixel of the overlay's monitor as many of this one's
     // as their scales say, so a copy near an edge sits as near it, and one sized by its monitor's scale ends as far from it.
