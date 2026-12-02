@@ -23,7 +23,7 @@ The sensor service.
 | Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | Mono.Posix.NETStandard | MIT | https://go.microsoft.com/fwlink/?linkid=869051 |
-| PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source in each release's assets | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules/tree/0.2.2 |
+| PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source beside each version's download | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules/tree/0.2.2 |
 | RAMSPDToolkit-NDD | MPL-2.0 | https://github.com/Blacktempel/RAMSPDToolkit |
 | Serilog | Apache-2.0 | https://github.com/serilog/serilog |
 | Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
@@ -819,7 +819,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ### LGPL-2.1-or-later
 
-PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source in each release's assets
+PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source beside each version's download
 
 ````text
 Copyright (C) 2007 - 2014 Jean Delvare <jdelvare@suse.de>, in Linux's i2c-i801.c, which SmbusI801 was ported from

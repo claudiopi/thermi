@@ -9,11 +9,12 @@ public sealed class NoticesLinkTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("thermi-notices-").FullName;
 
     // The program runs from lib/thermi, beside which a Linux package puts its notices in share/doc/thermi; a Windows
-    // install puts them beside the program, and never reads share/doc. A beta's version has no tag, so main's are linked.
+    // install puts them beside the program, and never reads share/doc. A preview's version has a tag, and a beta's none, so main's are linked.
     [Theory]
     [InlineData("lib/thermi", "1.2.3", false, "lib/thermi")]
     [InlineData("share/doc/thermi", "1.2.3", true, "share/doc/thermi")]
     [InlineData("share/doc/thermi", "1.2.3", false, "https://github.com/claudiopi/thermi/blob/v1.2.3/" + Notices)]
+    [InlineData(null, "1.2.3-preview.4", false, "https://github.com/claudiopi/thermi/blob/v1.2.3-preview.4/" + Notices)]
     [InlineData(null, "1.2.3-beta.4", true, "https://github.com/claudiopi/thermi/blob/main/" + Notices)]
     public void AboutOpensTheNoticesInstalledWithTheProgram(string? copyIn, string version, bool linux, string opened)
     {

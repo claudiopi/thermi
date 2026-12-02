@@ -297,6 +297,15 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # The source of each LGPL library inside, beside the version's zips, where a beta's binaries are offered too; fetched
+      # in a step of its own, which holds no secret.
+      - shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File scripts/lgpl-sources.ps1 -Out "channels/zips/$env:VERSION" -Repository $env:GITHUB_REPOSITORY |
+            Set-Content "$env:RUNNER_TEMP/sources.md"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - shell: pwsh
         env:
           THERMI_UPDATES_KEY: ${{ secrets.THERMI_UPDATES_KEY }}
@@ -312,9 +321,6 @@ jobs:
           $msi = if ($msis) { @('--msi') + $msis } else { @() }
           pwsh scripts/updates.ps1 publish --folder channels --channel $env:CHANNEL --version $env:VERSION `
             --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip" --base-url $env:FROM --rollout $env:ROLLOUT @msi
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The source of each LGPL library inside, beside the version's zips, where a beta's binaries are offered too.
-          pwsh -NoProfile -File scripts/lgpl-sources.ps1 -Out "channels/zips/$env:VERSION" | Set-Content "$env:RUNNER_TEMP/sources.md"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # The release with its MSIs and the LGPL sources before the manifest that offers it, so no PC runs a version with no release.
       - if: inputs.lever == 'release'

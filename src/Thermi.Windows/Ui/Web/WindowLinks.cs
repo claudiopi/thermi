@@ -25,10 +25,10 @@ internal static class WindowLinks
     }
 
     /// <summary>
-    /// Opens the text file <paramref name="path"/> in Notepad, which every Windows has, where a stock one has no program for
-    /// a <c>.md</c> and would ask which to use; one it cannot open is logged.
+    /// Opens the text file <paramref name="path"/> in Notepad, where a stock Windows has no program for a <c>.md</c> and would
+    /// ask which to use; without Notepad, an optional feature a person may remove, the same text at <paramref name="online"/>.
     /// </summary>
-    public static void OpenText(string path, ILogger log)
+    public static void OpenText(string path, string online, ILogger log)
     {
         try
         {
@@ -37,6 +37,7 @@ internal static class WindowLinks
         catch (Win32Exception ex)
         {
             log.OpenFailed(path, ex);
+            OpenUrl(online, log);
         }
     }
 

@@ -71,8 +71,11 @@ internal interface IWindowHost
     /// <summary>Opens a file or a link in the desktop's own program for it; one it cannot open is logged.</summary>
     void Open(string target, ILogger log);
 
-    /// <summary>Opens a text file thermi installed, where the desktop may have no program for its kind, as Windows for a <c>.md</c>.</summary>
-    void OpenText(string path, ILogger log) => Open(path, log);
+    /// <summary>
+    /// Opens a text file thermi installed, where the desktop may have no program for its kind, as Windows for a <c>.md</c>;
+    /// <paramref name="online"/> is the same text's link, for a desktop that cannot open the file.
+    /// </summary>
+    void OpenText(string path, string online, ILogger log) => Open(path, log);
 
     /// <summary>Puts <paramref name="text"/> on the clipboard: false when the desktop refused it.</summary>
     bool Copy(string text);

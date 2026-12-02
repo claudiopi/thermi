@@ -13,7 +13,7 @@ internal partial class PageBridge
         var target = LinkOf(what, _start.SettingsPath, _host.Desktop.Os == HostOs.Linux);
         if (what == Opened.Notices && File.Exists(target))
         {
-            _host.OpenText(target, _start.Log);
+            _host.OpenText(target, NoticesOnline(Version), _start.Log);
         }
         else
         {
@@ -32,8 +32,10 @@ internal partial class PageBridge
     public static string NoticesOf(string programs, string version, bool linux)
     {
         var copy = Path.GetFullPath(linux ? Path.Combine(programs, "..", "..", "share", "doc", "thermi", Notices) : Path.Combine(programs, Notices));
-        return File.Exists(copy) ? copy : $"{Repository}/blob/{(Tagged(version) ? "v" + version : "main")}/{Notices}";
+        return File.Exists(copy) ? copy : NoticesOnline(version);
     }
+
+    private static string NoticesOnline(string version) => $"{Repository}/blob/{(Tagged(version) ? "v" + version : "main")}/{Notices}";
 
     private static string LinkOf(Opened what, string settingsPath, bool linux) => what switch
     {

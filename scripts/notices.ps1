@@ -63,7 +63,7 @@ $embedded = @{
         Rows = @(
             [pscustomobject]@{
                 Name = 'PawnIO.Modules'; Version = '0.2.2'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules/tree/0.2.2'
-                Licenses = @(); Notices = @(); Note = 'inside LibreHardwareMonitorLib, its source in each release''s assets'
+                Licenses = @(); Notices = @(); Note = 'inside LibreHardwareMonitorLib, its source beside each version''s download'
                 # The SHA-256 of GitHub's archive of the tag, which scripts/lgpl-sources.ps1 attaches to each release.
                 Sha256 = '27a6c0bb267f5dce3ebbb4b316501bfcbe7b1b1cf8bd3b21c7fa562520c73053'
                 Copyright = @(

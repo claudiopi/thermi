@@ -71,7 +71,7 @@ if ($Stable) {
 }
 
 # The source of each LGPL library inside, which goes up with the release's files, as that license asks.
-$sources = @(& (Join-Path $PSScriptRoot 'lgpl-sources.ps1') -Out $Folder)
+$sources = @(& (Join-Path $PSScriptRoot 'lgpl-sources.ps1') -Out $Folder -Repository $Repository)
 $files = @($files) + @(Get-ChildItem $Folder -Filter '*-source.tar.gz')
 
 $sums = foreach ($file in $files) { "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($file.Name)" }
