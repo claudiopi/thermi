@@ -200,7 +200,8 @@ public sealed class MirrorTests
             Crowding(hidden, OverlayEdits.SetHidden(hidden, 0, hidden: false).Config, wide: 800),
             Crowding(growing, growing with { Overlays = [growing.Overlays[0] with { Size = 3 }, .. growing.Overlays.Skip(1)] }, wide: 200),
         ];
-        Refusal?[] refused = [Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, null, null, null, Refusal.NoRoomOnTaskbar, null, null, null];
+        var no = Refusal.NoRoomOnTaskbar;
+        Refusal?[] refused = [no, no, no, null, null, null, no, null, null, null];
         Assert.Equal(refused, crowded);
 
         var (undone, names) = (new List<ThermiConfig>(), new List<ChangedField?>());
