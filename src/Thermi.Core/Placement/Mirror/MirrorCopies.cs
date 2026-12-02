@@ -36,6 +36,9 @@ public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay>
 /// </summary>
 public static class MirrorCopies
 {
+    // A place no window holds, which a new window counts as moved from.
+    private static readonly Position Nowhere = new(int.MinValue, int.MinValue);
+
     /// <summary>
     /// The settings as they show on <paramref name="screens"/>: each overlay, then a copy of each mirrored overlay on every
     /// connected monitor of its mirror but the one it shows on itself, each copy placed on its monitor and mirroring nothing.
@@ -66,7 +69,7 @@ public static class MirrorCopies
     /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them for the overlays, every window,
     /// <paramref name="shown"/>, boxing the others as they show now, the copies after the overlays, and <paramref name="fit"/>
     /// measuring each overlay of the settings it is given. A copy keeps its room on a taskbar as an overlay does: an edit
-    /// that moves a copy, or an overlay, onto a taskbar a copy leaves no room on is refused, one that adds an overlay too.
+    /// that puts a copy, or an overlay, where it was not, on a taskbar a copy leaves no room on, is refused.
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
@@ -78,16 +81,47 @@ public static class MirrorCopies
             return settled;
         }
 
-        // Each window matched to the one it was, by what it shows, the new ones last: an overlay added moves every copy along.
-        var wasAt = was.Shown.Select((window, at) => (window, at)).ToDictionary(each => each.window, each => each.at);
-        var matched = now.Shown.Select((window, at) => (Was: wasAt.GetValueOrDefault(window, -1), At: at)).ToList();
-        var kept = matched.Where(each => each.Was >= 0).ToList();
-        List<OverlayConfig> overlays = [.. kept.Concat(matched.Where(each => each.Was < 0)).Select(each => now.Config.Overlays[each.At])];
-        var measure = fit(now.Config with { Overlays = overlays });
+        // Each window beside the one it was, in its own order, which a taskbar's row breaks ties by; one new or moved beside
+        // a place no window held, so it counts as moved.
+        var matched = Matched(was, now);
+        var overlays = now.Config.Overlays;
+        var measure = fit(now.Config);
         var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
         var crowded = TaskbarRow.Crowded(
-            [.. kept.Select(each => was.Config.Overlays[each.Was])], overlays, screens, natural, [.. kept.Select(each => shown.ElementAtOrDefault(each.Was))]);
+            [.. matched.Select((had, at) => had >= 0 ? was.Config.Overlays[had] : overlays[at] with { Snap = null, Position = Nowhere })],
+            overlays,
+            screens,
+            natural,
+            [.. matched.Select(had => had >= 0 ? shown.ElementAtOrDefault(had) : null)]);
         return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
+    }
+
+    // The window each one was, at the same place, or -1 for one moved or new: itself first, then any other there, as an
+    // overlay added, removed or merged moves every window after it along.
+    private static int[] Matched(MirrorView was, MirrorView view)
+    {
+        var (had, now) = (was.Config.Overlays, view.Config.Overlays);
+        var free = Enumerable.Range(0, had.Count).ToList();
+        var matched = Enumerable.Repeat(-1, now.Count).ToArray();
+        bool Same(int before, int at)
+        {
+            return Equals(had[before].Snap, now[at].Snap) && Equals(had[before].Position, now[at].Position);
+        }
+
+        foreach (var itself in new[] { true, false })
+        {
+            for (var at = 0; at < now.Count; at++)
+            {
+                var same = matched[at] < 0 ? free.FindIndex(each => Same(each, at) && (!itself || was.Shown[each].Equals(view.Shown[at]))) : -1;
+                if (same >= 0)
+                {
+                    matched[at] = free[same];
+                    free.RemoveAt(same);
+                }
+            }
+        }
+
+        return matched;
     }
 
     /// <summary>

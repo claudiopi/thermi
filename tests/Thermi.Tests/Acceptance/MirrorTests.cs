@@ -118,7 +118,8 @@ public sealed class MirrorTests
     // overlay's own drag moves the copies that keep no place of their own. Each drop is a step of where it sits, and a
     // duplicate of the overlay mirrors it with no copy's place, so its copies sit at its own spot. On the left taskbar,
     // whose room holds one overlay 1000 px wide but not two, another overlay moved or added beside the copy is refused, as
-    // is the copy dropped beside another, while without the mirror the move fits.
+    // is the copy dropped beside another, while the move fits with overlays 600 px wide or without the mirror, and a crowd
+    // there already stays through an overlay deleted before it, which moves the windows after it along.
     [Fact]
     public void ACopyKeepsItsDropOnItsOwnMonitor()
     {
@@ -144,14 +145,17 @@ public sealed class MirrorTests
         var two = start with { Overlays = [start.Overlays[0], new OverlayConfig { Position = new Position(-1500, 300) }] };
         var crowd = cornered with { Overlays = [cornered.Overlays[0], onLeft] };
         var alone = two with { Overlays = [two.Overlays[0] with { Mirror = null }, two.Overlays[1]] };
+        var already = two with { Overlays = [two.Overlays[1], two.Overlays[0], onLeft] };
         Refusal?[] crowded =
         [
             Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }),
             Crowding(start, start with { Overlays = [start.Overlays[0], onLeft] }),
-            Crowding(crowd, MirrorCopies.Drop(crowd, left, new SnapConfig(SnapSpot.Taskbar, "left"), null, Screens).Config),
+            Crowding(crowd, MirrorCopies.Drop(crowd, left, new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 200 }, null, Screens).Config),
+            Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }, wide: 600),
             Crowding(alone, alone with { Overlays = [alone.Overlays[0], onLeft] }),
+            Crowding(already, OverlayEdits.Delete(already, 0).Config),
         ];
-        Assert.Equal([Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, null], crowded);
+        Assert.Equal([Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, null, null, null], crowded);
 
         var (undone, names) = (new List<ThermiConfig>(), new List<ChangedField?>());
         while (history.UndoName is { } name && history.Undo(undone.Count == 0 ? moved : undone[^1]) is { } step)
@@ -201,12 +205,12 @@ public sealed class MirrorTests
         Assert.Null(Page(read, """{"monitors":[]}""").Config.Overlays[0].Mirror);
     }
 
-    // An edit settled as the hosts settle it, each window 1000 × 38 px at 100 % times its monitor's scale, or narrower within a room.
-    private static Refusal? Crowding(ThermiConfig before, ThermiConfig after) =>
+    // An edit settled as the hosts settle it, each window `wide` × 38 px at 100 % times its monitor's scale, or narrower within a room.
+    private static Refusal? Crowding(ThermiConfig before, ThermiConfig after, int wide = 1000) =>
         MirrorCopies.Settled(before, after, Screens, [], config => (at, room) =>
         {
             var scale = Snaps.ScreenOf(config.Overlays[at], Screens)!.Scale;
-            var (width, height) = ((int)(1000 * scale), (int)(38 * scale));
+            var (width, height) = ((int)(wide * scale), (int)(38 * scale));
             return new PixelRect(0, 0, Math.Min(width, room?.Invoke((width, height)) ?? width), height);
         }).Refused;
 
