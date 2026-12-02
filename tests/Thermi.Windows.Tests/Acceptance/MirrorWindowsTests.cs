@@ -36,6 +36,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         var (three, items, hidden) = (new List<(ShownOverlay, PixelRect)>(), new List<IReadOnlyList<string>>(), Array.Empty<bool>());
         var (unplugged, back) = (Array.Empty<ShownOverlay>(), Array.Empty<ShownOverlay>());
         var (copied, pressed) = (default(Size), default(Size));
+        var menu = new List<bool?>();
 
         Run(settings, host =>
         {
@@ -65,11 +66,16 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
             DragBy(host, copy.Hwnd, new Position(-1500, 800));
             End(host, copy.Hwnd, "drop");
             HostRun.Until(host, Folder.Clock, () => settings.Config.Overlays[0].Mirror?.Places is not null);
+            menu.Add(MirrorRow(host)?.Checked);
+            host.Tray!.Choose(MirrorRow(host)!, 0);
+            HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 1);
+            menu.Add(MirrorRow(host)?.Checked);
         },
         reads: () => new DesktopReads(given: () => screens),
         with: environment => sight.Of(environment) with { CopyImage = (_, picture) => copied = picture.Size });
 
         Assert.Equal([new ShownOverlay(0), new(0, Left.Id), new(0, Right.Id)], three.Select(each => each.Item1));
+        Assert.Equal([true, false], menu);
         var (own, left, right) = (three[0].Item2, three[1].Item2, three[2].Item2);
         var gap = (Main.Work.Right - own.Right, own.Top - Main.Work.Top);
         Assert.Equal(gap, (Left.Work.Right - left.Right, left.Top - Left.Work.Top));
@@ -158,4 +164,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         PInvoke.GetWindowRect(window.Hwnd, out var rect);
         return new PixelRect(rect.left, rect.top, rect.right, rect.bottom);
     }
+
+    // The overlay's own menu's mirror entry, as the host builds it on the screens it shows on.
+    private static MenuRow? MirrorRow(OverlayHost host) => host.Tray!.RowsOf(0).Rows.SingleOrDefault(row => row.Entry == MenuEntry.Mirror);
 }
