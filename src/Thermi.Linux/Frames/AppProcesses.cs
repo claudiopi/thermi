@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using Thermi.App.Sensors;
 using Thermi.Core.Frames;
 
 namespace Thermi.Linux.Frames;
@@ -8,53 +10,90 @@ namespace Thermi.Linux.Frames;
 /// What a process that presents is, from its files under <c>/proc</c>, the person's own: the program it runs, and whether
 /// the PC knows it as a game, as it lies in a launcher's library (<see cref="GameLibraries"/>) or Steam started it, which
 /// names its app in the process's environment. A game under Wine or Proton runs Wine's loader, so its program is the
-/// Windows path Wine was given, which lies in the library as on Windows.
+/// Windows path Wine was given, which lies in the library as on Windows. Reading another's command line or environment
+/// waits on its memory, which a hung or hostile process can hold, so they are read on a thread of their own and the name
+/// comes a second later; only so much of each is read.
 /// </summary>
-internal sealed class AppProcesses(TimeProvider time)
+internal sealed class AppProcesses
 {
-    private static readonly TimeSpan NameKept = TimeSpan.FromMinutes(1);
+    private const int MostArguments = 4096;
+    private const int MostEnvironment = 256 * 1024;
+    private const int LongestName = 255;
 
-    private static readonly TimeSpan ParentKept = TimeSpan.FromSeconds(5);
+    private static readonly byte[] SteamAppId = "SteamAppId="u8.ToArray();
+
+    private static readonly char[] Separators = ['/', '\\'];
+
+    private static readonly TimeSpan Kept = TimeSpan.FromMinutes(1);
 
     private static readonly string? Ours = Environment.ProcessPath;
 
-    private readonly Dictionary<(int Process, int Parent), (AppName Name, DateTimeOffset At, bool Own)> _names = [];
+    private readonly TimeProvider _time;
+    private readonly AppNames _names;
+    private readonly ConcurrentDictionary<int, AppName> _read = new();
+    private readonly ConcurrentDictionary<int, bool> _reading = new();
+    private readonly Dictionary<int, (bool Thermi, int Parent, DateTimeOffset At)> _known = [];
 
-    /// <summary>
-    /// The program that shows the app's window, and whether the PC knows it as a game: the process that presents, when
-    /// <paramref name="hasWindow"/> says it shows one, or else, as a browser's child, the one that started it. A name is
-    /// kept a minute when it is the process's own, and a few seconds when it is the parent's, as one that shows no window
-    /// yet may show one in a moment.
-    /// </summary>
-    public AppName NameOf(FrameRate rate, Func<int, bool> hasWindow)
+    public AppProcesses(TimeProvider time)
     {
-        var now = time.GetUtcNow();
-        if (_names.TryGetValue((rate.Process, rate.Parent), out var known) && now - known.At < (known.Own ? NameKept : ParentKept))
-        {
-            return known.Name;
-        }
-
-        foreach (var stale in _names.Where(pair => now - pair.Value.At >= NameKept).Select(pair => pair.Key).ToList())
-        {
-            _names.Remove(stale);
-        }
-
-        var own = rate.Parent == 0 || hasWindow(rate.Process);
-        var name = Named(own ? rate.Process : rate.Parent);
-        _names[(rate.Process, rate.Parent)] = (name, now, own);
-        return name;
+        _time = time;
+        _names = new AppNames(time, Named);
     }
 
-    public static bool IsThermi(int process) =>
-        process == Environment.ProcessId || (Ours is not null && Program(process) is { } path && path == Ours);
+    /// <summary>The program that shows the app's window, and whether the PC knows it as a game (<see cref="AppNames"/>).</summary>
+    public AppName NameOf(FrameRate rate, Func<int, bool> hasWindow) => _names.NameOf(WithParent(rate), hasWindow);
 
-    private static AppName Named(int process)
+    /// <summary>The rate with the process that started its own, from <c>/proc</c>, which the service does not tell on Linux.</summary>
+    public FrameRate WithParent(FrameRate rate) => rate.Parent != 0 ? rate : rate with { Parent = Known(rate.Process).Parent };
+
+    public bool IsThermi(int process) => process == Environment.ProcessId || Known(process).Thermi;
+
+    // Whether it is thermi and its parent, kept a minute, as both are asked of every window each second.
+    private (bool Thermi, int Parent, DateTimeOffset At) Known(int process)
+    {
+        var now = _time.GetUtcNow();
+        if (_known.TryGetValue(process, out var known) && now - known.At < Kept)
+        {
+            return known;
+        }
+
+        foreach (var stale in _known.Where(pair => now - pair.Value.At >= Kept).Select(pair => pair.Key).ToList())
+        {
+            _known.Remove(stale);
+        }
+
+        known = (Ours is not null && Program(process) == Ours, Parent(process), now);
+        _known[process] = known;
+        return known;
+    }
+
+    private AppName? Named(int process)
+    {
+        if (_read.TryRemove(process, out var name))
+        {
+            return name;
+        }
+
+        if (_reading.TryAdd(process, true))
+        {
+            _ = Task.Run(() =>
+            {
+                _read[process] = Read(process);
+                _reading.TryRemove(process, out _);
+            });
+        }
+
+        return null;
+    }
+
+    private static AppName Read(int process)
     {
         var program = Program(process);
-        var windows = Entries(process, "cmdline").FirstOrDefault() is { } first && first.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? first : null;
-        var shown = windows ?? program;
+        var first = Entries(process, "cmdline", MostArguments).FirstOrDefault();
+        var windows = first is not null && first.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? first : null;
+        var shown = (windows ?? program)?.Split(Separators)[^1];
         return new AppName(
-            shown?[(shown.LastIndexOfAny(['/', '\\']) + 1)..],
+            shown?[..Math.Min(shown.Length, LongestName)],
             GameLibraries.Holds(program) || GameLibraries.Holds(windows) || SteamApp(process));
     }
 
@@ -70,17 +109,48 @@ internal sealed class AppProcesses(TimeProvider time)
         }
     }
 
-    // Steam names the app it starts in its environment, which every process the game starts inherits; 0 is Steam's own.
-    private static bool SteamApp(int process) =>
-        Entries(process, "environ").Any(entry => entry.StartsWith("SteamAppId=", StringComparison.Ordinal)
-            && long.TryParse(entry.AsSpan("SteamAppId=".Length), out var app) && app > 0);
-
-    // A file of /proc of strings each ended by a zero, none where the process is gone or another person's.
-    private static string[] Entries(int process, string file)
+    private static int Parent(int process)
     {
         try
         {
-            return Encoding.UTF8.GetString(File.ReadAllBytes(Proc(process, file))).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            return File.ReadLines(Proc(process, "status")).FirstOrDefault(line => line.StartsWith("PPid:", StringComparison.Ordinal)) is { } line
+                && int.TryParse(line.AsSpan("PPid:".Length).Trim(), CultureInfo.InvariantCulture, out var parent) ? parent : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    // Steam names the app it starts in its environment, which every process the game starts inherits; 0 is Steam's own.
+    // Only that entry is decoded, so no other value of the environment is kept.
+    private static bool SteamApp(int process)
+    {
+        var environment = Bytes(process, "environ", MostEnvironment);
+        foreach (var entry in environment.AsSpan().Split((byte)0))
+        {
+            var each = environment.AsSpan(entry);
+            if (each.StartsWith(SteamAppId) && long.TryParse(each[SteamAppId.Length..], CultureInfo.InvariantCulture, out var app))
+            {
+                return app > 0;
+            }
+        }
+
+        return false;
+    }
+
+    // A file of /proc of strings each ended by a zero, none where the process is gone or another person's.
+    private static string[] Entries(int process, string file, int most) =>
+        Encoding.UTF8.GetString(Bytes(process, file, most)).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    private static byte[] Bytes(int process, string file, int most)
+    {
+        try
+        {
+            using var stream = File.OpenRead(Proc(process, file));
+            var bytes = new byte[most];
+            var read = stream.ReadAtLeast(bytes, most, throwOnEndOfStream: false);
+            return bytes[..read];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

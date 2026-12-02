@@ -21,9 +21,9 @@ internal sealed class X11FrontApps(Gdk.Display display, AppProcesses processes) 
         var (active, stacked) = XWindows.Clients(display);
         _clients = stacked;
         var front = stacked.FirstOrDefault(client => client.Window == active);
-        if (front.Window == 0 || AppProcesses.IsThermi(front.Process))
+        if (front.Window == 0 || processes.IsThermi(front.Process))
         {
-            front = stacked.FirstOrDefault(client => !AppProcesses.IsThermi(client.Process) && !client.Shell && !client.Hidden);
+            front = stacked.FirstOrDefault(client => !processes.IsThermi(client.Process) && !client.Shell && !client.Hidden);
         }
 
         return front.Window == 0 || front.Shell || front.Process == 0 || Placed(front) is not { } placed
@@ -31,13 +31,17 @@ internal sealed class X11FrontApps(Gdk.Display display, AppProcesses processes) 
             : new FrontWindow(front.Process, placed.Monitor, placed.Fills);
     }
 
-    public IReadOnlyList<AppWindow> Windows(FrameRate rate) =>
-    [
-        .. _clients.Where(client => client.Process != 0 && (client.Process == rate.Process || client.Process == rate.Parent)
-                && !client.Shell && !client.Hidden && !AppProcesses.IsThermi(client.Process))
-            .Select(client => Placed(client) is { } placed ? placed with { Own = client.Process == rate.Process } : (AppWindow?)null)
-            .OfType<AppWindow>(),
-    ];
+    public IReadOnlyList<AppWindow> Windows(FrameRate rate)
+    {
+        var parent = processes.WithParent(rate).Parent;
+        return
+        [
+            .. _clients.Where(client => client.Process != 0 && (client.Process == rate.Process || client.Process == parent)
+                    && !client.Shell && !client.Hidden && !processes.IsThermi(client.Process))
+                .Select(client => Placed(client) is { } placed ? placed with { Own = client.Process == rate.Process } : (AppWindow?)null)
+                .OfType<AppWindow>(),
+        ];
+    }
 
     public AppName NameOf(FrameRate rate) => processes.NameOf(rate, process => _clients.Any(client => client.Process == process));
 
