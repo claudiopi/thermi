@@ -26,6 +26,6 @@ Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the pag
 
 ## B6. Costs, checks and docs
 
-- [ ] T6. `scripts/measure.ps1` with a mirror on two monitors, on the installed build, and the release checks "Costs at rest" and "A mirror on three monitors" (R12).
+- [ ] T6. `scripts/measure.ps1` with a mirror on two monitors, on the installed build, and the release checks "Costs at rest" and "A mirror on three monitors" (R12). No PC of the harness has two monitors (Living runs headless over RDP), so a person measures it at the release check "Costs at rest".
 - [x] T7. The docs the code makes false: `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md`'s names, `docs/agents/README.md`'s fields, and the projects' READMEs.
 - [ ] T8. Every step passes; the status `done`.
