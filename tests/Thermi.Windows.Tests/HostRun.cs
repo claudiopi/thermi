@@ -45,7 +45,7 @@ internal static class HostRun
         {
             using var host = new OverlayHost(settings, latest ?? (() => Recorded), English, folder.Clock, folder.Log, environment);
             host.Start();
-            Until(host, folder.Clock, () => host.Overlays.Count == settings.Config.Overlays.Count);
+            Until(host, folder.Clock, () => host.Overlays.Count >= settings.Config.Overlays.Count);
             body(host);
         });
 

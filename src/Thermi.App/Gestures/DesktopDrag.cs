@@ -3,6 +3,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Messages;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 
 namespace Thermi.App.Gestures;
@@ -68,6 +69,9 @@ internal sealed class DesktopDrag(
     public bool Moves => start.Held != Held.Corner && !Lifted && !Refused;
 
     public bool Resizes => start.Held == Held.Corner;
+
+    /// <summary>The copy of the overlay dragged, whose move is that copy's own place; null for the overlay itself.</summary>
+    public ShownOverlay? Copy { get; init; }
 
     public bool Lifted { get; private set; }
 
@@ -179,7 +183,7 @@ internal sealed class DesktopDrag(
     {
         var before = settings.Config;
         var crowded = near is { Spot: SnapSpot.Taskbar }
-            && Drop(before, at, default, near) is { Result.Refused: null } drop
+            && Placed(before, Drop(before, at, default, near)) is { Result.Refused: null } drop
             && settle(before, drop.Result.Config).Refused == Refusal.NoRoomOnTaskbar;
         if (crowded != _crowded)
         {
@@ -189,6 +193,14 @@ internal sealed class DesktopDrag(
 
         return crowded ? null : near;
     }
+
+    // A copy moved, neither a pill lifted off it nor joined to another overlay, keeps the place it moved to as its own.
+    private DesktopDrop Placed(ThermiConfig before, DesktopDrop drop) =>
+        Copy is { } copy && Moves && drop is { Kind: GestureKind.Move, Result.Refused: null } && drop.Result.Config.Overlays.Count == before.Overlays.Count
+            ? new DesktopDrop(
+                GestureKind.Move,
+                MirrorCopies.Drop(before, copy, drop.Result.Config.Overlays[overlay].Snap, drop.Result.Config.Overlays[overlay].Position, screens))
+            : drop;
 
     private DesktopDrop Drop(ThermiConfig before, Position at, DropTarget target, SnapConfig? mark) =>
         Lifted || Refused
@@ -210,8 +222,8 @@ internal sealed class DesktopDrag(
         var before = settings.Config;
         var drop = start.Held == Held.Corner
             ? new DesktopDrop(GestureKind.Resize, OverlayEdits.Resize(before, overlay, Preview!.Value.Size, Preview.Value.Orientation))
-            : Drop(before, at, target, Near(at));
-        return DropWrite.Write(settings, overlay, drop, settle, Moves ? new PlainMove(press, Kept(cursor, at), distance) : null, undo);
+            : Placed(before, Drop(before, at, target, Near(at)));
+        return DropWrite.Write(settings, overlay, drop, settle, Moves && Copy is null ? new PlainMove(press, Kept(cursor, at), distance) : null, undo);
     }
 
     /// <summary>Where the overlay's corner was last dragged to, which its release drops at; null while still a click.</summary>

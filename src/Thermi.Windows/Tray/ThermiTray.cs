@@ -154,19 +154,27 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
 
     /// <summary>
     /// Shows thermi's menu, or with <paramref name="overlay"/> that overlay's, on <paramref name="item"/> when one is named,
-    /// and does what is chosen.
+    /// and does what is chosen; beside <paramref name="window"/>, the one pressed, a copy's too, when one was.
     /// </summary>
-    public void Menu(int? overlay, bool fromTray = false, string? item = null)
+    public void Menu(int? overlay, bool fromTray = false, string? item = null, int? window = null)
     {
-        if (overlay >= Math.Min(Settings.Config.Overlays.Count, parts.Overlays.Count))
+        if (overlay >= Math.Min(Settings.Config.Overlays.Count, parts.Overlays.Count) || window >= parts.Overlays.Count)
         {
             return;
         }
 
         var (rows, place) = RowsOf(overlay, fromTray, item);
-        if (ThermiMenus.Show(rows, place, overlay is { } owner ? parts.Overlays[owner].Hwnd : parts.Hwnd) is { } chosen)
+        if (ThermiMenus.Show(rows, place, (window ?? overlay) is { } owner ? parts.Overlays[owner].Hwnd : parts.Hwnd) is { } chosen)
         {
-            Choose(chosen, overlay);
+            _choices.Window = window;
+            try
+            {
+                Choose(chosen, overlay);
+            }
+            finally
+            {
+                _choices.Window = null;
+            }
         }
     }
 

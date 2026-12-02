@@ -3,15 +3,15 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R1", "R3", "R5", "R6"],
-      "description": "Given four overlays, one of them mirrored, on three monitors of different sizes and scales, each with a taskbar, when what shows is worked out for a table of: a mirror on every monitor snapped to the taskbar with and without an offset, one in a corner, one free near an edge, one listing a monitor that is not connected, and one whose own monitor is not connected, then each listed monitor that is connected shows one copy with the overlay's items and look at its spot there and at its scale, none shows twice, the missing one none, copies on one taskbar keep apart, and the four overlays are still four.",
+      "covers": ["R1", "R3", "R5", "R6", "R9"],
+      "description": "Given four overlays, one of them mirrored, on three monitors of different sizes and scales, each with a taskbar, when what shows is worked out for a table of: a mirror on every monitor snapped to the taskbar with and without an offset, one in a corner, one free near an edge, one listing a monitor that is not connected, and one whose own monitor is not connected, then each listed monitor that is connected shows one copy with the overlay's items and look at its spot there and at its scale, none shows twice, the missing one none, copies on one taskbar keep apart, the four overlays are still four, and the settings window's map is told where each copy shows and on which monitor.",
       "check": "AMirrorShowsACopyOnEachOfItsMonitors",
       "passes": true
     },
     {
       "id": "A2",
-      "covers": ["R4", "R7"],
-      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back.",
+      "covers": ["R4", "R5", "R7"],
+      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while one with room fits beside a copy, and a crowd already there stays through an overlay deleted before it.",
       "check": "ACopyKeepsItsDropOnItsOwnMonitor",
       "passes": true
     },
@@ -24,10 +24,10 @@
     },
     {
       "id": "A4",
-      "covers": ["R1", "R2", "R5", "R12"],
-      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an edit of its items is written, an app in front is full screen on one monitor, and a monitor goes and comes back, then each monitor has a window of its own showing the same items, the edit shows on all three, only the full screen's copy hides, the gone monitor's window goes and comes back, and the readings are taken and recorded once a second, as for one overlay.",
+      "covers": ["R1", "R2", "R4", "R5"],
+      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an app in front is full screen on one monitor, a pill lifted on a copy is dropped back on it past the next, \"Copy as image\" is chosen in that copy's menu, a monitor goes and comes back, and a copy is dragged on its monitor, then each monitor has a window of its own showing the same items at its corner and scale, only the full screen's copy hides, the new order is written and shows on all three, the picture copied is that copy's, at its scale, the gone monitor's window goes and comes back, and the copy keeps its drop as its own place while the overlay stays.",
       "check": "EachMonitorOfAMirrorHasAWindowOfItsOwn",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A5",
@@ -37,11 +37,18 @@
       "passes": true
     },
     {
+      "id": "A8",
+      "covers": ["R12"],
+      "description": "Given the overlay's process with one overlay, then the same overlay mirrored on three monitors that are not there, when five seconds of readings come, then the three windows read the sensors' latest snapshot as often as the one overlay's window does, and the history records each reading once.",
+      "check": "AMirrorReadsTheSensorsAsOftenAsOneOverlay",
+      "passes": true
+    },
+    {
       "id": "A6",
       "covers": ["R9"],
-      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked, and the switch is turned off, then the page asks for every monitor, then for the one left, then for none, the map shows each copy where the bridge places it, and with one monitor and no mirror the switch is not offered.",
+      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked and checked again, the switch is turned off, and on again with every monitor unchecked, then the page asks for every monitor, for the one left, for every monitor again, and for none each time it is turned off, with one monitor and no mirror the switch is not offered, and a hidden overlay mirrored offers the switch alone.",
       "check": "MirrorsAnOverlayOnTheMonitorsChosen",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",

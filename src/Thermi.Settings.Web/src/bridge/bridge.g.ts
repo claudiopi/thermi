@@ -315,6 +315,8 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
+  monitor?: string;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
@@ -384,6 +386,8 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  fpsAnyApp?: boolean;
+  fpsApps?: string[];
   tipsSeen?: boolean;
   overlays: Overlay[];
 }

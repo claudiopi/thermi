@@ -21,6 +21,9 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
 
     public int Overlays => parts.Overlays.Count;
 
+    /// <summary>The window the menu opened on, a copy's too, whose picture "Copy as image" takes; null from the tray.</summary>
+    internal int? Window { get; set; }
+
     public void Choose(MenuRow row, int? menuOverlay) => MenuChoices.Choose(this, row, menuOverlay);
 
     public IReadOnlyList<StyleConfig> Looks() => MenuChoices.Looks(Settings);
@@ -51,11 +54,11 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
         {
             parts.Environment.TaskManager();
         }
-        else if (overlay < parts.Overlays.Count && parts.Overlays[overlay].Picture() is { } picture)
+        else if ((Window ?? overlay) is var window && window < parts.Overlays.Count && parts.Overlays[window].Picture() is { } picture)
         {
             using (picture)
             {
-                parts.Environment.CopyImage(parts.Overlays[overlay].Hwnd, picture);
+                parts.Environment.CopyImage(parts.Overlays[window].Hwnd, picture);
             }
         }
     }
