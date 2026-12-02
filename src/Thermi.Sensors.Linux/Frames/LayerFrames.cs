@@ -19,12 +19,21 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     /// <summary>The variable that names the socket to serve in place of the service's, as a test's session sets it.</summary>
     public const string Variable = "THERMI_FRAMES_SOCKET";
 
-    /// <summary>How far behind now a second closes: the layer sends what it counted within 0.1 s, and the socket paces each connection.</summary>
+    /// <summary>How far behind now a second closes at least: the layer sends what it counted within 0.1 s, and the socket paces each connection.</summary>
     public static readonly TimeSpan Lag = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>
+    /// How much longer a second may wait for the presents the socket still holds, so a client that keeps a message
+    /// waiting, as any may, holds no second back for longer.
+    /// </summary>
+    public static readonly TimeSpan MostHeld = TimeSpan.FromSeconds(1);
 
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
     private readonly FrameTally _tally = new();
+    private FramesSocket? _socket;
+    private IReadOnlyList<FrameRate>? _last;
+    private double _closed = double.MinValue;
     private Socket? _listener;
     private volatile bool _unread;
 
@@ -55,7 +64,9 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             }
 
             Volatile.Write(ref _listener, listener);
-            await new FramesSocket(listener, time, _tally.Add).RunAsync(stop);
+            var socket = new FramesSocket(listener, time, _tally.Add);
+            Volatile.Write(ref _socket, socket);
+            await socket.RunAsync(stop);
         }
         catch (SocketException ex)
         {
@@ -70,7 +81,11 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         }
     }
 
-    /// <summary><paramref name="read"/> with this second's frame slots, closed <see cref="Lag"/> behind now.</summary>
+    /// <summary>
+    /// <paramref name="read"/> with this second's frame slots, closed <see cref="Lag"/> behind now, or, while the socket
+    /// holds more, at the newest present read of the connection furthest behind, up to <see cref="MostHeld"/> earlier, as
+    /// when the service reads late on a loaded PC: a present read after its second closed would go uncounted.
+    /// </summary>
     public Snapshot With(Snapshot read)
     {
         ArgumentNullException.ThrowIfNull(read);
@@ -79,7 +94,13 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             return read;
         }
 
-        var rates = _unread ? null : _tally.Close(FramesSocket.Now(time) - Lag.TotalMilliseconds);
+        var closing = FramesSocket.Now(time) - Lag.TotalMilliseconds;
+        var at = Volatile.Read(ref _socket)?.Behind is { } behind ? Math.Clamp(behind, closing - MostHeld.TotalMilliseconds, closing) : closing;
+        // A read so late that nothing came since the last second closed shows that second again, for MostHeld at most.
+        var held = at <= _closed;
+        var rates = _unread ? null : held ? _last : _tally.Close(at);
+        _closed = Math.Max(_closed, at);
+        _last = rates;
         return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(rates)] };
     }
 

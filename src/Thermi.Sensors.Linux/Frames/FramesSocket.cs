@@ -12,7 +12,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// message is read whole and checked, one every <see cref="Pace"/> at most, and a connection that sends anything else, a
 /// time ahead of the clock, or nothing for <see cref="Silence"/>, is dropped. At most <see cref="MaxClients"/> are held,
 /// <see cref="PerOwner"/> of one user, and <see cref="NewPerSecond"/> of one user taken in a second; after each it refuses,
-/// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' reads never wait on it.
+/// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' read only asks it how
+/// far behind its connections are (<see cref="Behind"/>), which moves a second's close back a second at most.
 /// </summary>
 internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Present> add)
 {
@@ -53,7 +54,23 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
     private readonly Lock _gate = new();
     private readonly Dictionary<uint, int> _owners = [];
     private readonly Dictionary<uint, (long From, int Count)> _arrivals = [];
+    private readonly Dictionary<Socket, double?> _open = [];
     private int _clients;
+
+    /// <summary>
+    /// The newest present read of the connection furthest behind among those that still hold a message unread, as while
+    /// the service reads late; null while every message is read.
+    /// </summary>
+    public double? Behind
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _open.Where(open => open.Value is not null && Unread(open.Key)).Min(open => open.Value);
+            }
+        }
+    }
 
     /// <summary>The abstract socket named <paramref name="name"/>, or null when another process holds the name.</summary>
     public static Socket? Listen(string name)
@@ -203,6 +220,11 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
     private async Task ServeAsync(Socket client, PeerProcess process, uint owner, CancellationToken stop)
     {
         var buffer = new byte[MaxMessage + 1];
+        lock (_gate)
+        {
+            _open[client] = null;
+        }
+
         try
         {
             while (await ReceiveAsync(client, buffer, stop) is > 0 and var length
@@ -211,6 +233,11 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
                 foreach (var at in times)
                 {
                     add(new Present(process.Id, 0, at, PresentSource.Layer));
+                }
+
+                lock (_gate)
+                {
+                    _open[client] = Math.Max(_open[client] ?? times.Max(), times.Max());
                 }
 
                 await Task.Delay(Pace, time, stop);
@@ -222,9 +249,27 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         }
         finally
         {
+            lock (_gate)
+            {
+                _open.Remove(client);
+            }
+
             process.Dispose();
             client.Dispose();
             Leave(owner);
+        }
+    }
+
+    // A connection leaves _open, under the gate, before its socket is disposed.
+    private static bool Unread(Socket client)
+    {
+        try
+        {
+            return client.Available > 0;
+        }
+        catch (SocketException)
+        {
+            return false;
         }
     }
 

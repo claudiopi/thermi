@@ -139,8 +139,9 @@ public sealed class FramesTests
         Assert.True(clients.Exit == 0, clients.Error);
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
         Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
-        // One message of the layer's batch every 50 ms at most.
-        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 20 * 512));
+        // One message of the layer's batch every 50 ms at most, and one more in a second that ends on a message, as one
+        // closed while the flood waits unread does.
+        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 21 * 512));
         Assert.True(layer.ReadsFrames);
     }
 
