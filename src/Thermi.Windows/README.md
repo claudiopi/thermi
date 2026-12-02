@@ -1,6 +1,6 @@
 # Thermi.Windows
 
-`thermi.exe` and `thermi-cli.exe`: the overlay, the tray, the settings window and the agents' door. It runs as the user, never with admin rights, but for `thermi elevated <verb>`, which only `thermi-elevated` starts, as SYSTEM, for one of the window's two fixes (`Commands/Elevated.cs`). It decides as little as it can: what to show, what an edit may do and what an agent gets back are Core's. This project is the Windows side of those decisions: Win32 windows, GDI+, WebView2 and the pipe; the settings file is `src/Thermi.App`'s.
+`thermi.exe` and `thermi-cli.exe`: the overlay, the tray, the settings window and the agents' door. It runs as the user, never with admin rights, but for `thermi elevated <verb>`, which only `thermi-elevated` starts, as SYSTEM, for one of the window's two fixes or About's "Turn on updates" (`Commands/Elevated.cs`). It decides as little as it can: what to show, what an edit may do and what an agent gets back are Core's. This project is the Windows side of those decisions: Win32 windows, GDI+, WebView2 and the pipe; the settings file is `src/Thermi.App`'s.
 
 One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. `thermi settings` is the settings window, in a process of its own that closes with it (`docs/adr/0005-settings-window-process.md`). `thermi-cli` is the same program behind a console apphost, so a shell waits for it (`docs/adr/0013-agents-cli-and-mcp.md`).
 
@@ -17,7 +17,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | `Install` | Which sensor pipe to trust, the per-user sensor host, and the move to a machine install. |
 | `Updates` | The overlay's and the window's side of an update: the quiet moment, the hand-over, About's check. |
 | `Logging` | The events of Windows' own code, each a `[LoggerMessage]`. |
-| `Commands` | Windows' own command beside `src/Thermi.Cli`'s shared command line, the elevated mode with its two fixes, and how Windows runs `thermi preview`, whose painting `thermi-cli preview` shares. |
+| `Commands` | Windows' own command beside `src/Thermi.Cli`'s shared command line, the elevated mode with its two fixes and the updates' turning on, and how Windows runs `thermi preview`, whose painting `thermi-cli preview` shares. |
 | `Agents` | What `thermi-cli`'s commands, `src/Thermi.Cli`'s, reach on Windows: the pipe, the service's registration, the overlay's mutex, the Run key, the monitors, `thermi preview`'s painting, and what a report reads: the event log, the PC's logs, the Wi-Fi networks' names and the user's folder's short form. |
 | `Ui` | The settings window's process, its beacon, "Start with Windows" and the elevation check. |
 | `Ui/Web` | The Win32 window that hosts the page in WebView2, and what the bridge every OS shares asks of Windows. |

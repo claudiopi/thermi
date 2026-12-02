@@ -38,7 +38,7 @@ public sealed class MachineInstallTests
         pc.Channel.Serve("/v1/msis/thermi.msi", channel == "other bytes" ? [.. Msi.Reverse()] : Msi);
         if (channel == "policy off")
         {
-            pc.Policy = (0, null);
+            pc.Policy = (0, null, null);
         }
 
         if (channel != "no manifest")

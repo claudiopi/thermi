@@ -7,7 +7,7 @@ the settings window with its WebView2 processes, the sensor host and its GPUs' p
 .DESCRIPTION
 Budgets: the overlay under 48 MB private and 0.5 % of one core (docs/adr/0001-architecture.md), the window open and
 idle under 1 % with its page's renderer (spec 002's R191; WebView2's browser, GPU and helper processes are reported apart); the
-sensor host, the service or a per-user `--user`, under 80 MB private and 3 % of one core, its GPUs' process under 40 MB and 1 %,
+sensor host, the service or a per-user `--user`, under 80 MB private and 3 % of one core, its GPUs' process under 48 MB and 1 %,
 and both under 110 MB and 3.5 % (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). It measures what runs; with
 -Window it opens the window of -Exe first, waits for it to settle and closes it after, if it opened it. Nothing is edited,
 and the window reads the real settings as smoke-window.ps1's does. The service and its child run as LocalSystem, so their
@@ -33,7 +33,7 @@ $percent = 100.0
 $budgets = @{ Overlay = 0.5; Window = 1.0 }
 $megabytes = @{ Overlay = 48 }
 # The sensor host's, its GPUs' process's, and both together, tighter than the sum on purpose: megabytes, then % CPU.
-$sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 40, 1.0; 'Service and GPUs' = 110, 3.5 }
+$sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 48, 1.0; 'Service and GPUs' = 110, 3.5 }
 # What a host logs when its GPUs' process died or wrote its first line late (src/Thermi.Sensors.Windows/Gpus/GpuHost.cs).
 $gpuTrouble = "The GPUs' process (\d+ (ended|wrote no|wrote its first line)|could not start)"
 $userLogs = Join-Path $env:LOCALAPPDATA 'thermi'

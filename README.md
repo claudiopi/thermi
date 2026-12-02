@@ -41,7 +41,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: to update, download the new version and install it over the old one.
+- 0.9 doesn't update itself: to update, download the new version and install it over the old one. A release that does asks first: the installer's box "Check for updates automatically" turns its checks off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
 - To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. The PawnIO driver stays, with its own entry in Installed apps, and so do your settings: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.

@@ -139,6 +139,7 @@ function installFake(initial: FakeState): void {
     about: notInstalled,
     checkUpdates: async () => undefined,
     restartToUpdate: async () => undefined,
+    turnUpdatesOn: notInstalled,
     open: notInstalled,
     agents: notInstalled,
     copy: notInstalled,

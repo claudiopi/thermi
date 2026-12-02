@@ -260,6 +260,12 @@ jobs:
           name: coverage-linux
           path: TestResults/app/*.json
           if-no-files-found: ignore
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenes-linux
+          path: TestResults/scenes
+          if-no-files-found: ignore
 
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
   # and the page's tests with axe in the Edge that Windows ships, so no browser is downloaded.
@@ -343,6 +349,11 @@ jobs:
               $files += @{ name = $msi; processor = $processor; perUser = $msi -like '*-user.msi'; megabytes = (Get-Item $msi).Length / 1MB }
             }
           }
+          # The first page's box of updates, which only a build given a channel shows, built so it never breaks unseen.
+          # Deleted once built, as no PR's download may offer updates its build never checks, which names no channel.
+          if (Test-Metadata "artifacts/ci-msi-x64" 'ThermiUpdatesFrom') { throw 'The CI build names an update channel.' }
+          Build-Msi "artifacts/ci-msi-x64" x64 $version "artifacts/updates-box.msi" -Updates $true
+          Remove-Item "artifacts/updates-box.msi"
           Save-Stats 'msi' @{ files = $files }
       # The crash-test build of the release check "A crash report", built on each run so it never breaks unseen, and
       # proved to carry the mark the release and the pack refuse.
