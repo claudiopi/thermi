@@ -21,11 +21,13 @@ unelevated, as thermi refuses to start elevated.
 
 The verdict, which -Judge gives again on a CSV already written: after -WarmUp minutes, each part's each counter must stay
 flat. A least squares line over the last -Fit minutes may grow, over those minutes, no more than the counter's noise:
-2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, or 2 % of its mean when that is more; and the
-highest of the last 30 minutes may pass the highest of the 30 before by no more than the same. Exits 1 when one grows.
+2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, 2 % of its mean, or three standard errors of
+the line when more; and the median of the last 30 minutes may pass that of the 30 before by no more than that, or
+three standard deviations of the samples around the line. A part started again once or twice, as the service restarted
+by hand, is judged from -WarmUp minutes after its last start. Exits 1 when one grows.
 #>
 param(
-    [int]$Minutes = 200,
+    [int]$Minutes = 210,
     [int]$Every = 60,
     [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) "thermi-soak-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv"),
     # The thermi whose overlay and window are watched; by default the one installed.
@@ -34,7 +36,9 @@ param(
     [switch]$Window,
     # Judge a CSV a run wrote, without watching.
     [string]$Judge,
-    [int]$WarmUp = 20,
+    # How long thermi takes to settle: on Linux its processes grow for up to an hour, as .NET tiers its code up and
+    # glibc's arenas fill.
+    [int]$WarmUp = 60,
     [int]$Fit = 120
 )
 
@@ -42,6 +46,8 @@ $ErrorActionPreference = 'Stop'
 $counters = 'PrivateMB', 'ResidentMB', 'PssMB', 'Handles', 'Gdi', 'User', 'Threads'
 $floors = @{ PrivateMB = 2; ResidentMB = 2; PssMB = 2; Handles = 20; Gdi = 5; User = 5; Threads = 3 }
 $share = 0.02
+# How many standard errors, or deviations, a change must pass to be more than the samples' scatter.
+$sure = 3
 $recent = 30
 
 if ($IsWindows) {
@@ -184,20 +190,39 @@ function Close-Window {
     }
 }
 
-# The least squares slope of $Y over $X, per unit of $X.
-function Get-Slope([double[]]$X, [double[]]$Y) {
+# The least squares line of $Y over $X: its slope per unit of $X, and how far the points scatter around it.
+function Get-Fit([double[]]$X, [double[]]$Y) {
     $mx = ($X | Measure-Object -Average).Average
     $my = ($Y | Measure-Object -Average).Average
     $num = 0.0; $den = 0.0
     for ($i = 0; $i -lt $X.Count; $i++) { $num += ($X[$i] - $mx) * ($Y[$i] - $my); $den += ($X[$i] - $mx) * ($X[$i] - $mx) }
-    if ($den -eq 0) { 0 } else { $num / $den }
+    $slope = if ($den -eq 0) { 0 } else { $num / $den }
+    $squares = 0.0
+    for ($i = 0; $i -lt $X.Count; $i++) { $squares += [Math]::Pow($Y[$i] - $my - $slope * ($X[$i] - $mx), 2) }
+    $scatter = [Math]::Sqrt($squares / [Math]::Max(1, $X.Count - 2))
+    [pscustomobject]@{ Slope = $slope; Scatter = $scatter; SlopeError = if ($den -eq 0) { 0 } else { $scatter / [Math]::Sqrt($den) } }
+}
+
+# When a part's processes settled: -WarmUp minutes after its last start, for one started again once or twice, as the
+# service restarted by hand, whose warm-up would read as growth; from the run's start for one replaced as it runs, as
+# the GPUs' process and the window.
+function Get-Settled([object[]]$Rows) {
+    $starts = @(for ($i = 1; $i -lt $Rows.Count; $i++) { if ($Rows[$i].Ids -ne $Rows[$i - 1].Ids) { [double]$Rows[$i].Minute } })
+    if ($starts.Count -ge 1 -and $starts.Count -le 2) { $starts[-1] + $WarmUp } else { $WarmUp }
+}
+
+# The median of $Values, by nearest rank, or null for none.
+function Get-Middle([double[]]$Values) {
+    if ($Values.Count -eq 0) { return $null }
+    $sorted = [double[]]($Values | Sort-Object)
+    $sorted[[Math]::Ceiling(0.5 * $sorted.Count) - 1]
 }
 
 function Get-Verdict([string]$Csv) {
     $rows = @(Import-Csv $Csv | Where-Object { [int]$_.Processes -gt 0 })
     $last = ($rows | ForEach-Object { [double]$_.Minute } | Measure-Object -Maximum).Maximum
     foreach ($group in $rows | Group-Object Part) {
-        $settled = @($group.Group | Where-Object { [double]$_.Minute -ge $WarmUp })
+        $settled = @($group.Group | Where-Object { [double]$_.Minute -ge (Get-Settled $group.Group) })
         $fitted = @($settled | Where-Object { [double]$_.Minute -ge $last - $Fit })
         if ($fitted.Count -lt 10) {
             [pscustomobject]@{ Part = $group.Name; Counter = '-'; Verdict = "too few samples ($($fitted.Count))" }
@@ -209,17 +234,23 @@ function Get-Verdict([string]$Csv) {
             $y = [double[]]@($fitted | ForEach-Object { [double]$_.$counter })
             $mean = ($y | Measure-Object -Average).Average
             if (($y | Measure-Object -Maximum).Maximum -eq 0) { continue }
-            $noise = [Math]::Max($floors[$counter], $share * $mean)
-            $growth = (Get-Slope $x $y) * $span
-            $high = { param($from, $to) ($settled | Where-Object { [double]$_.Minute -gt $from -and [double]$_.Minute -le $to } |
-                        ForEach-Object { [double]$_.$counter } | Measure-Object -Maximum).Maximum }
-            $now = & $high ($last - $recent) $last
-            $before = & $high ($last - 2 * $recent) ($last - $recent)
-            $flat = $growth -le $noise -and ($null -eq $before -or $now -le $before + $noise)
+            # Noise is the counter's floor, its share of the mean, or what the samples' own scatter allows, as a window
+            # opened again, whose processes are new each time, scatters more than one that runs on.
+            $line = Get-Fit $x $y
+            $noise = [Math]::Max([Math]::Max($floors[$counter], $share * $mean), $sure * $line.SlopeError * $span)
+            $spread = [Math]::Max($noise, $sure * $line.Scatter)
+            $growth = $line.Slope * $span
+            # Each half hour's median, which a leak raises and a spike does not, as of a GPUs' process replaced or one window that
+            # loaded more: their highest failed runs that held flat.
+            $middle = { param($from, $to) Get-Middle @($settled | Where-Object { [double]$_.Minute -gt $from -and [double]$_.Minute -le $to } |
+                        ForEach-Object { [double]$_.$counter }) }
+            $now = & $middle ($last - $recent) $last
+            $before = & $middle ($last - 2 * $recent) ($last - $recent)
+            $flat = $growth -le $noise -and ($null -eq $before -or $now -le $before + $spread)
             [pscustomobject]@{
                 Part = $group.Name; Counter = $counter; AtWarmUp = [Math]::Round([double]$settled[0].$counter, 1)
                 AtEnd = [Math]::Round([double]$settled[-1].$counter, 1); PerHour = [Math]::Round($growth / $span * 60, 2)
-                Growth = [Math]::Round($growth, 2); Noise = [Math]::Round($noise, 2); MaxNow = $now; MaxBefore = $before
+                Growth = [Math]::Round($growth, 2); Noise = [Math]::Round($noise, 2); HalfHourNow = $now; HalfHourBefore = $before
                 Verdict = if ($flat) { 'flat' } else { 'GROWS' }
             }
         }
