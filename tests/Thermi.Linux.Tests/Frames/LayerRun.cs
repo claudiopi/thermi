@@ -91,17 +91,22 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     /// <summary>
-    /// Waits for a server of the test's own to listen on the frames' socket of its name, as a layer that finds none tries
-    /// again only 2 s later.
+    /// Waits for <paramref name="server"/>, started in the test's own namespaces, to listen on the frames' socket of its
+    /// name, as a layer that finds none tries again only 2 s later.
     /// </summary>
-    public async Task ListenedAsync(CancellationToken cancel)
+    public async Task ListenedAsync(SessionProcess server, CancellationToken cancel)
     {
-        var tries = 0;
+        if (Installed)
+        {
+            throw new InvalidOperationException("An installed layer's server listens in namespaces of its own, which the test cannot see.");
+        }
+
+        var from = TimeProvider.System.GetTimestamp();
         while (!(await File.ReadAllTextAsync("/proc/net/unix", cancel).ConfigureAwait(false)).Contains($"@{Socket}", StringComparison.Ordinal))
         {
-            if (++tries == 100)
+            if (TimeProvider.System.GetElapsedTime(from) > Bound.Line)
             {
-                throw new TimeoutException($"No server listened on @{Socket} in 10 s.");
+                throw server.Error.Late($"listened on no @{Socket} in {Bound.Line.TotalSeconds:0} s");
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel).ConfigureAwait(false);

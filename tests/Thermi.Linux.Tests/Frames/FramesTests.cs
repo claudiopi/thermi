@@ -154,7 +154,7 @@ public sealed class FramesTests
         var file = Path.Combine(session.Home, "frames.jsonl");
         var recording = await session.StartAsync(Built.Program("thermi-sensors"), ["--frames", file, "--seconds", "10"], layer.Game(), cancel);
         // A recorder slow to start would miss the layer's first try, and the 2 s to its next.
-        await layer.ListenedAsync(cancel);
+        await layer.ListenedAsync(recording, cancel);
         var (game, process) = await layer.PresentAsync(Rate, 5, cancel);
         var (presents, _, _, _) = await LayerRun.EndOfAsync(game, cancel);
         await recording.ToEndAsync(cancel);
