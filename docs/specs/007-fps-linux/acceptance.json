@@ -25,7 +25,7 @@
     {
       "id": "A4",
       "covers": ["R2"],
-      "description": "Given a compositor of the test's own, GNOME Shell, KWin, Sway and an X11 desktop, with the Vulkan program full screen and a second one presenting faster in a window, and thermi running with an FPS item, when the full-screen one is in front, then the window in front loses the focus to the second, then the overlay, the settings window and thermi-cli read the full-screen program's FPS throughout, and thermi-cli with no overlay running reads no game.",
+      "description": "Given a compositor of the test's own, GNOME Shell, KWin, Sway and an X11 desktop, with the Vulkan program filling its monitor, full screen or, on Sway, as its workspace's only tiled window, and a second one presenting faster in a window, and thermi running with an FPS item, when it is in front, then the window in front loses the focus to the second, then the overlay, the settings window and thermi-cli read its FPS throughout, and thermi-cli with no overlay running reads no game.",
       "check": "TheOverlayShowsTheFpsOfTheGameInFront",
       "passes": false
     },

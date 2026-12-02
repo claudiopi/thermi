@@ -45,6 +45,19 @@ internal sealed class AppProcesses
 
     public bool IsThermi(int process) => process == Environment.ProcessId || Known(process).Thermi;
 
+    /// <summary>The name the kernel gives the process's program, as a desktop's own is told by; null where it is gone or another's.</summary>
+    public static string? Command(int process)
+    {
+        try
+        {
+            return File.ReadAllText(Proc(process, "comm")).Trim();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // Whether it is thermi, kept a minute, as it is asked of every window each second.
     private (bool Thermi, DateTimeOffset At) Known(int process)
     {
