@@ -25,7 +25,7 @@ internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
 /// </summary>
 internal sealed record SensorGpus : ISensorRequest;
 
-/// <summary><c>--elevated</c>: the <c>thermi-elevated</c> service, which runs one of the window's fixes as SYSTEM.</summary>
+/// <summary><c>--elevated</c>: the <c>thermi-elevated</c> service, which runs one of the window's fixes, or About's turning updates on, as SYSTEM.</summary>
 internal sealed record SensorElevated : ISensorRequest;
 
 /// <summary>
