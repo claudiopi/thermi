@@ -106,7 +106,7 @@ if ($Sources) {
     return
 }
 
-$licenseFile ='^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
+$licenseFile = '^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
 $noticeFile = '^NOTICE(\.(txt|md))?$'
 # A line that states a copyright, not one of a license's sentences about copyright holders or notices.
 $copyrightLine = '^\s*(copyright\b(?!\s+(holders?|owners?|notices?|and|or|license|law|statement)\b)|\(c\)\s*\d|©)'
