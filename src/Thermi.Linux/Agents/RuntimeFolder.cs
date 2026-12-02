@@ -28,7 +28,7 @@ internal static class RuntimeFolder
         // A folder another user could write to, or a link to one, could swap the file before its reader opens it; the new
         // file takes the old one's name in one rename, which replaces a link rather than follow it.
         var folder = Directory.CreateDirectory(Path.GetDirectoryName(file)!, OwnerOnly);
-        if (folder.LinkTarget is not null || (folder.UnixFileMode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != UnixFileMode.None)
+        if (folder.LinkTarget is not null || !OwnedAlone(folder.FullName, folder.UnixFileMode))
         {
             return null;
         }
@@ -41,5 +41,25 @@ internal static class RuntimeFolder
 
         System.IO.File.Move(written, file, overwrite: true);
         return file;
+    }
+
+    // A folder thermi made before, under a desktop's umask of 002 as Ubuntu's, is its group's to write too: only its owner
+    // may take that back, which proves the folder thermi's.
+    private static bool OwnedAlone(string folder, UnixFileMode mode)
+    {
+        if ((mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == UnixFileMode.None)
+        {
+            return true;
+        }
+
+        try
+        {
+            System.IO.File.SetUnixFileMode(folder, OwnerOnly);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }
