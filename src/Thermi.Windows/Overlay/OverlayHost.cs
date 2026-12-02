@@ -357,7 +357,7 @@ internal sealed partial class OverlayHost : IDisposable
         {
             if (shown[at] == OverlayShown.Shown)
             {
-                _overlays[at].Marks = _link.Marks(windows.OverlayOf(at), editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
+                _overlays[at].Marks = _link.Marks(windows.Shown[at].Overlay, editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
                 _overlays[at].Repaint(scene);
             }
             else

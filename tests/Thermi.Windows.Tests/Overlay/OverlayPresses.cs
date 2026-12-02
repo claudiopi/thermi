@@ -6,6 +6,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Windows.Gestures;
 using Thermi.Windows.Overlay;
+using Thermi.Windows.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
@@ -174,8 +175,11 @@ public abstract class OverlayPresses
 
     private protected static void Post(HWND window, uint message) => PInvoke.PostMessage(window, message, 0, 0);
 
-    private protected void Run(Settings settings, Action<OverlayHost> body, Action<int>? openSettings = null) =>
-        HostRun.Run(settings, Folder, _tray.Environment(_windowMutex, openSettings) with { Cursor = () => Pointer }, body);
+    private protected void Run(Settings settings, Action<OverlayHost> body, Action<int>? openSettings = null, Func<DesktopReads>? reads = null)
+    {
+        var environment = _tray.Environment(_windowMutex, openSettings) with { Cursor = () => Pointer };
+        HostRun.Run(settings, Folder, reads is null ? environment : environment with { Reads = reads }, body);
+    }
 
     // A press in the overlay's middle, the cursor nudged by a pixel, within any drag distance, then moved by By, or by
     // `by`, the button still down; gives where the overlay is after each move.

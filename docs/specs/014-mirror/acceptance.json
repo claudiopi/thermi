@@ -27,7 +27,7 @@
       "covers": ["R1", "R2", "R5", "R12"],
       "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an edit of its items is written, an app in front is full screen on one monitor, and a monitor goes and comes back, then each monitor has a window of its own showing the same items, the edit shows on all three, only the full screen's copy hides, the gone monitor's window goes and comes back, and the readings are taken and recorded once a second, as for one overlay.",
       "check": "EachMonitorOfAMirrorHasAWindowOfItsOwn",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A5",
