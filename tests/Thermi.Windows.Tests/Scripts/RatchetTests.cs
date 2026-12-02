@@ -57,16 +57,19 @@ public sealed class RatchetTests : IDisposable
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
     }
 
-    // xUnit lists a test skipped as a whole once, with no row's arguments in its name, even a theory, whose rows count as
-    // cases all the same; it enumerates a theory skipped row by row, or unless something holds. A skipped theory whose rows
-    // its source cannot tell exactly fails the count rather than count low. The listing is as xUnit's, and the exit code
-    // the cases counted, 0 the count refused.
-    // Rows: each a way xUnit lists a skipped theory, then the refusal.
+    // xUnit lists a test skipped as a whole once, whatever its name, even a theory, whose rows count as cases all the same;
+    // it enumerates a theory skipped row by row, or unless something holds. A skipped theory whose rows its source cannot
+    // tell exactly fails the count rather than count low. The listing is as xUnit's, and the exit code the cases counted,
+    // 0 the count refused.
+    // Rows: each a way xUnit lists a skipped theory, then each way its source cannot tell its rows.
     [Theory]
     [InlineData("skipped as a whole, beside a skipped fact", 4)]
+    [InlineData("skipped as a whole, named with parentheses", 2)]
     [InlineData("skipped row by row", 2)]
     [InlineData("skipped unless something holds", 3)]
     [InlineData("skipped as a whole, with member data", 0)]
+    [InlineData("skipped as a whole, two rows on a line", 0)]
+    [InlineData("skipped as a whole, declared in two namespaces", 0)]
     public async Task ASkippedTheoryCountsEachOfItsRows(string theory, int cases)
     {
         await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
@@ -80,6 +83,21 @@ public sealed class RatchetTests : IDisposable
 
                 [Fact(Skip = "Waiting for its code")]
                 public void One() => Assert.Fail("one");
+            }
+
+            public sealed class Named
+            {
+                [Theory(DisplayName = "a (b)", Skip = "Waiting for its code")]
+                [InlineData(1)]
+                [InlineData(2)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+            }
+
+            public sealed class Paired
+            {
+                [Theory(Skip = "Waiting for its code")]
+                [InlineData(1), InlineData(2)]
+                public void Rows(int row) => Assert.Fail($"{row}");
             }
 
             public sealed class ByRow
@@ -107,15 +125,39 @@ public sealed class RatchetTests : IDisposable
 
                 [Theory(Skip = "Waiting for its code")]
                 [MemberData(nameof(Data))]
+                [InlineData(3)]
                 public void Rows(int row) => Assert.Fail($"{row}");
+            }
+
+            namespace First
+            {
+                public sealed class Twice
+                {
+                    [Theory(Skip = "Waiting for its code")]
+                    [InlineData(1)]
+                    public void Rows(int row) => Assert.Fail($"{row}");
+                }
+            }
+
+            namespace Second
+            {
+                public sealed class Twice
+                {
+                    [Theory(Skip = "Waiting for its code")]
+                    [InlineData(1)]
+                    public void Rows(int row) => Assert.Fail($"{row}");
+                }
             }
             """, TestContext.Current.CancellationToken);
         var listed = theory switch
         {
             "skipped as a whole, beside a skipped fact" => Listed("Whole", "Rows", "Waiting", null) + ", " + Listed("Whole", "One", "Waiting", null),
+            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", "b"),
             "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
-            _ => Listed("Members", "Rows", "Waiting", null),
+            "skipped as a whole, with member data" => Listed("Members", "Rows", "Waiting", null),
+            "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
+            _ => Listed("Twice", "Rows", "Waiting", null),
         };
 
         Assert.Equal(cases, await RunAsync(
