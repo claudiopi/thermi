@@ -79,12 +79,12 @@ public sealed partial class AgentCommandTests : IDisposable
 
     // From an elevated terminal, a command that may write the settings, a look, the finder's mark or the start at sign-in
     // is refused before it writes anything, as a link in the user's folders could send an elevated write anywhere; one
-    // that only reads still answers.
+    // that only reads still answers. An MCP session's writes are refused one by one, as AgentsOnlyReadWhenThePersonSaysSo
+    // shows.
     [Theory] // Rows: each one operand of Writes or its other side, which Stryker makes no mutant of; a security check holds each
     [InlineData(true, "edit", """{"kind":"item","item":"cpu.load","field":"name","value":"Load"}""")]
     [InlineData(true, "look", "save", "Mine", "--overlay", "0")]
     [InlineData(true, "start-with-windows", "on")]
-    [InlineData(true, "mcp")]
     [InlineData(false, "start-with-windows")]
     public async Task AnElevatedCliOnlyReads(bool writes, params string[] args)
     {
@@ -94,7 +94,9 @@ public sealed partial class AgentCommandTests : IDisposable
 
         var end = await _rig.RunAsync(args);
 
-        Assert.Equal((writes ? 1 : 0, writes, before), (end.Exit, end.Out.Length == 0, _rig.Folder.Text()));
+        Assert.Equal(
+            (writes ? 1 : 0, writes ? Texts.Key(Refusal.RaisedReadsOnly) : null, before),
+            (end.Exit, (string?)end.Json["refusal"], _rig.Folder.Text()));
     }
 
     // The service as status finds it, with no overlay running, or a per-user install's own host, which runs only while thermi
@@ -145,14 +147,15 @@ public sealed partial class AgentCommandTests : IDisposable
         }
     }
 
-    // On Linux and macOS no frame is read, and with no overlay running no monitor is measured. On Linux a CPU with no
-    // temperature lacks the kernel's module for it, as a virtual machine's always does, and a session the overlay cannot
-    // show in says so, in status and in monitors; the missing module's cause and fix are Linux's own, as are GNOME's when its
-    // Shell reads thermi's extension only at the next sign-in. An overlay that ended where gtk4-layer-shell is missing, so
-    // none runs to measure the monitors, has a cause and fix of its own: the desktop could show it once the library is there.
-    // A Mac's virtual machine gives no CPU temperature, and the Mac needs no driver for one; the Mac says each problem of its
-    // service, its frames and its monitors in words of its own, never Windows' or Linux's. The Mac's rows, spec 008's R22,
-    // sit in no step's budget: A9 runs its commands end to end with its service serving, where no such problem is staged.
+    // On macOS no frame is read, nor on Linux from a service that sends no frame slots, and with no overlay running no
+    // monitor is measured. On Linux a CPU with no temperature lacks the kernel's module for it, as a virtual machine's
+    // always does, and a session the overlay cannot show in says so, in status and in monitors; the missing module's cause
+    // and fix are Linux's own, as are GNOME's when its Shell reads thermi's extension only at the next sign-in. An overlay
+    // that ended where gtk4-layer-shell is missing, so none runs to measure the monitors, has a cause and fix of its own:
+    // the desktop could show it once the library is there. A Mac's virtual machine gives no CPU temperature, and the Mac
+    // needs no driver for one; the Mac says each problem of its service, its frames and its monitors in words of its own,
+    // never Windows' or Linux's. The Mac's rows, spec 008's R22, sit in no step's budget: A9 runs its commands end to end
+    // with its service serving, where no such problem is staged.
     [Theory] // Rows: Linux's desktops, which show, show none, lack the library or sign in again; a Mac's VM, and each problem of its service.
     [InlineData(HostOs.Linux, true, null, null)]
     [InlineData(HostOs.Linux, false, NoOverlayCause.Desktop, null)]

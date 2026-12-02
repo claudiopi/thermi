@@ -8,6 +8,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | --- | --- |
 | `Sensors` | Snapshots, metrics, the sensor map with its "zero means not read" rule, the window's catalog and history, and the fan finder. |
 | `Sensors/Rates` | Rates from counters that only grow, as bytes moved or CPU ticks, from one reading to the next. |
+| `Sensors/Gpus` | The rules every host keeps with the process its GPUs are read in: the line it writes, which values of it are fresh, when the next may start, when one fell silent, and what opens Intel's group. |
 | `Sensors/Rules` | The rules that pick each metric's sensor by its names, and the names Apple gives on its chips, by chip family. |
 | `Settings` | The settings file: its records, JSON, migration from older versions, rules and thresholds. |
 | `Editing` | Every edit, the gate that refuses a bad one with a `Refusal`, and undo. |
@@ -15,6 +16,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Look` | What the overlay draws: layout, look, formatting, saved styles, item history, charts. |
 | `Painting` | What every OS's painter draws alike: the sizes, the pills' parts, the meters' and graphs' shapes, where each item was drawn, and whether a draw would show anything new. |
 | `Placement` | Where an overlay goes: snaps, the taskbar row, desktop gestures, monitor ids, OLED care, visibility. |
+| `Placement/Mirror` | An overlay's copies on the other monitors of its mirror: what shows on each, and where a copy's drop leaves it. |
 | `Placement/FirstRun` | Where the first overlay goes on thermi's first start, once: on the taskbar clear of everything it holds, or the top right corner. |
 | `Search` | The window's one search. |
 | `Frames` | Presents counted into frame rates, frame times and their 1 % and 0.1 % lows, and the game in front. |
@@ -22,6 +24,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Pipe` | The sensor pipe's and socket's lines: the catalog once, then the values; the broadcast that writes them to every client of each OS's service; the user at a socket's other end; and the feed a host reads them through. |
 | `Bridge` | The interface the settings page calls, and its wire. |
 | `Agents` | The answers of `thermi-cli`, the agents' contract; what the person lets agents do; and the window's AI agents section, how to connect one and what they changed. |
+| `Privacy` | What counts as personal in a text, one rule for a report's placeholders and the repo's recordings. |
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |
 | `Install` | The install folder's layout, the driver's version, the start at sign-in, the user's own sensor host, installing for everyone. |

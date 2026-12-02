@@ -6,7 +6,7 @@ body:
     attributes:
       value: >-
         Thanks. Every field here helps us reproduce the bug on a PC like yours.
-        Before you attach a file, look it over: the logs name files under your profile, so they may show your user name.
+        Before you attach a file, look it over: a dump or a log you add by hand may show your user name.
   - type: input
     id: version
     attributes:
@@ -58,7 +58,11 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs
+      label: Report
       description: >-
-        Attach `thermi.log` and, for the settings window, `thermi-window.log`, from `%LOCALAPPDATA%\thermi` on Windows or
-        `~/.local/state/thermi` on Linux; on Linux, the service's too, from `journalctl -u thermi-sensors`.
+        Run `thermi-cli report` in a terminal, not as administrator, and attach the zip it writes: thermi's logs, its
+        events, the settings and the versions, with your PC's, your user's and your network's names replaced. To leave the
+        names in is your choice, with `--keep-names`, as on Linux is `--dumps`, which adds thermi's crash dumps, the memory
+        of its processes. On Windows, after a crash of the service, its dumps are only an administrator's to read: run the
+        command `thermi-cli report` prints after its answer in PowerShell as administrator. The folder it makes holds the
+        service's memory as it crashed, with no name replaced: attaching it is your choice, so look it over first.

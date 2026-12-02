@@ -8,7 +8,7 @@
   <PropertyGroup>
     <!-- thermi's one version, which About and both executables' file properties show; a v1 preview until 1.0. Without
          the commit after a "+", so the two show the same. -->
-    <Version>0.9.0</Version>
+    <Version>0.9.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <Nullable>enable</Nullable>
@@ -51,6 +51,17 @@
     <AssemblyMetadata Include="ThermiUpdatesBackupKey" Value="$(ThermiUpdatesBackupKey)" />
     <AssemblyMetadata Include="ThermiUpdatesSigners" Value="$(ThermiUpdatesSigners)" />
     <AssemblyMetadata Include="ThermiUpdatesTeam" Value="$(ThermiUpdatesTeam)" />
+  </ItemGroup>
+
+  <!-- A build that can be made to crash, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md):
+       thermi, given crash-test, throws, and the service faults in native code on control code 200, which any
+       interactive user may send. The CrashTest switch of scripts/install.ps1 builds one; every publish that ships, the
+       release's, the preview's, the CI's MSIs and scripts/updates.ps1 pack's, refuses one by its metadata. -->
+  <PropertyGroup Condition="'$(ThermiCrashTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);THERMI_CRASH_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ThermiCrashTest)' == 'true'">
+    <AssemblyMetadata Include="ThermiCrashTest" Value="true" />
   </ItemGroup>
 
   <ItemGroup>

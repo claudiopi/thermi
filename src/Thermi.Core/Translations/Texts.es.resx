@@ -27,6 +27,9 @@
   <data name="HostText.GnomeExtensionMissing" xml:space="preserve">
     <value>GNOME los muestra con la extensión de thermi: instálala en la ventana que abrió GNOME, o desde extensions.gnome.org.</value>
   </data>
+  <data name="HostText.GnomeExtensionMissingUnasked" xml:space="preserve">
+    <value>GNOME los muestra con la extensión de thermi, que tu configuración de GNOME desactiva: instálala desde aquí o desde extensions.gnome.org, y actívala en la app Extensiones de GNOME.</value>
+  </data>
   <data name="HostText.GnomeExtensionOtherVersion" xml:space="preserve">
     <value>La extensión de thermi instalada es de otra versión de thermi: actualízala desde extensions.gnome.org.</value>
   </data>
@@ -258,6 +261,18 @@
   </data>
   <data name="CatalogText.RowFramesNeedInstallForEveryone" xml:space="preserve">
     <value>Instalá para todos para leer los FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNameHeld" xml:space="preserve">
+    <value>Otro programa tiene el socket de cuadros</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedNewerKernel" xml:space="preserve">
+    <value>Necesita un kernel de Linux más nuevo para leer los FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedLayer" xml:space="preserve">
+    <value>Instalá el paquete thermi para leer los FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesFromConsole" xml:space="preserve">
+    <value>Una consola de sensores no lee los FPS</value>
   </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
@@ -798,6 +813,12 @@
   <data name="OverlayPageText.OledHint" xml:space="preserve">
     <value>La mueve 1 px cada 3 minutos</value>
   </data>
+  <data name="OverlayPageText.Mirror" xml:space="preserve">
+    <value>Mostrar también en otras pantallas</value>
+  </data>
+  <data name="OverlayPageText.MirrorHint" xml:space="preserve">
+    <value>La misma superposición en cada pantalla marcada; lo que cambies en una cambia en todas</value>
+  </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
@@ -1130,6 +1151,15 @@
   <data name="ChangedField.PingHost" xml:space="preserve">
     <value>Host del ping</value>
   </data>
+  <data name="ChangedField.FpsAnyApp" xml:space="preserve">
+    <value>Solo mientras juego</value>
+  </data>
+  <data name="ChangedField.FpsApps" xml:space="preserve">
+    <value>Apps marcadas</value>
+  </data>
+  <data name="ChangedField.Mirror" xml:space="preserve">
+    <value>Espejo en otras pantallas</value>
+  </data>
   <data name="ChartText.OutOfRange" xml:space="preserve">
     <value>Entre {0} y {1}</value>
   </data>
@@ -1437,6 +1467,9 @@
   <data name="MenuEntry.Lock" xml:space="preserve">
     <value>Bloquear la posición</value>
   </data>
+  <data name="MenuEntry.Mirror" xml:space="preserve">
+    <value>Mostrar también en otras pantallas</value>
+  </data>
   <data name="MenuEntry.ResetMinMax" xml:space="preserve">
     <value>Reiniciar mínimo y máximo</value>
   </data>
@@ -1611,6 +1644,18 @@
   <data name="NoValue.FramesNeedInstallForEveryone" xml:space="preserve">
     <value>lee cuadros solo con thermi instalado para todos, con permisos de administrador</value>
   </data>
+  <data name="NoValue.FramesNameHeld" xml:space="preserve">
+    <value>no puede leer cuadros: otro programa tiene el socket de cuadros, que el servicio de sensores vuelve a probar cada minuto</value>
+  </data>
+  <data name="NoValue.FramesNeedNewerKernel" xml:space="preserve">
+    <value>lee cuadros solo con un kernel que le dice al servicio de sensores qué proceso los mandó, como Linux 6.5 y posteriores</value>
+  </data>
+  <data name="NoValue.FramesNeedLayer" xml:space="preserve">
+    <value>lee cuadros solo con el paquete thermi, cuya capa de Vulkan los cuenta; thermi-sensors solo no la trae</value>
+  </data>
+  <data name="NoValue.FramesFromConsole" xml:space="preserve">
+    <value>no lee cuadros de un thermi-sensors --console, que se los deja al servicio de sensores</value>
+  </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
   </data>
@@ -1700,6 +1745,9 @@
   </data>
   <data name="OverlayText.UndoLock" xml:space="preserve">
     <value>Deshacer bloqueo</value>
+  </data>
+  <data name="OverlayText.UndoMirror" xml:space="preserve">
+    <value>Deshacer mostrar en otras pantallas</value>
   </data>
   <data name="OverlayText.UndoClickThrough" xml:space="preserve">
     <value>Deshacer dejar pasar los clics</value>
@@ -2211,7 +2259,7 @@
     <value>La extensión de thermi para GNOME Shell está desactivada.</value>
   </data>
   <data name="WindowText.ExtensionDisabledMore" xml:space="preserve">
-    <value>El overlay aparece en cuanto se active.</value>
+    <value>El overlay la necesita activada.</value>
   </data>
   <data name="WindowText.ExtensionOtherVersion" xml:space="preserve">
     <value>La extensión de thermi para GNOME Shell es de otra versión de thermi.</value>
@@ -2233,6 +2281,12 @@
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Activarla</value>
+  </data>
+  <data name="WindowText.ExtensionAllOff" xml:space="preserve">
+    <value>Tu configuración de GNOME desactiva todas las extensiones.</value>
+  </data>
+  <data name="WindowText.ExtensionAllOffMore" xml:space="preserve">
+    <value>Solo tú puedes volver a activarlas, en la app Extensiones de GNOME.</value>
   </data>
   <data name="WindowText.ExtensionRefused" xml:space="preserve">
     <value>GNOME no la instaló ni la activó, así que nada cambió.</value>
@@ -2338,6 +2392,9 @@
   </data>
   <data name="WindowText.WebViewMissing" xml:space="preserve">
     <value>Necesita Microsoft Edge WebView2 Runtime, que Windows suele traer y a este PC le falta. La superposición sigue funcionando. ¿Abrir su página de descarga?</value>
+  </data>
+  <data name="WindowText.WebViewRefused" xml:space="preserve">
+    <value>Uno de los archivos de thermi no se cargó: puede que lo haya bloqueado el Control inteligente de aplicaciones de Windows. La superposición sigue funcionando; instalar la última versión de thermi puede arreglar la ventana.</value>
   </data>
   <data name="WindowText.PageEndedTitle" xml:space="preserve">
     <value>La ventana de configuración se detuvo</value>
@@ -2583,6 +2640,30 @@
   <data name="UiText.LanguageFromMac" xml:space="preserve">
     <value>Idioma de la Mac · {0}</value>
   </data>
+  <data name="UiText.FpsOnlyWhilePlaying" xml:space="preserve">
+    <value>Solo mientras juego</value>
+  </data>
+  <data name="UiText.FpsOnlyWhilePlayingHint" xml:space="preserve">
+    <value>Los FPS se muestran mientras se juega a un juego, o a una app marcada abajo, para todos los elementos de FPS</value>
+  </data>
+  <data name="UiText.FpsApps" xml:space="preserve">
+    <value>Apps marcadas</value>
+  </data>
+  <data name="UiText.FpsAppsHint" xml:space="preserve">
+    <value>Sus FPS se muestran como los de un juego, como los de un reproductor de video o un navegador</value>
+  </data>
+  <data name="UiText.FpsAppName" xml:space="preserve">
+    <value>Nombre del programa, como mpv.exe</value>
+  </data>
+  <data name="UiText.FpsAppRunning" xml:space="preserve">
+    <value>Marcar una app abierta</value>
+  </data>
+  <data name="UiText.FpsAppGame" xml:space="preserve">
+    <value>{0} (juego)</value>
+  </data>
+  <data name="UiText.FpsAppRemove" xml:space="preserve">
+    <value>Desmarcar {0}</value>
+  </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>El servicio de sensores de thermi no está instalado en esta PC, así que nada lee los sensores.</value>
   </data>
@@ -2635,7 +2716,7 @@
     <value>Pedile a la persona que inicie thermi desde el menú Inicio. No lo inicies vos.</value>
   </data>
   <data name="AgentText.FramesNotReadCause" xml:space="preserve">
-    <value>Los FPS y el tiempo de cuadro no se leen en Linux: sus ítems se leen como faltantes y no ocupan lugar en el overlay.</value>
+    <value>El servicio de sensores no lee los cuadros de ningún juego: es de una versión anterior, o falló su socket de cuadros. Los FPS y el tiempo de cuadro se leen como faltantes y no ocupan lugar en el overlay.</value>
   </data>
   <data name="AgentText.FramesNotReadFix" xml:space="preserve">
     <value>No hay nada que arreglar: las demás métricas se leen como siempre.</value>
@@ -2710,10 +2791,10 @@
     <value>Pedile a la persona que abra thermi en la Mac en la que tiene la sesión abierta. No lo inicies vos. Los sensores se siguen leyendo.</value>
   </data>
   <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
-    <value>Un canal de sensores de thermi respondió pero rechazó este inicio de sesión: solo atiende sesiones abiertas en esta PC, y una que viene de la red, como por SSH, no lo es. En una instalación para una sola persona, el canal es el propio thermi de esa persona.</value>
+    <value>Un canal de sensores de thermi respondió pero rechazó este inicio de sesión: atiende sesiones abiertas en esta PC y sesiones de red, como las de SSH, y esta, como la de una tarea programada o un servicio, no es ninguna de las dos. En una instalación para una sola persona, el canal es el propio thermi de esa persona.</value>
   </data>
   <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
-    <value>Corré thermi-cli en una sesión abierta en esta PC, la única que atienden los sensores, o pedile a la persona que los lea ahí.</value>
+    <value>Corré thermi-cli en una sesión abierta en esta PC o por SSH, o pedile a la persona que lea los sensores ahí.</value>
   </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>Esta compilación no se actualiza sola</value>
@@ -2741,6 +2822,12 @@
   </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Reiniciar para actualizar</value>
+  </data>
+  <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
+    <value>Las actualizaciones automáticas se apagaron al instalar thermi</value>
+  </data>
+  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
+    <value>Encender las actualizaciones</value>
   </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Se actualiza con las actualizaciones del sistema</value>
@@ -2939,6 +3026,18 @@
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>El host de un ping es un nombre como example.com o la dirección IP de un solo host, de hasta 253 caracteres.</value>
   </data>
+  <data name="Refusal.FpsApp" xml:space="preserve">
+    <value>Una app marcada se nombra por el archivo de su programa, como mpv.exe, de hasta 64 caracteres y sin carpeta.</value>
+  </data>
+  <data name="Refusal.FpsAppsFull" xml:space="preserve">
+    <value>Se pueden marcar 32 apps como máximo.</value>
+  </data>
+  <data name="Refusal.RaisedReadsOnly" xml:space="preserve">
+    <value>thermi-cli se ejecuta aquí elevado o como root, así que los agentes solo leen: los cambios se hacen desde la sesión propia de la persona, sin elevar.</value>
+  </data>
+  <data name="Refusal.RemoteReadsOnly" xml:space="preserve">
+    <value>thermi-cli se ejecuta en una sesión iniciada desde otro equipo, como por SSH, así que los agentes solo leen: los cambios se hacen en el propio PC.</value>
+  </data>
   <data name="OverlayPreset.Standard" xml:space="preserve">
     <value>Estándar</value>
   </data>
@@ -2953,6 +3052,9 @@
   </data>
   <data name="WindowText.WelcomeSkip" xml:space="preserve">
     <value>Omitir</value>
+  </data>
+  <data name="WindowText.WelcomeUpdates" xml:space="preserve">
+    <value>thermi se actualiza con los paquetes del sistema, desde su propio repositorio, que puedes desactivar.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Arrastra la superposición a cualquier lugar de la pantalla.</value>
@@ -3072,5 +3174,32 @@
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>Lo que muestra la superposición</value>
+  </data>
+  <data name="AgentText.FramesNotReadFixLinux" xml:space="preserve">
+    <value>Pedile a la persona que actualice thermi o que reinicie el servicio de sensores con sudo systemctl restart thermi-sensors.service.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldCause" xml:space="preserve">
+    <value>Otro programa tiene el socket al que la capa de Vulkan de thermi manda los cuadros, así que los FPS no leen nada; el servicio de sensores vuelve a probar cada minuto.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldFix" xml:space="preserve">
+    <value>Pedile a la persona que busque el programa que sirve @thermi-frames, con sudo ss -xlp | grep thermi-frames, y lo pare; el servicio de sensores toma el socket en menos de un minuto.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelCause" xml:space="preserve">
+    <value>Este kernel de Linux no le puede decir al servicio de sensores qué proceso mandó los cuadros, como los anteriores a 6.5, así que los FPS no leen nada.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que instale un kernel más nuevo que ofrezca su distribución, Linux 6.5 o posterior.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerCause" xml:space="preserve">
+    <value>La capa de Vulkan de thermi, que cuenta los cuadros de cada juego, no está instalada, como con thermi-sensors solo, así que los FPS no leen nada.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que instale el paquete de thermi, que trae la capa.</value>
+  </data>
+  <data name="AgentText.FramesConsoleCause" xml:space="preserve">
+    <value>Los sensores vienen de un thermi-sensors --console propio de la persona, que no lee los cuadros de ningún juego: los lee el servicio de sensores.</value>
+  </data>
+  <data name="AgentText.FramesConsoleFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que pare la consola, para que thermi lea el servicio de sensores.</value>
   </data>
 </root>

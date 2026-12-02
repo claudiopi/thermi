@@ -4,7 +4,8 @@ namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
 /// The test-case ratchet's rule that its baseline is raised in a commit of its own, and its -Raise that makes that commit,
-/// run by PowerShell 7 on a git repository of the test's own.
+/// run by PowerShell 7 on a git repository of the test's own; and how it counts a skipped theory's rows, from a listing
+/// and a source of the test's own.
 /// </summary>
 public sealed class RatchetTests : IDisposable
 {
@@ -56,6 +57,117 @@ public sealed class RatchetTests : IDisposable
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
     }
 
+    // xUnit lists a test skipped as a whole once, whatever its name, even a theory, whose rows count as cases all the same;
+    // it enumerates a theory skipped row by row, or unless something holds. A skipped theory whose rows its source cannot
+    // tell exactly fails the count rather than count low. The listing is as xUnit's, and the exit code the cases counted,
+    // 0 the count refused.
+    // Rows: each a way xUnit lists a skipped theory, then each way its source cannot tell its rows.
+    [Theory]
+    [InlineData("skipped as a whole, beside a skipped fact", 4)]
+    [InlineData("skipped as a whole, named with parentheses", 2)]
+    [InlineData("skipped row by row", 2)]
+    [InlineData("skipped unless something holds", 3)]
+    [InlineData("skipped as a whole, with member data", 0)]
+    [InlineData("skipped as a whole, two rows on a line", 0)]
+    [InlineData("skipped as a whole, declared in two namespaces", 0)]
+    public async Task ASkippedTheoryCountsEachOfItsRows(string theory, int cases)
+    {
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
+            public sealed class Whole
+            {
+                [Theory(Skip = "Waiting for its code")]
+                [InlineData(1)]
+                [InlineData(2)]
+                [InlineData(3)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+
+                [Fact(Skip = "Waiting for its code")]
+                public void One() => Assert.Fail("one");
+            }
+
+            public sealed class Named
+            {
+                [Theory(DisplayName = "a (b)", Skip = "Waiting for its code")]
+                [InlineData(1)]
+                [InlineData(2)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+            }
+
+            public sealed class Paired
+            {
+                [Theory(Skip = "Waiting for its code")]
+                [InlineData(1), InlineData(2)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+            }
+
+            public sealed class ByRow
+            {
+                [Theory]
+                [InlineData(1, Skip = "Waiting for its code")]
+                [InlineData(2)]
+                public void Rows(int row) => Assert.True(row > 0);
+            }
+
+            public sealed class Unless
+            {
+                public static bool On => false;
+
+                [Theory(Skip = "Off here", SkipUnless = nameof(On))]
+                [InlineData(1)]
+                [InlineData(2)]
+                [InlineData(3)]
+                public void Rows(int row) => Assert.True(row > 0);
+            }
+
+            public sealed class Members
+            {
+                public static TheoryData<int> Data => [1, 2];
+
+                [Theory(Skip = "Waiting for its code")]
+                [MemberData(nameof(Data))]
+                [InlineData(3)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+            }
+
+            namespace First
+            {
+                public sealed class Twice
+                {
+                    [Theory(Skip = "Waiting for its code")]
+                    [InlineData(1)]
+                    public void Rows(int row) => Assert.Fail($"{row}");
+                }
+            }
+
+            namespace Second
+            {
+                public sealed class Twice
+                {
+                    [Theory(Skip = "Waiting for its code")]
+                    [InlineData(1)]
+                    public void Rows(int row) => Assert.Fail($"{row}");
+                }
+            }
+            """, TestContext.Current.CancellationToken);
+        var listed = theory switch
+        {
+            "skipped as a whole, beside a skipped fact" => Listed("Whole", "Rows", "Waiting", null) + ", " + Listed("Whole", "One", "Waiting", null),
+            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", "b"),
+            "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
+            "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
+            "skipped as a whole, with member data" => Listed("Members", "Rows", "Waiting", null),
+            "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
+            _ => Listed("Twice", "Rows", "Waiting", null),
+        };
+
+        Assert.Equal(cases, await RunAsync(
+            $"try {{ exit @(Get-ListedCases '[{listed}]' '{_folder}' 'Tests').Count }} catch {{ if (\"$_\" -match 'cannot count') {{ exit 0 }}; throw }}"));
+    }
+
+    private static string Listed(string type, string method, string? skip, string? row) =>
+        $"{{\"Class\": \"Tests.{type}\", \"Method\": \"{method}\", \"DisplayName\": \"Tests.{type}.{method}{(row is null ? "" : $"({row})")}\""
+        + (skip is null ? "" : $", \"Skip\": \"{skip}\"") + "}";
+
     public void Dispose()
     {
         // git leaves its objects read-only, which a recursive delete refuses.
@@ -67,15 +179,10 @@ public sealed class RatchetTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    // The script's functions are read from its syntax tree, so running them lists no tests. Save commits a baseline of
-    // that many cases, none for the one before, and a file of work by that name, none for none, with the message given.
-    // What -Raise refused counts as the rule's refusal, with the faults the rule then finds in the history.
-    private async Task<int> RatchetAsync(string history)
+    // Save commits a baseline of that many cases, none for the one before, and a file of work by that name, none for none,
+    // with the message given. What -Raise refused counts as the rule's refusal, with the faults the rule then finds in the history.
+    private Task<int> RatchetAsync(string history)
     {
-        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "test-count.ps1");
-        var load = $"$ErrorActionPreference = 'Stop'; $ast = [System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$null); "
-            + "foreach ($function in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) "
-            + "{ . ([scriptblock]::Create($function.Extent.Text)) }; ";
         var repository = $"Set-Location '{_folder}'; git init -q -b main; git config user.name tests; git config user.email tests@thermi; "
             + "git config commit.gpgsign false; New-Item tests -ItemType Directory | Out-Null; "
             + "function Save([int]$count, [string]$work, [string]$message = \"$count $work\") { "
@@ -85,8 +192,19 @@ public sealed class RatchetTests : IDisposable
         var check = "; $faults = @(Get-RaiseFaults (Get-Location).Path (Get-Content tests/test-count.json -Raw | ConvertFrom-Json) @('dotnet')) "
             + "+ @($refused | Where-Object { $_ }); "
             + "$faults | Write-Host; exit ($faults ? 3 : 0)";
-        var (code, said) = await DesktopProcess.RunAsync(
-            "pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + repository + history + check], TimeSpan.FromMinutes(2));
+        return RunAsync(repository + history + check);
+    }
+
+    // The script's functions are read from its syntax tree, so running them lists no tests; the scripts it dot-sources
+    // hold only functions.
+    private static async Task<int> RunAsync(string commands)
+    {
+        var scripts = Path.Combine(TestRecordings.RepoRoot(), "scripts");
+        var load = $"$ErrorActionPreference = 'Stop'; . '{Path.Combine(scripts, "rows.ps1")}'; . '{Path.Combine(scripts, "sources.ps1")}'; "
+            + $"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{Path.Combine(scripts, "test-count.ps1")}', [ref]$null, [ref]$null); "
+            + "foreach ($function in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) "
+            + "{ . ([scriptblock]::Create($function.Extent.Text)) }; ";
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + commands], TimeSpan.FromMinutes(2));
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         return code;
     }

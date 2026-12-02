@@ -1,0 +1,20 @@
+{
+    "file_format_version": "1.2.1",
+    "layer": {
+        "name": "@NAME@",
+        "type": "GLOBAL",
+        "library_path": "@LIBRARY@",
+        "library_arch": "@BITS@",
+        "api_version": "1.3.0",
+        "implementation_version": "1",
+        "description": "thermi: counts the frames a program presents, for its FPS",
+        "functions": {
+            "vkNegotiateLoaderLayerInterfaceVersion": "thermi_NegotiateLoaderLayerInterfaceVersion",
+            "vkGetInstanceProcAddr": "thermi_GetInstanceProcAddr",
+            "vkGetDeviceProcAddr": "thermi_GetDeviceProcAddr"
+        },
+        "disable_environment": {
+            "THERMI_FRAMES_DISABLE": "1"
+        }
+    }
+}

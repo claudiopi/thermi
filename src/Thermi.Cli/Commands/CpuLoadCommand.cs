@@ -7,7 +7,7 @@ internal sealed record CpuLoadRequest(int Seconds) : IThermiRequest;
 
 /// <summary>
 /// <c>thermi cpu-load</c>, which every OS's thermi parses beside the agents' commands, for the fan finder and for a person
-/// who records how the fans answer. No agent runs it: the fan finder's command loads the CPU itself.
+/// who records how the fans answer. Agents need none: the fan finder's command loads the CPU itself.
 /// </summary>
 internal static class CpuLoadCommand
 {

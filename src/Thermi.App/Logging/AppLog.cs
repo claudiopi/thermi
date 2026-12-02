@@ -23,6 +23,9 @@ internal static partial class AppLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "The sensors' connection was lost after {Seconds} s without readings: {Reason}")]
     public static partial void SensorsLost(this ILogger logger, double seconds, string reason);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The sensors' connection came back {Seconds} s after it was lost")]
+    public static partial void SensorsBack(this ILogger logger, double seconds);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "No readings came for {Seconds} s, then they came again")]
     public static partial void ReadingsPaused(this ILogger logger, double seconds);
 
@@ -38,8 +41,11 @@ internal static partial class AppLog
     [LoggerMessage(Level = LogLevel.Debug, Message = "input {Input}")]
     public static partial void Input(this ILogger logger, string input);
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "The process ended on an error")]
-    public static partial void Ended(this ILogger logger, Exception error);
+    [LoggerMessage(Level = LogLevel.Critical, Message = "thermi {Version} ended on an error")]
+    public static partial void Ended(this ILogger logger, string version, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi {Version} on {Os}, {Architecture}, {Rights}")]
+    public static partial void Started(this ILogger logger, string version, string os, string architecture, string rights);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The window's page asked for {Method}, which failed")]
     public static partial void PageCallFailed(this ILogger logger, string method, Exception error);

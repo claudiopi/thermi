@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli report, schema 1",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "bytes": {
+      "type": "integer"
+    },
+    "holds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "where",
+          "why"
+        ]
+      }
+    },
+    "schema": {
+      "type": "integer"
+    },
+    "namesKept": {
+      "type": "boolean"
+    },
+    "copyDumps": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dumpsHold": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "path",
+    "bytes",
+    "holds",
+    "missing"
+  ]
+}

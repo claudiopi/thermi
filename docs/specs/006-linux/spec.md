@@ -2,9 +2,9 @@
 
 **Status**: approved
 
-**Budget**: 60 .NET and 4 page cases
+**Budget**: 60 .NET and 5 page cases
 
-thermi runs on Linux, all of it but FPS: a service reads the sensors the kernel exposes, the overlay stays above every window on GNOME, KDE Plasma, Hyprland, Sway, Cinnamon, Xfce and MATE, the settings window is the same page as on Windows, `thermi-cli` and its MCP server answer agents as they do there, and updates come through the system's own updater. Many of the developers thermi is for run their agents on Linux, often on a box with no screen, so the sensors and `thermi-cli` install alone too. How it is built, and why each desktop gets its own surface, is in `docs/adr/0019-linux.md`.
+thermi runs on Linux, all of it but FPS, which spec 007 adds: a service reads the sensors the kernel exposes, the overlay stays above every window on GNOME, KDE Plasma, Hyprland, Sway, Cinnamon, Xfce and MATE, the settings window is the same page as on Windows, `thermi-cli` and its MCP server answer agents as they do there, and updates come through the system's own updater. Many of the developers thermi is for run their agents on Linux, often on a box with no screen, so the sensors and `thermi-cli` install alone too. How it is built, and why each desktop gets its own surface, is in `docs/adr/0019-linux.md`.
 
 ## Requirements
 
@@ -74,14 +74,13 @@ thermi runs on Linux, all of it but FPS: a service reads the sensors the kernel 
 
 ### Agents
 
-- R15. Every command and MCP tool of spec 003 answers on Linux with the same JSON and schemas: `status` says whether the service is installed and serving, whether an overlay runs, and on a desktop where the overlay cannot show, that it cannot; `monitors` gives the desktop's monitors with their panels, as the running overlay places its overlays on them, and with none running says so, so `thermi-cli` needs no display; `start-with-windows` keeps its name, as the contract does, and sets the start at sign-in; `find-cpu-fan` loads the CPU at the scheduler's idle priority. The .NET SDK finds `thermi-cli` on Linux.
+- R15. Every command and MCP tool of spec 003 answers on Linux with the same JSON and schemas: `status` says whether the service is installed and serving, whether an overlay runs, and on a desktop where the overlay cannot show, that it cannot; `monitors` gives the desktop's monitors with their panels, as the running overlay places its overlays on them, and with none running says so, so `thermi-cli` needs no display; `start-with-windows` keeps its name, as the contract does, and sets the start at sign-in; `find-cpu-fan` loads the CPU at the scheduler's idle priority. The .NET SDK finds `thermi-cli` on Linux. From a network logon, which sshd's variables tell, or logind of the session `thermi-cli` runs in, remote and with no screen of its own, every read answers, MCP's tools too, and every write is refused as one from elsewhere, as on Windows; a remote desktop's session, as xrdp's, is a person at a screen, as Windows' Remote Desktop is, and may write.
   Exception: The service is started by its socket (R5), so a `thermi-cli` read starts it, as any client's does, even one a person stopped, where spec 003's R4 says nothing `thermi-cli` does starts it; `thermi-cli` still starts nothing itself.
   Exception: `preview`, spec 003's R33, paints no overlay on Linux: `thermi-cli` comes with the sensors' package alone too, which has no painter, so it ends with 1, saying so on stderr, with nothing on stdout, for the readings of now and for a saved snapshot alike; `thermi preview` paints a saved snapshot's where the overlay is installed.
 
 ### FPS
 
-- R16. A settings file written on Windows works on Linux and loses nothing, and one written on Linux works on Windows. FPS and frame time are not read on Linux: their items take no room in the overlay, the window shows them as missing with why, and `status` says so.
-  Exception: With no FPS, nothing follows the game in front, and no window of thermi's needs keeping out of its count.
+- R16. A settings file written on Windows works on Linux and loses nothing, and one written on Linux works on Windows. FPS and frame time read on Linux as spec 007 says; where they are not read, their items take no room in the overlay, the window shows them as missing with why, and `status` says so.
 
 ## Design
 
@@ -101,7 +100,7 @@ thermi runs on Linux, all of it but FPS: a service reads the sensors the kernel 
 
 Logs go to `~/.local/state/thermi`, and the service's to the journal. The settings file is the same file, under `~/.config/thermi`, under the same mutex.
 
-**Rejected:** FPS on Linux, from a Vulkan layer loaded into each game, as MangoHud does: it reaches only the games that load it, and few people play on Linux; spec 005's items already take no room where frames are not read.
+**Rejected** here: FPS on Linux, from a Vulkan layer loaded into each game, as MangoHud does: it reaches only the games that load it, and few people play on Linux; spec 005's items already take no room where frames are not read. Spec 007 adds it since, as every Direct3D game under Proton or Wine presents through Vulkan too (`docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`).
 
 ## Acceptance
 

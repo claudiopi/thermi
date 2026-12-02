@@ -19,9 +19,9 @@ namespace Thermi.Tests.Acceptance;
 /// </summary>
 public sealed class AgentMcpTests : IDisposable
 {
-    private static readonly string[] ReadOnly = ["status", "read", "sensors", "config", "monitors", "looks", "preview"];
+    private static readonly string[] ReadOnly = ["status", "read", "sensors", "config", "monitors", "apps", "looks", "preview"];
 
-    private static readonly string[] Changing = ["edit", "look", "find_cpu_fan", "start_with_windows", "undo", "redo"];
+    private static readonly string[] Changing = ["edit", "look", "find_cpu_fan", "start_with_windows", "undo", "redo", "report"];
 
     private readonly AgentRig _rig = new();
 

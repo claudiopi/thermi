@@ -49,7 +49,9 @@ public sealed record UpdateState
 
     public bool ReadyUrgent { get; init; }
 
-    /// <summary>The installed version came urgent, so an overlay still on the one before switches without waiting for idle input.</summary>
+    /// <summary>
+    /// The installed version came urgent or by hand, so an overlay still on the one before switches without waiting for idle input.
+    /// </summary>
     public bool InstalledUrgent { get; init; }
 
     public IReadOnlyList<ReleaseVersion> Failed { get; init; } = [];

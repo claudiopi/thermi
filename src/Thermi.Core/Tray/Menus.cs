@@ -31,6 +31,7 @@ public enum MenuEntry
     HideThisOverlay,
     ClickThrough,
     Lock,
+    Mirror,
     ResetMinMax,
     Overlay,
     Update,
@@ -99,7 +100,7 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 
 /// <summary>
 /// What the menus show besides the settings: the hide flag, the file's and the service's state, the last desktop gesture's age,
-/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered.
+/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
 /// </summary>
 public sealed record MenuState(
     bool HideOverlays,
@@ -131,6 +132,7 @@ public static class Menus
         [MenuEntry.Graph] = OverlayText.UndoGraph,
         [MenuEntry.Vertical] = OverlayText.UndoOrientation,
         [MenuEntry.Lock] = OverlayText.UndoLock,
+        [MenuEntry.Mirror] = OverlayText.UndoMirror,
         [MenuEntry.ClickThrough] = OverlayText.UndoClickThrough,
         [MenuEntry.Look] = OverlayText.UndoLook,
         [MenuEntry.HideThisOverlay] = OverlayText.UndoHide,
@@ -274,6 +276,7 @@ public static class Menus
         }
 
         rows.Add(new MenuRow(MenuEntry.Lock, shown.Locked));
+        rows.AddRange(state.Screens.Count > 1 || shown.Mirror is not null ? [new MenuRow(MenuEntry.Mirror, shown.Mirror is not null)] : []);
         return rows;
     }
 

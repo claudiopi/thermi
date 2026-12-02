@@ -1,6 +1,7 @@
 extern alias sensors;
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using sensors::Thermi.Sensors.Windows.Updates;
@@ -17,21 +18,23 @@ public sealed class UpdaterTests
 {
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
-    // Keys built in, the policy's Updates and channel, a fresh install with no update folder yet, a metered network and
-    // an urgent version; what the first check asks for, a minute after the start. Which channel a policy's values pick and
-    // what a metered network downloads are Core's; these rows are their way through the loop, the registry's values and
-    // the channel's address.
+    // Keys built in, the policy's Updates and the install's, the policy's channel, a fresh install with no update folder
+    // yet, a metered network and an urgent version; what the first check asks for, a minute after the start. Which channel
+    // a policy's values pick, which of the two Updates decides and what a metered network downloads are Core's; these rows
+    // are their way through the loop, the registry's values and the channel's address.
     [Theory]
-    [InlineData(true, null, null, true, false, true, "stable zip")]
-    [InlineData(true, 1, "beta", false, false, false, "beta zip")]
-    [InlineData(true, 0, "beta", false, false, false, "")]
-    [InlineData(false, null, null, false, false, false, "")]
-    [InlineData(true, null, null, false, true, false, "stable")]
-    [InlineData(true, null, null, false, true, true, "stable zip")]
+    [InlineData(true, "- -", null, true, false, true, "stable zip")]
+    [InlineData(true, "1 -", "beta", false, false, false, "beta zip")]
+    [InlineData(true, "0 -", "beta", false, false, false, "")]
+    [InlineData(true, "- 0", null, false, false, false, "")]
+    [InlineData(false, "- -", null, false, false, false, "")]
+    [InlineData(true, "- -", null, false, true, false, "stable")]
+    [InlineData(true, "- -", null, false, true, true, "stable zip")]
     public async Task ChecksFollowTheScheduleThePolicyAndTheNetwork(
-        bool keys, int? updates, string? channel, bool fresh, bool metered, bool urgent, string asked)
+        bool keys, string updates, string? channel, bool fresh, bool metered, bool urgent, string asked)
     {
-        await using var pc = new UpdatePc(fresh) { Policy = (updates, channel), Metered = metered };
+        var values = updates.Split(' ').Select(value => value == "-" ? null : (object)int.Parse(value, CultureInfo.InvariantCulture)).ToList();
+        await using var pc = new UpdatePc(fresh) { Policy = (values[0], channel, values[1]), Metered = metered };
         var zip = pc.Zip(UpdatePc.Built);
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Urgent = urgent });
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Channel = Manifest.Beta, Urgent = urgent });

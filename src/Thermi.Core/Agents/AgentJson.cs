@@ -24,8 +24,11 @@ public static class AgentJson
 [JsonSerializable(typeof(ConfigAnswer))]
 [JsonSerializable(typeof(EditAnswer))]
 [JsonSerializable(typeof(MonitorsAnswer))]
+[JsonSerializable(typeof(AppsAnswer))]
 [JsonSerializable(typeof(LooksAnswer))]
 [JsonSerializable(typeof(FinderAnswer))]
 [JsonSerializable(typeof(StartAnswer))]
 [JsonSerializable(typeof(PreviewAnswer))]
+[JsonSerializable(typeof(ReportAnswer))]
+[JsonSerializable(typeof(ReportAbout))]
 internal sealed partial class AgentJsonContext : JsonSerializerContext;

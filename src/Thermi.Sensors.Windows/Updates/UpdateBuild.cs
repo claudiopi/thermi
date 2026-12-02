@@ -15,6 +15,9 @@ internal sealed record UpdateBuild(Uri? From, byte[]? Release, byte[] Backup, IR
 {
     public bool Built => From is not null;
 
+    /// <summary>The version an install lays down, as a folder of its own; null for a build of none an update keeps.</summary>
+    public ReleaseVersion? Released { get; private init; }
+
     public string? ReleaseKeyHash => UpdateCheck.KeyHash(Release);
 
     public static UpdateBuild Of(Assembly assembly)
@@ -30,8 +33,8 @@ internal sealed record UpdateBuild(Uri? From, byte[]? Release, byte[] Backup, IR
         var signers = SignersOf(metadata);
         var updates = UpdatePolicy.Updates(metadata.GetValueOrDefault("ThermiUpdatesFrom"), metadata.GetValueOrDefault("ThermiUpdatesSigners"));
         return released is null || from is null || release is null || backup is null || !updates
-            ? new UpdateBuild(null, null, [], Signers: null, version, processor)
-            : new UpdateBuild(from, release, backup, signers, version, processor);
+            ? new UpdateBuild(null, null, [], Signers: null, version, processor) { Released = released }
+            : new UpdateBuild(from, release, backup, signers, version, processor) { Released = released };
     }
 
     private static string[]? SignersOf(Dictionary<string, string> metadata) =>

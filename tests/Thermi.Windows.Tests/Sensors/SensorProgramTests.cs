@@ -1,6 +1,5 @@
 extern alias sensors;
 
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Security.AccessControl;
@@ -33,7 +32,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
     private readonly string _pipeName = $"thermi-test-{Guid.NewGuid():N}";
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task<int>> _runs = [];
-    private readonly ConcurrentQueue<string> _logged = new();
+    private readonly ListLogger _logged = new();
 
     public SensorProgramTests()
     {
@@ -224,7 +223,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
         var shutOut = await RunAsync(["--user"]).WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal((0, 0, UserMode.Taken, UserMode.Taken), (stopped, squatted, refused, shutOut));
-        Assert.Empty(_logged);
+        Assert.Empty(_logged.Entries);
     }
 
     // Sets a host's stop event once it said another program holds its pipe, so it waits to try again as it hears it.
@@ -316,8 +315,9 @@ public sealed class SensorProgramTests : IAsyncDisposable
 
     private Task<int> RunAsync(string[] args)
     {
-        var environment = new SensorHostEnvironment((_, patience) => _sensors.Open(_clock, patience), _host, _out, _error, (said, _) => _logged.Enqueue(said))
+        var environment = new SensorHostEnvironment((_, wait, _) => _sensors.Open(_clock, wait), _host, _out, _error, _logged)
         {
+            Machine = Logging.LogPc.Nowhere,
             PipeName = _pipeName,
             UserLog = Path.Combine(_folder, "thermi-sensors.log"),
         };
@@ -354,11 +354,12 @@ public sealed class SensorProgramTests : IAsyncDisposable
 
         private DeviceUpdates? _updates;
         private TimeProvider _clock = TimeProvider.System;
+        private int _begun;
 
         public FakeSensors Open(TimeProvider clock, TimeSpan patience)
         {
             Opened++;
-            (_clock, _updates) = (clock, new DeviceUpdates(clock, (_, _, _) => { }, () => { }, patience));
+            (_clock, _updates) = (clock, new DeviceUpdates(clock, (_, _, _) => { }, (_, _) => { }, patience));
             return this;
         }
 
@@ -376,9 +377,10 @@ public sealed class SensorProgramTests : IAsyncDisposable
         /// </summary>
         public async Task ReadCountAsync(int count)
         {
-            while (Reads < count)
+            while (_begun < count)
             {
-                Assert.True(await _read.WaitAsync(Patience, TestContext.Current.CancellationToken), $"Read {count} never came: {Reads} so far.");
+                Assert.True(await _read.WaitAsync(Patience, TestContext.Current.CancellationToken), $"Read {count} never came: {_begun} so far.");
+                _begun++;
             }
         }
 

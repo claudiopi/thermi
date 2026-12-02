@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Editing;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
@@ -32,6 +34,9 @@ public sealed class AgentTests
         (string.Create(CultureInfo.InvariantCulture, $$"""edit '{"kind":"overlay","overlay":0,"field":"size","value":{{size}}}'"""), null, 0),
         ("read no.such.metric", null, 2),
     ];
+
+    // An edit that changes the settings made from the defaults, as one from elsewhere tries.
+    private const string Resize = """{"kind":"overlay","overlay":0,"field":"size","value":1.25}""";
 
     // How each shell runs a command and says the code it ended with, after what it printed, and the size its edit sets.
     private static readonly (string Shell, string Code, double Size)[] Shells = [("bash", "$?", 1.25), ("zsh", "$?", 1.5), ("fish", "$status", 1.75)];
@@ -134,7 +139,7 @@ public sealed class AgentTests
         Assert.True(JsonNode.DeepEquals(expected, written), $"The file lost or changed what it held:\n{written}");
         Assert.Null(ThermiConfigJson.Read(written.ToJsonString()).Problem);
         Assert.Contains(status["problems"]!.AsArray(), problem => (string?)problem!["code"] == "frames-not-read");
-        Assert.Equal("frames-unread", (string?)Assert.Single(fps["values"]!.AsArray())!["why"]);
+        Assert.Equal("frames-from-console", (string?)Assert.Single(fps["values"]!.AsArray())!["why"]);
         Assert.Equal(0, await FpsTakesRoomAsync(desktop, written, feed.Snapshot, cancel));
     }
 
@@ -227,12 +232,15 @@ public sealed class AgentTests
     }
 
     // Over SSH, with no display and no overlay, as where the sensors' package is alone: status answers as it does with no
-    // overlay, monitors says none runs, which alone measures them, and preview paints nothing and says why.
+    // overlay, monitors says none runs, which alone measures them, and preview paints nothing and says why. An agent on
+    // another PC reads, through MCP's server too, and its writes are refused for where they come from, never as a stopped
+    // service, leaving the settings as they were: told by sshd's variables, or by logind where they are gone, which counts a
+    // remote desktop's session, as xrdp's, as a person at a screen, who may write.
     private static async Task OverSshAsync(CancellationToken cancel)
     {
         await using var session = new OwnSession();
         await SensorFeed.ServeAsync(session, SensorFeed.Desktop, cancel);
-        var ssh = new Dictionary<string, string> { ["WAYLAND_DISPLAY"] = "", ["DISPLAY"] = "" };
+        var ssh = new Dictionary<string, string> { ["WAYLAND_DISPLAY"] = "", ["DISPLAY"] = "", ["SSH_CONNECTION"] = "192.0.2.10 50022 192.0.2.20 22" };
 
         var status = await session.RunAsync("thermi-cli", ["status", "--schema", "1"], ssh, cancel);
         var monitors = await session.RunAsync("thermi-cli", ["monitors"], ssh, cancel);
@@ -240,7 +248,32 @@ public sealed class AgentTests
 
         // Any file the parser finds stands for the saved snapshot, which the door refuses before it reads it.
         var saved = await session.RunAsync("thermi-cli", ["preview", Path.Combine(Built.Root, "README.md"), "never.png"], ssh, cancel);
+        var before = ThermiConfigJson.Write(ThermiConfig.New);
+        Directory.CreateDirectory(Path.GetDirectoryName(Settings.PathOf(session))!);
+        await File.WriteAllTextAsync(Settings.PathOf(session), before, cancel);
+        var edit = await session.RunAsync("thermi-cli", ["edit", Resize], ssh, cancel);
+        var mcp = await session.StartAsync("thermi-cli", ["mcp"], ssh, cancel);
+        await McpClient.HelloAsync(mcp, cancel);
+        var read = await McpClient.CallAsync(mcp, 2, "status", new JsonObject(), cancel);
+        var write = await McpClient.CallAsync(mcp, 3, "edit", new JsonObject { ["edit"] = JsonNode.Parse(Resize) }, cancel);
+        var served = await mcp.ToEndAsync(cancel);
 
+        // An agent that dropped sshd's variables, as an MCP client's own environment does, is still in sshd's session.
+        var logind = await TestLogind.ServeAsync(session, cancel);
+        var away = new Dictionary<string, string>(logind.Variables) { ["WAYLAND_DISPLAY"] = "", ["DISPLAY"] = "" };
+        var overTty = await session.RunAsync("thermi-cli", ["edit", Resize], away, cancel);
+        var kept = await File.ReadAllTextAsync(Settings.PathOf(session), cancel);
+        await logind.IsAsync("x11", cancel);
+        var overXrdp = await session.RunAsync("thermi-cli", ["edit", Resize], away, cancel);
+
+        var refused = Assert.Single(write["content"]!.AsArray())!["text"]!.GetValue<string>();
+        Assert.Equal((1, true, 1, 0, 0), (edit.Exit, (bool?)write["isError"], overTty.Exit, overXrdp.Exit, served.Exit));
+        Assert.Equal((before, true), (kept, await File.ReadAllTextAsync(Settings.PathOf(session), cancel) != before));
+        Assert.All([edit.Out, refused.Split('\n')[^1], overTty.Out], answer => Assert.Equal(Texts.Key(Refusal.RemoteReadsOnly), RefusalIn(answer)));
+        var stopped = AgentStatus.Said(AgentProblem.ServiceStopped, os: HostOs.Linux).Cause;
+        Assert.All([edit.Error, refused, overTty.Error], said => Assert.DoesNotContain(stopped, said, StringComparison.Ordinal));
+        Assert.NotEqual(true, (bool?)read["isError"]);
+        Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], JsonNode.Parse((string)read["content"]![0]!["text"]!)));
         Assert.Equal((0, 0), (status.Exit, monitors.Exit));
         Assert.Equal((1, "", 1, ""), (preview.Exit, preview.Out, saved.Exit, saved.Out));
         Assert.All([preview.Error, saved.Error], said => Assert.Contains(LinuxAgentEnvironment.NoPainter, said, StringComparison.Ordinal));
@@ -273,6 +306,9 @@ public sealed class AgentTests
             (1920, 1080, 1.5, true),
             ((int)monitor["bounds"]!["width"]!, (int)monitor["bounds"]!["height"]!, (double)monitor["scale"]!, (bool)monitor["taskbar"]!));
     }
+
+    // Why an edit's answer refused it, by its text's key.
+    private static string? RefusalIn(string answer) => (string?)JsonNode.Parse(answer)!["refusal"];
 
     private static IEnumerable<string?> Codes(JsonNode status) => status["problems"]!.AsArray().Select(problem => (string?)problem!["code"]);
 

@@ -8,7 +8,7 @@ The overlay reads the service's socket, lets Core decide what each overlay shows
 
 It targets plain `net10.0`, marked for Linux in `Program.cs`. Its tests, against compositors of their own, are in `tests/Thermi.Linux.Tests`.
 
-The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there:
+The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there, and KWin's script:
 
 | Call | Who calls it, and why |
 | --- | --- |
@@ -16,18 +16,23 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `HotkeyStatus` | The settings window, for the hotkeys the desktop refused. |
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
+| `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
+| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
 | --- | --- |
-| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`. |
+| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`; and the sensors it and the settings window read, with the game the overlay picked. |
 | `Commands` | How Linux runs the shared `thermi preview`, with its Cairo painter. |
 | `Desktop` | What the overlay and the agents' commands read from the desktop and the machine: which surfaces the session has, the session's D-Bus and the objects thermi serves on it, the monitors as GNOME and GDK lay them out, high contrast, the panels, the pointer's drag distance and double-click time, the CPU's base clock; the desktop's notifications, and the GTK window a picture and its menu show in off GNOME. |
-| `Gnome` | thermi's side of the D-Bus protocol with its GNOME Shell extension, the Shell's monitors as Core's screens, the extension's arrival and its switch in the person's Shell settings, and the extension as the overlay's surfaces, its icons in the top bar and its hotkeys. |
+| `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells. |
+| `Gnome` | thermi's side of the D-Bus protocol with its GNOME Shell extension, the Shell's monitors as Core's screens, the extension's arrival and its switch in the person's Shell settings, and the extension as the overlay's surfaces, its icons in the top bar and its hotkeys; and the apps' windows the extension tells, for the game in front. |
 | `Hotkeys` | thermi's four hotkeys, through GNOME's extension, the GlobalShortcuts portal or X11's grab; one another program holds is refused, which the settings window asks the overlay about. |
+| `Kwin` | The apps' windows on KDE Plasma, for the game in front: a script of thermi's that KWin runs tells them each second through an action the overlay serves. |
+| `Sway` | The apps' windows on Sway, for the game in front, from the tree its IPC socket tells. |
 | `LayerShell` | The overlay's surfaces on a Wayland compositor with layer surfaces, through `gtk4-layer-shell`, each faded by the opacity of its window's drawing area and its menu GTK's own popover, and the surfaces and popups that measure each monitor's work area on every edge, and on KDE Plasma where its panel's launcher, task manager and tray are. |
 | `Logging` | The overlay's log events. |
-| `Overlay` | The overlay's host on one GLib main loop: each overlay painted and placed, the pointer on it handed to `Thermi.App`'s press, the ghost and snap marks a drag shows, its menu, the `quit` it exports, and what it answers its own programs on the session's bus, as the hotkeys the desktop refused. |
+| `Overlay` | The overlay's host on one GLib main loop: each overlay and each copy of a mirrored one painted and placed, the pointer on it handed to `Thermi.App`'s press, the ghost and snap marks a drag shows, its menu, the `quit` it exports, and what it answers its own programs on the session's bus, as the hotkeys the desktop refused. |
 | `Overlay/Link` | The running overlay's links past its surfaces: its end of the settings window's messages over the session's bus, a second start's or the app launcher's ask, as to open the window, the desktop's look it follows, systemd's watchdog, and the update it hands over to. |
 | `Overlay/Tips` | Each value's tooltip as a picture of its own on the desktop's surfaces, where App's tooltips place it. |
 | `Packaging` | What the `thermi` package installs beside the program, and how: the systemd user unit that runs the overlay in the person's graphical session, the autostart entry and Sway's config.d file that start it where no such session is, the app launcher's entry, the AppStream metainfo that Discover shows once thermi is installed, into which the build writes its release and date, the .deb's AppArmor profile, which gives WebKit's sandbox its user namespace on Ubuntu, the package's nfpm config and scripts, to which the build adds the service's, as `thermi` holds it too, and the AUR's `PKGBUILD` for both packages, which `scripts/linux-packages.ps1` packs with the overlay, its icons and the GNOME Shell extension. |
@@ -36,7 +41,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Updates` | What Linux gives App's hand-over to the files a package changed: the program's folder watched, and the session's idle time and lock as the desktop tells them; and the settings window that follows the overlay back, starting its successor. |
 | `Sensors` | The service's socket: the system's, else where it is missing the user's own, of a `thermi-sensors --console`, each trusted only from who should serve it; `THERMI_SENSORS_SOCKET` names one to read alone; and the ping's echo, `DatagramEcho`, over the datagram ICMP socket a user may open. |
 | `Window` | `thermi settings`: one GTK 4 window per session with the page in WebKitGTK, served from the install's `web` folder, the window's end of its link with the overlay over the session's bus, and the bridge's host on Linux: the portal's look, the GNOME extension's and the service's fixes behind the desktop's prompts, and the overlay's user unit; and `thermi sign-in`, which starts the overlay at sign-in where the desktop brings no graphical session for systemd. |
-| `X11` | The overlay's surfaces on X11: GTK windows as docks, above every window but a full-screen one, which the root window's changes tell as the person's window goes full screen or comes back, off the taskbar and the pager, taking the pointer only through their input shape, faded and with menus as on layer surfaces; the work area from the panels' struts, the pointer read for Fade and drags, and thermi's hotkeys as X11's own grabs. |
+| `X11` | The overlay's surfaces on X11: GTK windows as docks, above every window but a full-screen one, which the root window's changes tell as the person's window goes full screen or comes back, off the taskbar and the pager, taking the pointer only through their input shape, faded and with menus as on layer surfaces; the work area from the panels' struts, the pointer read for Fade and drags, thermi's hotkeys as X11's own grabs, and the apps' windows as EWMH lists them, for the game in front. |
 
 ## What the tests rely on
 
@@ -55,8 +60,9 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `hotkeys-refused` | The desktop gave none of the hotkeys: it has no way to give them, or the person said no. Said once, in place of a `hotkey-refused` for each. |
 | `lifted` | A hold lifted a value or a pill, and its ghost is on screen under the pointer. |
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
+| `game <process>` | The game whose frames FPS shows changed, about its process id, or about nothing as none is. The overlay writes it. |
 | `window-shown <item>` | The settings window showed or came to the front, about the item it shows, or about nothing. The window writes it. |
-| `extension-fix <fix>` | The settings window first showed, offering the GNOME Shell extension's fix, as `next-sign-in`, or none. The window writes it just before its first `window-shown`. |
+| `extension-fix <fix>` | The GNOME Shell extension's fix the settings window offers, as `next-sign-in`, or none. The window writes it just before its first `window-shown`, and again each time the fix changes. |
 | `extension-unread <where>` | The extension the package put in place is still unread after GNOME's install, and thermi told it: `window`, by the settings window its first start opens, or `notice`. |
 
 Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the Shell serves it; a test matches their buttons by action id, never by text. Core's notices, the hidden overlays' and click-through's, also take `default`, a click on the notice past its buttons, which does what a click on Windows' does.
@@ -66,7 +72,7 @@ Notices are the desktop's own freedesktop `Notify`, also on GNOME, where the She
 | An item critical, with Notify me | `critical`, its "Got it" |
 | Overlays hidden | `show-it` or `show-them`, and `got-it` |
 | Click-through on | `undo` and `got-it` |
-| GNOME's extension missing | `install-extension`, which asks the Shell to install it again |
+| GNOME's extension missing | `install-extension`, which asks the Shell to install it |
 | GNOME's extension without the overlay's own calls | `update-extension`, which asks the Shell for its updates |
 | GNOME's extension of an earlier protocol, which still shows the overlays | none: it asks to sign in again |
 | The settings window ended with an error, which names its log | `open-again`, which opens it again |

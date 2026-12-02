@@ -107,7 +107,7 @@ internal sealed partial class OverlayLinks : IDisposable
         foreach (var file in new[] { "plasmarc", "kdeglobals" })
         {
             var monitor = Gio.FileHelper.NewForPath(Path.Combine(DesktopLooks.ConfigHome(), file)).MonitorFile(Gio.FileMonitorFlags.None, null);
-            monitor.OnChanged += (_, _) => Looked();
+            MainLoopRelease.Lasting.On(Gio.FileMonitor.ChangedSignal, monitor, (_, _) => Looked());
             _watches.Add(monitor);
         }
     }

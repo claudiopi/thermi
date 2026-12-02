@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Time.Testing;
+using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -44,7 +45,7 @@ internal static class HostRun
         {
             using var host = new OverlayHost(settings, latest ?? (() => Recorded), English, folder.Clock, folder.Log, environment);
             host.Start();
-            Until(host, folder.Clock, () => host.Overlays.Count == settings.Config.Overlays.Count);
+            Until(host, folder.Clock, () => host.Overlays.Count >= settings.Config.Overlays.Count);
             body(host);
         });
 
@@ -83,6 +84,22 @@ internal static class HostRun
         }
 
         return done();
+    }
+
+    /// <summary>
+    /// What a start of thermi asks, on the fake clock, while an overlay of another version is <paramref name="due"/> to hand
+    /// over at once or not: its answer once it came, null while it waits.
+    /// </summary>
+    public static StrongBox<bool?> Asking(LaunchAsk ask, TimeProvider clock, bool due = true)
+    {
+        var answer = new StrongBox<bool?>();
+        _ = AnswerAsync();
+        return answer;
+
+        async Task AnswerAsync()
+        {
+            answer.Value = await WindowLink.AskLaunchedAsync(ask, clock, () => due);
+        }
     }
 
     /// <summary>

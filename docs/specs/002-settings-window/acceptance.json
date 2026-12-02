@@ -1019,7 +1019,7 @@
         "R33",
         "R148"
       ],
-      "description": "Given an overlay dragged near a corner's mark, with its marks showing, when it is let go, let go with Alt held, cancelled with Esc, or loses the mouse to another window, then it snaps to the corner, stays free where it was let go, or goes back to its snap with the file unchanged, and nothing of the drag is left on screen; Esc counts also with the mouse still.",
+      "description": "Given an overlay dragged near a corner's mark, with its marks showing, when it is let go, let go with Alt held, cancelled with Esc, loses the mouse to another window, or hides until the next paint, then it snaps to the corner, stays free where it was let go, or goes back to its snap with the file unchanged, and nothing of the drag is left on screen; Esc counts also with the mouse still.",
       "check": "ADragEndsWithNothingOfItLeftOnScreen",
       "passes": true
     },
@@ -1047,7 +1047,7 @@
       "covers": [
         "R148"
       ],
-      "description": "Given a lifted pill and an overlay of one pill moved whole, when either is dropped on another overlay, before or past a pill, or back on its own overlay or place, then it joins that overlay before or after the pill it was dropped at, moves to the front of its own, or stays where it was.",
+      "description": "Given a lifted pill and overlays of one pill and of several moved whole, when each is dropped on another overlay, before or past a pill or on a pill of its label, or back on its own overlay or place, then it joins that overlay before or after the pill it was dropped at, a pill or an overlay of one pill into the pill of its label, moves to the front of its own, or stays where it was.",
       "check": "ADropOnAnOverlayJoinsItWhereItIsLetGo",
       "passes": true
     },

@@ -96,7 +96,7 @@
           "Serilog": "[4.4.0, )",
           "Serilog.Extensions.Logging": "[11.0.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "Thermi.Core": "[0.9.0, )"
+          "Thermi.Core": "[0.9.1, )"
         }
       },
       "thermi.core": {

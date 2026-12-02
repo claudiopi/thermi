@@ -1,6 +1,6 @@
 # 0006. Proven libraries for logging and Win32 declarations
 
-**Status**: Accepted
+**Status**: Accepted, amended by `docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`
 
 ## Context
 

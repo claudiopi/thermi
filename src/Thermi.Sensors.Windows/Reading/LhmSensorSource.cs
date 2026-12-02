@@ -6,19 +6,21 @@ using Thermi.Sensors.Windows.Service;
 namespace Thermi.Sensors.Windows.Reading;
 
 /// <summary>
-/// The only class that talks to LibreHardwareMonitor. Drives are updated every <see cref="StorageEvery"/> and send their
+/// LibreHardwareMonitor in the host, or every device of it in a dump: the host's GPUs are read in a process of their own
+/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md), through <c>Gpus/LhmGpus.cs</c>, so it reads them only
+/// when <c>gpus</c> says, as for a dump. Drives are updated every <see cref="StorageEvery"/> and send their
 /// last values between: each of their updates reads SMART and opens every volume, about 3 ms of CPU and a round of disk
 /// requests, for values that change slowly. A device whose update stalls past <c>patience</c> or fails holds back none
 /// of the others (<see cref="DeviceUpdates"/>), and <c>slow</c> is told its name, how long it took and how it failed.
 /// </summary>
-internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience) : ISensorSource
+internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool gpus) : ISensorSource
 {
     public static readonly TimeSpan StorageEvery = TimeSpan.FromSeconds(5);
 
     private readonly Computer _computer = new()
     {
         IsCpuEnabled = true,
-        IsGpuEnabled = true,
+        IsGpuEnabled = gpus,
         IsMemoryEnabled = true,
         IsMotherboardEnabled = true,
         IsControllerEnabled = true,
@@ -34,13 +36,14 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     private readonly ReadPace _reads = new(time, TimeSpan.Zero);
     private readonly ReadPace _drives = new(time, StorageEvery);
     private readonly ReadPace _rescans = new(time, RescanEvery);
-    private readonly DeviceUpdates _updates = new(time, slow, SnapshotBroadcast.End, patience);
+    private readonly DeviceUpdates _updates = DeviceUpdates.Host(time, slow, patience, SnapshotBroadcast.End);
     private readonly UpdateThreads _threads = new();
     private bool _open;
 
     /// <summary>
-    /// How often the kinds of hardware that come and go while Windows runs are looked for again: an external GPU, a USB
-    /// drive or a USB fan or pump controller would otherwise appear only once the service restarts.
+    /// How often the kinds of hardware that come and go while Windows runs are looked for again: a USB drive or a USB fan or
+    /// pump controller would otherwise appear only once the service restarts, and an external GPU or a GPU driver updated
+    /// under the host until the next GPUs' process.
     /// </summary>
     public static TimeSpan RescanEvery { get; } = TimeSpan.FromMinutes(10);
 
@@ -49,7 +52,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         await _gate.WaitAsync(stop);
         try
         {
-            OpenOrRescan();
+            await OpenOrRescanAsync();
             var adapters = _adapters.Of([.. _computer.Hardware
                 .Where(hardware => hardware.HardwareType == HardwareType.Network)
                 .Select(hardware => hardware.Identifier.ToString())]);
@@ -70,7 +73,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
                 [.. devices.Select(each => new DeviceUpdate(
                     each.Device.Identifier.ToString(),
                     each.Device.Name,
-                    () => _threads.Run(each.Device.Update),
+                    () => _threads.Run(each.Device.Update, pins: each.Device.HardwareType == HardwareType.Cpu),
                     Due: each.Pace == _reads || drivesDue))],
                 stop);
             var sensors = new List<RawSensor>();
@@ -109,15 +112,16 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     }
 
     // A device and the ones on it, each updated on its own, as the library's own update visits them.
-    private static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
+    internal static IEnumerable<IHardware> Each(IHardware hardware) => [hardware, .. hardware.SubHardware.SelectMany(Each)];
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 
-    private void OpenOrRescan()
+    // Opening reads each core's id and clock with the thread pinned to it, as the CPU's update does.
+    private async Task OpenOrRescanAsync()
     {
         if (!_open)
         {
-            _computer.Open();
+            await _threads.Run(_computer.Open, pins: true);
             _open = true;
             _rescans.Updated();
             _drives.Found();
@@ -131,14 +135,13 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     }
 
     // The library looks for a kind of hardware again when it is turned off and on, and only for it: the CPU, the board's
-    // chip and the memory, which never come or go, keep their state, and the pipe sends the new catalog if it changed.
+    // chip and the memory, which never come or go, keep their state, and the pipe sends the new catalog if it changed. The
+    // GPUs are looked for again by the next GPUs' process.
     private void Rescan()
     {
         _rescans.Updated();
-        _computer.IsGpuEnabled = false;
         _computer.IsControllerEnabled = false;
         _computer.IsStorageEnabled = false;
-        _computer.IsGpuEnabled = true;
         _computer.IsControllerEnabled = true;
         _computer.IsStorageEnabled = true;
         _drives.Found();
@@ -146,7 +149,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     // A device not updated now sends its last values, and with speeds that do not hold, no speed; one that never read
     // has no values to send, so it is left out and shows as missing.
-    private static void Collect(IHardware device, List<RawSensor> sensors, DeviceRead read, bool speedsHold)
+    internal static void Collect(IHardware device, List<RawSensor> sensors, DeviceRead read, bool speedsHold)
     {
         if (read == DeviceRead.Failed)
         {

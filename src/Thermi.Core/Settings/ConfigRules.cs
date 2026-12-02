@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors;
 
@@ -31,8 +32,16 @@ public static partial class ConfigRules
         config.PingHost is null || PingSensors.IsHost(config.PingHost)
             ? null
             : $"pingHost is \"{config.PingHost}\", not a host name or an IP address of up to {PingSensors.MaxHostLength} characters",
+        FpsApps(config.FpsApps ?? []),
         .. config.Overlays.SelectMany((overlay, index) => Overlay(overlay, Say($"overlays[{index}]"), warnBy)),
     ];
+
+    private static string? FpsApps(IReadOnlyList<string> apps) =>
+        apps.Count > GameApps.MaxApps ? $"fpsApps holds {apps.Count} names, not up to {GameApps.MaxApps}"
+        : apps.FirstOrDefault(name => !GameApps.IsName(name)) is { } bad
+            ? $"fpsApps holds \"{bad}\", not a program's name of up to {GameApps.MaxName} characters"
+        : GameApps.Marked(apps).Count < apps.Count ? "fpsApps names a program twice"
+        : null;
 
     private static IEnumerable<string?> Overlay(OverlayConfig overlay, string at, string warnBy) =>
     [

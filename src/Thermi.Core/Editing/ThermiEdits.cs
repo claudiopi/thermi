@@ -1,4 +1,5 @@
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -91,5 +92,21 @@ public static class ThermiEdits
         return trimmed is null || PingSensors.IsHost(trimmed)
             ? ConfigEdits.Apply(config, current => current with { PingHost = trimmed })
             : ConfigEdits.Refuse(config, Refusal.PingHost);
+    }
+
+    /// <summary>Turns Only while playing off, so FPS reads any app that presents, or back on.</summary>
+    public static EditResult SetFpsAnyApp(ThermiConfig config, bool any) =>
+        ConfigEdits.Apply(config, current => current with { FpsAnyApp = any });
+
+    /// <summary>
+    /// The programs marked to read their frames as a game's, each trimmed and kept once, or with none, none; a name that
+    /// is no program's, or more than <see cref="GameApps.MaxApps"/>, is refused.
+    /// </summary>
+    public static EditResult SetFpsApps(ThermiConfig config, IEnumerable<string?> names)
+    {
+        var marked = GameApps.Marked(names);
+        return marked.Count > GameApps.MaxApps ? ConfigEdits.Refuse(config, Refusal.FpsAppsFull)
+            : !marked.All(GameApps.IsName) ? ConfigEdits.Refuse(config, Refusal.FpsApp)
+            : ConfigEdits.Apply(config, current => current with { FpsApps = marked.Count == 0 ? null : marked });
     }
 }

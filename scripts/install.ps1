@@ -10,18 +10,20 @@ the files to Program Files and have the build's thermi-sensors.exe --adopt them,
 thermi-sensors service and its event log source (see docs/adr/0003-sensor-service.md) and the thermi-elevated service
 that runs the window's fixes. It also installs the WebView2 runtime the settings window needs, only where it is missing.
 A first install starts the overlay at your sign-in; a reinstall keeps "Start with Windows" as the settings window
-left it. Your config in %APPDATA%\thermi is never touched. -Uninstall removes the rest: the files, the service, the
-folder earlier builds kept the driver's installer in, %ProgramData%\thermi, and the window's data in %LOCALAPPDATA%\thermi. It leaves the sensor
-driver, which other programs may use.
+left it. Your config in %APPDATA%\thermi is never touched. -Uninstall removes the rest: the files, the service, its
+local dumps' keys and the window's data in %LOCALAPPDATA%\thermi. It leaves the services' logs and dumps in
+%ProgramData%\thermi (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md), and the sensor driver, which
+other programs may use.
 thermi is laid out as updates keep it (docs/adr/0008-updates.md): each version self-contained in a folder of its own, the
 service run from it, and launchers at the top that start it. A build never updates itself, unless -UpdatesFrom gives it a
 channel's address, as `scripts/updates.ps1 serve` answers, and -UpdatesKeys the folder whose release.pub.pem and
 backup.pub.pem it trusts, and -UpdatesSigners the SHA-256 thumbprints of the certificates, separated by semicolons,
 one of which must sign every version's catalog.
 thermi's folder goes on the machine's PATH, for thermi-cli. -SensorsOnly starts no overlay, now or at sign-in, and
-installs the sensor driver where it is missing, since no settings window will offer it.
+installs the sensor driver where it is missing, since no settings window will offer it. -CrashTest installs a build that
+can be made to crash, for the release check "A crash report" (docs/RELEASES.md).
 #>
-param([switch]$Uninstall, [switch]$SensorsOnly, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$UpdatesSigners)
+param([switch]$Uninstall, [switch]$SensorsOnly, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$UpdatesSigners, [switch]$CrashTest)
 
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:ProgramFiles 'thermi'
@@ -185,15 +187,13 @@ function Set-InstallChoice([bool]$SensorsOnly) {
 }
 
 # The elevated half. Takes the folder to install from, or nothing to uninstall, the hash of its files, and whether the
-# user has the WebView2 runtime. Uninstalling also removes %ProgramData%\thermi, where earlier builds kept the
-# driver's installer (docs/adr/0010-driver-and-service-from-the-window.md). Its error is said in its own window, which waits to be read:
-# nothing it writes may land where the user writes, where a link could send it anywhere.
+# user has the WebView2 runtime. Its error is said in its own window, which waits to be read: nothing it writes may land
+# where the user writes, where a link could send it anywhere.
 function Install-Elevated([string]$From, [string]$Hash, [bool]$HasWebView2, [bool]$SensorsOnly) {
     try {
         if ($From) { Install-Version $From $Hash }
         else {
             Remove-Thermi
-            Remove-Item (Join-Path $env:ProgramData 'thermi') -Recurse -Force -ErrorAction SilentlyContinue
             Remove-Item $installKey -Recurse -Force -ErrorAction SilentlyContinue
         }
         Set-MachinePath ([bool]$From)
@@ -307,7 +307,7 @@ if ($Uninstall) {
 $root = Split-Path $PSScriptRoot -Parent
 $staging = Join-Path $root 'artifacts/publish'
 . (Join-Path $PSScriptRoot 'publish.ps1')
-Publish-Thermi $staging (Get-Processor) '' $UpdatesFrom $UpdatesKeys $UpdatesSigners
+Publish-Thermi $staging (Get-Processor) '' $UpdatesFrom $UpdatesKeys $UpdatesSigners -CrashTest:$CrashTest
 # Only now, so a build that fails leaves the running thermi alone.
 Stop-Overlay
 Invoke-Elevated $staging (Get-TreeHash $staging) ($SensorsOnly -or (Test-WebView2)) $SensorsOnly

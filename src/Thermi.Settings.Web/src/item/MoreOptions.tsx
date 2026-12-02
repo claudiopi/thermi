@@ -6,6 +6,7 @@ import { SwitchLine } from '../app/SwitchLine';
 import { CardRow, Dropdown, NumberField, TextField } from '../kit';
 import { useText } from '../texts/Texts';
 import { offsetRange, warnByChoices, type Placed } from './itemModel';
+import { FpsApps } from './FpsApps';
 import { CombineButton, ValueColor } from './ValueTools';
 
 export interface MoreOptionsProps {
@@ -68,6 +69,14 @@ function PingHostRow({ host, edit }: { host: string | undefined; edit: MoreOptio
   );
 }
 
+/** The settings of thermi's own that an item's kind shows among its options, which every item of that kind shares. */
+function ThermiRows({ type, data, edit }: { type: string; data: WindowData; edit: MoreOptionsProps['edit'] }) {
+  if (type === 'Latency') {
+    return <PingHostRow host={data.settings.pingHost} edit={edit} />;
+  }
+  return type === 'FrameRate' || type === 'FrameTime' ? <FpsApps settings={data.settings} edit={edit} changes={data.changes} /> : null;
+}
+
 function Options({ data, placed, edit }: Omit<MoreOptionsProps, 'open' | 'onOpen'>) {
   const t = useText();
   const { item } = placed;
@@ -94,7 +103,7 @@ function Options({ data, placed, edit }: Omit<MoreOptionsProps, 'open' | 'onOpen
           onChange={(on) => void set('bits', on ? true : null)}
         />
       )}
-      {type === 'Latency' && <PingHostRow host={data.settings.pingHost} edit={edit} />}
+      <ThermiRows type={type} data={data} edit={edit} />
       {warnBy.row && (
         <CardRow label={t('UiText.WarnByField')}>
           <Dropdown className="t-warn-box" label={t('UiText.WarnByField')} choices={warnBy.choices} value={warnBy.value} onChange={warnByChosen} />

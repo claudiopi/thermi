@@ -174,7 +174,7 @@ function ServiceBar({ data }: { data: WindowData }) {
 interface FixWords {
   title: TextKey;
   message: TextKey;
-  button: TextKey;
+  button: TextKey | null;
   refused: TextKey;
   refusedMore: TextKey;
   failedMore?: TextKey;
@@ -182,9 +182,10 @@ interface FixWords {
 
 /**
  * A fix the desktop may ask the person about and they may refuse: one ask at a time, its button off while the desktop
- * asks; refused or failed, the bar says which and offers it again.
+ * asks; refused or failed, the bar says which and offers it again. With no button, the bar only says what the person
+ * must do themselves. The button's id, where given, lets the tests press it.
  */
-function FixBar({ words, take }: { words: FixWords; take: () => Promise<FixAnswer> | undefined }) {
+function FixBar({ words, take, id }: { words: FixWords; take: () => Promise<FixAnswer> | undefined; id?: string }) {
   const t = useText();
   const [step, setStep] = useState<'offered' | 'asking' | 'refused' | 'failed'>('offered');
   const ask = async (): Promise<void> => {
@@ -200,9 +201,11 @@ function FixBar({ words, take }: { words: FixWords; take: () => Promise<FixAnswe
       title={t(refused ? words.refused : words.title)}
       message={t(refused ? more : words.message)}
       actions={
-        <Button ref={refused ? focusOnMount : null} disabled={step === 'asking'} onClick={() => void ask()}>
-          {t(refused ? 'WindowText.TryAgain' : words.button)}
-        </Button>
+        words.button === null ? undefined : (
+          <Button id={id} ref={refused ? focusOnMount : null} disabled={step === 'asking'} onClick={() => void ask()}>
+            {t(refused ? 'WindowText.TryAgain' : words.button)}
+          </Button>
+        )
       }
     />
   );
@@ -210,8 +213,10 @@ function FixBar({ words, take }: { words: FixWords; take: () => Promise<FixAnswe
 
 /**
  * The GNOME Shell extension's bar, while C# offers its fix: missing, to install behind GNOME's own prompt, or off, to
- * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
- * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
+ * turn on, which for a copy the Shell has yet to read turns it on for the next sign-in; refused, it says so and offers it
+ * again. Off with every extension of the person's, a switch only they turn back on in GNOME's Extensions app, it says so
+ * with no button. Installed, on and not read by the Shell, the window shows nothing but that (SignInFirst). Once the
+ * Shell has it on, C# offers no fix and the bar goes. Its button's id lets the Linux tests press it through AT-SPI.
  */
 function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   if (fix === null || fix === 'enabled' || fix === 'next-sign-in') {
@@ -220,11 +225,13 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   const words = {
     missing: ['WindowText.ExtensionMissing', 'WindowText.ExtensionMissingMore', 'WindowText.InstallExtension'],
     disabled: ['WindowText.ExtensionDisabled', 'WindowText.ExtensionDisabledMore', 'WindowText.EnableExtension'],
+    'all-off': ['WindowText.ExtensionAllOff', 'WindowText.ExtensionAllOffMore', null],
     'other-version': ['WindowText.ExtensionOtherVersion', 'WindowText.ExtensionOtherVersionMore', 'HostText.GnomeExtensionUpdate'],
   } as const;
   const [title, message, button] = words[fix];
   return (
     <FixBar
+      id="t-extension-fix"
       words={{ title, message, button, refused: 'WindowText.ExtensionRefused', refusedMore: message }}
       take={() => bridge()?.installExtension().then((installed): FixAnswer => (installed ? 'done' : 'refused'))}
     />

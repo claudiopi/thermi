@@ -1,9 +1,12 @@
 extern alias sensors;
 
 using sensors::Thermi.Sensors.Windows.Install;
+using sensors::Thermi.Sensors.Windows.Logging;
+using sensors::Thermi.Sensors.Windows.Service;
 using sensors::Thermi.Sensors.Windows.Updates;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
+using Thermi.Windows.Tests.Logging;
 
 namespace Thermi.Windows.Tests.Updates;
 
@@ -19,6 +22,7 @@ public sealed class InstallationTests : IAsyncDisposable
     private readonly UpdatePc _pc = new();
     private readonly FakeSystem _system = new();
     private readonly List<string> _said = [];
+    private int _held;
 
     public InstallationTests()
     {
@@ -102,14 +106,17 @@ public sealed class InstallationTests : IAsyncDisposable
 
     // The MSI's rollback, after an install that went well, over a thermi or on a PC with none, whose services it then
     // deletes, or that left a later version an update switched to running, with what an install before it recorded still
-    // in update\; once the install committed, a later rollback keeps it.
+    // in update\, or after a build of a version no update keeps, which installs nothing, with such a record too; once the
+    // install committed, a later rollback keeps it.
     [Theory]
     [InlineData("a thermi", false)]
     [InlineData("nothing", false)]
     [InlineData("a later version", false)]
+    [InlineData("a build of no version", false)]
     [InlineData("a thermi", true)]
     public async Task AnInstallRolledBackLeavesWhatWasThere(string there, bool committed)
     {
+        _system.DumpFolder = there == "nothing" ? null : "dumps";
         if (there == "nothing")
         {
             Fresh();
@@ -119,21 +126,27 @@ public sealed class InstallationTests : IAsyncDisposable
             _pc.Lay(Later);
             _system.Images[Sensors] = Service(Later);
             _pc.Folder().PlaceLaunchers(Later);
-            var earlier = new AdoptUndo(Service(UpdatePc.Running), null, VersionThere: true, State: null, App: null);
-            Directory.CreateDirectory(_pc.Folder().Update);
-            await File.WriteAllTextAsync(Path.Combine(_pc.Folder().Update, "adopt-undo.json"), earlier.ToJson(), TestContext.Current.CancellationToken);
+            await RecordEarlierAsync(UpdatePc.Running);
+        }
+        else if (there == "a build of no version")
+        {
+            _pc.Lay(Later);
+            await RecordEarlierAsync(Later);
         }
 
         var before = Snapshot();
         var installation = Install();
         var stop = TestContext.Current.CancellationToken;
+        var versioned = there != "a build of no version";
 
-        var adopted = await installation.AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", stop);
+        var adopted = await installation.AdoptAsync(versioned ? UpdatePc.Built : null, Setup, "{PRODUCT}", stop);
+        _system.DumpFolder ??= "dumps";
         var installed = Snapshot();
         var forgot = committed ? installation.Forget(Setup) : 0;
         var undone = await installation.UndoAsync(UpdatePc.Built, Setup, stop);
 
-        Assert.Equal((0, 0, 0, committed ? installed : before), (adopted, forgot, undone, Snapshot()));
+        Assert.Equal((versioned ? 0 : 1, 0, 0, committed ? installed : before), (adopted, forgot, undone, Snapshot()));
+        Assert.Equal(versioned ? 2 : 1, _held);
     }
 
     // A watchdog switching versions holds the lock: the install waits for it rather than change the services under it.
@@ -163,27 +176,64 @@ public sealed class InstallationTests : IAsyncDisposable
         _pc.Lay(Later);
         var own = from switch { "setup" => Setup, "a version's" => Path.Combine(_pc.Top, UpdatePc.Running.ToString()), _ => Path.Combine(_pc.Top, from) };
         Directory.CreateDirectory(own);
+        _system.DumpFolder = "dumps";
         var before = (Snapshot(), Entries());
 
         var removed = await Install().RemoveAsync(own, TestContext.Current.CancellationToken);
 
         if (from == "elsewhere")
         {
-            Assert.Equal((1, before, false), (removed, (Snapshot(), Entries()), _system.Ended));
+            Assert.Equal((1, before, false, true, 0), (removed, (Snapshot(), Entries()), _system.Ended, _system.Dumps, _held));
         }
         else
         {
             var kept = string.Join(" ", new[] { Path.GetFileName(own), InstallLayout.Setup }.Distinct().Order(StringComparer.Ordinal));
-            Assert.Equal((0, kept), (removed, Entries()));
-            Assert.True(_system.Images.Count == 0 && _system.Sources.Count == 0 && _system.Shown is null && _system.Ended);
+            Assert.Equal((0, kept, 1), (removed, Entries(), _held));
+            Assert.True(_system.Images.Count == 0 && _system.Sources.Count == 0 && _system.Shown is null && _system.Ended && !_system.Dumps);
         }
+    }
+
+    // A PC an update reached has no folder and no dump keys: the service's start sets them up, and an install's adopt does
+    // first, whose lines from the moment it holds the switch's lock are in its file, even as it fails.
+    [Theory]
+    [InlineData("service")]
+    [InlineData("adopt")]
+    public async Task TheSetupRunsAtTheServicesStartAndFirstInAnAdopt(string start)
+    {
+        using var logs = new LogPc { System = _system };
+        _system.Fails = "environment";
+        ISensorRequest request = start == "service" ? new SensorServe(Console: false) : new SensorInstall(InstallMode.Adopt, "{PRODUCT}");
+
+        using (var log = HostLogs.For(request, logs.Environment()))
+        {
+            if (start == "adopt")
+            {
+                var installation = new Installation(_pc.Folder(), _system, _pc.Clock, log.Warns(), log.Held);
+                Assert.Equal(1, await installation.AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken));
+            }
+        }
+
+        var failed = File.Exists(logs.Install) && LogPc.Read(logs.Install).Contains("could not be installed", StringComparison.Ordinal);
+        Assert.Equal((start == "service" ? logs.Dumps : null, true, start == "adopt"), (_system.DumpFolder, Directory.Exists(logs.Dumps), failed));
     }
 
     public ValueTask DisposeAsync() => _pc.DisposeAsync();
 
-    private Installation Install() => new(_pc.Folder(), _system, _pc.Clock, _said.Add);
+    private Installation Install() => new(_pc.Folder(), _system, _pc.Clock, _said.Add, () =>
+    {
+        _held++;
+        return null;
+    });
 
     private Task<int> AdoptAsync() => Install().AdoptAsync(UpdatePc.Built, Setup, "{PRODUCT}", TestContext.Current.CancellationToken);
+
+    // What an install before this one recorded in update\, to put the service back on that version.
+    private Task RecordEarlierAsync(ReleaseVersion version)
+    {
+        var earlier = new AdoptUndo(Service(version), null, VersionThere: true, State: null, App: null);
+        Directory.CreateDirectory(_pc.Folder().Update);
+        return File.WriteAllTextAsync(Path.Combine(_pc.Folder().Update, "adopt-undo.json"), earlier.ToJson(), TestContext.Current.CancellationToken);
+    }
 
     // A PC thermi never ran on: no services, launchers, versions, state or entry.
     private void Fresh()
@@ -210,80 +260,11 @@ public sealed class InstallationTests : IAsyncDisposable
         var launcher = File.Exists(Path.Combine(_pc.Top, "thermi.exe")) ? _pc.LauncherAtTop("thermi") : "no launcher";
         var state = _pc.Folder().StateText() ?? "no state";
         var running = _system.Running && _system.Images.ContainsKey(Sensors);
-        return $"{images} | {launcher} | {string.Join(" ", _pc.Versions)} | {state} | {_system.Shown} | {running} | {_system.Sources.Count}";
+        return $"{images} | {launcher} | {string.Join(" ", _pc.Versions)} | {state} | {_system.Shown} | {running} | {_system.Sources.Count} | "
+            + $"{_system.DumpFolder}";
     }
 
     private string Entries() => string.Join(" ", Directory.EnumerateFileSystemEntries(_pc.Top).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
     private string Service(ReleaseVersion version) => $"\"{Path.Combine(_pc.Top, version.ToString(), "thermi-sensors.exe")}\"";
-
-    /// <summary>The service manager and registry as the install changes them: an image path per service, set only when a step is taken.</summary>
-    private sealed class FakeSystem : ISystemSetup
-    {
-        public Dictionary<string, string> Images { get; } = [];
-
-        public HashSet<string> Sources { get; } = [];
-
-        public string? Fails { get; set; }
-
-        public InstalledApp? Shown { get; set; }
-
-        public bool Running { get; private set; } = true;
-
-        public bool Ended { get; private set; }
-
-        public string? ImagePath(string service) => Images.GetValueOrDefault(service);
-
-        public void Sc(params string[] arguments)
-        {
-            if (arguments[0] == Fails)
-            {
-                throw new SetupRefusedException($"{arguments[0]} refused");
-            }
-
-            if (arguments[0] is "create" or "config")
-            {
-                Images[arguments[1]] = arguments[3];
-            }
-            else if (arguments[0] == "delete")
-            {
-                Images.Remove(arguments[1]);
-            }
-        }
-
-        public void Stop(string service) => Running = false;
-
-        public void Start(string service) => Running = true;
-
-        public void Environment(string service, IReadOnlyList<string> variables)
-        {
-            if (Fails == "environment")
-            {
-                throw new UnauthorizedAccessException("the service's key refused");
-            }
-        }
-
-        public void EventSource(string service, bool registered)
-        {
-            if (registered)
-            {
-                Sources.Add(service);
-            }
-            else
-            {
-                Sources.Remove(service);
-            }
-        }
-
-        public InstalledApp? App() => Shown;
-
-        public void App(InstalledApp? app, string top) => Shown = app;
-
-        public void StartAtSignIn(string top, bool on)
-        {
-            // The machine's install leaves it to Active Setup.
-        }
-
-        public void EndPrograms(string top) => Ended = true;
-    }
 }

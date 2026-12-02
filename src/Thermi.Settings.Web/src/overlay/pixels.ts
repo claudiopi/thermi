@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useMeasured } from '../app/measured';
+import { useMeasured } from '../kit';
 
 function contentWidth(element: HTMLElement): number {
   const style = getComputedStyle(element);

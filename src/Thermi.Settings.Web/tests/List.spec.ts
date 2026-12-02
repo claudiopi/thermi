@@ -20,34 +20,9 @@ import {
   type Overlay,
   type Settings,
 } from './fakeBridge';
+import { insets, levelsApart, unseen } from './listChecks';
 
 const ids = (settings: Settings, overlay: number): string[] => overlayOf(settings, overlay).items.map((item) => item.id);
-
-// The browser draws the same row a level or two apart from one frame to the next on a busy run, as it rasterizes the
-// backdrop's gradient and the text again; no person sees that, while a focus ring is far past it.
-const unseen = 2;
-
-/** How far apart two shots of the same size are: the most any channel of any pixel differs, in levels of 255. */
-async function levelsApart(page: Page, one: string, other: string): Promise<number> {
-  return page.evaluate(async (shots) => {
-    const pixels = await Promise.all(
-      shots.map(async (shot) => {
-        const picture = new Image();
-        picture.src = `data:image/png;base64,${shot}`;
-        await picture.decode();
-        const canvas = new OffscreenCanvas(picture.width, picture.height);
-        const context = canvas.getContext('2d')!;
-        context.drawImage(picture, 0, 0);
-        return context.getImageData(0, 0, picture.width, picture.height).data;
-      }),
-    );
-    const [first, second] = pixels as [Uint8ClampedArray, Uint8ClampedArray];
-    if (first.length !== second.length) return 255;
-    let most = 0;
-    for (let at = 0; at < first.length; at++) most = Math.max(most, Math.abs(first[at]! - second[at]!));
-    return most;
-  }, [one, other]);
-}
 
 // A203: the list by keys alone, then a drag out to its own pill; each row is a step on the same page.
 test('TheListWorksWithTheKeyboard', async ({ page }) => {
@@ -83,8 +58,15 @@ test('TheListWorksWithTheKeyboard', async ({ page }) => {
     { name: 'and the next edit keeps the selection', keys: ['F2'], type: 'CPU cores', selected: 'CPU cores' },
     { name: 'Alt+Down moves the item within its overlay', keys: ['Alt+ArrowDown'], check: (settings) => ids(settings, 0).indexOf('cpu.load'), expected: 3 },
     { name: 'Alt+Up moves it back', keys: ['Alt+ArrowUp'], check: (settings) => ids(settings, 0).indexOf('cpu.load'), expected: 2 },
+    // The menu spans its row, as it opens and as the window narrows, inset alike on both sides.
     { name: 'Shift+F10 opens the row menu and Esc gives the row back', keys: ['Shift+F10'], then: async (on) => {
       await expect(on.getByRole('menu')).toBeVisible();
+      const was = on.viewportSize();
+      for (const width of [1200, 760, 620]) {
+        await on.setViewportSize({ width, height: 800 });
+        await expect.poll(() => insets(selectedRow(on), on.getByRole('menu'))).toEqual([true, true]);
+      }
+      if (was !== null) await on.setViewportSize(was);
       await on.keyboard.press('Escape');
       await expect(selectedRow(on)).toBeFocused();
     } },
@@ -265,12 +247,16 @@ test.describe('TheCatalogAddsWithTheKeyboard', () => {
     await search.fill(text('LikelyName.Vrm'));
     await search.press('ArrowDown');
     await expect(options.first()).toHaveAccessibleName(startingWith(text('LikelyName.Vrm')));
+    // Typing waits for the box: WebKit can take the keys before the row's box has taken the focus.
+    const nameBox = catalog.getByRole('textbox');
     await page.keyboard.press('F2');
+    await expect(nameBox).toBeFocused();
     await page.keyboard.type('Socket');
     await page.keyboard.press('Escape');
     await expect(catalog).toBeVisible();
     await expect(options.first()).toBeFocused();
     await page.keyboard.press('F2');
+    await expect(nameBox).toBeFocused();
     await page.keyboard.type(`${text('LikelyName.Vrm')} socket`);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await settingsOf(page)).sensorNames).toEqual({ '/lpc/it8689e/0/temperature/4': `${text('LikelyName.Vrm')} socket` });

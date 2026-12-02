@@ -27,6 +27,9 @@
   <data name="HostText.GnomeExtensionMissing" xml:space="preserve">
     <value>GNOME shows them through thermi&apos;s extension: install it in the window GNOME opened, or from extensions.gnome.org.</value>
   </data>
+  <data name="HostText.GnomeExtensionMissingUnasked" xml:space="preserve">
+    <value>GNOME shows them through thermi&apos;s extension, which your GNOME settings turn off: install it here or from extensions.gnome.org, then turn it on in GNOME&apos;s Extensions app.</value>
+  </data>
   <data name="HostText.GnomeExtensionOtherVersion" xml:space="preserve">
     <value>The thermi extension installed is for another version of thermi: update it from extensions.gnome.org.</value>
   </data>
@@ -254,6 +257,18 @@
   </data>
   <data name="CatalogText.RowFramesNeedInstallForEveryone" xml:space="preserve">
     <value>Install for everyone to read FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNameHeld" xml:space="preserve">
+    <value>Another program holds the frames' socket</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedNewerKernel" xml:space="preserve">
+    <value>Needs a newer Linux kernel to read FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedLayer" xml:space="preserve">
+    <value>Install the thermi package to read FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesFromConsole" xml:space="preserve">
+    <value>A sensor console reads no FPS</value>
   </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Pings only while an item of any overlay, shown or hidden, reads it</value>
@@ -789,6 +804,12 @@
   <data name="OverlayPageText.OledHint" xml:space="preserve">
     <value>Moves it 1 px every 3 minutes</value>
   </data>
+  <data name="OverlayPageText.Mirror" xml:space="preserve">
+    <value>Show on other displays too</value>
+  </data>
+  <data name="OverlayPageText.MirrorHint" xml:space="preserve">
+    <value>The same overlay on each display checked; a change to one changes all</value>
+  </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
@@ -1119,6 +1140,15 @@
   <data name="ChangedField.PingHost" xml:space="preserve">
     <value>Ping host</value>
   </data>
+  <data name="ChangedField.FpsAnyApp" xml:space="preserve">
+    <value>Only while playing</value>
+  </data>
+  <data name="ChangedField.FpsApps" xml:space="preserve">
+    <value>Marked apps</value>
+  </data>
+  <data name="ChangedField.Mirror" xml:space="preserve">
+    <value>Mirror on other displays</value>
+  </data>
   <data name="ChartText.OutOfRange" xml:space="preserve">
     <value>Between {0} and {1}</value>
   </data>
@@ -1419,6 +1449,9 @@
   <data name="MenuEntry.Lock" xml:space="preserve">
     <value>Lock position</value>
   </data>
+  <data name="MenuEntry.Mirror" xml:space="preserve">
+    <value>Show on other displays too</value>
+  </data>
   <data name="MenuEntry.ResetMinMax" xml:space="preserve">
     <value>Reset min and max</value>
   </data>
@@ -1587,6 +1620,18 @@
   <data name="NoValue.FramesNeedInstallForEveryone" xml:space="preserve">
     <value>reads frames only once thermi is installed for everyone, with administrator rights</value>
   </data>
+  <data name="NoValue.FramesNameHeld" xml:space="preserve">
+    <value>can't read frames: another program holds the frames' socket, which the sensor service tries again each minute</value>
+  </data>
+  <data name="NoValue.FramesNeedNewerKernel" xml:space="preserve">
+    <value>reads frames only on a kernel that tells the sensor service which process sent them, as Linux 6.5 and later do</value>
+  </data>
+  <data name="NoValue.FramesNeedLayer" xml:space="preserve">
+    <value>reads frames only with the thermi package, whose Vulkan layer counts them; thermi-sensors alone has none</value>
+  </data>
+  <data name="NoValue.FramesFromConsole" xml:space="preserve">
+    <value>reads no frames from a thermi-sensors --console, which leaves them to the sensor service</value>
+  </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>pings only while an item of any overlay, shown or hidden, reads it</value>
   </data>
@@ -1673,6 +1718,9 @@
   </data>
   <data name="OverlayText.UndoLock" xml:space="preserve">
     <value>Undo lock</value>
+  </data>
+  <data name="OverlayText.UndoMirror" xml:space="preserve">
+    <value>Undo show on other displays</value>
   </data>
   <data name="OverlayText.UndoClickThrough" xml:space="preserve">
     <value>Undo click-through</value>
@@ -2173,7 +2221,7 @@
     <value>thermi's GNOME Shell extension is off.</value>
   </data>
   <data name="WindowText.ExtensionDisabledMore" xml:space="preserve">
-    <value>The overlay shows as soon as it is on.</value>
+    <value>The overlay needs it on.</value>
   </data>
   <data name="WindowText.ExtensionOtherVersion" xml:space="preserve">
     <value>thermi's GNOME Shell extension is for another version of thermi.</value>
@@ -2195,6 +2243,12 @@
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Turn it on</value>
+  </data>
+  <data name="WindowText.ExtensionAllOff" xml:space="preserve">
+    <value>Your GNOME settings turn off every extension.</value>
+  </data>
+  <data name="WindowText.ExtensionAllOffMore" xml:space="preserve">
+    <value>Only you can turn them back on, in GNOME&apos;s Extensions app.</value>
   </data>
   <data name="WindowText.ExtensionRefused" xml:space="preserve">
     <value>GNOME did not install it or turn it on, so nothing changed.</value>
@@ -2300,6 +2354,9 @@
   </data>
   <data name="WindowText.WebViewMissing" xml:space="preserve">
     <value>It needs Microsoft Edge WebView2 Runtime, which Windows usually includes and this PC lacks. The overlay keeps working. Open its download page?</value>
+  </data>
+  <data name="WindowText.WebViewRefused" xml:space="preserve">
+    <value>One of thermi's files didn't load: Windows' Smart App Control may have blocked it. The overlay keeps working; installing thermi's latest version may fix the window.</value>
   </data>
   <data name="WindowText.PageEndedTitle" xml:space="preserve">
     <value>The settings window stopped</value>
@@ -2535,6 +2592,30 @@
   <data name="UiText.LanguageFromMac" xml:space="preserve">
     <value>The Mac's language · {0}</value>
   </data>
+  <data name="UiText.FpsOnlyWhilePlaying" xml:space="preserve">
+    <value>Only while playing</value>
+  </data>
+  <data name="UiText.FpsOnlyWhilePlayingHint" xml:space="preserve">
+    <value>FPS shows while a game, or an app marked below, plays, for every FPS item</value>
+  </data>
+  <data name="UiText.FpsApps" xml:space="preserve">
+    <value>Marked apps</value>
+  </data>
+  <data name="UiText.FpsAppsHint" xml:space="preserve">
+    <value>Their FPS shows as a game's, as a video player's or a browser's</value>
+  </data>
+  <data name="UiText.FpsAppName" xml:space="preserve">
+    <value>Program's name, as mpv.exe</value>
+  </data>
+  <data name="UiText.FpsAppRunning" xml:space="preserve">
+    <value>Mark a running app</value>
+  </data>
+  <data name="UiText.FpsAppGame" xml:space="preserve">
+    <value>{0} (game)</value>
+  </data>
+  <data name="UiText.FpsAppRemove" xml:space="preserve">
+    <value>Unmark {0}</value>
+  </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>thermi's sensor service is not installed on this PC, so nothing reads the sensors.</value>
   </data>
@@ -2587,7 +2668,7 @@
     <value>Ask the person to start thermi from the Start menu. Do not start it yourself.</value>
   </data>
   <data name="AgentText.FramesNotReadCause" xml:space="preserve">
-    <value>FPS and frame time are not read on Linux: their items read as missing and take no room in the overlay.</value>
+    <value>The sensor service reads no game&apos;s frames: it is from an earlier version, or its frames&apos; socket failed. FPS and frame time read as missing and take no room in the overlay.</value>
   </data>
   <data name="AgentText.FramesNotReadFix" xml:space="preserve">
     <value>Nothing to fix: every other metric reads as usual.</value>
@@ -2662,10 +2743,10 @@
     <value>Ask the person to open thermi on the Mac they are signed in to. Do not start it yourself. The sensors still read.</value>
   </data>
   <data name="AgentText.ServiceRefusedCause" xml:space="preserve">
-    <value>A sensor pipe of thermi's answered but refused this logon: it serves only sessions signed in at this PC, and one from the network, as over SSH, is not. On a per-user install, the pipe is the person's own thermi.</value>
+    <value>A sensor pipe of thermi's answered but refused this logon: it serves sessions signed in at this PC and network logons, as SSH&apos;s, and this one, as a scheduled task&apos;s or a service&apos;s, is neither. On a per-user install, the pipe is the person's own thermi.</value>
   </data>
   <data name="AgentText.ServiceRefusedFix" xml:space="preserve">
-    <value>Run thermi-cli in a session signed in at this PC, the only kind the sensors serve, or ask the person to read them there.</value>
+    <value>Run thermi-cli in a session signed in at this PC or over SSH, or ask the person to read the sensors there.</value>
   </data>
   <data name="WindowText.UpdatesNotUpdating" xml:space="preserve">
     <value>This build does not update itself</value>
@@ -2693,6 +2774,12 @@
   </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Restart to update</value>
+  </data>
+  <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
+    <value>Automatic updates were turned off when thermi was installed</value>
+  </data>
+  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
+    <value>Turn on updates</value>
   </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Updates come with the system's updates</value>
@@ -2889,6 +2976,18 @@
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>A ping's host is a name like example.com or the IP address of one host, of up to 253 characters.</value>
   </data>
+  <data name="Refusal.FpsApp" xml:space="preserve">
+    <value>A marked app is named by its program's file, as mpv.exe, of up to 64 characters and with no folder.</value>
+  </data>
+  <data name="Refusal.FpsAppsFull" xml:space="preserve">
+    <value>At most 32 apps can be marked.</value>
+  </data>
+  <data name="Refusal.RaisedReadsOnly" xml:space="preserve">
+    <value>thermi-cli runs elevated or as root here, so agents only read: changes are made from the person&apos;s own unelevated session.</value>
+  </data>
+  <data name="Refusal.RemoteReadsOnly" xml:space="preserve">
+    <value>thermi-cli runs in a logon from elsewhere, as over SSH, so agents only read: changes are made at the PC itself.</value>
+  </data>
   <data name="OverlayPreset.Standard" xml:space="preserve">
     <value>Standard</value>
   </data>
@@ -2903,6 +3002,9 @@
   </data>
   <data name="WindowText.WelcomeSkip" xml:space="preserve">
     <value>Skip</value>
+  </data>
+  <data name="WindowText.WelcomeUpdates" xml:space="preserve">
+    <value>thermi updates with your system's packages, from its own repository, which you can turn off.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Drag the overlay anywhere on screen.</value>
@@ -3020,5 +3122,32 @@
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>What the overlay shows</value>
+  </data>
+  <data name="AgentText.FramesNotReadFixLinux" xml:space="preserve">
+    <value>Ask the person to update thermi, or to restart the sensor service with sudo systemctl restart thermi-sensors.service.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldCause" xml:space="preserve">
+    <value>Another program holds the socket thermi&apos;s Vulkan layer sends frames to, so FPS reads nothing; the sensor service tries again each minute.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldFix" xml:space="preserve">
+    <value>Ask the person to find the program that serves @thermi-frames, with sudo ss -xlp | grep thermi-frames, and stop it; the sensor service takes the socket within a minute.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelCause" xml:space="preserve">
+    <value>This Linux kernel cannot tell the sensor service which process sent frames, as kernels before 6.5 cannot, so FPS reads nothing.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelFix" xml:space="preserve">
+    <value>Nothing to fix unless the person wants FPS: then ask them to install a newer kernel their distribution offers, Linux 6.5 or later.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerCause" xml:space="preserve">
+    <value>thermi&apos;s Vulkan layer, which counts each game&apos;s frames, is not installed, as with thermi-sensors alone, so FPS reads nothing.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerFix" xml:space="preserve">
+    <value>Nothing to fix unless the person wants FPS: then ask them to install thermi&apos;s package, which brings the layer.</value>
+  </data>
+  <data name="AgentText.FramesConsoleCause" xml:space="preserve">
+    <value>The sensors come from a thermi-sensors --console of the person&apos;s own, which reads no game&apos;s frames: the sensor service does.</value>
+  </data>
+  <data name="AgentText.FramesConsoleFix" xml:space="preserve">
+    <value>Nothing to fix unless the person wants FPS: then ask them to stop the console, so thermi reads the sensor service.</value>
   </data>
 </root>

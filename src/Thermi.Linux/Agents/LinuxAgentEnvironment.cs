@@ -4,9 +4,11 @@ using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
+using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Linux.Desktop;
@@ -20,7 +22,8 @@ namespace Thermi.Linux.Agents;
 /// What an agent's command reaches on Linux: the sensors from <c>thermi-sensors</c>' socket, the service installed when
 /// systemd has its socket unit, an overlay running when it owns its name on the session bus, the start at sign-in as its
 /// user unit, the monitors as the running overlay measures them, the load of a <c>thermi cpu-load</c> at the scheduler's
-/// idle priority, and the kernel's answer for a file another process holds. Linux reads no game's frames. It asks only
+/// idle priority, the kernel's answer for a file another process holds, a network logon as sshd or logind tell it,
+/// which only reads, and what a report gathers through <see cref="LinuxReport"/>. Linux reads no game's frames. It asks only
 /// through Gio, never GTK, so it answers with the sensors' package alone and over SSH, where there is no display.
 /// </summary>
 internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
@@ -33,6 +36,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     // flock's EWOULDBLOCK, which .NET gives as the error's code when another process holds the file.
     private const int WouldBlock = 11;
+
+    private const string Logind = "org.freedesktop.login1";
 
     // GNOME Shell's state of an extension that is on and running.
     private const int Active = 1;
@@ -54,7 +59,7 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public string FinderRan => Path.Combine(UserFolders.Local, "thermi", "fan-finder-ran.txt");
 
-    public ISensorFeed Sensors() => new SocketFeed(time, log);
+    public ISensorFeed Sensors() => OverlayGame.Feed(time, log);
 
     public IEcho? Echo => _echo;
 
@@ -71,6 +76,15 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     // Root writes into the user's folders would leave files the user cannot change, so as root it only reads.
     public bool Raised() => SocketFeed.OwnUserId() == 0;
+
+    // sshd names its client in either variable, which an MCP client's own environment, a switch to root or env -u drop; logind tells
+    // the session this process runs in by its cgroup, which none of them leave. A remote desktop's session, as xrdp's, is a
+    // person at a screen, as Windows' Remote Desktop is, and may write. With no logind to ask, or no session, as a unit of
+    // the user's manager, it is local: a policy, not a wall, as the same user may edit their own file anyway.
+    public bool Remote() =>
+        Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 }
+        || Environment.GetEnvironmentVariable("SSH_CLIENT") is { Length: > 0 }
+        || RemoteTerminal();
 
     public bool RunsInstalled() => LinuxAbout.Installed;
 
@@ -110,6 +124,20 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public AboutFacts About() => LinuxAbout.Read();
 
+    public async Task<PersonalFacts> PersonalAsync(CancellationToken stop) => new()
+    {
+        Pc = Environment.MachineName,
+        User = Environment.UserName,
+        Folders = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)],
+        WiFi = await LinuxReport.WiFiAsync(stop),
+    };
+
+    public Task<JournalRead?> JournalAsync(DateTimeOffset since, CancellationToken stop) => LinuxReport.JournalAsync(since, stop);
+
+    public Task<KeptCores> CoresAsync(CancellationToken stop) => LinuxReport.CoresAsync(stop);
+
+    public Task CopyCoreAsync(KeptCore core, Stream to, long most, CancellationToken stop) => LinuxReport.CopyCoreAsync(core, to, most, stop);
+
     // Its painter needs Cairo and Pango, which only the overlay's package brings, where thermi-cli comes with the sensors'
     // alone too; thermi preview paints a saved snapshot's picture where the overlay is installed.
     public OverlayPng Paint(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) => throw new InvalidOperationException(NoPainter);
@@ -119,17 +147,26 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     /// <summary>
     /// Whether thermi's extension is one a package put in place after the person signed in, which the running Shell knows
-    /// nothing of: it reads it at the next sign-in, which alone shows the overlays.
+    /// nothing of: it reads it at the next sign-in, which shows the overlays where
+    /// <see cref="ShellSettings.NextSignInShows"/> says so.
     /// </summary>
     public static bool ExtensionUnread() => ExtensionInfo() is { } info && info.NChildren() == 0 && ShellLink.OnDisk();
 
-    private static NoOverlayCause NotShown() => ExtensionUnread() ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
+    private static NoOverlayCause NotShown() => ShellSettings.NextSignInShows(ExtensionUnread()) ? NoOverlayCause.SignInAgain : NoOverlayCause.Desktop;
 
     private static bool ExtensionOn() => ExtensionInfo() is { } info && SessionBus.Lookup(info, "state")?.GetDouble() is { } shown && (int)shown == Active;
 
     // What the Shell knows of thermi's extension, empty for one it never read; null where no Shell answers.
     private static GLib.Variant? ExtensionInfo() =>
         SessionBus.Call("org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo", Extension)?.GetChildValue(0);
+
+    // logind's own session of the caller, session/self, remote and of no graphical kind.
+    private static bool RemoteTerminal() =>
+        SessionBus.CallSystem(Logind, "/org/freedesktop/login1/session/self", "org.freedesktop.DBus.Properties", "GetAll", $"{Logind}.Session")
+            is { } answer
+        && answer.GetChildValue(0) is var session
+        && SessionBus.Lookup(session, "Remote")?.GetBoolean() == true
+        && SessionBus.Lookup(session, "Type")?.GetString(out _) is not ("x11" or "wayland");
 
     private OverlayState? State()
     {

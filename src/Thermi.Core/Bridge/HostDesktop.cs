@@ -25,6 +25,12 @@ public enum ExtensionState
     Missing,
     Disabled,
 
+    /// <summary>
+    /// Off with every extension of the person's, by GNOME's setting that only they turn back on, in GNOME's Extensions app:
+    /// nothing of thermi's can turn it on, so the window says why with no button.
+    /// </summary>
+    AllOff,
+
     /// <summary>Installed for another version of thermi, whose protocol this one does not speak: an update fixes it.</summary>
     OtherVersion,
 
@@ -188,7 +194,8 @@ public sealed record HostDesktop(
 
     /// <summary>
     /// The extension's fix: installing it while it is missing, turning it on while it is off, updating one of another version,
-    /// signing out and back in while the Shell has not read it, which GNOME's own dialog confirms, or none.
+    /// signing out and back in while the Shell has not read it, which GNOME's own dialog confirms, or none; with every
+    /// extension of the person's off, only why, as <see cref="ExtensionState.AllOff"/>.
     /// </summary>
     public ExtensionState? ExtensionFix => Os == HostOs.Linux && Extension is not (null or ExtensionState.Enabled) ? Extension : null;
 

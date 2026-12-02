@@ -36,6 +36,12 @@ internal static class McpTools
         "settings looks like. It is one reading: a graph shows one second, a minimum, maximum, average or smoothed value shows the value " +
         "of now, an item naming the busiest process shows none, and an item shown only on alert shows only if it alerts now.";
 
+    // It writes a new file and deletes only its own older reports, which is no destruction of the person's.
+    private static readonly string ReportSaid =
+        "Writes a zip for a bug report, of thermi's logs, status, a snapshot of the sensors and the settings, with every name of the PC, " +
+        $"its user and its network replaced, into the reports folder of thermi's logs, which keeps the {AgentCommands.ReportsKept} newest; " +
+        "it answers the zip's path. Run it when the person asks for one: they look it over and attach it.";
+
     public static async Task<int> ServeAsync(AgentCommands commands, Stream input, Stream output, ILoggerFactory logs, CancellationToken stop)
     {
         var options = new McpServerOptions
@@ -60,7 +66,8 @@ internal static class McpTools
 
         return [.. Reads(Run), Preview(commands), .. Changes(Run),
             Stepped("undo", "Takes back this session's last edit, where what it wrote is still there.", commands.UndoAsync),
-            Stepped("redo", "Makes again the edit undo took back last.", commands.RedoAsync)];
+            Stepped("redo", "Makes again the edit undo took back last.", commands.RedoAsync),
+            Stepped("report", ReportSaid, commands.ReportInFolderAsync)];
     }
 
     private static IEnumerable<McpServerTool> Reads(Func<AgentRequest, CancellationToken, Task<CallToolResult>> run)
@@ -88,6 +95,10 @@ internal static class McpTools
         yield return McpServerTool.Create(
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Monitors), stop),
             Reading("monitors", "The monitors, their bounds and taskbars, in Windows' pixels."));
+        yield return McpServerTool.Create(
+            (CancellationToken stop) => run(new AgentRequest(AgentVerb.Apps), stop),
+            Reading("apps", "The apps running with a window, each a game thermi knows or not, and marked or not. To mark one, edit thermi's fpsApps with "
+                + "the whole list: config's fpsApps, which holds marks of apps not running too, with the new name added."));
         yield return McpServerTool.Create(
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Looks), stop),
             Reading("looks", "The saved looks' names."));

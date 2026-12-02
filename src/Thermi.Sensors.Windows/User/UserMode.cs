@@ -7,9 +7,11 @@ using Thermi.Core.Install;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
+using Thermi.Sensors.Windows.Gpus;
+using Microsoft.Extensions.Logging;
 using Thermi.Sensors.Windows.Install;
+using Thermi.Sensors.Windows.Logging;
 using Thermi.Sensors.Windows.Pipe;
-using Thermi.Sensors.Windows.Reading;
 using Thermi.Sensors.Windows.Service;
 using Thermi.Sensors.Windows.Updates;
 
@@ -44,12 +46,11 @@ internal static class UserMode
 
     public static string PipeOf(string pipeName, SecurityIdentifier user) => UserHost.PipeOf(pipeName, user.Value);
 
-    public static async Task<int> RunAsync(SensorHostEnvironment environment, CancellationToken stop)
+    public static async Task<int> RunAsync(SensorHostEnvironment environment, ILogger log, CancellationToken stop)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User!;
         var pipe = PipeOf(environment.PipeName, user);
-        var log = new FileLog(environment.UserLog, environment.Time);
         var events = Events(pipe, user);
         try
         {
@@ -69,12 +70,11 @@ internal static class UserMode
     }
 
     /// <summary>The watchdog of a per-user switch, run as the user: the same as the service's, on the user's host.</summary>
-    public static async Task<int> WatchAsync(ReleaseVersion to, SensorHostEnvironment environment, CancellationToken stop)
+    public static async Task<int> WatchAsync(ReleaseVersion to, SensorHostEnvironment environment, ILogger log, CancellationToken stop)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User!;
         var pipe = PipeOf(environment.PipeName, user);
-        var log = new FileLog(environment.UserLog, environment.Time);
         var folder = InstallFolder.Of(AppContext.BaseDirectory, UpdateBuild.Of(typeof(UserMode).Assembly).Version, FolderAccess.ForUser(user));
         return folder is null
             ? 2
@@ -83,25 +83,27 @@ internal static class UserMode
     }
 
     /// <summary>A per-user install's: its folder only the user, SYSTEM and administrators write, and no service to register.</summary>
-    public static Installation Installation(string top, SensorHostEnvironment environment)
+    public static Installation Installation(string top, SensorHostEnvironment environment, ILogger log)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User!;
         var folder = new InstallFolder(top, FolderAccess.ForUser(user));
-        return new Installation(folder, new UserSetup(folder, PipeOf(environment.PipeName, user), user), environment.Time, environment.Error.WriteLine);
+        return new Installation(folder, new UserSetup(folder, PipeOf(environment.PipeName, user), user), environment.Time, log.Warns());
     }
 
     private static async Task<int> ServeAsync(
-        SensorHostEnvironment environment, string pipe, SecurityIdentifier user, FileLog log, List<HostEvent> events, CancellationToken stop)
+        SensorHostEnvironment environment, string pipe, SecurityIdentifier user, ILogger log, List<HostEvent> events, CancellationToken stop)
     {
         var time = environment.Time;
         var build = UpdateBuild.Of(typeof(UserMode).Assembly);
         var folder = PerUser(InstallFolder.Of(AppContext.BaseDirectory, build.Version, FolderAccess.ForUser(user)));
         using var client = new ManifestClient(time);
-        using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, target: each => new UserTarget(each, pipe, user));
-        var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.Windows, time, log, updater.Busy);
-        using var source = environment.Open(
-            (device, took, error) => log.Say($"{device} took {took}: {error?.Message}", EventLogEntryType.Warning), DeviceUpdates.Patience);
+        using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, UpdateHost.User, at => new UserTarget(at, pipe, user));
+        var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.User, time, log, updater.Busy);
+        using var source = HostSensorSource.Open(
+            environment,
+            said => log.Say(said, EventLogEntryType.Warning),
+            (device, took, error) => log.Say(HostSensorSource.Slow(device, took, error), EventLogEntryType.Warning));
         using var server = new SensorPipeServer(async ct => WithoutRights(await source.ReadAsync(ct)), time, pipe, SensorPipeServer.ForUser(user))
         {
             Squatted = () => log.Say($"Another program holds the {pipe} pipe, so this host serves nothing until it closes it.", EventLogEntryType.Warning),
@@ -233,7 +235,7 @@ internal static class UserMode
         folder is not null && UserHost.PerUserInstall(folder.Top, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ? folder : null;
 
     // What the updater meets is written to the log and never ends the host.
-    private static void Act(Updater? updater, FileLog log, Action<Updater> step)
+    private static void Act(Updater? updater, ILogger log, Action<Updater> step)
     {
         try
         {
@@ -288,5 +290,5 @@ internal static class UserMode
     private sealed record HostEvent(int? Code, EventWaitHandle? Handle);
 
     /// <summary>What the events steer, both null outside a per-user install.</summary>
-    private sealed record Steering(Updater? Updater, MachineInstaller? Machine, FileLog Log);
+    private sealed record Steering(Updater? Updater, MachineInstaller? Machine, ILogger Log);
 }

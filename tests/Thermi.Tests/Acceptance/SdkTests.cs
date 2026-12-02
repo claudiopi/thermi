@@ -25,7 +25,7 @@ public sealed class SdkTests
             reference => Assert.True(
                 reference.Name is "netstandard" || reference.Name!.StartsWith("System.", StringComparison.Ordinal), $"{reference.Name} is not .NET's."));
 
-        foreach (var (schema, json) in ContractAnswers.All())
+        foreach (var (schema, json) in ContractAnswers.Read())
         {
             var read = schema switch
             {

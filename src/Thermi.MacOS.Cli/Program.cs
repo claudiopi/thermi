@@ -20,7 +20,7 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
-        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out var errors);
+        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: true, out var errors);
         foreach (var error in errors)
         {
             await Console.Error.WriteLineAsync(error);

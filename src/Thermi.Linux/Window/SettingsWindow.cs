@@ -37,6 +37,8 @@ internal sealed class SettingsWindow : IDisposable
     private readonly Gtk.EventControllerLegacy _presses;
     private bool _shown;
 
+    private (bool Said, string? Fix) _fixSaid;
+
     // A coming in front the trace has not said yet, and the item it shows.
     private (bool Waiting, string? Item) _fronted;
 
@@ -55,7 +57,7 @@ internal sealed class SettingsWindow : IDisposable
         _item = item;
         _window = Gtk.ApplicationWindow.New(app);
         _window.SetTitle("thermi");
-        _window.OnNotify += (_, e) => Changed(e.Pspec.GetName());
+        MainLoopRelease.Lasting.On(GObject.Object.NotifySignal, _window, (_, e) => Changed(e.Pspec.GetName()));
         _presses = Gtk.EventControllerLegacy.New();
         Captioned(bridge);
         var first = FirstScreen(host.Screens());
@@ -70,8 +72,8 @@ internal sealed class SettingsWindow : IDisposable
         content.AddScript(
             WebKit.UserScript.New(BridgeCalls.Client, WebKit.UserContentInjectedFrames.TopFrame, WebKit.UserScriptInjectionTime.Start, null, null));
         content.RegisterScriptMessageHandler(BridgeCalls.WebKitHandler, null);
-        content.OnScriptMessageReceived += Received;
-        _view.OnLoadChanged += (_, e) => Loaded(e.LoadEvent);
+        MainLoopRelease.Lasting.On(WebKit.UserContentManager.ScriptMessageReceivedSignal, content, Received);
+        MainLoopRelease.Lasting.On(WebKit.WebView.LoadChangedSignal, _view, (_, e) => Loaded(e.LoadEvent));
         _bridge.Changed += OnChanged;
         _bridge.Readings += OnReadings;
         _bridge.Picked += OnPicked;
@@ -114,13 +116,13 @@ internal sealed class SettingsWindow : IDisposable
     }
 
     /// <summary>Tells <paramref name="shown"/> whether the window shows each time it is minimized or shown again.</summary>
-    public void Follow(Action<bool> shown) => _window.OnNotify += (_, e) =>
+    public void Follow(Action<bool> shown) => MainLoopRelease.Lasting.On(GObject.Object.NotifySignal, _window, (_, e) =>
     {
         if (e.Pspec.GetName() == "suspended")
         {
             shown(!_window.IsSuspended());
         }
-    };
+    });
 
     public void Dispose()
     {
@@ -158,18 +160,18 @@ internal sealed class SettingsWindow : IDisposable
         using var clear = new Gdk.RGBA { Red = 0, Green = 0, Blue = 0, Alpha = 0 };
         view.SetBackgroundColor(clear);
         // WebKit lets go of what each of these signals brings once answered: what still holds it is freed on the main loop.
-        view.OnDecidePolicy += (_, e) => Refused(e.Decision, e.DecisionType, log);
-        view.OnContextMenu += (_, e) =>
+        MainLoopRelease.Lasting.On(WebKit.WebView.DecidePolicySignal, view, (_, e) => Refused(e.Decision, e.DecisionType, log));
+        MainLoopRelease.Lasting.On(WebKit.WebView.ContextMenuSignal, view, (_, e) =>
         {
             MainLoopRelease.Hold(log, e.ContextMenu, e.HitTestResult);
             return !trace;
-        };
-        view.OnPermissionRequest += (_, e) =>
+        });
+        MainLoopRelease.Lasting.On(WebKit.WebView.PermissionRequestSignal, view, (_, e) =>
         {
             MainLoopRelease.Hold(log, (GObject.Object)e.Request);
             e.Request.Deny();
             return true;
-        };
+        });
     }
 
     /// <summary>
@@ -200,15 +202,15 @@ internal sealed class SettingsWindow : IDisposable
         none.SetVisible(false);
         _window.SetTitlebar(none);
         _presses.SetPropagationPhase(Gtk.PropagationPhase.Capture);
-        _presses.OnEvent += (_, _) => Pressed();
+        MainLoopRelease.Lasting.On(Gtk.EventControllerLegacy.EventSignal, _presses, (_, _) => Pressed());
         _window.AddController(_presses);
-        _window.OnNotify += (_, e) =>
+        MainLoopRelease.Lasting.On(GObject.Object.NotifySignal, _window, (_, e) =>
         {
             if (e.Pspec.GetName() == "maximized")
             {
                 bridge.DesktopChanged();
             }
-        };
+        });
     }
 
     private bool Pressed()
@@ -299,10 +301,25 @@ internal sealed class SettingsWindow : IDisposable
                 return true;
             }
 
-            _trace?.Write(TraceEvents.ExtensionFix, _desktop().ExtensionFix is { } fix ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{fix}") : null);
+            TraceFix(first: true);
             _trace?.Write(TraceEvents.WindowShown, _item);
             return false;
         });
+    }
+
+    private void TraceFix(bool first)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        var fix = _desktop().ExtensionFix is { } now ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{now}") : null;
+        if (first || (_fixSaid is (true, var said) && said != fix))
+        {
+            _fixSaid = (true, fix);
+            _trace.Write(TraceEvents.ExtensionFix, fix);
+        }
     }
 
     // The message is let go once read: GirCore warns of one the collector takes while WebKit still holds it.
@@ -331,7 +348,12 @@ internal sealed class SettingsWindow : IDisposable
         await EvaluateAsync(answer);
     }
 
-    private void OnChanged(object? sender, WindowChangeEventArgs change) => Send(nameof(IWindowBridge.Changed), change);
+    // A fix's press reaches the page through here, as every change of the desktop's does.
+    private void OnChanged(object? sender, WindowChangeEventArgs change)
+    {
+        Send(nameof(IWindowBridge.Changed), change);
+        TraceFix(first: false);
+    }
 
     // A window minimized, or one the compositor suspended as nobody sees it, draws no readings, as WebView2 pauses a minimized
     // one: WebKit hides its page then, which reads the latest once it shows again.

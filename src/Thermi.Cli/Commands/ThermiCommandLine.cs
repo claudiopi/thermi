@@ -58,12 +58,14 @@ internal static class ThermiCommandLine
 
     /// <summary>
     /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense, as System.CommandLine
-    /// or <paramref name="refused"/> finds; <paramref name="own"/> are the host's commands and the requests they make.
+    /// or <paramref name="refused"/> finds; <paramref name="own"/> are the host's commands and the requests they make, and
+    /// <paramref name="door"/> says <c>thermi-cli</c> was started.
     /// </summary>
     public static IThermiRequest? Parse(
         IReadOnlyList<string> args,
         IReadOnlyDictionary<Command, Func<ParseResult, IThermiRequest>> own,
         Func<ParseResult, IEnumerable<string>> refused,
+        bool door,
         out IReadOnlyList<string> errors)
     {
         var trace = new Option<bool>(TraceOption) { Recursive = true, Description = "Logs each paint, input and the window's first frame too." };
@@ -74,11 +76,11 @@ internal static class ThermiCommandLine
         var (cpuLoad, load) = CpuLoadCommand.Create();
         var requests = new Dictionary<Command, Func<ParseResult, IThermiRequest>>
         {
-            [Settings(trace, pseudo, out var settings)] = settings,
+            [Settings(trace, pseudo, door, out var settings)] = settings,
             [Preview(out var preview)] = preview,
             [cpuLoad] = load,
-            [Ask(Launches.ShowCommand, "Shows the overlays that are hidden, or starts thermi.", LaunchAsk.Show, trace, out var show)] = show,
-            [Ask(Launches.HideCommand, "Hides the overlays of the thermi that runs.", LaunchAsk.Hide, trace, out var hide)] = hide,
+            [Ask(Launches.ShowCommand, "Shows the overlays that are hidden, or starts thermi.", LaunchAsk.Show, trace, door, out var show)] = show,
+            [Ask(Launches.HideCommand, "Hides the overlays of the thermi that runs.", LaunchAsk.Hide, trace, door, out var hide)] = hide,
         };
         foreach (var (command, request) in own)
         {
@@ -98,7 +100,8 @@ internal static class ThermiCommandLine
         }
     }
 
-    private static Command Settings(Option<bool> trace, Option<bool> pseudo, out Func<ParseResult, IThermiRequest> request)
+    // thermi-cli starts no overlay and no window, so its help lists none of their commands, which it answers with its help.
+    private static Command Settings(Option<bool> trace, Option<bool> pseudo, bool door, out Func<ParseResult, IThermiRequest> request)
     {
         var overlay = new Option<int>(OverlayOption)
         {
@@ -115,14 +118,17 @@ internal static class ThermiCommandLine
             SizeRow = it.GetValue(size),
             Welcome = it.GetValue(welcome),
         };
-        return new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, welcome };
+        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, welcome };
+        window.Hidden = door;
+        return window;
     }
 
     // The entries of thermi's own icon beside its window, which the overlay that runs does.
-    private static Command Ask(string name, string description, LaunchAsk ask, Option<bool> trace, out Func<ParseResult, IThermiRequest> request)
+    private static Command Ask(
+        string name, string description, LaunchAsk ask, Option<bool> trace, bool door, out Func<ParseResult, IThermiRequest> request)
     {
         request = it => new OverlayRequest(it.GetValue(trace)) { Ask = ask };
-        return new Command(name, description);
+        return new Command(name, description) { Hidden = door };
     }
 
     // A saved snapshot's picture into a PNG file; with none named, the agents' picture of the readings now, whose options it

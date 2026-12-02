@@ -8,6 +8,8 @@ export interface About {
   windows: string;
   updates: string;
   restart: boolean;
+  turnOn: boolean;
+  repository: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -133,7 +135,7 @@ export type Edit =
   | { kind: 'resetLines'; item: string }
   | { kind: 'sensorName'; sensor: string; name: string };
 
-export type ExtensionState = 'missing' | 'disabled' | 'other-version' | 'next-sign-in' | 'enabled';
+export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
@@ -253,6 +255,16 @@ export interface Mark {
 
 export type MarkState = 'calm' | 'warm' | 'hot' | 'stopped' | 'high-contrast' | 'app';
 
+export interface Mirror {
+  monitors?: string[];
+  places?: Record<string, MirrorPlace>;
+}
+
+export interface MirrorPlace {
+  snap?: Snap;
+  position?: Position;
+}
+
 export interface Monitor {
   id: string;
   primary: boolean;
@@ -266,7 +278,7 @@ export interface Monitor {
 
 export type NameFrom = 'library' | 'likely' | 'own';
 
-export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
 
 export type NoticeState = 'allowed' | 'declined';
 
@@ -284,6 +296,7 @@ export interface Overlay {
   name: string;
   snap?: Snap;
   position?: Position;
+  mirror?: Mirror;
   visibility?: Visibility;
   clickThrough?: boolean;
   locked?: boolean;
@@ -308,6 +321,8 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
+  monitor?: string;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
@@ -340,6 +355,11 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+export interface RunningApp {
+  name: string;
+  knownGame: boolean;
 }
 
 export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
@@ -377,6 +397,8 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  fpsAnyApp?: boolean;
+  fpsApps?: string[];
   tipsSeen?: boolean;
   overlays: Overlay[];
 }
@@ -525,6 +547,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;
+  runningApps(): Promise<RunningApp[]>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;
@@ -532,6 +555,7 @@ export interface Bridge {
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
   restartToUpdate(): Promise<void>;
+  turnUpdatesOn(): Promise<void>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;
   copy(text: string): Promise<boolean>;

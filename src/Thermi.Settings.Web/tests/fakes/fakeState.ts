@@ -73,7 +73,10 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     exported: null,
     importFile: null,
     clipboard: null,
+    runningApps: [],
     startWithWindows: false,
+    updatesOff: false,
+    repository: false,
     agents: {
       command: 'claude mcp add thermi -- thermi-cli mcp',
       file: '{\n  "mcpServers": {\n    "thermi": {\n      "command": "thermi-cli",\n      "args": [\n        "mcp"\n      ]\n    }\n  }\n}',

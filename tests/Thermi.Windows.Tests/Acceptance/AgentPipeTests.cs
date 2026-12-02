@@ -108,7 +108,7 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    // A pipe that admits SYSTEM alone refuses the test as the service's refuses a logon from the network, as over SSH:
+    // A pipe that admits SYSTEM alone refuses the test as the service's refuses a scheduled task's or a service's logon:
     // thermi-cli, through the feeds the agents' environment stacks, says so, never that the service stopped.
     [Fact]
     public async Task APipeThatRefusesThisLogonIsNoStoppedService()

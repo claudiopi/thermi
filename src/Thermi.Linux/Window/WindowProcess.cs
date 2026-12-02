@@ -14,6 +14,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Translations;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay.Link;
@@ -47,7 +48,8 @@ internal static class WindowProcess
         }
 
         var sensors = new PingFeed(
-            new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+            OverlayGame.WindowFeed(time, logs.CreateLogger<SocketFeed>()),
+            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);
         var updates = new WindowUpdates();
@@ -153,7 +155,7 @@ internal static class WindowProcess
         }
 
         // The other process ends once told it is done, as the line is freed: on the main loop, once GirCore's copy of it went.
-        app.OnCommandLine += (application, line) =>
+        MainLoopRelease.Lasting.On(Gio.Application.CommandLineSignal, app, (application, line) =>
         {
             using var command = line.CommandLine;
             MainLoopRelease.Hold(start.Log, command);
@@ -164,7 +166,7 @@ internal static class WindowProcess
 
             first = false;
             return 0;
-        };
+        });
         start.Sensors.Received += Arrived;
         try
         {
@@ -192,7 +194,7 @@ internal static class WindowProcess
 
     // A second request's overlay and item, as the first one's are the bridge's start; none for the window as it is.
     private static DesktopPickEventArgs? PickOf(string[] line) =>
-        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _)
+        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
             is SettingsRequest { Overlay: > 0 } again
             ? new DesktopPickEventArgs(again.Overlay - 1, again.Item, again.SizeRow ? SelectHow.Size : SelectHow.DoubleClick)
             : null;

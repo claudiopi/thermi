@@ -37,7 +37,7 @@ internal static class Program
             return registered;
         }
 
-        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out var errors);
+        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out var errors);
         if (request is null)
         {
             foreach (var error in errors)

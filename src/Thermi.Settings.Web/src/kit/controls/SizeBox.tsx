@@ -1,8 +1,9 @@
 import { Combobox, Option, makeStyles, tokens } from '@fluentui/react-components';
 import { steady } from '../steady';
-import type { KeyboardEvent } from 'react';
+import { type KeyboardEvent } from 'react';
 import type { Choice } from './Dropdown';
 import { useTypedBox } from './typedBox';
+import { under } from './listBox';
 
 export interface SizeBoxProps {
   label: string;
@@ -45,6 +46,7 @@ function SizeBoxDrawn({ label, choices, value, onPick, onTyped, className }: Siz
         // Focused, its size is selected, so what is typed replaces it, as a word processor's box does.
         input={{ className: styles.input, onFocus: (event) => event.currentTarget.select() }}
         listbox={{ className: styles.listbox }}
+        positioning={under}
         freeform
         aria-label={label}
         value={box.typed ?? current?.text ?? value}

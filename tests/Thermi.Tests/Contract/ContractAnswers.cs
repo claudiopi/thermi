@@ -1,6 +1,7 @@
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -55,5 +56,18 @@ internal static class ContractAnswers
         var perUser = new AgentFacts(ServiceState.Stopped, Installed: false, Taken: false, Latest: null, ConfigProblem.Missing) { PerUser = true };
         yield return ("status", AgentJson.Write(AgentStatus.Of(perUser)));
         yield return ("status", AgentJson.Write(AgentStatus.Of(perUser with { PerUser = false, Installed = true, PipeDenied = true })));
+
+        // The apps running: a game Windows knows, a marked app and one neither.
+        AppName[] apps = [new("Game.exe", KnownGame: true), new("mpv.exe", KnownGame: false), new("Code.exe", KnownGame: false)];
+        yield return ("apps", AgentJson.Write(AppsAnswer.Of(apps, new ThermiConfig { FpsApps = ["mpv"] })));
+
+        // A report on Windows, with the command that copies the dumps, and one on Linux with cores and the names kept.
+        var report = new ReportAnswer(
+            "thermi-report-20261122-153045.zip", 48_211, ["status.json", "settings.json"], [new ReportGap("snapshot.json", "the sensors' service", "stopped")]);
+        yield return ("report", AgentJson.Write(report with { CopyDumps = "Copy-Item" }));
+        yield return ("report", AgentJson.Write(report with { NamesKept = true, DumpsHold = "memory", Missing = [] }));
     }
+
+    /// <summary>The answers the SDK reads, which leaves out <c>report</c>'s: a path for a person to share, not readings.</summary>
+    public static IEnumerable<(string Schema, string Json)> Read() => All().Where(answer => answer.Schema is "status" or "read" or "sensors");
 }

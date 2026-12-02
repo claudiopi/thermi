@@ -47,7 +47,7 @@ Without Windows, Linux or a Mac you can still open the PR: the CI runs what need
 | --- | --- | --- |
 | The test count only goes up in a commit of its own, which a person approves. | `test count` | Commit your work, then run `pwsh scripts/test-count.ps1 -Raise -Part DotNet` on Windows after a Release build: it commits the new count alone. For the page's tests, `-Part Web`. Without Windows, write the count the CI's failure names into `tests/test-count.json`, in a commit of its own. |
 | Formatting follows `.editorconfig`. | `format` | `dotnet format whitespace thermi.slnx` |
-| `THIRD-PARTY-NOTICES.md` lists every package that ships. | `third-party notices` | After you add, remove or update a package, run `pwsh scripts/notices.ps1`. |
+| `THIRD-PARTY-NOTICES.md` lists every package that ships. | `third-party notices` | After you add, remove or update a package, or move `global.json`'s SDK, run `pwsh scripts/notices.ps1`. |
 | Comments say why, never what, and hold no history such as issue numbers. | `RepoRulesTests`, review | Delete what the code already says. `.claude/agents/comment-trimmer.md` says what to keep. |
 | A code file has at most 400 lines, and a line at most 160 characters. | `RepoRulesTests` | Split a file by topic; break a line, or a long string over several. |
 | Every text a person reads is a member of a `[Translated]` enum, in English and Spanish. | `RepoRulesTests` | Add the member, then its text to `src/Thermi.Core/Translations/Texts.resx` and `Texts.es.resx`. No Spanish? Write your best try and say so in the PR. |

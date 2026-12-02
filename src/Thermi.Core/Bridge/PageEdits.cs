@@ -59,6 +59,8 @@ public static class PageEdits
         "windowTheme" => ThermiEdits.SetWindowTheme(config, Read<WindowTheme>(value)),
         "agents" => ThermiEdits.SetAgents(config, Read<AgentAccess>(value)),
         "pingHost" => ThermiEdits.SetPingHost(config, Text(value)),
+        "fpsAnyApp" => ThermiEdits.SetFpsAnyApp(config, Flag(value)),
+        "fpsApps" => ThermiEdits.SetFpsApps(config, Names(value)),
         _ when HotkeyOf(field) is { } role => ThermiEdits.SetHotkey(config, role, Text(value), altGrKeys(), os),
         _ => throw NoField(field),
     };
@@ -79,6 +81,7 @@ public static class PageEdits
         "visibility" => OverlayEdits.SetVisibility(config, overlay, Read<Visibility>(value)),
         "graph" => OverlayEdits.SetGraph(config, overlay, Read<GraphStyle>(value)),
         "snap" => OverlayEdits.Snap(config, overlay, Snap(config, overlay, value)),
+        "mirror" => OverlayEdits.SetMirror(config, overlay, Mirror(config, overlay, value)),
         _ => throw NoField(field),
     };
 
@@ -143,6 +146,11 @@ public static class PageEdits
     private static SnapConfig Snap(ThermiConfig config, int overlay, JsonElement value) =>
         UnknownFields.Kept(value.Deserialize<SnapConfig>(BridgeCalls.Options) ?? throw NoField("snap"), config.Overlays.ElementAtOrDefault(overlay)?.Snap);
 
+    private static MirrorConfig? Mirror(ThermiConfig config, int overlay, JsonElement value) =>
+        UnknownFields.Kept(
+            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize<MirrorConfig>(BridgeCalls.Options),
+            config.Overlays.ElementAtOrDefault(overlay)?.Mirror);
+
     private static WarnByConfig? WarnBy(ThermiConfig config, string id, JsonElement value) =>
         UnknownFields.Kept(
             value.ValueKind == JsonValueKind.Null ? null : value.Deserialize<WarnByConfig>(BridgeCalls.Options),
@@ -156,6 +164,11 @@ public static class PageEdits
     private static string? Text(JsonElement value) => value.ValueKind == JsonValueKind.Null ? null : value.GetString();
 
     private static bool Flag(JsonElement value) => value.ValueKind == JsonValueKind.True;
+
+    private static IReadOnlyList<string?> Names(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array ? [.. value.EnumerateArray().Select(Text)]
+        : value.ValueKind == JsonValueKind.Null ? []
+        : throw new BridgeCallException("fpsApps is a list of names.");
 
     // The page sends null for a choice's default, as for every other field.
     private static T Read<T>(JsonElement value)

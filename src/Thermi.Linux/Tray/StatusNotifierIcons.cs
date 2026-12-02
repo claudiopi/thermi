@@ -35,8 +35,8 @@ internal sealed class StatusNotifierIcons : ITrayIcons
         // A proxy hears the bus' signals, as GirCore cannot call back a subscription of the connection's own.
         const Gio.DBusProxyFlags Flags = Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart;
         _daemon = Gio.DBusProxy.NewSync(bus, Flags, null, Bus, "/org/freedesktop/DBus", Bus, null);
-        _daemon.OnGSignal += (_, heard) =>
-            Callbacks.Safely(() => WatcherChanged(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex));
+        MainLoopRelease.Lasting.On(Gio.DBusProxy.GSignalSignal, _daemon, (_, heard) =>
+            Callbacks.Safely(() => WatcherChanged(heard.SignalName, heard.Parameters), ex => _log.SignalFailed(heard.SignalName, ex)));
     }
 
     public Action<string, TrayPress> Pressed { get; set; } = (_, _) => { };

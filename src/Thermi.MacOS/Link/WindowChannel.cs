@@ -121,7 +121,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     // A start's request: the open window picks its overlay and item, or comes in front; with none, it opens on them.
     private void Launched(IReadOnlyList<string> args)
     {
-        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _);
+        var request = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _);
         if (request is OverlayRequest start)
         {
             Asked(start.Ask);

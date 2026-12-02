@@ -1,0 +1,152 @@
+{
+  "spec": "010-crash-reports",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": [
+        "R1",
+        "R3",
+        "R4"
+      ],
+      "description": "Given each process kind of thermi-sensors, its GPU process and a terminal mode, when each logs, then each writes a file of its own, the PC's opened unshared, the install modes' only while they hold the switch's lock and --forget's to the event log alone, the GPU process none, the terminal mode to the terminal alone, and a standard user's run of the service sets nothing up.",
+      "check": "EachProcessLogsToAFileOfItsOwn",
+      "passes": true
+    },
+    {
+      "id": "A2",
+      "covers": [
+        "R5"
+      ],
+      "description": "Given a process's log and the agents' shared log, when the process starts, then the process's log starts with thermi's version, the OS, the architecture and whether it runs raised, naming no PC, user or network, and the agents' log has no such line.",
+      "check": "ALogStartsWithTheVersionAndTheOs",
+      "passes": true
+    },
+    {
+      "id": "A3",
+      "covers": [
+        "R6"
+      ],
+      "description": "Given the service logging information, a warning and an error, when they are written, then the event log gets each of them as it did without the file.",
+      "check": "TheEventLogKeepsEveryLineItGot",
+      "passes": true
+    },
+    {
+      "id": "A4",
+      "covers": [
+        "R7"
+      ],
+      "description": "Given thermi-sensors' entry, when a failure no code catches comes, then its log and the event log get one last line naming the version and the exception with its stack, and the process ends with a failure.",
+      "check": "AServiceThatFailsLeavesALastLine",
+      "passes": true
+    },
+    {
+      "id": "A5",
+      "covers": [
+        "R2",
+        "R8"
+      ],
+      "description": "Given a table of %ProgramData%'s thermi folders (missing, one that passes, one that fails or is a link or a file, dumps carrying a user's read or write rule, a rename blocked by a held handle or a lost race), each real, when the setup runs, then a missing one is made with administrators' rules, a passing one is kept with a missing logs or dumps made inside, a failing folder is renamed aside whole under a name nobody can guess, dumps with such a rule as well, with nothing inside touched and made anew, the dump keys name the folder kept, keys Windows refuses keep the logs with one event log line, and a blocked rename writes no file and no dump keys, with one event log line.",
+      "check": "TheLogsGoOnlyInAFolderOfAdministrators",
+      "passes": true
+    },
+    {
+      "id": "A6",
+      "covers": [
+        "R3"
+      ],
+      "description": "Given a PC an update reached, with no folder and no dump keys, and an adopt that fails after its start, when the service starts as SYSTEM or the adopt runs, then the service's start sets up the folders and the dump keys of thermi-sensors.exe, naming the folder it checked, the adopt the folders alone, and the failed adopt's lines are in thermi-install.log.",
+      "check": "TheSetupRunsAtTheServicesStartAndFirstInAnAdopt",
+      "passes": true
+    },
+    {
+      "id": "A7",
+      "covers": [
+        "R2",
+        "R8"
+      ],
+      "description": "Given thermi installed with its dump keys, when it is removed, then the local dumps' keys are gone and the remove took its own lock.",
+      "check": "ARemoveTakesThermiOffButTheFolderItRunsFrom",
+      "passes": true
+    },
+    {
+      "id": "A8",
+      "covers": [
+        "R10",
+        "R11",
+        "R13"
+      ],
+      "description": "Given the repo's code, the release's workflow, the pack script and the CI's, when they are read, then --crash-test and the control code's handler are only under the crash test's constant, the release and the pack refuse a build carrying its metadata, and the CI builds one.",
+      "check": "TheCrashTestShipsInNoRelease",
+      "passes": true
+    },
+    {
+      "id": "A9",
+      "covers": [
+        "R14",
+        "R15",
+        "R24"
+      ],
+      "description": "Given recorded event log lines of thermi's source and of Windows' crash events naming thermi or another program, when report runs with the sensors serving, with them stopped, with the settings broken, with a file it cannot read, and with --out naming a file that exists, then the zip holds every part R14 names and only thermi's events, no hardware dump, says why a part is missing, ends with 0, and refuses to overwrite with 1.",
+      "check": "TheReportGathersWhatABugNeeds",
+      "passes": true
+    },
+    {
+      "id": "A10",
+      "covers": [
+        "R16"
+      ],
+      "description": "Given a raised caller, and a remote one on settings whose agents only read, when report is asked, then the raised one is refused, and the remote one writes the zip.",
+      "check": "AReportIsRefusedOnlyToARaisedCaller",
+      "passes": true
+    },
+    {
+      "id": "A11",
+      "covers": [
+        "R17"
+      ],
+      "description": "Given a recorded fixture holding each kind R17 names and each that stays, when report scrubs it, and again with names kept, then each personal one is a placeholder, the same wherever it repeats, what stays stays, and with names kept nothing changes.",
+      "check": "AReportNamesNoPcUserOrNetwork",
+      "passes": true
+    },
+    {
+      "id": "A12",
+      "covers": [
+        "R18",
+        "R19"
+      ],
+      "description": "Given the service's dumps beside and among the PC's logs, a folder of dumps set aside and logs past 20 MB, when report runs on Windows with --dumps, then the zip holds no dump and its logs cut to fit under 20 MB, and the answer gives the administrator's PowerShell command that copies %ProgramData%\\thermi\\dumps alone, names the folder set aside as not copied, and names what it left out.",
+      "check": "TheServicesDumpsAreCopiedByAnAdministrator",
+      "passes": true
+    },
+    {
+      "id": "A13",
+      "covers": [
+        "R21"
+      ],
+      "description": "Given the MCP server, when its tools are listed and report is called four times, then report takes no argument and is marked as writing, each answer names a zip in the reports folder, and the three newest are kept.",
+      "check": "TheMcpServerOffersTheReport",
+      "passes": true
+    },
+    {
+      "id": "A14",
+      "covers": [
+        "R18",
+        "R19",
+        "R22",
+        "R23"
+      ],
+      "description": "Given a table of recorded systems (a readable journal, a user outside its groups, coredumpctl's cores, apport's crash files, neither), when report runs on Linux without and with --dumps, then the zip holds thermi's journal lines from the last 7 days, the cores only with --dumps, the newest three past 20 MB with one over 200 MB only listed and a warning that they hold memory, without the right names the three groups, and with neither tool says the system keeps no core dumps.",
+      "check": "TheLinuxReportReadsTheJournalAndItsCores",
+      "passes": true
+    },
+    {
+      "id": "A15",
+      "covers": [
+        "R20"
+      ],
+      "description": "Given thermi-cli's code, the report's among it, when it is read, then none of it reaches the elevated mode, a UAC prompt, the service manager or an install, on Windows or Linux.",
+      "check": "AgentsNeverElevate",
+      "passes": true
+    }
+  ]
+}

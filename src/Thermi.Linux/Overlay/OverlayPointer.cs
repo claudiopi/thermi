@@ -4,6 +4,7 @@ using Thermi.App.Overlay;
 using Thermi.Core.Editing;
 using Thermi.Core.Messages;
 using Thermi.Core.Painting;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Linux.Gnome;
@@ -23,6 +24,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     private const uint Control = 1 << 2;
 
     private readonly int _index;
+    private readonly ShownOverlay _shown;
     private readonly OverlayParts _parts;
     private readonly DesktopOverlay _overlay;
     private readonly OverlayPress _press;
@@ -37,10 +39,10 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     // A release whose press this overlay took: the press that closes an open menu is the menu's, and its release opens none.
     private bool _rightPressed;
 
-    public OverlayPointer(int index, OverlayParts parts, DesktopOverlay overlay)
+    public OverlayPointer(int index, ShownOverlay shown, OverlayParts parts, DesktopOverlay overlay)
     {
-        (_index, _parts, _overlay) = (index, parts, overlay);
-        _press = new OverlayPress(index, parts.Settings, this);
+        (_index, _shown, _parts, _overlay) = (index, shown, parts, overlay);
+        _press = new OverlayPress(shown.Overlay, parts.Settings, this);
     }
 
     /// <summary>The drag a press holds, which the overlay is painted as, or null.</summary>
@@ -54,6 +56,10 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
     public TimeProvider Time => _parts.Time;
 
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_index, _shown);
+
+    int IPressHost.OverlayOf(int window) => _parts.OverlayOf(window);
+
     public DropPreview Preview => _parts.Preview;
 
     public GestureUndo? Gestures => _parts.Gestures;
@@ -64,12 +70,13 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         _screens = screens;
         var cursor = screens.Thermi(pointer.X, pointer.Y);
         var config = _parts.Settings.Config;
-        if (_index >= config.Overlays.Count || _overlay.At is not { } corner)
+        if (_shown.Overlay >= config.Overlays.Count || _overlay.At is not { } corner)
         {
             return;
         }
 
-        var overlay = config.Overlays[_index];
+        // A copy is pressed where it shows, at its own place.
+        var overlay = _shown.Copy && _overlay.Placed is { } copy ? copy : config.Overlays[_shown.Overlay];
         Took(pointer, overlay, (cursor, corner), screens);
         Shape(pointer.Kind == "leave" ? PointerShape.Default : _press.Shape(overlay, Drawn, Scale, corner));
     }
@@ -123,15 +130,15 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
         _press.Cancel();
         Let();
-        _overlay.Tips.Quiet(Hush.Press, quiet: false);
         _parts.Dropped(false);
     }
 
-    /// <summary>Ends the press, whatever it did.</summary>
+    /// <summary>Ends the press, whatever it did, and lets the tooltips it held quiet speak again; it drops nothing.</summary>
     public void Let()
     {
         (_held, _dragged) = (null, null);
         _press.Let();
+        _overlay.Tips.Quiet(Hush.Press, quiet: false);
     }
 
     /// <summary>The menu the overlay opened closed, its row chosen or not, as its surface tells: its tooltips may show again.</summary>
@@ -207,7 +214,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         _clicked = null;
         if (!_press.DoubleClickedCorner(overlay, Drawn, Scale, at.Corner))
         {
-            _parts.OpenSettings(_index, ItemAt(at.Cursor), time);
+            _parts.OpenSettings(_shown.Overlay, ItemAt(at.Cursor), time);
         }
     }
 
@@ -236,7 +243,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         if (!dragged)
         {
             _parts.Channel.Click = time;
-            _parts.Window.Selected(new Select(_index + 1, ItemAt(cursor), SelectHow.Click));
+            _parts.Window.Selected(new Select(_shown.Overlay + 1, ItemAt(cursor), SelectHow.Click));
         }
 
         var written = _press.Release(press, Distance(screens));
@@ -256,7 +263,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     {
         _menu = true;
         _overlay.Tips.Quiet(Hush.Menu, quiet: true);
-        _parts.Menu(_index, cursor, ItemAt(cursor));
+        _parts.Menu(_shown.Overlay, _index, cursor, ItemAt(cursor));
     }
 
     private void Rests(Position cursor)
@@ -266,14 +273,14 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
             _overlay.Tips.Point(x, y);
         }
 
-        _parts.Window.Point(_index, ItemAt(cursor));
+        _parts.Window.Point(_shown.Overlay, ItemAt(cursor));
     }
 
     private void Left()
     {
         _rightPressed = false;
         _overlay.Tips.Left();
-        _parts.Window.Point(_index, null);
+        _parts.Window.Point(_shown.Overlay, null);
     }
 
     private void Shape(PointerShape shape)

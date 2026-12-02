@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -18,11 +17,15 @@ public sealed partial class RepoRulesTests
         ["Thermi.Windows/Updates/WindowUpdates.cs"] = "About's side of the Windows updater: its check and restart through the service",
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
+        ["Thermi.Sensors.Windows/Gpus/GpuHost.cs"] = "the sensor host's side of its GPUs' processes: when each starts, is read, replaced or ended",
+        ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",
+        ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
+        ["Thermi.Sensors.Windows/Logging/HostLog.cs"] = "a mode's log of the Windows service: the event log beside its file",
+        ["Thermi.Sensors.Windows/Logging/HostLogs.cs"] = "where each mode of the Windows service logs: the event log, %ProgramData% or the user's folder",
         ["Thermi.Sensors.Windows/Reading/DeviceUpdates.cs"] = "LibreHardwareMonitor's devices updated in turn, each within its patience",
         ["Thermi.Sensors.Windows/Reading/ReadPace.cs"] = "LibreHardwareMonitor's update pace and its speeds, for its devices alone",
         ["Thermi.Sensors.Windows/Reading/ReadingRules.cs"] = "what the service mends in what LibreHardwareMonitor reads",
-        ["Thermi.Sensors.Windows/Reading/UpdateThreads.cs"] = "the threads LibreHardwareMonitor's updates block on, in a driver",
         ["Thermi.Sensors.Windows/Service/SensorCommands.cs"] = "thermi-sensors' command line: the Windows service, its install and fixes",
         ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the services' update check and downloads, which the Mac's service links in",
         ["Thermi.Sensors.Windows/Updates/ManifestClient.Download.cs"] = "the Windows service's downloads, into its folder that only administrators change",
@@ -33,10 +36,16 @@ public sealed partial class RepoRulesTests
     // The files of the Linux projects that call no Linux-only API, and why each stays there all the same.
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
+        ["Thermi.Linux/Agents/FoundSurfaces.cs"] = "the surfaces the overlay found, kept in the session's runtime folder, as Linux's sessions have",
+        ["Thermi.Linux/Agents/OverlayGame.cs"] = "the game the overlay picked, asked on the session's bus, as only it may ask a Linux desktop",
         ["Thermi.Linux/Agents/LinuxAbout.cs"] = "the channel as the files of apt's and dnf's repositories name it, which only Linux's packages write",
-        ["Thermi.Linux/Agents/SystemProgram.cs"] = "systemctl, systemd-run and pkexec, each run by the path Linux's packages give it, and waited for",
+        ["Thermi.Linux/Agents/LinuxReport.cs"] =
+            "a report's journal, cores and Wi-Fi networks, from journalctl, coredumpctl, apport's folder, find and nmcli, which only Linux has",
+        ["Thermi.Linux/Agents/SystemProgram.cs"] =
+            "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl, nmcli and find, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",
         ["Thermi.Linux/Commands/Preview.cs"] = "thermi preview on Linux: the shared preview painted by Linux's Cairo painter, as Windows' paints it with GDI+",
+        ["Thermi.Linux/Frames/ToldApps.cs"] = "the windows a Linux desktop tells, as GNOME's extension, KWin's script and Sway's tree tell them",
         ["Thermi.Linux/Gnome/ShellSurfaces.cs"] = "GNOME's surfaces, thermi's Shell extension, spoken to through the link to it on the session's bus",
         ["Thermi.Linux/Gnome/ShellIcons.cs"] = "thermi's icons in GNOME's top bar, which only its Shell extension shows",
         ["Thermi.Linux/Gnome/ShellFace.cs"] = "what thermi's GNOME Shell extension declares on the session's bus, read from its introspection",
@@ -57,6 +66,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/X11/RootWatch.cs"] = "what an X11 window manager says on the root window, read on thermi's own XCB connection",
         ["Thermi.Sensors.Linux/Reading/ChipKinds.cs"] = "what each of the kernel's hwmon drivers measures, by the name only Linux gives it",
         ["Thermi.Sensors.Linux/Reading/ChipPace.cs"] = "how often a board's hwmon chip is read, by what its Linux driver costs the CPU",
+        ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
+        ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
     };
 
@@ -245,12 +256,14 @@ public sealed partial class RepoRulesTests
         AssertNone(OsProjectFindings("Windows", (_, code) => WindowsApi().IsMatch(code), NeedNoWindowsApi));
 
     // The Linux projects, likewise, hold what only Linux runs (docs/adr/0019-linux.md): GirCore's GTK, WebKit, Cairo, Pango
-    // and D-Bus, the kernel's files, the socket and its peer's credentials, systemd, NVML and gtk4-layer-shell.
+    // and D-Bus, the kernel's files, the socket and its peer's credentials, systemd, NVML and gtk4-layer-shell. And none
+    // subscribes to a GirCore event, whose handler nothing disconnects: GLib aborts thermi where GirCore's finalizer
+    // invalidates the closure as its object dies on the main loop.
     [Fact]
     public void LinuxProjectsHoldOnlyWhatNeedsLinux()
     {
         Assert.NotEmpty(Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux"));
-        AssertNone(OsProjectFindings("Linux", (_, code) => LinuxApi().IsMatch(code), NeedNoLinuxApi));
+        AssertNone(OsProjectFindings("Linux", (_, code) => LinuxApi().IsMatch(code), NeedNoLinuxApi).Concat(GirCoreEvents()));
     }
 
     // The macOS projects, likewise, hold what only macOS runs (docs/adr/0021-macos.md): .NET's bindings of AppKit, WebKit and
@@ -268,6 +281,12 @@ public sealed partial class RepoRulesTests
         MacOSApi().IsMatch(code)
         || (file.StartsWith("Thermi.MacOS/", StringComparison.Ordinal) && MacOSBindingType().IsMatch(code))
         || HandImport().Matches(code).Any(import => MacDeclaredByHand.ContainsKey(Library(import.Groups["library"].Value, code)));
+
+    private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
+        .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
+        .SelectMany(path => File.ReadLines(path).Select((line, index) => (Line: line, Number: index + 1))
+            .Where(entry => GirCoreEvent().IsMatch(entry.Line))
+            .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
 
     // Each file of the projects named for the OS that uses no API of its own, nor declares a type that derives from or
     // implements a type of its project that does, and is not listed with why; and each listed one that is gone or uses one.
@@ -299,59 +318,6 @@ public sealed partial class RepoRulesTests
             .Select(name => $"src/{name} uses no {os}-only API: move it to a shared project, or list it here with why it stays")
             .Concat(listed.Keys.Where(name => !names.Contains(name) || tied.Contains(name))
                 .Select(name => $"src/{name} is listed as needing no {os}-only API, but it is gone or uses one: drop it from the list"));
-    }
-
-    // The Shell runs the extension it read at sign-in until the next, so thermi, once a package updated it, may talk to the
-    // earlier one: each protocol keeps every call, signal and property of the last in its shape, recorded with its number,
-    // which thermi's ShellLink.Protocol says too.
-    [Fact]
-    public void TheGnomeProtocolOnlyGrows()
-    {
-        var gnome = Path.Combine(Root, "src", "Thermi.Gnome");
-        var protocol = (int)JsonNode.Parse(File.ReadAllText(Path.Combine(gnome, "metadata.json")))!["thermi-protocol"]!;
-        var link = Path.Combine(Root, "src", "Thermi.Linux", "Gnome", "ShellLink.cs");
-        var linked = Regex.Match(File.ReadAllText(link), @"const uint Protocol = (?<n>\d+);", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
-            .Groups["n"].Value;
-        var calls = new[] { "extension.js", "desktop.js" }
-            .SelectMany(file => GnomeFace(File.ReadAllText(Path.Combine(gnome, file)))).ToHashSet(StringComparer.Ordinal);
-        var file = Path.Combine(Root, "tests", "Thermi.Tests", "Rules", "gnome-protocol.json");
-        var recorded = JsonNode.Parse(File.ReadAllText(file))!["protocols"]!.AsArray()
-            .Select(each => (Protocol: (int)each!["protocol"]!, Calls: each["calls"]!.AsArray().Select(call => (string)call!).ToList())).ToList();
-        var pairs = recorded.Zip(recorded.Skip(1)).ToList();
-
-        AssertNone(pairs.Where(pair => pair.Second.Protocol <= pair.First.Protocol)
-            .Select(pair => $"{Relative(file)}: protocol {pair.Second.Protocol} follows {pair.First.Protocol}")
-            .Concat(pairs.SelectMany(pair => pair.First.Calls.Except(pair.Second.Calls, StringComparer.Ordinal)
-                .Select(call => $"{Relative(file)}: protocol {pair.Second.Protocol} drops or reshapes {call}: add one under a new name instead")))
-            .Concat(linked == $"{protocol}" ? [] : [$"{Relative(link)} says protocol {linked}, and the extension's metadata.json {protocol}"])
-            .Concat(recorded[^1].Protocol == protocol && calls.SetEquals(recorded[^1].Calls) ? [] : [
-                $"The extension's protocol {protocol} declares {string.Join(", ", calls.Order(StringComparer.Ordinal))}: once a version shipped,"
-                + $" a change is a protocol of its own, recorded last in {Relative(file)}",
-            ]));
-    }
-
-    // Each member of the interfaces a file of the extension declares in its XML: a method by what it takes and answers,
-    // as Shell.Monitors() a(dd), a signal by what it sends, as Shell.Ready!(u), a property by its type.
-    private static IEnumerable<string> GnomeFace(string code)
-    {
-        var face = Regex.Match(code, @"= 'io\.github\.claudiopi\.thermi\.(?<face>\w+)';", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
-            .Groups["face"].Value;
-        var xml = Regex.Match(code, "const XML = `(?<xml>[^`]*)`", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["xml"].Value;
-        var root = XElement.Parse(xml.Replace("${", "", StringComparison.Ordinal).Replace("}\"", "\"", StringComparison.Ordinal));
-        static string Types(XElement member, bool? answer)
-        {
-            return string.Concat(member.Elements("arg")
-                .Where(arg => answer is not { } wanted || (string?)arg.Attribute("direction") == "out" == wanted)
-                .Select(arg => (string?)arg.Attribute("type")));
-        }
-
-        return root.Descendants().Select(member => member.Name.LocalName switch
-        {
-            "method" => $"{face}.{member.Attribute("name")?.Value}({Types(member, false)}) {Types(member, true)}".TrimEnd(),
-            "signal" => $"{face}.{member.Attribute("name")?.Value}!({Types(member, null)})",
-            "property" => $"{face}.{member.Attribute("name")?.Value}: {member.Attribute("type")?.Value}",
-            _ => null,
-        }).OfType<string>();
     }
 
     [GeneratedRegex(
@@ -393,6 +359,9 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex BaseList();
+
+    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex GirCoreEvent();
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeComment();

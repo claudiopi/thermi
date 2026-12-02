@@ -1,6 +1,6 @@
 # 0001. Core, an unelevated app, an elevated sensor host
 
-**Status**: Accepted; amended by `docs/adr/0005-settings-window-process.md` and `docs/adr/0007-settings-window-in-webview2-and-react.md` (the settings window), `docs/adr/0010-driver-and-service-from-the-window.md` (the elevated mode) and `docs/adr/0011-sensor-service-memory-budget.md` (the budget). Each says what it replaces here.
+**Status**: Accepted; amended by `docs/adr/0005-settings-window-process.md` and `docs/adr/0007-settings-window-in-webview2-and-react.md` (the settings window), `docs/adr/0010-driver-and-service-from-the-window.md` (the elevated mode), `docs/adr/0011-sensor-service-memory-budget.md` (the budget) and `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md` (the GPUs' process). Each says what it replaces here.
 
 ## Context
 

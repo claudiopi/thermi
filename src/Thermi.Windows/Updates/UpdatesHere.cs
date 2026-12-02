@@ -17,12 +17,19 @@ internal static class UpdatesHere
 {
     private static readonly bool Built = UpdatePolicy.Updates(Metadata("ThermiUpdatesFrom"), Metadata("ThermiUpdatesSigners"));
 
-    public static UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked = null)
+    /// <summary>Whether this is a per-user install, whose own key holds the install's choice of updates.</summary>
+    public static bool PerUser { get; } = ThermiPaths.Updates is not null
+        && UserHost.PerUserInstall(Path.GetDirectoryName(ThermiPaths.Launcher)!, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    /// <summary>The PC's policy and, beneath it, the install's choice, read each time so a change needs no restart.</summary>
+    public static UpdatePolicy Policy()
     {
         using var key = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
-        var policy = UpdatePolicy.Of(
-            Built && ThermiPaths.Updates is not null, key?.GetValue(UpdatePolicy.UpdatesValue), key?.GetValue(UpdatePolicy.ChannelValue));
-        return UpdateStatus.Of(policy, State(), now, asked);
+        return UpdatePolicy.Of(
+            Built && ThermiPaths.Updates is not null,
+            key?.GetValue(UpdatePolicy.UpdatesValue),
+            key?.GetValue(UpdatePolicy.ChannelValue),
+            InstallChoice.Read(PerUser));
     }
 
     /// <summary>
@@ -55,7 +62,7 @@ internal static class UpdatesHere
 
     public static Thermi.Core.Install.MachineInstall? MachineInstall() => State().MachineInstall;
 
-    private static UpdateState State()
+    public static UpdateState State()
     {
         for (var tries = 1; tries <= 3; tries++)
         {

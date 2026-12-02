@@ -147,6 +147,7 @@ public sealed partial class GestureTests
         Assert.Equal(0, changed);
         Assert.Equal(ThermiConfigJson.Write(joined), ThermiConfigJson.Write(kept));
         Assert.Equal(first.Size + (2 * OverlaySizes.Step), grown.Overlays[0].Size, 6);
+        await HiddenMidDragAsync(desktop, thermi, height, cancel);
         await FadesAsync(desktop, thermi, row, 2 * value.Item2, cancel);
         if (row is Desktop.KWin or Desktop.X11)
         {
@@ -232,7 +233,7 @@ public sealed partial class GestureTests
     }
 
     // A drag by the pointer, pressed, moved and let go, once thermi says what it left is saved and on screen.
-    private static async Task DragAsync(TestDesktop desktop, SessionProcess thermi, (int X, int Y) from, (int X, int Y) to, CancellationToken cancel)
+    internal static async Task DragAsync(TestDesktop desktop, SessionProcess thermi, (int X, int Y) from, (int X, int Y) to, CancellationToken cancel)
     {
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
         await desktop.Input.DragAsync(from, to, cancel);
@@ -324,16 +325,16 @@ public sealed partial class GestureTests
     {
         var (x, y) = Near(row);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
-        var before = Fadings(thermi);
+        var before = Counted(thermi, Traced.Faded);
         await desktop.Input.MoveAsync(x, y, cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
         Assert.Contains(await Accessible.WindowsAsync(desktop.Session, cancel), shown => shown.Program == "thermi");
-        Assert.Equal(before, Fadings(thermi));
+        Assert.Equal(before, Counted(thermi, Traced.Faded));
     }
 
     private static (int X, int Y) Near(Desktop row) => row != Desktop.KWin ? (Fading.X - 40, Fading.Y - 40) : (Fading.X + 8, Fading.Y + 8);
 
-    private static int Fadings(SessionProcess thermi) => thermi.Error.Text.Split('\n').Count(line => Traced.Of(line)?.Event == Traced.Faded);
+    private static int Counted(SessionProcess thermi, string traced) => thermi.Error.Text.Split('\n').Count(line => Traced.Of(line)?.Event == traced);
 
     private static DesktopKind KindOf(Desktop row) => row switch
     {

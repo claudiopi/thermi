@@ -5,6 +5,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Painting;
@@ -44,15 +45,21 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
     internal const nuint EscapeKey = 1;
 
     private readonly int _index;
+    private readonly int _window;
+    private readonly ShownOverlay _shown;
     private readonly Settings _settings;
     private readonly OverlayActions _actions;
     private readonly HWND _hwnd;
     private readonly OverlayPress _press;
 
-    public OverlayGestures(int index, Settings settings, OverlayActions actions, HWND hwnd)
+    /// <summary>
+    /// The gestures of window <paramref name="window"/>, which shows <paramref name="shown"/>: its overlay, or a copy of it,
+    /// whose edits are the overlay's.
+    /// </summary>
+    public OverlayGestures(ShownOverlay shown, int window, Settings settings, OverlayActions actions, HWND hwnd)
     {
-        (_index, _settings, _actions, _hwnd) = (index, settings, actions, hwnd);
-        _press = new OverlayPress(index, settings, this);
+        (_index, _window, _shown, _settings, _actions, _hwnd) = (shown.Overlay, window, shown, settings, actions, hwnd);
+        _press = new OverlayPress(_index, settings, this);
     }
 
     /// <summary>The drag a press holds, which the overlay is painted as, or null.</summary>
@@ -119,7 +126,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
             DragMarks.Gap(bitmap, drag.Gap, scale);
         }
 
-        if (_actions.Preview.Onto == _index)
+        if (_actions.Preview.Onto == _window)
         {
             DragMarks.RingAndBar(bitmap, places, (_actions.Preview.Before, _actions.Preview.Within), vertical, accent, scale);
         }
@@ -220,6 +227,10 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
             _actions.RequestPaint();
         }
     }
+
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_window, _shown);
+
+    int IPressHost.OverlayOf(int window) => _actions.OverlayOf(window);
 
     Position IPressHost.Cursor() => _actions.Cursor();
 

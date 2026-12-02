@@ -206,7 +206,8 @@ internal static partial class WindowStart
     // A second start's overlay and item, as the first one's are the bridge's start, and the window in front.
     private static void Again(IReadOnlyList<string> args, PageBridge bridge, SettingsWindow window)
     {
-        if (ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], out _) is not SettingsRequest again)
+        var parsed = ThermiCommandLine.Parse(args, new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _);
+        if (parsed is not SettingsRequest again)
         {
             return;
         }

@@ -1,0 +1,243 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
+using Thermi.App.Sensors;
+using Thermi.Core.Frames;
+using Thermi.Linux.Sensors;
+
+namespace Thermi.Linux.Tests.Frames;
+
+/// <summary>
+/// thermi's Vulkan layer in a test's session: the library the build made, copied to a folder of its own with its manifest
+/// in the session's own Vulkan folder, which the loader reads as a person's; the service on a recorded tree; and the tests'
+/// Vulkan program, <c>presenter</c>, on lavapipe, Mesa's software driver. No test meets the PC's own service: the service
+/// serves a name of the test's own, which the layer is told by <c>THERMI_FRAMES_SOCKET</c>, or, as installed, the
+/// service's own name in a network namespace of the test's, where abstract names are its own, with the file beside the
+/// library that says whom the layer trusts.
+/// </summary>
+internal sealed class LayerRun : IAsyncDisposable
+{
+    public const string LayerName = "VK_LAYER_THERMI_frames";
+
+    private readonly CancellationTokenSource _reading = new();
+    private SessionSensors? _sensors;
+    private Task? _read;
+
+    private LayerRun(OwnSession session, bool installed)
+    {
+        Session = session;
+        Installed = installed;
+        Socket = installed ? "thermi-frames" : $"thermi-frames-test-{Guid.NewGuid():N}";
+        Folder = Directory.CreateDirectory(Path.Combine(session.Home, "thermi-layer")).FullName;
+    }
+
+    public OwnSession Session { get; }
+
+    /// <summary>Whether the layer is as the package installs it: told no socket, and trusting the owner of the file beside it.</summary>
+    public bool Installed { get; }
+
+    /// <summary>The frames' socket's abstract name.</summary>
+    public string Socket { get; }
+
+    /// <summary>The layer's own folder, where a program is thermi's.</summary>
+    public string Folder { get; }
+
+    public SessionProcess? Service { get; private set; }
+
+    /// <summary>
+    /// The layer in the session, and with <paramref name="serve"/> the service reading it; its readings are read from then
+    /// on. <paramref name="installed"/> serves the service's own name in a network namespace of the test's, which each game
+    /// then joins.
+    /// </summary>
+    public static async Task<LayerRun> StartAsync(OwnSession session, CancellationToken cancel, bool serve = true, bool installed = false)
+    {
+        var run = new LayerRun(session, installed);
+        File.Copy(Built.Program("libthermi_frames.so"), Path.Combine(run.Folder, "libthermi_frames.so"));
+        if (installed)
+        {
+            await File.WriteAllTextAsync(Path.Combine(run.Folder, "thermi-frames.owner"), "", cancel).ConfigureAwait(false);
+        }
+
+        var manifests = Directory.CreateDirectory(Path.Combine(session.Home, ".local", "share", "vulkan", "implicit_layer.d")).FullName;
+        var manifest = (await File.ReadAllTextAsync(Path.Combine(Built.Root, "src", "Thermi.Frames.Layer", "thermi_frames.json"), cancel).ConfigureAwait(false))
+            .Replace("@NAME@", LayerName, StringComparison.Ordinal)
+            .Replace("@LIBRARY@", Path.Combine(run.Folder, "libthermi_frames.so"), StringComparison.Ordinal)
+            .Replace("@BITS@", "64", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(Path.Combine(manifests, "thermi_frames.json"), manifest, cancel).ConfigureAwait(false);
+        if (serve)
+        {
+            await run.ServeAsync(cancel).ConfigureAwait(false);
+        }
+
+        return run;
+    }
+
+    /// <summary>What runs a program in the user and network namespaces of the process <paramref name="process"/>.</summary>
+    public static string[] Into(int process) =>
+        ["nsenter", "-t", process.ToString(CultureInfo.InvariantCulture), "-U", "-n", "--preserve-credentials"];
+
+    /// <summary>What runs a program in a user and network namespace of its own, mapping the person's own id to itself.</summary>
+    public static string[] Apart() => ["unshare", "--user", "--map-current-user", "--net"];
+
+    /// <summary>The environment a game starts with: the session's software driver, and the layer told the test's socket unless installed.</summary>
+    public Dictionary<string, string> Game()
+    {
+        var game = new Dictionary<string, string>(StringComparer.Ordinal) { ["VK_DRIVER_FILES"] = Lavapipe(), ["VK_ICD_FILENAMES"] = Lavapipe() };
+        if (!Installed)
+        {
+            game["THERMI_FRAMES_SOCKET"] = Socket;
+        }
+
+        return game;
+    }
+
+    /// <summary>
+    /// Waits for <paramref name="server"/>, started in the test's own namespaces, to listen on the frames' socket of its
+    /// name, as a layer that finds none tries again only 2 s later.
+    /// </summary>
+    public async Task ListenedAsync(SessionProcess server, CancellationToken cancel)
+    {
+        if (Installed)
+        {
+            throw new InvalidOperationException("An installed layer's server listens in namespaces of its own, which the test cannot see.");
+        }
+
+        var from = TimeProvider.System.GetTimestamp();
+        while (!(await File.ReadAllTextAsync("/proc/net/unix", cancel).ConfigureAwait(false)).Contains($"@{Socket}", StringComparison.Ordinal))
+        {
+            if (TimeProvider.System.GetElapsedTime(from) > Bound.Line)
+            {
+                throw server.Error.Late($"listened on no @{Socket} in {Bound.Line.TotalSeconds:0} s");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
+    /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
+    /// the service's namespaces where it is installed.
+    /// </summary>
+    public async Task<(SessionProcess Game, int Id)> PresentAsync(
+        double rate, double seconds, CancellationToken cancel, IEnumerable<string>? options = null, IReadOnlyDictionary<string, string>? environment = null,
+        string? program = null, IReadOnlyList<string>? through = null)
+    {
+        string[] args = [program ?? Built.Program("presenter"), Invariant(rate), Invariant(seconds), .. options ?? []];
+        through ??= Installed && Service is not null ? Into(Service.Id) : null;
+        var game = through is null
+            ? await Session.StartAsync(args[0], args[1..], environment ?? Game(), cancel).ConfigureAwait(false)
+            : await Session.StartAsync(through[0], [.. through.Skip(1), .. args], environment ?? Game(), cancel).ConfigureAwait(false);
+        var said = await game.ReadyAsync(cancel).ConfigureAwait(false);
+        return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// What the presenter said as it ended: how many presents, how many unlike Vulkan's success, the longest in
+    /// microseconds, and its standard error, where the loader writes what it was asked to.
+    /// </summary>
+    public static async Task<(long Presents, long Unlike, long Longest, string Error)> EndOfAsync(SessionProcess game, CancellationToken cancel)
+    {
+        var ran = await game.ToEndAsync(cancel).ConfigureAwait(false);
+        Assert.True(ran.Exit == 0, $"The presenter ended with {ran.Exit}: {ran.Error}");
+        var words = ran.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries)[^1].Split(' ');
+        return (Number(words[1]), Number(words[3]), Number(words[5]), ran.Error);
+    }
+
+    /// <summary>The rates the slots told each second for the processes <paramref name="told"/> picks, for <paramref name="seconds"/>.</summary>
+    public async Task<List<FrameRate>> RatesOfAsync(Func<int, bool> told, double seconds, CancellationToken cancel)
+    {
+        List<FrameRate> rates = [];
+        var from = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(from).TotalSeconds < seconds)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, cancel).ConfigureAwait(false);
+            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read)
+            {
+                rates.AddRange(read.Where(rate => told(rate.Process)));
+            }
+        }
+
+        return rates;
+    }
+
+    /// <summary>The rates the service's slots told for <paramref name="process"/>.</summary>
+    public Task<List<FrameRate>> RatesOfAsync(int process, double seconds, CancellationToken cancel) =>
+        RatesOfAsync(told => told == process, seconds, cancel);
+
+    /// <summary>Why the service says it cannot read frames, from the first snapshot with frame slots; null while it reads them.</summary>
+    public async Task<FrameBlock?> BlockAsync(CancellationToken cancel)
+    {
+        var from = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
+        {
+            if (_sensors?.Latest is { } snapshot && snapshot.Sensors.Any(FrameSlots.Is))
+            {
+                return FrameSlots.BlockOf(snapshot);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+
+        throw new TimeoutException($"The service sent no frame slots within {Bound.LineSeconds} s.");
+    }
+
+    /// <summary>Whether the service's snapshots carry frame slots that it reads.</summary>
+    public bool ReadsFrames => _sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is not null;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _reading.CancelAsync().ConfigureAwait(false);
+        if (_read is not null)
+        {
+            try
+            {
+#pragma warning disable VSTHRD003 // The reading ServeAsync began, on no UI's thread.
+                await _read.ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+            }
+            catch (OperationCanceledException)
+            {
+                // Its reading ends with the test.
+            }
+        }
+
+        _reading.Dispose();
+    }
+
+    /// <summary>
+    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it a home where the Vulkan loader
+    /// finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
+    /// </summary>
+    public async Task ServeAsync(CancellationToken cancel, bool layerless = false)
+    {
+        string[] serve = ["--console", "--root", Built.Tree(SensorFeed.Desktop)];
+        var environment = new Dictionary<string, string> { ["THERMI_FRAMES_SOCKET"] = Socket };
+        if (layerless)
+        {
+            var bare = Directory.CreateDirectory(Path.Combine(Session.Home, "layerless")).FullName;
+            (environment["XDG_DATA_HOME"], environment["XDG_CONFIG_HOME"]) = (bare, bare);
+        }
+
+        Service = Installed
+            ? await Session.StartAsync(Apart()[0], [.. Apart().Skip(1), Built.Program("thermi-sensors"), .. serve], environment, cancel).ConfigureAwait(false)
+            : await Session.StartAsync(Built.Program("thermi-sensors"), serve, environment, cancel).ConfigureAwait(false);
+        await Service.ReadyAsync(cancel).ConfigureAwait(false);
+        _sensors = new SessionSensors(Path.Combine(Session.RuntimeFolder, "thermi", "sensors.sock"));
+        _read = Task.Run(() => _sensors.RunAsync(_reading.Token), cancel);
+    }
+
+    private static string Lavapipe() =>
+        Directory.GetFiles("/usr/share/vulkan/icd.d", "lvp_icd*.json").FirstOrDefault()
+            ?? throw new InvalidOperationException("Mesa's lavapipe is not installed: its Vulkan driver's manifest is missing from /usr/share/vulkan/icd.d.");
+
+    private static long Number(string word) => long.Parse(word, CultureInfo.InvariantCulture);
+
+    private static string Invariant(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // The session's own socket, trusted from the person, who serves it.
+    private sealed class SessionSensors(string socket) : SensorReader(TimeProvider.System, NullLogger.Instance)
+    {
+        protected override Task<(Stream Connection, bool Ours)> ConnectAsync(CancellationToken stop) =>
+            ConnectAsync(socket, [SocketFeed.OwnUserId()], stop);
+    }
+}

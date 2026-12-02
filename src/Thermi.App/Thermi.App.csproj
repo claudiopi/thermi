@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- What the overlay and the window decide beyond Core that needs a package or the file system, which any OS's host
-       shares (docs/adr/0018-shared-and-windows-projects.md). Plain net10.0, so no Windows type gets in; its types are
-       internal, seen only by the hosts and the tests named below. -->
+       shares (docs/adr/0018-shared-and-windows-projects.md), and the log Windows' sensor service writes too
+       (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). Plain net10.0, so no Windows type gets in; its
+       types are internal, seen only by the hosts, thermi-sensors and the tests named below. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
@@ -10,6 +11,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="thermi" />
     <InternalsVisibleTo Include="thermi-cli" />
+    <InternalsVisibleTo Include="thermi-sensors" />
     <InternalsVisibleTo Include="Thermi.Cli" />
     <InternalsVisibleTo Include="Thermi.Linux.Tests" />
     <InternalsVisibleTo Include="Thermi.MacOS.Tests" />

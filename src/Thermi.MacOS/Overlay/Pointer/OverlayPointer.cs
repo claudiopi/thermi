@@ -4,6 +4,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Messages;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Logging;
@@ -221,6 +222,11 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
         _press.Dispose();
         _wake?.Dispose();
     }
+
+    // A Mac shows no copies of a mirrored overlay: each window is its own overlay.
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_index, new ShownOverlay(_index));
+
+    int IPressHost.OverlayOf(int window) => window;
 
     Position IPressHost.Cursor() => _parts.Cursor ?? new Position(0, 0);
 

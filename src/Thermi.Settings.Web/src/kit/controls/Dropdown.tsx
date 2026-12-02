@@ -6,6 +6,7 @@ import { text } from '../theme/look';
 import { partsOf, useFound, type Find, type Found } from './dropdownSearch';
 import { useFitsChoices } from './fitsChoices';
 import { HighlightedText } from './HighlightedText';
+import { under, underEnd, useListStyles } from './listBox';
 
 export interface Choice {
   value: string;
@@ -42,17 +43,10 @@ export interface DropdownProps {
 }
 
 const useStyles = makeStyles({
-  dropdown: {
-    minWidth: '160px',
-    // Overflowing past the box makes it the parent Fluent's findScrollableParent scrolls an option into view in, instead of
-    // the pane, which jumped on open; check it again with each Fluent update. The list stays inline, not in a portal, which
-    // would leave its options outside every landmark.
-    '::before': { content: '""', position: 'absolute', top: '0', bottom: '-4px', width: '1px', visibility: 'hidden', pointerEvents: 'none' },
-  },
+  dropdown: { minWidth: '160px' },
   option: { display: 'flex', gap: '12px', width: '100%' },
   name: { flex: '1', minWidth: '0' },
   aside: { color: text.secondary, fontVariantNumeric: 'tabular-nums' },
-  listbox: { maxHeight: '320px', backgroundColor: tokens.colorNeutralBackground1 },
   wide: { minWidth: '356px' },
   detail: { color: text.secondary },
   // Fluent's box keeps the width of twenty letters, which would push the chevron out of a narrow dropdown.
@@ -212,6 +206,7 @@ function DropdownBoxDrawn({
   said,
 }: DropdownBoxProps) {
   const styles = useStyles();
+  const lists = useListStyles();
   const shown = shownOf(choices, found);
   // A list long enough to filter names sensors, whose box keeps the width its page gives it and shows the start of each.
   const fits = useFitsChoices(
@@ -225,11 +220,11 @@ function DropdownBoxDrawn({
     <>
     <Combobox
       ref={fluentRef(input)}
-      className={mergeClasses(styles.dropdown, inline && styles.inline, className)}
+      className={mergeClasses(lists.box, styles.dropdown, inline && styles.inline, className)}
       appearance={inline ? 'underline' : 'outline'}
       inlinePopup
-      listbox={{ className: mergeClasses(styles.listbox, wide && styles.wide) }}
-      {...(wide ? { positioning: 'below-end' as const } : {})}
+      listbox={{ className: mergeClasses(lists.list, inline && lists.underlined, wide && styles.wide) }}
+      positioning={wide ? underEnd : under}
       // A sensor's name, as "Core (Tctl/Tdie)", is no word to check.
       input={{ className: mergeClasses(styles.input, inline && styles.inlineInput), spellCheck: false }}
       aria-label={label}
