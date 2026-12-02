@@ -99,6 +99,12 @@ internal interface IWindowHost
     /// <summary>Restarts thermi into the update that waits, and closes the window, when one waits.</summary>
     void RestartToUpdate();
 
+    /// <summary>
+    /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no
+    /// install of thermi's turns them off, as on Linux, whose package manager updates it.
+    /// </summary>
+    Task TurnUpdatesOn() => Task.CompletedTask;
+
     /// <summary>The AI agents section: where thermi-cli is, the PATH, and the agents' log.</summary>
     AgentsView Agents(ValueFormat format, TimeZoneInfo zone);
 }

@@ -12,6 +12,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
 using Thermi.Windows.Overlay;
@@ -32,9 +33,6 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 {
     // The services' key, which every user may read; the service's own key there is its registration.
     private const string Services = @"SYSTEM\CurrentControlSet\Services\";
-
-    // Written by the installer: 1 when it installed the sensors alone.
-    private const string InstallKey = @"SOFTWARE\thermi";
 
     public const string SensorsOnlyValue = "SensorsOnly";
 
@@ -132,7 +130,7 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     /// <summary>Whether the installer put the sensors and thermi-cli alone, leaving the overlay out.</summary>
     public static bool InstalledSensorsOnly()
     {
-        using var key = Registry.LocalMachine.OpenSubKey(InstallKey);
+        using var key = Registry.LocalMachine.OpenSubKey(UpdatePolicy.InstallKey);
         return key?.GetValue(SensorsOnlyValue) is 1;
     }
 

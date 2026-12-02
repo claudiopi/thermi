@@ -4,7 +4,7 @@ using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Acceptance;
 
-/// <summary>Spec 004, R25: About asks for a check as it opens, as Chrome's About page does.</summary>
+/// <summary>Spec 004, R23, R25 and R36: About's line on updates, and the check it asks for as it opens, as Chrome's About page does.</summary>
 public sealed class UpdateAskTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
@@ -33,6 +33,44 @@ public sealed class UpdateAskTests
 
         Assert.Equal((kind, restart), (line.Kind, line.Restart));
         Assert.All(Texts.Languages, language => Assert.NotEmpty(UpdateStatus.Say(line, Texts.Of(language), CultureInfo.InvariantCulture, TimeZoneInfo.Utc)));
+    }
+
+    // A build's address and signers (a release one without them never updates), the policy's Updates and the install's, a
+    // ready version, the last checks, beta.
+    [Theory] // Rows: each is one operand of a build that updates or of who turned updates off, or a line A13 states; 13 and 14 days sit either side of stale
+    [InlineData(null, "- -", null, 1, null, false, UpdateLineKind.NotUpdating)]
+    [InlineData("https://u/v1/", "- -", null, 1, null, false, UpdateLineKind.NotUpdating)]
+    [InlineData("http://127.0.0.1:8765/v1/", "- -", null, 1, null, false, UpdateLineKind.UpToDate)]
+    [InlineData("https://u/v1/ AB", "0 -", null, 1, null, false, UpdateLineKind.TurnedOff)]
+    [InlineData("https://u/v1/ AB", "- 0", null, 1, null, true, UpdateLineKind.OffAtInstall)]
+    [InlineData("https://u/v1/ AB", "1 0", null, 1, null, false, UpdateLineKind.UpToDate)]
+    [InlineData("https://u/v1/ AB", "- 1", "1.3.0", 20, null, false, UpdateLineKind.Ready)]
+    [InlineData("https://u/v1/ AB", "- -", null, 13, null, true, UpdateLineKind.UpToDate)]
+    [InlineData("https://u/v1/ AB", "- -", null, 14, null, false, UpdateLineKind.Unreached)]
+    [InlineData("https://u/v1/ AB", "- -", null, null, 15, false, UpdateLineKind.Unreached)]
+    [InlineData("https://u/v1/ AB", "- -", null, null, 2, false, UpdateLineKind.NotChecked)]
+    public void TheUpdateLineSaysWhatThisPcDoes(string? build, string updates, string? ready, int? success, int? first, bool beta, UpdateLineKind kind)
+    {
+        var parts = build?.Split(' ');
+        var values = updates.Split(' ').Select(value => value == "-" ? null : (object)int.Parse(value, CultureInfo.InvariantCulture)).ToList();
+        var policy = UpdatePolicy.Of(UpdatePolicy.Updates(parts?[0], parts?.ElementAtOrDefault(1)), values[0], beta ? " Beta " : "stable", values[1]);
+        var state = new UpdateState
+        {
+            Ready = ready is null ? null : ReleaseVersion.Parse(ready),
+            LastSuccess = success is { } days ? Now.AddDays(-days) : null,
+            FirstCheck = first is { } since ? Now.AddDays(-since) : null,
+        };
+
+        var line = UpdateStatus.Of(policy, state, Now);
+
+        Assert.Equal((kind, kind == UpdateLineKind.OffAtInstall), (line.Kind, line.TurnOn));
+        Assert.Equal(policy.Built && kind is not (UpdateLineKind.TurnedOff or UpdateLineKind.OffAtInstall), policy.Checks);
+        Assert.Equal(beta, line.Beta);
+        Assert.All(Texts.Languages, language =>
+        {
+            var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
+            Assert.Equal(ready is not null, said.Contains(ready ?? "-", StringComparison.Ordinal));
+        });
     }
 
     // Once a minute, and at once with the clock set back.

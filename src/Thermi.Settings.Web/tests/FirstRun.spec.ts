@@ -38,6 +38,7 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   const welcome = page.getByRole('dialog', { name: text('WindowText.WelcomeTitle') });
   await expect(page.getByRole('radio', { name: text('OverlayPreset.Standard') })).toBeFocused();
   await expect(welcome.getByRole('radio', { name: text('Orientation.Horizontal') })).toBeChecked();
+  await expect(welcome).toHaveAccessibleDescription('');
   expect(await faultsInEveryMode(page, browserName)).toEqual([]);
   const picture = page.getByRole('radio', { name: text('OverlayPreset.Standard') }).locator('img');
   const drawn = (await picture.getAttribute('src')) ?? '';
@@ -53,7 +54,9 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   await page.keyboard.press('Control+Z');
   await expect.poll(() => metricsOf(page)).toEqual(standard);
 
-  const again = await windowWith(context, start);
+  // On Linux, where the system's packages bring the updates from thermi's repository, the welcome says so (spec 004, A48).
+  const again = await windowWith(context, { ...start, os: 'linux', extension: 'disabled', repository: true });
+  await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toHaveAccessibleDescription(text('WindowText.WelcomeUpdates'));
   await again.keyboard.press('Escape');
   await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toBeHidden();
   await expect(tip(again, 'WindowText.TipDrag')).toBeVisible();
