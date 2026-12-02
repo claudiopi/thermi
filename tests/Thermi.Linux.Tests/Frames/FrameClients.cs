@@ -94,7 +94,12 @@ internal static class FrameClients
             if os.fork() > 0:
                 os._exit(0)
             time.sleep(1.5)
-            client.send(message([now()]))
+            # The service may drop it as its process ends, before it sends.
+            try:
+                client.send(message([now()]))
+            except OSError:
+                print('dropped', flush=True)
+                sys.exit(0)
             print('dropped' if dropped(client) else 'kept', flush=True)
         """;
 
