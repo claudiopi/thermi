@@ -96,6 +96,9 @@ internal static class McpTools
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Monitors), stop),
             Reading("monitors", "The monitors, their bounds and taskbars, in Windows' pixels."));
         yield return McpServerTool.Create(
+            (CancellationToken stop) => run(new AgentRequest(AgentVerb.Apps), stop),
+            Reading("apps", "The apps running with a window, each a game thermi knows or not, and marked or not, to mark one with edit's fpsApps."));
+        yield return McpServerTool.Create(
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Looks), stop),
             Reading("looks", "The saved looks' names."));
     }
