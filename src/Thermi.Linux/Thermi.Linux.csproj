@@ -39,6 +39,11 @@
     <None Include="Packaging\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The script KWin runs for the overlay, which thermi writes to the session's runtime folder for KWin to load. -->
+    <EmbeddedResource Include="Kwin\windows.js" LogicalName="Thermi.Linux.Kwin.windows.js" />
+  </ItemGroup>
+
   <Import Project="..\SettingsPage.targets" />
   <Import Project="..\ThermiCli.targets" />
 

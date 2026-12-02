@@ -199,7 +199,7 @@ sequenceDiagram
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe`, as you | The overlay and tray, `thermi preview`, the settings window that hosts the page, and what an agent's command reaches on Windows. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, serves snapshots on `/run/thermi/sensors.sock`, and records or replays a tree of the kernel's files. |
 | `src/Thermi.Linux` | `thermi` and `thermi-cli`, as you, the overlay in the graphical session's user unit | The overlay, painted with Cairo and Pango on one GLib main loop and shown on each desktop's surface: GNOME Shell's extension, a layer surface, or a window kept above on X11. Its tray icons, hotkeys and notices, each the desktop's own way. The settings window, with the page in WebKitGTK. `thermi preview`, and what an agent's command reaches on Linux. |
-| `src/Thermi.Gnome` | an extension inside GNOME Shell | Shows the pictures `thermi` paints above every window and the top bar, its icons in the top bar, the Shell's own menus, takes its hotkeys, and sends back the pointer, the presses and the monitors. It decides nothing. |
+| `src/Thermi.Gnome` | an extension inside GNOME Shell | Shows the pictures `thermi` paints above every window and the top bar, its icons in the top bar, the Shell's own menus, takes its hotkeys, and sends back the pointer, the presses, the monitors and the apps' windows. It decides only whether a window fills its monitor. |
 | `src/Thermi.Settings.Web` | the page in WebView2 on Windows, in WebKitGTK on Linux | The settings window's page, in React and Fluent UI. It holds no logic: it reads and edits through the bridge. |
 | `src/Thermi.Settings.Types` | the build | Writes the page's TypeScript and the agents' JSON Schemas from Core, then installs and builds the page once for every host, which only takes its `dist`. |
 | `src/Thermi.Client` | a library other programs ship | The .NET SDK of the agents' contract. |
@@ -228,6 +228,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | **Edit** | One change, which gives valid settings or a `Refusal` saying why not. | `ConfigEdits`, `ItemEdits` |
 | **Undo step** | What one edit changed, taken back only where the file still holds what it wrote. | `UndoHistory` |
 | **Snap** | A place on a taskbar or a corner, worked out at every paint, never written as a position. | `Snaps` |
+| **Mirror** | One overlay shown on other monitors too, a copy on each at the overlay's spot or at a place of the copy's own. | `MirrorConfig`, `MirrorCopies` |
 | **Bridge** | All the page may read and ask of C#, one interface whose TypeScript the build writes. | `IWindowBridge` |
 | **Host** | The overlay process's loop, its tick, the hotkeys and the tray: a hidden window's on Windows, one GLib main loop on Linux. | `OverlayHost` |
 | **Agent door** | `thermi-cli`: commands that print one JSON document, or an MCP server. | `AgentCommands`, `McpTools` |

@@ -199,6 +199,14 @@ internal sealed class OwnSession : IAsyncDisposable
         string program, IEnumerable<string> args, IReadOnlyDictionary<string, string>? environment = null, CancellationToken cancel = default) =>
         await (await StartAsync(program, args, environment, cancel).ConfigureAwait(false)).ToEndAsync(cancel).ConfigureAwait(false);
 
+    /// <summary>Runs <paramref name="command"/> in the session's Sway, through its own socket, as its config would.</summary>
+    public async Task SwayAsync(string command, CancellationToken cancel)
+    {
+        var socket = Directory.GetFiles(RuntimeFolder, "sway-ipc.*.sock").Single();
+        var ran = await RunAsync("swaymsg", [command], new Dictionary<string, string> { ["SWAYSOCK"] = socket }, cancel).ConfigureAwait(false);
+        Assert.True(ran.Exit == 0, ran.Error + ran.Out);
+    }
+
     /// <summary>What a program of the person's reads through the SDK, as the tests' own program in the session says it (<see cref="TheSdk"/>).</summary>
     public async Task<(string Service, bool Overlay)> SdkStatusAsync(CancellationToken cancel) =>
         TheSdk.Said(await RunAsync(Built.Program("Thermi.Linux.Tests"), [TheSdk.Status], cancel: cancel).ConfigureAwait(false));

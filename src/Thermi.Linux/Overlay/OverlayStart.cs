@@ -9,10 +9,14 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Kwin;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.Sway;
+using Thermi.Linux.X11;
 using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Overlay;
@@ -39,10 +43,29 @@ internal static class OverlayStart
     // How long the notice's server has to take it, past which thermi ends without it, as every server answers in far less.
     private static readonly TimeSpan NoticeBound = TimeSpan.FromSeconds(5);
 
-    // The service's readings with the game's sensors and the ping added, as the window and thermi-cli read them.
-    private static PingFeed SensorsOf(TimeProvider time, ILoggerFactory logs) =>
-        new(new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
-            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+    // The service's readings with the game's sensors and the ping added.
+    private static (PingFeed Sensors, GameFeed Games) SensorsOf(TimeProvider time, ILoggerFactory logs)
+    {
+        var games = new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()));
+        return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
+    }
+
+    // What tells the apps' windows lasts as the overlay does, as KWin runs a script of thermi's until it ends.
+    private static IDisposable? FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace, ILogger log)
+    {
+        var processes = new AppProcesses(trace.Time);
+        games.Apps = kind switch
+        {
+            SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
+            SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
+            SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
+            SurfaceKind.Layer when SwayApps.Find() is { } sway => new SwayApps(sway, processes, trace.Time, log),
+            SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
+            _ => null,
+        };
+        games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
+        return games.Apps as IDisposable;
+    }
 
     public static async Task<int> RunAsync(OverlayRequest request, TimeProvider time)
     {
@@ -69,7 +92,7 @@ internal static class OverlayStart
                 return CannotShowCode;
             }
 
-            var sensors = SensorsOf(time, logs);
+            var (sensors, games) = SensorsOf(time, logs);
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
@@ -80,7 +103,8 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                // The ping follows the settings this overlay holds, and stops with it.
+                using var told = FollowGames(games, kind, bus, trace, log);
+                // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();
                 sensors.Follow(null);

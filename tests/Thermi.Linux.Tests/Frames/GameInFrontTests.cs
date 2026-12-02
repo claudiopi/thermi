@@ -1,10 +1,17 @@
+using System.Globalization;
+using Thermi.Core.Frames;
+using Thermi.Linux.Tests.Desktops;
+
 namespace Thermi.Linux.Tests.Frames;
 
 /// <summary>
-/// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it.
+/// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it,
+/// and the layer as the package installs it.
 /// </summary>
 public sealed class GameInFrontTests
 {
+    private static readonly TestMonitor Monitor = new(1280, 720);
+
     public enum Desktop
     {
         Gnome,
@@ -13,10 +20,125 @@ public sealed class GameInFrontTests
         X11,
     }
 
-    [Theory(Skip = "Waiting for its code")] // Rows: each a desktop that tells the window in front its own way.
+    // A game that fills its monitor, full screen or on Sway as its workspace's only tiled window, which Steam started, as its
+    // environment says, then another presenting faster in a window, which takes the focus: the game stays the one in
+    // front, as no window of the other fills a monitor. A third full screen
+    // in front then takes over, as the game in front beats one behind it.
+    [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
     [InlineData(Desktop.Kwin)]
     [InlineData(Desktop.Sway)]
     [InlineData(Desktop.X11)]
-    public void TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop) => Assert.Fail($"The front app on {desktop} is block B4's.");
+    public async Task TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var kind = desktop switch
+        {
+            Desktop.Gnome => DesktopKind.Gnome,
+            Desktop.Kwin => DesktopKind.KWin,
+            Desktop.Sway => DesktopKind.Sway,
+            Desktop.X11 => DesktopKind.X11,
+            _ => throw new ArgumentOutOfRangeException(nameof(desktop)),
+        };
+        await using var shown = await TestDesktop.StartAsync(kind, [Monitor], cancel, PanelEdge.Bottom);
+        await using var layer = await LayerRun.StartAsync(shown.Session, cancel);
+        var steam = new Dictionary<string, string>(layer.Game()) { ["SteamAppId"] = "1" };
+        var thermi = await shown.ShowThermiAsync([], cancel);
+
+        var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
+        // An X11 client on X11, a Wayland one elsewhere, as a game is: the session's X server is none of the compositor's.
+        var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
+        // Sway maps no window in front of a full-screen one: there the game fills its workspace as its only tiled window,
+        // and the windows after it float.
+        var (_, game) = await layer.PresentAsync(60, 60, cancel, [desktop == Desktop.Sway ? windowed : full], steam);
+        var first = await picked;
+        // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
+        await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
+        await FloatAsync(shown.Session, desktop, cancel);
+        var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
+        var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
+        var activated = await FrontAsync(shown.Session, desktop, other, cancel);
+        // The other counts once the service tells its rate, from which a wrongful takeover would take HeldFor seconds.
+        await FasterAsync(layer, other, cancel);
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
+        var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
+        var faulted = changed.IsFaulted;
+        var (asked, refused) = await ForeignAsync(shown.Session, desktop, cancel);
+        // Sway shows no window under a full-screen one: the game leaves as the third covers it, and until the third steadies
+        // no game is in front.
+        var takes = thermi.Error.NextAsync(
+            line => Traced.Of(line) is { Event: Traced.Game } said && (desktop != Desktop.Sway || said.About.Length > 0), "the third as the game", cancel);
+        var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
+        await FrontAsync(shown.Session, desktop, third, cancel);
+        var taken = Traced.Of(await takes)!;
+
+        Assert.Equal(Invariant(game), first.About);
+        Assert.Equal(0, activated.Exit);
+        Assert.False(faulted, thermi.Error.Text);
+        Assert.Null(changedTo);
+        Assert.Equal(Invariant(third), taken.About);
+        Assert.Contains(refused, asked, StringComparison.Ordinal);
+    }
+
+    // The windows are the overlay's alone: another program of the session is refused them on GNOME; on KDE Plasma, it tells
+    // the overlay what is no list, which the next second's list replaces, and reads none back.
+    private static async Task<(string Said, string Refused)> ForeignAsync(OwnSession session, Desktop desktop, CancellationToken cancel)
+    {
+        string[] call = ["call", "--session", "--dest"];
+        if (desktop == Desktop.Gnome)
+        {
+            var shell = await session.RunAsync(
+                "gdbus", [.. call, "org.gnome.Shell", "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"],
+                cancel: cancel);
+            return (shell.Error, "AccessDenied");
+        }
+
+        if (desktop != Desktop.Kwin)
+        {
+            return ("", "");
+        }
+
+        string[] windows = [.. call, "io.github.claudiopi.thermi.Overlay", "--object-path", "/io/github/claudiopi/thermi/windows", "--method"];
+        await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Activate", "windows", "[<'[[1, 0'>]", "{}"], cancel: cancel);
+        var described = await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Describe", "windows"], cancel: cancel);
+        return (described.Out, "@av []");
+    }
+
+    private static async Task FloatAsync(OwnSession session, Desktop desktop, CancellationToken cancel)
+    {
+        if (desktop == Desktop.Sway)
+        {
+            await session.SwayAsync("for_window [title=\"presenter\"] floating enable", cancel);
+        }
+    }
+
+    // A new window takes the keys as it maps on Wayland, which lets no tool give them. xdotool takes what follows a search
+    // as its pattern, so the window it finds is activated by a call of its own.
+    private static async Task<Ran> FrontAsync(OwnSession session, Desktop desktop, int process, CancellationToken cancel)
+    {
+        if (desktop != Desktop.X11)
+        {
+            return new Ran(0, "", "");
+        }
+
+        var found = await session.RunAsync("xdotool", ["search", "--sync", "--onlyvisible", "--pid", Invariant(process)], cancel: cancel);
+        var window = found.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return window is null ? found with { Exit = 1 } : await session.RunAsync("xdotool", ["windowactivate", "--sync", window], cancel: cancel);
+    }
+
+    // Seconds enough for the layer's steady second and the tally's; past them the other never presented faster.
+    private static async Task FasterAsync(LayerRun layer, int process, CancellationToken cancel)
+    {
+        for (var second = 0; second < 15; second++)
+        {
+            if ((await layer.RatesOfAsync(process, 1, cancel)).Any(rate => rate.Fps > 75))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"The service told no rate above 75 for {process}.");
+    }
+
+    private static string Invariant(int process) => process.ToString(CultureInfo.InvariantCulture);
 }
