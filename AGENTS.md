@@ -21,6 +21,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket. |
 | `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, and the agents' environment. |
+| `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every Vulkan game, it tells the sensor service each present, for the game's FPS. |
 | `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |

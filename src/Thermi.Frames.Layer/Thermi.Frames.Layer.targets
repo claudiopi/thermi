@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- thermi's Vulkan layer (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md), built with the system's C compiler on
+       Linux into the output of the project that imports this: hidden symbols but the loader's entry points, the
+       hardening flags distributions build with, and every warning an error. -->
+  <PropertyGroup>
+    <ThermiFramesLayerFlags>-std=gnu11 -O2 -fPIC -shared -fvisibility=hidden -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wl,-z,relro,-z,now -Wl,--no-undefined</ThermiFramesLayerFlags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ThermiFramesLayerSource Include="$(MSBuildThisFileDirectory)*.c;$(MSBuildThisFileDirectory)*.h" />
+  </ItemGroup>
+
+  <Target Name="BuildThermiFramesLayer" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          Inputs="@(ThermiFramesLayerSource);$(MSBuildThisFileFullPath)" Outputs="$(OutDir)libthermi_frames.so">
+    <Exec Command="cc $(ThermiFramesLayerFlags) -o &quot;$(OutDir)libthermi_frames.so&quot; &quot;$(MSBuildThisFileDirectory)frames.c&quot; &quot;$(MSBuildThisFileDirectory)layer.c&quot; -lpthread" />
+  </Target>
+
+</Project>

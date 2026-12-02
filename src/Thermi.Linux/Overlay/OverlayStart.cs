@@ -13,6 +13,7 @@ using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
+using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Overlay;
 
@@ -64,7 +65,8 @@ internal static class OverlayStart
             }
 
             var sensors = new PingFeed(
-                new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+                new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
+                new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);

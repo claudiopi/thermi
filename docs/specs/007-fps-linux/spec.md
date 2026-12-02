@@ -1,6 +1,6 @@
 # 007. FPS on Linux
 
-**Status**: draft
+**Status**: approved
 
 **Budget**: 30 .NET and 0 page cases
 

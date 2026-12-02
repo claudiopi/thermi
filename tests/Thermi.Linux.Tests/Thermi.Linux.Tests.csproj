@@ -34,4 +34,12 @@
     <ProjectReference Include="..\..\src\Thermi.Sensors.Linux\Thermi.Sensors.Linux.csproj" />
   </ItemGroup>
 
+  <!-- thermi's Vulkan layer, beside the tests, and the tests' Vulkan program that presents through it. -->
+  <Import Project="..\..\src\Thermi.Frames.Layer\Thermi.Frames.Layer.targets" />
+
+  <Target Name="BuildPresenter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          Inputs="Frames\presenter.c" Outputs="$(OutDir)presenter">
+    <Exec Command="cc -std=gnu11 -O2 -Wall -Wextra -Werror -o &quot;$(OutDir)presenter&quot; Frames/presenter.c -lvulkan -lxcb -lpthread" />
+  </Target>
+
 </Project>
