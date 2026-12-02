@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -55,6 +56,9 @@ struct message {
 static pthread_once_t decided = PTHREAD_ONCE_INIT;
 static atomic_bool counting;
 static char layer_folder[PATH_MAX];
+static char socket_name[sizeof(((struct sockaddr_un *)0)->sun_path) - 1];
+static int socket_named;
+static int seccomp_seen;
 
 // The batch, its connection and its clocks, taken by one present at a time: one that finds another holding them counts
 // nothing rather than wait.
@@ -100,21 +104,48 @@ static int find_layer_folder(void) {
     return 1;
 }
 
-// A seccomp filter may kill a process for a socket call, as Chromium's GPU process's does.
-static int filtered(void) {
-    FILE *status = fopen("/proc/self/status", "re");
-    if (!status) {
-        return 1;
+// Read whole into a buffer on the stack, with open and read alone, which any seccomp filter a process runs under allows.
+static ssize_t read_file(const char *path, char *buffer, size_t size) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return -1;
     }
-    char line[256];
-    int mode = 0;
-    while (fgets(line, sizeof line, status)) {
-        if (sscanf(line, "Seccomp: %d", &mode) == 1) {
-            break;
+    ssize_t total = 0;
+    ssize_t got;
+    while (total < (ssize_t)size - 1 && (got = read(fd, buffer + total, size - 1 - (size_t)total)) > 0) {
+        total += got;
+    }
+    close(fd);
+    buffer[total] = '\0';
+    return total;
+}
+
+// The process's seccomp mode, or -1 where it cannot be read.
+static int seccomp_mode(void) {
+    char status[4096];
+    if (read_file("/proc/self/status", status, sizeof status) <= 0) {
+        return -1;
+    }
+    const char *line = strstr(status, "\nSeccomp:");
+    return line ? atoi(line + sizeof "\nSeccomp:" - 1) : 0;
+}
+
+// A browser's sandboxed child, Chromium's, Electron's and CEF's with their --type, or Firefox's -contentproc, whose
+// filter may kill it for a socket call. Wine's filter, which Proton puts on every game before it draws, allows one.
+static int sandboxed_child(void) {
+    char arguments[4096];
+    ssize_t length = read_file("/proc/self/cmdline", arguments, sizeof arguments);
+    for (ssize_t at = 0; at < length; at += (ssize_t)strlen(arguments + at) + 1) {
+        if (strncmp(arguments + at, "--type=", 7) == 0 || strcmp(arguments + at, "-contentproc") == 0) {
+            return 1;
         }
     }
-    fclose(status);
-    return mode != 0;
+    return 0;
+}
+
+static int filtered(void) {
+    seccomp_seen = seccomp_mode();
+    return seccomp_seen < 0 || seccomp_seen == 1 || (seccomp_seen == 2 && sandboxed_child());
 }
 
 // thermi's own programs live in the layer's folder, and their GTK windows may draw with Vulkan.
@@ -144,9 +175,17 @@ static void forked(void) {
     pthread_mutex_init(&batch_gate, NULL);
 }
 
+// The socket's name is read once, as getenv on a present's thread could race the program's own setenv.
+static void name_socket(void) {
+    const char *named = getenv("THERMI_FRAMES_SOCKET");
+    socket_named = named && *named && strlen(named) < sizeof socket_name;
+    strcpy(socket_name, socket_named ? named : DEFAULT_SOCKET);
+}
+
 static void decide(void) {
     batch.magic = MESSAGE_MAGIC;
     batch.version = MESSAGE_VERSION;
+    name_socket();
     if (!kept_out() && pthread_atfork(NULL, NULL, forked) == 0) {
         atomic_store(&counting, 1);
     }
@@ -169,23 +208,22 @@ static int trusted(int socket_fd, int named) {
            && stat(owner_file, &owner) == 0 && owner.st_uid == peer.uid && (peer.uid != OVERFLOW_UID || getuid() != OVERFLOW_UID);
 }
 
+// A filter put on after the layer decided is a sandbox's, which may kill the process for the socket: it stops counting.
 static void connect_service(int64_t now) {
     last_connect = now;
-    const char *named = getenv("THERMI_FRAMES_SOCKET");
-    int is_named = named && *named;
-    const char *name = is_named ? named : DEFAULT_SOCKET;
-    struct sockaddr_un address = {.sun_family = AF_UNIX};
-    size_t length = strlen(name);
-    if (length + 1 > sizeof address.sun_path) {
+    if (seccomp_mode() != seccomp_seen) {
+        atomic_store(&counting, 0);
         return;
     }
-    memcpy(address.sun_path + 1, name, length);
+    struct sockaddr_un address = {.sun_family = AF_UNIX};
+    size_t length = strlen(socket_name);
+    memcpy(address.sun_path + 1, socket_name, length);
     int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (fd < 0) {
         return;
     }
     socklen_t size = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + length);
-    if (connect(fd, (struct sockaddr *)&address, size) != 0 || !trusted(fd, is_named)) {
+    if (connect(fd, (struct sockaddr *)&address, size) != 0 || !trusted(fd, socket_named)) {
         close(fd);
         return;
     }
@@ -240,11 +278,15 @@ void frames_flush(void) {
     pthread_mutex_unlock(&batch_gate);
 }
 
+// Taken as a present's send takes it, so an exit while another thread presents never closes a file the program reused.
 __attribute__((destructor)) static void unloaded(void) {
+    pthread_mutex_lock(&batch_gate);
     if (connection >= 0) {
         close(connection);
         connection = -1;
     }
+    atomic_store(&counting, 0);
+    pthread_mutex_unlock(&batch_gate);
 }
 
 void frames_start(void) { pthread_once(&decided, decide); }

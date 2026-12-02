@@ -81,6 +81,8 @@ internal static class FrameClients
                     time.sleep(0.001)
             print('flooded')
         elif mode == 'Crowd':
+            # Past the second in which the game's own layer took one of the user's seats.
+            time.sleep(1.5)
             crowd = [connect() for _ in range(10)]
             for client in crowd:
                 client.send(message([now()]))

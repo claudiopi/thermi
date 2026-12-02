@@ -1,9 +1,10 @@
 // The tests' game: a Vulkan program that presents at the rate it is given for the seconds it is given, to a headless
 // surface or an X11 window, with whatever layers the loader brings, as a game does. It says its process id first, then,
 // as it ends, how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
-// Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork]
+// Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork] [sandbox]
 // threads presents from n threads at once, each with a device of its own; instances makes and destroys n instances and
-// devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once.
+// devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once;
+// sandbox makes an instance, then puts on a seccomp filter that kills the process for a socket call, as a sandbox does.
 
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -11,6 +12,11 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <string.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -257,13 +263,26 @@ static void *present_for(void *argument) {
 
 #define MAX_THREADS 4
 
+static void sandbox(void) {
+    struct sock_filter rules[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_socket, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog program = {.len = sizeof rules / sizeof rules[0], .filter = rules};
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program) != 0) {
+        fail("seccomp", VK_ERROR_INITIALIZATION_FAILED);
+    }
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork]\n");
+        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork] [sandbox]\n");
         return 2;
     }
     struct run base = {.rate = atof(argv[1]), .seconds = atof(argv[2]), .headless = 1};
-    int threads = 1, instances = 0, forks = 0;
+    int threads = 1, instances = 0, forks = 0, sandboxed = 0;
     for (int i = 3; i < argc; i++) {
         if (strcmp(argv[i], "xcb") == 0) {
             base.headless = 0;
@@ -273,14 +292,19 @@ int main(int argc, char **argv) {
             instances = atoi(argv[++i]);
         } else if (strcmp(argv[i], "fork") == 0) {
             forks = 1;
+        } else if (strcmp(argv[i], "sandbox") == 0) {
+            sandboxed = 1;
         }
     }
     threads = threads < 1 ? 1 : threads > MAX_THREADS ? MAX_THREADS : threads;
     printf("pid %d\n", (int)getpid());
     fflush(stdout);
 
-    for (int i = 0; i < instances; i++) {
+    for (int i = 0; i < instances || (sandboxed && i == 0); i++) {
         look_at_devices(base.headless);
+    }
+    if (sandboxed) {
+        sandbox();
     }
 
     struct run runs[MAX_THREADS];

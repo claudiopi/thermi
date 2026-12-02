@@ -4,7 +4,12 @@
        Linux into the output of the project that imports this: hidden symbols but the loader's entry points, the
        hardening flags distributions build with, and every warning an error. -->
   <PropertyGroup>
-    <ThermiFramesLayerFlags>-std=gnu11 -O2 -fPIC -shared -fvisibility=hidden -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wl,-z,relro,-z,now -Wl,--no-undefined</ThermiFramesLayerFlags>
+    <ThermiFramesLayerFlags>-std=gnu11 -O2 -fPIC -shared -fvisibility=hidden -fstack-protector-strong -fstack-clash-protection</ThermiFramesLayerFlags>
+    <ThermiFramesLayerFlags>$(ThermiFramesLayerFlags) -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -Wall -Wextra -Werror -Wl,-z,relro,-z,now -Wl,--no-undefined</ThermiFramesLayerFlags>
+    <!-- A library without the CET or BTI mark turns shadow stacks or branch targets off for the whole game it loads into. -->
+    <ThermiFramesLayerArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</ThermiFramesLayerArchitecture>
+    <ThermiFramesLayerFlags Condition="'$(ThermiFramesLayerArchitecture)' == 'X64'">$(ThermiFramesLayerFlags) -fcf-protection=full</ThermiFramesLayerFlags>
+    <ThermiFramesLayerFlags Condition="'$(ThermiFramesLayerArchitecture)' == 'Arm64'">$(ThermiFramesLayerFlags) -mbranch-protection=standard</ThermiFramesLayerFlags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -27,6 +27,7 @@ public sealed class FramesTests
         TwoThreads,
         Fork,
         Instances,
+        LateSandbox,
         UserNamespace,
     }
 
@@ -73,6 +74,7 @@ public sealed class FramesTests
     [InlineData(Meets.TwoThreads)]
     [InlineData(Meets.Fork)]
     [InlineData(Meets.Instances)]
+    [InlineData(Meets.LateSandbox)]
     [InlineData(Meets.UserNamespace)]
     public async Task TheLayerNeverHoldsAGameBack(Meets meets)
     {
@@ -103,7 +105,7 @@ public sealed class FramesTests
         Assert.Equal(0, unlike);
         Assert.InRange(presents, (long)(counted * 8) - 4, (long)(counted * 8));
         Assert.True(longest < 50_000, $"A present took {longest} µs.");
-        var stayedOut = meets is Meets.Switch or Meets.OwnFolder or Meets.Compositor;
+        var stayedOut = meets is Meets.Switch or Meets.OwnFolder or Meets.Compositor or Meets.LateSandbox;
         Assert.Equal(counts && !stayedOut, rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1));
         if (meets == Meets.Squatter)
         {
@@ -182,6 +184,7 @@ public sealed class FramesTests
         [Meets.TwoThreads] = ["headless", "threads", "2"],
         [Meets.Fork] = ["headless", "fork"],
         [Meets.Instances] = ["headless", "instances", "20"],
+        [Meets.LateSandbox] = ["headless", "sandbox"],
     };
 
     private static string[] OptionsOf(Meets meets) => Options.GetValueOrDefault(meets, []);

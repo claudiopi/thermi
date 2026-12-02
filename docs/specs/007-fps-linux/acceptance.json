@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R6", "R7", "R8"],
-      "description": "Given the same program presenting at a set rate, when a table of cases meets it: a service that is missing, stops reading or drops it mid-game; a process of the person's own holding the socket's name; the loader's switch, and the layer's own exclusions (a program in its folder, a compositor); the program's own ways, two threads presenting at once, a fork and instances made again and again; and a user namespace as Steam's container makes, then the program presents at its rate as without the layer, never stalls or dies, the squatter receives nothing, the service counts no frame where the layer is off, and counts them in the user namespace.",
+      "description": "Given the same program presenting at a set rate, when a table of cases meets it: a service that is missing, stops reading or drops it mid-game; a process of the person's own holding the socket's name; the loader's switch, and the layer's own exclusions (a program in its folder, a compositor); the program's own ways, two threads presenting at once, a fork, instances made again and again, and a sandbox's seccomp filter put on after its first instance; and a user namespace as Steam's container makes, then the program presents at its rate as without the layer, never stalls or dies, the squatter receives nothing, the service counts no frame where the layer is off, and counts them in the user namespace.",
       "check": "TheLayerNeverHoldsAGameBack",
       "passes": false
     },

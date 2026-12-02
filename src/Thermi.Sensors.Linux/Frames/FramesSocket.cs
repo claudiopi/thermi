@@ -11,7 +11,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// trusted but its shape: its frames count for the process the kernel names by its pidfd, until that process ends; each
 /// message is read whole and checked, one every <see cref="Pace"/> at most, and a connection that sends anything else, a
 /// time ahead of the clock, or nothing for <see cref="Silence"/>, is dropped. At most <see cref="MaxClients"/> are held,
-/// <see cref="PerOwner"/> of one user, and <see cref="NewPerSecond"/> taken in a second. The sensors' reads never wait on it.
+/// <see cref="PerOwner"/> of one user, and <see cref="NewPerSecond"/> of one user taken in a second; after each it refuses,
+/// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' reads never wait on it.
 /// </summary>
 internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Present> add)
 {
@@ -19,8 +20,14 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
 
     public const int PerOwner = 8;
 
-    /// <summary>How many connections a second it takes in at most, so the processes the tally keeps stay few.</summary>
+    /// <summary>How many connections of one user a second it takes in at most, so the processes the tally keeps stay few.</summary>
     public const int NewPerSecond = 2;
+
+    /// <summary>
+    /// The owner of every user beyond the ids people sign in with, as those a user namespace maps a person's subordinate
+    /// ids to: one person could otherwise be many users. A game in Steam's container shows as its person's own id.
+    /// </summary>
+    public const uint Namespaced = 65536;
 
     /// <summary>The most times one message holds, the layer's batch.</summary>
     public const int MaxTimes = 512;
@@ -30,6 +37,9 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
 
     /// <summary>How long a connection may send nothing: a layer whose process stopped presenting connects again once it does.</summary>
     public static readonly TimeSpan Silence = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long it waits after refusing a connection before it takes the next.</summary>
+    public static readonly TimeSpan Refused = TimeSpan.FromMilliseconds(10);
 
     // "THFR", its version, and its count of times, then the times in nanoseconds on CLOCK_MONOTONIC, in the machine's order.
     private const uint Magic = 0x52464854;
@@ -42,9 +52,8 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
 
     private readonly Lock _gate = new();
     private readonly Dictionary<uint, int> _owners = [];
+    private readonly Dictionary<uint, (long From, int Count)> _arrivals = [];
     private int _clients;
-    private long _secondFrom;
-    private int _newInSecond;
 
     /// <summary>The abstract socket named <paramref name="name"/>, or null when another process holds the name.</summary>
     public static Socket? Listen(string name)
@@ -119,10 +128,11 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
                 var client = await listener.AcceptAsync(stop);
                 serving.RemoveAll(task => task.IsCompleted);
                 // A client whose user the kernel does not tell shares one owner with all such.
-                var owner = PeerCredentials.UserOf(client) ?? uint.MaxValue;
+                var owner = Math.Min(PeerCredentials.UserOf(client) ?? uint.MaxValue, Namespaced);
                 if (!Seat(owner))
                 {
                     client.Dispose();
+                    await Task.Delay(Refused, time, stop);
                     continue;
                 }
 
@@ -154,19 +164,19 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         lock (_gate)
         {
             var now = time.GetTimestamp();
-            if (time.GetElapsedTime(_secondFrom, now) >= TimeSpan.FromSeconds(1))
+            var arrived = _arrivals.GetValueOrDefault(owner, (From: now, Count: 0));
+            if (time.GetElapsedTime(arrived.From, now) >= TimeSpan.FromSeconds(1))
             {
-                (_secondFrom, _newInSecond) = (now, 0);
+                arrived = (From: now, Count: 0);
             }
 
             var held = _owners.GetValueOrDefault(owner);
-            if (_clients >= MaxClients || held >= PerOwner || _newInSecond >= NewPerSecond)
+            if (_clients >= MaxClients || held >= PerOwner || arrived.Count >= NewPerSecond)
             {
                 return false;
             }
 
-            _newInSecond++;
-
+            _arrivals[owner] = (arrived.From, arrived.Count + 1);
             _owners[owner] = held + 1;
             _clients++;
             return true;
@@ -181,6 +191,10 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
             if (--_owners[owner] == 0)
             {
                 _owners.Remove(owner);
+                if (_arrivals.TryGetValue(owner, out var arrived) && time.GetElapsedTime(arrived.From) >= TimeSpan.FromSeconds(1))
+                {
+                    _arrivals.Remove(owner);
+                }
             }
         }
     }

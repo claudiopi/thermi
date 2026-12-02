@@ -54,6 +54,8 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         }
         catch (SocketException ex)
         {
+            // Let go of the name, which no one now serves, so the slots say the frames cannot be read.
+            Interlocked.Exchange(ref _listener, null)?.Dispose();
             say($"The frames' socket failed, so no FPS reads until the service starts again: {ex.Message}");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

@@ -5,6 +5,7 @@
 
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <vulkan/vk_layer.h>
@@ -14,67 +15,85 @@
 
 #define EXPORT __attribute__((visibility("default")))
 
-struct device {
+// What the layer keeps of an instance or a device, by its dispatch key: the next layer's lookup, which differs from one
+// instance's chain to another's, and the calls it wraps. An entry is never freed, only taken again, so a lookup that
+// walks the list while another thread adds to it never reads freed memory.
+struct entry {
     _Atomic(void *) key;
-    PFN_vkQueuePresentKHR present;
-    PFN_vkDestroyDevice destroy;
+    PFN_vkVoidFunction next_proc;
+    PFN_vkVoidFunction present;
+    PFN_vkVoidFunction destroy;
+    struct entry *_Atomic next;
 };
 
-#define DEVICES 64
-
-static struct device devices[DEVICES];
-static pthread_mutex_t devices_gate = PTHREAD_MUTEX_INITIALIZER;
-static _Atomic(PFN_vkGetInstanceProcAddr) next_instance_proc;
-static _Atomic(PFN_vkGetDeviceProcAddr) next_device_proc;
+static struct entry *_Atomic instances;
+static struct entry *_Atomic devices;
+static pthread_mutex_t entries_gate = PTHREAD_MUTEX_INITIALIZER;
 
 static void *key_of(const void *handle) { return *(void *const *)handle; }
 
-static struct device *device_of(void *key) {
-    for (int i = 0; i < DEVICES; i++) {
-        if (atomic_load_explicit(&devices[i].key, memory_order_acquire) == key) {
-            return &devices[i];
+static struct entry *find(struct entry *_Atomic *list, void *key) {
+    for (struct entry *at = atomic_load_explicit(list, memory_order_acquire); at; at = atomic_load_explicit(&at->next, memory_order_acquire)) {
+        if (atomic_load_explicit(&at->key, memory_order_acquire) == key) {
+            return at;
         }
     }
     return NULL;
 }
 
+// An entry for key, its fields set before its key, which readers check first; NULL where memory ran out.
+static struct entry *keep(struct entry *_Atomic *list, void *key, PFN_vkVoidFunction next_proc, PFN_vkVoidFunction present,
+                          PFN_vkVoidFunction destroy) {
+    pthread_mutex_lock(&entries_gate);
+    struct entry *slot = find(list, NULL);
+    if (!slot && (slot = calloc(1, sizeof *slot)) != NULL) {
+        atomic_store_explicit(&slot->next, atomic_load_explicit(list, memory_order_relaxed), memory_order_relaxed);
+        atomic_store_explicit(list, slot, memory_order_release);
+    }
+    if (slot) {
+        slot->next_proc = next_proc;
+        slot->present = present;
+        slot->destroy = destroy;
+        atomic_store_explicit(&slot->key, key, memory_order_release);
+    }
+    pthread_mutex_unlock(&entries_gate);
+    return slot;
+}
+
+static PFN_vkVoidFunction forget(struct entry *_Atomic *list, void *key) {
+    pthread_mutex_lock(&entries_gate);
+    struct entry *kept = find(list, key);
+    PFN_vkVoidFunction destroy = kept ? kept->destroy : NULL;
+    if (kept) {
+        atomic_store_explicit(&kept->key, NULL, memory_order_release);
+    }
+    pthread_mutex_unlock(&entries_gate);
+    return destroy;
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL thermi_QueuePresentKHR(VkQueue queue, const VkPresentInfoKHR *info) {
-    struct device *device = device_of(key_of(queue));
+    struct entry *device = find(&devices, key_of(queue));
     if (!device) {
         // Only a queue of a device destroyed meanwhile, which Vulkan forbids, finds none.
         return VK_ERROR_DEVICE_LOST;
     }
     frames_count();
-    return device->present(queue, info);
+    return ((PFN_vkQueuePresentKHR)device->present)(queue, info);
 }
 
 static VKAPI_ATTR void VKAPI_CALL thermi_DestroyDevice(VkDevice handle, const VkAllocationCallbacks *allocator) {
     frames_flush();
-    PFN_vkDestroyDevice destroy = NULL;
-    pthread_mutex_lock(&devices_gate);
-    struct device *device = device_of(key_of(handle));
-    if (device) {
-        destroy = device->destroy;
-        atomic_store_explicit(&device->key, NULL, memory_order_release);
+    PFN_vkDestroyDevice destroy = (PFN_vkDestroyDevice)forget(&devices, key_of(handle));
+    if (destroy) {
+        destroy(handle, allocator);
     }
-    pthread_mutex_unlock(&devices_gate);
-    if (!destroy) {
-        destroy = (PFN_vkDestroyDevice)atomic_load(&next_device_proc)(handle, "vkDestroyDevice");
-    }
-    destroy(handle, allocator);
 }
 
-static void keep_device(VkDevice handle, PFN_vkGetDeviceProcAddr next) {
-    pthread_mutex_lock(&devices_gate);
-    struct device *free_slot = device_of(NULL);
-    if (free_slot) {
-        free_slot->present = (PFN_vkQueuePresentKHR)next(handle, "vkQueuePresentKHR");
-        free_slot->destroy = (PFN_vkDestroyDevice)next(handle, "vkDestroyDevice");
-        if (free_slot->present && free_slot->destroy) {
-            atomic_store_explicit(&free_slot->key, key_of(handle), memory_order_release);
-        }
+static VKAPI_ATTR void VKAPI_CALL thermi_DestroyInstance(VkInstance handle, const VkAllocationCallbacks *allocator) {
+    PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)forget(&instances, handle ? key_of(handle) : NULL);
+    if (destroy) {
+        destroy(handle, allocator);
     }
-    pthread_mutex_unlock(&devices_gate);
 }
 
 static VkLayerInstanceCreateInfo *instance_link(const VkInstanceCreateInfo *info) {
@@ -105,9 +124,17 @@ static VKAPI_ATTR VkResult VKAPI_CALL thermi_CreateInstance(const VkInstanceCrea
     if (!create) {
         return VK_ERROR_INITIALIZATION_FAILED;
     }
-    atomic_store(&next_instance_proc, next);
     frames_start();
-    return create(info, allocator, instance);
+    VkResult result = create(info, allocator, instance);
+    if (result != VK_SUCCESS) {
+        return result;
+    }
+    PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)next(*instance, "vkDestroyInstance");
+    if (!keep(&instances, key_of(*instance), (PFN_vkVoidFunction)next, NULL, (PFN_vkVoidFunction)destroy)) {
+        destroy(*instance, allocator);
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+    }
+    return VK_SUCCESS;
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL thermi_CreateDevice(VkPhysicalDevice physical, const VkDeviceCreateInfo *info,
@@ -124,15 +151,20 @@ static VKAPI_ATTR VkResult VKAPI_CALL thermi_CreateDevice(VkPhysicalDevice physi
         return VK_ERROR_INITIALIZATION_FAILED;
     }
     VkResult result = create(physical, info, allocator, handle);
-    if (result == VK_SUCCESS) {
-        atomic_store(&next_device_proc, next);
-        keep_device(*handle, next);
+    if (result != VK_SUCCESS) {
+        return result;
     }
-    return result;
+    PFN_vkDestroyDevice destroy = (PFN_vkDestroyDevice)next(*handle, "vkDestroyDevice");
+    if (!keep(&devices, key_of(*handle), (PFN_vkVoidFunction)next, next(*handle, "vkQueuePresentKHR"), (PFN_vkVoidFunction)destroy)) {
+        destroy(*handle, allocator);
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+    }
+    return VK_SUCCESS;
 }
 
 EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL thermi_GetDeviceProcAddr(VkDevice handle, const char *name);
 
+// A physical device shares its instance's dispatch key, so its lookups go down its instance's chain.
 EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL thermi_GetInstanceProcAddr(VkInstance instance, const char *name) {
     if (strcmp(name, "vkGetInstanceProcAddr") == 0) {
         return (PFN_vkVoidFunction)thermi_GetInstanceProcAddr;
@@ -146,24 +178,28 @@ EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL thermi_GetInstanceProcAddr(VkIns
     if (strcmp(name, "vkGetDeviceProcAddr") == 0) {
         return (PFN_vkVoidFunction)thermi_GetDeviceProcAddr;
     }
-    PFN_vkGetInstanceProcAddr next = atomic_load(&next_instance_proc);
-    return next ? next(instance, name) : NULL;
+    if (strcmp(name, "vkDestroyInstance") == 0) {
+        return (PFN_vkVoidFunction)thermi_DestroyInstance;
+    }
+    struct entry *kept = instance ? find(&instances, key_of(instance)) : NULL;
+    return kept ? ((PFN_vkGetInstanceProcAddr)kept->next_proc)(instance, name) : NULL;
 }
 
-// A device this layer keeps nothing for, as past its 64th, gets the next layer's functions: its presents go uncounted.
 EXPORT VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL thermi_GetDeviceProcAddr(VkDevice handle, const char *name) {
-    int kept = handle && device_of(key_of(handle));
     if (strcmp(name, "vkGetDeviceProcAddr") == 0) {
         return (PFN_vkVoidFunction)thermi_GetDeviceProcAddr;
     }
-    if (kept && strcmp(name, "vkQueuePresentKHR") == 0) {
-        return (PFN_vkVoidFunction)thermi_QueuePresentKHR;
+    struct entry *kept = handle ? find(&devices, key_of(handle)) : NULL;
+    if (!kept) {
+        return NULL;
     }
-    if (kept && strcmp(name, "vkDestroyDevice") == 0) {
+    if (strcmp(name, "vkQueuePresentKHR") == 0) {
+        return kept->present ? (PFN_vkVoidFunction)thermi_QueuePresentKHR : NULL;
+    }
+    if (strcmp(name, "vkDestroyDevice") == 0) {
         return (PFN_vkVoidFunction)thermi_DestroyDevice;
     }
-    PFN_vkGetDeviceProcAddr next = atomic_load(&next_device_proc);
-    return next ? next(handle, name) : NULL;
+    return ((PFN_vkGetDeviceProcAddr)kept->next_proc)(handle, name);
 }
 
 EXPORT VKAPI_ATTR VkResult VKAPI_CALL thermi_NegotiateLoaderLayerInterfaceVersion(VkNegotiateLayerInterface *interface) {
