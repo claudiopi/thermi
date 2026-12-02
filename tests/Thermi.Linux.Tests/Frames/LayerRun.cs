@@ -60,7 +60,8 @@ internal sealed class LayerRun : IAsyncDisposable
         var manifests = Directory.CreateDirectory(Path.Combine(session.Home, ".local", "share", "vulkan", "implicit_layer.d")).FullName;
         var manifest = (await File.ReadAllTextAsync(Path.Combine(Built.Root, "src", "Thermi.Frames.Layer", "thermi_frames.json"), cancel).ConfigureAwait(false))
             .Replace("@NAME@", LayerName, StringComparison.Ordinal)
-            .Replace("@LIBRARY@", Path.Combine(run.Folder, "libthermi_frames.so"), StringComparison.Ordinal);
+            .Replace("@LIBRARY@", Path.Combine(run.Folder, "libthermi_frames.so"), StringComparison.Ordinal)
+            .Replace("@BITS@", "64", StringComparison.Ordinal);
         await File.WriteAllTextAsync(Path.Combine(manifests, "thermi_frames.json"), manifest, cancel).ConfigureAwait(false);
         if (serve)
         {
