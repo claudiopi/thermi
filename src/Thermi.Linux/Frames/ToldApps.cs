@@ -3,7 +3,6 @@ using Thermi.Core.Frames;
 
 namespace Thermi.Linux.Frames;
 
-/// <summary>An app's window as a Wayland desktop tells it: its process, its monitor, whether it fills it, has the keys and shows.</summary>
 internal sealed record ToldWindow(int Process, int Monitor, bool Fills, bool Focused, bool Shown);
 
 /// <summary>
@@ -44,6 +43,5 @@ internal abstract class ToldApps(AppProcesses processes) : IFrontApps
 
     public AppName NameOf(FrameRate rate) => processes.NameOf(rate, process => _windows.Any(window => window.Process == process));
 
-    /// <summary>Asks the desktop again, for the next second, where it tells only when asked.</summary>
     protected abstract void Ask();
 }

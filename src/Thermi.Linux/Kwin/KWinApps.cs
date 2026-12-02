@@ -15,7 +15,6 @@ internal sealed partial class KWinApps : ToldApps, IDisposable
 {
     public const string Script = "thermi-windows";
 
-    /// <summary>Where the overlay serves the action the script activates.</summary>
     public const string ObjectPath = ShellLink.ObjectPath + "/windows";
 
     private const string KWin = "org.kde.KWin";
@@ -41,7 +40,6 @@ internal sealed partial class KWinApps : ToldApps, IDisposable
         _ = StartAsync();
     }
 
-    /// <summary>Whether KWin runs the session: its name on the bus.</summary>
     public static bool Runs(Gio.DBusConnection bus)
     {
         try
@@ -66,7 +64,6 @@ internal sealed partial class KWinApps : ToldApps, IDisposable
         _actions.Dispose();
     }
 
-    // The script tells without being asked: the last it told is read, once.
     protected override void Ask()
     {
         using var state = _told.GetState();

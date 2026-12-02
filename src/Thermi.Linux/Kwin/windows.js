@@ -1,7 +1,5 @@
-// thermi's KWin script: tells the overlay the apps' windows each second, top first, for the game in front. KWin's
-// scripts call D-Bus but serve none, so it activates the overlay's windows action with them as JSON, each
-// [process, monitor, fills, has the keys, shows], the monitor by its place among KWin's screens. It tells no more than
-// 256 windows, and only those of a process KWin knows.
+// KWin's scripts call D-Bus but serve none, so this tells the overlay the windows, top first, by activating its action.
+// Each is [process, monitor, fills, has the keys, shows], the monitor by its place among KWin's screens.
 const MOST_WINDOWS = 256;
 
 const fills = window => {
