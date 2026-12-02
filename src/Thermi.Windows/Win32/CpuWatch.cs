@@ -39,56 +39,6 @@ internal sealed class CpuWatch : IDisposable
         return key?.GetValue("~MHz") is int mhz && mhz > 0 ? mhz : null;
     }
 
-    // A process's instances are "chrome", then "chrome" with a number after a hash, each counted over every logical processor.
-    private static BusyProcess? BusiestCpu(List<(string Name, double Value)> values) =>
-        values
-            .Where(value => value.Name is not "_Total" and not "Idle")
-            .GroupBy(value => value.Name.Split('#')[0], StringComparer.OrdinalIgnoreCase)
-            .Select(group => new BusyProcess(group.Key, group.Sum(value => value.Value) / Environment.ProcessorCount))
-            .Where(process => process.Share >= 1)
-            .MaxBy(process => process.Share);
-
-    // An engine is "pid_1234_luid_…_engtype_3D": a process's share is that of its busiest kind of engine, as Task Manager's.
-    private static BusyProcess? BusiestGpu(List<(string Name, double Value)> values) =>
-        values
-            .Select(value => (Pid: Field(value.Name, "pid_"), Type: Field(value.Name, "engtype_"), value.Value))
-            .Where(engine => engine.Pid is not null)
-            .GroupBy(engine => (engine.Pid, engine.Type))
-            .Select(type => (type.Key.Pid, Share: type.Sum(engine => engine.Value)))
-            .GroupBy(type => type.Pid)
-            .Select(process => (Pid: process.Key!, Share: process.Max(type => type.Share)))
-            .Where(process => process.Share >= 1)
-            .OrderByDescending(process => process.Share)
-            .Select(process => NameOf(process.Pid) is { } name ? new BusyProcess(name, process.Share) : null)
-            .FirstOrDefault(process => process is not null);
-
-    private static string? Field(string name, string prefix)
-    {
-        var at = name.IndexOf(prefix, StringComparison.Ordinal);
-        if (at < 0)
-        {
-            return null;
-        }
-
-        var start = at + prefix.Length;
-        var end = name.IndexOf('_', start);
-        return end < 0 ? name[start..] : name[start..end];
-    }
-
-    private static string? NameOf(string pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(int.Parse(pid, CultureInfo.InvariantCulture));
-            return process.ProcessName;
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
-        {
-            // Gone since the counters were read.
-            return null;
-        }
-    }
-
     // The processes' and the GPU engines' counters, opened at the first read that can, for as long as a value is critical:
     // one that fails, as while the counters' service starts, is tried again at the next.
     private sealed class CounterReader : IBusiestReader
@@ -110,6 +60,56 @@ internal sealed class CpuWatch : IDisposable
         }
 
         public void Dispose() => _query?.Dispose();
+
+        // A process's instances are "chrome", then "chrome" with a number after a hash, each counted over every logical processor.
+        private static BusyProcess? BusiestCpu(List<(string Name, double Value)> values) =>
+            values
+                .Where(value => value.Name is not "_Total" and not "Idle")
+                .GroupBy(value => value.Name.Split('#')[0], StringComparer.OrdinalIgnoreCase)
+                .Select(group => new BusyProcess(group.Key, group.Sum(value => value.Value) / Environment.ProcessorCount))
+                .Where(process => process.Share >= 1)
+                .MaxBy(process => process.Share);
+
+        // An engine is "pid_1234_luid_…_engtype_3D": a process's share is that of its busiest kind of engine, as Task Manager's.
+        private static BusyProcess? BusiestGpu(List<(string Name, double Value)> values) =>
+            values
+                .Select(value => (Pid: Field(value.Name, "pid_"), Type: Field(value.Name, "engtype_"), value.Value))
+                .Where(engine => engine.Pid is not null)
+                .GroupBy(engine => (engine.Pid, engine.Type))
+                .Select(type => (type.Key.Pid, Share: type.Sum(engine => engine.Value)))
+                .GroupBy(type => type.Pid)
+                .Select(process => (Pid: process.Key!, Share: process.Max(type => type.Share)))
+                .Where(process => process.Share >= 1)
+                .OrderByDescending(process => process.Share)
+                .Select(process => NameOf(process.Pid) is { } name ? new BusyProcess(name, process.Share) : null)
+                .FirstOrDefault(process => process is not null);
+
+        private static string? Field(string name, string prefix)
+        {
+            var at = name.IndexOf(prefix, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return null;
+            }
+
+            var start = at + prefix.Length;
+            var end = name.IndexOf('_', start);
+            return end < 0 ? name[start..] : name[start..end];
+        }
+
+        private static string? NameOf(string pid)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(int.Parse(pid, CultureInfo.InvariantCulture));
+                return process.ProcessName;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+            {
+                // Gone since the counters were read.
+                return null;
+            }
+        }
     }
 
     /// <summary>A query of Windows' performance counters, each a wildcard of instances, read as doubles.</summary>
