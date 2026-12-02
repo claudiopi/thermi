@@ -89,7 +89,9 @@ public static class TaskbarRow
     /// </summary>
     public static EditResult Settled(ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, OverlayFit fit)
     {
-        var (fitted, natural) = Fitted(after.Overlays, screens, shown, fit);
+        // Each box beside the overlay it boxed, as an edit that adds one before others moves them along the list.
+        var matched = Matched(before.Overlays, after.Overlays, (had, at) => had == at);
+        var (fitted, natural) = Fitted(after.Overlays, screens, [.. matched.Select(had => had >= 0 ? shown.ElementAtOrDefault(had) : null)], fit);
         if (Crowded(before.Overlays, after.Overlays, screens, natural, shown))
         {
             return new EditResult(before, Refusal.NoRoomOnTaskbar);
