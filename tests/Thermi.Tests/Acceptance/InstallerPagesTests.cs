@@ -21,7 +21,7 @@ public sealed class InstallerPagesTests
     // upgrade, and with the anti-cheat line still shown in a sensors-only install, which brings the driver anyway. Only that
     // page's Install sets ADDDRIVER, from the box as it shows, and clears it otherwise, so an install with no UI leaves it
     // as its command line has it; the driver comes in a commit action, only once the install succeeded, so a Cancel leaves
-    // none. The per-user MSI opens on the same page with no box and no shield. No license page shows, every page stands on
+    // none. The per-user MSI opens on the same page with no driver's box and no shield. No license page shows, every page stands on
     // thermi's pictures, the progress on its banner and the others on the mark large, and no text names the driver's
     // product: its uninstall key alone does.
     [Fact]
@@ -29,7 +29,7 @@ public sealed class InstallerPagesTests
     {
         var machine = Kept("perMachine");
         var user = Kept("perUser");
-        var box = Elements(machine, "Control").Single(control => (string?)control.Attribute("Type") == "CheckBox");
+        var box = Elements(machine, "Control").Single(control => Id(control) == "Driver");
         var property = (string?)box.Attribute("Property");
         var checkedValue = (string?)Elements(machine, "Property").Single(each => Id(each) == property).Attribute("Value");
         var search = Elements(machine, "Property").Single(each => Id(each) == "DRIVERFOUND").Elements().Single();
@@ -48,7 +48,7 @@ public sealed class InstallerPagesTests
         var commits = Elements(machine, "CustomAction").Single(action => Id(action) == "InstallDriver");
         Assert.Equal(("InstallFinalize", "commit"), ((string?)driver.Attribute("Before"), (string?)commits.Attribute("Execute")));
         Assert.Empty(DriverSetBy(user));
-        Assert.DoesNotContain(Elements(user, "Control"), control => (string?)control.Attribute("Type") == "CheckBox");
+        Assert.DoesNotContain(Elements(user, "Control"), control => Id(control) == "Driver");
         Assert.Equal(("yes", "no"), (Shield(machine), Shield(user)));
         Assert.Equal(ShownPages, Shown(machine));
         Assert.Equal(ShownPages, Shown(user));

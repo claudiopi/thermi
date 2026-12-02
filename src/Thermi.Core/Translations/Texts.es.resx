@@ -2733,6 +2733,12 @@
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Reiniciar para actualizar</value>
   </data>
+  <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
+    <value>Las actualizaciones automáticas se apagaron al instalar thermi</value>
+  </data>
+  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
+    <value>Encender las actualizaciones</value>
+  </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Se actualiza con las actualizaciones del sistema</value>
   </data>
@@ -2929,6 +2935,9 @@
   </data>
   <data name="WindowText.WelcomeSkip" xml:space="preserve">
     <value>Omitir</value>
+  </data>
+  <data name="WindowText.WelcomeUpdates" xml:space="preserve">
+    <value>thermi se actualiza con los paquetes del sistema, desde su propio repositorio, que puedes desactivar.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Arrastra la superposición a cualquier lugar de la pantalla.</value>

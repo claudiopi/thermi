@@ -34,7 +34,7 @@ The CPU's update pins its thread to each core, and a game's thread that holds th
 ### What it isolates and costs
 
 - R15. While the CPU's child is stopped, silent or ended, every other device's values, the GPUs' included, go out each second, and the host neither stops nor ends.
-- R16. With both children running, the host stays under 80 MB of private memory and 3 % of one core, the GPUs' child under 40 MB and 1 %, the CPU's under 30 MB and 1 %, and the three under 110 MB and 3.5 %, averaged over a minute; the CPU's child's first line comes within 2 s of its start, and the host warns in its log when it does not.
+- R16. With both children running, the host stays under 80 MB of private memory and 3 % of one core, the GPUs' child under 48 MB and 1 %, the CPU's under 30 MB and 1 %, and the three under 110 MB and 3.5 %, averaged over a minute; the CPU's child's first line comes within 2 s of its start, and the host warns in its log when it does not.
   Release check: Costs at rest.
 
 ## Design

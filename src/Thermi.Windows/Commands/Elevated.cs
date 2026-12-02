@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Cli.Commands;
 using Thermi.Windows.Logging;
+using Thermi.Windows.Updates;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Shell;
@@ -13,14 +14,19 @@ namespace Thermi.Windows.Commands;
 
 /// <summary>
 /// <c>thermi elevated &lt;verb&gt;</c>: one fix that needs administrator rights, behind one UAC prompt
-/// (docs/adr/0010-driver-and-service-from-the-window.md).
+/// (docs/adr/0010-driver-and-service-from-the-window.md), or About's "Turn on updates" in a machine install.
 /// </summary>
 internal sealed record ElevatedRequest(string Verb) : IThermiRequest;
 
-/// <summary>What the elevated mode reaches, which tests replace: the sensor service, the driver's install, and its log.</summary>
+/// <summary>
+/// What the elevated mode reaches, which tests replace: the sensor service, the driver's install, the install's choice of
+/// updates, and its log.
+/// </summary>
 internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceManager, DriverParts> Driver)
 {
     public ILogger Log { get; init; } = NullLogger.Instance;
+
+    public Action UpdatesOn { get; init; } = () => InstallChoice.TurnOn(perUser: false);
 
     public static ElevatedParts Windows(ILogger log) =>
         new(new WindowsServices(StartSensors.Service), services => DriverParts.Windows(services, log)) { Log = log };
@@ -49,7 +55,7 @@ internal static class Elevated
     /// <summary>The service that runs the mode as SYSTEM, which only administrators may start.</summary>
     public const string Service = "thermi-elevated";
 
-    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb];
+    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb, InstallChoice.Verb];
 
     /// <summary>How long a fix may take, past the service's own wait for the mode.</summary>
     public static readonly TimeSpan Wait = TimeSpan.FromMinutes(6);
@@ -66,10 +72,24 @@ internal static class Elevated
         {
             StartSensors.Verb => StartSensors.RunAsync(parts.Services, time),
             InstallDriver.Verb => InstallDriver.RunAsync(parts.Driver(parts.Services), time),
+            InstallChoice.Verb => Task.FromResult(TurnUpdatesOn(parts)),
             _ => Task.FromResult(Unknown),
         }).ConfigureAwait(false);
         parts.Log.ElevatedModeEnded(verb, code);
         return code;
+    }
+
+    private static int TurnUpdatesOn(ElevatedParts parts)
+    {
+        try
+        {
+            parts.UpdatesOn();
+            return 0;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+            return StartSensors.Failed;
+        }
     }
 
     /// <summary>

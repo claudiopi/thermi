@@ -30,7 +30,7 @@ namespace Thermi.Windows.Ui.Web;
 internal sealed class WindowsHost(WindowStart start) : IWindowHost
 {
     private readonly WindowFixes _fixes = new(start.Environment, start.Time);
-    private readonly WindowUpdates _updates = new(start.Time, start.Environment.Log);
+    private readonly WindowUpdates _updates = new(start.Time, start.Environment.Log, UpdatesReach.Windows(start.Environment.Elevate));
 
     public WindowEnd? Link { get; set; }
 
@@ -130,6 +130,8 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
             PInvoke.PostMessage(Window, PInvoke.WM_CLOSE, 0, 0);
         }
     }
+
+    public Task TurnUpdatesOn() => _updates.TurnOn();
 
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => WindowAgents.View(format, zone);
 }
