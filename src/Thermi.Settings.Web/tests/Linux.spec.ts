@@ -126,7 +126,7 @@ test.describe('TheWindowFollowsTheLinuxDesktop', () => {
       await expect(page.getByRole('button', { name: text('WindowText.InstallDriver') })).toHaveCount(0);
       if (scheme.fix === undefined) {
         await expect(page.getByText(text('WindowText.ExtensionAllOff'))).toBeVisible();
-        await expect(page.locator('#extension-fix')).toHaveCount(0);
+        await expect(page.locator('#t-extension-fix')).toHaveCount(0);
       } else {
         await page.getByRole('button', { name: text(scheme.fix) }).click();
       }

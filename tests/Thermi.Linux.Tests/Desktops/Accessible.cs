@@ -136,7 +136,7 @@ internal static class Accessible
             def found():
                 return [button for app in children(desktop) if alive(app.get_name, None) == 'thermi' for button in buttons(app)]
             def pressed():
-                fix = [button for button in found() if alive(button.get_attributes, {}).get('id') == 'extension-fix']
+                fix = [button for button in found() if alive(button.get_attributes, {}).get('id') == 't-extension-fix']
                 if fix: fix[0].get_action_iface().do_action(0)
                 return bool(fix)
             def late():

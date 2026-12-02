@@ -201,7 +201,7 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
       message={t(message)}
       actions={
         button === null ? undefined : (
-          <Button id="extension-fix" ref={refused ? focusOnMount : null} onClick={() => void install()}>
+          <Button id="t-extension-fix" ref={refused ? focusOnMount : null} onClick={() => void install()}>
             {t(refused ? 'WindowText.TryAgain' : button)}
           </Button>
         )

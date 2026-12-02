@@ -268,10 +268,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     public Task<bool> StartService() => LinuxFixes.StartService();
 
     /// <summary>
-    /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, where the Shell has yet to read the
-    /// package's copy, signs out behind GNOME's own dialog, or turns that copy on in the person's settings where they turned
-    /// it off; with every extension of theirs off, nothing, as that switch is theirs: true once it runs or was asked; false
-    /// when declined, failed or not offered.
+    /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, for the package's copy the Shell has
+    /// yet to read, signs out behind GNOME's dialog or turns it on in the person's settings where they turned it off; with
+    /// every extension of theirs off, a switch of theirs, nothing: true once it runs or was asked; false otherwise.
     /// </summary>
     public async Task<bool> InstallExtension()
     {
@@ -300,8 +299,10 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             {
                 ExtensionState.Missing => _link.InstallAsync(),
                 ExtensionState.Disabled => _link.EnableAsync(),
-                ExtensionState.OtherVersion or ExtensionState.Enabled or ExtensionState.NextSignIn or ExtensionState.AllOff => _link.CheckForUpdatesAsync(),
-                _ => _link.CheckForUpdatesAsync(),
+                ExtensionState.OtherVersion or ExtensionState.Enabled => _link.CheckForUpdatesAsync(),
+                // Answered above: a lookup would send the person's extensions to extensions.gnome.org for nothing.
+                ExtensionState.NextSignIn or ExtensionState.AllOff => throw new System.Diagnostics.UnreachableException(),
+                _ => throw new System.Diagnostics.UnreachableException(),
             });
         }
         catch (GLib.GException)
