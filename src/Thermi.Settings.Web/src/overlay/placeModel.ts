@@ -107,7 +107,6 @@ export function displayName(display: Monitor, index: number, say: Say): string {
   return display.primary ? say('OverlayPageText.MainDisplay', index + 1) : say('OverlayPageText.DisplayName', index + 1);
 }
 
-/** Whether a box of the desktop lies on a monitor, by its middle. */
 export function liesOn(one: Monitor, box: Rect): boolean {
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   return x >= one.bounds.x && x < one.bounds.x + one.bounds.width && y >= one.bounds.y && y < one.bounds.y + one.bounds.height;

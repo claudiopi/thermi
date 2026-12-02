@@ -163,7 +163,6 @@ public enum OverlayPageText
     ClickThroughHint,
     OledHint,
 
-    /// <summary>The switch that shows the overlay on the other monitors too, and what it says under it.</summary>
     Mirror,
     MirrorHint,
 

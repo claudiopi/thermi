@@ -408,7 +408,6 @@
   border-radius: 50%;
 }
 
-/* Where a copy of the overlay shows, on another monitor of its mirror, as C# places it. */
 .t-copy {
   position: absolute;
   min-width: 4px;

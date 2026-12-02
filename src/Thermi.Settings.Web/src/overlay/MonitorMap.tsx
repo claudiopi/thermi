@@ -14,7 +14,6 @@ export interface MonitorMapProps {
   vertical: boolean;
   /** Hidden, the overlay's spot shows dimmed and says so. */
   hidden: boolean;
-  /** Where each copy of the overlay shows, on the other monitors of its mirror. */
   copies?: readonly Rect[];
   onSnap: (spot: SnapSpot, display: Monitor) => void;
 }
@@ -74,7 +73,6 @@ function layoutOf(shown: readonly Monitor[], scale: number): { drawn: Box[]; wid
   return { drawn, wide: end === undefined ? 0 : end.x + end.w, tallest: Math.max(0, ...drawn.map((box) => box.h)) };
 }
 
-/** A box of the desktop drawn on its monitor's box of the map. */
 function drawnAt(box: Rect, on: Box): CSSProperties {
   const unit = on.w / on.one.bounds.width;
   return {
