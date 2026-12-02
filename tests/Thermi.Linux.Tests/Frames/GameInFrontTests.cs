@@ -45,6 +45,9 @@ public sealed class GameInFrontTests
         await using var shown = await TestDesktop.StartAsync(kind, [Monitor], cancel, PanelEdge.Bottom);
         await using var layer = await LayerRun.StartAsync(shown.Session, cancel);
         var steam = new Dictionary<string, string>(layer.Game()) { ["SteamAppId"] = "1" };
+        // thermi's folder of the session as a desktop's umask of 002 leaves it, as Ubuntu's does, writable by the person's group.
+        var folder = Directory.CreateDirectory(Path.Combine(shown.Session.RuntimeFolder, "thermi")).FullName;
+        File.SetUnixFileMode(folder, File.GetUnixFileMode(folder) | UnixFileMode.GroupWrite);
         var thermi = await shown.ShowThermiAsync([], cancel);
 
         var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
