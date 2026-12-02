@@ -59,7 +59,7 @@ internal static class OverlayStart
             SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
             SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
             SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
-            SurfaceKind.Layer when SwayApps.Find() is { } sway => new SwayApps(sway, processes, trace.Time),
+            SurfaceKind.Layer when SwayApps.Find() is { } sway => new SwayApps(sway, processes, trace.Time, log),
             SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
             _ => null,
         };
