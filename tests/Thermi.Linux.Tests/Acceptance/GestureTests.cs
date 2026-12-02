@@ -233,7 +233,7 @@ public sealed partial class GestureTests
     }
 
     // A drag by the pointer, pressed, moved and let go, once thermi says what it left is saved and on screen.
-    private static async Task DragAsync(TestDesktop desktop, SessionProcess thermi, (int X, int Y) from, (int X, int Y) to, CancellationToken cancel)
+    internal static async Task DragAsync(TestDesktop desktop, SessionProcess thermi, (int X, int Y) from, (int X, int Y) to, CancellationToken cancel)
     {
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
         await desktop.Input.DragAsync(from, to, cancel);

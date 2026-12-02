@@ -53,7 +53,7 @@
     {
       "id": "A7",
       "covers": ["R11"],
-      "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does.",
+      "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does; and with three free overlays mirrored, a drag of one leaves the others' copies showing, and a copy's menu opens beside that copy, on its monitor.",
       "check": "EachMonitorOfAMirrorHasASurfaceOfItsOwn",
       "passes": true
     }

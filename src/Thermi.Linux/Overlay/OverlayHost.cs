@@ -282,8 +282,13 @@ internal sealed class OverlayHost : IDisposable
 
         var said = _feed.State is var state && (state != ServiceState.Running || _feed.Latest is not null);
         var scene = SceneOf(config, state);
+        // A surface that goes is gone before the paint says it is done.
         var dropped = new List<Task>();
-        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), each => dropped.Add(Drop(each)));
+        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), each =>
+        {
+            dropped.Add(each.Hide());
+            each.Dispose();
+        });
         // Full screen where each overlay shows, measured only for one shown by it.
         var fullScreen = scene.Config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && _screens.FullScreen(Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens))).ToList();
@@ -294,14 +299,6 @@ internal sealed class OverlayHost : IDisposable
         sent.Add(_desk.Hotkeys.Update(config));
         Announce(sent, second, said);
         Watch(scene.Config, shown);
-    }
-
-    // Its surface goes before the paint says it is done.
-    private static Task Drop(DesktopOverlay overlay)
-    {
-        var hidden = overlay.Hide();
-        overlay.Dispose();
-        return hidden;
     }
 
     // The pointer anywhere is told only while an overlay that fades near it shows, so one without costs nothing.

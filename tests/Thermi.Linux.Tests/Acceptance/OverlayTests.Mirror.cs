@@ -26,9 +26,7 @@ public sealed partial class OverlayTests
         await unmirrored;
         var alone = await desktop.ScreenshotAsync(cancel);
         var copies = await ThreeMirroredAsync(desktop, thermi, cancel);
-        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await desktop.Input.DragAsync((Scene.OnWindow.X + 8, Rows[2] + 8), (Scene.OnWindow.X + 108, Rows[2] + 8), cancel);
-        await dropped;
+        await GestureTests.DragAsync(desktop, thermi, (Scene.OnWindow.X + 8, Rows[2] + 8), (Scene.OnWindow.X + 108, Rows[2] + 8), cancel);
         var dragged = await desktop.ScreenshotAsync(cancel);
         await desktop.Input.ClickAsync(1920 + Scene.OnWindow.X + 8, Rows[0] + 8, cancel, button: 3);
         _ = Assert.Single(await Accessible.OpenMenusAsync(desktop.Session, cancel));
