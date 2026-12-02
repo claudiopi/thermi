@@ -56,6 +56,30 @@ public sealed class RatchetTests : IDisposable
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
     }
 
+    // xUnit lists a theory skipped as a whole once, without its rows, which count as cases all the same; a skipped fact
+    // is one case. The listing is xUnit's, and the cases' count the exit code.
+    [Fact]
+    public async Task ASkippedTheoryCountsEachOfItsRows()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
+            public sealed class Waiting
+            {
+                [Theory(Skip = "Waiting for its code")]
+                [InlineData(1)]
+                [InlineData(2)]
+                [InlineData(3)]
+                public void Rows(int row) => Assert.Fail($"{row}");
+
+                [Fact(Skip = "Waiting for its code")]
+                public void One() => Assert.Fail("one");
+            }
+            """, TestContext.Current.CancellationToken);
+        var listed = "[{\"Class\": \"Tests.Waiting\", \"Method\": \"Rows\", \"Skip\": \"Waiting\"}, "
+            + "{\"Class\": \"Tests.Waiting\", \"Method\": \"One\", \"Skip\": \"Waiting\"}]";
+
+        Assert.Equal(4, await RunAsync($"exit @(Get-ListedCases '{listed}' '{_folder}' 'Tests').Count"));
+    }
+
     public void Dispose()
     {
         // git leaves its objects read-only, which a recursive delete refuses.
@@ -67,15 +91,10 @@ public sealed class RatchetTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    // The script's functions are read from its syntax tree, so running them lists no tests. Save commits a baseline of
-    // that many cases, none for the one before, and a file of work by that name, none for none, with the message given.
-    // What -Raise refused counts as the rule's refusal, with the faults the rule then finds in the history.
-    private async Task<int> RatchetAsync(string history)
+    // Save commits a baseline of that many cases, none for the one before, and a file of work by that name, none for none,
+    // with the message given. What -Raise refused counts as the rule's refusal, with the faults the rule then finds in the history.
+    private Task<int> RatchetAsync(string history)
     {
-        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "test-count.ps1");
-        var load = $"$ErrorActionPreference = 'Stop'; $ast = [System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$null); "
-            + "foreach ($function in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) "
-            + "{ . ([scriptblock]::Create($function.Extent.Text)) }; ";
         var repository = $"Set-Location '{_folder}'; git init -q -b main; git config user.name tests; git config user.email tests@thermi; "
             + "git config commit.gpgsign false; New-Item tests -ItemType Directory | Out-Null; "
             + "function Save([int]$count, [string]$work, [string]$message = \"$count $work\") { "
@@ -85,8 +104,19 @@ public sealed class RatchetTests : IDisposable
         var check = "; $faults = @(Get-RaiseFaults (Get-Location).Path (Get-Content tests/test-count.json -Raw | ConvertFrom-Json) @('dotnet')) "
             + "+ @($refused | Where-Object { $_ }); "
             + "$faults | Write-Host; exit ($faults ? 3 : 0)";
-        var (code, said) = await DesktopProcess.RunAsync(
-            "pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + repository + history + check], TimeSpan.FromMinutes(2));
+        return RunAsync(repository + history + check);
+    }
+
+    // The script's functions are read from its syntax tree, so running them lists no tests; the scripts it dot-sources
+    // hold only functions.
+    private static async Task<int> RunAsync(string commands)
+    {
+        var scripts = Path.Combine(TestRecordings.RepoRoot(), "scripts");
+        var load = $"$ErrorActionPreference = 'Stop'; . '{Path.Combine(scripts, "rows.ps1")}'; . '{Path.Combine(scripts, "sources.ps1")}'; "
+            + $"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{Path.Combine(scripts, "test-count.ps1")}', [ref]$null, [ref]$null); "
+            + "foreach ($function in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) "
+            + "{ . ([scriptblock]::Create($function.Extent.Text)) }; ";
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + commands], TimeSpan.FromMinutes(2));
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         return code;
     }
