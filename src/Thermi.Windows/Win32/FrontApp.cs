@@ -60,7 +60,6 @@ internal sealed class FrontApp
         return null;
     }
 
-    /// <summary>The program that shows the app's window, and whether Windows knows it as a game (<see cref="AppNames"/>).</summary>
     public AppName NameOf(FrameRate rate) => _names.NameOf(rate, process => HasWindow((uint)process));
 
     /// <summary>
