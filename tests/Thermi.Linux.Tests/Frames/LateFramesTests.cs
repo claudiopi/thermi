@@ -10,6 +10,9 @@ namespace Thermi.Linux.Tests.Frames;
 /// <summary>The service's seconds of frames when it reads the layer's messages late, as on a loaded PC.</summary>
 public sealed class LateFramesTests
 {
+    // The tests' own process, which no layer is installed beside: the service's checks of the PC are FramesTests'.
+    private static readonly Func<FrameBlock?> NoBlock = () => null;
+
     private const double Rate = 60;
 
     // A game at 60 FPS whose messages pile up in the socket while the service is slow to read them, as each connection is
@@ -23,7 +26,7 @@ public sealed class LateFramesTests
         // The times below are the service's clock's milliseconds from 100 s before it now reads.
         var origin = FramesSocket.Now(time) - 100_000;
         var name = $"thermi-frames-late-{Guid.NewGuid():N}";
-        using var frames = new LayerFrames(name, time);
+        using var frames = new LayerFrames(name, time, NoBlock);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var running = Task.Run(() => frames.RunAsync(_ => { }, stop.Token), cancel);
         using var layer = await ConnectAsync(name, cancel);
@@ -58,7 +61,7 @@ public sealed class LateFramesTests
         var time = new FakeTimeProvider(DateTimeOffset.MinValue.AddDays(1));
         var origin = FramesSocket.Now(time) - 100_000;
         var name = $"thermi-frames-late-{Guid.NewGuid():N}";
-        using var frames = new LayerFrames(name, time);
+        using var frames = new LayerFrames(name, time, NoBlock);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var running = Task.Run(() => frames.RunAsync(_ => { }, stop.Token), cancel);
         using var layer = await ConnectAsync(name, cancel);

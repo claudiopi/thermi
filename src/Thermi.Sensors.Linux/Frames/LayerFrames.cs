@@ -8,11 +8,11 @@ namespace Thermi.Sensors.Linux.Frames;
 /// The frames thermi's Vulkan layer sends, as each second's frame slots beside the sensors, which readers turn into the
 /// game's FPS as on Windows (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). The service serves the socket
 /// <see cref="ServiceName"/>, a console the one <see cref="Variable"/> names, and none else: a console of a person's own
-/// that took the service's name would keep it from the service. While another process holds the name, or the socket
-/// failed, the slots go out without values, as frames that cannot be read, and the log says so once; a held name is
-/// tried again each <see cref="Retry"/>.
+/// that took the service's name would keep it from the service. While frames cannot be read, the slots go out without
+/// values and say why where they can, and the log says so once: another process holds the name, a kernel that tells no
+/// connection's pidfd, as before 6.5, or no layer where the Vulkan loader looks; each is tried again each <see cref="Retry"/>.
 /// </summary>
-internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
+internal sealed class LayerFrames(string? name, TimeProvider time, Func<FrameBlock?>? blocked = null) : IDisposable
 {
     public const string ServiceName = "thermi-frames";
 
@@ -30,12 +30,17 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
+    // What the slots say while frames are counted, and while they cannot be read for no reason they can give.
+    private const int Counting = -1;
+    private const int Failed = -2;
+
     private readonly FrameTally _tally = new();
     private FramesSocket? _socket;
     private IReadOnlyList<FrameRate>? _last;
     private double _closed = double.MinValue;
     private Socket? _listener;
-    private volatile bool _unread;
+    private volatile int _state = Counting;
+    private readonly Func<FrameBlock?> _blocked = blocked ?? Blocked;
 
     /// <summary>The name a service serves, or a console with <see cref="Variable"/> set; null for a console without.</summary>
     public static string? NameFor(bool console) =>
@@ -52,15 +57,17 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 
         try
         {
+            await UnblockedAsync(say, stop);
+
 #pragma warning disable CA2000 // Kept as the listener, which Dispose disposes.
             var listener = FramesSocket.Listen(name);
 #pragma warning restore CA2000
             if (listener is null)
             {
-                _unread = true;
+                _state = (int)FrameBlock.NameHeld;
                 say($"Another process holds the frames' socket @{name}, so no FPS reads until it lets go.");
                 listener = await HeldAsync(name, stop);
-                _unread = false;
+                _state = Counting;
             }
 
             Volatile.Write(ref _listener, listener);
@@ -71,7 +78,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         catch (SocketException ex)
         {
             // Let go of the name, which no one now serves, so the slots say the frames cannot be read.
-            _unread = true;
+            _state = Failed;
             Interlocked.Exchange(ref _listener, null)?.Dispose();
             say($"The frames' socket failed, so no FPS reads until the service starts again: {ex.Message}");
         }
@@ -89,22 +96,89 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     public Snapshot With(Snapshot read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        if (name is null)
+        var state = name is null ? (int)FrameBlock.Console : _state;
+        if (state != Counting)
         {
-            return read;
+            return read with { Sensors = [.. read.Sensors, .. state == Failed ? FrameSlots.Of(null) : FrameSlots.Blocked((FrameBlock)state)] };
         }
 
         var closing = FramesSocket.Now(time) - Lag.TotalMilliseconds;
         var at = Volatile.Read(ref _socket)?.Behind is { } behind ? Math.Clamp(behind, closing - MostHeld.TotalMilliseconds, closing) : closing;
         // A read so late that nothing came since the last second closed shows that second again, for MostHeld at most.
-        var held = at <= _closed;
-        var rates = _unread ? null : held ? _last : _tally.Close(at);
+        var rates = at <= _closed ? _last : _tally.Close(at);
         _closed = Math.Max(_closed, at);
         _last = rates;
         return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(rates)] };
     }
 
     public void Dispose() => _listener?.Dispose();
+
+    private static FrameBlock? Blocked() =>
+        !TellsPidfds() ? FrameBlock.OldKernel
+        : !LayerFolders().Any(Holds) ? FrameBlock.NoLayer
+        : null;
+
+    // Asked of the kernel, as a distribution may bring SO_PEERPIDFD to a kernel older than 6.5: one that knows the option
+    // finds no peer on a socket that never connected, and one that does not, no option.
+    private static bool TellsPidfds()
+    {
+        using var probe = new Socket(AddressFamily.Unix, SocketType.Seqpacket, ProtocolType.Unspecified);
+        try
+        {
+            probe.GetRawSocketOption(PeerProcess.SocketLevel, PeerProcess.PeerPidfd, new byte[sizeof(int)]);
+            return true;
+        }
+        catch (SocketException ex)
+        {
+            return ex.SocketErrorCode != SocketError.ProtocolOption;
+        }
+    }
+
+    // The folders the Vulkan loader looks in for implicit layers, the package's among them; the data and configuration
+    // homes are a console's or a test's, as the service's user has no home.
+    private static IEnumerable<string> LayerFolders()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] homes = [Named("XDG_CONFIG_HOME", Path.Combine(home, ".config")), Named("XDG_DATA_HOME", Path.Combine(home, ".local", "share"))];
+        var shared = $"{Named("XDG_CONFIG_DIRS", "/etc/xdg")}:/etc:{Named("XDG_DATA_DIRS", "/usr/local/share:/usr/share")}";
+        return homes.Concat(shared.Split(':', StringSplitOptions.RemoveEmptyEntries)).Select(folder => Path.Combine(folder, "vulkan", "implicit_layer.d"));
+    }
+
+    private static string Named(string variable, string otherwise) =>
+        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } value ? value : otherwise;
+
+    // A folder that cannot be read holds no layer the loader could load either.
+    private static bool Holds(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "thermi_frames*.json").Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // A layer installed later, as the thermi package beside thermi-sensors, counts from the next minute on.
+    private async Task UnblockedAsync(Action<string> say, CancellationToken stop)
+    {
+        if (_blocked() is not { } block)
+        {
+            return;
+        }
+
+        _state = (int)block;
+        say(block is FrameBlock.OldKernel
+            ? $"Linux {Environment.OSVersion.Version} tells no connection's process by a pidfd, so no FPS reads."
+            : "No thermi Vulkan layer is installed where the Vulkan loader looks, so no FPS reads until the thermi package is.");
+        while (_blocked() is not null)
+        {
+            await Task.Delay(Retry, time, stop);
+        }
+
+        _state = Counting;
+    }
 
     private async Task<Socket> HeldAsync(string held, CancellationToken stop)
     {
