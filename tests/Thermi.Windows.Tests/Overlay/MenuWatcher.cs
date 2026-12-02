@@ -45,6 +45,25 @@ internal sealed class MenuWatcher : IDisposable
         PInvoke.PostMessage(_window, Look, 0, 0);
     }
 
+    /// <summary>A right-click on <paramref name="window"/>, and <paramref name="key"/> typed in the menu that opens, which closes it.</summary>
+    public static void Press(HWND window, char key)
+    {
+        var typed = false;
+        using (new MenuWatcher(() =>
+        {
+            if (!typed && MenuWatcher.OpenMenu() is { } menu)
+            {
+                typed = PInvoke.PostMessage(menu, TestPInvoke.WM_CHAR, key, 0);
+            }
+
+            return typed && MenuWatcher.OpenMenu() is null;
+        }))
+        {
+            // Sent, not posted: the menu's own loop would take the message a pump waits for.
+            PInvoke.SendMessage(window, PInvoke.WM_RBUTTONUP, 0, 0);
+        }
+    }
+
     /// <summary>The popup menu that shows now, or null.</summary>
     public static HWND? OpenMenu()
     {

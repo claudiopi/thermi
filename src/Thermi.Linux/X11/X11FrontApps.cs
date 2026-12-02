@@ -33,10 +33,9 @@ internal sealed class X11FrontApps(Gdk.Display display, AppProcesses processes) 
 
     public IReadOnlyList<AppWindow> Windows(FrameRate rate)
     {
-        var parent = processes.WithParent(rate).Parent;
         return
         [
-            .. _clients.Where(client => client.Process != 0 && (client.Process == rate.Process || client.Process == parent)
+            .. _clients.Where(client => client.Process != 0 && (client.Process == rate.Process || client.Process == rate.Parent)
                     && !client.Shell && !client.Hidden && !processes.IsThermi(client.Process))
                 .Select(client => Placed(client) is { } placed ? placed with { Own = client.Process == rate.Process } : (AppWindow?)null)
                 .OfType<AppWindow>(),

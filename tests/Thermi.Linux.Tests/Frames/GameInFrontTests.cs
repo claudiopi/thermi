@@ -10,7 +10,7 @@ namespace Thermi.Linux.Tests.Frames;
 /// </summary>
 public sealed class GameInFrontTests
 {
-    private static readonly TestMonitor Monitor = new(1920, 1080);
+    private static readonly TestMonitor Monitor = new(1280, 720);
 
     public enum Desktop
     {
@@ -49,13 +49,15 @@ public sealed class GameInFrontTests
         var first = await picked;
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, ["xcb"], steam);
-        var activated = await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(other), "windowactivate", "--sync"], cancel: cancel);
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
+        var activated = await FrontAsync(shown.Session, other, cancel);
+        // The other counts once the service tells its rate, from which a wrongful takeover would take HeldFor seconds.
+        await FasterAsync(layer, other, cancel);
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
         var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, third) = await layer.PresentAsync(90, 30, cancel, ["full"], steam);
-        await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(third), "windowactivate", "--sync"], cancel: cancel);
+        await FrontAsync(shown.Session, third, cancel);
         var taken = await takes;
 
         Assert.Equal(Invariant(game), first.About);
@@ -63,6 +65,28 @@ public sealed class GameInFrontTests
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
         Assert.Equal(Invariant(third), taken.About);
+    }
+
+    // xdotool takes what follows a search as its pattern, so the window it finds is activated by a call of its own.
+    private static async Task<Ran> FrontAsync(OwnSession session, int process, CancellationToken cancel)
+    {
+        var found = await session.RunAsync("xdotool", ["search", "--sync", "--onlyvisible", "--pid", Invariant(process)], cancel: cancel);
+        var window = found.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return window is null ? found with { Exit = 1 } : await session.RunAsync("xdotool", ["windowactivate", "--sync", window], cancel: cancel);
+    }
+
+    // Seconds enough for the layer's steady second and the tally's; past them the other never presented faster.
+    private static async Task FasterAsync(LayerRun layer, int process, CancellationToken cancel)
+    {
+        for (var second = 0; second < 15; second++)
+        {
+            if ((await layer.RatesOfAsync(process, 1, cancel)).Any(rate => rate.Fps > 75))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"The service told no rate above 75 for {process}.");
     }
 
     [Fact(Skip = "Waiting for its code")]

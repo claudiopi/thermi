@@ -3,6 +3,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 
@@ -33,22 +34,23 @@ internal static class OverlayPlaces
 
     /// <summary>
     /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them, the others measured as they
-    /// showed <paramref name="before"/> it, as each overlay fits itself beside the others' windows.
+    /// showed <paramref name="before"/> it, as each overlay and copy fits itself beside the others' windows.
     /// </summary>
     public static EditResult Settled(ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
     {
         using var measure = painter();
-        var shown = TaskbarRow.Fitted(before.Overlays, screens, [], Fit(measure, before, input, screens)).Fitted;
-        return TaskbarRow.Settled(before, after, screens, shown, Fit(measure, after, input, screens));
+        var was = MirrorCopies.Expand(before, screens).Config;
+        return Settled(before, after, input, screens, TaskbarRow.Fitted(was.Overlays, screens, [], Fit(measure, was, input, screens)).Fitted, measure);
     }
 
     /// <summary>
     /// As <see cref="Settled(ThermiConfig, ThermiConfig, TrayInput, IReadOnlyList{Screen}, Func{IOverlayPainter})"/>, from
-    /// the overlays' own process: the others as their windows, <paramref name="shown"/>, box them now.
+    /// the overlays' own process: every window, <paramref name="shown"/>, boxes the others now, the copies after the
+    /// overlays, as <see cref="MirrorCopies.Settled"/> settles them.
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, IOverlayPainter painter) =>
-        TaskbarRow.Settled(before, after, screens, shown, Fit(painter, after, input, screens));
+        MirrorCopies.Settled(before, after, screens, shown, config => Fit(painter, config, input, screens));
 
     /// <summary>
     /// Whether each overlay off a taskbar shows smaller than its size so as to fit its monitor's work area, as its window
