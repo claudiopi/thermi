@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Thermi.Core.Install;
+using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Rules;
 
@@ -31,7 +32,8 @@ public sealed partial class RepoRulesTests
         // thermi-cli reads what was installed from the value the installer writes, and runs from any shell through the
         // machine's PATH, which an install sets and an uninstall takes back, with the value.
         var agents = Read("src", "Thermi.Windows", "Agents", "AgentEnvironment.cs");
-        Assert.Contains("private const string InstallKey = @\"SOFTWARE\\thermi\";", agents, StringComparison.Ordinal);
+        Assert.Equal(@"SOFTWARE\thermi", UpdatePolicy.InstallKey);
+        Assert.Contains("Registry.LocalMachine.OpenSubKey(UpdatePolicy.InstallKey)", agents, StringComparison.Ordinal);
         Assert.Contains("public const string SensorsOnlyValue = \"SensorsOnly\";", agents, StringComparison.Ordinal);
         Assert.Contains("$installKey = 'HKLM:\\SOFTWARE\\thermi'", script, StringComparison.Ordinal);
         Assert.Contains("Set-ItemProperty $installKey -Name SensorsOnly -Value ([int]$SensorsOnly) -Type DWord", script, StringComparison.Ordinal);

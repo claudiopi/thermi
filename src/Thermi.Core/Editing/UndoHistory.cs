@@ -71,6 +71,9 @@ public enum ChangedField
     Preset,
     Changes,
     PingHost,
+    FpsAnyApp,
+    FpsApps,
+    Mirror,
     History,
 }
 

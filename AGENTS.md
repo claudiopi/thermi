@@ -1,6 +1,6 @@
 # thermi
 
-A light, always-on-top hardware monitor for Windows and Linux: CPU, GPU, RAM, fans, voltages and, on Windows, the FPS of the game in front, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
+A light, always-on-top hardware monitor for Windows and Linux: CPU, GPU, RAM, fans, voltages and the FPS of the game in front, on Linux of the games that draw through Vulkan, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
 
 This is the one guide for people and AI agents alike. Keep it short. New here? Read `docs/QUICKSTART.md`, then `docs/ARCHITECTURE.md`.
 
@@ -15,13 +15,14 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Settings.Web` | The settings window's page: React and Fluent, holding no logic, talking to C# only through the bridge. |
 | `src/Thermi.Settings.Types` | Writes the settings window page's TypeScript from Core in the build: the bridge's types and the texts' keys; and the agents' JSON Schemas. Then installs and builds the page, once for every host. |
 | `src/Thermi.Client` | The .NET SDK of the agents' contract, which starts `thermi-cli`: `net10.0`, MIT, no dependencies. |
-| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only program that loads LibreHardwareMonitor, with the GPUs in a child process of its own, and the updater, which runs only in a build given an update channel, as 0.9's are not; the same host as the user's own process in a per-user install; the `thermi-elevated` service, which runs the window's two fixes as SYSTEM; and where each logs, with the setup of `%ProgramData%\thermi`, the services' logs and the service's dumps. |
+| `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only program that loads LibreHardwareMonitor, with the GPUs in a child process of its own, and the updater, which runs only in a build given an update channel, as 0.9's are not; the same host as the user's own process in a per-user install; the `thermi-elevated` service, which runs the window's two fixes and About's "Turn on updates" as SYSTEM; and where each logs, with the setup of `%ProgramData%\thermi`, the services' logs and the service's dumps. |
 | `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, unused until the channels are set up (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
-| `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket. |
-| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, and the agents' environment. |
-| `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar. |
+| `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket, and the presents thermi's Vulkan layer sends from each game. |
+| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, the game in front from each desktop that tells it, and the agents' environment. |
+| `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every program that uses Vulkan, it tells the sensor service each present, for the game's FPS; `THERMI_FRAMES_DISABLE=1` keeps it out. |
+| `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar, and tells it the apps' windows, for the game in front. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |
@@ -47,16 +48,16 @@ Requires the .NET SDK in `global.json` and PowerShell 7.
 | `pwsh scripts/test-count.ps1 -Raise` | Raises the ratchet's baseline to the cases the built tests hold, in the commit of its own the rule asks for, and refuses while other work is staged. `-Part DotNet` or `-Part Web` counts one half; `-Spec <folder>` writes a spec's budget from its tests, for the person who approved it. An agent runs `-Raise` only when a person asks, as it commits. |
 | `dotnet format whitespace thermi.slnx` | Fixes formatting. |
 | `pwsh scripts/smoke-window.ps1 [-Exe <thermi.exe>]` | Clicks through every screen of the real settings window and fails on any error the page shows or logs. Run it before a person gets a build, with no settings window open. |
-| `pwsh scripts/measure.ps1 [-Window] [-Exe <thermi.exe>]` | Measures the overlay, the window, the service and its GPUs' process for 60 s and fails past their budgets: overlay 48 MB and 0.5 % of a core, idle window 1 %, service 80 MB and 3 %, GPUs' process 40 MB and 1 %, both 110 MB and 3.5 %; and when the GPUs' process was replaced or the service logged its death or late start. It fails, too, when the session is locked, behind its screen saver or switched away as it starts or ends, since nobody then sees the overlay, which draws nothing. Run it on the installed build after a change to what runs each second, in front of a display that is on. |
+| `pwsh scripts/measure.ps1 [-Window] [-Exe <thermi.exe>]` | Measures the overlay, the window, the service and its GPUs' process for 60 s and fails past their budgets: overlay 48 MB and 0.5 % of a core, idle window 1 %, service 80 MB and 3 %, GPUs' process 48 MB and 1 %, both 110 MB and 3.5 %; and when the GPUs' process was replaced or the service logged its death or late start. It fails, too, when the session is locked, behind its screen saver or switched away as it starts or ends, since nobody then sees the overlay, which draws nothing. Run it on the installed build after a change to what runs each second, in front of a display that is on. |
 | `pwsh scripts/oracle.ps1` | After a change to what C# answers the page's edits, undos or looks, records the real bridge's answers into `src/Thermi.Settings.Web/tests/oracle/edits.json`. `-Prune` drops what no test asks. |
 | `pwsh scripts/doc-impact.ps1 [-Base <branch>]` | Lists the docs that name a file or type this change touched, for the reviewer to read. |
 | `pwsh scripts/audit.ps1` | Fails on a package with a known vulnerability, as the CI does on every PR and each day. Run it after adding or updating a package. |
-| `pwsh scripts/notices.ps1` | Writes `THIRD-PARTY-NOTICES.md` again, after adding, removing or updating a package. |
+| `pwsh scripts/notices.ps1` | Writes `THIRD-PARTY-NOTICES.md` again, after adding, removing or updating a package, or moving `global.json`'s SDK. |
 | `pwsh scripts/mark-icon.ps1` | Draws the program's icon, `src/Thermi.Windows/thermi.ico`, the README's logo in `docs/images` and the MSIs' pictures in `src/Thermi.Installer`, after changing thermi's mark. |
 | `pwsh scripts/install.ps1` | Installs this build on your PC, as yourself; it asks for admin rights once. `-SensorsOnly` installs the sensors and `thermi-cli` alone; `-CrashTest` a build that can be made to crash, for the release check "A crash report", which no release ships; `-Uninstall` removes it. |
 | `pwsh scripts/updates.ps1 <command>` | Packs a version and its MSIs, makes keys, and pulls the update channels' levers: `docs/RELEASES.md`. |
 | `thermi-sensors --dump <file> [--seconds <n>]` | Saves what the sensors read now, or a series of one snapshot a second, to report a bug or record test data. As administrator it sees everything; without, it records the no-admin case. |
-| `thermi-sensors --frames <file> --seconds <n>` | As administrator, records every present for n seconds, to replay frames in tests. It never records a process's name. |
+| `thermi-sensors --frames <file> --seconds <n>` | As administrator, or on Linux as root with the service stopped, records every present for n seconds, to replay frames in tests. It never records a process's name. |
 | `thermi-sensors --tree <folder> [--seconds <n>]` | On Linux, copies the files under `/sys` and `/proc` the sensors read, and NVML's answers, a folder a second, for tests to replay. Run it with `sudo` for the service's view, or as yourself for a plain user's. |
 | `thermi-sensors --root <tree> [--dump <file>]` | On Linux, reads a saved tree in place of the kernel's files: with `--dump`, to see what the service makes of it; with `--console`, to serve it. |
 | `thermi-sensors --console` | On Linux, serves the readings on a socket of your own, `$XDG_RUNTIME_DIR/thermi/sensors.sock`, which thermi reads where the service's is missing or stopped. |
@@ -107,9 +108,9 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | No secret anywhere in the history: a finding is revoked, then removed, and only a proven false positive is allowed, in `.gitleaks.toml`, with its reason. | gitleaks in `.github/workflows/security.yml` |
 | Recordings and snapshots name no PC, person or network: no machine or user names, user folders, addresses, serial numbers or Wi-Fi names, and a network adapter's id is a made-up GUID. | `RepoRulesTests` |
 | `thermi-cli` never elevates, installs anything or starts a service itself. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too (`docs/adr/0019-linux.md`). | `RepoRulesTests` |
-| Only the files listed open a connection or look a name up, each with why: the update check, the downloads of the driver and the machine MSI, the ping an item asks for. A new one is said in the README's Privacy. | `RepoRulesTests` |
+| Only the files listed open a connection or look a name up, each with why: the update check, the downloads of the driver and the machine MSI, the ping an item asks for. A new one is said in `docs/PRIVACY.md`. | `RepoRulesTests` |
 | Every answer of the agents' contract validates against its schema, and a schema only grows. | `ContractTests` |
-| `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. | `scripts/notices.ps1 -Check` in `scripts/check.ps1` |
+| `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. Every Windows build and MSI carries it and `LICENSE` beside the programs, as the Linux packages do. | `scripts/notices.ps1 -Check` in `scripts/check.ps1`; `Assert-Notices` in `scripts/publish.ps1` |
 | thermi's version lives only in `Directory.Build.props`, and About shows it. | `BridgeContractTests` |
 | Every agent brief pins its model. | `RepoRulesTests` |
 | Every text a user reads is a member of an enum marked `[Translated]`, and every translation has every text of the English one, with the same blanks, and no others. None is blank or names the driver's product, and one left as English says why in its comment. | `RepoRulesTests` |

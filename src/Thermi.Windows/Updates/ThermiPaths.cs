@@ -67,6 +67,23 @@ internal static class ThermiPaths
     public static bool RunsInstalled() =>
         Updates is null || (ReleaseVersion.Parse(BuildVersion.Of(typeof(ThermiPaths).Assembly)) is { } own && LauncherStarts(own));
 
+    /// <summary>
+    /// Whether the state says this process's version is the one installed, and that it came urgent or by hand, so an overlay
+    /// still on the version before switches to it at its next quiet frame rather than after idle minutes.
+    /// </summary>
+    public static bool InstalledAtOnce()
+    {
+        try
+        {
+            return State() is { } copy && UpdateState.Read(File.ReadAllText(copy)) is { InstalledUrgent: true } state
+                && state.Installed == ReleaseVersion.Parse(BuildVersion.Of(typeof(ThermiPaths).Assembly));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Whether <paramref name="path"/> is one of thermi's: an overlay and its window may run from either.</summary>
     public static bool IsThermi(string path) =>
         string.Equals(path, Own, StringComparison.OrdinalIgnoreCase) || string.Equals(path, Launcher, StringComparison.OrdinalIgnoreCase);

@@ -5,17 +5,18 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Thermi.Windows.Win32;
 
 /// <summary>
-/// Makes a top-level window of a class <see cref="HiddenWindow.Register"/> registered in thermi's module, titled thermi:
-/// shown or not as its styles and its owner say, as the overlays, the drag's ghost and the settings window are.
+/// Makes a top-level window of a class <see cref="HiddenWindow.Register"/> registered in thermi's module, titled thermi
+/// unless it says otherwise: shown or not as its styles and its owner say, as the overlays, the drag's ghost and the
+/// settings window are.
 /// </summary>
 internal static class TopLevelWindow
 {
-    public static unsafe HWND Create(string className, WINDOW_EX_STYLE style, WINDOW_STYLE kind)
+    public static unsafe HWND Create(string className, WINDOW_EX_STYLE style, WINDOW_STYLE kind, string title = "thermi")
     {
         fixed (char* name = className)
-        fixed (char* title = "thermi")
+        fixed (char* text = title)
         {
-            return PInvoke.CreateWindowEx(style, name, title, kind, 0, 0, 0, 0, HWND.Null, HMENU.Null, HiddenWindow.Instance, null);
+            return PInvoke.CreateWindowEx(style, name, text, kind, 0, 0, 0, 0, HWND.Null, HMENU.Null, HiddenWindow.Instance, null);
         }
     }
 

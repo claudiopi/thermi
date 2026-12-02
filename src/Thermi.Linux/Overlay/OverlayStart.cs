@@ -9,10 +9,15 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Kwin;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.Sway;
+using Thermi.Linux.X11;
+using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Overlay;
 
@@ -37,6 +42,30 @@ internal static class OverlayStart
 
     // How long the notice's server has to take it, past which thermi ends without it, as every server answers in far less.
     private static readonly TimeSpan NoticeBound = TimeSpan.FromSeconds(5);
+
+    // The service's readings with the game's sensors and the ping added.
+    private static (PingFeed Sensors, GameFeed Games) SensorsOf(TimeProvider time, ILoggerFactory logs)
+    {
+        var games = new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()));
+        return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
+    }
+
+    // What tells the apps' windows lasts as the overlay does, as KWin runs a script of thermi's until it ends.
+    private static IDisposable? FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace, ILogger log)
+    {
+        var processes = new AppProcesses(trace.Time);
+        games.Apps = kind switch
+        {
+            SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
+            SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
+            SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
+            SurfaceKind.Layer when SwayApps.Find() is { } sway => new SwayApps(sway, processes, trace.Time, log),
+            SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
+            _ => null,
+        };
+        games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
+        return games.Apps as IDisposable;
+    }
 
     public static async Task<int> RunAsync(OverlayRequest request, TimeProvider time)
     {
@@ -63,14 +92,14 @@ internal static class OverlayStart
                 return CannotShowCode;
             }
 
-            var sensors = new PingFeed(
-                new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+            var (sensors, games) = SensorsOf(time, logs);
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);
-            var code = await RunHostAsync(bus, store, sensors, start, request.Trace, time, logs);
+            var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
+            var code = await RunHostAsync(bus, store, (sensors, games), start, trace, logs, log);
             await stop.CancelAsync();
             await reading;
             return code;
@@ -78,11 +107,20 @@ internal static class OverlayStart
     }
 
     private static async Task<int> RunHostAsync(
-        Gio.DBusConnection bus, ConfigStore store, PingFeed sensors, ThermiStart start, bool trace, TimeProvider time, ILoggerFactory logs)
+        Gio.DBusConnection bus,
+        ConfigStore store,
+        (PingFeed Sensors, GameFeed Games) feeds,
+        ThermiStart start,
+        TraceEvents trace,
+        ILoggerFactory logs,
+        ILogger log)
     {
+        var (sensors, games) = feeds;
+        var time = trace.Time;
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
         await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
-        using var host = new OverlayHost(bus, settings, sensors, new TraceEvents(time, trace ? Console.Error : null), logs.CreateLogger<OverlayHost>(), start);
+        using var host = new OverlayHost(bus, settings, sensors, () => games.Game, trace, logs.CreateLogger<OverlayHost>(), start);
+        using var told = FollowGames(games, start.Kind, bus, trace, log);
 
         // Each reading goes into the history as it comes, whatever the overlays show, and the tick closes a minute no reading did.
         void Recorded(object? sender, EventArgs e)
@@ -93,6 +131,7 @@ internal static class OverlayStart
         sensors.Received += Recorded;
         using var ticks = time.CreateTimer(_ => archive.Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
+        // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
         sensors.Follow(() => settings.Loaded ? settings.Config : null);
         var code = host.Run();
         sensors.Follow(null);
@@ -107,14 +146,14 @@ internal static class OverlayStart
         return SessionBus.HasOwner(ShellLink.Name);
     }
 
-    // A first start is one that found no settings, which thermi then writes. One in a GNOME session whose Shell has not read
-    // the extension yet, as when the package came after the person signed in, shows only that a sign-in is owed: the
+    // A first start is one that found no settings, which thermi then writes. One in a GNOME session whose next sign-in alone
+    // shows the overlay, as when the package came after the person signed in, shows only that a sign-in is owed: the
     // welcome waits for the start after it, which shows the overlay.
     private static bool FirstStart(SurfaceKind kind)
     {
         var owed = Path.Combine(UserFolders.State, "thermi", "welcome-owed");
         var first = !File.Exists(ConfigStore.DefaultPath) || File.Exists(owed);
-        if (first && kind == SurfaceKind.Shell && LinuxAgentEnvironment.ExtensionUnread())
+        if (first && kind == SurfaceKind.Shell && ShellSettings.NextSignInShows(LinuxAgentEnvironment.ExtensionUnread()))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(owed)!);
             File.WriteAllText(owed, "");

@@ -20,8 +20,8 @@ namespace Thermi.Windows.Overlay;
 /// The overlay process's one hidden top-level window, of class <c>thermi-host</c>, which other processes find by that
 /// class: it receives "show", "launch" and "hotkey status" from them, <c>TaskbarCreated</c> and the hotkeys, and owns the tray
 /// icons whatever shows, which a message-only window could not. It runs the one message loop, the once-a-second tick and
-/// the paint throttle every overlay shares, keeps one <see cref="OverlayWindow"/> per overlay of the settings, and shows
-/// each as Core's <see cref="OverlayVisibility"/> says.
+/// the paint throttle every overlay shares, keeps one <see cref="OverlayWindow"/> per overlay of the settings and per copy
+/// of a mirrored one, and shows each as Core's <see cref="OverlayVisibility"/> says.
 /// </summary>
 internal sealed partial class OverlayHost : IDisposable
 {
@@ -77,9 +77,10 @@ internal sealed partial class OverlayHost : IDisposable
             Point = _link.Point,
             Shown = () => WindowDragShow.Boxes(_overlays),
             Settle = (before, after) => Scene(after, _desktop.Screens()).Settled(before, after, culture, WindowDragShow.Boxes(_overlays)),
-            JoinAt = (overlay, cursor, within) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, within) : new DropTarget(overlay, null),
+            OverlayOf = window => window < _overlays.Count ? _overlays[window].Shown.Overlay : window,
+            JoinAt = (window, cursor, within) => window < _overlays.Count ? _overlays[window].JoinAt(cursor, within) : new DropTarget(window, null),
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
-            Menu = (overlay, item) => Tray?.Menu(overlay, item: item),
+            Menu = (window, item) => Tray?.Menu(_overlays[window].Shown.Overlay, item: item, window: window),
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
         };
         _settings.Changed += SettingsChanged;
@@ -350,18 +351,19 @@ internal sealed partial class OverlayHost : IDisposable
         }
 
         var config = _settings.Config;
-        OnePerOverlay(config);
-
         var screens = _desktop.Screens();
         var scene = Scene(config, screens);
+        var windows = scene.View;
+        OnePerWindow(windows);
+
         var editing = _link.Editing(config.Overlays.Count);
-        var (fullScreen, remote) = Covered(config, screens);
-        var shown = _visibility.Decide(config, fullScreen, remote);
+        var (fullScreen, remote) = Covered(windows.Config, screens);
+        var shown = _visibility.Decide(windows.Config, fullScreen, remote);
         for (var at = 0; at < _overlays.Count; at++)
         {
             if (shown[at] == OverlayShown.Shown)
             {
-                _overlays[at].Marks = _link.Marks(at, editing, config.Overlays[at], scene.LightTaskbar, scene.Accent);
+                _overlays[at].Marks = _link.Marks(windows.Shown[at].Overlay, editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
                 _overlays[at].Repaint(scene);
             }
             else
@@ -372,20 +374,6 @@ internal sealed partial class OverlayHost : IDisposable
 
         Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
         _log.Painted();
-    }
-
-    private void OnePerOverlay(Core.Settings.ThermiConfig config)
-    {
-        while (_overlays.Count < config.Overlays.Count)
-        {
-            _overlays.Add(new OverlayWindow(_overlays.Count, _settings, _actions, _log));
-        }
-
-        while (_overlays.Count > config.Overlays.Count)
-        {
-            _overlays[^1].Dispose();
-            _overlays.RemoveAt(_overlays.Count - 1);
-        }
     }
 
     private OverlayScene Scene(Core.Settings.ThermiConfig config, IReadOnlyList<Screen> screens) =>

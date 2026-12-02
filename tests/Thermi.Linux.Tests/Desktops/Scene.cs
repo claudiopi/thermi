@@ -70,9 +70,27 @@ internal sealed partial record Scene(TestDesktop Desktop, SessionProcess Thermi,
     /// <summary>
     /// The pixels of the picture the screen shows otherwise at <paramref name="at"/>: 0 when the overlay shows there as
     /// painted. On GNOME's top bar, where Core's snaps put it; on another panel, the fewest at any height the picture's own
-    /// from its top.
+    /// from its top. Where it differs, the pictures and thermi's trace are kept, as no rerun shows them.
     /// </summary>
     public async Task<long> DifferingAtAsync(Position at, CancellationToken cancel)
+    {
+        var differing = await DifferingAsync(at, cancel);
+        if (differing > 0)
+        {
+            var test = string.Concat((TestContext.Current.Test?.TestDisplayName ?? "scene").Select(c => char.IsLetterOrDigit(c) ? c : '-'));
+            var kept = Directory.CreateDirectory(Path.Combine(Built.Root, "TestResults", "scenes", test));
+            foreach (var (file, name) in new[] { (Before, "before.png"), (Screen, "screen.png"), (Picture, "picture.png") })
+            {
+                File.Copy(file, Path.Combine(kept.FullName, name), overwrite: true);
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(kept.FullName, $"thermi-{at.X}-{at.Y}-{differing}.txt"), Thermi.Error.Text, cancel);
+        }
+
+        return differing;
+    }
+
+    private async Task<long> DifferingAsync(Position at, CancellationToken cancel)
     {
         var (_, height) = at == OnPanel ? await Pictures.SizeAsync(Desktop.Session, Picture, cancel) : (0, 0);
         if (at == OnPanel && Desktop.Kind is DesktopKind.Gnome or DesktopKind.GnomeX11)

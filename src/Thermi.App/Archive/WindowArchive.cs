@@ -1,4 +1,4 @@
-using Thermi.App.Archive;
+using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
@@ -6,7 +6,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 
-namespace Thermi.App.Window;
+namespace Thermi.App.Archive;
 
 /// <summary>
 /// A span of an item's chart as the history holds it, ready for <see cref="WindowCharts.Archived"/>: the span chosen, its

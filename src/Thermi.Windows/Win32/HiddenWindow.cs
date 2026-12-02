@@ -58,9 +58,23 @@ internal static class HiddenWindow
         lpszClassName = className,
     };
 
-    /// <summary>Makes a hidden tool window of a registered class, which never shows, on the taskbar or anywhere.</summary>
+    /// <summary>
+    /// Makes a hidden tool window of a registered class, which never shows, on the taskbar or anywhere, titled with its
+    /// version's program, which <see cref="ProgramOf"/> reads.
+    /// </summary>
     public static HWND Create(string className) =>
-        TopLevelWindow.Create(className, WINDOW_EX_STYLE.WS_EX_TOOLWINDOW, WINDOW_STYLE.WS_POPUP);
+        TopLevelWindow.Create(className, WINDOW_EX_STYLE.WS_EX_TOOLWINDOW, WINDOW_STYLE.WS_POPUP, ThermiPaths.Own);
+
+    /// <summary>
+    /// The version's program a hidden window of thermi's names: both versions' processes started from the fixed launcher
+    /// have its path, so only this tells one from the other.
+    /// </summary>
+    internal static string ProgramOf(HWND window)
+    {
+        Span<char> title = stackalloc char[1024];
+        var length = PInvoke.GetWindowText(window, title);
+        return new string(title[..Math.Max(0, length)]);
+    }
 
     /// <summary>
     /// Sends <paramref name="message"/> to the window of that class and waits up to 500 ms for its answer: null when there
@@ -207,7 +221,10 @@ internal static class HiddenWindow
     /// <summary>Whether <paramref name="window"/> is of a thermi like this one: this process, or another of the same program.</summary>
     internal static bool SameProgram(HWND window) => PInvoke.GetWindowThreadProcessId(window, out var id) != 0 && SameProgram(id);
 
-    /// <summary>Whether the process is a thermi like this one: this process, or another of the same program.</summary>
+    /// <summary>
+    /// Whether the process is a thermi like this one: this process, or another of the same program. Two versions behind the
+    /// one launcher both pass, as their messages are still thermi's own; only <see cref="ProgramOf"/> tells them apart.
+    /// </summary>
     internal static bool SameProgram(uint id) => id == (uint)Environment.ProcessId || (PathOf(id) is { } path && ThermiPaths.IsThermi(path));
 
     /// <summary>The full path of the process's executable, or null when it is gone or Windows will not say.</summary>

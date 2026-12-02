@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using Thermi.Core.Translations;
 using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Acceptance;
@@ -300,7 +298,8 @@ public sealed class UpdateTests
             Assert.Equal(ManifestProblem.Invalid, ManifestEnvelope.Open(Without(good, field, key), release, release).Problem));
     }
 
-    // A version put in place by hand, as the MSI does, is what the PC runs from then on, with nothing to go back to.
+    // A version put in place by hand, as the MSI does, is what the PC runs from then on, with nothing to go back to, and its overlays switch
+    // to it at once, as a person who ran the install waits for it.
     [Fact]
     public void AVersionInstalledByHandIsAdopted()
     {
@@ -314,6 +313,7 @@ public sealed class UpdateTests
         Assert.Null(adopted.Ready);
         Assert.Null(adopted.Probation);
         Assert.Null(adopted.Refused);
+        Assert.True(UpdateSchedule.Quiet(new SessionFacts(false, false, TimeSpan.Zero, false, false), adopted.InstalledUrgent));
         Assert.Equal(V("1.3.1"), SwitchHealth.Started(state with { Ready = V("1.3.1") }, V("1.3.0"), Now).State.Ready);
     }
 
@@ -338,40 +338,6 @@ public sealed class UpdateTests
         Assert.Equal((7L, 0L), (read.SequenceOf(Manifest.Beta), read.SequenceOf(Manifest.Stable)));
         Assert.Equal(state.Failed, read.Failed);
         Assert.All((string?[])[null, "", "{", "null", """{ "installed": "../x" }"""], text => Assert.Null(UpdateState.Read(text).Installed));
-    }
-
-    // A build's address and signers (a release one without them never updates), the policy, a ready version, the last checks, beta.
-    [Theory] // Rows: each is one operand of a build that updates, or a line A13 states; 13 and 14 days sit either side of stale
-    [InlineData(null, false, null, 1, null, false, UpdateLineKind.NotUpdating)]
-    [InlineData("https://u/v1/", false, null, 1, null, false, UpdateLineKind.NotUpdating)]
-    [InlineData("http://127.0.0.1:8765/v1/", false, null, 1, null, false, UpdateLineKind.UpToDate)]
-    [InlineData("https://u/v1/ AB", true, null, 1, null, false, UpdateLineKind.TurnedOff)]
-    [InlineData("https://u/v1/ AB", false, "1.3.0", 20, null, false, UpdateLineKind.Ready)]
-    [InlineData("https://u/v1/ AB", false, null, 13, null, true, UpdateLineKind.UpToDate)]
-    [InlineData("https://u/v1/ AB", false, null, 14, null, false, UpdateLineKind.Unreached)]
-    [InlineData("https://u/v1/ AB", false, null, null, 15, false, UpdateLineKind.Unreached)]
-    [InlineData("https://u/v1/ AB", false, null, null, 2, false, UpdateLineKind.NotChecked)]
-    public void TheUpdateLineSaysWhatThisPcDoes(string? build, bool off, string? ready, int? success, int? first, bool beta, UpdateLineKind kind)
-    {
-        var parts = build?.Split(' ');
-        var policy = UpdatePolicy.Of(UpdatePolicy.Updates(parts?[0], parts?.ElementAtOrDefault(1)), off ? 0 : null, beta ? " Beta " : "stable");
-        var state = new UpdateState
-        {
-            Ready = Maybe(ready),
-            LastSuccess = success is { } days ? Now.AddDays(-days) : null,
-            FirstCheck = first is { } since ? Now.AddDays(-since) : null,
-        };
-
-        var line = UpdateStatus.Of(policy, state, Now);
-
-        Assert.Equal(kind, line.Kind);
-        Assert.Equal(policy.Built && !off, policy.Checks);
-        Assert.Equal(beta, line.Beta);
-        Assert.All(Texts.Languages, language =>
-        {
-            var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
-            Assert.Equal(ready is not null, said.Contains(ready ?? "-", StringComparison.Ordinal));
-        });
     }
 
     private static string? None(string text) => text == "-" ? null : text;

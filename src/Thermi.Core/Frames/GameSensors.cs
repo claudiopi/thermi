@@ -8,8 +8,9 @@ namespace Thermi.Core.Frames;
 /// The sensors of a device of thermi's own, the game, that every reader of frames adds to each snapshot as it adds the
 /// PC's (<see cref="SystemSensors"/>): the FPS, frame time and lows of the app in front, found among the frame slots by its
 /// process or as the parent of the one that presents for it, as a browser's. They read nothing while nothing in front
-/// presents, not a number while the service cannot read frames, and minus infinity while its host has no rights to, so the
-/// window can say which; the lows read plus infinity from a service of an earlier version, which sends none.
+/// presents, not a number while the service cannot read frames and says no reason, and a value of their own for each
+/// reason it says, minus infinity for a host with no rights to and a number below 0 for each of Linux's, so the window can
+/// say which; the lows read plus infinity from a service of an earlier version, which sends none.
 /// </summary>
 public static class GameSensors
 {
@@ -29,6 +30,29 @@ public static class GameSensors
     /// <summary>What the lows read from a service of an earlier version, which sends FPS but no lows: no number, nor any other.</summary>
     public const double NoLows = double.PositiveInfinity;
 
+    /// <summary>What the game's sensors read while another process holds Linux's frames' socket: below 0, so no reading.</summary>
+    public const double NameHeld = -2;
+
+    /// <summary>What they read on a Linux kernel before 6.5, which tells the service no connection's process.</summary>
+    public const double OldKernel = -3;
+
+    /// <summary>What they read where no thermi Vulkan layer is installed, as with <c>thermi-sensors</c> alone.</summary>
+    public const double NoLayer = -4;
+
+    /// <summary>What they read from a <c>thermi-sensors --console</c> of a person's own, which reads no frames.</summary>
+    public const double Console = -5;
+
+    private static readonly Dictionary<double, FrameBlock> Blocks = new()
+    {
+        [NoRights] = FrameBlock.NoRights,
+        [NameHeld] = FrameBlock.NameHeld,
+        [OldKernel] = FrameBlock.OldKernel,
+        [NoLayer] = FrameBlock.NoLayer,
+        [Console] = FrameBlock.Console,
+    };
+
+    private static readonly Dictionary<FrameBlock, double> Values = Blocks.ToDictionary(pair => pair.Value, pair => pair.Key);
+
     public const string OnePercentLowId = "/game/0/framerate/1";
 
     public const string PointOnePercentLowId = "/game/0/framerate/2";
@@ -43,7 +67,8 @@ public static class GameSensors
         ArgumentNullException.ThrowIfNull(snapshot);
         var rates = FrameSlots.Read(snapshot);
         var rate = front is { } process && rates is not null ? RateOf(rates, process) : null;
-        var none = rates is not null ? (double?)null : FrameSlots.NeedRights(snapshot) ? NoRights : double.NaN;
+        var none = rates is not null ? (double?)null
+            : FrameSlots.BlockOf(snapshot) is { } block && Values.TryGetValue(block, out var said) ? said : double.NaN;
         return snapshot with
         {
             Sensors =
@@ -59,8 +84,24 @@ public static class GameSensors
 
     public static bool Is(RawSensor sensor) => sensor.HardwareType == HardwareType;
 
+    /// <summary>Whether <paramref name="sensor"/> is one of the game's that reads below 0, which says why it reads nothing.</summary>
+    public static bool Says(RawSensor sensor) => Is(sensor) && sensor.Value < 0;
+
     /// <summary>
-    /// Whether a snapshot comes from a reader that reads no frames at all, as Linux's, which adds no game sensors; a reader
+    /// Whether <paramref name="snapshot"/>'s host reads frames, and where it cannot, why, if it says, from the game's sensors
+    /// a reader made of its slots.
+    /// </summary>
+    public static (bool Read, FrameBlock? Block) FramesOf(Snapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var fps = snapshot.Sensors.FirstOrDefault(sensor => sensor.Id == FpsId);
+        return fps is null || fps.Value is double.NaN ? (false, null)
+            : fps.Value is { } value && Blocks.TryGetValue(value, out var block) ? (false, block)
+            : (true, null);
+    }
+
+    /// <summary>
+    /// Whether a snapshot comes from a reader that reads no frames at all, as macOS's or a Linux service from before them, which adds no game sensors; a reader
     /// that reads them adds them to every snapshot, read or not.
     /// </summary>
     public static bool Unread(Snapshot? snapshot) => snapshot is not null && !snapshot.Sensors.Any(Is);

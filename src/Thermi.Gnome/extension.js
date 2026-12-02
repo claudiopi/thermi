@@ -8,12 +8,14 @@ import {ON_X11, boxShape, coverWindows, isShape, leftShape, showShape} from './c
 import {ThermiDesktop} from './desktop.js';
 import {closeMenu, openMenu, refuseMenu} from './overlayMenu.js';
 import {PointerWatch} from './pointerWatch.js';
+import {appWindows, keptBoxes, monitorParts} from './screens.js';
 import {OVERLAY, PATH, answer, finite, place, refusePicture, refuseUnless, setPicture, tell, under, unplaced} from './protocol.js';
 
 // thermi's surface on GNOME Shell (docs/adr/0019-linux.md): it shows what thermi paints, where thermi says, and passes
-// the pointer, the monitors and the menu's choice back; its icons in the top bar and its hotkeys are desktop.js'. It
-// decides nothing. The protocol's version is metadata.json's thermi-protocol; it only grows, as thermi calls only what
-// the running extension declares, which after an update is the earlier one until the next sign-in.
+// the pointer, the monitors, the apps' windows and the menu's choice back; its icons in the top bar and its hotkeys are
+// desktop.js'. It decides only whether a window fills its monitor (screens.js). The protocol's version is metadata.json's
+// thermi-protocol; it only grows, as thermi calls only what the running extension declares, which after an update is
+// the earlier one until the next sign-in.
 const SHELL = 'io.github.claudiopi.thermi.Shell';
 const XML = `<node><interface name="${SHELL}">
   <property name="Protocol" type="u" access="read"/>
@@ -30,6 +32,7 @@ const XML = `<node><interface name="${SHELL}">
   <method name="Copy"><arg type="ay" direction="in"/></method>
   <method name="Monitors"><arg type="a(ddddddbbdddddd)" direction="out"/></method>
   <method name="Watch"><arg type="b" direction="in"/></method>
+  <method name="Windows"><arg type="a(iibbb)" direction="out"/></method>
   <method name="Activation"><arg type="u" direction="in"/><arg type="s" direction="out"/></method>
   <signal name="Ready"><arg type="u"/></signal>
   <signal name="Pointer"><arg type="u"/><arg type="s"/><arg type="d"/><arg type="d"/><arg type="u"/><arg type="u"/>
@@ -52,10 +55,6 @@ function modal(box) {
     const grab = global.stage.get_grab_actor();
     return Main.modalCount > 0 || (grab !== null && grab !== box);
 }
-
-// The top bar's boxes no overlay covers, in the order Monitors tells them: the clock, the system menu, and Activities
-// with what sits beside it.
-const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox, Main.panel._leftBox];
 
 export default class ThermiExtension extends Extension {
     enable() {
@@ -140,23 +139,13 @@ export default class ThermiExtension extends Extension {
         this._answer(invocation, () => this._pointer.set(...args));
     }
 
-    // Each monitor, with the top bar's height on the one that shows it, and the left and right edges of each of the bar's
-    // boxes no overlay covers.
     Monitors() {
-        const panel = Main.layoutManager.panelBox;
-        const kept = keptBoxes().flatMap(box => {
-            const [left] = box.get_transformed_position();
-            const [width] = box.get_transformed_size();
-            return [left, left + width];
-        });
-        return Main.layoutManager.monitors.map(monitor => {
-            const bar = monitor.index === Main.layoutManager.primaryIndex && panel.visible;
-            return [
-                monitor.x, monitor.y, monitor.width, monitor.height, monitor.geometry_scale, bar ? panel.height : 0,
-                monitor.index === Main.layoutManager.primaryIndex, global.display.get_monitor_in_fullscreen(monitor.index),
-                ...bar ? kept : kept.map(() => 0),
-            ];
-        });
+        return monitorParts();
+    }
+
+    // To thermi alone, as Wayland tells no program another's windows.
+    WindowsAsync(args, invocation) {
+        this._answer(invocation, () => new GLib.Variant('(a(iibbb))', [appWindows()]));
     }
 
     // A token for a program thermi starts on a person's click at a time of the Shell's, as the dash's own launches take

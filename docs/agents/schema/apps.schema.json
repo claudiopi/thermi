@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli apps, schema 1",
+  "type": "object",
+  "properties": {
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "knownGame": {
+            "type": "boolean"
+          },
+          "marked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "knownGame",
+          "marked"
+        ]
+      }
+    },
+    "schema": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "apps"
+  ]
+}

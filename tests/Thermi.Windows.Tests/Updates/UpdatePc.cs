@@ -51,7 +51,7 @@ internal sealed class UpdatePc : IAsyncDisposable
 
     public WaitingClock Clock { get; } = new(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
 
-    public (object? Updates, object? Channel) Policy { get; set; }
+    public (object? Updates, object? Channel, object? Installed) Policy { get; set; }
 
     public bool Metered { get; set; }
 
@@ -114,13 +114,16 @@ internal sealed class UpdatePc : IAsyncDisposable
     /// <summary>The arguments of each watchdog the service would have started, joined by spaces.</summary>
     public List<string> WatchdogArguments { get; } = [];
 
-    /// <summary>A build with the test's keys built in, or one without, which never updates itself.</summary>
-    public UpdateBuild Build(bool keys = true, bool catalog = false, ReleaseVersion? version = null) => keys
+    /// <summary>
+    /// A build with the test's keys built in, or one without, which never updates itself; a release build, given a catalog,
+    /// takes one <paramref name="signer"/> signed, <see cref="Thumbprint"/> unless said.
+    /// </summary>
+    public UpdateBuild Build(bool keys = true, bool catalog = false, ReleaseVersion? version = null, string signer = Thumbprint) => keys
         ? new UpdateBuild(
             Channel.Address,
             _release.ExportSubjectPublicKeyInfo(),
             _backup.ExportSubjectPublicKeyInfo(),
-            catalog ? [Thumbprint] : null,
+            catalog ? [signer] : null,
             version ?? Running,
             "x64")
         : new UpdateBuild(null, null, [], Signers: null, version ?? Running, "x64");
@@ -163,9 +166,15 @@ internal sealed class UpdatePc : IAsyncDisposable
             change?.Invoke(zip);
         }
 
-        var path = $"/v1/zips/{version}/thermi-{version}-x64.zip";
-        Channel.Serve(path, bytes.ToArray());
-        return new Package(new Uri(Channel.Address, path), bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes.ToArray())));
+        return Serve(version, bytes.ToArray());
+    }
+
+    /// <summary>A zip of <paramref name="version"/> made of <paramref name="folder"/>, as the release packs it, served as the other.</summary>
+    public Package Zip(ReleaseVersion version, string folder)
+    {
+        using var bytes = new MemoryStream();
+        ZipFile.CreateFromDirectory(folder, bytes);
+        return Serve(version, bytes.ToArray());
     }
 
     /// <summary>A manifest of the stable channel offering <paramref name="version"/>, expiring in 30 days.</summary>
@@ -194,6 +203,13 @@ internal sealed class UpdatePc : IAsyncDisposable
         _release.Dispose();
         _backup.Dispose();
         Directory.Delete(Top, recursive: true);
+    }
+
+    private Package Serve(ReleaseVersion version, byte[] zip)
+    {
+        var path = $"/v1/zips/{version}/thermi-{version}-x64.zip";
+        Channel.Serve(path, zip);
+        return new Package(new Uri(Channel.Address, path), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip)));
     }
 
     private static void Write(ZipArchive zip, string name, string text)

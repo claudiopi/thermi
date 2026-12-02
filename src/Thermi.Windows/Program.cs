@@ -123,7 +123,7 @@ internal static class Program
         if (!first || request.Ask == LaunchAsk.Hide)
         {
             single.Dispose();
-            return !first && !WindowLink.AskLaunched(request.Ask) && request.Ask == LaunchAsk.Open
+            return !first && !await WindowLink.AskLaunchedAsync(request.Ask, time, ThermiPaths.InstalledAtOnce) && request.Ask == LaunchAsk.Open
                 ? await RunWindowAsync(new SettingsRequest(0, request.Trace, Pseudo: false), time)
                 : 0;
         }

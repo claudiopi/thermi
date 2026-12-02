@@ -36,6 +36,8 @@ public sealed partial class RepoRulesTests
     // The files of the Linux projects that call no Linux-only API, and why each stays there all the same.
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
+        ["Thermi.Linux/Agents/FoundSurfaces.cs"] = "the surfaces the overlay found, kept in the session's runtime folder, as Linux's sessions have",
+        ["Thermi.Linux/Agents/OverlayGame.cs"] = "the game the overlay picked, asked on the session's bus, as only it may ask a Linux desktop",
         ["Thermi.Linux/Agents/LinuxAbout.cs"] = "the channel as the files of apt's and dnf's repositories name it, which only Linux's packages write",
         ["Thermi.Linux/Agents/LinuxReport.cs"] =
             "a report's journal, cores and Wi-Fi networks, from journalctl, coredumpctl, apport's folder, find and nmcli, which only Linux has",
@@ -43,6 +45,7 @@ public sealed partial class RepoRulesTests
             "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl, nmcli and find, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",
         ["Thermi.Linux/Commands/Preview.cs"] = "thermi preview on Linux: the shared preview painted by Linux's Cairo painter, as Windows' paints it with GDI+",
+        ["Thermi.Linux/Frames/ToldApps.cs"] = "the windows a Linux desktop tells, as GNOME's extension, KWin's script and Sway's tree tell them",
         ["Thermi.Linux/Gnome/ShellSurfaces.cs"] = "GNOME's surfaces, thermi's Shell extension, spoken to through the link to it on the session's bus",
         ["Thermi.Linux/Gnome/ShellIcons.cs"] = "thermi's icons in GNOME's top bar, which only its Shell extension shows",
         ["Thermi.Linux/Gnome/ShellFace.cs"] = "what thermi's GNOME Shell extension declares on the session's bus, read from its introspection",
@@ -63,6 +66,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/X11/RootWatch.cs"] = "what an X11 window manager says on the root window, read on thermi's own XCB connection",
         ["Thermi.Sensors.Linux/Reading/ChipKinds.cs"] = "what each of the kernel's hwmon drivers measures, by the name only Linux gives it",
         ["Thermi.Sensors.Linux/Reading/ChipPace.cs"] = "how often a board's hwmon chip is read, by what its Linux driver costs the CPU",
+        ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
+        ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
     };
 

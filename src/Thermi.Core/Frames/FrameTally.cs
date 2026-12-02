@@ -29,6 +29,9 @@ public enum PresentSource
     /// menus.
     /// </summary>
     KernelBlitRect,
+
+    /// <summary>thermi's Vulkan layer on Linux, which a process presents through (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md).</summary>
+    Layer,
 }
 
 /// <summary>

@@ -9,8 +9,8 @@ using Windows.Win32;
 
 namespace Thermi.Windows.Overlay;
 
-// What the overlay's window shows, drawn only when it would show something else, and its own frames resting while
-// nobody can see it.
+// What the overlay's window shows, its overlay or a copy of it, drawn only when it would show something else, and its own
+// frames resting while nobody can see it.
 internal sealed partial class OverlayWindow
 {
     // The one record of the last draw, and the size of its picture, which a hidden overlay keeps for the tray to copy.
@@ -85,4 +85,9 @@ internal sealed partial class OverlayWindow
         OverlayGestures.HoldCorner(bitmap, overlay, frame.Scale);
         return bitmap;
     }
+
+    // A deleted overlay's window lives until the next paint lets it go. A copy is pressed where it shows.
+    private OverlayConfig? Overlay =>
+        Shown.Copy ? (_scene?.View.Config.Overlays.ElementAtOrDefault(_index) is { } copy && Shown.Overlay < _settings.Config.Overlays.Count ? copy : null)
+        : _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
 }

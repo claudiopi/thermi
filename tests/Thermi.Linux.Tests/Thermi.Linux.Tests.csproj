@@ -34,4 +34,18 @@
     <ProjectReference Include="..\..\src\Thermi.Sensors.Linux\Thermi.Sensors.Linux.csproj" />
   </ItemGroup>
 
+  <!-- thermi's Vulkan layer, beside the tests, and the tests' Vulkan program that presents through it. -->
+  <Import Project="..\..\src\Thermi.Frames.Layer\Thermi.Frames.Layer.targets" />
+
+  <!-- xdg-shell's client code, which wayland-scanner writes from the protocol wayland-protocols installs. -->
+  <Target Name="BuildPresenter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"
+          Inputs="Frames\presenter.c;Frames\presenter-wayland.c;Frames\presenter.h" Outputs="$(OutDir)presenter">
+    <PropertyGroup>
+      <PresenterShell>$(IntermediateOutputPath)xdg-shell</PresenterShell>
+      <PresenterProtocol>%24(pkg-config --variable=pkgdatadir wayland-protocols)/stable/xdg-shell/xdg-shell.xml</PresenterProtocol>
+    </PropertyGroup>
+    <Exec Command="wayland-scanner client-header &quot;$(PresenterProtocol)&quot; &quot;$(PresenterShell).h&quot; &amp;&amp; wayland-scanner private-code &quot;$(PresenterProtocol)&quot; &quot;$(PresenterShell).c&quot;" />
+    <Exec Command="cc -std=gnu11 -O2 -Wall -Wextra -Werror -I&quot;$(IntermediateOutputPath)&quot; -o &quot;$(OutDir)presenter&quot; Frames/presenter.c Frames/presenter-wayland.c &quot;$(PresenterShell).c&quot; -lvulkan -lxcb -lwayland-client -lpthread" />
+  </Target>
+
 </Project>

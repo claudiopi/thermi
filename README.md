@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/claudiopi/thermi/stats/badges/license.json"></a>
 </p>
 
-A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows and Linux, with the game's FPS on Windows. Free and open source, with no telemetry and no account.
+A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows and Linux, the game's FPS included. Free and open source, with no telemetry and no account.
 
 <p align="center">
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
@@ -41,7 +41,8 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: to update, download the new version and install it over the old one.
+- 0.9 doesn't update itself: to update, download the new version and install it over the old one. A release that does asks first: the installer's box "Check for updates automatically" turns its checks off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
+- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. The PawnIO driver stays, with its own entry in Installed apps, and so do your settings: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
 
@@ -50,9 +51,9 @@ Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNO
 | | |
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
-| **FPS, on Windows** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front, from the frames Windows already traces: no injection or hook into the game. Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. They take no room while no game runs. |
+| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
-| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor. |
+| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor, or on several at once, a copy on each. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
 | **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z takes it back. In English and Spanish. |
@@ -78,29 +79,39 @@ claude mcp add thermi -- thermi-cli mcp
 ## Not yet
 
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
-- Read the game's FPS on Linux.
+- On Linux, the FPS of OpenGL games, of games in Steam's Flatpak or Snap, and of any game on Hyprland.
 - macOS: coming soon.
 - Code signing: until then, SmartScreen asks once.
 
 ## Roadmap
 
 - macOS
-- FPS on Linux
-- FPS for any app, as mpv or a browser
 - Real vs generated FPS
 - A signed installer with silent updates
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
-- The bar on every monitor, in one click
 
 Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/thermi/discussions).
 
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware. On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - The history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
-- It connects only for what you ask: the ping, while an overlay item reads it; the driver's installer, when you install the driver; and on GNOME, its extension from extensions.gnome.org, behind GNOME's own prompt.
+- What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Code signing policy
+
+thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Until the first release signed so, the files on GitHub's releases are unsigned.
+
+| Role | Who |
+| --- | --- |
+| Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
+| Approvers | [claudiopi](https://github.com/claudiopi) |
+
+Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
+
+Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 
 ## Tested on
 
@@ -128,7 +139,7 @@ Your PC is probably not one of them yet. A [hardware report](https://github.com/
 pwsh scripts/check.ps1
 ```
 
-You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
+You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later; the Linux packages need a C compiler, the Vulkan headers and, for the 32-bit and arm64 layers, Debian's or Ubuntu's `i686-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` with their C libraries. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
 
 ## Contributing
 

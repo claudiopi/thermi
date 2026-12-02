@@ -14,6 +14,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Translations;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay.Link;
@@ -47,7 +48,8 @@ internal static class WindowProcess
         }
 
         var sensors = new PingFeed(
-            new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+            OverlayGame.WindowFeed(time, logs.CreateLogger<SocketFeed>()),
+            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);
         var updates = new WindowUpdates();

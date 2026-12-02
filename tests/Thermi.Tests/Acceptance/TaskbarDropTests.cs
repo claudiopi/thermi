@@ -104,7 +104,7 @@ public sealed class TaskbarDropTests
     // The owner's taskbar after a pill was dragged off (the owner, 2026-11-24): the CPU overlay 662 × 38 beside the
     // notification area, the "CPU 141 W" overlay 103 × 38 to its left, a hidden third overlay, and a fourth 100 × 38 between
     // the two shown, 34 px from the first and 72 px from the second. A drag held as its words
-    // say, `self` the dragged overlay's place (-1 for a lifted pill, whose overlay stays), its box `x,y,width` 38 px high
+    // say, the dragged overlay's place, which it never joins (-1 for a lifted pill, whose overlay stays), its box `x,y,width` 38 px high
     // and the cursor, with Alt held when it says so. What it joins, and the point of it the drop joins at, or none.
     [Theory] // Rows: half or just less of itself over, the cursor on or just above, a lifted pill over one, two or its own, Alt: each A318 states
     // The cursor on the other overlay, or off it with the dragged overlay over it by half of either.
@@ -128,7 +128,7 @@ public sealed class TaskbarDropTests
 
         var target = DesktopGestures.JoinTarget(
             shown,
-            int.Parse(words[^3], CultureInfo.InvariantCulture),
+            at => at == int.Parse(words[^3], CultureInfo.InvariantCulture),
             new PixelRect(box[0], box[1], box[0] + box[2], box[1] + Height),
             new Position(cursor[0], cursor[1]),
             free: words[0] == "alt");
@@ -251,13 +251,14 @@ public sealed class TaskbarDropTests
     // another grew, the two swapped places and one covered the app buttons. An overlay moves only when the person moves it:
     // a push goes toward the notification area only, and is stored as the pushed one's own place, as one undo step with
     // what pushed it. Overlays 300 px wide at size 1 at an offset, `tray` or `free` at 100 100, 38 px high, then edits, each settled as the
-    // window and the overlay settle theirs: `size <i> <size>`, `move <i> <offset or tray>`, `hide <i>`, `show <i>`. Where each shows
+    // window and the overlay settle theirs: `size <i> <size>`, `move <i> <offset or tray>`, `hide <i>`, `show <i>`, `dup <i>`. Where each shows
     // after them, `-` for hidden, then each edit refused, and one undo takes the last edit back whole.
     // QA round 6, a taskbar nearly full: a move onto it without room for the overlay at its own size is refused, and the
     // others keep their size and place; one shown again there squeezes none, the one before it held back over the app
     // buttons only while it shows, so hiding it again puts that one back where it was. Touching is no overlap, so a move
     // that ends where the next begins fits, as one a pixel over would not.
-    [Theory] // Rows: a reproduction each, of QA round 5 and 6: shrink, show, drop, hide, a move without room, touching and a pixel over
+    // A duplicate moves the overlays after it along the list, never on the taskbar.
+    [Theory] // Rows: a reproduction each, of QA rounds 5 and 6 and #63: shrink, show, drop, hide, no room, touching, a pixel over, a duplicate
     [InlineData("1000 1400 free", "size 0 2,hide 0", "- 1608 100")]
     [InlineData("1000 1400", "size 0 2,size 0 1", "1000 1608")]
     [InlineData("1000 1400", "hide 1,size 0 2,show 1", "1000 1608")]
@@ -268,12 +269,17 @@ public sealed class TaskbarDropTests
     [InlineData("1000 tray", "move 0 1500,move 0 1603", "1500 1902 NoRoomOnTaskbar")]
     [InlineData("1700 tray", "hide 1,size 1 2,show 1", "1594 1902")]
     [InlineData("1700 tray", "hide 1,size 1 2,show 1,hide 1", "1700 -")]
+    [InlineData("1000 1308 tray", "size 1 2,size 0 2,dup 0", "1000 1952 1308 1902")]
     public void AnOverlayMovesOnlyWhenThePersonMovesIt(string overlays, string edits, string shown)
     {
-        var configs = overlays.Split(' ').Select(offset => offset == "free" ? new OverlayConfig { Position = new Position(100, 100) } : new OverlayConfig
+        // With their items' ids, as every saved overlay has them, so a duplicate's new ids are its own.
+        List<OverlayConfig> configs = [.. ItemIds.Assign(new ThermiConfig
         {
-            Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = offset == "tray" ? null : int.Parse(offset, CultureInfo.InvariantCulture) },
-        }).ToList();
+            Overlays = [.. overlays.Split(' ').Select(offset => offset == "free" ? new OverlayConfig { Position = new Position(100, 100) } : new OverlayConfig
+            {
+                Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = offset == "tray" ? null : int.Parse(offset, CultureInfo.InvariantCulture) },
+            })],
+        }).Overlays];
         var history = new UndoHistory();
         var before = configs;
         var boxes = Fitted(configs, []);
@@ -289,7 +295,7 @@ public sealed class TaskbarDropTests
             }
 
             (before, configs) = (configs, [.. settled.Config.Overlays]);
-            boxes = Fitted(configs, boxes);
+            boxes = Fitted(configs, [.. TaskbarRow.Matched(before, edited, (had, at) => had == at).Select(had => had >= 0 ? boxes[had] : null)]);
             history.Record(new ThermiConfig { Overlays = before }, new ThermiConfig { Overlays = configs });
         }
 
@@ -303,6 +309,11 @@ public sealed class TaskbarDropTests
     private static List<OverlayConfig> Applied(List<OverlayConfig> configs, string[] words)
     {
         var at = int.Parse(words[1], CultureInfo.InvariantCulture);
+        if (words[0] == "dup")
+        {
+            return [.. OverlayEdits.Duplicate(new ThermiConfig { Overlays = configs }, at).Config.Overlays];
+        }
+
         int? value = words.Length > 2 && words[2] != "tray" ? int.Parse(words[2], CultureInfo.InvariantCulture) : null;
         var edited = configs.ToList();
         edited[at] = words[0] switch

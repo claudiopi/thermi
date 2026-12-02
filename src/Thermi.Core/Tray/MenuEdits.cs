@@ -19,6 +19,7 @@ public static class MenuEdits
                 on.Aggregate(config, (current, each) => OverlayEdits.SetHidden(current, each, row.Entry == MenuEntry.HideThisOverlay).Config),
             MenuEntry.ClickThrough => config => on.Aggregate(config, (current, each) => OverlayEdits.SetClickThrough(current, each, !row.Checked).Config),
             MenuEntry.Lock => config => on.Aggregate(config, (current, each) => OverlayEdits.SetLocked(current, each, !row.Checked).Config),
+            MenuEntry.Mirror => config => OverlayEdits.SetMirror(config, at, row.Checked ? null : new MirrorConfig()).Config,
             MenuEntry.Graph when row.Graph is { } graph => config => OverlayEdits.SetGraph(config, at, graph).Config,
             MenuEntry.Vertical => config =>
                 StyleEdits.Restyle(config, at, style => style with { Orientation = row.Checked ? Orientation.Horizontal : Orientation.Vertical }).Config,

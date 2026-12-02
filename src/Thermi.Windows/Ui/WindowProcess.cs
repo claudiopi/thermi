@@ -46,6 +46,9 @@ internal sealed record WindowEnvironment(
     /// <summary>Whether the window runs raised, which clears no history.</summary>
     public bool Raised { get; init; } = System.Environment.IsPrivilegedProcess;
 
+    /// <summary>Loads WebView2's library, which Windows may refuse.</summary>
+    public Action LoadWebView { get; init; } = WebPage.Load;
+
     /// <summary>The ping <see cref="Sensors"/> adds, which follows the window's settings while it is open; null for none.</summary>
     public PingFeed? Ping { get; init; }
 
@@ -221,9 +224,15 @@ internal static class WindowProcess
         return null;
     }
 
-    // The mutex is let go on the thread that took it, as a mutex must be, once the window has closed.
-    private static bool Open(WindowStart start, Action read)
+    // The mutex is let go on the thread that took it, as a mutex must be, once the window has closed. It is not taken while
+    // the window says WebView2's library did not load: the overlay holds its updates while the window's mutex is held.
+    internal static bool Open(WindowStart start, Action read)
     {
+        if (WindowSession.Refused(start))
+        {
+            return true;
+        }
+
         using var mutex = Hold(start.Environment.Mutex);
         if (mutex is null)
         {

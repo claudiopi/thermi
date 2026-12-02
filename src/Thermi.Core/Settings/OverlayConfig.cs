@@ -47,6 +47,13 @@ public sealed record ThermiConfig
     /// <summary>The host every ping item pings, a name or an address, or null for 1.1.1.1 (<c>docs/adr/0020-ping.md</c>).</summary>
     public string? PingHost { get; init; }
 
+    /// <summary>Whether FPS reads any app that presents rather than only a game, with Only while playing turned off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FpsAnyApp { get; init; }
+
+    /// <summary>The programs the person marked to read their frames as a game's, by name, as <c>mpv.exe</c>; null while none is.</summary>
+    public IReadOnlyList<string>? FpsApps { get; init; }
+
     /// <summary>
     /// Whether the window's tips showed once, so they never show again by themselves; no undo step takes it back, as it is
     /// no choice of the person's.
@@ -108,6 +115,9 @@ public sealed record OverlayConfig(double Size = 1)
 
     /// <summary>A free position, in physical pixels of the whole desktop (all monitors).</summary>
     public Position? Position { get; init; }
+
+    /// <summary>The other monitors it shows a copy on, or null for its own alone.</summary>
+    public MirrorConfig? Mirror { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Visibility Visibility { get; init; }
@@ -318,18 +328,6 @@ public enum AgentAccess
 {
     Change,
     Read,
-}
-
-/// <summary>
-/// Whether thermi keeps each minute of the readings on disk (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): on,
-/// the default, or off.
-/// </summary>
-[Translated]
-[JsonConverter(typeof(ConfigEnum<HistoryMode>))]
-public enum HistoryMode
-{
-    On,
-    Off,
 }
 
 public static class WindowThemes

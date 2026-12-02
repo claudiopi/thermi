@@ -20,6 +20,7 @@ RegisterWindowMessage
 SetTimer
 FindWindowEx
 GetClassName
+GetWindowText
 GetTopWindow
 EnumWindows
 GetWindow

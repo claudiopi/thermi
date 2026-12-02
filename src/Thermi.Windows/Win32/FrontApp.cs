@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using Thermi.App.Sensors;
 using Thermi.Core.Frames;
+using Thermi.Windows.Win32.Games;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
@@ -11,10 +13,11 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Thermi.Windows.Win32;
 
 /// <summary>
-/// The process of the app in front, and the monitor its window fills, from which <c>FrontGame</c> tells the game:
+/// The process of the app in front, the monitor its window is on and whether it fills it, from which <c>FrontGame</c> tells the game:
 /// the foreground window's, or while a window of thermi's or of a process it started is in front, the first window under
 /// it that is shown. The desktop, the taskbar and any of Explorer's windows give none: Explorer starts nearly every app,
-/// so frames matched by their parent would name any game behind it.
+/// so frames matched by their parent would name any game behind it. Each app that presents is named by its own program
+/// when it has a window, else by its parent's, and Windows says whether it knows it as a game (<see cref="KnownGames"/>).
 /// </summary>
 internal sealed class FrontApp
 {
@@ -23,28 +26,41 @@ internal sealed class FrontApp
 
     private static readonly string[] Shell = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "CabinetWClass"];
 
+    private readonly KnownGames _games;
+    private readonly AppNames _names;
+
     // The last process asked of, which is the same one nearly every second, and whether it is a thermi.
     private uint _asked;
     private bool _ours;
 
-    public (int? Process, nint? Fills) Front()
+    public FrontApp(TimeProvider time)
+    {
+        _games = new KnownGames(time);
+        _names = new AppNames(time, process => Named((uint)process, _games));
+    }
+
+    public FrontWindow? Front()
     {
         var window = PInvoke.GetForegroundWindow();
         for (var depth = 0; !window.IsNull && depth < Deepest; depth++, window = PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_HWNDNEXT))
         {
             if (PInvoke.GetWindowThreadProcessId(window, out var process) == 0)
             {
-                return (null, null);
+                return null;
             }
 
             if ((depth == 0 || Shown(window)) && !Ours(process))
             {
-                return Shell.Contains(HiddenWindow.ClassOf(window)) || IsShell(process) ? (null, null) : ((int)process, Filled(window));
+                return Shell.Contains(HiddenWindow.ClassOf(window)) || IsShell(process) || Placed(window) is not { } placed
+                    ? null
+                    : new FrontWindow((int)process, placed.Monitor, placed.Fills);
             }
         }
 
-        return (null, null);
+        return null;
     }
+
+    public AppName NameOf(FrameRate rate) => _names.NameOf(rate, process => HasWindow((uint)process));
 
     /// <summary>
     /// The windows the process that presents, or the one that started it, as a browser, shows on screen, never thermi's
@@ -70,7 +86,26 @@ internal sealed class FrontApp
         return windows;
     }
 
-    private static nint? Filled(HWND window) => Placed(window) is { Fills: true } placed ? placed.Monitor : null;
+    // Visible to Windows, minimized windows included, which a game's frames come from even while it hides.
+    private static bool HasWindow(uint process)
+    {
+        var has = false;
+        PInvoke.EnumWindows(
+            (window, _) =>
+            {
+                has = PInvoke.GetWindowThreadProcessId(window, out var owner) != 0 && owner == process && PInvoke.IsWindowVisible(window);
+                return !has;
+            },
+            0);
+        return has;
+    }
+
+    // A program's file name, as the person marks it, and whether Windows knows it as a game.
+    internal static AppName Named(uint process, KnownGames games)
+    {
+        var path = HiddenWindow.PathOf(process);
+        return new AppName(path is null ? null : Path.GetFileName(path), games.IsGame(path));
+    }
 
     // The monitor a window is on, and whether it fills it: maximized, or as large as the monitor's work area, as a game
     // full screen, borderless or in a window of the monitor's size is, wherever that window sits.
@@ -90,7 +125,7 @@ internal sealed class FrontApp
     }
 
     // Explorer's own process, whose dialogs, flyouts and folder windows are the shell's too, whatever their class.
-    private static bool IsShell(uint process) =>
+    internal static bool IsShell(uint process) =>
         PInvoke.GetShellWindow() is { IsNull: false } shell && PInvoke.GetWindowThreadProcessId(shell, out var explorer) != 0 && explorer == process;
 
     // Shown on screen as an app: a window may be visible to Windows yet minimized, or cloaked, as a suspended Store app's;
@@ -98,21 +133,30 @@ internal sealed class FrontApp
     internal static unsafe bool Shown(HWND window)
     {
         var cloaked = stackalloc uint[1];
-        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLongPtr(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        return PInvoke.IsWindowVisible(window)
+        return AnApps(window)
             && !PInvoke.IsIconic(window)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TRANSPARENT)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_NOACTIVATE)
             && (PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_CLOAKED, cloaked, sizeof(uint)).Failed || cloaked[0] == 0);
     }
 
+    // An app's own window, though minimized or on another virtual desktop.
+    internal static bool AnApps(HWND window)
+    {
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLongPtr(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        return PInvoke.IsWindowVisible(window)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TRANSPARENT)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_NOACTIVATE);
+    }
+
     // A thermi's, or of a process a thermi started, as the settings window's WebView2, whose windows and frames are its own.
+    internal static bool Thermis(uint process) =>
+        HiddenWindow.SameProgram(process) || (ParentOf(process) is { } parent && HiddenWindow.SameProgram(parent));
+
     private bool Ours(uint process)
     {
         if (process != _asked)
         {
-            (_asked, _ours) = (process, HiddenWindow.SameProgram(process) || (ParentOf(process) is { } parent && HiddenWindow.SameProgram(parent)));
+            (_asked, _ours) = (process, Thermis(process));
         }
 
         return _ours;

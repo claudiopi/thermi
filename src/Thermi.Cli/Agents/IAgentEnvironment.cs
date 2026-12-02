@@ -5,6 +5,7 @@ using Thermi.App.Ping;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
@@ -17,7 +18,7 @@ namespace Thermi.Cli.Agents;
 /// What an agent's command reaches outside thermi's own logic, which each OS's host answers and tests replace: the
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
-/// monitors, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter, and
+/// monitors, the apps running with a window, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter, and
 /// what a report gathers of the OS's: the log folders, the event log or the journal, the core dumps and the PC's names.
 /// </summary>
 internal interface IAgentEnvironment
@@ -75,6 +76,9 @@ internal interface IAgentEnvironment
 
     /// <summary>What About says of the version, the channel and the updates, which status says too where the host gives it.</summary>
     AboutFacts About() => AboutFacts.None;
+
+    /// <summary>The processes running with a window, each named by its program and whether the OS knows it as a game; none where it cannot list them.</summary>
+    IReadOnlyList<AppName> RunningApps() => [];
 
     /// <summary>
     /// Overlay <paramref name="overlay"/> of <paramref name="settings"/>, counted from 0, painted as it draws

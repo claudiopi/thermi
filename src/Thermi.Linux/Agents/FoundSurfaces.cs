@@ -1,3 +1,4 @@
+using System.Text;
 using Thermi.Linux.Desktop;
 
 namespace Thermi.Linux.Agents;
@@ -12,15 +13,10 @@ internal static class FoundSurfaces
     /// <summary>Records <paramref name="kind"/> for this session's display; nothing where the session has no runtime folder.</summary>
     public static void Write(SurfaceKind kind)
     {
-        if (File() is not { } file)
-        {
-            return;
-        }
-
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            System.IO.File.WriteAllText(file, $"{kind} {Display()}");
+            using var said = new MemoryStream(Encoding.UTF8.GetBytes($"{kind} {Display()}"));
+            RuntimeFolder.Write(Name, said);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -42,10 +38,9 @@ internal static class FoundSurfaces
         }
     }
 
-    // GLib falls back to the cache folder where the session has no runtime folder, which outlives it: none is kept then.
-    private static string? File() => Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 }
-        ? Path.Combine(GLib.Functions.GetUserRuntimeDir(), "thermi", "surfaces")
-        : null;
+    private const string Name = "surfaces";
+
+    private static string? File() => RuntimeFolder.File(Name);
 
     private static string Display() =>
         $"{Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")}/{Environment.GetEnvironmentVariable("DISPLAY")}";

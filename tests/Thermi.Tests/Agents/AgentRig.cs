@@ -11,6 +11,7 @@ using Thermi.Cli.Commands;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
@@ -197,6 +198,9 @@ internal sealed class AgentRig : IDisposable
     /// <summary>The processes whose core coredumpctl will not hand over, as one whose file went as it was asked.</summary>
     public IReadOnlyCollection<long> CoresRefused { get; set; } = [];
 
+    /// <summary>The processes the OS lists with a window, each named by its program, as many as it shows.</summary>
+    public IReadOnlyList<AppName> RunningApps { get; set; } = [];
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -300,6 +304,8 @@ internal sealed class AgentRig : IDisposable
         public IReadOnlyList<Screen> Screens() => rig.Screens;
 
         public AgentProblem? WhyNoScreens() => rig.WhyNoScreens;
+
+        public IReadOnlyList<AppName> RunningApps() => rig.RunningApps;
 
         public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 

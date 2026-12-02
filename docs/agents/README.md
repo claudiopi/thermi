@@ -1,6 +1,6 @@
 # thermi for AI agents and other programs
 
-`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
+`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen; on Linux, the game's FPS reads only while an overlay runs, as only it may ask the desktop which window is in front. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
 
 ## As an MCP server
 
@@ -18,7 +18,7 @@ Settings, AI agents, has a switch, "Let agents change settings", on by default a
 
 The tools are the commands below, with `find_cpu_fan` and `start_with_windows` spelled with underscores, no `watch`, and `undo` and `redo` of the session's own edits.
 
-- `status`, `read`, `sensors`, `config`, `monitors`, `looks`, `preview` and `history` only read; `preview` answers its picture as an image, so the model sees the overlay it set up. `history` takes `ids`, `last`, `from`, `to` and `step`, and no `csv`.
+- `status`, `read`, `sensors`, `config`, `monitors`, `apps`, `looks`, `preview` and `history` only read; `preview` answers its picture as an image, so the model sees the overlay it set up. `history` takes `ids`, `last`, `from`, `to` and `step`, and no `csv`.
 - `edit`, `look` and `start_with_windows` are marked destructive: deleting an overlay, resetting the settings, deleting a look's file or the start at sign-in are beyond undo.
 - `report` takes no argument and writes, but changes no setting, so it is marked neither read-only nor destructive: it writes a zip to `reports` in thermi's log folder, every name replaced and no dump, keeps the three newest there, and answers its path. It runs where agents only read and from a network logon, but never elevated.
 - A refusal, or a service that cannot be read, is a tool error that says why.
@@ -34,6 +34,7 @@ The tools are the commands below, with `find_cpu_fan` and `start_with_windows` s
 | `history [ids] [--last span] [--from time] [--to time] [--step span] [--csv file]` | What thermi recorded on disk while it ran (`docs/adr/0031-the-history-is-the-persons-own.md`), read from the files alone, so neither the sensors nor thermi need to run: for metrics, sensor ids and items (`item:<id>`, through the meter its chart reads, with its offset), every metric when none, over the last hour unless asked, each series' `min`, `average` and `max` with `lowestAt` and `highestAt`, and with `--step` its `points`. A span is `90m`, `6h` or `7d`; a time is ISO 8601, the PC's own when it has no offset; `--last` with `--from` is a bad argument. The step answered, `stepSeconds`, is whole minutes, or whole hours from an hour on, and raised so no series has more than 1000 points, and to an hour where the span reaches an hour whose minutes are no longer kept. It says whether the history is `on`, when it `lastRecorded`, the `folder` it read, and whether a series with no reading was ever `recorded`. `--csv` writes the points to a new file in UTF-8 behind its byte order mark, never over one, which ends with 1 and nothing on stdout, a row per series and period: its UTC `start`, `id`, `unit`, `min`, `average`, `max` and `readings`, a text that starts with `=`, `+`, `-` or `@` behind a `'`; it answers the file as `csv` and its `rows`, and is refused elevated, as `report` is. |
 | `sensors [--search text] [--type t]` | Every sensor the service reads, by device, found as the settings window's search finds; an address's text only with `--type address`. |
 | `config` | The settings as thermi reads them. |
+| `apps` | The apps running with a window, each once by its program's `name`, as `mpv.exe`, with `knownGame`, whether thermi knows it as a game, and `marked`, whether the settings' `fpsApps` mark it, to mark one with the edit `{"kind": "thermi", "field": "fpsApps", "value": [...]}`, the whole list, which `config`'s `fpsApps` holds with the marks of apps not running; none from a network logon, as over SSH, which sees no desktop, nor on Linux until its overlay lists them. |
 | `monitors` | The monitors, their bounds and taskbars, in Windows' pixels. On Linux, as the running overlay places its overlays on them; with none running, or none that can show, no monitor and a `problem`, as status says one, `overlay-not-running` or `overlay-cannot-show`. |
 | `preview [--overlay n] [--scale s]` | An overlay, the first when none, painted as it draws the readings of now on the taskbar's color, or high contrast's, at its size times s, 0.25 to 8, or the largest that keeps it within 2000 px a side, which may be under 0.25: the PNG in base64 as `png`, with its `width` and `height` in pixels and the `scale` used. One it could not paint ends with 1 and nothing on stdout; on Windows, `preview <snapshot> <png>` writes a saved snapshot's picture to its file and ends with 0, with nothing on stdout. It is one reading: a graph shows one second, a minimum, maximum, average or smoothed value the value of now, an item naming the busiest process none, and an item shown only on alert only if it alerts now. On Linux, `thermi-cli` paints none, for the readings of now or a saved snapshot: it ends with 1, saying so on stderr, with nothing on stdout. |
 | `looks`, `look wear/save/rename/delete/export/import` | The saved looks, with the settings window's rules; a look file goes in and out as text. |
@@ -48,7 +49,7 @@ An edit is a JSON object with its `kind`; its fields are in `src/Thermi.Core/Bri
 
 | Kind | Does |
 | --- | --- |
-| `thermi`, `overlay`, `style`, `item` | Set one field, as the settings window does. |
+| `thermi`, `overlay`, `style`, `item` | Set one field, as the settings window does. Among thermi's own, `fpsAnyApp` true shows FPS for any app, not only while a game plays, and `fpsApps` is the list of programs' names marked to count as games, up to 32 of up to 64 characters with no folder. |
 | `addItem`, `removeItem`, `moveItem`, `sensorName` | Change an overlay's items. |
 | `movePill`, `dropPill`, `dropItem` | Move a pill among its overlay's pills by `by`, or a pill or an item before another's place, in any overlay, as the window's list does. |
 | `newOverlay`, `duplicateOverlay`, `mergeOverlay`, `deleteOverlay`, `nudgeOverlay` | Change the overlays. |
@@ -74,7 +75,7 @@ An edit made while the overlay or the window writes the file keeps both changes.
 
 ## The contract
 
-A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip, or a `history --csv` whose file, is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors`, `preview`, `report` and `history`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
+A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip, or a `history --csv` whose file, is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors`, `apps`, `preview`, `report` and `history`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
 
 | Exit | Means |
 | --- | --- |
@@ -85,6 +86,19 @@ A command that ends with 0 or 1 prints one JSON document on stdout, with `"schem
 | 4 | The settings file is broken, newer than this thermi or locked, or the system refused to write it or a saved look's file; nothing was written, and stderr says why. |
 
 Each value is in its type's fixed unit, whatever the overlay shows it in: °C, % (load and fan duty), MHz, W, RPM, GB, B/s, `s`, `fps`, `ms` for a frame's time and the ping, `V`, and `ipv4` for an address, whose `text` holds it. A value that cannot be read is null, with `why`, never 0; while the settings hold a ping item, a read sends an echo a second and waits for the first's reply, a second at most; a 0 that is read, as a fan at rest, stays 0 and says why. An item picked by its metric that no sensor of this PC is for, as the fans of a laptop whose board reports none, says `unreported`, with no `shown`, as the overlay leaves it out; only while `status` says no `driver-missing`, since without the driver, or on Linux the CPU's module, what it would read is unread, not absent from this PC. An item's `shown` is its reading of this moment as the overlay writes it, in its unit and decimals; an overlay item that shows a minimum, maximum, average or smoothed value shows one over its own history, which `read --seconds` gives as `min`, `max` and `average`. A choice, as a type or a problem's code, is a word in kebab-case; a reader should take a word it does not know as unknown, not as an error.
+
+The game's values, FPS, frame time and the lows, say why they are null. On Linux, while the service reads no frames at all, `status` also says `frames-not-read`, with the same cause and its fix.
+
+| `why` | When |
+| --- | --- |
+| `no-frames` | No game in front presents, as on Linux while no overlay runs to say which one is. |
+| `no-lows` | The lows, from a service of an earlier version. |
+| `frames-unread` | The service reads no frames: it is of an earlier version, or could not start reading them. |
+| `frames-need-install-for-everyone` | Windows' install for one person, whose service has no rights to trace frames. |
+| `frames-need-layer` | Linux with `thermi-sensors` alone, which brings no Vulkan layer. |
+| `frames-name-held` | Linux, while another program holds the frames' socket. |
+| `frames-need-newer-kernel` | Linux before 6.5, whose kernel cannot say which process sent frames. |
+| `frames-from-console` | Linux, from a `thermi-sensors --console`, which leaves frames to the service. |
 
 Within a schema, fields are only added. A change that removes, renames or changes the meaning of one is a new schema, and `--schema n` keeps answering the one before for two years after the new one ships. `tests/Thermi.Tests/Contract/shipped-1` holds schema 1 as the last release shipped it, and a test fails when a field it has is gone or changed.
 

@@ -126,6 +126,12 @@ public enum Refusal
     /// <summary>A ping's host is a name or an IP address of up to 253 characters.</summary>
     PingHost,
 
+    /// <summary>A marked app is named by its program's file, as mpv.exe, of up to 64 characters and with no folder.</summary>
+    FpsApp,
+
+    /// <summary>At most 32 apps are marked.</summary>
+    FpsAppsFull,
+
     /// <summary>An agent run elevated or as root reads only, since its writes into the person's folders could go anywhere a link there points.</summary>
     RaisedReadsOnly,
 

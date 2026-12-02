@@ -41,12 +41,15 @@ public sealed partial class RepoRulesTests
     // The files that open a connection, and why each may: nothing else leaves the PC (docs/adr/0020-ping.md).
     private static readonly Dictionary<string, string> ReachTheNetwork = new(StringComparer.Ordinal)
     {
-        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the update check and its zip (docs/adr/0008-updates.md)",
-        ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer and the machine MSI (docs/adr/0010-driver-and-service-from-the-window.md)",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the update check, its zip and the machine MSI (docs/adr/0008-updates.md)",
+        ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer (docs/adr/0010-driver-and-service-from-the-window.md)",
         ["Thermi.Core/Sensors/SystemSensors.cs"] = "a datagram socket connected only to learn the default route's address, which sends nothing",
         ["Thermi.Linux/Overlay/Link/Watchdog.cs"] = "a Unix socket to systemd on this PC, which reaches no network",
+        ["Thermi.Linux/Sway/SwayApps.cs"] = "the Unix socket of the person's Sway on this PC, for its windows, which reaches no network",
         ["Thermi.App/Sensors/SensorReader.cs"] = "the Unix socket of the sensor service on this PC, on Linux and macOS, which reaches no network",
         ["Thermi.Sensors.Linux/Serving/SocketServer.cs"] = "the sensor service's own Unix socket, which only this PC reaches",
+        ["Thermi.Sensors.Linux/Frames/FramesSocket.cs"] = "the abstract Unix socket thermi's Vulkan layer tells, which only this PC reaches",
+        ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "a Unix socket never connected, asked whether the kernel tells a peer's pidfd",
         ["Thermi.Sensors.Linux/Serving/Systemd.cs"] = "the sensor service's Unix socket as systemd hands it, which only this PC reaches",
         ["Thermi.App/Ping/IcmpEcho.cs"] = "the ping an item asks for, one echo a second to the person's host (docs/adr/0020-ping.md)",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping on Linux, over the datagram ICMP socket a user may open (docs/adr/0020-ping.md)",
@@ -73,7 +76,7 @@ public sealed partial class RepoRulesTests
             .ToHashSet(StringComparer.Ordinal);
 
         AssertNone(reaching.Where(name => !ReachTheNetwork.ContainsKey(name))
-            .Select(name => $"src/{name} opens a connection: list it here with why, and say so in README's Privacy")
+            .Select(name => $"src/{name} opens a connection: list it here with why, and say so in docs/PRIVACY.md")
             .Concat(ReachTheNetwork.Keys.Where(name => !reaching.Contains(name))
                 .Select(name => $"src/{name} is listed as reaching the network, but it is gone or opens none: drop it from the list"))
             .Concat(ReachTheNetwork.Where(entry => entry.Value.Contains("Unix socket", StringComparison.Ordinal) && reaching.Contains(entry.Key))

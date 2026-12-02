@@ -48,6 +48,8 @@ public enum WindowText
     UpdatesNotUpdating,
     UpdatesFromSystem,
     UpdatesTurnedOff,
+    UpdatesOffAtInstall,
+    TurnUpdatesOn,
     UpdatesReady,
     UpdatesUnreached,
     UpdatesUpToDate,
@@ -67,7 +69,8 @@ public enum WindowText
     StartIt,
 
     /// <summary>
-    /// The GNOME Shell extension's bar, while it is missing, off or of another version, and when GNOME did not fix it.
+    /// The GNOME Shell extension's bar, while it is missing, off, off with every extension, or of another version, and when
+    /// GNOME did not fix it.
     /// </summary>
     ExtensionMissing,
     ExtensionMissingMore,
@@ -75,6 +78,8 @@ public enum WindowText
     ExtensionDisabled,
     ExtensionDisabledMore,
     EnableExtension,
+    ExtensionAllOff,
+    ExtensionAllOffMore,
     ExtensionOtherVersion,
     ExtensionOtherVersionMore,
     ExtensionRefused,
@@ -147,6 +152,11 @@ public enum WindowText
     /// <summary>The message box that shows in place of the window where WebView2's runtime is missing: its title, and what to do, asked as Yes or No.</summary>
     WebViewMissingTitle,
     WebViewMissing,
+
+    /// <summary>The message box that shows, under the same title, where WebView2's library, shipped with thermi, did not load.</summary>
+    WebViewRefused,
+
+    /// <summary>The message box that shows where the window's page ended unexpectedly: its title, and that the window closes.</summary>
     PageEndedTitle,
     PageEnded,
 
@@ -172,6 +182,9 @@ public enum WindowText
     /// <summary>The welcome on thermi's first start: its question, and its button that keeps Standard.</summary>
     WelcomeTitle,
     WelcomeSkip,
+
+    /// <summary>The welcome's line on Linux, where the system's packages bring thermi's updates from its own repository.</summary>
+    WelcomeUpdates,
 
     /// <summary>The tips after the welcome, a bubble each, the last naming the keys that undo, as "Ctrl+Z" or "⌘Z".</summary>
     TipDrag,

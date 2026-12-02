@@ -1,8 +1,9 @@
 name: "🧪 Preview · a GitHub release of every package"
 
-# A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, unsigned and with
-# updates off, and the Linux packages of both processors, packed with a key of the run's own and no repository, so
-# nothing updates them. A tag v<version>-preview<...> releases its commit; a run by hand releases its branch's head as
+# A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, with updates off,
+# signed on Living when a tag's run has thermi's certificate (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md),
+# and the Linux packages of both processors, packed with a key of the run's own and no repository, so nothing updates
+# them. A tag v<version>-preview<...> releases its commit; a run by hand releases its branch's head as
 # Directory.Build.props' version with -preview.<run>, or with dry_run only writes the notes to the run's summary. A tag
 # v<major>.<minor>.<patch> makes the same files GitHub's latest release instead, each also under a name with no version,
 # which /releases/latest/download/<name> links to.
@@ -35,6 +36,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       stable: ${{ steps.version.outputs.stable }}
+      signed: ${{ steps.signed.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,9 +60,22 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=v$version" >> $env:GITHUB_OUTPUT
           "stable=$(-not $Matches[4])".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+      # Only a tag's run signs, as Living's runner signs for no branch; with no certificate set up, it says why not.
+      - id: signed
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ vars.THERMI_SIGNING_CERT }}
+          TAG: ${{ github.event_name == 'push' }}
+        run: |
+          $signed = [bool]$env:CERTIFICATE -and $env:TAG -eq 'true'
+          "signed=$signed".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+          if ($signed) { exit 0 }
+          $why = if ($env:TAG -ne 'true') { 'only a tag''s run signs' } else { 'the repository has no THERMI_SIGNING_CERT, which docs/RELEASES.md says how to set up' }
+          "::notice::The Windows files go out unsigned: $why."
+          "The Windows files go out unsigned: $why." >> $env:GITHUB_STEP_SUMMARY
 
-  msi:
-    name: 📦 Installers · ${{ matrix.processor }}
+  build:
+    name: 🏗️ Build · ${{ matrix.processor }}
     needs: version
     runs-on: windows-latest
     timeout-minutes: 30
@@ -83,16 +98,67 @@ jobs:
           PROCESSOR: ${{ matrix.processor }}
         run: |
           . ./scripts/publish.ps1
-          New-Item out -ItemType Directory | Out-Null
           Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION
           Assert-NoCrashTest "artifacts/preview-$env:PROCESSOR"
-          Build-Msi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR.msi"
-          Build-Msi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: preview-msi-${{ matrix.processor }}
+          name: build-${{ matrix.processor }}
+          path: artifacts/preview-${{ matrix.processor }}
+          if-no-files-found: error
+
+  sign:
+    needs: [version, build]
+    if: needs.version.outputs.signed == 'true'
+    uses: ./.github/workflows/sign.yml
+    with:
+      kind: version
+      artifacts: build-*
+      out: signed
+
+  msi:
+    name: 📦 Installers · ${{ matrix.processor }}
+    needs: [version, build, sign]
+    if: always() && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        processor: [x64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.version.outputs.signed == 'true' && 'signed' || format('build-{0}', matrix.processor) }}
+          path: ${{ needs.version.outputs.signed == 'true' && 'built' || format('built/build-{0}', matrix.processor) }}
+      - shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PROCESSOR: ${{ matrix.processor }}
+        run: |
+          . ./scripts/publish.ps1
+          New-Item out -ItemType Directory | Out-Null
+          Build-Msi "built/build-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR.msi"
+          Build-Msi "built/build-$env:PROCESSOR" $env:PROCESSOR $env:VERSION "out/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
+      # Unsigned, the MSIs go to the notes as they are; to be signed, they go to Living first.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.version.outputs.signed == 'true' && 'unsigned' || 'preview' }}-msi-${{ matrix.processor }}
           path: out
           if-no-files-found: error
+
+  sign-msi:
+    needs: [version, msi]
+    if: always() && needs.version.outputs.signed == 'true' && needs.msi.result == 'success'
+    uses: ./.github/workflows/sign.yml
+    with:
+      kind: msi
+      artifacts: unsigned-msi-*
+      out: preview-msi-signed
 
   linux:
     name: 🐧 Linux packages · amd64 + arm64
@@ -106,6 +172,10 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      # The compilers thermi's Vulkan layer is built with for 32-bit x86 and arm64.
+      - run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+            libvulkan-dev gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # thermi's build builds the settings window's page, which needs Node 22.12 or later.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -128,7 +198,8 @@ jobs:
 
   notes:
     name: 📝 Release notes
-    needs: [version, msi, linux]
+    needs: [version, msi, sign-msi, linux]
+    if: always() && needs.msi.result == 'success' && needs.linux.result == 'success' && (needs.sign-msi.result == 'success' || needs.sign-msi.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -146,9 +217,10 @@ jobs:
           COMMIT: ${{ github.sha }}
           REPO: ${{ github.repository }}
           STABLE: ${{ needs.version.outputs.stable }}
+          SIGNED: ${{ needs.version.outputs.signed }}
         run: |
           $stable = $env:STABLE -eq 'true'
-          $kind = @(if ($stable) { '-Stable' })
+          $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' })
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           @("## $($stable ? '🚀' : '🧪') thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -164,7 +236,7 @@ jobs:
   publish:
     name: 🚀 Release
     needs: [version, notes]
-    if: ${{ !inputs.dry_run }}
+    if: always() && needs.notes.result == 'success' && !inputs.dry_run
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
