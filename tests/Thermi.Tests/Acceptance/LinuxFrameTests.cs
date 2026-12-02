@@ -22,7 +22,6 @@ public sealed class LinuxFrameTests
         NameHeld,
         NoPidfd,
         NoLayer,
-        EarlierExtension,
     }
 
     // A process presenting where no game is in front, so its frames show nowhere.
@@ -50,7 +49,6 @@ public sealed class LinuxFrameTests
     [InlineData(Cause.NameHeld)]
     [InlineData(Cause.NoPidfd)]
     [InlineData(Cause.NoLayer)]
-    [InlineData(Cause.EarlierExtension, Skip = "The GNOME extension's protocol comes with the app in front, block B4.")]
     public async Task LinuxSaysWhyFpsIsMissing(Cause cause)
     {
         var (slots, why, inCatalog, said, fix) = Causes[cause];
