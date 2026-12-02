@@ -39,12 +39,20 @@ internal static class GpuTestModes
     /// <summary>The name of an inheritable event the driver holds, and its handle's value, which no child may inherit.</summary>
     public const string HeldVariable = "THERMI_TEST_GPU_HELD";
 
+    private const string ClockId = "/test/clock";
+
     public static string Exe => Path.Combine(AppContext.BaseDirectory, "Thermi.Windows.Tests.exe");
 
     /// <summary>The recording's sensors, the GPUs' apart.</summary>
     public static Snapshot Recorded => TestRecordings.Read(TestRecordings.Admin);
 
     public static bool IsGpu(RawSensor sensor) => sensor.HardwareType.StartsWith("Gpu", StringComparison.Ordinal);
+
+    /// <summary>
+    /// When the host read its own devices for this snapshot, on its own clock: a test that measures the host's seconds by when
+    /// they reach it would count its own process's delays on a loaded runner as the host's.
+    /// </summary>
+    public static long ReadAt(Snapshot snapshot) => (long)snapshot.Sensors.Single(sensor => sensor.Id == ClockId).Value!.Value;
 
 #pragma warning disable CA2255 // The one way to run before xunit's entry point, in the test assembly's own process only.
     [ModuleInitializer]
@@ -157,7 +165,7 @@ internal static class GpuTestModes
     }
 
     private static SensorHostEnvironment Setup() =>
-        new((_, _, gpus) => new RecordedDevices(gpus), TimeProvider.System, Console.Out, Console.Out, new TerminalLog(Console.Out))
+        new((_, _, gpus) => new RecordedDevices(gpus, TimeProvider.System), TimeProvider.System, Console.Out, Console.Out, new TerminalLog(Console.Out))
         {
             Machine = LogPc.Nowhere,
         };
@@ -185,12 +193,15 @@ internal static class GpuTestModes
     private static int Wait(Task<int> run) => run.GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
 
-    /// <summary>The recording's devices, each read the same: its GPUs only when the host opens them itself.</summary>
-    private sealed class RecordedDevices(bool gpus) : ISensorSource
+    /// <summary>
+    /// The recording's devices, each read the same but for <see cref="ReadAt"/>: its GPUs only when the host opens them itself.
+    /// </summary>
+    private sealed class RecordedDevices(bool gpus, TimeProvider time) : ISensorSource
     {
-        private readonly Snapshot _own = new([.. Recorded.Sensors.Where(sensor => gpus || !IsGpu(sensor))]);
+        private readonly RawSensor[] _own = [.. Recorded.Sensors.Where(sensor => gpus || !IsGpu(sensor))];
 
-        public Task<Snapshot> ReadAsync(CancellationToken stop) => Task.FromResult(_own);
+        public Task<Snapshot> ReadAsync(CancellationToken stop) =>
+            Task.FromResult(new Snapshot([.. _own, new RawSensor(ClockId, "Test", "Host", "Clock", "Read at", time.GetTimestamp())]));
 
         public void Dispose()
         {

@@ -9,10 +9,12 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.X11;
 using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Overlay;
@@ -39,10 +41,19 @@ internal static class OverlayStart
     // How long the notice's server has to take it, past which thermi ends without it, as every server answers in far less.
     private static readonly TimeSpan NoticeBound = TimeSpan.FromSeconds(5);
 
-    // The service's readings with the game's sensors and the ping added, as the window and thermi-cli read them.
-    private static PingFeed SensorsOf(TimeProvider time, ILoggerFactory logs) =>
-        new(new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
-            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+    // The service's readings with the game's sensors and the ping added.
+    private static (PingFeed Sensors, GameFeed Games) SensorsOf(TimeProvider time, ILoggerFactory logs)
+    {
+        var games = new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()));
+        return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
+    }
+
+    private static void FollowGames(GameFeed games, SurfaceKind kind, TraceEvents trace)
+    {
+        var processes = new AppProcesses(trace.Time);
+        games.Apps = kind == SurfaceKind.X11 && Gdk.Display.GetDefault() is { } display ? new X11FrontApps(display, processes) : null;
+        games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
+    }
 
     public static async Task<int> RunAsync(OverlayRequest request, TimeProvider time)
     {
@@ -69,7 +80,7 @@ internal static class OverlayStart
                 return CannotShowCode;
             }
 
-            var sensors = SensorsOf(time, logs);
+            var (sensors, games) = SensorsOf(time, logs);
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
@@ -80,7 +91,8 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                // The ping follows the settings this overlay holds, and stops with it.
+                FollowGames(games, kind, trace);
+                // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();
                 sensors.Follow(null);
