@@ -180,8 +180,8 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
             return default;
         }
 
-        IReadOnlyList<PixelRect?> targets = [.. host.Shown().Select((box, window) => drag.Lifted || host.OverlayOf(window) != index ? box : null)];
-        return DesktopGestures.JoinTarget(targets, -1, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
+        Func<int, bool> own = drag.Lifted ? _ => false : window => host.OverlayOf(window) == index;
+        return DesktopGestures.JoinTarget(host.Shown(), own, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
             ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Carried, drag.Lifted, host.OverlayOf(onto)))
             : default;
     }

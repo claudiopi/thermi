@@ -154,7 +154,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
 
     /// <summary>
     /// Shows thermi's menu, or with <paramref name="overlay"/> that overlay's, on <paramref name="item"/> when one is named,
-    /// and does what is chosen; beside <paramref name="window"/>, a copy of the overlay, when it is pressed on one.
+    /// and does what is chosen; beside <paramref name="window"/>, the one pressed, a copy's too, when one was.
     /// </summary>
     public void Menu(int? overlay, bool fromTray = false, string? item = null, int? window = null)
     {

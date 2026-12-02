@@ -63,6 +63,34 @@ public static class MirrorCopies
     }
 
     /// <summary>
+    /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them for the overlays, every window,
+    /// <paramref name="shown"/>, boxing the others as they show now, the copies after the overlays, and <paramref name="fit"/>
+    /// measuring each overlay of the settings it is given. A copy keeps its room on a taskbar as an overlay does: an edit
+    /// that moves a copy, or an overlay, onto a taskbar a copy leaves no room on is refused, one that adds an overlay too.
+    /// </summary>
+    public static EditResult Settled(
+        ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
+    {
+        var settled = TaskbarRow.Settled(before, after, screens, [.. shown.Take(before.Overlays.Count)], fit(after));
+        var (was, now) = (Expand(before, screens), Expand(after, screens));
+        if (settled.Refused is not null || now.Shown.Count == after.Overlays.Count)
+        {
+            return settled;
+        }
+
+        // Each window matched to the one it was, by what it shows, the new ones last: an overlay added moves every copy along.
+        var wasAt = was.Shown.Select((window, at) => (window, at)).ToDictionary(each => each.window, each => each.at);
+        var matched = now.Shown.Select((window, at) => (Was: wasAt.GetValueOrDefault(window, -1), At: at)).ToList();
+        var kept = matched.Where(each => each.Was >= 0).ToList();
+        List<OverlayConfig> overlays = [.. kept.Concat(matched.Where(each => each.Was < 0)).Select(each => now.Config.Overlays[each.At])];
+        var measure = fit(now.Config with { Overlays = overlays });
+        var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
+        var crowded = TaskbarRow.Crowded(
+            [.. kept.Select(each => was.Config.Overlays[each.Was])], overlays, screens, natural, [.. kept.Select(each => shown.ElementAtOrDefault(each.Was))]);
+        return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
+    }
+
+    /// <summary>
     /// The settings once <paramref name="copy"/> is left at <paramref name="snap"/> or <paramref name="position"/>: its own
     /// place on its monitor, or, dropped on another monitor, none, so it goes back to its overlay's spot.
     /// </summary>
