@@ -247,7 +247,8 @@ public sealed class OverlayHostTests : IDisposable
             };
             using var window = MutexHolder.Holding(_windowMutex);
             OverlayHost.AskToShow();
-            placed.AddRange(App.Window.OverlayPlaces.Of(settings.Config, input, Desktop.Screens(), () => new Painting.Painter()));
+            placed.AddRange(App.Window.OverlayPlaces.Of(settings.Config, input, Desktop.Screens(), () => new Painting.Painter())
+                .Select(place => place is null ? null : place with { Monitor = null }));
             HostRun.Until(host, _folder.Clock, () => Shown().SequenceEqual(placed));
             shown.AddRange(Shown());
         });
