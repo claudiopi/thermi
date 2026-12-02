@@ -35,7 +35,6 @@ internal sealed partial class OverlayWindow : IDisposable
 
     private const nuint GlowTimer = 1;
 
-    // The window's place among what shows.
     private readonly int _index;
     private readonly Settings _settings;
     private readonly OverlayActions _actions;
