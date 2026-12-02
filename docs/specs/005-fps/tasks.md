@@ -1,6 +1,6 @@
 # 005-fps: Tasks
 
-**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 7 of 9, block B3. How R1 to R15 were built is in git's history.
+**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 8 of 9; B4 is spec 007's. How R1 to R15 were built is in git's history.
 
 ## B1. Core and Windows
 
@@ -17,7 +17,7 @@
 
 ## B3. Agents
 
-- [ ] T8. `thermi-cli apps` and its schema, and the edits in `docs/agents/README.md` (R21).
+- [x] T8. `thermi-cli apps` and its schema, and the edits in `docs/agents/README.md` (R21).
 
 ## B4. Linux
 
