@@ -2,7 +2,6 @@ using System.Globalization;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
-using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
 using Thermi.Linux.Tests.Desktops.X11;
 using Thermi.Linux.Tray;
@@ -331,9 +330,7 @@ public sealed partial class OverlayTests
 
         // The settings window's "Exit thermi" ends it as the menu's does, through the overlay's quit on the session's bus.
         var quitting = await units.StartWaitingAsync(cancel);
-        string[] quit =
-            ["call", "--session", "--dest", ShellLink.Name, "--object-path", ShellLink.ObjectPath, "--method", "org.gtk.Actions.Activate", "quit", "[]", "{}"];
-        Assert.Equal(0, (await desktop.Session.RunAsync("gdbus", quit, cancel: cancel)).Exit);
+        await desktop.Session.QuitThermiAsync(cancel);
         await quitting.WaitForExitAsync(cancel);
         Assert.Equal(0, quitting.ExitCode);
         Assert.Equal("dead", await units.SystemctlAsync(["show", "-p", "SubState", "--value", "thermi.service"], cancel));

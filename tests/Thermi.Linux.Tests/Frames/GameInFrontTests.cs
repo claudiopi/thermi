@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Thermi.Core.Frames;
+using Thermi.Core.Sensors;
 using Thermi.Linux.Tests.Desktops;
 
 namespace Thermi.Linux.Tests.Frames;
@@ -52,6 +54,7 @@ public sealed class GameInFrontTests
         // and the windows after it float.
         var (_, game) = await layer.PresentAsync(60, 60, cancel, [desktop == Desktop.Sway ? windowed : full], steam);
         var first = await picked;
+        var read = await FpsAsync(shown.Session, cancel);
         // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
         await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
         await FloatAsync(shown.Session, desktop, cancel);
@@ -71,6 +74,9 @@ public sealed class GameInFrontTests
         var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
         await FrontAsync(shown.Session, desktop, third, cancel);
         var taken = Traced.Of(await takes)!;
+        await shown.Session.QuitThermiAsync(cancel);
+        await thermi.ToEndAsync(cancel);
+        var alone = await FpsAsync(shown.Session, cancel);
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
@@ -78,6 +84,16 @@ public sealed class GameInFrontTests
         Assert.Null(changedTo);
         Assert.Equal(Invariant(third), taken.About);
         Assert.Contains(refused, asked, StringComparison.Ordinal);
+        Assert.True(read > 0, $"thermi-cli read {read} as the game's FPS");
+        Assert.Null(alone);
+    }
+
+    // Only the overlay may ask the desktop, so thermi-cli, as the settings window, reads the game the running overlay picked,
+    // and none with no overlay running.
+    private static async Task<double?> FpsAsync(OwnSession session, CancellationToken cancel)
+    {
+        var read = await session.RunAsync("thermi-cli", ["read", Metrics.Fps.Id], cancel: cancel);
+        return (double?)JsonNode.Parse(read.Out)!["values"]![0]!["value"];
     }
 
     // The windows are the overlay's alone: another program of the session is refused them on GNOME; on KDE Plasma, it tells

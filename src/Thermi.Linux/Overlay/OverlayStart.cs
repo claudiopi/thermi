@@ -102,7 +102,7 @@ internal static class OverlayStart
             await using (var settings = new Settings(store, time, logs.CreateLogger<Settings>()))
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-                using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
+                using var host = new OverlayHost(bus, settings, sensors, () => games.Game, trace, logs.CreateLogger<OverlayHost>(), start);
                 using var told = FollowGames(games, kind, bus, trace, log);
                 // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
