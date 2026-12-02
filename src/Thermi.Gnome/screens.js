@@ -42,12 +42,13 @@ function fills(window) {
     return frame.width >= area.width && frame.height >= area.height;
 }
 
-// The top of the stack first. A window whose process the Shell does not know, as one of another host, is none.
+// The top of the stack first. A window whose process the Shell does not know, as one of another host, is none, and so
+// is one on no monitor yet, as while monitors change.
 export function appWindows() {
     const workspace = global.workspace_manager.get_active_workspace();
     const focus = global.display.focus_window;
     return global.display.sort_windows_by_stacking(global.display.list_all_windows())
-        .filter(window => APP_TYPES.includes(window.get_window_type()) && window.get_pid() > 0)
+        .filter(window => APP_TYPES.includes(window.get_window_type()) && window.get_pid() > 0 && window.get_monitor() >= 0)
         .reverse()
         .slice(0, MOST_WINDOWS)
         .map(window => [

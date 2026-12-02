@@ -54,7 +54,7 @@ internal static class OverlayStart
         var processes = new AppProcesses(trace.Time);
         games.Apps = kind switch
         {
-            SurfaceKind.Shell => new ShellApps(bus, processes),
+            SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
             SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
             SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
             _ => null,
