@@ -25,7 +25,8 @@ public sealed class LinuxFrameTests
         EarlierExtension,
     }
 
-    private const int Game = 4242;
+    // A process presenting where no game is in front, so its frames show nowhere.
+    private const int Presenting = 4243;
 
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
 
@@ -55,7 +56,7 @@ public sealed class LinuxFrameTests
         var (slots, why, inCatalog, said, fix) = Causes[cause];
         var linux = TestRecordings.Series(TestRecordings.Linux)[0];
         var blocked = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. slots] });
-        var presenting = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. FrameSlots.Of([new FrameRate(Game + 1, 1, 60, 16.7, 50, 40)])] });
+        var presenting = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. FrameSlots.Of([new FrameRate(Presenting, 1, 60, 16.7, 50, 40)])] });
 
         Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
         Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
@@ -67,7 +68,7 @@ public sealed class LinuxFrameTests
     // The snapshot as Linux's overlay, window and thermi-cli read it, with no game picked from the slots.
     private static async Task<Snapshot> ReadAsync(Snapshot sent)
     {
-        var feed = new GameFeed(new RecordedFeed([sent]), _ => Game);
+        var feed = new GameFeed(new RecordedFeed([sent]));
         using var stop = new CancellationTokenSource();
         var running = feed.RunAsync(stop.Token);
         var read = feed.Latest!;
