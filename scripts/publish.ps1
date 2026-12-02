@@ -69,7 +69,7 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
 }
 
 # Fails on a folder without the publish's copy of each: the MSIs and every update's catalog are made from a folder
-# another step may have changed, SignPath's output.
+# another step may have changed, as the signing on Living.
 function Assert-Notices([string]$Folder) {
     foreach ($file in $NoticeFiles) {
         if (-not (Test-Path (Join-Path $Folder $file))) { throw "$Folder has no $file." }

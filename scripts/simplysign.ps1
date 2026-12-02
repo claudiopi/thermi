@@ -33,32 +33,34 @@ function Save-Seed {
     "Kept for $($totp.Account) at $Seed. The code of now is $(Get-Totp $totp ([DateTimeOffset]::UtcNow)): the SimplySign app should show the same."
 }
 
-# A one-time code works once, and Certum refuses one already refused in the same period, so each try waits for a period
-# no try used, with 15 s or more left in it.
+# A one-time code works once, and Certum refuses one already refused in the same period, so each login waits for a
+# period no login used, the last one kept beside the seed across jobs, with 15 s or more left in it.
 function Connect-SimplySign {
-    if (Find-SigningCertificate $Certificate) { return }
-    $totp = Read-Seed
-    $used = -1
-    foreach ($try in 1..3) {
-        do {
-            Start-Sleep -Seconds 1
-            $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-            $period = [Math]::Floor($now / $totp.Period)
-        } while ($period -eq $used -or ($totp.Period - $now % $totp.Period) -lt 15)
-        $used = $period
-        Start-Process $app -ArgumentList '/autologin', $totp.Account, (Get-Totp $totp ([DateTimeOffset]::UtcNow))
-        $deadline = (Get-Date).AddSeconds(60)
-        while ((Get-Date) -lt $deadline) {
-            if ($found = Find-SigningCertificate $Certificate) {
-                if ($Certificate) { return Write-SigningExpiry $Certificate }
-                "THERMI_SIGNING_CERT: $($found.GetCertHashString('SHA256')), $($found.Subject), until $($found.NotAfter.ToString('yyyy-MM-dd'))."
-                return Disconnect-SimplySign
-            }
-            Start-Sleep -Seconds 2
+    if (-not ($found = Find-SigningCertificate $Certificate)) {
+        $totp = Read-Seed
+        $last = "$Seed.period"
+        foreach ($try in 1..3) {
+            $used = (Test-Path $last) ? [long](Get-Content $last -Raw) : -1
+            do {
+                Start-Sleep -Seconds 1
+                $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+                $period = [long][Math]::Floor($now / $totp.Period)
+            } while ($period -le $used -or ($totp.Period - $now % $totp.Period) -lt 15)
+            Set-Content $last $period
+            Start-Process $app -ArgumentList '/autologin', $totp.Account, (Get-Totp $totp ([DateTimeOffset]::FromUnixTimeSeconds($now)))
+            $deadline = (Get-Date).AddSeconds(60)
+            while (-not ($found = Find-SigningCertificate $Certificate) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+            if ($found) { break }
+            Disconnect-SimplySign
         }
-        Disconnect-SimplySign
+        if (-not $found) {
+            $logs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SimplySignLog'
+            throw "SimplySign showed no certificate $Certificate after 3 logins: its logs are in $logs."
+        }
     }
-    throw "SimplySign showed no certificate $Certificate after 3 logins: its logs are in $([Environment]::GetFolderPath('MyDocuments'))\SimplySignLog."
+    if ($Certificate) { return Write-SigningExpiry $Certificate }
+    "THERMI_SIGNING_CERT: $($found.GetCertHashString('SHA256')), $($found.Subject), until $($found.NotAfter.ToString('yyyy-MM-dd'))."
+    Disconnect-SimplySign
 }
 
 function Disconnect-SimplySign {

@@ -55,9 +55,10 @@ public sealed class SigningTests : IDisposable
         await updater.CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(pinned ? UpdatePc.Built : null, pc.State.Ready);
+        Assert.Equal(!pinned, pc.Events.Any(said => said.Message.Contains("is not signed by thermi's certificate", StringComparison.Ordinal)));
     }
 
-    // Spec 004, A50: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
+    // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
     [Theory]
     [InlineData("otpauth://totp/Certum:someone%40example.org?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8", "94287082")]
     [InlineData("otpauth://totp/Certum:someone?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&algorithm=SHA256&digits=8", "46119246")]

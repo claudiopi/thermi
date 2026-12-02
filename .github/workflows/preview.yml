@@ -65,7 +65,7 @@ jobs:
         shell: pwsh
         env:
           CERTIFICATE: ${{ vars.THERMI_SIGNING_CERT }}
-          TAG: ${{ github.ref_type == 'tag' }}
+          TAG: ${{ github.event_name == 'push' }}
         run: |
           $signed = [bool]$env:CERTIFICATE -and $env:TAG -eq 'true'
           "signed=$signed".ToLowerInvariant() >> $env:GITHUB_OUTPUT
@@ -217,9 +217,10 @@ jobs:
           COMMIT: ${{ github.sha }}
           REPO: ${{ github.repository }}
           STABLE: ${{ needs.version.outputs.stable }}
+          SIGNED: ${{ needs.version.outputs.signed }}
         run: |
           $stable = $env:STABLE -eq 'true'
-          $kind = @(if ($stable) { '-Stable' })
+          $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' })
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           @("## $($stable ? '🚀' : '🧪') thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8

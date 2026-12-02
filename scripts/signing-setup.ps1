@@ -1,10 +1,11 @@
-# Sets up Living to sign thermi's releases (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md), once, from an
-# administrator's PowerShell 7 on it: the standard account thermi-signing, SimplySign Desktop, and a GitHub Actions
-# runner labeled thermi-signing that runs as that account in its own session, started at its sign-in, behind
-# scripts/signing-hook.ps1. Then the owner signs in as thermi-signing, runs the copy of `scripts/simplysign.ps1 capture` it leaves, and
-# leaves the session signed in (docs/RELEASES.md). -Token is the runner's registration token, from the repository's
-# Settings, Actions, Runners, New self-hosted runner; it is asked for, hidden, when not given.
-param([string]$Token)
+# Sets up Living to sign thermi's releases (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md), from an
+# administrator's PowerShell 7 on it: the standard account thermi-signing, SimplySign Desktop, the scripts the signing
+# job runs, and a GitHub Actions runner labeled thermi-signing alone that runs as that account in its own session,
+# started at its sign-in, behind scripts/signing-hook.ps1. It asks, hidden, for the runner's registration token, from the
+# repository's Settings, Actions, Runners, New self-hosted runner. Then the owner signs in as thermi-signing, runs the
+# copy of scripts/simplysign.ps1 it leaves, `capture` and `connect`, and leaves the session signed in (docs/RELEASES.md).
+# -ScriptsOnly copies the scripts again, after a change to any of them: the job never runs the checkout's.
+param([switch]$ScriptsOnly)
 
 $ErrorActionPreference = 'Stop'
 
@@ -22,7 +23,6 @@ $simplySign = @{
 }
 $home_ = Join-Path $env:ProgramData 'thermi-signing'
 $runnerFolder = Join-Path $home_ 'runner'
-$hook = Join-Path $home_ 'signing-hook.ps1'
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')) {
     throw 'Run it from an administrator''s PowerShell 7.'
@@ -35,6 +35,20 @@ function Get-Checked([hashtable]$File) {
     Invoke-WebRequest $File.Url -OutFile $path
     if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $File.Sha256) { throw "$($File.Url) is not the file this script pins." }
     $path
+}
+
+# Where only administrators write, so the account the hook guards changes neither the hook nor what the job runs.
+function Copy-Scripts {
+    New-Item $home_ -ItemType Directory -Force | Out-Null
+    foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1', 'publish.ps1') {
+        Copy-Item (Join-Path $PSScriptRoot $script) $home_ -Force
+    }
+    icacls $home_ /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
+}
+
+if ($ScriptsOnly) {
+    Copy-Scripts
+    return
 }
 
 # The account: standard, with a password the owner types, which only its sign-in asks for.
@@ -50,25 +64,28 @@ if (-not (Test-Path (Join-Path $env:ProgramFiles 'Certum\SimplySign Desktop\Simp
     if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate.Subject.Contains($simplySign.Signer)) {
         throw 'SimplySign''s MSI is not Certum''s.'
     }
-    Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait
+    $installed = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart' -Wait -PassThru
+    if ($installed.ExitCode -notin 0, 3010) { throw "SimplySign's MSI failed with $($installed.ExitCode)." }
 }
 
-# The hook, and the scripts the owner captures the seed with, where only administrators write: the account it guards
-# cannot change them.
-New-Item $home_ -ItemType Directory -Force | Out-Null
-foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) $home_ -Force }
-icacls $home_ /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
+Copy-Scripts
 
-# The account writes the runner's folder, so the hook it must obey lives outside it, named in .env.
+# The runner never updates itself, so the account writes only its work and its logs: not its programs, nor the .env
+# that names the hook. Only the label thermi-signing, so no job asking for any self-hosted runner lands here.
 New-Item $runnerFolder -ItemType Directory -Force | Out-Null
-icacls $runnerFolder /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)M" | Out-Null
 if (-not (Test-Path (Join-Path $runnerFolder 'config.cmd'))) {
     Expand-Archive (Get-Checked $runner) $runnerFolder
 }
-if (-not $Token) { $Token = [Net.NetworkCredential]::new('', (Read-Host 'The runner''s registration token (hidden)' -AsSecureString)).Password }
-& (Join-Path $runnerFolder 'config.cmd') --unattended --url $repository --token $Token --name living-signing --labels thermi-signing --work _work --replace
+$token = [Net.NetworkCredential]::new('', (Read-Host 'The runner''s registration token (hidden)' -AsSecureString)).Password
+& (Join-Path $runnerFolder 'config.cmd') --unattended --url $repository --token $token --name living-signing `
+    --labels thermi-signing --no-default-labels --disableupdate --work _work --replace
 if ($LASTEXITCODE -ne 0) { throw 'The runner did not register.' }
-Set-Content (Join-Path $runnerFolder '.env') "ACTIONS_RUNNER_HOOK_JOB_STARTED=$hook"
+Set-Content (Join-Path $runnerFolder '.env') "ACTIONS_RUNNER_HOOK_JOB_STARTED=$(Join-Path $home_ 'signing-hook.ps1')"
+icacls $runnerFolder /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
+foreach ($writable in '_work', '_diag') {
+    $folder = New-Item (Join-Path $runnerFolder $writable) -ItemType Directory -Force
+    icacls $folder.FullName /grant "${account}:(OI)(CI)M" | Out-Null
+}
 
 # Started as the account at its sign-in, in its session, where SimplySign Desktop shows the certificate.
 $action = New-ScheduledTaskAction -Execute (Join-Path $runnerFolder 'run.cmd') -WorkingDirectory $runnerFolder
@@ -77,4 +94,4 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 3 -
 $principal = New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask 'thermi signing runner' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 
-"Done. Sign in as $account, run 'pwsh $home_\simplysign.ps1 capture' there, then switch user without signing out."
+"Done. Sign in as $account and run 'pwsh $home_\simplysign.ps1 capture' there, then 'connect'; switch user without signing out."
