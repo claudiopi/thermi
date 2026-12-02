@@ -13,6 +13,7 @@ The Shell runs the version it read at sign-in until the next one, so after an up
 | A picture of an overlay, as a PNG, for the clipboard | `thermi` (`Copy`) |
 | The pointer on an overlay, where `thermi` put it even before the Shell laid it out there, or anywhere while watched, and a press another grab took, as a modal dialog's or the lock's, or one that came while such a grab held, of kind `cancel`; the keys pressed while it holds one, the row chosen, and -1 as the menu closes | the extension (`Pointer`, `Key`, `Chosen`) |
 | The monitors, their scales and top bar with its Activities, clock and system menu, which no overlay covers, and which shows a full-screen window | the extension (`Monitors`, `MonitorsChanged`) |
+| The apps' windows, the top of the stack first, each one's process, monitor, whether it fills it, has the keys and shows, from which `thermi` tells the game in front; to `thermi` alone, as Wayland tells no program another's windows | the extension, asked by `thermi` (`Windows`) |
 | The Shell's token for a program `thermi` starts on a click, whose window then comes in front | the extension, asked by `thermi` (`Activation`) |
 | That it came up, with its protocol's version | the extension (`Ready`) |
 | thermi's icons, each by its key with its tooltip and a picture, or none to keep the one shown, an icon's menu, and the hotkeys to take as GTK accelerators; an icon out of the protocol is left out alone | `thermi` (`Icons`, `IconMenu`, `Hotkeys`) |

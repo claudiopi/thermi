@@ -23,7 +23,7 @@ public sealed class GameInFrontTests
     // A game full screen, which Steam started, as its environment says, then another presenting faster in a window, which
     // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
-    [InlineData(Desktop.Gnome, Skip = "The GNOME extension's call for the windows comes with its block.")]
+    [InlineData(Desktop.Gnome)]
     [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
     [InlineData(Desktop.Sway, Skip = "Sway's IPC comes with its block.")]
     [InlineData(Desktop.X11)]
@@ -32,7 +32,8 @@ public sealed class GameInFrontTests
         var cancel = TestContext.Current.CancellationToken;
         var kind = desktop switch
         {
-            Desktop.Gnome => DesktopKind.Gnome,
+            // The extension tells the windows as on Wayland, where the tests' presenter, an X11 client, shows on no screen.
+            Desktop.Gnome => DesktopKind.GnomeX11,
             Desktop.Kwin => DesktopKind.KWin,
             Desktop.Sway => DesktopKind.Sway,
             Desktop.X11 => DesktopKind.X11,
