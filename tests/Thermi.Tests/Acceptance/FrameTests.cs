@@ -42,8 +42,8 @@ public sealed partial class FrameTests
             " | ",
             new[]
             {
-                game.Next(each.First, each.Second.Front, each.Second.Fills, rate => rate.Process == Zwift ? [new(1, true, true)] : []),
-                terminal.Next(each.First, Terminal, null, _ => []),
+                AnyApp(game, each.First, each.Second.Front, each.Second.Fills, rate => rate.Process == Zwift ? [new(1, true, true)] : []),
+                AnyApp(terminal, each.First, Terminal, null, _ => []),
             }
                 .Select(shown => Shown(overlay, Desktop, each.First, shown))
                 .Select(shown => string.Join(" ", FramesAndLows.Select(shown.GetValueOrDefault).OfType<string>()))));
@@ -71,7 +71,7 @@ public sealed partial class FrameTests
         var game = new FrontGame();
 
         var shown = Replay(TestFiles.Presents(TestRecordings.ZwiftObsFrames)).Take(5)
-            .Select(rates => Fps(OverlayConfig.First, Desktop, rates, game.Next(rates, Zwift, 1, _ => [new(1, true, true)])));
+            .Select(rates => Fps(OverlayConfig.First, Desktop, rates, AnyApp(game, rates, Zwift, 1, _ => [new(1, true, true)])));
 
         Assert.Equal([null, null, "67", "162", "111"], shown);
     }
@@ -278,7 +278,7 @@ public sealed partial class FrameTests
         var started = new FrontGame();
         Assert.Equal<int?>(
             [Zwift, Zwift, Zwift, Zwift],
-            [.. Enumerable.Range(0, 4).Select(_ => started.Next(Rates(behind), Wave, 2, Windows))]);
+            [.. Enumerable.Range(0, 4).Select(_ => AnyApp(started, Rates(behind), Wave, 2, Windows))]);
 
         (int Process, double Fps)[] zwiftInFront = [(Zwift, 160), (Wave, 20)];
         (int Process, double Fps)[] waveBusy = [(Zwift, 65), (Wave, 35)];
@@ -295,7 +295,7 @@ public sealed partial class FrameTests
         ];
         var game = new FrontGame();
 
-        var shown = seconds.Select(second => game.Next(Rates(second.Rates), second.Front, second.Front == Wave ? 2 : 1, Windows));
+        var shown = seconds.Select(second => AnyApp(game, Rates(second.Rates), second.Front, second.Front == Wave ? 2 : 1, Windows));
 
         Assert.Equal<int?>(
             [
@@ -305,8 +305,8 @@ public sealed partial class FrameTests
             shown);
 
         var minimized = new FrontGame();
-        _ = minimized.Next(Rates(zwiftInFront), Zwift, 1, Windows);
-        Assert.Equal<int?>(Wave, minimized.Next(Rates(waveStreaming), Wave, 2, rate => rate.Process == Wave ? Windows(rate) : []));
+        _ = AnyApp(minimized, Rates(zwiftInFront), Zwift, 1, Windows);
+        Assert.Equal<int?>(Wave, AnyApp(minimized, Rates(waveStreaming), Wave, 2, rate => rate.Process == Wave ? Windows(rate) : []));
 
         // As seen live: Zwift maximized at 98 on the left monitor, at negative X, while thermi starts with Chrome full screen on
         // the right one at 60, then in its left half playing a video at 24 under Wave in its right half; or with Wave in front
@@ -320,7 +320,7 @@ public sealed partial class FrameTests
         {
             var live = new FrontGame();
             Assert.All(history, second =>
-                Assert.Equal<int?>(37756, live.Next(second.Rates, second.Front, second.Full ? 0x1006d : null, rate => Live(rate, second.Full))));
+                Assert.Equal<int?>(37756, AnyApp(live, second.Rates, second.Front, second.Full ? 0x1006d : null, rate => Live(rate, second.Full))));
         }
 
         static AppWindow[] Live(FrameRate rate, bool full)

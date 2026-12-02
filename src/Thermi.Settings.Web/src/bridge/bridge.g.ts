@@ -386,6 +386,8 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  fpsAnyApp?: boolean;
+  fpsApps?: string[];
   tipsSeen?: boolean;
   overlays: Overlay[];
 }
