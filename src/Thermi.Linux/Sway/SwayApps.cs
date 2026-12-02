@@ -8,13 +8,12 @@ using Thermi.Linux.Frames;
 namespace Thermi.Linux.Sway;
 
 /// <summary>
-/// The apps' windows on Sway, from its tree, which its IPC socket tells any program of the person's: asked again each
-/// front, off the main loop, which reads the last answer. Sway's tree has no stacking order, so the window with the keys
-/// comes first, then the shown ones.
+/// The apps' windows on Sway, from its tree over its IPC socket. The tree has no stacking order, so the window with the
+/// keys comes first.
 /// </summary>
 internal sealed class SwayApps(string socket, AppProcesses processes, TimeProvider time) : ToldApps(processes)
 {
-    // "i3-ipc", the payload's length and the message's type, GET_TREE.
+    // The header is the magic, the payload's length and the message's type, 4 bytes each after the magic's 6.
     private const string Magic = "i3-ipc";
     private const int Header = 14;
     private const uint GetTree = 4;
@@ -33,8 +32,7 @@ internal sealed class SwayApps(string socket, AppProcesses processes, TimeProvid
             return File.Exists(named) ? named : null;
         }
 
-        // A program the session's systemd started has no SWAYSOCK. Sway names it sway-ipc.<user>.<pid>.sock, and leaves it
-        // behind when it crashes: the one whose Sway still runs.
+        // A program the session's systemd started has no SWAYSOCK; Sway leaves its sway-ipc.<user>.<pid>.sock behind when it crashes.
         var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         return runtime is { Length: > 0 } && Directory.Exists(runtime)
             ? Directory.GetFiles(runtime, "sway-ipc.*.sock").FirstOrDefault(file => Runs(Path.GetFileName(file)))
@@ -103,8 +101,7 @@ internal sealed class SwayApps(string socket, AppProcesses processes, TimeProvid
         return read;
     }
 
-    // Each output's windows, the output by its place among Sway's, past its scratchpad, __i3; a window fills its output
-    // full screen, or as the only one on its workspace, as a maximized one does elsewhere.
+    // A window fills its output full screen or as the only one on its workspace, as a maximized one does elsewhere.
     private static ToldWindow[] Read(JsonElement root)
     {
         var outputs = root.GetProperty("nodes").EnumerateArray().Where(output => output.GetProperty("name").GetString() != "__i3").ToList();
