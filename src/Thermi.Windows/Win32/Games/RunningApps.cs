@@ -27,8 +27,7 @@ internal static class RunningApps
         return
         [
             .. processes.Where(process => !FrontApp.Thermis(process) && !FrontApp.IsShell(process))
-                .Select(HiddenWindow.PathOf).OfType<string>()
-                .Select(path => new AppName(Path.GetFileName(path), games.IsGame(path))),
+                .Select(process => FrontApp.Named(process, games)),
         ];
     }
 }
