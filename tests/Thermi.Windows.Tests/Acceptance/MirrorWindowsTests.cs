@@ -102,21 +102,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
     private void CopyImage(OverlayHost host, OverlayWindow copy)
     {
         Pointer = Middle(copy.Hwnd);
-        var key = HostMenus.KeyOf(host, copy.Shown.Overlay, copy.ItemAt(Pointer)!, MenuEntry.CopyImage);
-        var typed = false;
-        using (new MenuWatcher(() =>
-        {
-            if (!typed && MenuWatcher.OpenMenu() is { } menu)
-            {
-                typed = PInvoke.PostMessage(menu, TestPInvoke.WM_CHAR, key, 0);
-            }
-
-            return typed && MenuWatcher.OpenMenu() is null;
-        }))
-        {
-            // Sent, not posted: the menu's own loop would take the message a pump waits for.
-            PInvoke.SendMessage(copy.Hwnd, PInvoke.WM_RBUTTONUP, 0, 0);
-        }
+        MenuWatcher.Press(copy.Hwnd, HostMenus.KeyOf(host, copy.Shown.Overlay, copy.ItemAt(Pointer)!, MenuEntry.CopyImage));
     }
 
     // The items the window shows, as its middle row has them from its left.

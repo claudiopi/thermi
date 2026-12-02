@@ -36,6 +36,9 @@ public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay>
 /// </summary>
 public static class MirrorCopies
 {
+    // A place no window holds, which a new window counts as moved from.
+    private static readonly Position Nowhere = new(int.MinValue, int.MinValue);
+
     /// <summary>
     /// The settings as they show on <paramref name="screens"/>: each overlay, then a copy of each mirrored overlay on every
     /// connected monitor of its mirror but the one it shows on itself, each copy placed on its monitor and mirroring nothing.
@@ -78,29 +81,43 @@ public static class MirrorCopies
             return settled;
         }
 
-        var matched = Matched(was.Config.Overlays, now.Config.Overlays);
-        var kept = matched.Where(each => each.Was >= 0).ToList();
-        List<OverlayConfig> overlays = [.. kept.Concat(matched.Where(each => each.Was < 0)).Select(each => now.Config.Overlays[each.At])];
-        var measure = fit(now.Config with { Overlays = overlays });
+        // Each window beside the one it was, in its own order, which a taskbar's row breaks ties by; one new or moved beside
+        // a place no window held, so it counts as moved.
+        var matched = Matched(was, now);
+        var overlays = now.Config.Overlays;
+        var measure = fit(now.Config);
         var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
         var crowded = TaskbarRow.Crowded(
-            [.. kept.Select(each => was.Config.Overlays[each.Was])], overlays, screens, natural, [.. kept.Select(each => shown.ElementAtOrDefault(each.Was))]);
+            [.. matched.Select((had, at) => had >= 0 ? was.Config.Overlays[had] : overlays[at] with { Snap = null, Position = Nowhere })],
+            overlays,
+            screens,
+            natural,
+            [.. matched.Select(had => had >= 0 ? shown.ElementAtOrDefault(had) : null)]);
         return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
     }
 
-    // Each window matched to one that was at the same place, the rest moved or new: a place, not an index, tells, as an
+    // The window each one was, at the same place, or -1 for one moved or new: itself first, then any other there, as an
     // overlay added, removed or merged moves every window after it along.
-    private static List<(int Was, int At)> Matched(IReadOnlyList<OverlayConfig> was, IReadOnlyList<OverlayConfig> now)
+    private static int[] Matched(MirrorView was, MirrorView view)
     {
-        var free = Enumerable.Range(0, was.Count).ToList();
-        var matched = new List<(int Was, int At)>();
-        for (var at = 0; at < now.Count; at++)
+        var (had, now) = (was.Config.Overlays, view.Config.Overlays);
+        var free = Enumerable.Range(0, had.Count).ToList();
+        var matched = Enumerable.Repeat(-1, now.Count).ToArray();
+        bool Same(int before, int at)
         {
-            var same = free.FindIndex(each => was[each].Snap == now[at].Snap && was[each].Position == now[at].Position);
-            matched.Add((same < 0 ? -1 : free[same], at));
-            if (same >= 0)
+            return Equals(had[before].Snap, now[at].Snap) && Equals(had[before].Position, now[at].Position);
+        }
+
+        foreach (var itself in new[] { true, false })
+        {
+            for (var at = 0; at < now.Count; at++)
             {
-                free.RemoveAt(same);
+                var same = matched[at] < 0 ? free.FindIndex(each => Same(each, at) && (!itself || was.Shown[each].Equals(view.Shown[at]))) : -1;
+                if (same >= 0)
+                {
+                    matched[at] = free[same];
+                    free.RemoveAt(same);
+                }
             }
         }
 

@@ -104,7 +104,7 @@ public sealed class TaskbarDropTests
     // The owner's taskbar after a pill was dragged off (the owner, 2026-11-24): the CPU overlay 662 × 38 beside the
     // notification area, the "CPU 141 W" overlay 103 × 38 to its left, a hidden third overlay, and a fourth 100 × 38 between
     // the two shown, 34 px from the first and 72 px from the second. A drag held as its words
-    // say, `self` the dragged overlay's place (-1 for a lifted pill, whose overlay stays), its box `x,y,width` 38 px high
+    // say, the dragged overlay's place, which it never joins (-1 for a lifted pill, whose overlay stays), its box `x,y,width` 38 px high
     // and the cursor, with Alt held when it says so. What it joins, and the point of it the drop joins at, or none.
     [Theory] // Rows: half or just less of itself over, the cursor on or just above, a lifted pill over one, two or its own, Alt: each A318 states
     // The cursor on the other overlay, or off it with the dragged overlay over it by half of either.
