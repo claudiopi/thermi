@@ -36,12 +36,16 @@ internal sealed record OverlayActions(
     /// <summary>The pointer on a value of an overlay, by their places, or off its values, which the open window marks on its row.</summary>
     public Action<int, string?> Point { get; init; } = (_, _) => { };
 
-    /// <summary>Each overlay's box on the screen, by its place, null for one not shown.</summary>
+    /// <summary>Each window's box on the screen, by its place, the copies after the overlays, null for one not shown.</summary>
     public Func<IReadOnlyList<PixelRect?>> Shown { get; init; } = () => [];
 
+    /// <summary>The overlay a window shows, by the window's place: itself, or the one it is a copy of.</summary>
+    public Func<int, int> OverlayOf { get; init; } = window => window;
+
     /// <summary>
-    /// Where a drop at a point of the screen joins an overlay: before the pill of its item drawn first past it, null past its
-    /// last; or, for the item named, carried alone over its own pill there, before that pill's item drawn first past it.
+    /// Where a drop at a point of the screen joins the overlay a window shows, by the window's place: before the pill of its
+    /// item drawn first past it, null past its last; or, for the item named, carried alone over its own pill there, before
+    /// that pill's item drawn first past it.
     /// </summary>
     public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
@@ -60,7 +64,10 @@ internal sealed record OverlayActions(
     /// <summary>The last desktop gesture, which the overlays' menus offer to undo.</summary>
     public GestureUndo? Gestures { get; init; }
 
-    /// <summary>Shows an overlay's menu, on the item under the pointer or null on its edge; the host builds it with thermi's.</summary>
+    /// <summary>
+    /// Shows the menu of the overlay a window shows, by the window's place, on the item under the pointer or null on its
+    /// edge; the host builds it with thermi's, beside that window, a copy's too.
+    /// </summary>
     public Action<int, string?> Menu { get; init; } = (_, _) => { };
 
     /// <summary>Every overlay's items' last minute and running statistics, by item, which the tray icons show too.</summary>
