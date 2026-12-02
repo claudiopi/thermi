@@ -23,10 +23,10 @@ public sealed partial class RepoRulesTests
     private static readonly string[] SkippedFolders =
         ["bin", "obj", ".git", ".vs", "TestResults", "artifacts", "worktrees", "node_modules", "dist", "test-results", "playwright-report"];
 
-    private static readonly string[] CodeExtensions = [".cs", ".ps1", ".ts", ".tsx", ".js", ".mjs"];
+    private static readonly string[] CodeExtensions = [".cs", ".ps1", ".ts", ".tsx", ".js", ".mjs", ".c", ".h"];
 
     private static readonly string[] TextExtensions =
-        [".cs", ".ps1", ".ts", ".tsx", ".html", ".md", ".json", ".yml", ".props", ".csproj", ".xml", ".resx", ".txt", ".globalconfig"];
+        [".cs", ".ps1", ".ts", ".tsx", ".html", ".md", ".json", ".yml", ".props", ".csproj", ".xml", ".resx", ".txt", ".globalconfig", ".c", ".h"];
 
     // A line past what a side-by-side diff shows is read by scrolling, and a long one hides a second thought in its end.
     [Fact]
@@ -79,7 +79,7 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void ProductionCommentsHoldNoHistoryAndNoLongBlocks()
     {
-        var findings = RepoFiles([".cs", ".js"])
+        var findings = RepoFiles([".cs", ".js", ".c", ".h"])
             .Where(path => Relative(path).StartsWith("src", StringComparison.Ordinal))
             .SelectMany(path => CommentFindings(Relative(path), File.ReadAllLines(path)));
 

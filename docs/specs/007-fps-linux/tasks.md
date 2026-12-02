@@ -1,21 +1,21 @@
 # 007-fps-linux: Tasks
 
-**Status**: draft, approved by a person on 2026-12-01 through Thermi, turning `approved` with T1's tests. Progress: 0 of 10 tasks. Current block: B1. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
+**Status**: approved by a person on 2026-12-01 through Thermi. Progress: 4 of 10 tasks. Current block: B4. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
 
 Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built from source and loaded through the real Vulkan loader on lavapipe, beside the service on a recorded tree; A4 there too, against each compositor of the tests' own; A5 in `Thermi.Tests`, on Core's rules; A6 in the packages' tests, in Docker, in the CI alone.
 
 ## B1. Red first
 
-- [ ] T1. The acceptance tests, skipped until their code lands, with the tests' Vulkan program, which presents at a rate it is given to a headless surface, an X11 window or a Wayland one (R1–R11).
+- [x] T1. The acceptance tests, skipped until their code lands, with the tests' Vulkan program, which presents at a rate it is given to a headless surface, an X11 window or a Wayland one (R1–R11).
 
 ## B2. The layer
 
-- [ ] T2. `libthermi_frames.so`: the chain, the present's clock into its buffer, the sends, the steady connection, its trust and retry, the exclusions and their list, the fork's and unload's close, and its manifests with the loader's switch; the repo's rules on code files extended to C (R6–R9).
-- [ ] T3. The CI's Linux job builds it and installs the loader, lavapipe and MangoHud for its tests; the C compiler's warnings fail it (R1, R6).
+- [x] T2. `libthermi_frames.so`: the chain, the present's clock into its buffer, the sends, the steady connection, its trust and retry, the exclusions and their list, the fork's and unload's close, and its manifests with the loader's switch; the repo's rules on code files extended to C (R6–R9).
+- [x] T3. The CI's Linux job builds it and installs the loader, lavapipe and MangoHud for its tests; the C compiler's warnings fail it (R1, R6).
 
 ## B3. The service
 
-- [ ] T4. The frames' socket in `thermi-sensors`, its pidfds, caps, pace and checks, the tally and the slots in each snapshot, the name held by another and tried again, and `--frames` on Linux (R4, R10, R11).
+- [x] T4. The frames' socket in `thermi-sensors`, its pidfds, caps, pace and checks, the tally and the slots in each snapshot, the name held by another and tried again, and `--frames` on Linux (R4, R10, R11).
 
 ## B4. The reader
 

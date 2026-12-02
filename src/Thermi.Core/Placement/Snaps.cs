@@ -47,7 +47,7 @@ public static class Snaps
 
     private static readonly SnapSpot[] Corners = [SnapSpot.TopLeft, SnapSpot.TopRight, SnapSpot.BottomLeft, SnapSpot.BottomRight];
 
-    private static readonly SnapConfig Default = new(SnapSpot.Taskbar);
+    internal static readonly SnapConfig Default = new(SnapSpot.Taskbar);
 
     /// <summary>
     /// The top-left corner of an overlay of that size: at its snap, or at its free position while that still touches a
@@ -160,7 +160,7 @@ public static class Snaps
         var marks = new List<(SnapConfig Snap, Position At)>();
         foreach (var screen in screens)
         {
-            var monitor = screen.Primary ? null : screen.Id;
+            var monitor = screen.SnapName;
             var offered = (orientation == Orientation.Horizontal ? TaskbarMarks(screen, width, height) : [])
                 .Concat(Corners.Select(corner => new SnapConfig(corner, monitor)).Select(snap => (snap, At(screen, snap, orientation, width, height))));
             foreach (var (snap, at) in offered)
@@ -182,7 +182,7 @@ public static class Snaps
             yield break;
         }
 
-        var monitor = screen.Primary ? null : screen.Id;
+        var monitor = screen.SnapName;
 
         // The mark beside the notification area keeps no offset, so the overlay follows the notification area as it grows.
         foreach (var offset in new int?[] { null, Scaled(Margin, screen) })
@@ -248,7 +248,7 @@ public static class Snaps
             : null;
         var along = bar.Left + Along(screen, bar, at.X - bar.Left, width);
         var offset = (BarParts.Beside(screen, bar, along, width) ?? along) - bar.Left;
-        return mark ?? new SnapConfig(SnapSpot.Taskbar, screen.Primary ? null : screen.Id) { Offset = offset };
+        return mark ?? new SnapConfig(SnapSpot.Taskbar, screen.SnapName) { Offset = offset };
     }
 
     /// <summary>Whether an overlay that wide fits on the taskbar between its start and a margin before its notification area or clock.</summary>

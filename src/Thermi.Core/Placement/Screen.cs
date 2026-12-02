@@ -33,6 +33,9 @@ public sealed record Screen(string Id, bool Primary, PixelRect Bounds, PixelRect
 {
     public PixelRect? Taskbar { get; init; }
 
+    /// <summary>How a snap names this monitor: the main one by no name, as a spot chosen in the window does.</summary>
+    public string? SnapName => Primary ? null : Id;
+
     public PixelRect? Tray { get; init; }
 
     public PixelRect? Start { get; init; }

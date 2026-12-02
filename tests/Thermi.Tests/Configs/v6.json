@@ -27,6 +27,19 @@
         "monitor": "DEL-41A8-3132344A",
         "offset": 1652
       },
+      "mirror": {
+        "monitors": [
+          "SAM-0F9C-30303031"
+        ],
+        "places": {
+          "SAM-0F9C-30303031": {
+            "snap": {
+              "spot": "top-right",
+              "monitor": "SAM-0F9C-30303031"
+            }
+          }
+        }
+      },
       "visibility": "hide-in-fullscreen",
       "clickThrough": true,
       "locked": true,

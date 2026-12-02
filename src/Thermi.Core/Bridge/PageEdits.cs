@@ -79,6 +79,7 @@ public static class PageEdits
         "visibility" => OverlayEdits.SetVisibility(config, overlay, Read<Visibility>(value)),
         "graph" => OverlayEdits.SetGraph(config, overlay, Read<GraphStyle>(value)),
         "snap" => OverlayEdits.Snap(config, overlay, Snap(config, overlay, value)),
+        "mirror" => OverlayEdits.SetMirror(config, overlay, Mirror(config, overlay, value)),
         _ => throw NoField(field),
     };
 
@@ -142,6 +143,11 @@ public static class PageEdits
 
     private static SnapConfig Snap(ThermiConfig config, int overlay, JsonElement value) =>
         UnknownFields.Kept(value.Deserialize<SnapConfig>(BridgeCalls.Options) ?? throw NoField("snap"), config.Overlays.ElementAtOrDefault(overlay)?.Snap);
+
+    private static MirrorConfig? Mirror(ThermiConfig config, int overlay, JsonElement value) =>
+        UnknownFields.Kept(
+            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize<MirrorConfig>(BridgeCalls.Options),
+            config.Overlays.ElementAtOrDefault(overlay)?.Mirror);
 
     private static WarnByConfig? WarnBy(ThermiConfig config, string id, JsonElement value) =>
         UnknownFields.Kept(

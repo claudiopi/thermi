@@ -19,6 +19,7 @@ using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
 using Thermi.Linux.Updates;
+using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Window;
 
@@ -47,7 +48,8 @@ internal static class WindowProcess
         }
 
         var sensors = new PingFeed(
-            new SocketFeed(time, logs.CreateLogger<SocketFeed>()), new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+            new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
+            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);
         var updates = new WindowUpdates();
