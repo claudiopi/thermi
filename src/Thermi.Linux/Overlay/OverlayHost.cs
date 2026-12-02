@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
-using Thermi.App.Window;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
@@ -384,7 +383,7 @@ internal sealed class OverlayHost : IDisposable
     private EditResult Settle(ThermiConfig before, ThermiConfig after)
     {
         var scene = SceneOf(after, _feed.State);
-        return OverlayPlaces.Settled(before, after, _screens.Screens, Boxes(), config => (at, room) => Placed(scene, at, config.Overlays[at], room));
+        return MirrorCopies.Settled(before, after, _screens.Screens, Boxes(), config => (at, room) => Placed(scene, at, config.Overlays[at], room));
     }
 
     // Where an overlay shows, measured as its painter fits it now, within a room when given one.
