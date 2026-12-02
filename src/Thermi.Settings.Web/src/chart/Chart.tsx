@@ -5,7 +5,7 @@ import { Creature } from '../app/Creature';
 import { useText } from '../texts/Texts';
 import { ChartFoot } from './ChartFoot';
 import { plotWidth, type ChartSize } from './chartSize';
-import { emptyBand, knobTops, nearestLine, valueAt, type Plot } from './geometry';
+import { emptyBand, knobTops, latest, levelAt, nearestLine, valueAt, type Plot } from './geometry';
 import { Knob } from './Knob';
 import { useKeyMoves } from './useKeyMoves';
 import { PlotDrawing } from './PlotDrawing';
@@ -81,6 +81,21 @@ function EmptyNote({ why, plot }: { why: ChartEmpty; plot: Plot }) {
       <Creature state="calm" className="t-chart-empty-mark" />
       <span>{t(empties[why])}</span>
     </p>
+  );
+}
+
+/**
+ * The latest reading as a pill beside the knobs, in its level's color, so now is not lost at the line's end. Hidden from
+ * screen readers, as the plot's description says it already, and never focused or pressed: it moves nothing.
+ */
+function NowPill({ chart, top }: { chart: ChartView; top: number | null }) {
+  const value = latest(chart);
+  return value === undefined || top === null ? null : (
+    <div className="t-knob-place t-now" style={{ top: `${top}px` }} aria-hidden="true">
+      <div className="t-now-pill" style={{ background: `var(--thermi-${levelAt(chart, value)})` }}>
+        {chart.nowText}
+      </div>
+    </div>
   );
 }
 
@@ -219,7 +234,7 @@ export function Chart({ item, name, chart: given, edit, metered, options, head, 
             }
           }}
         >
-          <PlotDrawing item={item} plot={plot} point={point} />
+          <PlotDrawing item={item} plot={plot} point={point} pill={tops.now} />
           {zoom.selected !== null && <rect className="t-zoom-select" x={zoom.selected.left} y="0" width={zoom.selected.width} height={plot.height} />}
         </svg>
         {point !== null && <ScrubLabel plot={plot} ago={point} />}
@@ -233,6 +248,7 @@ export function Chart({ item, name, chart: given, edit, metered, options, head, 
           <EmptyNote why={chart.empty} plot={plot} />
         )}
         <div className="t-knobs">
+          {chart.empty === null && <NowPill chart={chart} top={tops.now} />}
           {lines.map((one) => {
             const value = chart[one];
             const top = tops[one];

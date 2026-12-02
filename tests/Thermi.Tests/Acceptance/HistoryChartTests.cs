@@ -109,6 +109,8 @@ public sealed class HistoryChartTests
         Near(periods.Select(period => period?.Max), chart.Span.Highs);
         Assert.Equal(StatsOf(periods, TemperatureUnit.Celsius), chart.Stats);
         Assert.Equal(kind == "nothing" ? ChartEmpty.Unrecorded : null, chart.Empty);
+        // A span has no now to pin at its end, even one that ends now: its last period is no reading of this second.
+        Assert.Null(chart.NowText);
         Assert.EndsWith(TimeZoneInfo.ConvertTime(start, Montevideo).ToString("g", CultureInfo.CurrentCulture), chart.Points[0], StringComparison.Ordinal);
         if (kind == "nothing")
         {

@@ -85,6 +85,7 @@ export interface ChartView {
   toText: string;
   fires: string | null;
   startText: string;
+  nowText: string | null;
   low?: boolean;
   spans: boolean;
   span?: SpanView;

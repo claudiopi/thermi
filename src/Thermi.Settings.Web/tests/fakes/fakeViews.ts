@@ -303,6 +303,8 @@ export function installFakeViews(): void {
     const text = (line: number | undefined): string | null => (line === undefined ? null : format(meter.type, line));
     const average = shown.reduce((sum, reading) => sum + reading, 0) / Math.max(1, shown.length);
     const round = (reading: number): string => format(meter.type, reading).split(' ')[0] ?? '';
+    const empty = state.service === 'stopped' ? 'stopped' : driver ? 'driver' : shown.length === 0 ? 'none' : null;
+    const now = shown.at(-1);
     return {
       max,
       step,
@@ -321,7 +323,7 @@ export function installFakeViews(): void {
           ? ''
           : `Last 10 minutes: between ${round(Math.min(...shown))} and ${format(meter.type, Math.max(...shown))}, ` +
             `now ${format(meter.type, shown.at(-1) ?? 0)}.`,
-      empty: state.service === 'stopped' ? 'stopped' : driver ? 'driver' : shown.length === 0 ? 'none' : null,
+      empty,
       pushed: null,
       title: meter.type === 'Control' ? say('ChartText.DutyTitle') : null,
       fromText: format(meter.type, from),
@@ -331,6 +333,8 @@ export function installFakeViews(): void {
           ? defaultsText(madeLines(item) as Threshold | undefined, (reading, units) => (units ? format(meter.type, reading) : round(reading)))
           : null,
       startText: say('ChartText.MinutesAgo', '10'),
+      // As Core's WindowCharts: the latest reading, none when the chart says why it is empty.
+      nowText: empty === null && now !== undefined ? format(meter.type, now) : null,
       low: meter.type === 'FrameRate',
       // As Core's ArchiveMeter: sensors combined have no history to reach back through.
       spans: item.sensors === undefined,

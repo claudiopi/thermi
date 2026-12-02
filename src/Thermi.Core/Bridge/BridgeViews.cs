@@ -182,8 +182,9 @@ public sealed record ColorStop(double At, Level Level);
 /// its Min · Avg · Max and its summary for Narrator, why it is empty, the message of a line pushed by the other, its title,
 /// the ends of its span as its scale says them, when its lines are not the defaults and the lowest was reached for most of
 /// the ten minutes, what the button that puts the defaults back says, as "Use 90/95 °C", else null; how long ago its
-/// first reading came, as "4 min ago"; and whether it warns low, as a frame rate, whose critical line is under its warning
-/// and whose lines belong to the level under them.
+/// first reading came, as "4 min ago"; its latest reading as its points say it, as "57 %", which the chart pins at its
+/// end, null without a reading to show or on a span of the history, which has no now; and whether it warns low, as a frame
+/// rate, whose critical line is under its warning and whose lines belong to the level under them.
 /// </summary>
 public sealed record ChartView(
     double Max,
@@ -206,6 +207,7 @@ public sealed record ChartView(
     string ToText,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Fires,
     string StartText,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? NowText,
     bool Low = false)
 {
     /// <summary>Whether the chart reaches back through the history: false for an item whose meter combines sensors.</summary>

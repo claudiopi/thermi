@@ -102,18 +102,16 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             return null;
         }
 
-        var id = item.Id;
-        var history = History(id);
+        var history = History(item.Id);
         var (span, start) = MeterChart.Span(history, format);
         var values = history.OfType<double>().ToList();
         var (warning, critical) = Threshold.Judges(item) ? (item.Threshold?.Warning, item.Threshold?.Critical) : default;
         var (from, to) = MeterChart.Range(scale with { Warning = warning, Critical = critical }, values);
         var summary = MeterChart.Summary(history);
         var defaults = Threshold.Default(item, readings.Known(sensors.Latest));
-        string Said(double value, bool units = true)
-        {
-            return ReadingFormatter.Format(scale.Kind, value, format, units);
-        }
+        var empty = EmptyOf(meter, values.Count);
+        var point = PointOf(item, meter, scale.Kind, format);
+        var said = new Said(scale.Kind, format);
 
         return new ChartView(
             scale.Max,
@@ -121,23 +119,24 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             from,
             to,
             span,
-            PointsOf(item, meter, scale.Kind, span, format),
+            MeterChart.Points(span, point, format),
             warning,
             critical,
-            warning is { } low ? Said(low) : null,
-            critical is { } high ? Said(high) : null,
+            warning is { } low ? said.Of(low) : null,
+            critical is { } high ? said.Of(high) : null,
             [.. MeterChart.Stops(from, to, warning, critical, scale.Low).Select(stop => new ColorStop(stop.At, stop.Level))],
-            summary is (var min, var average, var max)
-                ? format.Texts.Format(format.Numbers, ChartText.Stats, Said(min, units: false), Said(average, units: false), Said(max))
-                : null,
-            summary is (var least, _, var most) ? format.Texts.Format(format.Numbers, ChartText.Summary, Said(least), Said(most), Said(values[^1])) : "",
-            EmptyOf(meter, values.Count),
-            _pushed.GetValueOrDefault(id),
+            summary is (var min, var average, var max) ? said.Stats(new(min, average, max, values.Count)) : null,
+            summary is (var least, _, var most)
+                ? format.Texts.Format(format.Numbers, ChartText.Summary, said.Of(least), said.Of(most), said.Of(values[^1]))
+                : "",
+            empty,
+            _pushed.GetValueOrDefault(item.Id),
             TitleOf(item, meter, scale, format.Texts),
-            Said(from),
-            Said(to),
+            said.Of(from),
+            said.Of(to),
             MeterChart.FiresMostly(history, warning, critical, scale.Low) && item.Threshold != defaults ? DefaultsText(defaults, scale.Kind, format) : null,
             start,
+            empty is null ? point(values[^1]) : null,
             scale.Low);
     }
 
@@ -173,6 +172,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             ToText = said.Of(to),
             Fires = null,
             StartText = span.StartText,
+            NowText = null,
             Span = new SpanView(
                 span.Span,
                 periods.From.ToUnixTimeMilliseconds(),
@@ -186,18 +186,15 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     private OverlayConfig? OverlayOf(ItemConfig item) => editor.Config.Overlays.FirstOrDefault(overlay => overlay.Items.Any(each => each.Id == item.Id));
 
     // A chart of the item's own reading says its points in the item's decimals, as its value does.
-    private static IReadOnlyList<string> PointsOf(ItemConfig item, WarnByConfig meter, SensorKind kind, IReadOnlyList<double?> span, ValueFormat format)
+    private static Func<double, string> PointOf(ItemConfig item, WarnByConfig meter, SensorKind kind, ValueFormat format)
     {
         var decimals = meter == Threshold.Own(item) ? item.Decimals : null;
-        return MeterChart.Points(
-            span,
-            value => ReadingFormatter.Format(
-                new Reading(kind, value),
-                format.Numbers,
-                temperature: format.Temperature,
-                decimals: decimals,
-                texts: format.Texts),
-            format);
+        return value => ReadingFormatter.Format(
+            new Reading(kind, value),
+            format.Numbers,
+            temperature: format.Temperature,
+            decimals: decimals,
+            texts: format.Texts);
     }
 
     // The button of lines that fire most of the time says the defaults it puts back.

@@ -104,6 +104,7 @@ public sealed class BridgeContractTests
             Assert.All(new[] { chart.WarningText, chart.CriticalText }.OfType<string>(), line => Assert.EndsWith($" {unit}", line, StringComparison.Ordinal));
             var now = Texts.English.Of(UiText.ChartNow);
             Assert.Equal(Texts.English.Format(CultureInfo.InvariantCulture, ChartText.Point, Said(chart, view.Items[item.Id]), now), chart.Points[^1]);
+            Assert.Equal(Said(chart, view.Items[item.Id]), chart.NowText);
             if (item.Id == Metrics.CpuFan.Id)
             {
                 Assert.Equal((fanUnit, fanTitled), (unit, chart.Title == Texts.English.Of(ChartText.DutyTitle)));

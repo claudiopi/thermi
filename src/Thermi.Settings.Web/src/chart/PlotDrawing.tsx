@@ -1,5 +1,5 @@
 import type { Line } from '../bridge/bridge.g';
-import { levelAt, plotPaths, stopsOf, tintsOf, yOf, type Plot } from './geometry';
+import { knobGap, latest, levelAt, plotPaths, stopsOf, tintsOf, yOf, type Plot } from './geometry';
 import { ScrubMarks } from './Scrub';
 import { bandPath } from './spans';
 
@@ -38,11 +38,30 @@ function Gradients({ item, plot }: { item: string; plot: Plot }) {
   );
 }
 
-/** The last minutes as a line over its soft fill, ending in a dot at now; a span of the history as its average over the band of its lows and highs. */
-function Readings({ item, plot }: { item: string; plot: Plot }) {
+/**
+ * Now, which the last minutes end at: a dot in a soft halo at the latest reading, both in its level's color, and a stroke from it to
+ * its pill beside the plot, wherever the knobs moved the pill.
+ */
+function Now({ plot, pill }: { plot: Plot; pill: number | null }) {
+  const value = latest(plot.chart);
+  if (value === undefined) {
+    return null;
+  }
+  const y = yOf(plot, value);
+  const color = `var(--thermi-${levelAt(plot.chart, value)})`;
+  return (
+    <g className="t-now-mark" style={{ fill: color, stroke: color }}>
+      <circle className="t-now-halo" cx={plot.width} cy={y} r="9" />
+      <circle className="t-now-dot" cx={plot.width} cy={y} r="4.5" />
+      {pill !== null && <line className="t-now-stroke" x1={plot.width} y1={y} x2={plot.width + knobGap} y2={pill} />}
+    </g>
+  );
+}
+
+/** The last minutes as a line over its soft fill, ending at now; a span of the history as its average over the band of its lows and highs. */
+function Readings({ item, plot, pill }: { item: string; plot: Plot; pill: number | null }) {
   const paths = plotPaths(plot);
   const { span } = plot.chart;
-  const now = span === undefined ? [...plot.chart.readings].reverse().find((value) => value !== null) : undefined;
   return (
     <>
       <Tints plot={plot} />
@@ -52,17 +71,18 @@ function Readings({ item, plot }: { item: string; plot: Plot }) {
         <path className="t-band" d={bandPath(plot, span)} fill={`url(#t-line-${item})`} stroke={`url(#t-line-${item})`} />
       )}
       <path className="t-line" d={paths.line} stroke={`url(#t-line-${item})`} />
-      {now !== undefined && <circle cx={plot.width} cy={yOf(plot, now)} r="3.5" style={{ fill: `var(--thermi-${levelAt(plot.chart, now)})` }} />}
+      <Now plot={plot} pill={pill} />
     </>
   );
 }
 
-export function PlotDrawing({ item, plot, point }: { item: string; plot: Plot; point: number | null }) {
+/** `pill` is the height of the now's pill beside the plot, off the knobs, which the now's stroke reaches. */
+export function PlotDrawing({ item, plot, point, pill }: { item: string; plot: Plot; point: number | null; pill: number | null }) {
   const { chart } = plot;
   return (
     <>
       <Gradients item={item} plot={plot} />
-      {chart.empty === null && <Readings item={item} plot={plot} />}
+      {chart.empty === null && <Readings item={item} plot={plot} pill={pill} />}
       {lines.map((one) => {
         const value = chart[one];
         return value === null ? null : <line key={one} className={`t-threshold t-${one}`} x1="0" x2={plot.width} y1={yOf(plot, value)} y2={yOf(plot, value)} />;

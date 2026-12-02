@@ -112,7 +112,9 @@
   transform: translateY(-50%);
 }
 
-.t-knob {
+/* The now's pill takes the knobs' shape, so the latest reading reads as one of the chart's values beside its lines. */
+.t-knob,
+.t-now-pill {
   position: relative;
   display: flex;
   align-items: center;
@@ -127,6 +129,28 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--thermi-on-level);
+}
+
+/* Now moves nothing, so a press goes through its pill and its dot as if they were not there. */
+.t-now,
+.t-now-mark {
+  pointer-events: none;
+}
+
+.t-now-halo {
+  stroke: none;
+  opacity: 0.25;
+}
+
+.t-now-dot {
+  stroke: none;
+}
+
+.t-now-stroke {
+  stroke-width: 1;
+}
+
+.t-knob {
   cursor: ns-resize;
   touch-action: none;
   user-select: none;
@@ -156,7 +180,8 @@
   box-shadow: 0 0 0 2px var(--colorStrokeFocus2);
 }
 
-.t-contrast .t-knob {
+.t-contrast .t-knob,
+.t-contrast .t-now-pill {
   border: 1px solid CanvasText;
 }
 
