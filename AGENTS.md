@@ -110,7 +110,7 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | `thermi-cli` never elevates, installs anything or starts a service itself. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too (`docs/adr/0019-linux.md`). | `RepoRulesTests` |
 | Only the files listed open a connection or look a name up, each with why: the update check, the downloads of the driver and the machine MSI, the ping an item asks for. A new one is said in `docs/PRIVACY.md`. | `RepoRulesTests` |
 | Every answer of the agents' contract validates against its schema, and a schema only grows. | `ContractTests` |
-| `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. | `scripts/notices.ps1 -Check` in `scripts/check.ps1` |
+| `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. Every Windows build and MSI carries it and `LICENSE` beside the programs, as the Linux packages do. | `scripts/notices.ps1 -Check` in `scripts/check.ps1`; `Assert-Notices` in `scripts/publish.ps1` |
 | thermi's version lives only in `Directory.Build.props`, and About shows it. | `BridgeContractTests` |
 | Every agent brief pins its model. | `RepoRulesTests` |
 | Every text a user reads is a member of an enum marked `[Translated]`, and every translation has every text of the English one, with the same blanks, and no others. None is blank or names the driver's product, and one left as English says why in its comment. | `RepoRulesTests` |

@@ -186,12 +186,6 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
 
-    public Task Open(Opened what)
-    {
-        _host.Open(LinkOf(what, _start.SettingsPath), _start.Log);
-        return Task.CompletedTask;
-    }
-
     public Task<AgentsView> Agents() => Task.FromResult(_host.Agents(_views.Format(_texts), _start.Time.LocalTimeZone));
 
     public Task<bool> Copy(string text) => Task.FromResult(_host.Copy(text));
@@ -339,15 +333,6 @@ internal partial class PageBridge : IWindowBridge, IDisposable
             _views.Dispose();
         }
     }
-
-    private static string LinkOf(Opened what, string settingsPath) => what switch
-    {
-        Opened.SettingsFile => settingsPath,
-        Opened.AgentsLog => AgentsLog.Newest(ThermiLog.AgentsPath),
-        Opened.Source => Repository,
-        Opened.Report => $"{Repository}/issues/new/choose",
-        Opened.Notices or _ => $"{Repository}/blob/main/THIRD-PARTY-NOTICES.md",
-    };
 
     private Task<T> Ready<T>(Func<T> read) => _watch.AfterFirst(read);
 

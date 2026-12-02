@@ -1,8 +1,7 @@
 namespace Thermi.Linux.Tests.Frames;
 
 /// <summary>
-/// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it,
-/// and the layer as the package installs it.
+/// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it.
 /// </summary>
 public sealed class GameInFrontTests
 {
@@ -20,7 +19,4 @@ public sealed class GameInFrontTests
     [InlineData(Desktop.Sway)]
     [InlineData(Desktop.X11)]
     public void TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop) => Assert.Fail($"The front app on {desktop} is block B4's.");
-
-    [Fact(Skip = "Waiting for its code")]
-    public void ThePackageBringsTheLayer() => Assert.Fail("The layer in the packages is block B5's.");
 }
