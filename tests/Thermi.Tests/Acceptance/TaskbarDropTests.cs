@@ -44,6 +44,14 @@ public sealed class TaskbarDropTests
         End = new PixelRect(5727, 746, 6110, 800),
     };
 
+    // A Mac's main monitor, 1920 × 1080, its menu bar 30 pt high and all one part, which holds no overlay: the top corners'
+    // marks lie at 30 + 64 = 94, at 8 and at 1920 - 8 - 550 = 1362.
+    private static readonly Screen Mac = new("mac", true, new PixelRect(0, 0, 1920, 1080), new PixelRect(0, 30, 1920, 1080), 1)
+    {
+        Taskbar = new PixelRect(0, 0, 1920, 30),
+        Start = new PixelRect(0, 0, 1920, 30),
+    };
+
     // The QA PC with a 96 px taskbar, on which an overlay shows at its size up to 250 %, so a row's widths are what its size asks for.
     private static readonly Screen Tall = Pc with
     {
@@ -54,7 +62,7 @@ public sealed class TaskbarDropTests
 
     // An overlay 550 × 38 dragged and dropped with its top-left corner at `drop`, with Alt held, or vertical, when it says
     // so. Where it lands: its snap and where it shows, or "free" where it is kept.
-    [Theory] // Rows: a mark's or an edge's reach at 96 and 97 px, each corner and taskbar, Alt on it, near a corner and off both, the top bar's, Plasma's start
+    [Theory] // Rows: a mark's or an edge's reach at 96 and 97 px, each corner and taskbar, Alt on and off it, the top bar's, Plasma's, the menu bar's
     // On the taskbar, anywhere along it, over the app buttons too, kept whole on it.
     [InlineData("300,1420", "Taskbar 300,1397")]
     // Its marks pull within 96 px along it, and no farther.
@@ -85,13 +93,18 @@ public sealed class TaskbarDropTests
     // is no room for it: it shows above the panel where it was let go, as a vertical one does, never over the task
     // manager's buttons (block 4's final pass on Plasma 6.6, 2026-11-28; the owner's choice, the same day).
     [InlineData("4540,754", "Taskbar 4540,700")]
+    // Below the Mac's menu bar, which takes none, a drop above the top corners' marks stays where it was let go, near either
+    // corner, and one at their height reaches them (the owner's drops beside Finder, 2026-12-02).
+    [InlineData("mac 20,45", "free 20,45")]
+    [InlineData("mac 1350,93", "free 1350,93")]
+    [InlineData("mac 20,94", "TopLeft 8,94")]
     public void ADropLandsWhereItIsLetGoOrOnAMarkInReach(string drop, string lands)
     {
         var words = drop.Split(' ');
         var at = words[^1].Split(',').Select(each => int.Parse(each, CultureInfo.InvariantCulture)).ToArray();
         var dropped = new Position(at[0], at[1]);
         var orientation = words[0] == "vertical" ? Orientation.Vertical : Orientation.Horizontal;
-        Screen[] screens = [Pc, Side, Plasma];
+        Screen[] screens = words[0] == "mac" ? [Mac] : [Pc, Side, Plasma];
 
         var snap = Snaps.Near(screens, orientation, Width, Height, dropped, magnets: words[0] != "alt");
 
