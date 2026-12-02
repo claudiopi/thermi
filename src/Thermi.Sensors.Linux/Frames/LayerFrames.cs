@@ -12,7 +12,7 @@ namespace Thermi.Sensors.Linux.Frames;
 /// values and say why where they can, and the log says so once: another process holds the name, a kernel that tells no
 /// connection's pidfd, as before 6.5, or no layer where the Vulkan loader looks; each is tried again each <see cref="Retry"/>.
 /// </summary>
-internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
+internal sealed class LayerFrames(string? name, TimeProvider time, Func<FrameBlock?>? blocked = null) : IDisposable
 {
     public const string ServiceName = "thermi-frames";
 
@@ -40,6 +40,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     private double _closed = double.MinValue;
     private Socket? _listener;
     private volatile int _state = Counting;
+    private readonly Func<FrameBlock?> _blocked = blocked ?? Blocked;
 
     /// <summary>The name a service serves, or a console with <see cref="Variable"/> set; null for a console without.</summary>
     public static string? NameFor(bool console) =>
@@ -162,7 +163,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     // A layer installed later, as the thermi package beside thermi-sensors, counts from the next minute on.
     private async Task UnblockedAsync(Action<string> say, CancellationToken stop)
     {
-        if (Blocked() is not { } block)
+        if (_blocked() is not { } block)
         {
             return;
         }
@@ -171,7 +172,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         say(block is FrameBlock.OldKernel
             ? $"Linux {Environment.OSVersion.Version} tells no connection's process by a pidfd, so no FPS reads."
             : "No thermi Vulkan layer is installed where the Vulkan loader looks, so no FPS reads until the thermi package is.");
-        while (Blocked() is not null)
+        while (_blocked() is not null)
         {
             await Task.Delay(Retry, time, stop);
         }
