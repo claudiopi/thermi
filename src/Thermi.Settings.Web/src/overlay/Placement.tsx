@@ -60,8 +60,8 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   const hint = positionHint(placed, vertical, shown, places[overlay] ?? null);
   const said = [hidden ? t('UiText.OverlayHidden') : null, hint === null ? null : t(hint)].filter((part) => part !== null).join(' · ');
   const mirror = one.mirror ?? null;
-  // A hidden overlay has no place, so its snap's monitor is its own; a hidden free one offers no monitors to choose.
-  const own = places[overlay]?.monitor ?? (placed === null ? null : (shown[placed.display]?.id ?? null));
+  // A hidden overlay shows nowhere, so it offers only the switch, and its monitors when it shows again.
+  const own = places[overlay]?.monitor ?? null;
   const others = own === null ? [] : shown.filter((each) => each.id !== own);
   const copies = places.flatMap((each) => (each?.copyOf === overlay ? [each] : []));
   const mirrored = (id: string): boolean => mirror !== null && (mirror.monitors === undefined || mirror.monitors.includes(id));
