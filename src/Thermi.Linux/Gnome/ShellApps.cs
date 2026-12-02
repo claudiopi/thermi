@@ -18,7 +18,7 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
     private ShellFace _face = ShellFace.None;
     private DateTimeOffset _faceAt = DateTimeOffset.MinValue;
     private volatile IReadOnlyList<ShellWindow> _windows = [];
-    private bool _asking;
+    private volatile bool _asking;
 
     public FrontWindow? Front()
     {

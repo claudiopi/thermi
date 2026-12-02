@@ -51,24 +51,31 @@ public sealed class GameInFrontTests
         var first = await picked;
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
-        // A new window takes the keys as it maps on Wayland, which lets no tool give them.
-        var activated = desktop == Desktop.X11
-            ? await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(other), "windowactivate", "--sync"], cancel: cancel)
-            : new Ran(0, "", "");
+        var activated = await FrontAsync(shown.Session, desktop, other, cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
         var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, third) = await layer.PresentAsync(90, 30, cancel, ["full"], steam);
-        await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(third), "windowactivate", "--sync"], cancel: cancel);
+        var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
+        await FrontAsync(shown.Session, desktop, third, cancel);
         var taken = await takes;
+        // The windows are the overlay's alone: another program of the session is refused them.
+        var asked = desktop == Desktop.Gnome ? await shown.Session.RunAsync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell",
+            "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"], cancel: cancel) : null;
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
         Assert.Equal(Invariant(third), taken.About);
+        Assert.Contains("AccessDenied", asked?.Error ?? "AccessDenied", StringComparison.Ordinal);
     }
+
+    // A new window takes the keys as it maps on Wayland, which lets no tool give them.
+    private static async Task<Ran> FrontAsync(OwnSession session, Desktop desktop, int process, CancellationToken cancel) =>
+        desktop == Desktop.X11
+            ? await session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(process), "windowactivate", "--sync"], cancel: cancel)
+            : new Ran(0, "", "");
 
     [Fact(Skip = "Waiting for its code")]
     public void ThePackageBringsTheLayer() => Assert.Fail("The layer in the packages is block B5's.");
