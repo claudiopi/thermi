@@ -119,6 +119,7 @@ Why some of it is this way:
 
 - Each merge to main goes to beta as `<version>-beta.<run>`.
 - Run by hand with `release`, it puts `Directory.Build.props`' version on stable at the rollout given, with its MSIs on a GitHub release. With `promote`, `rollback`, `disable` or `refresh` it pulls that lever.
+- Each version's zips go up with the source of each LGPL library thermi carries, the PawnIO modules inside LibreHardwareMonitorLib, which `scripts/lgpl-sources.ps1` fetches and checks against the SHA-256 `scripts/notices.ps1` pins; a release's GitHub page carries it too, and its notes say so. A preview's or a tag's release does the same through `scripts/preview-notes.ps1`.
 - On the first of each month it signs both channels again, before their manifests expire.
 - Each job that signs waits for your approval: a beta asks twice, a release three times, a lever by hand and the monthly signing once. Each Linux job waits at the same moment as one of Windows', and one approval of the environment releases both.
 - `scripts/channel-sync.ps1` moves the channels between the run and the bucket, the zips before the manifests, and writes a manifest only if the bucket still holds what the run fetched. Of two runs at once, the second fails and is run again.
