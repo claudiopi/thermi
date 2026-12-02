@@ -63,13 +63,11 @@ public sealed class SessionStartTests
         }
 
         // Each command of the file, through Sway's own socket, as its config runs them as it starts.
-        var socket = Directory.GetFiles(session.RuntimeFolder, "sway-ipc.*.sock").Single();
         foreach (var line in await File.ReadAllLinesAsync(Path.Combine(Packaging, "60-thermi.conf"), cancel))
         {
             if (line.Length > 0 && !line.StartsWith('#'))
             {
-                var ran = await session.RunAsync("swaymsg", [line], new Dictionary<string, string> { ["SWAYSOCK"] = socket }, cancel);
-                Assert.True(ran.Exit == 0, ran.Error + ran.Out);
+                await session.SwayAsync(line, cancel);
             }
         }
     }

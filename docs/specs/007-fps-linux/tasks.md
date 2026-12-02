@@ -19,7 +19,7 @@ Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built fr
 
 ## B4. The reader
 
-- [ ] T5. Linux's front app: the GNOME extension's call, EWMH on X11, Sway's and Hyprland's IPC, KWin's script; each app's name and Steam's app id from `/proc` (R2).
+- [ ] T5. Linux's front app: the GNOME extension's call, EWMH on X11, Sway's and Hyprland's IPC, KWin's script; each app's name and Steam's app id from `/proc` (R2). Done: `/proc` and X11 (#65), GNOME (#67), KWin (#78) and Sway, each with its row of A4. Left: Hyprland's IPC, and a Hyprland of the tests' own for its row, which A4 has none of yet.
 - [ ] T6. The overlay answers its game on the session's bus; the settings window and `thermi-cli` read the game sensors with it (R2).
 - [x] T7. Core's causes on Linux and their texts in every translation (R3, R4); the GNOME extension of an earlier protocol comes with T5, its row of A5 in place of one the budget's 30 already hold, as the spec's steps fill it.
 
