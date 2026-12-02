@@ -100,7 +100,6 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
             return null;
         }
 
-        // No app presents, as while no game runs: the desktop is not asked.
         var rates = FrameSlots.Read(read);
         var choice = _settings() is { } config ? GameChoice.Of(config) : GameChoice.OnlyGames;
         return _game.Next(rates, rates is { Count: > 0 } ? apps.Front() : null, apps.Windows, apps.NameOf, choice);

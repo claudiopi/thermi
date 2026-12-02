@@ -40,7 +40,6 @@ internal sealed class AppProcesses
         _names = new AppNames(time, Named);
     }
 
-    /// <summary>The program that shows the app's window, and whether the PC knows it as a game (<see cref="AppNames"/>).</summary>
     public AppName NameOf(FrameRate rate, Func<int, bool> hasWindow) => _names.NameOf(WithParent(rate), hasWindow);
 
     /// <summary>The rate with the process that started its own, from <c>/proc</c>, which the service does not tell on Linux.</summary>

@@ -48,7 +48,6 @@ internal static class OverlayStart
         return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
     }
 
-    // The game in front, as the desktop tells it, traced as it changes.
     private static void FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace)
     {
         var processes = new AppProcesses(trace.Time);
