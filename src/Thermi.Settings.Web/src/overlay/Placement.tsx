@@ -63,7 +63,10 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   // A hidden overlay shows nowhere, so it offers only the switch, and its monitors when it shows again.
   const own = places[overlay]?.monitor ?? null;
   const others = own === null ? [] : shown.filter((each) => each.id !== own);
+  // A snapped overlay shows as its spot; a free one with copies shows as its box, which they keep on its monitor.
   const copies = places.flatMap((each) => (each?.copyOf === overlay ? [each] : []));
+  const free = placed === null && copies.length > 0 ? places[overlay] : undefined;
+  const windows = free === undefined || free === null ? copies : [free, ...copies];
   const mirrored = (id: string): boolean => mirror !== null && (mirror.monitors === undefined || mirror.monitors.includes(id));
   // A monitor listed while it is not connected stays listed, so its copy comes back with it; every one connected checked
   // is the switch's every monitor, which a monitor connected later joins.
@@ -84,7 +87,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
             place={places[overlay] ?? null}
             vertical={vertical}
             hidden={hidden}
-            copies={copies}
+            windows={windows}
             onSnap={snapTo}
           />
         </div>

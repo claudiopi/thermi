@@ -46,7 +46,7 @@
     {
       "id": "A6",
       "covers": ["R9"],
-      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked and checked again, the switch is turned off, and on again with every monitor unchecked, then the page asks for every monitor, for the one left, for every monitor again, and for none each time it is turned off, and with one monitor and no mirror the switch is not offered.",
+      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked and checked again, the switch is turned off, and on again with every monitor unchecked, then the page asks for every monitor, for the one left, for every monitor again, and for none each time it is turned off, with one monitor and no mirror the switch is not offered, and a hidden overlay mirrored offers the switch alone.",
       "check": "MirrorsAnOverlayOnTheMonitorsChosen",
       "passes": true
     },

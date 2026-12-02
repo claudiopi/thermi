@@ -17,7 +17,7 @@ const third = {
 test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
   const state = fakeState();
   state.monitors = [...state.monitors, third];
-  // Free on the main monitor, where only C#'s place says which monitor is its own.
+  // Free on the main monitor, as C#'s place says.
   state.settings.overlays[0] = { ...overlayOf(state.settings, 0), position: { x: 200, y: 100 } };
   state.places = [{ x: 200, y: 100, width: 300, height: 40, monitor: state.monitors[0]?.id ?? '' }];
   const page = await windowWith(context, state);
@@ -48,4 +48,13 @@ test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
   await expect(one.getByRole('main').getByRole('radio').first()).toBeVisible();
   await expect(one.getByRole('main').getByRole('switch', { name: text('OverlayPageText.Mirror') })).toHaveCount(0);
   await one.close();
+
+  const hidden = fakeState();
+  hidden.settings.overlays[0] = { ...overlayOf(hidden.settings, 0), hidden: true, mirror: {} };
+  hidden.places = [null];
+  const away = await windowWith(context, hidden);
+  await select(away, 'Taskbar');
+  await expect(away.getByRole('main').getByRole('switch', { name: text('OverlayPageText.Mirror') })).toBeChecked();
+  await expect(away.getByRole('main').getByRole('checkbox')).toHaveCount(0);
+  await away.close();
 });
