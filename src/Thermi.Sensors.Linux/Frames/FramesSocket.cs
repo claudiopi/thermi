@@ -12,7 +12,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// message is read whole and checked, one every <see cref="Pace"/> at most, and a connection that sends anything else, a
 /// time ahead of the clock, or nothing for <see cref="Silence"/>, is dropped. At most <see cref="MaxClients"/> are held,
 /// <see cref="PerOwner"/> of one user, and <see cref="NewPerSecond"/> of one user taken in a second; after each it refuses,
-/// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' reads never wait on it.
+/// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' read only asks it how
+/// far behind its connections are (<see cref="Behind"/>), which moves a second's close back a second at most.
 /// </summary>
 internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Present> add)
 {
@@ -53,13 +54,12 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
     private readonly Lock _gate = new();
     private readonly Dictionary<uint, int> _owners = [];
     private readonly Dictionary<uint, (long From, int Count)> _arrivals = [];
-    private readonly HashSet<Socket> _open = [];
+    private readonly Dictionary<Socket, double?> _open = [];
     private int _clients;
-    private double? _heard;
 
     /// <summary>
-    /// The newest present read while a connection still holds a message unread, as while the service reads late; null
-    /// while every message is read.
+    /// The newest present read of the connection furthest behind among those that still hold a message unread, as while
+    /// the service reads late; null while every message is read.
     /// </summary>
     public double? Behind
     {
@@ -67,7 +67,7 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         {
             lock (_gate)
             {
-                return _open.Any(Unread) ? _heard : null;
+                return _open.Where(open => open.Value is not null && Unread(open.Key)).Min(open => open.Value);
             }
         }
     }
@@ -222,7 +222,7 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         var buffer = new byte[MaxMessage + 1];
         lock (_gate)
         {
-            _open.Add(client);
+            _open[client] = null;
         }
 
         try
@@ -237,7 +237,7 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
 
                 lock (_gate)
                 {
-                    _heard = Math.Max(_heard ?? times.Max(), times.Max());
+                    _open[client] = Math.Max(_open[client] ?? times.Max(), times.Max());
                 }
 
                 await Task.Delay(Pace, time, stop);
@@ -260,13 +260,14 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         }
     }
 
+    // A connection leaves _open, under the gate, before its socket is disposed.
     private static bool Unread(Socket client)
     {
         try
         {
             return client.Available > 0;
         }
-        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        catch (SocketException)
         {
             return false;
         }
