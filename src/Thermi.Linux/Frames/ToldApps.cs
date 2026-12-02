@@ -14,7 +14,7 @@ internal abstract class ToldApps(AppProcesses processes) : IFrontApps
 {
     private volatile IReadOnlyList<ToldWindow> _windows = [];
 
-    /// <summary>The last windows told, which a desktop that stops telling leaves empty.</summary>
+    /// <summary>The last windows told, which a desktop that stops telling, or answers no longer, leaves empty.</summary>
     protected IReadOnlyList<ToldWindow> Told
     {
         get => _windows;

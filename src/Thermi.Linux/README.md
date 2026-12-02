@@ -8,7 +8,7 @@ The overlay reads the service's socket, lets Core decide what each overlay shows
 
 It targets plain `net10.0`, marked for Linux in `Program.cs`. Its tests, against compositors of their own, are in `tests/Thermi.Linux.Tests`.
 
-The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there:
+The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there, and KWin's script:
 
 | Call | Who calls it, and why |
 | --- | --- |
@@ -16,6 +16,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `HotkeyStatus` | The settings window, for the hotkeys the desktop refused. |
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
+| `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
