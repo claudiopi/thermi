@@ -102,10 +102,10 @@ public sealed partial class OverlayTests
         var thermi = await desktop.StartThermiAsync(["--trace"], cancel);
         Task shown = Traced.FirstAsync(thermi.Error, Traced.Shown, cancel);
         var first = await Task.WhenAny(shown, off);
-        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
 
         Assert.Equal(shows, first == shown);
-        Assert.Equal(shows, enabled.Out.Contains(ShellLink.Uuid, StringComparison.Ordinal));
+        Assert.Equal(shows, enabled.Contains(ShellLink.Uuid, StringComparison.Ordinal));
     }
 
     // A copy of thermi's extension that says the protocol before its own, with its code changed as the test says.
@@ -191,7 +191,7 @@ public sealed partial class OverlayTests
         await told;
         unread.Kill();
         await unread.WaitForExitAsync(cancel);
-        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
 
         // The first start, as right after the package, which put the overlay's unit, opens the settings window on that
         // sign-in, which no notice repeats.
@@ -203,7 +203,7 @@ public sealed partial class OverlayTests
         var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
         var where = await Traced.FirstAsync(first.Error, Traced.ExtensionUnread, cancel);
         await notices.SyncAsync(cancel);
-        Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal);
+        Assert.Contains($"'{uuid}'", enabled, StringComparison.Ordinal);
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
@@ -245,26 +245,28 @@ public sealed partial class OverlayTests
     }
 
     // The window's button turns the copy on in the person's settings, for the next sign-in, which the window offers then.
-    // With every extension of theirs off, a switch of theirs that nothing of thermi's turns on, it offers nothing to press.
+    // With every extension of theirs off, a switch of theirs that nothing of thermi's turns on, its bar says so, with no
+    // button. The extensions on start empty, so only the press can add thermi's.
     private static async Task TurnedOnByTheWindowAsync(TestDesktop desktop, string uuid, CancellationToken cancel)
     {
+        await ShellSetAsync(desktop, "enabled-extensions", "[]", cancel);
         var (window, _) = await WindowAsync(desktop, cancel);
         var turned = Traced.NextAsync(window.Error, Traced.ExtensionFix, cancel);
         await Accessible.PressExtensionFixAsync(desktop.Session, cancel);
         var fix = await turned;
         window.Kill();
         await window.WaitForExitAsync(cancel);
-        var disabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "disabled-extensions"], cancel: cancel);
-        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var disabled = await ShellGetAsync(desktop, "disabled-extensions", cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
         await ShellSetAsync(desktop, "disable-user-extensions", "true", cancel);
-        var (allOff, none) = await WindowAsync(desktop, cancel);
+        var (allOff, explained) = await WindowAsync(desktop, cancel);
         allOff.Kill();
         await allOff.WaitForExitAsync(cancel);
         Assert.Multiple(
             () => Assert.Equal("next-sign-in", fix.About),
-            () => Assert.DoesNotContain($"'{uuid}'", disabled.Out, StringComparison.Ordinal),
-            () => Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal),
-            () => Assert.Equal("", none.About));
+            () => Assert.DoesNotContain($"'{uuid}'", disabled, StringComparison.Ordinal),
+            () => Assert.Contains($"'{uuid}'", enabled, StringComparison.Ordinal),
+            () => Assert.Equal("all-off", explained.About));
     }
 
     // A settings window of its own, once it said the extension's fix it offers.
@@ -278,6 +280,14 @@ public sealed partial class OverlayTests
     {
         var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
         Assert.True(set.Exit == 0, set.Error);
+    }
+
+    // An empty answer would pass for a list without thermi's extension, so a read that failed fails the test.
+    private static async Task<string> ShellGetAsync(TestDesktop desktop, string key, CancellationToken cancel)
+    {
+        var got = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", key], cancel: cancel);
+        Assert.True(got.Exit == 0, got.Error);
+        return got.Out;
     }
 
     private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)

@@ -2225,6 +2225,12 @@
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Activarla</value>
   </data>
+  <data name="WindowText.ExtensionAllOff" xml:space="preserve">
+    <value>Tu configuración de GNOME desactiva todas las extensiones.</value>
+  </data>
+  <data name="WindowText.ExtensionAllOffMore" xml:space="preserve">
+    <value>Solo tú puedes volver a activarlas, en la app Extensiones de GNOME.</value>
+  </data>
   <data name="WindowText.ExtensionRefused" xml:space="preserve">
     <value>GNOME no la instaló ni la activó, así que nada cambió.</value>
   </data>

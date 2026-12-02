@@ -67,7 +67,8 @@ public enum WindowText
     StartIt,
 
     /// <summary>
-    /// The GNOME Shell extension's bar, while it is missing, off or of another version, and when GNOME did not fix it.
+    /// The GNOME Shell extension's bar, while it is missing, off, off with every extension, or of another version, and when
+    /// GNOME did not fix it.
     /// </summary>
     ExtensionMissing,
     ExtensionMissingMore,
@@ -75,6 +76,8 @@ public enum WindowText
     ExtensionDisabled,
     ExtensionDisabledMore,
     EnableExtension,
+    ExtensionAllOff,
+    ExtensionAllOffMore,
     ExtensionOtherVersion,
     ExtensionOtherVersionMore,
     ExtensionRefused,

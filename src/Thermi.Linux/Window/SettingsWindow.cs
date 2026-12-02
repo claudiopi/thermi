@@ -78,11 +78,7 @@ internal sealed class SettingsWindow : IDisposable
         _bridge.Readings += OnReadings;
         _bridge.Picked += OnPicked;
         host.Window = _window;
-        host.DesktopChanged = () =>
-        {
-            bridge.DesktopChanged();
-            TraceFix(first: false);
-        };
+        host.DesktopChanged = bridge.DesktopChanged;
         host.Captioned = Caption;
         _window.SetChild(_view);
         _view.LoadUri(Origin + PageFiles.Index);
@@ -352,7 +348,12 @@ internal sealed class SettingsWindow : IDisposable
         await EvaluateAsync(answer);
     }
 
-    private void OnChanged(object? sender, WindowChangeEventArgs change) => Send(nameof(IWindowBridge.Changed), change);
+    // A fix's press reaches the page through here, as every change of the desktop's does.
+    private void OnChanged(object? sender, WindowChangeEventArgs change)
+    {
+        Send(nameof(IWindowBridge.Changed), change);
+        TraceFix(first: false);
+    }
 
     // A window minimized, or one the compositor suspended as nobody sees it, draws no readings, as WebView2 pauses a minimized
     // one: WebKit hides its page then, which reads the latest once it shows again.

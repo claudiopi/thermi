@@ -15,7 +15,7 @@ internal static class Accessible
     // the open menu chosen, how many of its entries reach past its edges, each program's windows, where the first knob of
     // thermi's window is in it, a line once the window of a title is the active one, or the extension's bar's button pressed.
     private const string Code = """
-        import sys, gi
+        import os, sys, gi
         gi.require_version('Atspi', '2.0')
         from gi.repository import Atspi, Gio, GLib
 
@@ -127,22 +127,29 @@ internal static class Accessible
             box = next(slider for app in apps if app.get_name() == 'thermi' for slider in sliders(app)).get_extents(Atspi.CoordType.WINDOW)
             print(box.x + box.width // 2, box.y + box.height // 2)
         elif sys.argv[1] == 'press':
-            # The bars' buttons are the only ones in a live region, and the extension's bar is their last on Linux, which
-            # offers no driver; read again each quarter second until the page shows them.
-            def bars(node):
-                if role(node) == Atspi.Role.PUSH_BUTTON and alive(node.get_attributes, {}).get('container-live') == 'polite': yield node
+            # The extension's bar's button by the id the page gives it, which WebKit tells as an attribute; read again each
+            # quarter second until the page shows it, for a minute at most, past which the buttons' attributes say why.
+            def buttons(node):
+                if role(node) == Atspi.Role.PUSH_BUTTON: yield node
                 for child in children(node):
-                    yield from bars(child)
+                    yield from buttons(child)
+            def found():
+                return [button for app in children(desktop) if alive(app.get_name, None) == 'thermi' for button in buttons(app)]
             def pressed():
-                found = [button for app in children(desktop) if alive(app.get_name, None) == 'thermi' for button in bars(app)]
-                if found: found[-1].get_action_iface().do_action(0)
-                return bool(found)
+                fix = [button for button in found() if alive(button.get_attributes, {}).get('id') == 'extension-fix']
+                if fix: fix[0].get_action_iface().do_action(0)
+                return bool(fix)
+            def late():
+                print([alive(button.get_attributes, {}) for button in found()], file=sys.stderr, flush=True)
+                # An exception in a GLib callback would only be printed: the process ends at once.
+                os._exit(1)
             loop = GLib.MainLoop()
             def again():
                 if pressed(): loop.quit()
                 return True
             if not pressed():
                 GLib.timeout_add(250, again)
+                GLib.timeout_add_seconds(60, late)
                 loop.run()
         elif sys.argv[1] == 'choose':
             entry = found[0][1][int(sys.argv[2])]
@@ -183,7 +190,10 @@ internal static class Accessible
         }
     }
 
-    /// <summary>Presses the button of the GNOME Shell extension's bar of thermi's window by its action, once the page shows it.</summary>
+    /// <summary>
+    /// Presses the button of the GNOME Shell extension's bar of thermi's window by its action, once the page shows it; fails
+    /// with what WebKit tells of the window's buttons when it shows none in a minute.
+    /// </summary>
     public static Task PressExtensionFixAsync(OwnSession session, CancellationToken cancel) => RunAsync(session, ["press"], cancel);
 
     /// <summary>Each program that shows windows: its process, and how many windows it shows.</summary>

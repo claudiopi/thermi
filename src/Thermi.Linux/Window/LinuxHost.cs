@@ -270,11 +270,12 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     /// <summary>
     /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, where the Shell has yet to read the
     /// package's copy, signs out behind GNOME's own dialog, or turns that copy on in the person's settings where they turned
-    /// it off: true once it runs or was asked; false when declined or failed.
+    /// it off; with every extension of theirs off, nothing, as that switch is theirs: true once it runs or was asked; false
+    /// when declined, failed or not offered.
     /// </summary>
     public async Task<bool> InstallExtension()
     {
-        if (_link is null || _extension is not { } fix)
+        if (_link is null || _extension is not { } fix || fix == ExtensionState.AllOff)
         {
             return false;
         }
@@ -284,12 +285,12 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             return await LinuxFixes.SignOut();
         }
 
-        // The Shell's own switch knows nothing of a copy it has yet to read, and says no change of it: the person's settings
-        // turn it on for the next sign-in, which the window then offers.
+        // The Shell's own switch knows nothing of a copy it has yet to read: the person's settings turn it on for the next
+        // sign-in, which the window then offers.
         if (fix == ExtensionState.Disabled && _link.State() == Gnome.ShellExtensionState.Unread)
         {
             var on = Gnome.ShellSettings.TurnOnTurnedOff();
-            Changed();
+            _extension = ExtensionOf();
             return on;
         }
 
@@ -299,7 +300,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             {
                 ExtensionState.Missing => _link.InstallAsync(),
                 ExtensionState.Disabled => _link.EnableAsync(),
-                ExtensionState.OtherVersion or ExtensionState.Enabled or ExtensionState.NextSignIn => _link.CheckForUpdatesAsync(),
+                ExtensionState.OtherVersion or ExtensionState.Enabled or ExtensionState.NextSignIn or ExtensionState.AllOff => _link.CheckForUpdatesAsync(),
                 _ => _link.CheckForUpdatesAsync(),
             });
         }

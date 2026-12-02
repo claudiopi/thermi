@@ -61,10 +61,11 @@ test('TheWindowAsksOnlyForTheSignInThatShowsTheOverlay', async ({ page, browserN
 });
 
 // Spec 006, A17: the page as Linux's host serves it, in each scheme the desktop may have, with a stopped service and a
-// GNOME session whose thermi extension is missing, off or of another version, each with its own fix.
+// GNOME session whose thermi extension is missing, off or of another version, each with its own fix, or off with every
+// extension of the person's, a switch of theirs, whose bar offers none.
 test.describe('TheWindowFollowsTheLinuxDesktop', () => {
   // WebKitGTK never forces the system's colors on a page: the host says the desktop's contrast through the bridge.
-  const schemes: { name: string; colorScheme: 'light' | 'dark'; contrast: boolean; accent?: string; extension: string; fix: TextKey }[] = [
+  const schemes: { name: string; colorScheme: 'light' | 'dark'; contrast: boolean; accent?: string; extension: string; fix?: TextKey }[] = [
     {
       name: 'dark, with the desktop\'s accent',
       colorScheme: 'dark',
@@ -75,6 +76,7 @@ test.describe('TheWindowFollowsTheLinuxDesktop', () => {
     },
     { name: 'light', colorScheme: 'light', contrast: false, extension: 'disabled', fix: 'WindowText.EnableExtension' },
     { name: 'high contrast', colorScheme: 'dark', contrast: true, extension: 'other-version', fix: 'HostText.GnomeExtensionUpdate' },
+    { name: 'every extension off', colorScheme: 'light', contrast: false, extension: 'all-off' },
   ];
   for (const scheme of schemes) {
     test(scheme.name, async ({ page }) => {
@@ -122,7 +124,12 @@ test.describe('TheWindowFollowsTheLinuxDesktop', () => {
       await page.keyboard.press('Control+Comma');
       await expect(page.getByRole('switch', { name: text('UiText.StartAtSignIn') })).toBeVisible();
       await expect(page.getByRole('button', { name: text('WindowText.InstallDriver') })).toHaveCount(0);
-      await page.getByRole('button', { name: text(scheme.fix) }).click();
+      if (scheme.fix === undefined) {
+        await expect(page.getByText(text('WindowText.ExtensionAllOff'))).toBeVisible();
+        await expect(page.locator('#extension-fix')).toHaveCount(0);
+      } else {
+        await page.getByRole('button', { name: text(scheme.fix) }).click();
+      }
       await page.getByRole('button', { name: text('WindowText.StartIt') }).click();
       await expect.poll(async () => (await fakeOf(page)).service).toBe('running');
     });

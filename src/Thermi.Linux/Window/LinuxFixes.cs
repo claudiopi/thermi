@@ -54,14 +54,15 @@ internal static class LinuxFixes
     /// <summary>
     /// The extension's fix the window offers where the Shell says it stands, or none. The package's copy, which the Shell
     /// has yet to read, shows at the next sign-in, unless the person turned it off: then it is off, which the window turns
-    /// on for that sign-in, but not with every extension of theirs off, which nothing of thermi's turns on.
+    /// on for that sign-in. Off with every extension of theirs, read or not, it is a switch of theirs that no fix of
+    /// thermi's turns, which the window only explains.
     /// </summary>
     public static ExtensionState? ExtensionFix(Gnome.ShellExtensionState state) => state switch
     {
         Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
         // A sign-in, not an install: a copy from extensions.gnome.org would be a second.
         Gnome.ShellExtensionState.Unread when Gnome.ShellSettings.NextSignInShows(unread: true) => ExtensionState.NextSignIn,
-        Gnome.ShellExtensionState.Unread when Gnome.ShellSettings.AllTurnedOff() => null,
+        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off when Gnome.ShellSettings.AllTurnedOff() => ExtensionState.AllOff,
         Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
         Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
         // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
