@@ -5,6 +5,7 @@ using Thermi.App.Overlay;
 using Thermi.App.Painting;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -15,12 +16,6 @@ using Thermi.Linux.Painting;
 using Thermi.Linux.Window;
 
 namespace Thermi.Linux.Overlay;
-
-/// <summary>What every overlay paints from at a paint: the settings, the monitors, the readings and the desktop's contrast.</summary>
-internal sealed record OverlayPaint(ThermiConfig Config, ConfigProblem? Problem, ShellScreens Screens, TrayInput Input, HighContrastColors? HighContrast);
-
-/// <summary>What the surfaces were last sent of a picture besides its pixels and boxes: its size, scale and place on the stage.</summary>
-internal readonly record struct ShownAs(int Width, int Height, int Stride, double Scale, double X, double Y);
 
 /// <summary>What the last paint drew an overlay's items with, and its pixels' to thermi's.</summary>
 internal sealed record PaintedLook(IReadOnlyList<OverlayItem> Items, OverlayLook Look, double Scale, double ToThermi);
@@ -57,22 +52,27 @@ internal sealed class DesktopOverlay : IDisposable
     private int _alpha = Opaque;
     private double _fadeScale = 1;
 
-    public DesktopOverlay(int index, OverlayParts parts)
+    public DesktopOverlay(int index, ShownOverlay shown, OverlayParts parts)
     {
-        (_index, _parts) = (index, parts);
+        (_index, _parts, Shown) = (index, parts, shown);
         _clock = new OverlayClock(parts.Time);
         Tips = new OverlayTips(new TipShow(index, parts, this), TimeSpan.FromMilliseconds(parts.Pointer.DoubleClick));
-        Pointer = new OverlayPointer(index, parts, this);
+        Pointer = new OverlayPointer(index, shown, parts, this);
     }
 
     private const int Opaque = 255;
 
     public OverlayPointer Pointer { get; }
 
+    public ShownOverlay Shown { get; }
+
     public OverlayTips Tips { get; }
 
     /// <summary>Where the overlay shows, in thermi's pixels; null while hidden.</summary>
     public PixelRect? Box { get; private set; }
+
+    /// <summary>The settings it was last painted with: its overlay's, or a copy's at its own place; null before its first paint.</summary>
+    public OverlayConfig? Placed { get; private set; }
 
     /// <summary>The overlay's corner as it last showed, in thermi's pixels.</summary>
     public Position? At { get; private set; }
@@ -92,13 +92,14 @@ internal sealed class DesktopOverlay : IDisposable
     public Task Show(OverlayPaint scene, IReadOnlyList<PixelRect?> shown)
     {
         var config = scene.Config;
-        var overlay = Pointer.Drag?.Shown(config.Overlays[_index]) ?? config.Overlays[_index];
+        Placed = config.Overlays[_index];
+        var overlay = Pointer.Drag?.Shown(Placed) ?? Placed;
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
         var drawn = ThermiMark.Overlay(config, _index, scene.Input);
         var texts = scene.Input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
-        var marks = _parts.Window.Marks(_index, _parts.Window.Editing(config.Overlays.Count), overlay, _parts.Look.LightPanels);
+        var marks = _parts.Window.Marks(Shown.Overlay, _parts.Window.Editing(scene.View.Shown.Count(window => !window.Copy)), overlay, _parts.Look.LightPanels);
         var plain = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         var look = EditLooks.Applied(plain, marks.Fade, Pointer.HeldAt is not null);
         var toThermi = scene.Screens.Scale / monitor;
@@ -114,7 +115,7 @@ internal sealed class DesktopOverlay : IDisposable
         Monitor = monitor;
         Size = ((int)Math.Round(picture.Width * toThermi), (int)Math.Round(picture.Height * toThermi));
         var at = Pointer.HeldAt
-            ?? TaskbarRow.Locate(config.Overlays, _index, screens, Size, shown, _parts.Time.GetElapsedTime(_parts.Started), _last)
+            ?? TaskbarRow.Locate(config.Overlays, _index, scene.View.ScreensOf(_index, screens), Size, shown, _parts.Time.GetElapsedTime(_parts.Started), _last)
             ?? new Position(0, 0);
         At = at;
         Box = new PixelRect(at.X, at.Y, at.X + Size.Width, at.Y + Size.Height);
@@ -196,7 +197,7 @@ internal sealed class DesktopOverlay : IDisposable
         return clicks;
     }
 
-    // The overlay paints again for its own clock alone, a glow's next frame, as the readings' second paints it otherwise.
+    // Each surface paints again for its own clock, a glow's next frame, as its overlay's may be hidden while a copy shows.
     private void Next()
     {
         _frame?.Dispose();
@@ -249,8 +250,8 @@ internal sealed class DesktopOverlay : IDisposable
         var settings = _parts.Settings;
         var ids = DesktopGestures.PillItems(settings.Config, pill);
         var drop = DesktopGestures.Separate(
-            settings.Config, _index, pill, shown, Measured(each => ids.Contains(each.Id)), Measured(each => !ids.Contains(each.Id)), screens.Screens);
-        if (DropWrite.Write(settings, _index, drop, _parts.Settle, move: null, _parts.Gestures, OverlayText.UndoSeparate))
+            settings.Config, Shown.Overlay, pill, shown, Measured(each => ids.Contains(each.Id)), Measured(each => !ids.Contains(each.Id)), screens.Screens);
+        if (DropWrite.Write(settings, Shown.Overlay, drop, _parts.Settle, move: null, _parts.Gestures, OverlayText.UndoSeparate))
         {
             _parts.RequestPaint();
         }
