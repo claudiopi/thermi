@@ -759,6 +759,26 @@
       "codeTests": 36794.0,
       "code": 95238.0,
       "passed": true
+    },
+    {
+      "commit": "6080bbf",
+      "date": "2026-12-02T00:30:38.5258091Z",
+      "dotnet": 1913,
+      "web": 277,
+      "tests": 2190,
+      "coreLines": 96.33,
+      "coreBranches": 90.95,
+      "bugsCaught": null,
+      "doctor": 100,
+      "ciSeconds": 1589.0,
+      "msiX64": 46.75846290588379,
+      "debX64": 39.21796417236328,
+      "rpmX64": 40.2986421585083,
+      "aurX64": 38.2033166885376,
+      "codeProduct": 58444.0,
+      "codeTests": 36794.0,
+      "code": 95238.0,
+      "passed": true
     }
   ]
 }
