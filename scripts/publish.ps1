@@ -6,6 +6,11 @@ with their launchers, thermi's license and the third-party notices inside. scrip
 of scripts/updates.ps1 dot-source it, so all three build the same files.
 #>
 
+# thermi's license, and the notices of what ships with each license's text, which go beside the programs as the LGPL-2.1
+# of the PawnIO modules inside LibreHardwareMonitorLib asks of every copy: the MSI installs what the folder holds, and an
+# update's zip is the folder.
+$NoticeFiles = 'LICENSE', 'THIRD-PARTY-NOTICES.md'
+
 # A public key's PEM holds its SubjectPublicKeyInfo in base64, which the service takes as it is.
 function Get-PublicKey([string]$Folder, [string]$Name) {
     $pem = Get-Content (Join-Path $Folder $Name) -Raw
@@ -53,7 +58,7 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
     }
 
     Assert-VendorsSigned $Out
-    foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $root $file) $Out }
+    foreach ($file in $NoticeFiles) { Copy-Item (Join-Path $root $file) $Out }
 
     # Every program and its launcher, as src/Thermi.Core/Install/InstallLayout.cs lists them: an update without one is refused.
     foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
@@ -61,14 +66,12 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
     }
-    Assert-Notices $Out
 }
 
-# thermi's license, and the notices of what ships with each license's text, beside the programs, as the LGPL-2.1 of the
-# PawnIO modules inside LibreHardwareMonitorLib asks of every copy: the MSI installs what the folder holds, and an
-# update's zip is the folder.
+# Fails on a folder without the publish's copy of each: the MSIs and every update's catalog are made from a folder
+# another step may have changed, SignPath's output.
 function Assert-Notices([string]$Folder) {
-    foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+    foreach ($file in $NoticeFiles) {
         if (-not (Test-Path (Join-Path $Folder $file))) { throw "$Folder has no $file." }
     }
 }

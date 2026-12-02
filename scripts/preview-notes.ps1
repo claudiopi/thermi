@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
 Readies a preview's or a release's files for GitHub (.github/workflows/preview.yml): names GitHub keeps as they are,
-SHA256SUMS over them, and the release notes, a table of each system's files and the command that installs them.
+the source of each LGPL library inside (scripts/lgpl-sources.ps1), SHA256SUMS over them, and the release notes, a table
+of each system's files and the command that installs them.
 
 .PARAMETER Folder
 The MSIs, the .deb and .rpm packages and the tarballs, as the workflow's jobs built them.
@@ -69,6 +70,10 @@ if ($Stable) {
         })
 }
 
+# The source of each LGPL library inside, which goes up with the release's files, as that license asks.
+$sources = @(& (Join-Path $PSScriptRoot 'lgpl-sources.ps1') -Out $Folder)
+$files = @($files) + @(Get-ChildItem $Folder -Filter '*-source.tar.gz')
+
 $sums = foreach ($file in $files) { "$((Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($file.Name)" }
 [IO.File]::WriteAllText((Join-Path $Folder 'SHA256SUMS'), ($sums -join "`n") + "`n")
 
@@ -95,7 +100,7 @@ $lines = @(
     ''
     "What thermi connects to, and how its releases are to be signed: the [code signing policy](https://github.com/$Repository#code-signing-policy)."
     ''
-    & (Join-Path $PSScriptRoot 'notices.ps1') -Sources
+    $sources
     ''
     # The tarball's post-install scripts are the packages' own before linux-packages.ps1 writes a repository in: on Arch they
     # add none, as the key each source names is not there, which only a .deb or an .rpm installs.

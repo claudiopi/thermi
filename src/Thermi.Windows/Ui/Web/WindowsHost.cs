@@ -99,6 +99,8 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
 
     public void Open(string target, ILogger log) => WindowLinks.OpenUrl(target, log);
 
+    public void OpenText(string path, ILogger log) => WindowLinks.OpenText(path, log);
+
     public bool Copy(string text) => ClipboardData.WriteText(Window, text);
 
     public Task<string?> Paste() => Task.FromResult(ClipboardText.Read(Window));
