@@ -91,6 +91,24 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     /// <summary>
+    /// Waits for a server of the test's own to listen on the frames' socket of its name, as a layer that finds none tries
+    /// again only 2 s later.
+    /// </summary>
+    public async Task ListenedAsync(CancellationToken cancel)
+    {
+        var tries = 0;
+        while (!(await File.ReadAllTextAsync("/proc/net/unix", cancel).ConfigureAwait(false)).Contains($"@{Socket}", StringComparison.Ordinal))
+        {
+            if (++tries == 100)
+            {
+                throw new TimeoutException($"No server listened on @{Socket} in 10 s.");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
     /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
     /// the service's namespaces where it is installed.
