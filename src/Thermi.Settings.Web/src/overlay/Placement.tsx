@@ -2,11 +2,12 @@ import type { Monitor, Overlay, OverlayPlace, SnapSpot, Value } from '../bridge/
 import { useEdit, type WindowData } from '../bridge/useWindow';
 import { Expander } from '../app/Expander';
 import { SwitchLine } from '../app/SwitchLine';
-import { Card, CardRow, Checkbox, Dropdown } from '../kit';
+import { Card, CardRow, Dropdown } from '../kit';
 import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
+import { MirrorChoice } from './MirrorChoice';
 import { MonitorMap } from './MonitorMap';
-import { displayName, placedOf, positionHint, snapAt } from './placeModel';
+import { mapWindows, placedOf, positionHint, snapAt } from './placeModel';
 
 export interface PlacementProps {
   data: WindowData;
@@ -62,19 +63,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   const mirror = one.mirror ?? null;
   // A hidden overlay shows nowhere, so it offers only the switch, and its monitors when it shows again.
   const own = places[overlay]?.monitor ?? null;
-  const others = own === null ? [] : shown.filter((each) => each.id !== own);
-  // A snapped overlay shows as its spot; a free one with copies shows as its box, which they keep on its monitor.
-  const copies = places.flatMap((each) => (each?.copyOf === overlay ? [each] : []));
-  const free = placed === null && copies.length > 0 ? places[overlay] : undefined;
-  const windows = free === undefined || free === null ? copies : [free, ...copies];
-  const mirrored = (id: string): boolean => mirror !== null && (mirror.monitors === undefined || mirror.monitors.includes(id));
-  // A monitor listed while it is not connected stays listed, so its copy comes back with it; every one connected checked
-  // is the switch's every monitor, which a monitor connected later joins.
-  const choose = (id: string, on: boolean): void => {
-    const listed = mirror?.monitors ?? others.map((each) => each.id);
-    const chosen = on ? [...listed, id] : listed.filter((each) => each !== id);
-    set('mirror', others.every((each) => chosen.includes(each.id)) ? {} : { monitors: chosen });
-  };
+  const windows = mapWindows(places, overlay, placed === null);
   return (
     <section className="t-col t-col-place" aria-label={t('OverlayPageText.PlacementSection')}>
       <h3 className="t-pane-h">{t('OverlayPageText.PlacementSection')}</h3>
@@ -92,26 +81,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
           />
         </div>
         {(shown.length > 1 || mirror !== null) && (
-          <Card>
-            <SwitchLine
-              label={t('OverlayPageText.Mirror')}
-              description={t('OverlayPageText.MirrorHint')}
-              checked={mirror !== null}
-              onChange={(value) => set('mirror', value ? {} : null)}
-            />
-            {mirror !== null && others.length > 0 && (
-              <div role="group" aria-label={t('OverlayPageText.Mirror')} className="t-mirror-on">
-                {others.map((each) => (
-                  <Checkbox
-                    key={each.id}
-                    label={displayName(each, shown.indexOf(each), t)}
-                    checked={mirrored(each.id)}
-                    onChange={(on) => choose(each.id, on)}
-                  />
-                ))}
-              </div>
-            )}
-          </Card>
+          <MirrorChoice shown={shown} mirror={mirror} own={own} onSet={(value) => set('mirror', value)} />
         )}
         <Card>
           <CardRow label={t('OverlayPageText.WhenToShowField')}>
