@@ -16,9 +16,8 @@ public static class FrameSlots
 
     private const string Device = "/frames/0";
 
-    // The state sensor's values: frames read, and a host with no rights to read them; none when they cannot be read.
+    // The state sensor's values: frames read, and the reasons a host gives that it cannot (FrameBlock); none when it gives none.
     private const double ReadState = 1;
-    private const double NoRightsState = 0;
 
     private static readonly string[] Parts = ["process", "parent", "rate", "wait", "low1", "low01"];
 
@@ -31,10 +30,14 @@ public static class FrameSlots
     /// The sensors of a host with no rights to trace presents, the user's own in a per-user install
     /// (docs/adr/0016-admin-on-demand.md): frames read only once thermi is installed for everyone.
     /// </summary>
-    public static IEnumerable<RawSensor> WithoutRights() => Of(null, NoRightsState);
+    public static IEnumerable<RawSensor> WithoutRights() => Blocked(FrameBlock.NoRights);
 
-    /// <summary>Whether <paramref name="snapshot"/> came from a host with no rights to trace presents.</summary>
-    public static bool NeedRights(Snapshot snapshot) => State(snapshot) is NoRightsState;
+    /// <summary>The sensors of a host that cannot read frames, for the reason <paramref name="block"/>.</summary>
+    public static IEnumerable<RawSensor> Blocked(FrameBlock block) => Of(null, (double)block);
+
+    /// <summary>Why <paramref name="snapshot"/>'s host cannot read frames, where it said; null where it reads them or gave no reason.</summary>
+    public static FrameBlock? BlockOf(Snapshot snapshot) =>
+        State(snapshot) is { } state && state is not ReadState && Enum.IsDefined((FrameBlock)(int)state) ? (FrameBlock)(int)state : null;
 
     private static IEnumerable<RawSensor> Of(IReadOnlyList<FrameRate>? rates, double? state)
     {
@@ -93,4 +96,20 @@ public static class FrameSlots
 
     private static RawSensor Sensor(string part, int slot, double? value) =>
         new(Id(part, slot), HardwareType, HardwareType, part, string.Create(CultureInfo.InvariantCulture, $"{part} {slot}"), value);
+}
+
+/// <summary>Why a host cannot read frames, as its frame slots' state says it.</summary>
+public enum FrameBlock
+{
+    /// <summary>The user's own host of a per-user install on Windows, which has no rights to trace presents.</summary>
+    NoRights = 0,
+
+    /// <summary>Another process holds the name of Linux's frames' socket, which thermi's Vulkan layer sends to.</summary>
+    NameHeld = 2,
+
+    /// <summary>A Linux kernel before 6.5, which tells no connection's process by a pidfd.</summary>
+    OldKernel = 3,
+
+    /// <summary>A Linux service with no thermi Vulkan layer installed beside it, as <c>thermi-sensors</c> alone.</summary>
+    NoLayer = 4,
 }

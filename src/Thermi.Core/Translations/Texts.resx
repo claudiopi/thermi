@@ -258,6 +258,15 @@
   <data name="CatalogText.RowFramesNeedInstallForEveryone" xml:space="preserve">
     <value>Install for everyone to read FPS</value>
   </data>
+  <data name="CatalogText.RowFramesNameHeld" xml:space="preserve">
+    <value>Another program holds the frames' socket</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedNewerKernel" xml:space="preserve">
+    <value>Needs Linux 6.5 or later to read FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedLayer" xml:space="preserve">
+    <value>Install the thermi package to read FPS</value>
+  </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Pings only while an item of any overlay, shown or hidden, reads it</value>
   </data>
@@ -1581,6 +1590,15 @@
   <data name="NoValue.FramesNeedInstallForEveryone" xml:space="preserve">
     <value>reads frames only once thermi is installed for everyone, with administrator rights</value>
   </data>
+  <data name="NoValue.FramesNameHeld" xml:space="preserve">
+    <value>can't read frames: another program holds the frames' socket, which the sensor service tries again each minute</value>
+  </data>
+  <data name="NoValue.FramesNeedNewerKernel" xml:space="preserve">
+    <value>reads frames only on Linux 6.5 or later, which tells the sensor service which process sent them</value>
+  </data>
+  <data name="NoValue.FramesNeedLayer" xml:space="preserve">
+    <value>reads frames only with the thermi package, whose Vulkan layer counts them; thermi-sensors alone has none</value>
+  </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>pings only while an item of any overlay, shown or hidden, reads it</value>
   </data>
@@ -2575,7 +2593,7 @@
     <value>Ask the person to start thermi from the Start menu. Do not start it yourself.</value>
   </data>
   <data name="AgentText.FramesNotReadCause" xml:space="preserve">
-    <value>FPS and frame time are not read on Linux: their items read as missing and take no room in the overlay.</value>
+    <value>The sensor service reads no game&apos;s frames: it is from an earlier version, or its frames&apos; socket failed. FPS and frame time read as missing and take no room in the overlay.</value>
   </data>
   <data name="AgentText.FramesNotReadFix" xml:space="preserve">
     <value>Nothing to fix: every other metric reads as usual.</value>
@@ -2921,5 +2939,26 @@
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>What the overlay shows</value>
+  </data>
+  <data name="AgentText.FramesNotReadFixLinux" xml:space="preserve">
+    <value>Ask the person to update thermi, or to restart the sensor service with sudo systemctl restart thermi-sensors.service.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldCause" xml:space="preserve">
+    <value>Another program holds the socket thermi&apos;s Vulkan layer sends frames to, so FPS reads nothing; the sensor service tries again each minute.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldFix" xml:space="preserve">
+    <value>Ask the person to stop the program that serves @thermi-frames, as a thermi-sensors --console of their own, or to restart the PC.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelCause" xml:space="preserve">
+    <value>This Linux kernel is older than 6.5 and cannot tell the sensor service which process sent frames, so FPS reads nothing.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelFix" xml:space="preserve">
+    <value>Ask the person to update the kernel to 6.5 or later; every other metric reads as usual.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerCause" xml:space="preserve">
+    <value>thermi&apos;s Vulkan layer, which counts each game&apos;s frames, is not installed, as with thermi-sensors alone, so FPS reads nothing.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerFix" xml:space="preserve">
+    <value>Ask the person to install thermi&apos;s package, which brings the layer, beside thermi-sensors.</value>
   </data>
 </root>

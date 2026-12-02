@@ -1,6 +1,6 @@
 # 007-fps-linux: Tasks
 
-**Status**: approved by a person on 2026-12-01 through Thermi. Progress: 4 of 10 tasks. Current block: B4. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
+**Status**: approved by a person on 2026-12-01 through Thermi. Progress: 5 of 10 tasks. Current block: B4. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
 
 Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built from source and loaded through the real Vulkan loader on lavapipe, beside the service on a recorded tree; A4 there too, against each compositor of the tests' own; A5 in `Thermi.Tests`, on Core's rules; A6 in the packages' tests, in Docker, in the CI alone.
 
@@ -21,7 +21,7 @@ Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built fr
 
 - [ ] T5. Linux's front app: the GNOME extension's call, EWMH on X11, Sway's and Hyprland's IPC, KWin's script; each app's name and Steam's app id from `/proc` (R2).
 - [ ] T6. The overlay answers its game on the session's bus; the settings window and `thermi-cli` read the game sensors with it (R2).
-- [ ] T7. Core's causes on Linux and their texts in every translation (R3, R4).
+- [x] T7. Core's causes on Linux and their texts in every translation (R3, R4); the GNOME extension of an earlier protocol comes with T5.
 
 ## B5. Packages, costs and docs
 

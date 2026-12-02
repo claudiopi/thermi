@@ -64,6 +64,15 @@ public enum CatalogText
     /// <summary>A catalog row's reason: a sensor of the game's in a per-user install, which reads frames once installed for everyone.</summary>
     RowFramesNeedInstallForEveryone,
 
+    /// <summary>A catalog row's reason: a sensor of the game's on Linux while another program holds the frames' socket.</summary>
+    RowFramesNameHeld,
+
+    /// <summary>A catalog row's reason: a sensor of the game's on a Linux kernel before 6.5.</summary>
+    RowFramesNeedNewerKernel,
+
+    /// <summary>A catalog row's reason: a sensor of the game's on Linux with no thermi Vulkan layer installed.</summary>
+    RowFramesNeedLayer,
+
     /// <summary>A catalog row's reason: a low of the game's from a sensor service of an earlier version, which sends none.</summary>
     RowNoLows,
 

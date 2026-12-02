@@ -83,9 +83,10 @@ public readonly record struct Reading(SensorKind Kind, double? Value)
 
     /// <summary>
     /// The value, or null when the reading is missing or not a finite number. A percentage is held between 0 and 100, since
-    /// sensors report loads a little past either end, so nothing shown, kept or charted from it ever leaves that range.
+    /// sensors report loads a little past either end, so nothing shown, kept or charted from it ever leaves that range. A
+    /// frame rate or time below 0 is none, as it is the game's sensors' word for why they read nothing.
     /// </summary>
-    public double? Usable => Value is { } value && double.IsFinite(value)
+    public double? Usable => Value is { } value && double.IsFinite(value) && !(value < 0 && Kind is SensorKind.FrameRate or SensorKind.FrameTime)
         ? Kind is SensorKind.Load or SensorKind.Control ? Math.Clamp(value, 0, 100) : value
         : null;
 }

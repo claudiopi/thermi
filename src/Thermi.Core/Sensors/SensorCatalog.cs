@@ -65,6 +65,15 @@ public enum NoValue
     /// <summary>The game's sensors of a per-user install, whose own host has no rights to trace: frames need thermi installed for everyone.</summary>
     FramesNeedInstallForEveryone,
 
+    /// <summary>The game's sensors on Linux while another process holds the frames' socket's name, which the service tries again.</summary>
+    FramesNameHeld,
+
+    /// <summary>The game's sensors on a Linux kernel before 6.5, which cannot tell the service which process sent frames.</summary>
+    FramesNeedNewerKernel,
+
+    /// <summary>The game's sensors on Linux where no thermi Vulkan layer is installed, as with <c>thermi-sensors</c> alone.</summary>
+    FramesNeedLayer,
+
     /// <summary>The game's lows from a service of an earlier version, which reads FPS but sends no lows.</summary>
     NoLows,
 
@@ -359,10 +368,19 @@ public static class SensorCatalog
     private static NoValue NothingRead(RawSensor sensor) =>
         PingSensors.Is(sensor) ? PingSensors.WhyOf(sensor)
         : !GameSensors.Is(sensor) ? NoValue.ReadsNothing
-        : sensor.Value is double.NaN ? NoValue.FramesUnread
-        : sensor.Value is GameSensors.NoRights ? NoValue.FramesNeedInstallForEveryone
-        : sensor.Value is GameSensors.NoLows ? NoValue.NoLows
+        : sensor.Value is { } value && FramesWhy.TryGetValue(value, out var why) ? why
         : NoValue.NoFrames;
+
+    // What the game's sensors read for each reason they have no value; any other is nothing presenting.
+    private static readonly Dictionary<double, NoValue> FramesWhy = new()
+    {
+        [double.NaN] = NoValue.FramesUnread,
+        [GameSensors.NoRights] = NoValue.FramesNeedInstallForEveryone,
+        [GameSensors.NameHeld] = NoValue.FramesNameHeld,
+        [GameSensors.OldKernel] = NoValue.FramesNeedNewerKernel,
+        [GameSensors.NoLayer] = NoValue.FramesNeedLayer,
+        [GameSensors.NoLows] = NoValue.NoLows,
+    };
 
     internal static NoValue? Why(RawSensor sensor, Reading reading) =>
         SensorMap.ZeroIsMissing(sensor) ? NoValue.DriverMayBeMissing

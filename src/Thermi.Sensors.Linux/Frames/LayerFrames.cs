@@ -8,9 +8,9 @@ namespace Thermi.Sensors.Linux.Frames;
 /// The frames thermi's Vulkan layer sends, as each second's frame slots beside the sensors, which readers turn into the
 /// game's FPS as on Windows (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). The service serves the socket
 /// <see cref="ServiceName"/>, a console the one <see cref="Variable"/> names, and none else: a console of a person's own
-/// that took the service's name would keep it from the service. While another process holds the name, or the socket
-/// failed, the slots go out without values, as frames that cannot be read, and the log says so once; a held name is
-/// tried again each <see cref="Retry"/>.
+/// that took the service's name would keep it from the service. While frames cannot be read, the slots go out without
+/// values and say why where they can, and the log says so once: another process holds the name, tried again each
+/// <see cref="Retry"/>; a kernel before 6.5, which tells no connection's pidfd; or no layer where the Vulkan loader looks.
 /// </summary>
 internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 {
@@ -24,9 +24,16 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
+    // The kernel whose SO_PEERPIDFD names a connection's process.
+    private static readonly Version PidfdKernel = new(6, 5);
+
+    // What the slots say while frames are counted, and while they cannot be read for no reason they can give.
+    private const int Counting = -1;
+    private const int Failed = -2;
+
     private readonly FrameTally _tally = new();
     private Socket? _listener;
-    private volatile bool _unread;
+    private volatile int _state = Counting;
 
     /// <summary>The name a service serves, or a console with <see cref="Variable"/> set; null for a console without.</summary>
     public static string? NameFor(bool console) =>
@@ -41,6 +48,15 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             return;
         }
 
+        if (Blocked() is { } block)
+        {
+            _state = (int)block;
+            say(block is FrameBlock.OldKernel
+                ? $"Linux {Environment.OSVersion.Version} tells no connection's process, so no FPS reads before Linux 6.5."
+                : "No thermi Vulkan layer is installed, so no FPS reads until the thermi package is.");
+            return;
+        }
+
         try
         {
 #pragma warning disable CA2000 // Kept as the listener, which Dispose disposes.
@@ -48,10 +64,10 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 #pragma warning restore CA2000
             if (listener is null)
             {
-                _unread = true;
+                _state = (int)FrameBlock.NameHeld;
                 say($"Another process holds the frames' socket @{name}, so no FPS reads until it lets go.");
                 listener = await HeldAsync(name, stop);
-                _unread = false;
+                _state = Counting;
             }
 
             Volatile.Write(ref _listener, listener);
@@ -60,7 +76,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         catch (SocketException ex)
         {
             // Let go of the name, which no one now serves, so the slots say the frames cannot be read.
-            _unread = true;
+            _state = Failed;
             Interlocked.Exchange(ref _listener, null)?.Dispose();
             say($"The frames' socket failed, so no FPS reads until the service starts again: {ex.Message}");
         }
@@ -79,11 +95,33 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             return read;
         }
 
-        var rates = _unread ? null : _tally.Close(FramesSocket.Now(time) - Lag.TotalMilliseconds);
-        return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(rates)] };
+        var state = _state;
+        var slots = state == Counting ? FrameSlots.Of(_tally.Close(FramesSocket.Now(time) - Lag.TotalMilliseconds))
+            : state == Failed ? FrameSlots.Of(null)
+            : FrameSlots.Blocked((FrameBlock)state);
+        return read with { Sensors = [.. read.Sensors, .. slots] };
     }
 
     public void Dispose() => _listener?.Dispose();
+
+    private static FrameBlock? Blocked() =>
+        Environment.OSVersion.Version < PidfdKernel ? FrameBlock.OldKernel
+        : !LayerFolders().Any(Holds) ? FrameBlock.NoLayer
+        : null;
+
+    // Where the Vulkan loader looks for implicit layers, as its own search names them: the package's under the data
+    // folders, a person's own, and /etc's.
+    private static IEnumerable<string> LayerFolders()
+    {
+        var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? data
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        var shared = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share";
+        return new[] { home, "/etc" }.Concat(shared.Split(':', StringSplitOptions.RemoveEmptyEntries))
+            .Select(folder => Path.Combine(folder, "vulkan", "implicit_layer.d"));
+    }
+
+    private static bool Holds(string folder) =>
+        Directory.Exists(folder) && Directory.EnumerateFiles(folder, "thermi_frames*.json").Any();
 
     private async Task<Socket> HeldAsync(string held, CancellationToken stop)
     {

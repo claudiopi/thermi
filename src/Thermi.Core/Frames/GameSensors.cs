@@ -29,6 +29,25 @@ public static class GameSensors
     /// <summary>What the lows read from a service of an earlier version, which sends FPS but no lows: no number, nor any other.</summary>
     public const double NoLows = double.PositiveInfinity;
 
+    /// <summary>What the game's sensors read while another process holds Linux's frames' socket: below 0, so no reading.</summary>
+    public const double NameHeld = -2;
+
+    /// <summary>What they read on a Linux kernel before 6.5, which tells the service no connection's process.</summary>
+    public const double OldKernel = -3;
+
+    /// <summary>What they read where no thermi Vulkan layer is installed, as with <c>thermi-sensors</c> alone.</summary>
+    public const double NoLayer = -4;
+
+    private static readonly Dictionary<double, FrameBlock> Blocks = new()
+    {
+        [NoRights] = FrameBlock.NoRights,
+        [NameHeld] = FrameBlock.NameHeld,
+        [OldKernel] = FrameBlock.OldKernel,
+        [NoLayer] = FrameBlock.NoLayer,
+    };
+
+    private static readonly Dictionary<FrameBlock, double> Values = Blocks.ToDictionary(pair => pair.Value, pair => pair.Key);
+
     public const string OnePercentLowId = "/game/0/framerate/1";
 
     public const string PointOnePercentLowId = "/game/0/framerate/2";
@@ -43,7 +62,8 @@ public static class GameSensors
         ArgumentNullException.ThrowIfNull(snapshot);
         var rates = FrameSlots.Read(snapshot);
         var rate = front is { } process && rates is not null ? RateOf(rates, process) : null;
-        var none = rates is not null ? (double?)null : FrameSlots.NeedRights(snapshot) ? NoRights : double.NaN;
+        var none = rates is not null ? (double?)null
+            : FrameSlots.BlockOf(snapshot) is { } block ? Values[block] : double.NaN;
         return snapshot with
         {
             Sensors =
@@ -58,6 +78,24 @@ public static class GameSensors
     }
 
     public static bool Is(RawSensor sensor) => sensor.HardwareType == HardwareType;
+
+    /// <summary>
+    /// Whether <paramref name="snapshot"/>'s host reads frames, and where it cannot, why, if it says: from its slots, or from
+    /// the game's sensors a reader made of them.
+    /// </summary>
+    public static (bool Read, FrameBlock? Block) FramesOf(Snapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Sensors.Any(FrameSlots.Is))
+        {
+            return (FrameSlots.Read(snapshot) is not null, FrameSlots.BlockOf(snapshot));
+        }
+
+        var fps = snapshot.Sensors.FirstOrDefault(sensor => sensor.Id == FpsId);
+        return fps is null || fps.Value is double.NaN ? (false, null)
+            : fps.Value is { } value && Blocks.TryGetValue(value, out var block) ? (false, block)
+            : (true, null);
+    }
 
     /// <summary>
     /// Whether a snapshot comes from a reader that reads no frames at all, as Linux's, which adds no game sensors; a reader
