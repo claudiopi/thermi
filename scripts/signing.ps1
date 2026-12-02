@@ -5,15 +5,15 @@ $TimestampServer = 'http://time.certum.pl'
 
 $CodeSigning = '1.3.6.1.5.5.7.3.3'
 
-# The code-signing certificate with its key in the user's store whose SHA-256 thumbprint is $Sha256: on the signing PC,
-# Certum's virtual card while SimplySign is logged in. Null when there is none.
+# The code-signing certificate with its key in the user's store whose SHA-256 thumbprint is $Sha256, or with none given
+# the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when there is none.
 function Find-SigningCertificate([string]$Sha256) {
     @(Get-ChildItem Cert:\CurrentUser\My | Where-Object {
-            $_.HasPrivateKey -and $_.GetCertHashString('SHA256') -eq $Sha256 -and $_.EnhancedKeyUsageList.ObjectId -contains $CodeSigning
+            $_.HasPrivateKey -and $_.EnhancedKeyUsageList.ObjectId -contains $CodeSigning -and
+            ($Sha256 ? $_.GetCertHashString('SHA256') -eq $Sha256 : $_.Issuer -match 'Certum')
         })[0]
 }
 
-# The newest Windows SDK's signtool for this PC's processor.
 function Get-SignTool {
     $processor = if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
     $tool = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin') -Filter signtool.exe -Recurse -ErrorAction SilentlyContinue |
@@ -23,9 +23,8 @@ function Get-SignTool {
     $tool.FullName
 }
 
-# Signs $Files with the certificate whose SHA-256 thumbprint is $Sha256, each with a timestamp from $Timestamp, or none
-# when it is empty, as only a test's own certificate signs. A timestamp server that fails is tried twice more, as Certum's
-# sometimes refuses one request; a file is never shipped signed without a timestamp.
+# An empty $Timestamp signs with none, as only a test's own certificate does. A failing timestamp server is tried twice
+# more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp.
 function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
     $certificate = Find-SigningCertificate $Sha256
     if (-not $certificate) { throw "The user's store has no code-signing certificate with its key whose SHA-256 thumbprint is $Sha256." }
@@ -70,7 +69,6 @@ function Write-SigningExpiry([string]$Sha256) {
     if ($left -le 60) { "::warning::thermi's signing certificate expires in $left days: renew it, and list both thumbprints in a release before then." }
 }
 
-# The account and the TOTP's settings an otpauth:// URI holds, as SimplySign's activation QR gives it.
 function ConvertFrom-OtpAuth([string]$Uri) {
     $parsed = [Uri]$Uri
     if ($parsed.Scheme -ne 'otpauth' -or $parsed.Host -ne 'totp') { throw 'That is no otpauth://totp/ URI.' }

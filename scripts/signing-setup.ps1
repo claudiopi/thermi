@@ -44,7 +44,6 @@ if (-not (Get-LocalUser $account -ErrorAction SilentlyContinue)) {
     New-LocalUser $account -Password $password -FullName 'thermi signing' -Description $description -PasswordNeverExpires | Out-Null
 }
 
-# SimplySign Desktop, the version pinned, signed by Certum's company.
 if (-not (Test-Path (Join-Path $env:ProgramFiles 'Certum\SimplySign Desktop\SimplySignDesktop.exe'))) {
     $msi = Get-Checked $simplySign
     $signature = Get-AuthenticodeSignature $msi
@@ -60,7 +59,7 @@ New-Item $home_ -ItemType Directory -Force | Out-Null
 foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1') { Copy-Item (Join-Path $PSScriptRoot $script) $home_ -Force }
 icacls $home_ /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
 
-# The runner, in a folder of its own that the account writes, its hook named in its .env.
+# The account writes the runner's folder, so the hook it must obey lives outside it, named in .env.
 New-Item $runnerFolder -ItemType Directory -Force | Out-Null
 icacls $runnerFolder /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)M" | Out-Null
 if (-not (Test-Path (Join-Path $runnerFolder 'config.cmd'))) {

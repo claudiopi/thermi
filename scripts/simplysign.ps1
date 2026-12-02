@@ -2,7 +2,8 @@
 #   capture     asks for the otpauth:// URI of SimplySign's activation QR, in a hidden prompt, and keeps it encrypted for
 #               this account alone; shows the code it makes now, to compare with the SimplySign app's.
 #   connect     logs SimplySign in with the code of now, and waits until the certificate whose SHA-256 thumbprint is
-#               -Certificate shows in the user's store.
+#               -Certificate shows in the user's store; without it, shows the thumbprint of Certum's, for
+#               THERMI_SIGNING_CERT (docs/RELEASES.md), and logs out.
 #   disconnect  logs SimplySign out, and the certificate leaves the store.
 # Only the signing account runs it: whoever reads the kept seed can sign as thermi.
 param(
@@ -35,7 +36,6 @@ function Save-Seed {
 # A one-time code works once, and Certum refuses one already refused in the same period, so each try waits for a period
 # no try used, with 15 s or more left in it.
 function Connect-SimplySign {
-    if (-not $Certificate) { throw 'connect needs -Certificate, the SHA-256 thumbprint of the certificate to sign with.' }
     if (Find-SigningCertificate $Certificate) { return }
     $totp = Read-Seed
     $used = -1
@@ -49,9 +49,10 @@ function Connect-SimplySign {
         Start-Process $app -ArgumentList '/autologin', $totp.Account, (Get-Totp $totp ([DateTimeOffset]::UtcNow))
         $deadline = (Get-Date).AddSeconds(60)
         while ((Get-Date) -lt $deadline) {
-            if (Find-SigningCertificate $Certificate) {
-                Write-SigningExpiry $Certificate
-                return
+            if ($found = Find-SigningCertificate $Certificate) {
+                if ($Certificate) { return Write-SigningExpiry $Certificate }
+                "THERMI_SIGNING_CERT: $($found.GetCertHashString('SHA256')), $($found.Subject), until $($found.NotAfter.ToString('yyyy-MM-dd'))."
+                return Disconnect-SimplySign
             }
             Start-Sleep -Seconds 2
         }
