@@ -5,6 +5,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Messages;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Linux.Gnome;
 
@@ -53,6 +54,10 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     public bool Holds => _press.Holds;
 
     public TimeProvider Time => _parts.Time;
+
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_index, new ShownOverlay(_index));
+
+    int IPressHost.OverlayOf(int window) => window;
 
     public DropPreview Preview => _parts.Preview;
 
