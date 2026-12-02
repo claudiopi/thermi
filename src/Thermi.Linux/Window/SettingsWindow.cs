@@ -37,6 +37,8 @@ internal sealed class SettingsWindow : IDisposable
     private readonly Gtk.EventControllerLegacy _presses;
     private bool _shown;
 
+    private (bool Said, string? Fix) _fixSaid;
+
     // A coming in front the trace has not said yet, and the item it shows.
     private (bool Waiting, string? Item) _fronted;
 
@@ -299,10 +301,25 @@ internal sealed class SettingsWindow : IDisposable
                 return true;
             }
 
-            _trace?.Write(TraceEvents.ExtensionFix, _desktop().ExtensionFix is { } fix ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{fix}") : null);
+            TraceFix(first: true);
             _trace?.Write(TraceEvents.WindowShown, _item);
             return false;
         });
+    }
+
+    private void TraceFix(bool first)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        var fix = _desktop().ExtensionFix is { } now ? JsonNamingPolicy.KebabCaseLower.ConvertName($"{now}") : null;
+        if (first || (_fixSaid is (true, var said) && said != fix))
+        {
+            _fixSaid = (true, fix);
+            _trace.Write(TraceEvents.ExtensionFix, fix);
+        }
     }
 
     // The message is let go once read: GirCore warns of one the collector takes while WebKit still holds it.
@@ -331,7 +348,12 @@ internal sealed class SettingsWindow : IDisposable
         await EvaluateAsync(answer);
     }
 
-    private void OnChanged(object? sender, WindowChangeEventArgs change) => Send(nameof(IWindowBridge.Changed), change);
+    // A fix's press reaches the page through here, as every change of the desktop's does.
+    private void OnChanged(object? sender, WindowChangeEventArgs change)
+    {
+        Send(nameof(IWindowBridge.Changed), change);
+        TraceFix(first: false);
+    }
 
     // A window minimized, or one the compositor suspended as nobody sees it, draws no readings, as WebView2 pauses a minimized
     // one: WebKit hides its page then, which reads the latest once it shows again.
