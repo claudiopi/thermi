@@ -48,10 +48,16 @@ internal static class OverlayStart
         return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
     }
 
-    private static void FollowGames(GameFeed games, SurfaceKind kind, TraceEvents trace)
+    private static void FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace)
     {
         var processes = new AppProcesses(trace.Time);
-        games.Apps = kind == SurfaceKind.X11 && Gdk.Display.GetDefault() is { } display ? new X11FrontApps(display, processes) : null;
+        games.Apps = kind switch
+        {
+            SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
+            SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
+            SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
+            _ => null,
+        };
         games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -91,7 +97,7 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                FollowGames(games, kind, trace);
+                FollowGames(games, kind, bus, trace);
                 // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();

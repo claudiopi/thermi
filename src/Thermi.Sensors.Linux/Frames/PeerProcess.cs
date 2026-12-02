@@ -12,8 +12,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// </summary>
 internal sealed class PeerProcess : IDisposable
 {
-    private const int SolSocket = 1;
-    private const int SoPeerPidfd = 77;
+    public const int SocketLevel = 1;
+    public const int PeerPidfd = 77;
 
     private readonly SafeFileHandle _pidfd;
     private readonly string _info;
@@ -34,7 +34,7 @@ internal sealed class PeerProcess : IDisposable
         Span<byte> handle = stackalloc byte[sizeof(int)];
         try
         {
-            if (socket.GetRawSocketOption(SolSocket, SoPeerPidfd, handle) != handle.Length)
+            if (socket.GetRawSocketOption(SocketLevel, PeerPidfd, handle) != handle.Length)
             {
                 return null;
             }

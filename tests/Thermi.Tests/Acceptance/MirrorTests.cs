@@ -132,7 +132,7 @@ public sealed class MirrorTests
     // there already stays through an overlay deleted before it, which moves the windows after it along. One dropped on the
     // main taskbar that pushes the overlay along, and with it its copy into another on the left taskbar, is refused too,
     // while the same push fits with nothing there; and an edit that moves nothing, an overlay shown again or grown, is never
-    // refused for what its push moves, as a taskbar's row never refuses it.
+    // refused for what its push moves, as a taskbar's row never refuses it, nor is a move off its taskbar.
     [Fact]
     public void ACopyKeepsItsDropOnItsOwnMonitor()
     {
@@ -177,6 +177,8 @@ public sealed class MirrorTests
                 new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 700 }, Size = 4 },
             ],
         };
+        var floating = new OverlayConfig { Position = new Position(100, 100) };
+        var grown = growing with { Overlays = [growing.Overlays[0] with { Size = 3 }, .. growing.Overlays.Skip(1), floating] };
         var pushing = start with
         {
             Overlays =
@@ -199,9 +201,11 @@ public sealed class MirrorTests
             Crowding(twin, OverlayEdits.Snap(twin, 1, new SnapConfig(SnapSpot.Taskbar) { Offset = 300 }).Config, wide: 600),
             Crowding(hidden, OverlayEdits.SetHidden(hidden, 0, hidden: false).Config, wide: 800),
             Crowding(growing, growing with { Overlays = [growing.Overlays[0] with { Size = 3 }, .. growing.Overlays.Skip(1)] }, wide: 200),
+            Crowding(grown, OverlayEdits.Drop(grown, 3, new Position(300, 300)).Config, wide: 200),
+            Crowding(grown, OverlayEdits.Snap(grown, 3, new SnapConfig(SnapSpot.Taskbar, "right")).Config, wide: 200),
         ];
         var no = Refusal.NoRoomOnTaskbar;
-        Refusal?[] refused = [no, no, no, null, null, null, no, null, null, null];
+        Refusal?[] refused = [no, no, no, null, null, null, no, null, null, null, null, null];
         Assert.Equal(refused, crowded);
 
         var (undone, names) = (new List<ThermiConfig>(), new List<ChangedField?>());

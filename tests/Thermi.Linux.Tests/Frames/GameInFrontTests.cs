@@ -24,7 +24,7 @@ public sealed class GameInFrontTests
     // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor. A third full screen
     // in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
-    [InlineData(Desktop.Gnome, Skip = "The GNOME extension's call for the windows comes with its block.")]
+    [InlineData(Desktop.Gnome)]
     [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
     [InlineData(Desktop.Sway, Skip = "Sway's IPC comes with its block.")]
     [InlineData(Desktop.X11)]
@@ -45,31 +45,43 @@ public sealed class GameInFrontTests
         var thermi = await shown.ShowThermiAsync([], cancel);
 
         var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, game) = await layer.PresentAsync(60, 60, cancel, ["full"], steam);
+        // An X11 client on X11, a Wayland one elsewhere, as a game is: the session's X server is none of the compositor's.
+        var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
+        var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
         var first = await picked;
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, other) = await layer.PresentAsync(90, 30, cancel, ["xcb"], steam);
-        var activated = await FrontAsync(shown.Session, other, cancel);
+        var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
+        var activated = await FrontAsync(shown.Session, desktop, other, cancel);
         // The other counts once the service tells its rate, from which a wrongful takeover would take HeldFor seconds.
         await FasterAsync(layer, other, cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
         var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, third) = await layer.PresentAsync(90, 30, cancel, ["full"], steam);
-        await FrontAsync(shown.Session, third, cancel);
+        var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
+        await FrontAsync(shown.Session, desktop, third, cancel);
         var taken = await takes;
+        // The windows are the overlay's alone: another program of the session is refused them.
+        var asked = desktop == Desktop.Gnome ? await shown.Session.RunAsync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell",
+            "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"], cancel: cancel) : null;
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
         Assert.Equal(Invariant(third), taken.About);
+        Assert.Contains("AccessDenied", asked?.Error ?? "AccessDenied", StringComparison.Ordinal);
     }
 
-    // xdotool takes what follows a search as its pattern, so the window it finds is activated by a call of its own.
-    private static async Task<Ran> FrontAsync(OwnSession session, int process, CancellationToken cancel)
+    // A new window takes the keys as it maps on Wayland, which lets no tool give them. xdotool takes what follows a search
+    // as its pattern, so the window it finds is activated by a call of its own.
+    private static async Task<Ran> FrontAsync(OwnSession session, Desktop desktop, int process, CancellationToken cancel)
     {
+        if (desktop != Desktop.X11)
+        {
+            return new Ran(0, "", "");
+        }
+
         var found = await session.RunAsync("xdotool", ["search", "--sync", "--onlyvisible", "--pid", Invariant(process)], cancel: cancel);
         var window = found.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
         return window is null ? found with { Exit = 1 } : await session.RunAsync("xdotool", ["windowactivate", "--sync", window], cancel: cancel);

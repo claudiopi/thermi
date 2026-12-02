@@ -262,6 +262,18 @@
   <data name="CatalogText.RowFramesNeedInstallForEveryone" xml:space="preserve">
     <value>Instalá para todos para leer los FPS</value>
   </data>
+  <data name="CatalogText.RowFramesNameHeld" xml:space="preserve">
+    <value>Otro programa tiene el socket de cuadros</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedNewerKernel" xml:space="preserve">
+    <value>Necesita un kernel de Linux más nuevo para leer los FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesNeedLayer" xml:space="preserve">
+    <value>Instalá el paquete thermi para leer los FPS</value>
+  </data>
+  <data name="CatalogText.RowFramesFromConsole" xml:space="preserve">
+    <value>Una consola de sensores no lee los FPS</value>
+  </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
   </data>
@@ -1617,6 +1629,18 @@
   <data name="NoValue.FramesNeedInstallForEveryone" xml:space="preserve">
     <value>lee cuadros solo con thermi instalado para todos, con permisos de administrador</value>
   </data>
+  <data name="NoValue.FramesNameHeld" xml:space="preserve">
+    <value>no puede leer cuadros: otro programa tiene el socket de cuadros, que el servicio de sensores vuelve a probar cada minuto</value>
+  </data>
+  <data name="NoValue.FramesNeedNewerKernel" xml:space="preserve">
+    <value>lee cuadros solo con un kernel que le dice al servicio de sensores qué proceso los mandó, como Linux 6.5 y posteriores</value>
+  </data>
+  <data name="NoValue.FramesNeedLayer" xml:space="preserve">
+    <value>lee cuadros solo con el paquete thermi, cuya capa de Vulkan los cuenta; thermi-sensors solo no la trae</value>
+  </data>
+  <data name="NoValue.FramesFromConsole" xml:space="preserve">
+    <value>no lee cuadros de un thermi-sensors --console, que se los deja al servicio de sensores</value>
+  </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
   </data>
@@ -2665,7 +2689,7 @@
     <value>Pedile a la persona que inicie thermi desde el menú Inicio. No lo inicies vos.</value>
   </data>
   <data name="AgentText.FramesNotReadCause" xml:space="preserve">
-    <value>Los FPS y el tiempo de cuadro no se leen en Linux: sus ítems se leen como faltantes y no ocupan lugar en el overlay.</value>
+    <value>El servicio de sensores no lee los cuadros de ningún juego: es de una versión anterior, o falló su socket de cuadros. Los FPS y el tiempo de cuadro se leen como faltantes y no ocupan lugar en el overlay.</value>
   </data>
   <data name="AgentText.FramesNotReadFix" xml:space="preserve">
     <value>No hay nada que arreglar: las demás métricas se leen como siempre.</value>
@@ -3019,5 +3043,32 @@
   </data>
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>Lo que muestra la superposición</value>
+  </data>
+  <data name="AgentText.FramesNotReadFixLinux" xml:space="preserve">
+    <value>Pedile a la persona que actualice thermi o que reinicie el servicio de sensores con sudo systemctl restart thermi-sensors.service.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldCause" xml:space="preserve">
+    <value>Otro programa tiene el socket al que la capa de Vulkan de thermi manda los cuadros, así que los FPS no leen nada; el servicio de sensores vuelve a probar cada minuto.</value>
+  </data>
+  <data name="AgentText.FramesNameHeldFix" xml:space="preserve">
+    <value>Pedile a la persona que busque el programa que sirve @thermi-frames, con sudo ss -xlp | grep thermi-frames, y lo pare; el servicio de sensores toma el socket en menos de un minuto.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelCause" xml:space="preserve">
+    <value>Este kernel de Linux no le puede decir al servicio de sensores qué proceso mandó los cuadros, como los anteriores a 6.5, así que los FPS no leen nada.</value>
+  </data>
+  <data name="AgentText.FramesOldKernelFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que instale un kernel más nuevo que ofrezca su distribución, Linux 6.5 o posterior.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerCause" xml:space="preserve">
+    <value>La capa de Vulkan de thermi, que cuenta los cuadros de cada juego, no está instalada, como con thermi-sensors solo, así que los FPS no leen nada.</value>
+  </data>
+  <data name="AgentText.FramesNoLayerFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que instale el paquete de thermi, que trae la capa.</value>
+  </data>
+  <data name="AgentText.FramesConsoleCause" xml:space="preserve">
+    <value>Los sensores vienen de un thermi-sensors --console propio de la persona, que no lee los cuadros de ningún juego: los lee el servicio de sensores.</value>
+  </data>
+  <data name="AgentText.FramesConsoleFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que pare la consola, para que thermi lea el servicio de sensores.</value>
   </data>
 </root>
