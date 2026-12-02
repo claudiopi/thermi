@@ -60,7 +60,8 @@ internal sealed class LayerRun : IAsyncDisposable
         var manifests = Directory.CreateDirectory(Path.Combine(session.Home, ".local", "share", "vulkan", "implicit_layer.d")).FullName;
         var manifest = (await File.ReadAllTextAsync(Path.Combine(Built.Root, "src", "Thermi.Frames.Layer", "thermi_frames.json"), cancel).ConfigureAwait(false))
             .Replace("@NAME@", LayerName, StringComparison.Ordinal)
-            .Replace("@LIBRARY@", Path.Combine(run.Folder, "libthermi_frames.so"), StringComparison.Ordinal);
+            .Replace("@LIBRARY@", Path.Combine(run.Folder, "libthermi_frames.so"), StringComparison.Ordinal)
+            .Replace("@BITS@", "64", StringComparison.Ordinal);
         await File.WriteAllTextAsync(Path.Combine(manifests, "thermi_frames.json"), manifest, cancel).ConfigureAwait(false);
         if (serve)
         {
@@ -87,6 +88,29 @@ internal sealed class LayerRun : IAsyncDisposable
         }
 
         return game;
+    }
+
+    /// <summary>
+    /// Waits for <paramref name="server"/>, started in the test's own namespaces, to listen on the frames' socket of its
+    /// name, as a layer that finds none tries again only 2 s later.
+    /// </summary>
+    public async Task ListenedAsync(SessionProcess server, CancellationToken cancel)
+    {
+        if (Installed)
+        {
+            throw new InvalidOperationException("An installed layer's server listens in namespaces of its own, which the test cannot see.");
+        }
+
+        var from = TimeProvider.System.GetTimestamp();
+        while (!(await File.ReadAllTextAsync("/proc/net/unix", cancel).ConfigureAwait(false)).Contains($"@{Socket}", StringComparison.Ordinal))
+        {
+            if (TimeProvider.System.GetElapsedTime(from) > Bound.Line)
+            {
+                throw server.Error.Late($"listened on no @{Socket} in {Bound.Line.TotalSeconds:0} s");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

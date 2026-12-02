@@ -38,10 +38,16 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>An overlay with Fade near the pointer reached its faded look.</summary>
     public const string Faded = "faded";
 
+    /// <summary>The game whose frames FPS shows changed, about its process id, or about nothing as none is.</summary>
+    public const string Game = "game";
+
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 
-    /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
+    /// <summary>
+    /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and
+    /// each time the fix changes after.
+    /// </summary>
     public const string ExtensionFix = "extension-fix";
 
     /// <summary>The extension the package put in place stayed unread after GNOME's install, about where it was told.</summary>

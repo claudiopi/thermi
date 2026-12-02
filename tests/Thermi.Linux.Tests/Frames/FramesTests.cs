@@ -139,8 +139,9 @@ public sealed class FramesTests
         Assert.True(clients.Exit == 0, clients.Error);
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
         Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
-        // One message of the layer's batch every 50 ms at most.
-        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 20 * 512));
+        // One message of the layer's batch every 50 ms at most, and one more in a second that ends on a message, as one
+        // closed while the flood waits unread does.
+        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 21 * 512));
         Assert.True(layer.ReadsFrames);
     }
 
@@ -151,7 +152,9 @@ public sealed class FramesTests
         await using var session = new OwnSession();
         await using var layer = await LayerRun.StartAsync(session, cancel, serve: false);
         var file = Path.Combine(session.Home, "frames.jsonl");
-        var recording = await session.StartAsync(Built.Program("thermi-sensors"), ["--frames", file, "--seconds", "8"], layer.Game(), cancel);
+        var recording = await session.StartAsync(Built.Program("thermi-sensors"), ["--frames", file, "--seconds", "10"], layer.Game(), cancel);
+        // A recorder slow to start would miss the layer's first try, and the 2 s to its next.
+        await layer.ListenedAsync(recording, cancel);
         var (game, process) = await layer.PresentAsync(Rate, 5, cancel);
         var (presents, _, _, _) = await LayerRun.EndOfAsync(game, cancel);
         await recording.ToEndAsync(cancel);

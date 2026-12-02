@@ -69,26 +69,31 @@ public static class MirrorCopies
     /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them for the overlays, every window,
     /// <paramref name="shown"/>, boxing the others as they show now, the copies after the overlays, and <paramref name="fit"/>
     /// measuring each overlay of the settings it is given. A copy keeps its room on a taskbar as an overlay does: an edit
-    /// that puts a copy, or an overlay, where it was not, on a taskbar a copy leaves no room on, is refused.
+    /// that puts a copy, or an overlay, where it was not, on a taskbar a copy leaves no room on, is refused, a copy its
+    /// overlay's push moves along with it included. An edit that moves none, as one shown again or grown, pushes as a
+    /// taskbar's row does, never refused for it.
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
     {
         var settled = TaskbarRow.Settled(before, after, screens, [.. shown.Take(before.Overlays.Count)], fit(after));
-        var (was, now) = (Expand(before, screens), Expand(after, screens));
-        if (settled.Refused is not null || now.Shown.Count == after.Overlays.Count)
+        var (was, asked, now) = (Expand(before, screens), Expand(after, screens), Expand(settled.Config, screens));
+        if (settled.Refused is not null || now.Shown.Count == settled.Config.Overlays.Count)
         {
             return settled;
         }
 
         // Each window beside the one it was, in its own order, which a taskbar's row breaks ties by; one new or moved beside
-        // a place no window held, so it counts as moved.
-        var matched = Matched(was, now);
+        // a place no window held, so it counts as moved. An overlay is judged where the edit puts it, and when the edit moved
+        // one, each copy where the settle leaves it, so a copy its overlay's push moves along is judged where it goes.
+        var mine = Matched(was, asked);
+        var pushed = mine.Take(after.Overlays.Count).Any(had => had < 0) ? Matched(was, now) : mine;
+        var matched = mine.Select((had, at) => now.Shown[at].Copy ? pushed[at] : had).ToArray();
         var overlays = now.Config.Overlays;
         var measure = fit(now.Config);
         var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
         var crowded = TaskbarRow.Crowded(
-            [.. matched.Select((had, at) => had >= 0 ? was.Config.Overlays[had] : overlays[at] with { Snap = null, Position = Nowhere })],
+            [.. matched.Select((had, at) => had >= 0 ? overlays[at] : overlays[at] with { Snap = null, Position = Nowhere })],
             overlays,
             screens,
             natural,
@@ -96,33 +101,8 @@ public static class MirrorCopies
         return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
     }
 
-    // The window each one was, at the same place, or -1 for one moved or new: itself first, then any other there, as an
-    // overlay added, removed or merged moves every window after it along.
-    private static int[] Matched(MirrorView was, MirrorView view)
-    {
-        var (had, now) = (was.Config.Overlays, view.Config.Overlays);
-        var free = Enumerable.Range(0, had.Count).ToList();
-        var matched = Enumerable.Repeat(-1, now.Count).ToArray();
-        bool Same(int before, int at)
-        {
-            return Equals(had[before].Snap, now[at].Snap) && Equals(had[before].Position, now[at].Position);
-        }
-
-        foreach (var itself in new[] { true, false })
-        {
-            for (var at = 0; at < now.Count; at++)
-            {
-                var same = matched[at] < 0 ? free.FindIndex(each => Same(each, at) && (!itself || was.Shown[each].Equals(view.Shown[at]))) : -1;
-                if (same >= 0)
-                {
-                    matched[at] = free[same];
-                    free.RemoveAt(same);
-                }
-            }
-        }
-
-        return matched;
-    }
+    private static int[] Matched(MirrorView was, MirrorView view) =>
+        TaskbarRow.Matched(was.Config.Overlays, view.Config.Overlays, (had, at) => was.Shown[had].Equals(view.Shown[at]));
 
     /// <summary>
     /// The settings once <paramref name="copy"/> is left at <paramref name="snap"/> or <paramref name="position"/>: its own

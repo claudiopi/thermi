@@ -51,9 +51,9 @@ Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNO
 | | |
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
-| **FPS, on Windows** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front, from the frames Windows already traces: no injection or hook into the game. Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. They take no room while no game runs. |
+| **FPS, on Windows** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front, from the frames Windows already traces: no injection or hook into the game. Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
-| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor. |
+| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor, or on several at once, a copy on each. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z takes it back. In English and Spanish. |
 
@@ -85,13 +85,11 @@ claude mcp add thermi -- thermi-cli mcp
 
 - macOS
 - FPS on Linux
-- FPS for any app, as mpv or a browser
 - Real vs generated FPS
 - A signed installer with silent updates
 - History, with CSV export
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
-- The bar on every monitor, in one click
 
 Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/thermi/discussions).
 
@@ -142,7 +140,7 @@ Your PC is probably not one of them yet. A [hardware report](https://github.com/
 pwsh scripts/check.ps1
 ```
 
-You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
+You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later; the Linux packages need a C compiler, the Vulkan headers and, for the 32-bit and arm64 layers, Debian's or Ubuntu's `i686-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` with their C libraries. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
 
 ## Contributing
 

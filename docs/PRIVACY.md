@@ -47,7 +47,10 @@ Beyond its own files, installing thermi makes these changes:
 | Linux | The overlay starts in every signed-in session when the package installs | — |
 | Linux | Starting at sign-in, which thermi's first start turns on in your user's systemd units | Removed |
 | Linux | On GNOME, thermi turns on its extension in your settings | The setting stays |
+| Linux | The `thermi` package's Vulkan layer, `VK_LAYER_THERMI_frames`, and `VK_LAYER_THERMI_frames_32` for 32-bit games, which the Vulkan loader loads into every program that uses Vulkan: it tells thermi's sensor service when each frame shows, and nothing else. `THERMI_FRAMES_DISABLE=1` in a program's environment, as in a Steam game's launch options, keeps it out | Removed |
 
 Each person's settings and logs stay in their own folders: under `%APPDATA%` and `%LOCALAPPDATA%` on Windows, and in their home on Linux. The service's logs and dumps stay in `%ProgramData%\thermi`.
+
+On Linux, to tell the game in front, the overlay reads the windows the desktop lists, the program of each window's process, to leave its own out, and, for each app that presents, its program, the start of its command line and its environment, from `/proc`. It keeps only the program's name and whether a launcher's library holds it or Steam started it, and sends none of it anywhere.
 
 Uninstall on Windows from Installed apps. On Linux, uninstall with your package manager: `sudo apt remove thermi` or `sudo dnf remove thermi`, or `thermi-sensors` on a box with no screen.

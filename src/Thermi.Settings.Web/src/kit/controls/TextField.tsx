@@ -13,6 +13,8 @@ export interface TextFieldProps {
   onChange: (value: string) => void;
   /** Enter, or the focus leaving; either may come after the other, so committing twice must change nothing. */
   onCommit?: (value: string) => void;
+  /** False for a box that adds what is typed, which only Enter commits, so text half typed is never added. */
+  commitsOnBlur?: boolean;
   /** Esc, which puts the value back. */
   onCancel?: () => void;
   hint?: string;
@@ -106,6 +108,7 @@ function TextFieldDrawn({
   value,
   onChange,
   onCommit,
+  commitsOnBlur = true,
   onCancel,
   hint,
   error,
@@ -138,7 +141,7 @@ function TextFieldDrawn({
         placeholder={placeholder}
         onChange={(_, data) => onChange(data.value)}
         onKeyDown={keyDown}
-        onBlur={() => onCommit?.(value)}
+        onBlur={() => (commitsOnBlur ? onCommit?.(value) : undefined)}
       />
     </Field>
   );

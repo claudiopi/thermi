@@ -16,12 +16,15 @@ internal enum ShellSwitch
 /// <summary>
 /// Whether thermi's extension is on in the person's GNOME Shell settings, which the Shell reads at each sign-in and follows
 /// as they change. A package only puts the extension's files in place, which GNOME leaves off: thermi turns it on, unless
-/// the person turned it off, or every extension of theirs.
+/// the person turned it off, or every extension of theirs. One they turned off thermi turns on only when they press the
+/// window's button for it.
 /// </summary>
 internal static class ShellSettings
 {
     private const string Schema = "org.gnome.shell";
     private const string Enabled = "enabled-extensions";
+    private const string Disabled = "disabled-extensions";
+    private const string AllOff = "disable-user-extensions";
 
     /// <summary>
     /// Adds the extension to those on, where the person did not turn it off: a Shell that read it turns it on at once, and
@@ -54,10 +57,45 @@ internal static class ShellSettings
         return settings is null || TurnedOff(settings);
     }
 
+    /// <summary>
+    /// Whether the next sign-in shows the overlays, where <paramref name="unread"/> says the running Shell has yet to read
+    /// the extension, which it reads then: not where the person turned it off, or every extension of theirs.
+    /// </summary>
+    public static bool NextSignInShows(bool unread) => unread && !TurnedOff();
+
+    /// <summary>Whether the person turned every extension of theirs off, a switch of theirs alone.</summary>
+    public static bool AllTurnedOff()
+    {
+        using var settings = Open();
+        return settings is null || settings.GetBoolean(AllOff);
+    }
+
+    /// <summary>
+    /// Turns the extension the person turned off on again, as they asked: false where every extension of theirs is off, a
+    /// switch of all of them that is theirs alone.
+    /// </summary>
+    public static bool TurnOnTurnedOff()
+    {
+        using var settings = Open();
+        if (settings is null || settings.GetBoolean(AllOff))
+        {
+            return false;
+        }
+
+        settings.SetStrv(Disabled, [.. settings.GetStrv(Disabled).Where(uuid => uuid != ShellLink.Uuid)]);
+        var enabled = settings.GetStrv(Enabled);
+        if (!enabled.Contains(ShellLink.Uuid))
+        {
+            settings.SetStrv(Enabled, [.. enabled, ShellLink.Uuid]);
+        }
+
+        Gio.Settings.Sync();
+        return true;
+    }
+
     // GLib ends the process on a schema it does not have, so it is looked up first; with none, the extension counts as off.
     private static Gio.Settings? Open() =>
         Gio.SettingsSchemaSource.GetDefault()?.Lookup(Schema, true) is null ? null : Gio.Settings.New(Schema);
 
-    private static bool TurnedOff(Gio.Settings settings) =>
-        settings.GetBoolean("disable-user-extensions") || settings.GetStrv("disabled-extensions").Contains(ShellLink.Uuid);
+    private static bool TurnedOff(Gio.Settings settings) => settings.GetBoolean(AllOff) || settings.GetStrv(Disabled).Contains(ShellLink.Uuid);
 }

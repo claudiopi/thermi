@@ -1,7 +1,9 @@
 // The tests' game: a Vulkan program that presents at the rate it is given for the seconds it is given, to a headless
 // surface or an X11 window, with whatever layers the loader brings, as a game does. It says its process id first, then,
 // as it ends, how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
-// Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork] [sandbox]
+// Usage: presenter <frames a second> <seconds> [headless|xcb|full] [threads <n>] [instances <n>] [fork] [sandbox]
+// xcb presents to a window of its own, which names its process as EWMH asks, and full to one that fills the screen, full
+// screen as it maps.
 // threads presents from n threads at once, each with a device of its own; instances makes and destroys n instances and
 // devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once;
 // sandbox makes an instance it keeps, then puts on a seccomp filter that kills the process for a socket call, as a
@@ -61,7 +63,14 @@ static VkInstance make_instance(int headless) {
     return instance;
 }
 
-static VkSurfaceKHR make_surface(VkInstance instance, int headless) {
+static xcb_atom_t atom(xcb_connection_t *x, const char *name) {
+    xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(x, xcb_intern_atom(x, 0, (uint16_t)strlen(name), name), NULL);
+    xcb_atom_t found = reply ? reply->atom : XCB_ATOM_NONE;
+    free(reply);
+    return found;
+}
+
+static VkSurfaceKHR make_surface(VkInstance instance, int headless, int full) {
     VkSurfaceKHR surface;
     if (headless) {
         PFN_vkCreateHeadlessSurfaceEXT create = (PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(instance, "vkCreateHeadlessSurfaceEXT");
@@ -72,7 +81,14 @@ static VkSurfaceKHR make_surface(VkInstance instance, int headless) {
     xcb_connection_t *x = xcb_connect(NULL, NULL);
     xcb_screen_t *screen = xcb_setup_roots_iterator(xcb_get_setup(x)).data;
     xcb_window_t window = xcb_generate_id(x);
-    xcb_create_window(x, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0, 256, 256, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, 0, NULL);
+    uint16_t width = full ? screen->width_in_pixels : 256, height = full ? screen->height_in_pixels : 256;
+    xcb_create_window(x, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0, width, height, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, 0, NULL);
+    uint32_t pid = (uint32_t)getpid();
+    xcb_change_property(x, XCB_PROP_MODE_REPLACE, window, atom(x, "_NET_WM_PID"), XCB_ATOM_CARDINAL, 32, 1, &pid);
+    if (full) {
+        xcb_atom_t state = atom(x, "_NET_WM_STATE_FULLSCREEN");
+        xcb_change_property(x, XCB_PROP_MODE_REPLACE, window, atom(x, "_NET_WM_STATE"), XCB_ATOM_ATOM, 32, 1, &state);
+    }
     xcb_map_window(x, window);
     xcb_flush(x);
     VkXcbSurfaceCreateInfoKHR info = {.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR, .connection = x, .window = window};
@@ -178,6 +194,7 @@ struct run {
     double rate;
     double seconds;
     int headless;
+    int full;
     long presents;
     long unlike;
     int64_t longest;
@@ -203,7 +220,7 @@ static void look_at_devices(int headless) {
 static void *present_for(void *argument) {
     struct run *run = argument;
     VkInstance instance = make_instance(run->headless);
-    VkSurfaceKHR surface = make_surface(instance, run->headless);
+    VkSurfaceKHR surface = make_surface(instance, run->headless, run->full);
     struct device device = make_device(instance, surface);
     uint32_t images;
     VkSwapchainKHR swapchain = make_swapchain(&device, surface, &images);
@@ -223,7 +240,9 @@ static void *present_for(void *argument) {
     for (int64_t frame = 0; frame < frames; frame++) {
         sleep_until(start + (int64_t)((double)frame * 1e9 / run->rate));
         uint32_t index;
-        check("vkAcquireNextImageKHR", vkAcquireNextImageKHR(device.handle, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index));
+        // A window the window manager sized again keeps taking frames of the swapchain's size, as the driver scales them.
+        VkResult got = vkAcquireNextImageKHR(device.handle, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index);
+        check("vkAcquireNextImageKHR", got == VK_SUBOPTIMAL_KHR ? VK_SUCCESS : got);
         VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
         VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                                .waitSemaphoreCount = 1,
@@ -278,14 +297,15 @@ static void sandbox(void) {
 
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork] [sandbox]\n");
+        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb|full] [threads <n>] [instances <n>] [fork] [sandbox]\n");
         return 2;
     }
     struct run base = {.rate = atof(argv[1]), .seconds = atof(argv[2]), .headless = 1};
     int threads = 1, instances = 0, forks = 0, sandboxed = 0;
     for (int i = 3; i < argc; i++) {
-        if (strcmp(argv[i], "xcb") == 0) {
+        if (strcmp(argv[i], "xcb") == 0 || strcmp(argv[i], "full") == 0) {
             base.headless = 0;
+            base.full = strcmp(argv[i], "full") == 0;
         } else if (strcmp(argv[i], "threads") == 0 && i + 1 < argc) {
             threads = atoi(argv[++i]);
         } else if (strcmp(argv[i], "instances") == 0 && i + 1 < argc) {

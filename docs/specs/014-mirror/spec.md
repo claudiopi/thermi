@@ -1,6 +1,6 @@
 # 014. The mirror
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 16 .NET and 2 page cases
 
@@ -24,7 +24,8 @@ A person with two, three or four monitors wants the same overlay on each, and to
 
 ### The window and the agents
 
-- R9. The overlay's place in the settings window has a switch to show it on the other monitors too, offered while two or more monitors are connected or the overlay mirrors, and then each other monitor to choose, every one at first. The monitors' map shows each copy where it shows, as it shows the overlay.
+- R9. The overlay's place in the settings window has a switch to show it on the other monitors too, offered while two or more monitors are connected or the overlay mirrors, and then each other monitor to choose, every one at first; a hidden overlay offers only the switch, and its monitors once it shows again. The monitors' map shows each copy where it shows, as it shows the overlay.
+  Release check: A mirror on three monitors.
 - R10. An agent mirrors an overlay with the `edit` command's overlay field `mirror`, `{}`, `{ "monitors": [ids] }` with ids `monitors` gives, or null for off, by the window's own rules, and `config` shows it. The agents' contract only grows.
 
 ### Linux

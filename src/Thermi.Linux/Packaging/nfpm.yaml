@@ -25,6 +25,13 @@ contents:
   - src: /usr/lib/thermi/thermi
     dst: /usr/bin/thermi
     type: symlink
+  # thermi's Vulkan layer, 32-bit x86's beside amd64's, the file postinstall gives the service's user, and their manifests.
+  - src: ${THERMI_FILES}/thermi/usr/lib/thermi/libthermi_frames*.so
+    dst: /usr/lib/thermi/
+  - src: ${THERMI_FILES}/thermi/usr/lib/thermi/thermi-frames.owner
+    dst: /usr/lib/thermi/thermi-frames.owner
+  - src: ${THERMI_FILES}/thermi/usr/share/vulkan/implicit_layer.d/thermi_frames*.json
+    dst: /usr/share/vulkan/implicit_layer.d/
   - src: ${THERMI_FILES}/thermi/usr/lib/systemd/user/thermi.service
     dst: /usr/lib/systemd/user/thermi.service
   - src: ${THERMI_FILES}/thermi/usr/share/applications/io.github.claudiopi.thermi.desktop

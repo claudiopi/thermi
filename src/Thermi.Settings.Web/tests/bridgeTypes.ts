@@ -14,6 +14,7 @@ import type {
   OverlayPlace,
   PresetView,
   Problem,
+  RunningApp,
   Sensor,
   Service,
   Settings,
@@ -57,6 +58,8 @@ export interface FakeState {
   importFile: string | null;
   /** The text Windows' clipboard holds for a paste, or a copy put there, or null while another app holds the clipboard. */
   clipboard: string | null;
+  /** The apps running with a window, as C# lists them for the person to mark one. */
+  runningApps: RunningApp[];
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;
