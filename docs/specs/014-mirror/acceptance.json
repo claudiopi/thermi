@@ -56,6 +56,13 @@
       "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does; and with three free overlays mirrored, a drag of one leaves the others' copies showing, and a copy's menu opens beside that copy, on its monitor.",
       "check": "EachMonitorOfAMirrorHasASurfaceOfItsOwn",
       "passes": true
+    },
+    {
+      "id": "A9",
+      "covers": ["R13"],
+      "description": "Given an overlay on three monitors, unmirrored, mirrored on every monitor, and mirrored on one chosen, when its own menu is built and its mirror entry chosen, then the entry shows unchecked and turns the mirror on for every monitor, or shows checked and turns it off, each choice offering its undo; and with one monitor the entry is offered only while the overlay mirrors.",
+      "check": "TheOverlaysMenuTurnsItsMirrorOnAndOff",
+      "passes": false
     }
   ]
 }

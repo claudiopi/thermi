@@ -6,6 +6,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 using Thermi.Tests.Bridge;
 using static Thermi.Tests.Acceptance.Edited;
 
@@ -254,6 +255,32 @@ public sealed class MirrorTests
         Assert.Null(off.Overlays[0].Mirror);
         Assert.Equal(File(two), File(ConfigEdits.Replay(off, two)!(off)));
         Assert.Null(Page(read, """{"monitors":[]}""").Config.Overlays[0].Mirror);
+    }
+
+    // The overlay's own menu turns its mirror on, on every monitor, or off, checked while on, each choice with its undo;
+    // with one monitor it is offered only while the overlay mirrors, so it can be turned off. Choosing monitors stays in
+    // the window.
+    [Fact]
+    public void TheOverlaysMenuTurnsItsMirrorOnAndOff()
+    {
+        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        MenuRow? Row(ThermiConfig config, IReadOnlyList<Screen> screens)
+        {
+            return Menus.OfOverlay(config, 0, state with { Screens = screens }).SingleOrDefault(row => row.Entry == MenuEntry.Mirror);
+        }
+
+        ThermiConfig Chosen(ThermiConfig config)
+        {
+            return MenuEdits.EditOf(Row(config, Screens)!, [0], 0, [])!(config);
+        }
+
+        var off = new ThermiConfig();
+        var on = Chosen(off);
+        var chosen = Done(OverlayEdits.SetMirror(off, 0, new MirrorConfig { Monitors = ["left"] }));
+        Assert.Equal(
+            [(false, Everywhere), (true, null), (true, null)],
+            new[] { off, on, chosen }.Select(config => (Row(config, Screens)!.Checked, Chosen(config).Overlays[0].Mirror)));
+        Assert.Equal((false, true, true), (Row(off, [Main]) is not null, Row(chosen, [Main]) is not null, Menus.UndoOf(Row(off, Screens)!) is not null));
     }
 
     // An edit settled as the hosts settle it, each window `wide` × 38 px at 100 % times its size and its monitor's scale, or

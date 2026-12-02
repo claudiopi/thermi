@@ -31,6 +31,7 @@ public enum MenuEntry
     HideThisOverlay,
     ClickThrough,
     Lock,
+    Mirror,
     ResetMinMax,
     Overlay,
     Update,

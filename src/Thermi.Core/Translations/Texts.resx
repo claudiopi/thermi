@@ -1437,6 +1437,9 @@
   <data name="MenuEntry.Lock" xml:space="preserve">
     <value>Lock position</value>
   </data>
+  <data name="MenuEntry.Mirror" xml:space="preserve">
+    <value>Show on other screens</value>
+  </data>
   <data name="MenuEntry.ResetMinMax" xml:space="preserve">
     <value>Reset min and max</value>
   </data>
@@ -1703,6 +1706,9 @@
   </data>
   <data name="OverlayText.UndoLock" xml:space="preserve">
     <value>Undo lock</value>
+  </data>
+  <data name="OverlayText.UndoMirror" xml:space="preserve">
+    <value>Undo other screens</value>
   </data>
   <data name="OverlayText.UndoClickThrough" xml:space="preserve">
     <value>Undo click-through</value>
