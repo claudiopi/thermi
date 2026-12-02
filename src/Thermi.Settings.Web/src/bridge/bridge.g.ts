@@ -351,6 +351,11 @@ export interface Rect {
   height: number;
 }
 
+export interface RunningApp {
+  name: string;
+  knownGame: boolean;
+}
+
 export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
 
 export interface Sensor {
@@ -533,6 +538,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;
+  runningApps(): Promise<RunningApp[]>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

@@ -118,7 +118,7 @@
       "covers": ["R20"],
       "description": "Given the window on an FPS item with apps running, when the person turns Only while playing off, marks an app from the running ones and one by its typed name, and removes one, then the options show each change and undo takes it back.",
       "check": "AnAppIsMarkedFromTheFpsItem",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A20",
