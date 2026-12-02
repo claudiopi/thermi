@@ -44,13 +44,14 @@ public sealed partial class OverlayTests
         Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, dragged, menu, (0, 0, 1920, 1080), cancel));
     }
 
-    // Where the three free overlays sit on the first monitor, one under another, and their copies on the second.
+    // Where the three free overlays sit on the first monitor, one under another; their copies sit near those rows on the second,
+    // the lower ones as near its bottom as the overlays are to the first's work area's, so the third's falls past the rows checked.
     private static readonly int[] Rows = [500, 700, 900];
 
     // Three overlays mirrored, so their copies take the surfaces past thermi's four overlays.
     private static async Task<string> ThreeMirroredAsync(TestDesktop desktop, SessionProcess thermi, CancellationToken cancel)
     {
-        var three = Rows.Select(row => OverlayConfig.First with { Position = Scene.OnWindow with { Y = row }, Mirror = new MirrorConfig() });
+        var three = Rows.Select(row => Scene.Overlay with { Position = Scene.OnWindow with { Y = row }, Mirror = new MirrorConfig() });
         var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [.. three] }, cancel);
         await applied;
