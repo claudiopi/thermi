@@ -40,12 +40,13 @@ public sealed class MirrorTests
         ["taskbar"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar), Mirror = Everywhere },
             new() { ["left"] = new SnapConfig(SnapSpot.Taskbar, "left"), ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") }),
+        // 400 px along the main taskbar at 150 %: two thirds of that at 100 %, four at 200 %.
         ["taskbar at an offset"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = 400 }, Mirror = Everywhere },
             new()
             {
-                ["left"] = new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 400 },
-                ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") { Offset = 400 },
+                ["left"] = new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 267 },
+                ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") { Offset = 533 },
             }),
         ["corner"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight, "left"), Mirror = Everywhere },

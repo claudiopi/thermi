@@ -17,13 +17,15 @@ public sealed record ShownOverlay(int Overlay, string? Monitor = null)
 public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown)
 {
     /// <summary>
-    /// The monitors window <paramref name="at"/> is placed among: for a free copy, or a free overlay that mirrors, the one its
+    /// The monitors window <paramref name="at"/> is placed among: for a free copy, or a free overlay one shows a copy of, the one its
     /// corner lies on alone, which <see cref="MirrorCopies.Expand"/> counts it on, so a box too big for its place is kept
     /// whole there rather than shown on the next monitor beside another copy; every monitor for the rest, as a taskbar's row
     /// counts the overlays on each.
     /// </summary>
     public IReadOnlyList<Screen> ScreensOf(int at, IReadOnlyList<Screen> screens) =>
-        Config.Overlays[at] is { Snapped: null } free && (Shown[at].Copy || free.Mirror is not null) && Snaps.ScreenOf(free, screens) is { } own
+        Config.Overlays[at] is { Snapped: null } free
+        && (Shown[at].Copy || Shown.Any(each => each.Copy && each.Overlay == at))
+        && Snaps.ScreenOf(free, screens) is { } own
             ? [own]
             : screens;
 }
@@ -92,8 +94,16 @@ public static class MirrorCopies
 
         return overlay.Snapped is null && overlay.Position is { } free && own.Bounds.Contains(free)
             ? copy with { Snap = null, Position = Across(free, own, screen) }
-            : copy with { Snap = (overlay.Snapped ?? Snaps.Default) with { Monitor = screen.SnapName }, Position = null };
+            : copy with { Snap = Scaled(overlay.Snapped ?? Snaps.Default, own, screen), Position = null };
     }
+
+    // An offset along a taskbar as far from its start, each pixel of the overlay's monitor as many of this one's as their
+    // scales say, as a free copy's distance from an edge.
+    private static SnapConfig Scaled(SnapConfig snap, Screen own, Screen screen) => snap with
+    {
+        Monitor = screen.SnapName,
+        Offset = snap.Offset is { } offset ? (int)Math.Round(offset * screen.Scale / own.Scale) : null,
+    };
 
     private static OverlayConfig? Placed(MirrorPlace place, Screen screen) =>
         place.Snap is { } snap ? new OverlayConfig { Snap = snap with { Monitor = screen.SnapName } }
