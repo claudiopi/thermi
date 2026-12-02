@@ -208,23 +208,7 @@ internal sealed partial class SettingsWindow : IDisposable
         _ = AnswerAsync(json.ToString(NSStringEncoding.UTF8));
     }
 
-    private async Task AnswerAsync(string call)
-    {
-        string answer;
-        try
-        {
-            answer = await BridgeCalls.AnswerAsync(_bridge, call);
-        }
-#pragma warning disable CA1031 // Logged, and the page's promise rejected: a fault in one call never takes the window down.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            CallFailed(_log, call, ex);
-            answer = BridgeCalls.Failed(call, ex.Message);
-        }
-
-        Run(answer);
-    }
+    private async Task AnswerAsync(string call) => Run(await PageBridge.AnswerAsync(_bridge, call, _log));
 
     private void OnChanged(object? sender, WindowChangeEventArgs change) => Send(nameof(IWindowBridge.Changed), change);
 
@@ -249,9 +233,6 @@ internal sealed partial class SettingsWindow : IDisposable
             Threw(_log, error.LocalizedDescription);
         }
     });
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "The page's call {Call} failed")]
-    private static partial void CallFailed(ILogger logger, string call, Exception error);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The page sent a call that is no JSON: it is dropped")]
     private static partial void CallUnread(ILogger logger);

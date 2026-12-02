@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.SettingsFile;
@@ -65,6 +66,10 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public event EventHandler<WindowReadingsEventArgs>? Readings;
 
     public event EventHandler<DesktopPickEventArgs>? Picked;
+
+    /// <summary>The answer every OS's host posts back to a call of the page on <paramref name="bridge"/>; a call that fails is logged.</summary>
+    public static Task<string> AnswerAsync(IWindowBridge bridge, string call, ILogger log) =>
+        BridgeCalls.AnswerAsync(bridge, call, error => log.PageCallFailed(call, error));
 
     /// <summary>
     /// A fresh snapshot, or with none an echo's end, on the window's thread: kept for the charts and the catalog, given to the finder, and the page

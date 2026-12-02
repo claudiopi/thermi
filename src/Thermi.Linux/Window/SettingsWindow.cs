@@ -330,23 +330,7 @@ internal sealed class SettingsWindow : IDisposable
         _ = AnswerAsync(message.ToJson(0));
     }
 
-    private async Task AnswerAsync(string call)
-    {
-        string answer;
-        try
-        {
-            answer = await BridgeCalls.AnswerAsync(_bridge, call);
-        }
-#pragma warning disable CA1031 // Logged, and the page's promise rejected: a fault in one call never takes the window down.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            _log.PageCallFailed(call, ex);
-            answer = BridgeCalls.Failed(call, ex.Message);
-        }
-
-        await EvaluateAsync(answer);
-    }
+    private async Task AnswerAsync(string call) => await EvaluateAsync(await PageBridge.AnswerAsync(_bridge, call, _log));
 
     // A fix's press reaches the page through here, as every change of the desktop's does.
     private void OnChanged(object? sender, WindowChangeEventArgs change)

@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Thermi.App.Window;
 using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
@@ -13,11 +15,11 @@ namespace Thermi.Tests.Bridge;
 public sealed class BridgeTests
 {
     // A call goes to the C# method its camel-case name names, its arguments read as the page's generated types write
-    // them, and its answer, or why it failed, goes back under its id; an event goes out with its value. "event" and
-    // "event:none" raise one with a value and without; "failed:" and a call give the answer that rejects that call. An
-    // error of "*" is one whose words are the bridge's, which only a log reads: that it fails is the behavior, and an
-    // exception's own message crosses as it is.
-    [Theory] // Rows: each a field a call may lack, an exception the catch's filter names, a type the options write, or a kind sent last, as WebKit does.
+    // them, and its answer, or why it failed, goes back under its id, and a call that fails goes to thermi's log once, the
+    // bridge's own refusals too, as the page then sends the person there; an event goes out with its value. "event" and
+    // "event:none" raise one with a value and without. An error of "*" is one whose words are the bridge's: that it fails
+    // is the behavior, and an exception's own message crosses as it is.
+    [Theory] // Rows: each a field a call may lack, an exception thrown or faulted, a type the options write, or a kind sent last, as WebKit does.
     [InlineData(
         """{"id":2,"method":"edit","args":[{"kind":"dropItem","item":"cpu.load","overlay":null,"before":null,"apart":true}]}""",
         """{"id":2,"result":"DropItemEdit { Item = cpu.load, Overlay = , Before = , Apart = True }"}""")]
@@ -41,22 +43,20 @@ public sealed class BridgeTests
     [InlineData("[1]", """{"id":null,"error":"*"}""")]
     [InlineData("event", """{"event":"picked","value":{"overlay":1,"item":null,"how":"point-in"}}""")]
     [InlineData("event:none", """{"event":"picked","value":null}""")]
-    [InlineData("""failed:{"id":16,"method":"undo"}""", """{"id":16,"error":"Boom"}""")]
-    [InlineData("failed:[1]", """{"id":null,"error":"Boom"}""")]
-    [InlineData("failed:{", """{"id":null,"error":"Boom"}""")]
     public async Task TheBridgeAnswersEachCallAsThePageTypesIt(string call, string answer)
     {
         var bridge = DispatchProxy.Create<IWindowBridge, CannedBridge>();
+        var log = new ListLogger();
 
         var answered = call switch
         {
             "event" => BridgeCalls.EventOf(nameof(IWindowBridge.Picked), new DesktopPickEventArgs(1, null, SelectHow.PointIn)),
             "event:none" => BridgeCalls.EventOf(nameof(IWindowBridge.Picked), null),
-            _ when call.StartsWith("failed:", StringComparison.Ordinal) => BridgeCalls.Failed(call["failed:".Length..], "Boom"),
-            _ => await BridgeCalls.AnswerAsync(bridge, call),
+            _ => await PageBridge.AnswerAsync(bridge, call, log),
         };
 
         Assert.Equal(answer, answer.Contains("\"error\":\"*\"", StringComparison.Ordinal) ? AnyError(answered) : answered);
+        Assert.Equal(answer.Contains("\"error\":", StringComparison.Ordinal) ? 1 : 0, log.Entries.Count(entry => entry.Level == LogLevel.Error));
     }
 
     // The answer with the words of its error, when it has one, as "*".

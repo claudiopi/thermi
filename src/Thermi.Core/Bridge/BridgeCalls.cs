@@ -99,10 +99,11 @@ public static class BridgeCalls
     public static string NameOf(string member) => JsonNamingPolicy.CamelCase.ConvertName(member);
 
     /// <summary>
-    /// Runs the call a message names on <paramref name="bridge"/> and gives the answer to post back; a call that fails answers
-    /// its error.
+    /// Runs the call a message names on <paramref name="bridge"/> and gives the answer to post back. A call that fails, as one
+    /// the bridge itself refuses, answers its error and is handed to <paramref name="failed"/>, as the page's rejected
+    /// promise tells the person to look for why in thermi's log.
     /// </summary>
-    public static async Task<string> AnswerAsync(IWindowBridge bridge, string message)
+    public static async Task<string> AnswerAsync(IWindowBridge bridge, string message, Action<Exception> failed)
     {
         JsonNode? id = null;
         try
@@ -115,26 +116,13 @@ public static class BridgeCalls
             var result = await InvokeAsync(bridge, method, ArgumentsOf(method, call["args"] as JsonArray ?? []));
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString();
         }
-        catch (Exception ex) when (ex is JsonException or BridgeCallException or InvalidOperationException or FormatException
-            or ArgumentException or KeyNotFoundException)
+#pragma warning disable CA1031 // Answered and handed on: a fault in one call never takes the window down.
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
+            failed(ex);
             return new JsonObject { ["id"] = id, ["error"] = ex.Message }.ToJsonString();
         }
-    }
-
-    public static string Failed(string message, string error)
-    {
-        JsonNode? id;
-        try
-        {
-            id = (JsonNode.Parse(message) as JsonObject)?["id"]?.DeepClone();
-        }
-        catch (JsonException)
-        {
-            id = null;
-        }
-
-        return new JsonObject { ["id"] = id, ["error"] = error }.ToJsonString();
     }
 
     public static string EventOf(string name, object? value) =>
