@@ -133,7 +133,7 @@ public sealed class FramesTests
         Assert.True(layer.ReadsFrames);
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task TheServiceRecordsTheLayersFrames()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -146,8 +146,8 @@ public sealed class FramesTests
         await LayerRun.EndOfAsync(game, cancel);
 
         var lines = await File.ReadAllLinesAsync(file, cancel);
-        Assert.All(lines, line => Assert.Matches("""^\{"Process":\d+,"Parent":0,"At":[\d.]+,"Source":"Layer"\}$""", line));
-        Assert.InRange(lines.Count(line => line.Contains($"\"Process\":{process},", StringComparison.Ordinal)), (int)(Rate * 3) - 60, (int)(Rate * 3));
+        Assert.All(lines, line => Assert.Matches("""^\{"process":\d+,"parent":0,"at":[\d.]+,"source":"Layer"\}$""", line));
+        Assert.InRange(lines.Count(line => line.Contains($"\"process\":{process},", StringComparison.Ordinal)), (int)(Rate * 3) - 60, (int)(Rate * 3));
     }
 
     // A server on the frames' name that is not the service: one that never reads, on the test's name, or a squatter on the

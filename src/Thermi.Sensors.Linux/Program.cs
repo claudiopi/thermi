@@ -28,17 +28,18 @@ internal static class Program
         var request = SensorCommands.Parse(args, out var errors);
         if (request is null)
         {
-            foreach (var said in errors)
-            {
-                await error.WriteLineAsync(said);
-            }
-
+            await error.WriteLineAsync(string.Join(Environment.NewLine, errors));
             return 2;
         }
 
         if (request is SensorBuiltIn builtIn)
         {
             return await builtIn.Parsed.InvokeAsync(new InvocationConfiguration { Output = output, Error = error }, stop);
+        }
+
+        if (request is SensorFrames frames)
+        {
+            return await FrameRecording.RecordAsync(frames, time, error, stop);
         }
 
         var root = request switch

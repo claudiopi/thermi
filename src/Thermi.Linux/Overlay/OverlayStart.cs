@@ -39,6 +39,11 @@ internal static class OverlayStart
     // How long the notice's server has to take it, past which thermi ends without it, as every server answers in far less.
     private static readonly TimeSpan NoticeBound = TimeSpan.FromSeconds(5);
 
+    // The service's readings with the game's sensors and the ping added, as the window and thermi-cli read them.
+    private static PingFeed SensorsOf(TimeProvider time, ILoggerFactory logs) =>
+        new(new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
+            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+
     public static async Task<int> RunAsync(OverlayRequest request, TimeProvider time)
     {
         var unit = Watchdog.Take();
@@ -64,9 +69,7 @@ internal static class OverlayStart
                 return CannotShowCode;
             }
 
-            var sensors = new PingFeed(
-                new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()), _ => null),
-                new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+            var sensors = SensorsOf(time, logs);
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);

@@ -1,5 +1,4 @@
-// Counting and sending a process's presents for thermi's layer (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md): what
-// runs on a present, the connection to the service and whom it trusts, and where the layer stays out.
+// thermi's layer's count and its connection to the service (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md).
 
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -40,8 +39,7 @@
 // What the kernel shows for a user its namespace does not map, as the service's user seen from inside Steam's container.
 #define OVERFLOW_UID 65534u
 
-// Steam's app ids of the games found to refuse a layer they did not ship. None is known to: each one found goes here with
-// the game's name and the report that found it.
+// Steam's app ids of the games found to refuse a layer they did not ship; none is known to.
 static const char *const refused_games[] = {NULL};
 
 // Programs whose presents are a desktop's, not an app's, as dwm.exe's are on Windows.

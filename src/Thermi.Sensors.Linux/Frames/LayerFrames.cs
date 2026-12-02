@@ -58,7 +58,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            // Stopping while the name was held.
+            // Stopping is the way out.
         }
     }
 
