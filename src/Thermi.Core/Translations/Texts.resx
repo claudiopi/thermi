@@ -789,6 +789,12 @@
   <data name="OverlayPageText.OledHint" xml:space="preserve">
     <value>Moves it 1 px every 3 minutes</value>
   </data>
+  <data name="OverlayPageText.Mirror" xml:space="preserve">
+    <value>Show on other displays too</value>
+  </data>
+  <data name="OverlayPageText.MirrorHint" xml:space="preserve">
+    <value>The same overlay on each display checked; a change to one changes all</value>
+  </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
@@ -1126,7 +1132,7 @@
     <value>Marked apps</value>
   </data>
   <data name="ChangedField.Mirror" xml:space="preserve">
-    <value>Mirror on other monitors</value>
+    <value>Mirror on other displays</value>
   </data>
   <data name="ChartText.OutOfRange" xml:space="preserve">
     <value>Between {0} and {1}</value>

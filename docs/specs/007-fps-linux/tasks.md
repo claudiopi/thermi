@@ -1,6 +1,6 @@
 # 007-fps-linux: Tasks
 
-**Status**: approved by a person on 2026-12-01 through Thermi. Progress: 4 of 10 tasks. Current block: B4. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
+**Status**: approved by a person on 2026-12-01 through Thermi. Progress: 5 of 10 tasks. Current block: B4. Spec 005's amendment on which apps count is built beside this one; B4 takes its shape of Core.
 
 Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built from source and loaded through the real Vulkan loader on lavapipe, beside the service on a recorded tree; A4 there too, against each compositor of the tests' own; A5 in `Thermi.Tests`, on Core's rules; A6 in the packages' tests, in Docker, in the CI alone.
 
@@ -25,6 +25,6 @@ Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built fr
 
 ## B5. Packages, costs and docs
 
-- [ ] T8. The layer in the `thermi` package for each architecture, 32-bit x86 beside amd64, its manifests in the loader's folder, the file beside it given to the service's user, and the packages' test (R5).
+- [x] T8. The layer in the `thermi` package for each architecture, 32-bit x86 beside amd64, its manifests in the loader's folder, the file beside it given to the service's user, and the packages' test (R5).
 - [ ] T9. `docs/RELEASES.md`'s "FPS on Linux" and "Costs at rest on Linux" run on the physical PC (R1, R2, R9, R10).
 - [ ] T10. The docs the code makes false: `AGENTS.md`'s map and intro, `docs/ARCHITECTURE.md`, the root `README.md` where it says Linux reads no FPS and no code goes into a game, `docs/PRIVACY.md`'s table of what installing thermi changes, with the layer in every Vulkan program and how to keep it out, spec 006's intro, R16 and its rejected line, spec 005's row in `docs/specs/README.md`, the READMEs of the projects it touches, `docs/agents`' FPS causes, and ADR 0032 accepted once "FPS on Linux" passes.

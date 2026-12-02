@@ -8,9 +8,9 @@
     notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the page's
     packages the build installed, never the network. A package that holds no license file gets SPDX's text of the
     license it names, from scripts/licenses, with the copyright its package states, or else the one its source's license
-    states, and the notices say so.
+    states, and the notices say so. -Sources returns only the rows of the LGPL libraries a package carries, for scripts/lgpl-sources.ps1.
 #>
-param([switch]$Check)
+param([switch]$Check, [switch]$Sources)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -63,7 +63,9 @@ $embedded = @{
         Rows = @(
             [pscustomobject]@{
                 Name = 'PawnIO.Modules'; Version = '0.2.2'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules/tree/0.2.2'
-                Licenses = @(); Notices = @(); Note = 'inside LibreHardwareMonitorLib'
+                Licenses = @(); Notices = @(); Note = 'inside LibreHardwareMonitorLib, its source beside each version''s download'
+                # The SHA-256 of GitHub's archive of the tag, which scripts/lgpl-sources.ps1 attaches to each release.
+                Sha256 = '27a6c0bb267f5dce3ebbb4b316501bfcbe7b1b1cf8bd3b21c7fa562520c73053'
                 Copyright = @(
                     'Copyright (C) 2023 namazso <admin@namazso.eu>', 'Copyright (C) 2025 namazso <admin@namazso.eu>'
                     'Copyright (C) 2025 Steve-Tech <me@stevetech.au>', 'Copyright (C) 2025 Adam Honse <calcprogrammer1@gmail.com>'
@@ -99,6 +101,8 @@ $embedded = @{
         )
     }
 }
+
+if ($Sources) { return $embedded.Values.Rows | Where-Object { $_.License -like 'LGPL-*' } }
 
 $licenseFile = '^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
 $noticeFile = '^NOTICE(\.(txt|md))?$'
