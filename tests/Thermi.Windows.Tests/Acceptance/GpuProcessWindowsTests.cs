@@ -162,6 +162,8 @@ public sealed class GpuProcessWindowsTests
                 await rig.SaidAsync(said => said.Contains($"process {child.Id} wrote its first line", StringComparison.Ordinal), "the late first line");
                 break;
             case "resting":
+                // Past the linger, as a child late to start on a loaded runner dies: the first read still waits for it.
+                await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
                 child.Tell("die 3");
                 await rig.SaidAsync(said => said.Contains($"process {child.Id} ended with exit code 0x00000003", StringComparison.Ordinal), "the death");
                 await rig.LeaveAsync();
