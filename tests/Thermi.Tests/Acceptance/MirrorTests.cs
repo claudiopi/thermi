@@ -150,7 +150,7 @@ public sealed class MirrorTests
         [
             Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }),
             Crowding(start, start with { Overlays = [start.Overlays[0], onLeft] }),
-            Crowding(crowd, MirrorCopies.Drop(crowd, left, new SnapConfig(SnapSpot.Taskbar, "left"), null, Screens).Config),
+            Crowding(crowd, MirrorCopies.Drop(crowd, left, new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 200 }, null, Screens).Config),
             Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }, wide: 600),
             Crowding(alone, alone with { Overlays = [alone.Overlays[0], onLeft] }),
             Crowding(already, OverlayEdits.Delete(already, 0).Config),

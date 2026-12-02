@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R4", "R5", "R7"],
-      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while a crowd already there stays through an overlay deleted before it.",
+      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while one with room fits beside a copy, and a crowd already there stays through an overlay deleted before it.",
       "check": "ACopyKeepsItsDropOnItsOwnMonitor",
       "passes": true
     },
