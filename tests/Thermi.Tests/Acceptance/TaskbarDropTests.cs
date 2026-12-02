@@ -296,7 +296,7 @@ public sealed class TaskbarDropTests
             }
 
             (before, configs) = (configs, [.. settled.Config.Overlays]);
-            boxes = Fitted(configs, [.. TaskbarRow.Matched(before, configs, (had, at) => had == at).Select(had => had >= 0 ? boxes[had] : null)]);
+            boxes = Fitted(configs, [.. TaskbarRow.Matched(before, edited, (had, at) => had == at).Select(had => had >= 0 ? boxes[had] : null)]);
             history.Record(new ThermiConfig { Overlays = before }, new ThermiConfig { Overlays = configs });
         }
 
