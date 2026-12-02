@@ -16,10 +16,17 @@ internal sealed class HostSensorSource(ISensorSource own, GpuHost gpus) : ISenso
     public async Task<Snapshot> ReadAsync(CancellationToken stop)
     {
         var first = gpus.BeginAsync();
-        var snapshot = await own.ReadAsync(stop);
-        await first;
-        var taken = gpus.Sensors(snapshot.Sensors.Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal));
-        return taken.Count == 0 ? snapshot : snapshot with { Sensors = GpuLines.Among(snapshot.Sensors, taken) };
+        try
+        {
+            var snapshot = await own.ReadAsync(stop);
+            await first;
+            var taken = gpus.Sensors(snapshot.Sensors.Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal));
+            return taken.Count == 0 ? snapshot : snapshot with { Sensors = GpuLines.Among(snapshot.Sensors, taken) };
+        }
+        finally
+        {
+            gpus.End();
+        }
     }
 
     public void Dispose()
