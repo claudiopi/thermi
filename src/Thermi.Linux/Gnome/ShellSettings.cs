@@ -29,18 +29,13 @@ internal static class ShellSettings
     /// </summary>
     public static ShellSwitch TurnOn()
     {
-        // GLib ends the process on a schema it does not have, so it is looked up first.
-        if (Gio.SettingsSchemaSource.GetDefault()?.Lookup(Schema, true) is null)
+        using var settings = Open();
+        if (settings is null || TurnedOff(settings))
         {
             return ShellSwitch.Off;
         }
 
-        using var settings = Gio.Settings.New(Schema);
         var enabled = settings.GetStrv(Enabled);
-        if (settings.GetBoolean("disable-user-extensions") || settings.GetStrv("disabled-extensions").Contains(ShellLink.Uuid))
-        {
-            return ShellSwitch.Off;
-        }
 
         if (enabled.Contains(ShellLink.Uuid))
         {
@@ -51,4 +46,18 @@ internal static class ShellSettings
         Gio.Settings.Sync();
         return ShellSwitch.TurnedOn;
     }
+
+    /// <summary>Whether the person turned the extension off, or every extension of theirs, changing nothing.</summary>
+    public static bool TurnedOff()
+    {
+        using var settings = Open();
+        return settings is null || TurnedOff(settings);
+    }
+
+    // GLib ends the process on a schema it does not have, so it is looked up first; with none, the extension counts as off.
+    private static Gio.Settings? Open() =>
+        Gio.SettingsSchemaSource.GetDefault()?.Lookup(Schema, true) is null ? null : Gio.Settings.New(Schema);
+
+    private static bool TurnedOff(Gio.Settings settings) =>
+        settings.GetBoolean("disable-user-extensions") || settings.GetStrv("disabled-extensions").Contains(ShellLink.Uuid);
 }
