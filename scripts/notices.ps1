@@ -8,8 +8,7 @@
     notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the page's
     packages the build installed, never the network. A package that holds no license file gets SPDX's text of the
     license it names, from scripts/licenses, with the copyright its package states, or else the one its source's license
-    states, and the notices say so. -Sources only prints the release notes' line for each library a package carries
-    under the LGPL, which asks that its source be offered where the binary is.
+    states, and the notices say so. -Sources prints only the release notes' line for each LGPL library a package carries.
 #>
 param([switch]$Check, [switch]$Sources)
 
@@ -102,10 +101,8 @@ $embedded = @{
 }
 
 if ($Sources) {
-    $embedded.Values.Rows | Where-Object { $_.License -like 'LGPL-*' } | ForEach-Object {
-        "[$($_.Name) $($_.Version)]($($_.Source)), $($_.Note), is under $($_.License): its source is at that link, " +
-        'and its license in `THIRD-PARTY-NOTICES.md` beside the programs.'
-    }
+    $embedded.Values.Rows | Where-Object { $_.License -like 'LGPL-*' } | ForEach-Object { "[$($_.Name) $($_.Version)]($($_.Source)), " +
+        "$($_.Note), is under $($_.License): its source is at that link, and its license in ``THIRD-PARTY-NOTICES.md`` beside the programs." }
     return
 }
 
