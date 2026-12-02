@@ -64,12 +64,12 @@ internal sealed class ExtensionArrival
 
         // Asked to install, GNOME looks the extension up on extensions.gnome.org before it asks the person anything, so what
         // they turned off, or every extension of theirs, is never asked for: the notice's button is theirs to press.
-        var off = state is ShellExtensionState.Missing or ShellExtensionState.Unread && ShellSettings.TurnedOff();
-        if (off && state == ShellExtensionState.Unread)
+        var asked = state == ShellExtensionState.Missing && !ShellSettings.TurnedOff();
+        if (state == ShellExtensionState.Unread && !ShellSettings.NextSignInShows(unread: true))
         {
             state = ShellExtensionState.Off;
         }
-        else if (state == ShellExtensionState.Missing && !off)
+        else if (asked)
         {
             _link.Install();
         }
@@ -80,7 +80,7 @@ internal sealed class ExtensionArrival
 
         if (state is not ShellExtensionState.Ours and not ShellExtensionState.Starting and not ShellExtensionState.Unread)
         {
-            Tell(state, asked: !off);
+            Tell(state, asked);
         }
     }
 
