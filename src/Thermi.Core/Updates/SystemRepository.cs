@@ -25,9 +25,11 @@ public static class SystemRepository
     public static AboutFacts About(string? version, bool installed, string? aptSources, string? dnfRepo) =>
         installed ? new(version, Channel(aptSources, dnfRepo), "system") : new(version, Channel: null, Updates: null);
 
-    /// <summary>What About's line says of <paramref name="about"/>.</summary>
-    public static UpdateLine Line(AboutFacts about) =>
-        about.Updates is null ? new(UpdateLineKind.NotUpdating, Beta: false) : new(UpdateLineKind.FromSystem, Beta: about.Channel == "beta");
+    /// <summary>What About's line says of <paramref name="about"/>, and whether thermi's repository file is there.</summary>
+    public static UpdateLine Line(AboutFacts about, string? aptSources, string? dnfRepo) =>
+        about.Updates is null
+            ? new(UpdateLineKind.NotUpdating, Beta: false)
+            : new(UpdateLineKind.FromSystem, Beta: about.Channel == "beta") { Repository = (aptSources ?? dnfRepo) is not null };
 
     private static string? Field(string? text, string name) => text?.Split('\n').Select(line => line.Trim())
         .FirstOrDefault(line => line.StartsWith(name, StringComparison.Ordinal))?[name.Length..].Trim();

@@ -2679,6 +2679,12 @@
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Restart to update</value>
   </data>
+  <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
+    <value>Automatic updates were turned off when thermi was installed</value>
+  </data>
+  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
+    <value>Turn on updates</value>
+  </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Updates come with the system's updates</value>
   </data>
@@ -2873,6 +2879,9 @@
   </data>
   <data name="WindowText.WelcomeSkip" xml:space="preserve">
     <value>Skip</value>
+  </data>
+  <data name="WindowText.WelcomeUpdates" xml:space="preserve">
+    <value>thermi updates with your system's packages, from its own repository, which you can turn off.</value>
   </data>
   <data name="WindowText.TipDrag" xml:space="preserve">
     <value>Drag the overlay anywhere on screen.</value>
