@@ -1,8 +1,8 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import type { Monitor, Rect, SnapSpot } from '../bridge/bridge.g';
+import type { Monitor, OverlayPlace, Rect, SnapSpot } from '../bridge/bridge.g';
 import { useText } from '../texts/Texts';
 import { useWidth } from './pixels';
-import { alongOf, cornerSpots, displayName, liesOn, spotKey, type Placed } from './placeModel';
+import { alongOf, cornerSpots, displayName, spotKey, type Placed } from './placeModel';
 
 export interface MonitorMapProps {
   /** The displays, the main one first, as the window numbers them. */
@@ -14,7 +14,8 @@ export interface MonitorMapProps {
   vertical: boolean;
   /** Hidden, the overlay's spot shows dimmed and says so. */
   hidden: boolean;
-  copies?: readonly Rect[];
+  /** Where each copy of the overlay shows, and a free mirrored overlay itself, each on its monitor. */
+  windows?: readonly OverlayPlace[];
   onSnap: (spot: SnapSpot, display: Monitor) => void;
 }
 
@@ -83,7 +84,7 @@ function drawnAt(box: Rect, on: Box): CSSProperties {
   };
 }
 
-export function MonitorMap({ shown, placed, place, vertical, hidden, copies = [], onSnap }: MonitorMapProps) {
+export function MonitorMap({ shown, placed, place, vertical, hidden, windows = [], onSnap }: MonitorMapProps) {
   const t = useText();
   const [block, width] = useWidth();
   const group = useRef<HTMLDivElement>(null);
@@ -126,9 +127,11 @@ export function MonitorMap({ shown, placed, place, vertical, hidden, copies = []
             <div key={box.one.id} className={`t-mon${mine ? ' t-on' : ''}`} style={style}>
               <span className="t-mon-name">{label(box.one, box.index)}</span>
               {box.one.taskbar && <span className={`t-mon-bar${box.one.edge === 'top' ? ' t-mon-bar-top' : ''}`} style={{ height: bar }} />}
-              {copies.filter((copy) => liesOn(box.one, copy)).map((copy) => (
-                <span key={`${copy.x},${copy.y}`} className="t-copy" aria-hidden="true" style={drawnAt(copy, box)} />
-              ))}
+              {windows
+                .filter((shows) => shows.monitor === box.one.id)
+                .map((shows) => (
+                  <span key={`${shows.x},${shows.y}`} className="t-copy" aria-hidden="true" style={drawnAt(shows, box)} />
+                ))}
               {all
                 .filter((spot) => spot.display === box.index)
                 .map((spot) => (

@@ -20,7 +20,7 @@ internal static class OverlayPlaces
     /// <summary>
     /// Where each overlay shows while the window is open, which <paramref name="input"/> says, kept to its room on a taskbar
     /// with parts by its size with the window closed, as <see cref="TaskbarRow.RoomOf"/> keeps it; then where each copy of
-    /// a mirror shows.
+    /// a mirror shows, each with the monitor it belongs to.
     /// </summary>
     public static IReadOnlyList<OverlayPlace?> Of(ThermiConfig settings, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
     {
@@ -35,6 +35,7 @@ internal static class OverlayPlaces
                 config.Overlays[at], screens, new PixelRect(corner.X, corner.Y, corner.X + box.Width, corner.Y + box.Height)))
             {
                 CopyOf = view.Shown[at].Copy ? view.Shown[at].Overlay : null,
+                Monitor = Snaps.ScreenOf(config.Overlays[at], screens)?.Id,
             }
             : null)];
     }

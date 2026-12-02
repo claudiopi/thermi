@@ -106,8 +106,3 @@ export function placeText(overlay: Overlay, shown: readonly Monitor[], say: Say,
 export function displayName(display: Monitor, index: number, say: Say): string {
   return display.primary ? say('OverlayPageText.MainDisplay', index + 1) : say('OverlayPageText.DisplayName', index + 1);
 }
-
-export function liesOn(one: Monitor, box: Rect): boolean {
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  return x >= one.bounds.x && x < one.bounds.x + one.bounds.width && y >= one.bounds.y && y < one.bounds.y + one.bounds.height;
-}

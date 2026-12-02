@@ -22,7 +22,7 @@ export function useMonitors(version: number): Monitor[] {
   return useBridgeRead(readMonitors, '', version) ?? noMonitors;
 }
 
-/** Where each overlay shows on the desktop, and whether beside its taskbar, as C# works it out from the settings now. */
+/** Where each overlay shows on the desktop, and whether beside its taskbar, then each copy, as C# works it out from the settings now. */
 export function usePlaces(version: number): (OverlayPlace | null)[] {
   return useBridgeRead(readPlaces, '', version) ?? noPlaces;
 }
