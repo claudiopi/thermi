@@ -53,7 +53,10 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
     private readonly HWND _hwnd;
     private readonly OverlayPress _press;
 
-    /// <summary>The gestures of window <paramref name="window"/>, which shows <paramref name="shown"/>: its overlay, or a copy of it, whose edits are the overlay's.</summary>
+    /// <summary>
+    /// The gestures of window <paramref name="window"/>, which shows <paramref name="shown"/>: its overlay, or a copy of it,
+    /// whose edits are the overlay's.
+    /// </summary>
     public OverlayGestures(ShownOverlay shown, int window, Settings settings, OverlayActions actions, HWND hwnd)
     {
         (_index, _window, _copyOn, _settings, _actions, _hwnd) = (shown.Overlay, window, shown.Monitor, settings, actions, hwnd);

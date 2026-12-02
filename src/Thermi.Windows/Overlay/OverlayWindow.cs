@@ -84,11 +84,6 @@ internal sealed partial class OverlayWindow : IDisposable
     /// <summary>What the open window marks on this overlay at the next paint.</summary>
     public EditMarks Marks { get; set; } = EditMarks.None;
 
-    // A deleted overlay's window lives until the next paint lets it go. A copy is pressed where it shows.
-    private OverlayConfig? Overlay =>
-        Shown.Copy ? (_scene?.View.Config.Overlays.ElementAtOrDefault(_index) is { } copy && Shown.Overlay < _settings.Config.Overlays.Count ? copy : null)
-        : _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
-
     // The display language is read once, at start; the settings' language whenever they reload.
     private Texts Translations => Texts.For(_settings.Config.Language, CultureInfo.CurrentUICulture);
 

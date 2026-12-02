@@ -125,6 +125,31 @@ internal sealed partial class OverlayHost
             _overlays.ForEach(overlay => overlay.Rest());
         }
     }
+
+    // A window shows one overlay, or its copy on one monitor, for good: one whose place among what shows now holds another
+    // makes way for a new one, as monitors come and go.
+    private void OnePerWindow(MirrorView windows)
+    {
+        for (var at = 0; at < Math.Min(_overlays.Count, windows.Shown.Count); at++)
+        {
+            if (_overlays[at].Shown != windows.Shown[at])
+            {
+                _overlays[at].Dispose();
+                _overlays[at] = new OverlayWindow(at, windows.Shown[at], _settings, _actions, _log);
+            }
+        }
+
+        while (_overlays.Count < windows.Shown.Count)
+        {
+            _overlays.Add(new OverlayWindow(_overlays.Count, windows.Shown[_overlays.Count], _settings, _actions, _log));
+        }
+
+        while (_overlays.Count > windows.Shown.Count)
+        {
+            _overlays[^1].Dispose();
+            _overlays.RemoveAt(_overlays.Count - 1);
+        }
+    }
 }
 
 /// <summary>

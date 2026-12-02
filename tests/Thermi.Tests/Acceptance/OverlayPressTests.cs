@@ -108,6 +108,8 @@ public sealed class OverlayPressTests : IDisposable
 
         public TimeProvider Time => time;
 
+        public string? CopyOn => null;
+
         public DropPreview Preview { get; } = new();
 
         public GestureUndo? Gestures => null;

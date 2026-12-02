@@ -4,7 +4,6 @@ using Thermi.App.SettingsFile;
 using Thermi.Core;
 using Thermi.Core.Messages;
 using Thermi.Core.Placement;
-using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Sensors;
 using Thermi.Core.Tray;
 using Thermi.Windows.Gestures;
@@ -368,31 +367,6 @@ internal sealed partial class OverlayHost : IDisposable
 
         Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
         _log.Painted();
-    }
-
-    // A window shows one overlay, or its copy on one monitor, for good: one whose place among what shows now holds another
-    // makes way for a new one, as monitors come and go.
-    private void OnePerWindow(MirrorView windows)
-    {
-        for (var at = 0; at < Math.Min(_overlays.Count, windows.Shown.Count); at++)
-        {
-            if (_overlays[at].Shown != windows.Shown[at])
-            {
-                _overlays[at].Dispose();
-                _overlays[at] = new OverlayWindow(at, windows.Shown[at], _settings, _actions, _log);
-            }
-        }
-
-        while (_overlays.Count < windows.Shown.Count)
-        {
-            _overlays.Add(new OverlayWindow(_overlays.Count, windows.Shown[_overlays.Count], _settings, _actions, _log));
-        }
-
-        while (_overlays.Count > windows.Shown.Count)
-        {
-            _overlays[^1].Dispose();
-            _overlays.RemoveAt(_overlays.Count - 1);
-        }
     }
 
     private OverlayScene Scene(Core.Settings.ThermiConfig config, IReadOnlyList<Screen> screens) =>

@@ -85,4 +85,9 @@ internal sealed partial class OverlayWindow
         OverlayGestures.HoldCorner(bitmap, overlay, frame.Scale);
         return bitmap;
     }
+
+    // A deleted overlay's window lives until the next paint lets it go. A copy is pressed where it shows.
+    private OverlayConfig? Overlay =>
+        Shown.Copy ? (_scene?.View.Config.Overlays.ElementAtOrDefault(_index) is { } copy && Shown.Overlay < _settings.Config.Overlays.Count ? copy : null)
+        : _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
 }
