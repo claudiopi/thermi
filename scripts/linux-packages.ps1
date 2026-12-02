@@ -98,6 +98,22 @@ function Publish-Build([string]$Rid, [string]$Lib) {
     Remove-Item (Join-Path $Lib '*.xml')
 }
 
+# thermi's Vulkan layer, which the overlay's package brings, beside thermi's programs so it keeps out of them: each
+# processor's library with its manifest in the loader's folder, and the file whose owner, the service's user once the
+# package is installed, is who the layer sends frames to (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md).
+function Move-Layer([string]$Lib, [string]$Usr) {
+    $manifest = Get-Content (Join-Path $root 'src' 'Thermi.Frames.Layer' 'thermi_frames.json') -Raw
+    foreach ($library in Get-ChildItem $Lib -Filter 'libthermi_frames*.so') {
+        Move-Item $library.FullName (Join-Path $Usr 'lib' 'thermi' $library.Name)
+        # Each library's word size, which a loader of the other skips it by.
+        $bits = $library.BaseName.EndsWith('_32') ? '_32' : ''
+        $text = $manifest.Replace('@NAME@', "VK_LAYER_THERMI_frames$bits").Replace('@LIBRARY@', "/usr/lib/thermi/$($library.Name)").
+            Replace('@BITS@', $bits ? '32' : '64')
+        Write-Text $text (Join-Path $Usr 'share' 'vulkan' 'implicit_layer.d' "thermi_frames$bits.json")
+    }
+    Write-Text '' (Join-Path $Usr 'lib' 'thermi' 'thermi-frames.owner')
+}
+
 # The icon at each size the desktop's icon theme has a folder for, the PNG frames thermi.ico holds as they are.
 function Write-Icons([string]$Share) {
     $ico = [IO.File]::ReadAllBytes((Join-Path $root 'src' 'Thermi.Windows' 'thermi.ico'))
@@ -132,6 +148,7 @@ function New-Trees([string]$Rid, [string]$Files) {
     # The sensors' package runs thermi.dll as thermi-cli alone: the overlay's own launcher comes with thermi's.
     New-Item -ItemType Directory -Force (Join-Path $thermi 'usr' 'lib' 'thermi'), (Join-Path $sensors 'usr' 'bin'), (Join-Path $thermi 'usr' 'bin') | Out-Null
     Move-Item (Join-Path $lib 'thermi') (Join-Path $thermi 'usr' 'lib' 'thermi' 'thermi')
+    Move-Layer $lib (Join-Path $thermi 'usr')
     ln -s ../lib/thermi/thermi-cli (Join-Path $sensors 'usr' 'bin' 'thermi-cli')
     ln -s ../lib/thermi/thermi (Join-Path $thermi 'usr' 'bin' 'thermi')
 
