@@ -31,7 +31,7 @@ public sealed record MirrorConfig
 
     public override int GetHashCode() => Monitors?.Count ?? -1;
 
-    internal static bool SamePlaces(IReadOnlyDictionary<string, MirrorPlace>? first, IReadOnlyDictionary<string, MirrorPlace>? second) =>
+    private static bool SamePlaces(IReadOnlyDictionary<string, MirrorPlace>? first, IReadOnlyDictionary<string, MirrorPlace>? second) =>
         (first is null) == (second is null)
         && (first?.Count ?? 0) == (second?.Count ?? 0)
         && (first ?? new Dictionary<string, MirrorPlace>()).All(pair => second!.TryGetValue(pair.Key, out var place) && place == pair.Value);

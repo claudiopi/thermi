@@ -17,11 +17,15 @@ public sealed record ShownOverlay(int Overlay, string? Monitor = null)
 public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown)
 {
     /// <summary>
-    /// The monitors window <paramref name="at"/> is placed among: a copy's own alone, so one too big for where its overlay's
-    /// distance from an edge puts it is kept whole on its monitor rather than shown on the next.
+    /// The monitors window <paramref name="at"/> is placed among: for a free copy, or a free overlay that mirrors, the one its
+    /// corner lies on alone, which <see cref="MirrorCopies.Expand"/> counts it on, so a box too big for its place is kept
+    /// whole there rather than shown on the next monitor beside another copy; every monitor for the rest, as a taskbar's row
+    /// counts the overlays on each.
     /// </summary>
     public IReadOnlyList<Screen> ScreensOf(int at, IReadOnlyList<Screen> screens) =>
-        Shown[at].Monitor is { } monitor ? [.. screens.Where(screen => screen.Id == monitor)] : screens;
+        Config.Overlays[at] is { Snapped: null } free && (Shown[at].Copy || free.Mirror is not null) && Snaps.ScreenOf(free, screens) is { } own
+            ? [own]
+            : screens;
 }
 
 /// <summary>

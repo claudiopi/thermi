@@ -4,5 +4,5 @@ namespace Thermi.Linux.Tests.Acceptance;
 public sealed partial class OverlayTests
 {
     [Fact(Timeout = Bound.Test, Skip = "Waiting for its code")]
-    public Task EachMonitorOfAMirrorHasASurfaceOfItsOwn() => Task.CompletedTask;
+    public Task EachMonitorOfAMirrorHasASurfaceOfItsOwn() => Task.Delay(0, TestContext.Current.CancellationToken);
 }
