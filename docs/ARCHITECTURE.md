@@ -228,6 +228,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | **Edit** | One change, which gives valid settings or a `Refusal` saying why not. | `ConfigEdits`, `ItemEdits` |
 | **Undo step** | What one edit changed, taken back only where the file still holds what it wrote. | `UndoHistory` |
 | **Snap** | A place on a taskbar or a corner, worked out at every paint, never written as a position. | `Snaps` |
+| **Mirror** | One overlay shown on other monitors too, a copy on each at the overlay's spot or at a place of the copy's own. | `MirrorConfig`, `MirrorCopies` |
 | **Bridge** | All the page may read and ask of C#, one interface whose TypeScript the build writes. | `IWindowBridge` |
 | **Host** | The overlay process's loop, its tick, the hotkeys and the tray: a hidden window's on Windows, one GLib main loop on Linux. | `OverlayHost` |
 | **Agent door** | `thermi-cli`: commands that print one JSON document, or an MCP server. | `AgentCommands`, `McpTools` |

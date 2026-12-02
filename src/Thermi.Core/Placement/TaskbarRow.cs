@@ -89,7 +89,9 @@ public static class TaskbarRow
     /// </summary>
     public static EditResult Settled(ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, OverlayFit fit)
     {
-        var (fitted, natural) = Fitted(after.Overlays, screens, shown, fit);
+        // Each box beside the overlay it boxed, as an edit that adds one before others moves them along the list.
+        var matched = Matched(before.Overlays, after.Overlays, (had, at) => had == at);
+        var (fitted, natural) = Fitted(after.Overlays, screens, [.. matched.Select(had => had >= 0 ? shown.ElementAtOrDefault(had) : null)], fit);
         if (Crowded(before.Overlays, after.Overlays, screens, natural, shown))
         {
             return new EditResult(before, Refusal.NoRoomOnTaskbar);
@@ -152,8 +154,9 @@ public static class TaskbarRow
     /// Whether an edit or a gesture moved an overlay onto or along a taskbar where the others, or the parts no overlay
     /// covers, as GNOME's clock, leave it no room at its own size, as <paramref name="natural"/> boxes each overlay of
     /// <paramref name="after"/>, the others counted at most as <paramref name="shown"/> boxes them: such a move is refused,
-    /// so no overlay ever shows smaller or beside the taskbar for it. One new, as a pill dragged off, counts as moved; with
-    /// fewer overlays than before, none does.
+    /// so no overlay ever shows smaller or beside the taskbar for it. Each is matched with the one it was at the same place
+    /// (<see cref="Matched"/>), so one added before others moves none of them; one new, as a pill dragged off, counts as
+    /// moved; with fewer overlays than before, none does.
     /// </summary>
     public static bool Crowded(
         IReadOnlyList<OverlayConfig> before,
@@ -167,14 +170,43 @@ public static class TaskbarRow
             return false;
         }
 
+        var matched = Matched(before, after, (had, at) => had == at);
         List<PixelRect?> sizes =
-            [.. natural.Select((box, at) => box is { } own && shown.ElementAtOrDefault(at) is { } now && now.Width < own.Width ? now : box)];
+            [.. natural.Select((box, at) =>
+                box is { } own && matched[at] >= 0 && shown.ElementAtOrDefault(matched[at]) is { } now && now.Width < own.Width ? now : box)];
         return Enumerable.Range(0, after.Count).Any(at =>
             natural.ElementAtOrDefault(at) is { } box
-            && (at >= before.Count || before[at].Snap != after[at].Snap || before[at].Position != after[at].Position)
+            && matched[at] < 0
             && Snaps.OnTaskbar(after[at], screens) is var (screen, bar)
             && (!BarParts.Fits(screen, bar, box.Width)
                 || (Shared(after, at, screens, sizes) && Room(after, at, screens, (box.Width, box.Height), sizes) < box.Width)));
+    }
+
+    /// <summary>
+    /// The one of <paramref name="had"/> each of <paramref name="now"/> was, at the same place, or -1 for one moved or new:
+    /// the one <paramref name="itself"/> names first, then any other there, as an overlay added, removed or merged moves
+    /// every one after it along.
+    /// </summary>
+    public static int[] Matched(IReadOnlyList<OverlayConfig> had, IReadOnlyList<OverlayConfig> now, Func<int, int, bool> itself)
+    {
+        var free = Enumerable.Range(0, had.Count).ToList();
+        var matched = Enumerable.Repeat(-1, now.Count).ToArray();
+        foreach (var first in new[] { true, false })
+        {
+            for (var at = 0; at < now.Count; at++)
+            {
+                var same = matched[at] < 0
+                    ? free.FindIndex(each => had[each].Snap == now[at].Snap && had[each].Position == now[at].Position && (!first || itself(each, at)))
+                    : -1;
+                if (same >= 0)
+                {
+                    matched[at] = free[same];
+                    free.RemoveAt(same);
+                }
+            }
+        }
+
+        return matched;
     }
 
     // Where an overlay sits at its size with the window closed, on a taskbar with parts, in the room between them it lies in.

@@ -91,6 +91,29 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     /// <summary>
+    /// Waits for <paramref name="server"/>, started in the test's own namespaces, to listen on the frames' socket of its
+    /// name, as a layer that finds none tries again only 2 s later.
+    /// </summary>
+    public async Task ListenedAsync(SessionProcess server, CancellationToken cancel)
+    {
+        if (Installed)
+        {
+            throw new InvalidOperationException("An installed layer's server listens in namespaces of its own, which the test cannot see.");
+        }
+
+        var from = TimeProvider.System.GetTimestamp();
+        while (!(await File.ReadAllTextAsync("/proc/net/unix", cancel).ConfigureAwait(false)).Contains($"@{Socket}", StringComparison.Ordinal))
+        {
+            if (TimeProvider.System.GetElapsedTime(from) > Bound.Line)
+            {
+                throw server.Error.Late($"listened on no @{Socket} in {Bound.Line.TotalSeconds:0} s");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
     /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
     /// the service's namespaces where it is installed.
