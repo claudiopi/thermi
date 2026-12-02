@@ -132,6 +132,7 @@ function installFake(initial: FakeState): void {
     },
     chart: async () => null,
     exitThermi: async () => undefined,
+    runningApps: async () => state.runningApps,
     undo: async () => (await ask('undo')) as Undone | null,
     redo: async () => (await ask('redo')) as Undone | null,
     status: notInstalled,
