@@ -7,7 +7,7 @@ using Thermi.Core.Updates;
 namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
-/// The Mac's watchdog of a new version, as Windows' watches a switch (docs/adr/0026-mac-updates.md): the new app's service,
+/// The Mac's watchdog of a new version, as Windows' watches a switch (docs/adr/0036-mac-updates-that-go-back.md): the new app's service,
 /// started apart with <c>--console</c> on a socket of its own, must hand a client a snapshot within the polls Windows
 /// gives a new service, before the app is swapped in at all.
 /// </summary>

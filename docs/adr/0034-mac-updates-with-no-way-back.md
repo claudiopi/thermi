@@ -1,6 +1,6 @@
-# 0025. A Mac's updates swap thermi.app whole, trusting Apple's notarized signature of thermi's team
+# 0034. A Mac's updates swap thermi.app whole, trusting Apple's notarized signature of thermi's team
 
-**Status**: Rejected: it drops Windows' watchdog and probation, and the Mac is to update as Windows does, going back by itself when a new version fails, as spec 008's R3 says. `docs/adr/0026-mac-updates.md` is the Mac's design.
+**Status**: Rejected: it drops Windows' watchdog and probation, and the Mac is to update as Windows does, going back by itself when a new version fails, as spec 008's R3 says. `docs/adr/0036-mac-updates-that-go-back.md` is the Mac's design.
 
 ## Context
 

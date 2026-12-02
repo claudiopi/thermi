@@ -7,7 +7,7 @@ using Thermi.MacOS.Cli.Native;
 namespace Thermi.MacOS.Window;
 
 /// <summary>
-/// <c>thermi-cli</c> linked onto a Mac's PATH from the app (<c>docs/adr/0027-macos-second-round.md</c>): the app's own, a
+/// <c>thermi-cli</c> linked onto a Mac's PATH from the app (<c>docs/adr/0037-macos-second-round.md</c>): the app's own, a
 /// file sealed by the bundle's signature, from where the app stays, into <paramref name="folder"/>, which
 /// <paramref name="owner"/> holds. Where the person may write there, a link of theirs asks for nothing; else root makes it
 /// behind macOS's prompt for an administrator, only once <see cref="Guard"/> found that nobody but root and the person,

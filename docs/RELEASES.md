@@ -51,7 +51,7 @@ A version that fails on a Windows PC is never taken there again: its service ser
 
 Given `--tap <folder>`, a clone of thermi's Homebrew tap, each lever also writes its `Casks/thermi.rb` for the Mac's app stable then offers: the version, the zip's address on the update server and its SHA-256. That is the newest Mac app stable published, up to its version and not withdrawn, so a rollback to a version without one goes back to an earlier one; with none left, the lever deletes the cask rather than name a version taken back. A turned-off channel leaves the cask as it was.
 
-A Mac's service takes a version the channel offers only when the app's signature is of the Developer ID team the release build names as `ThermiUpdatesTeam`, and notarized (`docs/adr/0026-mac-updates.md`). A build that names none, as one signed ad hoc, refuses every app and says why in `~/Library/Logs/thermi/thermi-sensors.log`; `thermi-sensors --check-updates` checks at once, and with `--from <url>`, a test channel its keys sign.
+A Mac's service takes a version the channel offers only when the app's signature is of the Developer ID team the release build names as `ThermiUpdatesTeam`, and notarized (`docs/adr/0036-mac-updates-that-go-back.md`). A build that names none, as one signed ad hoc, refuses every app and says why in `~/Library/Logs/thermi/thermi-sensors.log`; `thermi-sensors --check-updates` checks at once, and with `--from <url>`, a test channel its keys sign.
 
 #### On Linux
 

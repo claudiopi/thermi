@@ -1,10 +1,10 @@
-# 0026. A Mac's updates swap thermi.app whole, trusting Apple's notarized signature of thermi's team, and go back as Windows' do
+# 0036. A Mac's updates swap thermi.app whole, trusting Apple's notarized signature of thermi's team, and go back as Windows' do
 
 **Status**: Accepted
 
 ## Context
 
-Spec 008's R3 asks the Mac to update as Windows does (`docs/adr/0008-updates.md`): the same channels and signed manifests, silent, keeping the previous version and going back to it when the new one fails. `docs/adr/0025-mac-updates.md` proposed the same design without 0008's watchdog and probation, and was rejected: the Mac is to match Windows. Three things differ from Windows all the same.
+Spec 008's R3 asks the Mac to update as Windows does (`docs/adr/0008-updates.md`): the same channels and signed manifests, silent, keeping the previous version and going back to it when the new one fails. `docs/adr/0034-mac-updates-with-no-way-back.md` proposed the same design without 0008's watchdog and probation, and was rejected: the Mac is to match Windows. Three things differ from Windows all the same.
 
 - **Who updates.** On Windows the service runs as LocalSystem and changes Program Files, so it trusts only a folder administrators own. On a Mac nothing of thermi's runs as root (`docs/adr/0021-macos.md`): the service is a LaunchAgent of the person's, and `thermi.app` is theirs to replace, in `/Applications` or wherever they dropped it. An update can never gain more than the person already has.
 - **What proves a version.** Windows checks a catalog signed with thermi's Authenticode certificate. A Mac app carries its own seal: a code signature over every file, which `codesign` checks, by a Developer ID certificate that names its team, and Apple's notarization ticket.
@@ -32,7 +32,7 @@ Spec 008's R3 asks the Mac to update as Windows does (`docs/adr/0008-updates.md`
 
 ## Rejected
 
-- **No watchdog and no probation**, as 0025 proposed: the Mac would match Windows less, which spec 008 asks it to.
+- **No watchdog and no probation**, as 0034 proposed: the Mac would match Windows less, which spec 008 asks it to.
 - **Sparkle**, the Mac's usual updater. It brings its own feed, its own EdDSA keys and an XPC installer: a second trust chain beside the manifests every other OS shares, and a framework in the app for what a hundred lines do.
 - **A policy and the beta channel.** Windows reads an administrator's policy from the registry; a Mac's managed preferences could carry one, which no Mac has asked for. A Mac checks the stable channel.
 
@@ -46,4 +46,4 @@ Spec 008's R3 asks the Mac to update as Windows does (`docs/adr/0008-updates.md`
 
 ## What it replaces in earlier ADRs
 
-Nothing in 0008, which stays Windows' design; it takes the place of 0025, which was rejected. In 0021's last decision, "before it replaces the person's bundle at a quiet moment and the overlay hands over" becomes: as soon as the new app's service served its probe, as a swap stops nothing running; the overlay hands over at its own quiet moment after it.
+Nothing in 0008, which stays Windows' design; it takes the place of 0034, which was rejected. In 0021's last decision, "before it replaces the person's bundle at a quiet moment and the overlay hands over" becomes: as soon as the new app's service served its probe, as a swap stops nothing running; the overlay hands over at its own quiet moment after it.

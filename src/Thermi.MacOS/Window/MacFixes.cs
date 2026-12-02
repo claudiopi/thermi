@@ -11,7 +11,7 @@ using UserNotifications;
 namespace Thermi.MacOS.Window;
 
 /// <summary>
-/// The Mac's own fixes in the window (<c>docs/adr/0027-macos-second-round.md</c>). The app from the .dmg leaves <c>thermi-cli</c> on no
+/// The Mac's own fixes in the window (<c>docs/adr/0037-macos-second-round.md</c>). The app from the .dmg leaves <c>thermi-cli</c> on no
 /// PATH, where the cask links it into Homebrew's <c>bin</c>: the fix links it into <c>/usr/local/bin</c>, which every
 /// shell's PATH holds, through <see cref="CliLink"/>, and is offered only where it can last: an app that stays, whose
 /// signature holds. thermi's notifications, once the person declined them, only they turn on again, in System Settings,

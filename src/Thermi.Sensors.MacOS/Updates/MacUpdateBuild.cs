@@ -5,7 +5,7 @@ using Thermi.Core.Updates;
 namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
-/// What this build of the Mac's service knows of updates (docs/adr/0026-mac-updates.md): the channels' address and the
+/// What this build of the Mac's service knows of updates (docs/adr/0036-mac-updates-that-go-back.md): the channels' address and the
 /// public keys it trusts, as Windows' build does, none in a build that never updates itself; the Developer ID team whose
 /// notarized apps alone it takes, none in a build signed ad hoc, which then refuses every app; and the version it is.
 /// </summary>

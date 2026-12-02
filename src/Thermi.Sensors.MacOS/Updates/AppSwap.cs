@@ -5,7 +5,7 @@ using Thermi.Sensors.MacOS.Native;
 namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
-/// Replaces the person's <c>thermi.app</c> whole or not at all (docs/adr/0026-mac-updates.md): a new app is unpacked
+/// Replaces the person's <c>thermi.app</c> whole or not at all (docs/adr/0036-mac-updates-that-go-back.md): a new app is unpacked
 /// beside it, on its volume, checked there, and swapped with it in one rename, so at every moment, a power cut's too,
 /// the path holds one whole app. The one it replaced is kept in the person's Application Support, to go back to.
 /// </summary>

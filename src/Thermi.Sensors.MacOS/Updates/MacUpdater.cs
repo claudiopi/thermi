@@ -5,7 +5,7 @@ using Thermi.Sensors.Windows.Updates;
 namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
-/// The Mac service's updater (docs/adr/0026-mac-updates.md): a minute after launchd starts the service, when four hours
+/// The Mac service's updater (docs/adr/0036-mac-updates-that-go-back.md): a minute after launchd starts the service, when four hours
 /// passed since the last check, it reads the stable channel's manifest as Windows' service does, and downloads, checks
 /// and swaps in the app it offers at once, as a swap stops nothing running. A withdrawn version, or one that ends twice
 /// without stopping in its probation, goes back to the app kept, as on Windows.

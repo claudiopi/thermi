@@ -4,7 +4,7 @@ namespace Thermi.Core.Updates;
 
 /// <summary>
 /// What Apple's <c>codesign</c> is asked of thermi's app on a Mac, by the service before it swaps in a new one and by the
-/// window before it links <c>thermi-cli</c> onto the PATH (<c>docs/adr/0026-mac-updates.md</c>): sealed whole, every program
+/// window before it links <c>thermi-cli</c> onto the PATH (<c>docs/adr/0036-mac-updates-that-go-back.md</c>): sealed whole, every program
 /// in it too, as thermi's bundle, by a Developer ID certificate Apple issued to the build's team, and notarized.
 /// </summary>
 public static partial class MacSignature

@@ -7,7 +7,7 @@ internal sealed record Refusal(string Why, bool ForTheApp);
 
 /// <summary>
 /// Whether an app is thermi's to take, as Apple's <c>codesign</c> judges it with <see cref="MacSignature"/>
-/// (docs/adr/0026-mac-updates.md). A build that names no team, as one signed ad hoc, refuses every app, which no check could tell from thermi's.
+/// (docs/adr/0036-mac-updates-that-go-back.md). A build that names no team, as one signed ad hoc, refuses every app, which no check could tell from thermi's.
 /// </summary>
 internal static class AppSignature
 {
