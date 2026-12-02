@@ -47,4 +47,10 @@
   <Import Project="..\SettingsPage.targets" />
   <Import Project="..\ThermiCli.targets" />
 
+  <!-- The package brings thermi's Vulkan layer, which a publish for a runtime builds beside the programs. -->
+  <PropertyGroup>
+    <ThermiFramesLayerPublish>true</ThermiFramesLayerPublish>
+  </PropertyGroup>
+  <Import Project="..\Thermi.Frames.Layer\Thermi.Frames.Layer.targets" />
+
 </Project>

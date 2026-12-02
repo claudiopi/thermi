@@ -180,11 +180,12 @@ public abstract class OverlayPresses
         Action<OverlayHost> body,
         Action<int>? openSettings = null,
         Func<DesktopReads>? reads = null,
-        Func<HostEnvironment, HostEnvironment>? with = null)
+        Func<HostEnvironment, HostEnvironment>? with = null,
+        Func<Snapshot?>? latest = null)
     {
         var environment = _tray.Environment(_windowMutex, openSettings) with { Cursor = () => Pointer };
         environment = reads is null ? environment : environment with { Reads = reads };
-        HostRun.Run(settings, Folder, with is null ? environment : with(environment), body);
+        HostRun.Run(settings, Folder, with is null ? environment : with(environment), body, latest);
     }
 
     // A press in the overlay's middle, the cursor nudged by a pixel, within any drag distance, then moved by By, or by

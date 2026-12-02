@@ -141,7 +141,7 @@ Your PC is probably not one of them yet. A [hardware report](https://github.com/
 pwsh scripts/check.ps1
 ```
 
-You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
+You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later; the Linux packages need a C compiler, the Vulkan headers and, for the 32-bit and arm64 layers, Debian's or Ubuntu's `i686-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` with their C libraries. `pwsh scripts/install.ps1` installs your build on Windows, and `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`. A build from source never updates itself.
 
 ## Contributing
 
