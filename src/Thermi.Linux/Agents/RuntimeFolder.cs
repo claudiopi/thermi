@@ -28,7 +28,7 @@ internal static class RuntimeFolder
         // A folder another user could write to, or a link to one, could swap the file before its reader opens it; the new
         // file takes the old one's name in one rename, which replaces a link rather than follow it.
         var folder = Directory.CreateDirectory(Path.GetDirectoryName(file)!, OwnerOnly);
-        if (folder.LinkTarget is not null || (folder.UnixFileMode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != 0)
+        if (folder.LinkTarget is not null || (folder.UnixFileMode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != UnixFileMode.None)
         {
             return null;
         }

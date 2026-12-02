@@ -49,6 +49,8 @@ public sealed class GameInFrontTests
         var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
         var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
         var first = await picked;
+        // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
+        await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
