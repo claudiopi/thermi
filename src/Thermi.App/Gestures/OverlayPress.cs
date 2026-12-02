@@ -101,8 +101,9 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     /// <summary>
     /// A press on <paramref name="overlay"/> at <paramref name="at"/>, drawn <paramref name="size"/> big at
     /// <paramref name="scale"/>: on its corner, its edge, or the item it is on, in its pill and its own place, on its pill's
-    /// label or not. On a pill it starts the wait for the hold that lifts the pill, or the item alone as Core's
-    /// <see cref="DesktopGestures.Grip"/> says; <paramref name="show"/> shows what the drag carries.
+    /// label or not, <paramref name="on"/> in the screen's units, as the overlay's size and corner. On a pill it starts the
+    /// wait for the hold that lifts the pill, or the item alone as Core's <see cref="DesktopGestures.Grip"/> says;
+    /// <paramref name="show"/> shows what the drag carries.
     /// </summary>
     public void Press(OverlayConfig overlay, Size size, float scale, IReadOnlyList<Screen> screens, PressedOn on, Position at, Func<Carried?, IDragShow> show)
     {

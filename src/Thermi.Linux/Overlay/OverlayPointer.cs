@@ -216,12 +216,14 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         Let();
         _overlay.Tips.Quiet(Hush.Press, quiet: true);
         _held = new Press(cursor, corner);
-        if (_overlay.Painted is null || _overlay.OnPicture(cursor) is not var (x, y))
+        if (_overlay.Painted is not { } painted || _overlay.OnPicture(cursor) is not var (x, y))
         {
             return;
         }
 
-        _press.Press(overlay, Drawn, Scale, screens.Screens, _overlay.Places.Pressed(x, y), corner, carried => new DragShow(_parts, screens, carried switch
+        // The picture's pixels to thermi's, as the drag carries a pill on the screen.
+        var on = _overlay.Places.Pressed(x, y).Scaled(painted.ToThermi);
+        _press.Press(overlay, Drawn, Scale, screens.Screens, on, corner, carried => new DragShow(_parts, screens, carried switch
         {
             null => null,
             var each => monitor => _overlay.Carried(each.Item, each.Alone, monitor),

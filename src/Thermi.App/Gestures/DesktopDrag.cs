@@ -16,8 +16,8 @@ internal enum Held
 }
 
 /// <summary>
-/// Where a press on an overlay began: what it held, the pill or the item alone a hold takes, where its picture sits in the
-/// overlay's pixels and the gap it leaves there once lifted, the overlay's corner on the screen, its size and scale.
+/// Where a press on an overlay began: what it held, the pill or the item alone a hold takes, where its picture sits from the
+/// overlay's corner and the gap it leaves there once lifted, the overlay's corner, its size and scale, all in the screen's units.
 /// </summary>
 internal sealed record DragStart(Held Held, Carried? Carried, RectangleF PillBox, RectangleF Gap, Position Origin, Size Size, float Scale);
 
@@ -80,7 +80,10 @@ internal sealed class DesktopDrag(
     /// <summary>The overlay's corner as the press found it, where a cancelled drag puts it back.</summary>
     public Position Origin => start.Origin;
 
-    /// <summary>Where the pill or item a hold takes leaves a gap in the overlay's pixels once lifted: an item alone, its pill's label kept.</summary>
+    /// <summary>
+    /// Where the pill or item a hold takes leaves a gap once lifted, from the overlay's corner in the screen's units: an item
+    /// alone, its pill's label kept.
+    /// </summary>
     public RectangleF Gap => start.Gap;
 
     /// <summary>What a hold takes: the pill pressed, or the item alone, or nothing on the edge or the corner.</summary>
