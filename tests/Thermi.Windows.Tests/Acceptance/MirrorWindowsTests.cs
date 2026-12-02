@@ -25,7 +25,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
     // on the right copy and put back after the next shows the new order on all three, and its menu copies its own picture,
     // at its scale, as an image; a monitor unplugged takes its copy's
     // window with it, and the copy's window comes back with the monitor; the right copy dragged to its middle stays there,
-    // and the overlay where it was.
+    // and the overlay where it was; and the overlay's menu, built on the monitors shown, turns the mirror off and offers it again.
     [Fact]
     public async Task EachMonitorOfAMirrorHasAWindowOfItsOwn()
     {

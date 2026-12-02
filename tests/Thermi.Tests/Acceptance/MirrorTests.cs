@@ -281,6 +281,8 @@ public sealed class MirrorTests
             [(false, Everywhere), (true, null), (true, null)],
             new[] { off, on, chosen }.Select(config => (Row(config, Screens)!.Checked, Chosen(config).Overlays[0].Mirror)));
         Assert.Equal((false, true, true), (Row(off, [Main]) is not null, Row(chosen, [Main]) is not null, Menus.UndoOf(Row(off, Screens)!) is not null));
+        var entries = Menus.OfOverlay(off, 0, state with { Screens = Screens }).Select(row => row.Entry).ToList();
+        Assert.Equal(MenuEntry.Lock, entries[entries.IndexOf(MenuEntry.Mirror) - 1]);
     }
 
     // An edit settled as the hosts settle it, each window `wide` × 38 px at 100 % times its size and its monitor's scale, or
