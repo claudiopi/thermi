@@ -109,7 +109,7 @@ internal sealed class SwayApps(string socket, AppProcesses processes, TimeProvid
     {
         var outputs = root.GetProperty("nodes").EnumerateArray().Where(output => output.GetProperty("name").GetString() != "__i3").ToList();
         var windows = outputs.SelectMany((output, monitor) => output.GetProperty("nodes").EnumerateArray()
-                .SelectMany(workspace => Leaves(workspace).Select(window => Told(window, monitor, workspace.GetProperty("rect")))))
+                .SelectMany(workspace => Leaves(workspace).Select(window => Window(window, monitor, workspace.GetProperty("rect")))))
             .Take(MostWindows);
         return [.. windows.OrderByDescending(window => window.Focused)];
     }
@@ -122,10 +122,10 @@ internal sealed class SwayApps(string socket, AppProcesses processes, TimeProvid
             : children.SelectMany(Leaves);
     }
 
-    private static IEnumerable<JsonElement> Children(JsonElement node, string name) =>
-        node.TryGetProperty(name, out var children) ? children.EnumerateArray() : [];
+    private static JsonElement[] Children(JsonElement node, string name) =>
+        node.TryGetProperty(name, out var children) ? [.. children.EnumerateArray()] : [];
 
-    private static ToldWindow Told(JsonElement window, int monitor, JsonElement room)
+    private static ToldWindow Window(JsonElement window, int monitor, JsonElement room)
     {
         var rect = window.GetProperty("rect");
         var fills = window.GetProperty("fullscreen_mode").GetInt32() != 0
