@@ -7,7 +7,7 @@ using sensors::Thermi.Sensors.Windows.Service;
 namespace Thermi.Windows.Tests.Sensors;
 
 /// <summary>
-/// The <c>thermi-elevated</c> service, which runs the window's two fixes as SYSTEM: what the elevated thermi it starts
+/// The <c>thermi-elevated</c> service, which runs the window's two fixes and About's turning updates on as SYSTEM: what the elevated thermi it starts
 /// inherits, and the exit code it stops with, which is the window's answer.
 /// </summary>
 public sealed class ElevatedServiceTests

@@ -6,7 +6,7 @@ using System.ServiceProcess;
 namespace Thermi.Sensors.Windows.Service;
 
 /// <summary>
-/// The <c>thermi-elevated</c> service: one of the window's two fixes, run as SYSTEM
+/// The <c>thermi-elevated</c> service: one of the window's two fixes, or About's turning updates on, run as SYSTEM
 /// (docs/adr/0010-driver-and-service-from-the-window.md). Only an administrator starts it, through Windows' own sc.exe
 /// behind one UAC prompt, with the fix's verb as its one start argument. It runs the elevated mode of the thermi.exe
 /// beside it and stops with its exit code, which the window reads from the service manager. A process UAC starts gets

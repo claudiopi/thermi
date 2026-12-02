@@ -184,6 +184,8 @@ internal class PageBridge : IWindowBridge, IDisposable
         return Task.CompletedTask;
     }
 
+    public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
+
     public Task Open(Opened what)
     {
         _host.Open(LinkOf(what, _start.SettingsPath), _start.Log);
