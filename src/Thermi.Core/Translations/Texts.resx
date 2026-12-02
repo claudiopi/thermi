@@ -1119,6 +1119,12 @@
   <data name="ChangedField.PingHost" xml:space="preserve">
     <value>Ping host</value>
   </data>
+  <data name="ChangedField.FpsAnyApp" xml:space="preserve">
+    <value>Only while playing</value>
+  </data>
+  <data name="ChangedField.FpsApps" xml:space="preserve">
+    <value>Marked apps</value>
+  </data>
   <data name="ChartText.OutOfRange" xml:space="preserve">
     <value>Between {0} and {1}</value>
   </data>
@@ -2858,6 +2864,12 @@
   </data>
   <data name="Refusal.PingHost" xml:space="preserve">
     <value>A ping's host is a name like example.com or the IP address of one host, of up to 253 characters.</value>
+  </data>
+  <data name="Refusal.FpsApp" xml:space="preserve">
+    <value>A marked app is named by its program's file, as mpv.exe, of up to 64 characters and with no folder.</value>
+  </data>
+  <data name="Refusal.FpsAppsFull" xml:space="preserve">
+    <value>At most 32 apps can be marked.</value>
   </data>
   <data name="Refusal.RaisedReadsOnly" xml:space="preserve">
     <value>thermi-cli runs elevated or as root here, so agents only read: changes are made from the person&apos;s own unelevated session.</value>

@@ -1,3 +1,4 @@
+using Thermi.App.Sensors;
 using Thermi.Core.Pipe;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors;
@@ -11,7 +12,7 @@ namespace Thermi.App.Ping;
 /// first echo's end, a second at most, while an item reads the ping, so a call that reads once says what the echo did,
 /// never that it waits.
 /// </summary>
-internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFeed
+internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFeed, IFollowsSettings
 {
     private readonly Lock _gate = new();
     private bool _answered;
@@ -30,8 +31,12 @@ internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFe
 
     public bool PipeDenied => inner.PipeDenied;
 
-    /// <summary>Follows the settings <paramref name="settings"/> gives, as <see cref="PingReader.Follow"/> does.</summary>
-    public void Follow(Func<ThermiConfig?>? settings) => reader.Follow(settings);
+    /// <summary>Follows the settings <paramref name="settings"/> gives, as <see cref="PingReader.Follow"/> does, and so does the feed it wraps.</summary>
+    public void Follow(Func<ThermiConfig?>? settings)
+    {
+        reader.Follow(settings);
+        (inner as IFollowsSettings)?.Follow(settings);
+    }
 
     public async Task RunAsync(CancellationToken stop)
     {
