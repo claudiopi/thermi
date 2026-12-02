@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Thermi.Core.Frames;
+using Thermi.Core.Sensors;
+using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
 
 namespace Thermi.Linux.Tests.Frames;
@@ -49,6 +52,7 @@ public sealed class GameInFrontTests
         var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
         var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
         var first = await picked;
+        var read = await FpsAsync(shown.Session, cancel);
         // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
         await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
@@ -66,6 +70,11 @@ public sealed class GameInFrontTests
         // before the third steadies, no game is in front.
         var taken = await thermi.Error.FirstAsync(line => line.EndsWith($" {Traced.Game} {Invariant(third)}", StringComparison.Ordinal),
             "the third as the game", cancel);
+        await shown.Session.RunAsync(
+            "gdbus", ["call", "--session", "--dest", ShellLink.Name, "--object-path", ShellLink.ObjectPath, "--method", "org.gtk.Actions.Activate", "quit", "[]", "{}"],
+            cancel: cancel);
+        await thermi.ToEndAsync(cancel);
+        var alone = await FpsAsync(shown.Session, cancel);
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
@@ -73,6 +82,16 @@ public sealed class GameInFrontTests
         Assert.Null(changedTo);
         Assert.EndsWith(Invariant(third), taken, StringComparison.Ordinal);
         Assert.Contains(refused, asked, StringComparison.Ordinal);
+        Assert.InRange(read ?? 0, 58, 62);
+        Assert.Null(alone);
+    }
+
+    // Only the overlay may ask the desktop, so thermi-cli, as the settings window, reads the game the running overlay picked,
+    // and none with no overlay running.
+    private static async Task<double?> FpsAsync(OwnSession session, CancellationToken cancel)
+    {
+        var read = await session.RunAsync("thermi-cli", ["read", Metrics.Fps.Id], cancel: cancel);
+        return (double?)JsonNode.Parse(read.Out)!["values"]![0]!["value"];
     }
 
     // The windows are the overlay's alone: another program of the session is refused them on GNOME; on KDE Plasma, it tells
