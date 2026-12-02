@@ -39,10 +39,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         }
     }
 
-    /// <summary>
-    /// The game another process picked, as the running overlay tells it on Linux, where only it may ask the desktop; asked
-    /// only while an app presents.
-    /// </summary>
+    /// <summary>The game the running overlay picked, asked only while an app presents: on Linux only it may ask the desktop.</summary>
     public Func<int?>? Told { get; init; }
 
     /// <summary>The game last picked, or null for none.</summary>

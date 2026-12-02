@@ -78,7 +78,6 @@ internal sealed class ThermiDesk : IDisposable
     /// <summary>A message of the settings window's, as <see cref="OverlayObject"/> takes it.</summary>
     public Action<string> Heard { get; init; } = _ => { };
 
-    /// <summary>The game the overlay picked, as <see cref="OverlayObject"/> answers it.</summary>
     public Func<int?> Game { get; init; } = () => null;
 
     /// <summary>Another start of thermi's ask, with the desktop's token for a window it opens.</summary>

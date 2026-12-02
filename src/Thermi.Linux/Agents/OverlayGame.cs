@@ -8,9 +8,8 @@ using Thermi.Linux.Sensors;
 namespace Thermi.Linux.Agents;
 
 /// <summary>
-/// The sensors as the settings window and <c>thermi-cli</c> read them, FPS of the game the running overlay picked: on Linux
-/// only the overlay may ask the desktop which window is in front. With no overlay running, or one of a version before,
-/// no game is in front.
+/// The sensors of the settings window and <c>thermi-cli</c>, with the game the running overlay picked, as only it may ask
+/// the desktop which window is in front. With no overlay, or one of a version before, no game is in front.
 /// </summary>
 internal static class OverlayGame
 {
