@@ -176,7 +176,7 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     private static string Lavapipe() =>
-        Directory.GetFiles("/usr/share/vulkan/icd.d", "lvp_icd.*.json").FirstOrDefault()
+        Directory.GetFiles("/usr/share/vulkan/icd.d", "lvp_icd*.json").FirstOrDefault()
             ?? throw new InvalidOperationException("Mesa's lavapipe is not installed: its Vulkan driver's manifest is missing from /usr/share/vulkan/icd.d.");
 
     private static long Number(string word) => long.Parse(word, CultureInfo.InvariantCulture);
