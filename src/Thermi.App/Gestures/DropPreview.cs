@@ -3,9 +3,9 @@ using Thermi.Core.Placement;
 namespace Thermi.App.Gestures;
 
 /// <summary>
-/// The overlay a drag is over now, and the item before whose pill a drop there joins it, null past its last, or, for a
-/// drop within a pill, before which item of that pill it goes: shared by every overlay, so the one under the drag marks
-/// where it joins, and kept clear of overlays the drag is not over.
+/// The window a drag is over now, by its place, a copy's too, and the item before whose pill a drop there joins its
+/// overlay, null past its last, or, for a drop within a pill, before which item of that pill it goes: shared by every
+/// window, so the one under the drag marks where it joins, and kept clear of windows the drag is not over.
 /// </summary>
 internal sealed class DropPreview
 {

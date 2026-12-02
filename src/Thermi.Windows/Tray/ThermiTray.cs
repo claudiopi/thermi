@@ -167,8 +167,14 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
         if (ThermiMenus.Show(rows, place, (window ?? overlay) is { } owner ? parts.Overlays[owner].Hwnd : parts.Hwnd) is { } chosen)
         {
             _choices.Window = window;
-            Choose(chosen, overlay);
-            _choices.Window = null;
+            try
+            {
+                Choose(chosen, overlay);
+            }
+            finally
+            {
+                _choices.Window = null;
+            }
         }
     }
 

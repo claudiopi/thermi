@@ -1,3 +1,4 @@
+using System.Drawing;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
@@ -6,7 +7,6 @@ using Thermi.Windows.Overlay;
 using Thermi.Windows.Win32;
 using Thermi.Windows.Tests.Overlay;
 using Windows.Win32;
-using Windows.Win32.Foundation;
 
 namespace Thermi.Windows.Tests.Acceptance;
 
@@ -22,8 +22,8 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
 
     // A mirror on three monitors shows a window on each, at the overlay's corner there and drawn at that monitor's scale,
     // with the same items; a full-screen app on one hides only its copy, as the overlay hides in full screen; a pill lifted
-    // on the right copy and put back after the next shows the new order on all three, and its menu opens beside it and
-    // copies its picture as an image; a monitor unplugged takes its copy's
+    // on the right copy and put back after the next shows the new order on all three, and its menu copies its own picture,
+    // at its scale, as an image; a monitor unplugged takes its copy's
     // window with it, and the copy's window comes back with the monitor; the right copy dragged to its middle stays there,
     // and the overlay where it was.
     [Fact]
@@ -35,7 +35,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         var sight = new Sight(Folder.Clock);
         var (three, items, hidden) = (new List<(ShownOverlay, PixelRect)>(), new List<IReadOnlyList<string>>(), Array.Empty<bool>());
         var (unplugged, back) = (Array.Empty<ShownOverlay>(), Array.Empty<ShownOverlay>());
-        var (copied, pressed) = (HWND.Null, HWND.Null);
+        var (copied, pressed) = (default(Size), default(Size));
 
         Run(settings, host =>
         {
@@ -51,7 +51,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
             sight.Front = null;
             Reorder(host, host.Overlays[2], items[0]);
             HostRun.Until(host, Folder.Clock, () => host.Overlays.All(each => ItemsOf(each).SequenceEqual(Swapped(items[0]))));
-            pressed = host.Overlays[2].Hwnd;
+            pressed = new Size(Box(host.Overlays[2]).Width, Box(host.Overlays[2]).Height);
             CopyImage(host, host.Overlays[2]);
             screens = [Main, Right];
             HostRun.Tick(host);
@@ -65,7 +65,9 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
             DragBy(host, copy.Hwnd, new Position(-1500, 800));
             End(host, copy.Hwnd, "drop");
             HostRun.Until(host, Folder.Clock, () => settings.Config.Overlays[0].Mirror?.Places is not null);
-        }, reads: () => new DesktopReads(given: () => screens), with: environment => sight.Of(environment) with { CopyImage = (window, _) => copied = window });
+        },
+        reads: () => new DesktopReads(given: () => screens),
+        with: environment => sight.Of(environment) with { CopyImage = (_, picture) => copied = picture.Size });
 
         Assert.Equal([new ShownOverlay(0), new(0, Left.Id), new(0, Right.Id)], three.Select(each => each.Item1));
         var (own, left, right) = (three[0].Item2, three[1].Item2, three[2].Item2);
@@ -100,21 +102,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
     private void CopyImage(OverlayHost host, OverlayWindow copy)
     {
         Pointer = Middle(copy.Hwnd);
-        var key = HostMenus.KeyOf(host, copy.Shown.Overlay, copy.ItemAt(Pointer)!, MenuEntry.CopyImage);
-        var typed = false;
-        using (new MenuWatcher(() =>
-        {
-            if (!typed && MenuWatcher.OpenMenu() is { } menu)
-            {
-                typed = PInvoke.PostMessage(menu, TestPInvoke.WM_CHAR, key, 0);
-            }
-
-            return typed && MenuWatcher.OpenMenu() is null;
-        }))
-        {
-            // Sent, not posted: the menu's own loop would take the message a pump waits for.
-            PInvoke.SendMessage(copy.Hwnd, PInvoke.WM_RBUTTONUP, 0, 0);
-        }
+        MenuWatcher.Press(copy.Hwnd, HostMenus.KeyOf(host, copy.Shown.Overlay, copy.ItemAt(Pointer)!, MenuEntry.CopyImage));
     }
 
     // The items the window shows, as its middle row has them from its left.

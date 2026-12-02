@@ -26,7 +26,7 @@ internal interface IPressHost
 
     void RequestPaint();
 
-    /// <summary>The overlay a drag is over now, and where a drop would join it, which that overlay marks.</summary>
+    /// <summary>The window a drag is over now, by its place, and where a drop would join its overlay, which that window marks.</summary>
     DropPreview Preview { get; }
 
     /// <summary>Each window's box on the screen, by its place, the copies after the overlays, null for one not shown.</summary>
