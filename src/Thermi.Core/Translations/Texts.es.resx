@@ -2217,7 +2217,7 @@
     <value>La extensión de thermi para GNOME Shell está desactivada.</value>
   </data>
   <data name="WindowText.ExtensionDisabledMore" xml:space="preserve">
-    <value>El overlay aparece en cuanto se active.</value>
+    <value>El overlay la necesita activada.</value>
   </data>
   <data name="WindowText.ExtensionOtherVersion" xml:space="preserve">
     <value>La extensión de thermi para GNOME Shell es de otra versión de thermi.</value>
@@ -2239,6 +2239,12 @@
   </data>
   <data name="WindowText.EnableExtension" xml:space="preserve">
     <value>Activarla</value>
+  </data>
+  <data name="WindowText.ExtensionAllOff" xml:space="preserve">
+    <value>Tu configuración de GNOME desactiva todas las extensiones.</value>
+  </data>
+  <data name="WindowText.ExtensionAllOffMore" xml:space="preserve">
+    <value>Solo tú puedes volver a activarlas, en la app Extensiones de GNOME.</value>
   </data>
   <data name="WindowText.ExtensionRefused" xml:space="preserve">
     <value>GNOME no la instaló ni la activó, así que nada cambió.</value>
@@ -2582,6 +2588,30 @@
   </data>
   <data name="UiText.PingHostHint" xml:space="preserve">
     <value>Un nombre o una dirección IP, para todos los elementos de ping; vacío hace ping a 1.1.1.1</value>
+  </data>
+  <data name="UiText.FpsOnlyWhilePlaying" xml:space="preserve">
+    <value>Solo mientras juego</value>
+  </data>
+  <data name="UiText.FpsOnlyWhilePlayingHint" xml:space="preserve">
+    <value>Los FPS se muestran mientras se juega a un juego, o a una app marcada abajo, para todos los elementos de FPS</value>
+  </data>
+  <data name="UiText.FpsApps" xml:space="preserve">
+    <value>Apps marcadas</value>
+  </data>
+  <data name="UiText.FpsAppsHint" xml:space="preserve">
+    <value>Sus FPS se muestran como los de un juego, como los de un reproductor de video o un navegador</value>
+  </data>
+  <data name="UiText.FpsAppName" xml:space="preserve">
+    <value>Nombre del programa, como mpv.exe</value>
+  </data>
+  <data name="UiText.FpsAppRunning" xml:space="preserve">
+    <value>Marcar una app abierta</value>
+  </data>
+  <data name="UiText.FpsAppGame" xml:space="preserve">
+    <value>{0} (juego)</value>
+  </data>
+  <data name="UiText.FpsAppRemove" xml:space="preserve">
+    <value>Desmarcar {0}</value>
   </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>El servicio de sensores de thermi no está instalado en esta PC, así que nada lee los sensores.</value>

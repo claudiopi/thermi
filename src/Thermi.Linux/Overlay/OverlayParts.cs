@@ -5,8 +5,10 @@ using Thermi.App.Link;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
+using Thermi.Core.Tray;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
@@ -62,8 +64,11 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     /// <summary>Opens the settings window on an overlay, by its place, and an item of it, or none, on a click at a time of the desktop's.</summary>
     public Action<int, string?, uint> OpenSettings { get; init; } = (_, _, _) => { };
 
-    /// <summary>Shows an overlay's menu beside it, the pointer at a point of the screen, on an item or, null, its edge.</summary>
-    public Action<int, Position, string?> Menu { get; init; } = (_, _, _) => { };
+    /// <summary>
+    /// Shows an overlay's menu beside the surface pressed, its own or a copy's, the pointer at a point of the screen, on an
+    /// item or, null, its edge.
+    /// </summary>
+    public Action<int, int, Position, string?> Menu { get; init; } = (_, _, _, _) => { };
 
     /// <summary>A gesture's or a menu's settings, with the overlays it pushed along a taskbar keeping their places, or refused.</summary>
     public Func<ThermiConfig, ThermiConfig, EditResult> Settle { get; init; } = (_, after) => new EditResult(after);
@@ -71,10 +76,13 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     /// <summary>A drag or a hold ended, true when it wrote the settings, whose save then says it is done.</summary>
     public Action<bool> Dropped { get; init; } = _ => { };
 
-    /// <summary>Each overlay's box on the screen, by its place, null for one not shown.</summary>
+    /// <summary>Each surface's box on the screen, by its place, the copies after the overlays, null for one not shown.</summary>
     public Func<IReadOnlyList<PixelRect?>> Shown { get; init; } = () => [];
 
-    /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
+    /// <summary>The overlay a surface shows, by the surface's place: itself, or the one it is a copy of.</summary>
+    public Func<int, int> OverlayOf { get; init; } = window => window;
+
+    /// <summary>Where a drop at a point of the screen joins the overlay a surface shows, by the surface's place, as its painted places say.</summary>
     public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
     /// <summary>Writes an event of --trace's once what made it shows.</summary>
@@ -102,3 +110,12 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
 /// whether its panels are light, which "Match taskbar" follows.
 /// </summary>
 internal sealed record DesktopLook(HighContrastColors? HighContrast, Rgb Accent, bool Dark, bool LightPanels);
+
+/// <summary>What every overlay paints from at a paint; the view holds one overlay per surface, the mirrors' copies too.</summary>
+internal sealed record OverlayPaint(MirrorView View, ConfigProblem? Problem, ShellScreens Screens, TrayInput Input, HighContrastColors? HighContrast)
+{
+    public ThermiConfig Config => View.Config;
+}
+
+/// <summary>What the surfaces were last sent of a picture besides its pixels and boxes: its size, scale and place on the stage.</summary>
+internal readonly record struct ShownAs(int Width, int Height, int Stride, double Scale, double X, double Y);

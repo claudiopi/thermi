@@ -172,8 +172,10 @@ function ServiceBar({ data }: { data: WindowData }) {
 
 /**
  * The GNOME Shell extension's bar, while C# offers its fix: missing, to install behind GNOME's own prompt, or off, to
- * turn on; refused, it says so and offers it again. Installed but not read by the Shell, the window shows nothing but
- * that (SignInFirst). Once the Shell has it on, C# offers no fix and the bar goes.
+ * turn on, which for a copy the Shell has yet to read turns it on for the next sign-in; refused, it says so and offers it
+ * again. Off with every extension of the person's, a switch only they turn back on in GNOME's Extensions app, it says so
+ * with no button. Installed, on and not read by the Shell, the window shows nothing but that (SignInFirst). Once the
+ * Shell has it on, C# offers no fix and the bar goes. Its button's id lets the Linux tests press it through AT-SPI.
  */
 function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   const t = useText();
@@ -188,6 +190,7 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   const words = {
     missing: ['WindowText.ExtensionMissing', 'WindowText.ExtensionMissingMore', 'WindowText.InstallExtension'],
     disabled: ['WindowText.ExtensionDisabled', 'WindowText.ExtensionDisabledMore', 'WindowText.EnableExtension'],
+    'all-off': ['WindowText.ExtensionAllOff', 'WindowText.ExtensionAllOffMore', null],
     'other-version': ['WindowText.ExtensionOtherVersion', 'WindowText.ExtensionOtherVersionMore', 'HostText.GnomeExtensionUpdate'],
   } as const;
   const [title, message, button] = words[fix];
@@ -197,9 +200,11 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
       title={t(refused ? 'WindowText.ExtensionRefused' : title)}
       message={t(message)}
       actions={
-        <Button ref={refused ? focusOnMount : null} onClick={() => void install()}>
-          {t(refused ? 'WindowText.TryAgain' : button)}
-        </Button>
+        button === null ? undefined : (
+          <Button id="t-extension-fix" ref={refused ? focusOnMount : null} onClick={() => void install()}>
+            {t(refused ? 'WindowText.TryAgain' : button)}
+          </Button>
+        )
       }
     />
   );
