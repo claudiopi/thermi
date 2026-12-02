@@ -10,6 +10,8 @@
     It also holds each spec to the budget of cases its spec.md declares, counting the cases of the tests its acceptance
     steps name, and each table to a cap of rows, past which its table says why.
     The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners.
+    xUnit lists a theory skipped as a whole once, so its rows are counted from its source, which must hold them as
+    [InlineData] alone, one to a line, or the check fails.
     -Raise writes what it counted into tests/test-count.json and commits that file alone, the raise's change of its own;
     -Spec <folder> writes what a spec's tests hold into its budget, for the person who approved the spec to agree to.
 #>
@@ -35,7 +37,7 @@ $rowCap = 17
 
 function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page' }[$Half] }
 
-# xUnit's own listing, with each theory's rows enumerated as the runner finds them: per case, the test it is a row of.
+# xUnit's own listing, which enumerates a theory's rows: per case, the test it is a row of.
 function Get-DotNetCases {
     foreach ($project in Get-ChildItem (Join-Path $root 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") }) {
         $program = if ($IsWindows) { "$($project.Name).exe" } else { $project.Name }
@@ -51,35 +53,92 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists a theory skipped as a whole once, without enumerating it, so its rows are counted from its source.
+# xUnit lists a test skipped as a whole once, with no row's arguments in its name, even a theory, which it leaves
+# unenumerated; so a skipped theory's rows are counted from its source, or the count fails rather than count low.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     foreach ($case in @($Listed | ConvertFrom-Json)) {
         $table = "$($case.Class).$($case.Method)"
-        $theory = if ($case.Skip) { Find-Theory $table $Project | Where-Object Skipped | Select-Object -First 1 }
-        $rows = if (-not $theory) { 1 } elseif ($theory.Rows) { $theory.Rows }
-            else { throw "$table is a skipped theory whose rows are no [InlineData], which the ratchet cannot count: skip its data instead." }
+        $rows = if ($case.Skip -and $case.DisplayName -notmatch '\(') { Get-SkippedRows $case.Class $case.Method $Project } else { 1 }
         foreach ($row in 1..$rows) {
             [pscustomobject]@{ Names = @($case.Method); Table = $table; Folder = $Project; Line = 0; Runner = $Runner }
         }
     }
 }
 
-# The [Theory] that $Table names, in each of its project's files that declares one: the file's lines, the line of its
-# [Theory], whether it is skipped as a whole, and its rows of inline data.
-function Find-Theory([string]$Table, [string]$Project) {
-    $class, $method = $Table -split '\.(?=[^.]+$)'
-    $class = $class -replace '^.*\.', ''
-    $test = "\[Theory\b[^\n]*\n((?!\s*public\s)[^\n]*\n)*?\s*public\s+(async\s+)?(void|Task)\s+$method\s*\("
+function Get-SkippedRows([string]$Class, [string]$Method, [string]$Project) {
+    $found = @(Find-Test $Class $Method $Project)
+    $cannot = "$Class.$Method is skipped, so xUnit lists it once, and the ratchet cannot count its rows from its source"
+    if ($found.Count -ne 1) { throw "${cannot}: $($found.Count) declarations of it were found, where one was looked for." }
+    $names = @($found[0].Attributes.Name)
+    if ($names -contains 'Fact' -and $names -notcontains 'Theory') { return 1 }
+    $theory = $found[0].Attributes | Where-Object Name -eq 'Theory'
+    $rows = @($found[0].Attributes | Where-Object Name -eq 'InlineData')
+    $lines = @($rows.Line | Sort-Object -Unique)
+    if (-not $theory -or -not $rows -or ($names | Where-Object { $_ -notin 'Theory', 'InlineData' }) -or $lines.Count -ne $rows.Count -or
+        ($rows | Where-Object Line -lt $theory.Line)) {
+        throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or skip its rows instead of it."
+    }
+    $rows.Count
+}
+
+# The test $Method of $Class, in each file of its project that declares it in that class's body: the file's lines, the
+# line its [Theory] or [Fact] is on, and its attributes, each its name and line.
+function Find-Test([string]$Class, [string]$Method, [string]$Project) {
+    $name = [regex]::Escape(($Class -split '[.+]')[-1])
+    $signature = "(?m)^[ \t]*public\s+(static\s+)?(async\s+)?(void|Task|ValueTask)\s+$([regex]::Escape($Method))\s*[(<]"
+    # Comments and strings blanked, so what they say is never read as code, at the same places as in the source.
+    $blank = '//[^\n]*|/\*[\s\S]*?\*/|\$*"""[\s\S]*?"""|(@\$?|\$@)"(?:[^"]|"")*"|\$?"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'''
     foreach ($file in Get-SourceFiles $Project) {
         $source = (Get-Content $file.FullName -Raw) -replace "`r", ''
-        if ($source -notmatch "\bclass\s+$class\b" -or $source -notmatch $test) { continue }
-        $declared = $Matches[0]
-        [pscustomobject]@{
-            Lines = $source -split "`n"
-            At = ($source.Substring(0, $source.IndexOf($declared, [StringComparison]::Ordinal)) -split "`n").Count - 1
-            # xUnit enumerates a theory whose skip depends on SkipUnless or SkipWhen.
-            Skipped = $declared -match '^\[Theory\((?![^\n]*\bSkip(Unless|When)\b)[^\n]*\bSkip\s*='
-            Rows = [regex]::Matches($declared, '(?m)^\s*\[InlineData\b').Count
+        $code = [regex]::Replace($source, $blank, { param($m) $m.Value -replace '[^\n]', ' ' })
+        foreach ($type in [regex]::Matches($code, "\b(class|record|struct)\s+$name\b")) {
+            $open = $code.IndexOf('{', $type.Index)
+            $body = $code.Substring($open, (Get-BlockEnd $code $open) - $open)
+            # A test of a type nested in it is that type's.
+            $own = [regex]::Matches($body, $signature) | Where-Object {
+                $before = $body.Substring(0, $_.Index)
+                ($before -replace '[^{]', '').Length - ($before -replace '[^}]', '').Length -eq 1
+            }
+            foreach ($test in $own) {
+                $attributes = @(Get-Attributes $code ($open + $test.Index))
+                $first = $attributes | Where-Object Name -in 'Theory', 'Fact' | Select-Object -First 1
+                [pscustomobject]@{ Lines = $source -split "`n"; At = $first ? $first.Line : -1; Attributes = $attributes }
+            }
+        }
+    }
+}
+
+function Get-BlockEnd([string]$Code, [int]$Open) {
+    $depth = 0
+    for ($index = $Open; $index -lt $Code.Length; $index++) {
+        if ($Code[$index] -eq '{') { $depth++ }
+        elseif ($Code[$index] -eq '}' -and --$depth -eq 0) { return $index }
+    }
+    $Code.Length
+}
+
+# The attributes above the member that starts at $Member, back to the end of the member before it, each its name,
+# without its namespace or "Attribute", and its line.
+function Get-Attributes([string]$Code, [int]$Member) {
+    $start = $Member
+    for ($depth = 0; $start -gt 0; $start--) {
+        $char = $Code[$start - 1]
+        if ($char -eq ']') { $depth++ } elseif ($char -eq '[') { $depth-- } elseif ($depth -eq 0 -and $char -in ';', '{', '}') { break }
+    }
+    $lines = ($Code.Substring(0, $start) -split "`n").Count - 1
+    $brackets, $nested, $named = 0, 0, $false
+    for ($index = $start; $index -lt $Member; $index++) {
+        $char = $Code[$index]
+        if ($char -eq "`n") { $lines++ }
+        elseif ($char -eq '[') { $named = $brackets++ -eq 0 }
+        elseif ($char -eq ']') { $brackets-- }
+        elseif ($char -in '(', '{') { $nested++ }
+        elseif ($char -in ')', '}') { $nested-- }
+        elseif ($char -eq ',' -and $brackets -eq 1 -and $nested -eq 0) { $named = $true }
+        elseif ($named -and $Code.Substring($index) -match '^[\w.:]+') {
+            [pscustomobject]@{ Name = ($Matches[0] -split '[.:]')[-1] -replace 'Attribute$', ''; Line = $lines }
+            $index += $Matches[0].Length - 1
+            $named = $false
         }
     }
 }
@@ -123,7 +182,8 @@ function Get-WebCases {
 # Where a table's case starts, as the lines of its file and the line to look from: a .NET test's [Theory], a page's title.
 function Test-TableSaysWhy($Case) {
     if ($Case.Line -eq 0) {
-        return [bool](Find-Theory $Case.Table $Case.Folder | Where-Object { Test-RowsSayWhy $_.Lines $_.At })
+        $class, $method = $Case.Table -split '\.(?=[^.]+$)'
+        return [bool](Find-Test $class $method $Case.Folder | Where-Object { $_.At -ge 0 -and (Test-RowsSayWhy $_.Lines $_.At) })
     }
     $path = $Case.Table -replace ':\d+$', ''
     Test-RowsSayWhy (Get-Content $(if ([IO.Path]::IsPathRooted($path)) { $path } else { Join-Path $Case.Folder $path })) ($Case.Line - 1)
