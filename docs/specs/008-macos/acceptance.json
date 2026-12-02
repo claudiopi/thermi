@@ -263,7 +263,7 @@
     {
       "id": "A38",
       "covers": ["R2"],
-      "description": "Given an app of thermi's whose thermi-cli is on no PATH (a table of an app that cannot stay where it is or that others than root and its person may change, one whose signature fails, a prompt left open, a path with quotes, a newline and $(…), and a folder to link in that is a link, others may change or holds a file), when the window's fix links it, then it links only an app that stays, whose signature holds and that only root and the person may change, ends a prompt left open as refused, links with no prompt where the person may write, takes the app's path as it is, and writes nowhere a link sends it or others may change, replacing no file.",
+      "description": "Given an app of thermi's whose thermi-cli is on no PATH (a table of an app that cannot stay where it is or that others than root and its person may change, one whose signature fails, a prompt left open, a path with quotes, a newline and $(…), and a folder to link in that is not there yet, is a link, others may change or holds a file), when the window's fix links it, then it links only an app that stays, whose signature holds and that only root and the person may change, ends a prompt left open as refused, links with no prompt where the person may write and behind the prompt, which makes the folder, where it is not there yet, takes the app's path as it is, and writes nowhere a link sends it or others may change, replacing no file.",
       "check": "ThermiCliIsLinkedOnlyFromThermisOwnApp",
       "passes": true
     },

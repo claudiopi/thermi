@@ -21,13 +21,18 @@ public sealed partial class AgentTests
         ThroughALink,
         OpenAbove,
         AFileThere,
+        NoFolderYet,
     }
+
+    // AppleScript's ask for macOS's prompt, which root's script runs behind.
+    private const string Administrator = " with administrator privileges";
 
     // Spec 008, A38: the window's fix links only the thermi-cli of an app that stays, whose signature holds, and that no
     // one else may change; a prompt left open ends as refused; the person links it with no prompt where they may; and the
     // script root runs takes the app's path as it is, quotes, a newline, $(…) and all, through AppleScript's quoting, runs
-    // no cli others may change, writes nowhere a link sends it or others may change, and replaces no file of its own. It
-    // runs here as the person, with no prompt, in folders of the test's own.
+    // no cli others may change, writes nowhere a link sends it or others may change, and replaces no file of its own; and an
+    // app its person dragged in, its folders theirs, with no folder yet to link it in, is linked behind the prompt, which
+    // makes the folder. It runs here as the person, with no prompt, in folders of the test's own.
     [Theory(Timeout = Bound.Test)] // Rows: each a refusal of its own, each way through, or a guard of the script's of its own
     [InlineData(Link.FromTheDiskImage)]
     [InlineData(Link.Translocated)]
@@ -41,6 +46,7 @@ public sealed partial class AgentTests
     [InlineData(Link.ThroughALink)]
     [InlineData(Link.OpenAbove)]
     [InlineData(Link.AFileThere)]
+    [InlineData(Link.NoFolderYet)]
     public async Task ThermiCliIsLinkedOnlyFromThermisOwnApp(Link row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -57,27 +63,13 @@ public sealed partial class AgentTests
         var linkPath = Path.Combine(folder, AgentSetup.Program);
         await PrepareAsync(row, above, folder, elsewhere, cancel);
 
-        var link = new CliLink(folder, owner, owner, async (program, args) =>
-        {
-            if (row == Link.PromptLeftOpen)
-            {
-                return (CliLink.Late, "");
-            }
-
-            if (args.Any(arg => arg.Contains("administrator privileges", StringComparison.Ordinal)))
-            {
-                return (-1, "the person was asked for an administrator");
-            }
-
-            var ran = await session.RunAsync(Path.GetFileName(program), args, cancel: cancel);
-            return (ran.Exit, ran.Error);
-        });
+        var link = new CliLink(folder, owner, owner, (program, args) => FixRanAsync(session, row, program, args, cancel));
 
         var unlinkable = CliLink.Unlinkable(bundle, Running(row, programs), session.Home, (uint)owner);
         var signed = row == Link.NotSigned && await link.SignedAsync(bundle, team: null);
         var (answer, said) = row switch
         {
-            Link.ByThePerson => await link.LinkAsync(bundle),
+            Link.ByThePerson or Link.NoFolderYet => await link.LinkAsync(bundle),
             Link.GroupMayWrite or Link.PromptLeftOpen or Link.Linked or Link.ThroughALink or Link.OpenAbove or Link.AFileThere
                 => await link.AsRootAsync(Path.Combine(programs, AgentSetup.Program), admin: false),
             Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.NotSigned => (FixAnswer.Failed, ""),
@@ -94,13 +86,34 @@ public sealed partial class AgentTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere));
     }
 
+    // What a program the fix runs answers in each row: a prompt left open, a prompt asked of the person where none is
+    // due, or none where root must make the folder; else the program as the person, who stands in for root.
+    private static async Task<(int Exit, string Said)> FixRanAsync(
+        OwnSession session, Link row, string program, IReadOnlyList<string> args, CancellationToken cancel)
+    {
+        if (row == Link.PromptLeftOpen)
+        {
+            return (CliLink.Late, "");
+        }
+
+        var asked = args.Any(arg => arg.Contains(Administrator, StringComparison.Ordinal));
+        if (asked != (row == Link.NoFolderYet))
+        {
+            return (-1, asked ? "the person was asked for an administrator" : "root was not asked to make the folder");
+        }
+
+        string[] asPerson = [.. args.Select(arg => arg.Replace(Administrator, "", StringComparison.Ordinal))];
+        var ran = await session.RunAsync(Path.GetFileName(program), asPerson, cancel: cancel);
+        return (ran.Exit, ran.Error);
+    }
+
     // Where each row's app runs from: the disk image, a copy Gatekeeper moved, or where it is.
     private static string Running(Link row, string programs) => row switch
     {
         Link.FromTheDiskImage => "/Volumes/thermi/thermi.app/Contents/MacOS/thermi",
         Link.Translocated => "/private/var/folders/zz/T/AppTranslocation/0A/d/thermi.app/Contents/MacOS/thermi",
         Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned or Link.PromptLeftOpen or Link.ByThePerson or Link.Linked
-            or Link.ThroughALink or Link.OpenAbove or Link.AFileThere => Path.Combine(programs, "thermi"),
+            or Link.ThroughALink or Link.OpenAbove or Link.AFileThere or Link.NoFolderYet => Path.Combine(programs, "thermi"),
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "No such row."),
     };
 
@@ -108,7 +121,7 @@ public sealed partial class AgentTests
     private static (FixAnswer Answer, string? Through) Expected(Link row, string mark) => row switch
     {
         Link.PromptLeftOpen => (FixAnswer.Refused, null),
-        Link.ByThePerson or Link.Linked => (FixAnswer.Done, mark),
+        Link.ByThePerson or Link.Linked or Link.NoFolderYet => (FixAnswer.Done, mark),
         Link.AFileThere => (FixAnswer.Failed, "theirs"),
         Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned or Link.ThroughALink
             or Link.OpenAbove => (FixAnswer.Failed, null),
@@ -134,7 +147,7 @@ public sealed partial class AgentTests
                 await File.WriteAllTextAsync(Path.Combine(folder, AgentSetup.Program), "theirs", cancel);
                 break;
             case Link.FromTheDiskImage or Link.Translocated or Link.InAHome or Link.CliALink or Link.GroupMayWrite or Link.NotSigned
-                or Link.PromptLeftOpen or Link.Linked:
+                or Link.PromptLeftOpen or Link.Linked or Link.NoFolderYet:
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(row), row, "No such row.");
