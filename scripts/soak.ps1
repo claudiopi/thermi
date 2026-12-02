@@ -87,7 +87,7 @@ function Get-LinuxParts {
     $mine = @($all | Where-Object { $_.Name -eq 'thermi' })
     $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object ProcessId)
     [ordered]@{
-        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview)(\s|$)' | ForEach-Object ProcessId)
+        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview|cpu-load)(\s|$)' | ForEach-Object ProcessId)
         Window = $window
         WebKit = @(Get-Descendants $all $window)
         Service = @($all | Where-Object Name -EQ 'thermi-sensors' | Where-Object Line -NotMatch '\s--' | ForEach-Object ProcessId)
@@ -99,6 +99,8 @@ function Get-LinuxParts {
 function Get-WindowsCounters([int]$Id) {
     $process = Get-Process -Id $Id -ErrorAction SilentlyContinue
     if (-not $process) { return $null }
+    # A process that ends as it is read is not there, rather than the end of the run.
+    try { $null = $process.PrivateMemorySize64, $process.HandleCount, $process.Threads.Count } catch { return $null }
     $queryLimited = 0x1000
     $handle = [ThermiSoak.Native]::OpenProcess($queryLimited, $false, $Id)
     $gdi = $user = 0
