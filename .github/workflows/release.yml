@@ -145,7 +145,7 @@ jobs:
       artifacts: build-*
       out: signed
 
-  # Each processor's zip, packed from its signed folder.
+  # Each processor's zip, packed from its signed folder, with the license and the notices its catalog covers.
   zip:
     needs: [build, sign]
     runs-on: windows-latest
@@ -154,6 +154,9 @@ jobs:
       matrix:
         processor: [x64, arm64]
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed
@@ -163,6 +166,8 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           PROCESSOR: ${{ matrix.processor }}
         run: |
+          . ./scripts/publish.ps1
+          Assert-Notices "signed/build-$env:PROCESSOR"
           New-Item zips -ItemType Directory | Out-Null
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "signed/build-$env:PROCESSOR"), "$PWD/zips/thermi-$env:VERSION-$env:PROCESSOR.zip", 'Optimal', $false)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

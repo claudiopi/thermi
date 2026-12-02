@@ -45,7 +45,6 @@ jobs:
           CERTIFICATE: ${{ vars.THERMI_SIGNING_CERT }}
           KIND: ${{ inputs.kind }}
         run: |
-          . "$env:ProgramData\thermi-signing\publish.ps1"
           . "$env:ProgramData\thermi-signing\signing.ps1"
           New-Item signed -ItemType Directory | Out-Null
           if ($env:KIND -eq 'version') {

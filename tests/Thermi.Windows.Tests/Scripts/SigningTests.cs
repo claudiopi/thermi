@@ -45,7 +45,7 @@ public sealed class SigningTests : IDisposable
         await using var pc = new UpdatePc();
         var version = Lay(Path.Combine(_folder, "version"));
 
-        var (signed, said) = await PowerShellAsync($". '{Scripts}/publish.ps1'; . '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' ''");
+        var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' ''");
         Assert.True(signed == 0, said);
         Assert.True(Authenticode.SignedBy(Path.Combine(version, "launchers", "thermi.exe"), [signer.Sha256]));
         Assert.Equal(Authenticode.Signer(Runtime), Authenticode.Signer(Path.Combine(version, "coreclr.dll")));

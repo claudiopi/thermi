@@ -40,7 +40,7 @@ function Get-Checked([hashtable]$File) {
 # Where only administrators write, so the account the hook guards changes neither the hook nor what the job runs.
 function Copy-Scripts {
     New-Item $home_ -ItemType Directory -Force | Out-Null
-    foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1', 'publish.ps1') {
+    foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1') {
         Copy-Item (Join-Path $PSScriptRoot $script) $home_ -Force
     }
     icacls $home_ /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null

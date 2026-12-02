@@ -1,5 +1,5 @@
 # Authenticode signing of a version of thermi and its MSIs, and the one-time codes SimplySign logs in with
-# (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md). Dot-source it; scripts/publish.ps1 too, for Assert-Notices.
+# (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md). Dot-source it.
 
 $TimestampServer = 'http://time.certum.pl'
 
@@ -47,7 +47,6 @@ function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp =
 # updater takes a version by (docs/adr/0008-updates.md), signed too. Fails on any file left without a valid signature.
 function Protect-Version([string]$Folder, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
     $Folder = (Resolve-Path $Folder).Path
-    Assert-Notices $Folder
     $programs = @(Get-ChildItem $Folder -Recurse -File -Include *.exe, *.dll)
     $unsigned = @($programs | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' }).FullName
     if ($unsigned) { Invoke-SignTool $unsigned $Sha256 $Timestamp }
