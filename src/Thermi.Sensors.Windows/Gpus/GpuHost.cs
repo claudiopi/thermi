@@ -64,6 +64,7 @@ internal sealed class GpuHost : IDisposable
     private GpuLine? _last;
     private IReadOnlySet<string> _own = new HashSet<string>();
     private long _lastRead;
+    private int _reads;
     private ITimer? _ticks;
     private bool _disposed;
 
@@ -81,7 +82,7 @@ internal sealed class GpuHost : IDisposable
     /// <summary>
     /// A read begins. The first after none, with no child and no rest holding the next back, starts one, and the task ends
     /// once its first line came, or <see cref="GpuPeriods.FirstWait"/> after its start, while the host reads its own devices.
-    /// Any later read waits for nothing: the tick starts a child it lacks.
+    /// Any later read waits for nothing: the tick starts a child it lacks. Each read begun is ended with <see cref="End"/>.
     /// </summary>
     public Task BeginAsync()
     {
@@ -89,16 +90,29 @@ internal sealed class GpuHost : IDisposable
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var first = _ticks is null || _time.GetElapsedTime(_lastRead) >= _periods.Linger;
-            _lastRead = _time.GetTimestamp();
+            var first = _ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger);
             _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
             started = first && _read is null && _starting is null && _rests.Left == TimeSpan.Zero ? Start() : null;
+            _reads++;
         }
 
         return started is null
             ? Task.CompletedTask
             : started.First.Task.WaitAsync(_periods.FirstWait, _time)
                 .ContinueWith(late => _ = late.Exception, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// A read ends, however it ended. The children outlive its end, not its start: a first read that waited past
+    /// <see cref="GpuPeriods.Linger"/> for its child would otherwise see that child retired unread, and its death untold.
+    /// </summary>
+    public void End()
+    {
+        lock (_lock)
+        {
+            _reads--;
+            _lastRead = _time.GetTimestamp();
+        }
     }
 
     /// <summary>The GPUs' sensors of the last line as they go out now, none of <paramref name="own"/>; none before a first line.</summary>
@@ -137,7 +151,7 @@ internal sealed class GpuHost : IDisposable
                 return;
             }
 
-            var reading = _time.GetElapsedTime(_lastRead) < _periods.Linger;
+            var reading = _reads > 0 || _time.GetElapsedTime(_lastRead) < _periods.Linger;
             if (!reading)
             {
                 Retire(_read);
