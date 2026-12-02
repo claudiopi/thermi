@@ -6,5 +6,6 @@ public sealed class MirrorWindowsTests
     [Fact(Skip = "Waiting for its code")]
     public void EachMonitorOfAMirrorHasAWindowOfItsOwn()
     {
+        // Skipped until the host keeps a window per copy.
     }
 }
