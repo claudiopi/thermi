@@ -91,9 +91,9 @@ internal sealed class GpuHost : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var first = _ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger);
-            _reads++;
             _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
             started = first && _read is null && _starting is null && _rests.Left == TimeSpan.Zero ? Start() : null;
+            _reads++;
         }
 
         return started is null

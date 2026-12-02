@@ -64,9 +64,11 @@ public sealed class GpuProcessWindowsTests
         Assert.Equal(10, said.Count);
         Assert.All(said, line => Assert.Contains($"Reading {SignalledGpus.Gpu} failed after 0.7 s ({new string('x', 200)}).", line, StringComparison.Ordinal));
         Assert.All(rig.Snapshots, each => Assert.True(GpuRig.HasOwn(each.Snapshot)));
-        // From the second read: the first waits up to 2 s for its child's first line (R10), after its devices' stamp.
-        var reads = rig.Snapshots.Skip(1).Select(each => GpuTestModes.ReadAt(each.Snapshot)).ToList();
-        Assert.All(reads.Zip(reads.Skip(1), TimeProvider.System.GetElapsedTime), gap => Assert.True(
+        // The first read waits for its child's first line (R10) after its devices' stamp, so its gap may hold that wait too.
+        var reads = rig.Snapshots.Select(each => GpuTestModes.ReadAt(each.Snapshot)).ToList();
+        var gaps = reads.Zip(reads.Skip(1), TimeProvider.System.GetElapsedTime).ToList();
+        Assert.True(gaps[0] < new GpuPeriods().FirstWait + TimeSpan.FromSeconds(2.5), $"The host's first read took {gaps[0].TotalSeconds:0.0} s.");
+        Assert.All(gaps.Skip(1), gap => Assert.True(
             gap < TimeSpan.FromSeconds(2.5), $"The host read its own devices {gap.TotalSeconds:0.0} s after the last."));
     }
 
