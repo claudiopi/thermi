@@ -71,6 +71,9 @@ internal sealed class DesktopOverlay : IDisposable
     /// <summary>Where the overlay shows, in thermi's pixels; null while hidden.</summary>
     public PixelRect? Box { get; private set; }
 
+    /// <summary>The settings it was last painted with: its overlay's, or a copy's at its own place; null before its first paint.</summary>
+    public OverlayConfig? Placed { get; private set; }
+
     /// <summary>The overlay's corner as it last showed, in thermi's pixels.</summary>
     public Position? At { get; private set; }
 
@@ -89,13 +92,14 @@ internal sealed class DesktopOverlay : IDisposable
     public Task Show(OverlayPaint scene, IReadOnlyList<PixelRect?> shown)
     {
         var config = scene.Config;
-        var overlay = Pointer.Drag?.Shown(config.Overlays[_index]) ?? config.Overlays[_index];
+        Placed = config.Overlays[_index];
+        var overlay = Pointer.Drag?.Shown(Placed) ?? Placed;
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
         var drawn = ThermiMark.Overlay(config, _index, scene.Input);
         var texts = scene.Input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
-        var marks = _parts.Window.Marks(Shown.Overlay, _parts.Window.Editing(config.Overlays.Count), overlay, _parts.Look.LightPanels);
+        var marks = _parts.Window.Marks(Shown.Overlay, _parts.Window.Editing(scene.View.Shown.Count(window => !window.Copy)), overlay, _parts.Look.LightPanels);
         var plain = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         var look = EditLooks.Applied(plain, marks.Fade, Pointer.HeldAt is not null);
         var toThermi = scene.Screens.Scale / monitor;

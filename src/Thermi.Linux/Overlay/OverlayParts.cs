@@ -64,8 +64,11 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     /// <summary>Opens the settings window on an overlay, by its place, and an item of it, or none, on a click at a time of the desktop's.</summary>
     public Action<int, string?, uint> OpenSettings { get; init; } = (_, _, _) => { };
 
-    /// <summary>Shows an overlay's menu beside it, the pointer at a point of the screen, on an item or, null, its edge.</summary>
-    public Action<int, Position, string?> Menu { get; init; } = (_, _, _) => { };
+    /// <summary>
+    /// Shows an overlay's menu beside the surface pressed, its own or a copy's, the pointer at a point of the screen, on an
+    /// item or, null, its edge.
+    /// </summary>
+    public Action<int, int, Position, string?> Menu { get; init; } = (_, _, _, _) => { };
 
     /// <summary>A gesture's or a menu's settings, with the overlays it pushed along a taskbar keeping their places, or refused.</summary>
     public Func<ThermiConfig, ThermiConfig, EditResult> Settle { get; init; } = (_, after) => new EditResult(after);

@@ -82,7 +82,7 @@ internal sealed class OverlayHost : IDisposable
             Post = Post,
             Screens = () => _screens,
             OpenSettings = (overlay, item, at) => _menu!.OpenSettings(overlay, item, at),
-            Menu = (overlay, cursor, item) => _menu!.Show(overlay, cursor, item, feed.State, feed.Latest),
+            Menu = (overlay, surface, cursor, item) => _menu!.Show(overlay, surface, cursor, item, feed.State, feed.Latest),
             Settle = Settle,
             Dropped = Dropped,
             Shown = Boxes,
@@ -282,12 +282,13 @@ internal sealed class OverlayHost : IDisposable
 
         var said = _feed.State is var state && (state != ServiceState.Running || _feed.Latest is not null);
         var scene = SceneOf(config, state);
-        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), Drop);
+        var dropped = new List<Task>();
+        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), each => dropped.Add(Drop(each)));
         // Full screen where each overlay shows, measured only for one shown by it.
         var fullScreen = scene.Config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && _screens.FullScreen(Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens))).ToList();
         var shown = _parts.Visibility.Decide(scene.Config, fullScreen);
-        var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).ToList();
+        var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).Concat(dropped).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
         sent.Add(_desk.Hotkeys.Update(config));
@@ -295,10 +296,12 @@ internal sealed class OverlayHost : IDisposable
         Watch(scene.Config, shown);
     }
 
-    private static void Drop(DesktopOverlay overlay)
+    // Its surface goes before the paint says it is done.
+    private static Task Drop(DesktopOverlay overlay)
     {
-        _ = overlay.Hide();
+        var hidden = overlay.Hide();
         overlay.Dispose();
+        return hidden;
     }
 
     // The pointer anywhere is told only while an overlay that fades near it shows, so one without costs nothing.
@@ -364,10 +367,12 @@ internal sealed class OverlayHost : IDisposable
             _overlays[(int)pointer.Overlay].Pointer.On(pointer, _screens);
         }
 
-        var overlays = MirrorCopies.Expand(Settings.Config, _screens.Screens).Config.Overlays;
-        for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
+        foreach (var overlay in _overlays)
         {
-            _ = _overlays[at].Fade(overlays[at]);
+            if (overlay.Placed is { } placed)
+            {
+                _ = overlay.Fade(placed);
+            }
         }
     }
 

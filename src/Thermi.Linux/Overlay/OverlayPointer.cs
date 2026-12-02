@@ -75,7 +75,8 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
             return;
         }
 
-        var overlay = config.Overlays[_shown.Overlay];
+        // A copy is pressed where it shows, at its own place.
+        var overlay = _shown.Copy && _overlay.Placed is { } copy ? copy : config.Overlays[_shown.Overlay];
         Took(pointer, overlay, (cursor, corner), screens);
         Shape(pointer.Kind == "leave" ? PointerShape.Default : _press.Shape(overlay, Drawn, Scale, corner));
     }
@@ -262,7 +263,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     {
         _menu = true;
         _overlay.Tips.Quiet(Hush.Menu, quiet: true);
-        _parts.Menu(_shown.Overlay, cursor, ItemAt(cursor));
+        _parts.Menu(_shown.Overlay, _index, cursor, ItemAt(cursor));
     }
 
     private void Rests(Position cursor)
