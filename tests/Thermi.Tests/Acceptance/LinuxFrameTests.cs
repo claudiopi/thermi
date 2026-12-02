@@ -31,13 +31,14 @@ public sealed class LinuxFrameTests
 
     private static readonly string FpsItem = AgentReads.ItemPrefix + Metrics.Fps.Id;
 
-    // What each cause's service sends beside the sensors, and what the window, a read and status then say.
-    private static readonly Dictionary<Cause, (RawSensor[] Slots, NoValue Why, AgentText Said)> Causes = new()
+    // What each cause's service sends beside the sensors, its slots' state as the wire carries it to readers of every
+    // version, and what the window's catalog, a read and status then say; an earlier service sends no game row to the catalog.
+    private static readonly Dictionary<Cause, (RawSensor[] Slots, NoValue Why, bool InCatalog, AgentText Cause, AgentText Fix)> Causes = new()
     {
-        [Cause.EarlierService] = ([], NoValue.FramesUnread, AgentText.FramesNotReadCause),
-        [Cause.NameHeld] = ([.. FrameSlots.Blocked(FrameBlock.NameHeld)], NoValue.FramesNameHeld, AgentText.FramesNameHeldCause),
-        [Cause.NoPidfd] = ([.. FrameSlots.Blocked(FrameBlock.OldKernel)], NoValue.FramesNeedNewerKernel, AgentText.FramesOldKernelCause),
-        [Cause.NoLayer] = ([.. FrameSlots.Blocked(FrameBlock.NoLayer)], NoValue.FramesNeedLayer, AgentText.FramesNoLayerCause),
+        [Cause.EarlierService] = ([], NoValue.FramesUnread, false, AgentText.FramesNotReadCause, AgentText.FramesNotReadFixLinux),
+        [Cause.NameHeld] = (Blocked(2), NoValue.FramesNameHeld, true, AgentText.FramesNameHeldCause, AgentText.FramesNameHeldFix),
+        [Cause.NoPidfd] = (Blocked(3), NoValue.FramesNeedNewerKernel, true, AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
+        [Cause.NoLayer] = (Blocked(4), NoValue.FramesNeedLayer, true, AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
     };
 
     // Each cause, from Linux's snapshots through the reader that turns frame slots into the game's sensors: FPS takes no
@@ -51,7 +52,7 @@ public sealed class LinuxFrameTests
     [InlineData(Cause.EarlierExtension, Skip = "The GNOME extension's protocol comes with the app in front, block B4.")]
     public async Task LinuxSaysWhyFpsIsMissing(Cause cause)
     {
-        var (slots, why, said) = Causes[cause];
+        var (slots, why, inCatalog, said, fix) = Causes[cause];
         var linux = TestRecordings.Series(TestRecordings.Linux)[0];
         var blocked = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. slots] });
         var presenting = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. FrameSlots.Of([new FrameRate(Game + 1, 1, 60, 16.7, 50, 40)])] });
@@ -59,7 +60,8 @@ public sealed class LinuxFrameTests
         Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
         Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
         Assert.Equal([why, NoValue.NoFrames], new[] { blocked, presenting }.Select(read => Single(read).Why));
-        Assert.Equal([Texts.English.Of(said), null], new[] { blocked, presenting }.Select(FramesNotRead));
+        Assert.Equal([inCatalog ? why : null, NoValue.NoFrames], new[] { blocked, presenting }.Select(Catalog));
+        Assert.Equal([(Texts.English.Of(said), Texts.English.Of(fix)), null], new[] { blocked, presenting }.Select(FramesNotRead));
     }
 
     // The snapshot as Linux's overlay, window and thermi-cli read it, with no game picked from the slots.
@@ -85,7 +87,16 @@ public sealed class LinuxFrameTests
 
     private static ValueAnswer Single(Snapshot read) => Assert.Single(AgentReads.Read([read], ThermiConfig.New, [FpsItem], HostOs.Linux).Values);
 
-    private static string? FramesNotRead(Snapshot read) =>
+    private static NoValue? Catalog(Snapshot read) =>
+        SensorCatalog.Build(read).SelectMany(device => device.Sensors)
+            .SingleOrDefault(row => GameSensors.Is(row.Sensor) && row.Sensor.Name == GameSensors.Fps)?.Why;
+
+    private static (string Cause, string Fix)? FramesNotRead(Snapshot read) =>
         AgentStatus.Of(new AgentFacts(ServiceState.Running, Installed: true, Taken: false, read, Settings: null) { Os = HostOs.Linux })
-            .Problems.SingleOrDefault(problem => problem.Code == AgentProblem.FramesNotRead)?.Cause;
+            .Problems.Where(problem => problem.Code == AgentProblem.FramesNotRead).Select(problem => ((string, string)?)(problem.Cause, problem.Fix))
+            .SingleOrDefault();
+
+    // The slots of a service that cannot read frames, with the state it sends, as a number, for the reason.
+    private static RawSensor[] Blocked(double state) =>
+        [.. FrameSlots.Of(null).Select(sensor => sensor.Type == "state" ? sensor with { Value = state } : sensor)];
 }

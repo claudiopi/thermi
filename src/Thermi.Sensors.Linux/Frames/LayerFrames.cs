@@ -9,8 +9,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// game's FPS as on Windows (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). The service serves the socket
 /// <see cref="ServiceName"/>, a console the one <see cref="Variable"/> names, and none else: a console of a person's own
 /// that took the service's name would keep it from the service. While frames cannot be read, the slots go out without
-/// values and say why where they can, and the log says so once: another process holds the name, tried again each
-/// <see cref="Retry"/>; a kernel before 6.5, which tells no connection's pidfd; or no layer where the Vulkan loader looks.
+/// values and say why where they can, and the log says so once: another process holds the name, a kernel that tells no
+/// connection's pidfd, as before 6.5, or no layer where the Vulkan loader looks; each is tried again each <see cref="Retry"/>.
 /// </summary>
 internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 {
@@ -45,17 +45,10 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             return;
         }
 
-        if (Blocked() is { } block)
-        {
-            _state = (int)block;
-            say(block is FrameBlock.OldKernel
-                ? $"Linux {Environment.OSVersion.Version} tells no connection's process by a pidfd, so no FPS reads."
-                : "No thermi Vulkan layer is installed where the Vulkan loader looks, so no FPS reads until the thermi package is.");
-            return;
-        }
-
         try
         {
+            await UnblockedAsync(say, stop);
+
 #pragma warning disable CA2000 // Kept as the listener, which Dispose disposes.
             var listener = FramesSocket.Listen(name);
 #pragma warning restore CA2000
@@ -141,6 +134,26 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         {
             return false;
         }
+    }
+
+    // A layer installed later, as the thermi package beside thermi-sensors, counts from the next minute on.
+    private async Task UnblockedAsync(Action<string> say, CancellationToken stop)
+    {
+        if (Blocked() is not { } block)
+        {
+            return;
+        }
+
+        _state = (int)block;
+        say(block is FrameBlock.OldKernel
+            ? $"Linux {Environment.OSVersion.Version} tells no connection's process by a pidfd, so no FPS reads."
+            : "No thermi Vulkan layer is installed where the Vulkan loader looks, so no FPS reads until the thermi package is.");
+        while (Blocked() is not null)
+        {
+            await Task.Delay(Retry, time, stop);
+        }
+
+        _state = Counting;
     }
 
     private async Task<Socket> HeldAsync(string held, CancellationToken stop)

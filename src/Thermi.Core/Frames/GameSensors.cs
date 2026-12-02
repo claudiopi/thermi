@@ -68,7 +68,7 @@ public static class GameSensors
         var rates = FrameSlots.Read(snapshot);
         var rate = front is { } process && rates is not null ? RateOf(rates, process) : null;
         var none = rates is not null ? (double?)null
-            : FrameSlots.BlockOf(snapshot) is { } block ? Values[block] : double.NaN;
+            : FrameSlots.BlockOf(snapshot) is { } block && Values.TryGetValue(block, out var said) ? said : double.NaN;
         return snapshot with
         {
             Sensors =
@@ -83,6 +83,9 @@ public static class GameSensors
     }
 
     public static bool Is(RawSensor sensor) => sensor.HardwareType == HardwareType;
+
+    /// <summary>Whether <paramref name="sensor"/> is one of the game's that reads below 0, which says why it reads nothing.</summary>
+    public static bool Says(RawSensor sensor) => Is(sensor) && sensor.Value < 0;
 
     /// <summary>
     /// Whether <paramref name="snapshot"/>'s host reads frames, and where it cannot, why, if it says, from the game's sensors
