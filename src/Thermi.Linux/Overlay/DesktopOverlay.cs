@@ -197,11 +197,11 @@ internal sealed class DesktopOverlay : IDisposable
         return clicks;
     }
 
-    // The overlay paints again for its own clock alone, a glow's next frame, which paints its copies too; the readings' second paints it otherwise.
+    // Each surface paints again for its own clock, a glow's next frame, as its overlay's may be hidden while a copy shows.
     private void Next()
     {
         _frame?.Dispose();
-        _frame = _clock.Glowing && !Shown.Copy ? _parts.Time.CreateTimer(_ => _parts.RequestPaint(), null, OverlayClock.Frame, Timeout.InfiniteTimeSpan) : null;
+        _frame = _clock.Glowing ? _parts.Time.CreateTimer(_ => _parts.RequestPaint(), null, OverlayClock.Frame, Timeout.InfiniteTimeSpan) : null;
     }
 
     /// <summary>
