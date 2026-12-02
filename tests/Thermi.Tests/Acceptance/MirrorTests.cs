@@ -129,7 +129,8 @@ public sealed class MirrorTests
     // duplicate of the overlay mirrors it with no copy's place, so its copies sit at its own spot. On the left taskbar,
     // whose room holds one overlay 1000 px wide but not two, another overlay moved or added beside the copy is refused, as
     // is the copy dropped beside another, while the move fits with overlays 600 px wide or without the mirror, and a crowd
-    // there already stays through an overlay deleted before it, which moves the windows after it along.
+    // there already stays through an overlay deleted before it, which moves the windows after it along. One dropped on the
+    // main taskbar that pushes the overlay along, and with it its copy into another on the left taskbar, is refused too.
     [Fact]
     public void ACopyKeepsItsDropOnItsOwnMonitor()
     {
@@ -156,6 +157,15 @@ public sealed class MirrorTests
         var crowd = cornered with { Overlays = [cornered.Overlays[0], onLeft] };
         var alone = two with { Overlays = [two.Overlays[0] with { Mirror = null }, two.Overlays[1]] };
         var already = two with { Overlays = [two.Overlays[1], two.Overlays[0], onLeft] };
+        var pushing = start with
+        {
+            Overlays =
+            [
+                start.Overlays[0] with { Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = 400 } },
+                new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 900 } },
+                new OverlayConfig { Position = new Position(100, 100) },
+            ],
+        };
         Refusal?[] crowded =
         [
             Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }),
@@ -164,8 +174,9 @@ public sealed class MirrorTests
             Crowding(two, two with { Overlays = [two.Overlays[0], onLeft] }, wide: 600),
             Crowding(alone, alone with { Overlays = [alone.Overlays[0], onLeft] }),
             Crowding(already, OverlayEdits.Delete(already, 0).Config),
+            Crowding(pushing, OverlayEdits.Snap(pushing, 2, new SnapConfig(SnapSpot.Taskbar) { Offset = 300 }).Config, wide: 600),
         ];
-        Assert.Equal([Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, null, null, null], crowded);
+        Assert.Equal([Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, Refusal.NoRoomOnTaskbar, null, null, null, Refusal.NoRoomOnTaskbar], crowded);
 
         var (undone, names) = (new List<ThermiConfig>(), new List<ChangedField?>());
         while (history.UndoName is { } name && history.Undo(undone.Count == 0 ? moved : undone[^1]) is { } step)
