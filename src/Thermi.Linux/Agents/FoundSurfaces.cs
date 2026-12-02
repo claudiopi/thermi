@@ -42,10 +42,7 @@ internal static class FoundSurfaces
         }
     }
 
-    // GLib falls back to the cache folder where the session has no runtime folder, which outlives it: none is kept then.
-    private static string? File() => Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 }
-        ? Path.Combine(GLib.Functions.GetUserRuntimeDir(), "thermi", "surfaces")
-        : null;
+    private static string? File() => RuntimeFolder.File("surfaces");
 
     private static string Display() =>
         $"{Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")}/{Environment.GetEnvironmentVariable("DISPLAY")}";

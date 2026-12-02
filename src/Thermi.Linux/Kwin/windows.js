@@ -11,12 +11,15 @@ const fills = window => {
 };
 
 const shows = window =>
-    !window.minimized && (window.onAllDesktops || window.desktops.includes(workspace.currentDesktop));
+    !window.minimized
+    && (window.onAllDesktops || window.desktops.includes(workspace.currentDesktop))
+    && (window.activities.length === 0 || window.activities.includes(workspace.currentActivity));
 
+// A window between outputs, as one closing, has none, and KWin's area of no output is no area.
 const tell = () => {
     const screens = workspace.screens;
     const windows = workspace.stackingOrder
-        .filter(window => window.normalWindow && window.pid > 0)
+        .filter(window => window.normalWindow && window.pid > 0 && window.output)
         .reverse()
         .slice(0, MOST_WINDOWS)
         .map(window => [window.pid, screens.indexOf(window.output), fills(window), window === workspace.activeWindow, shows(window)]);
