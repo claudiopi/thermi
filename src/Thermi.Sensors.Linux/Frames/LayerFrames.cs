@@ -24,7 +24,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
-    // The kernel whose SO_PEERPIDFD names a connection's process.
+    // First kernel with SO_PEERPIDFD.
     private static readonly Version PidfdKernel = new(6, 5);
 
     // What the slots say while frames are counted, and while they cannot be read for no reason they can give.
