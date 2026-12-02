@@ -23,7 +23,6 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
     // Clutter's, GDK's and X11's Control.
     private const uint Control = 1 << 2;
 
-    // The overlay's surface, among what shows, and the overlay it shows, itself or as a copy, whose edits every gesture makes.
     private readonly int _index;
     private readonly ShownOverlay _shown;
     private readonly OverlayParts _parts;

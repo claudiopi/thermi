@@ -105,10 +105,7 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
 /// </summary>
 internal sealed record DesktopLook(HighContrastColors? HighContrast, Rgb Accent, bool Dark, bool LightPanels);
 
-/// <summary>
-/// What every overlay paints from at a paint: what shows, one overlay per surface with the mirrors' copies, the monitors,
-/// the readings and the desktop's contrast.
-/// </summary>
+/// <summary>What every overlay paints from at a paint; the view holds one overlay per surface, the mirrors' copies too.</summary>
 internal sealed record OverlayPaint(MirrorView View, ConfigProblem? Problem, ShellScreens Screens, TrayInput Input, HighContrastColors? HighContrast)
 {
     public ThermiConfig Config => View.Config;
