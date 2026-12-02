@@ -7,7 +7,7 @@ namespace Thermi.Linux.Tests.Acceptance;
 public sealed partial class OverlayTests
 {
     // An overlay in the top right corner, mirrored, on X11 with two monitors: it shows in that corner of each, a surface of
-    // its own on the second, and nowhere else at the top.
+    // its own on the second, and nowhere else at the top; with the mirror off, the second's surface goes.
     [Fact(Timeout = Bound.Test)]
     public async Task EachMonitorOfAMirrorHasASurfaceOfItsOwn()
     {
@@ -18,11 +18,18 @@ public sealed partial class OverlayTests
         await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [mirrored] }, cancel);
         await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
         var before = await desktop.ScreenshotAsync(cancel);
-        await desktop.ShowThermiAsync([], cancel);
+        var thermi = await desktop.ShowThermiAsync([], cancel);
         var screen = await desktop.ScreenshotAsync(cancel);
+        var unmirrored = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
+        await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [mirrored with { Mirror = null }] }, cancel);
+        await unmirrored;
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
+        var alone = await desktop.ScreenshotAsync(cancel);
 
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920 - 300, 0, 300, 120), cancel));
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (3840 - 300, 0, 300, 120), cancel));
         Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920, 0, 1000, 120), cancel));
+        Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, alone, (1920 - 300, 0, 300, 120), cancel));
+        Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, before, alone, (3840 - 300, 0, 300, 120), cancel));
     }
 }
