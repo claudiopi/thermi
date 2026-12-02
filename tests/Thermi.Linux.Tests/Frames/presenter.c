@@ -1,9 +1,10 @@
 // The tests' game: a Vulkan program that presents at the rate it is given for the seconds it is given, to a headless
 // surface or an X11 window, with whatever layers the loader brings, as a game does. It says its process id first, then,
 // as it ends, how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
-// Usage: presenter <frames a second> <seconds> [headless|xcb|full] [threads <n>] [instances <n>] [fork] [sandbox]
-// xcb presents to a window of its own, which names its process as EWMH asks, and full to one that fills the screen, full
-// screen as it maps.
+// Usage: presenter <frames a second> <seconds> [headless|xcb|full|wayland|wayland-full] [threads <n>] [instances <n>] [fork] [sandbox]
+// xcb presents to an X11 window of its own, which names its process as EWMH asks, and full to one that fills the screen,
+// full screen as it maps; wayland and wayland-full to a Wayland toplevel, full screen for the latter, which the compositor
+// knows the process of from its socket.
 // threads presents from n threads at once, each with a device of its own; instances makes and destroys n instances and
 // devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once;
 // sandbox makes an instance it keeps, then puts on a seccomp filter that kills the process for a socket call, as a
@@ -25,8 +26,16 @@
 #include <unistd.h>
 
 #define VK_USE_PLATFORM_XCB_KHR
+#define VK_USE_PLATFORM_WAYLAND_KHR
 #include <vulkan/vulkan.h>
+#include <wayland-client.h>
 #include <xcb/xcb.h>
+#include "xdg-shell.h"
+
+enum kind { HEADLESS, XCB, WAYLAND };
+
+// The size a Wayland compositor asks of a toplevel, which a swapchain on Wayland takes as its own.
+static VkExtent2D asked = {256, 256};
 
 #define IMAGES 8
 
@@ -53,8 +62,10 @@ static void sleep_until(int64_t at) {
     }
 }
 
-static VkInstance make_instance(int headless) {
-    const char *extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME, headless ? VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME : VK_KHR_XCB_SURFACE_EXTENSION_NAME};
+static VkInstance make_instance(enum kind kind) {
+    const char *extensions[] = {VK_KHR_SURFACE_EXTENSION_NAME, kind == HEADLESS ? VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME
+                                                               : kind == XCB    ? VK_KHR_XCB_SURFACE_EXTENSION_NAME
+                                                                                : VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME};
     VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "presenter", .apiVersion = VK_API_VERSION_1_1};
     VkInstanceCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app, .enabledExtensionCount = 2, .ppEnabledExtensionNames = extensions};
@@ -70,9 +81,101 @@ static xcb_atom_t atom(xcb_connection_t *x, const char *name) {
     return found;
 }
 
-static VkSurfaceKHR make_surface(VkInstance instance, int headless, int full) {
+struct shown {
+    struct wl_display *display;
+    struct wl_compositor *compositor;
+    struct xdg_wm_base *shell;
+    int configured;
+};
+
+static void global_added(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
+    (void)version;
+    struct shown *shown = data;
+    if (strcmp(interface, wl_compositor_interface.name) == 0) {
+        shown->compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 1);
+    } else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
+        shown->shell = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
+    }
+}
+
+static void global_removed(void *data, struct wl_registry *registry, uint32_t name) {
+    (void)data, (void)registry, (void)name;
+}
+
+static void pinged(void *data, struct xdg_wm_base *shell, uint32_t serial) {
+    (void)data;
+    xdg_wm_base_pong(shell, serial);
+}
+
+static void surface_configured(void *data, struct xdg_surface *surface, uint32_t serial) {
+    ((struct shown *)data)->configured = 1;
+    xdg_surface_ack_configure(surface, serial);
+}
+
+static void toplevel_configured(void *data, struct xdg_toplevel *toplevel, int32_t width, int32_t height, struct wl_array *states) {
+    (void)data, (void)toplevel, (void)states;
+    if (width > 0 && height > 0) {
+        asked = (VkExtent2D){(uint32_t)width, (uint32_t)height};
+    }
+}
+
+static void toplevel_closed(void *data, struct xdg_toplevel *toplevel) {
+    (void)data, (void)toplevel;
+}
+
+static const struct wl_registry_listener registry_listener = {.global = global_added, .global_remove = global_removed};
+static const struct xdg_wm_base_listener shell_listener = {.ping = pinged};
+static const struct xdg_surface_listener surface_listener = {.configure = surface_configured};
+static const struct xdg_toplevel_listener toplevel_listener = {.configure = toplevel_configured, .close = toplevel_closed};
+
+// The compositor's pings and configures, answered all along, as a compositor takes a client that answers none for hung.
+static void *dispatch(void *data) {
+    while (wl_display_dispatch(((struct shown *)data)->display) != -1) {
+    }
+    return NULL;
+}
+
+static VkSurfaceKHR make_toplevel(VkInstance instance, int full) {
+    struct shown *shown = calloc(1, sizeof *shown);
+    shown->display = wl_display_connect(NULL);
+    if (shown->display == NULL) {
+        fail("wl_display_connect", VK_ERROR_INITIALIZATION_FAILED);
+    }
+    wl_registry_add_listener(wl_display_get_registry(shown->display), &registry_listener, shown);
+    wl_display_roundtrip(shown->display);
+    if (shown->compositor == NULL || shown->shell == NULL) {
+        fail("xdg_wm_base", VK_ERROR_EXTENSION_NOT_PRESENT);
+    }
+    xdg_wm_base_add_listener(shown->shell, &shell_listener, NULL);
+    struct wl_surface *window = wl_compositor_create_surface(shown->compositor);
+    struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(shown->shell, window);
+    xdg_surface_add_listener(xdg, &surface_listener, shown);
+    struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg);
+    xdg_toplevel_add_listener(toplevel, &toplevel_listener, NULL);
+    xdg_toplevel_set_title(toplevel, "presenter");
+    if (full) {
+        xdg_toplevel_set_fullscreen(toplevel, NULL);
+    }
+    wl_surface_commit(window);
+    while (!shown->configured && wl_display_dispatch(shown->display) != -1) {
+    }
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, dispatch, shown) != 0) {
+        fail("pthread_create", VK_ERROR_INITIALIZATION_FAILED);
+    }
+    pthread_detach(thread);
+    VkWaylandSurfaceCreateInfoKHR info = {.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, .display = shown->display, .surface = window};
     VkSurfaceKHR surface;
-    if (headless) {
+    check("vkCreateWaylandSurfaceKHR", vkCreateWaylandSurfaceKHR(instance, &info, NULL, &surface));
+    return surface;
+}
+
+static VkSurfaceKHR make_surface(VkInstance instance, enum kind kind, int full) {
+    VkSurfaceKHR surface;
+    if (kind == WAYLAND) {
+        return make_toplevel(instance, full);
+    }
+    if (kind == HEADLESS) {
         PFN_vkCreateHeadlessSurfaceEXT create = (PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(instance, "vkCreateHeadlessSurfaceEXT");
         VkHeadlessSurfaceCreateInfoEXT info = {.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
         check("vkCreateHeadlessSurfaceEXT", create ? create(instance, &info, NULL, &surface) : VK_ERROR_EXTENSION_NOT_PRESENT);
@@ -137,7 +240,7 @@ static VkSwapchainKHR make_swapchain(struct device *device, VkSurfaceKHR surface
     if (formats == 0 || (listed != VK_SUCCESS && listed != VK_INCOMPLETE)) {
         fail("vkGetPhysicalDeviceSurfaceFormatsKHR", listed);
     }
-    VkExtent2D extent = capabilities.currentExtent.width == UINT32_MAX ? (VkExtent2D){256, 256} : capabilities.currentExtent;
+    VkExtent2D extent = capabilities.currentExtent.width == UINT32_MAX ? asked : capabilities.currentExtent;
     uint32_t wanted = capabilities.minImageCount + 1;
     if (capabilities.maxImageCount && wanted > capabilities.maxImageCount) {
         wanted = capabilities.maxImageCount;
@@ -193,7 +296,7 @@ static void record(struct device *device, VkSwapchainKHR swapchain, uint32_t ima
 struct run {
     double rate;
     double seconds;
-    int headless;
+    enum kind kind;
     int full;
     long presents;
     long unlike;
@@ -201,8 +304,8 @@ struct run {
 };
 
 // Each instance and device made and gone again, as an app that only looks at the GPUs does.
-static void look_at_devices(int headless) {
-    VkInstance instance = make_instance(headless);
+static void look_at_devices(enum kind kind) {
+    VkInstance instance = make_instance(kind);
     uint32_t count = 1;
     VkPhysicalDevice physical;
     VkResult enumerated = vkEnumeratePhysicalDevices(instance, &count, &physical);
@@ -219,8 +322,8 @@ static void look_at_devices(int headless) {
 
 static void *present_for(void *argument) {
     struct run *run = argument;
-    VkInstance instance = make_instance(run->headless);
-    VkSurfaceKHR surface = make_surface(instance, run->headless, run->full);
+    VkInstance instance = make_instance(run->kind);
+    VkSurfaceKHR surface = make_surface(instance, run->kind, run->full);
     struct device device = make_device(instance, surface);
     uint32_t images;
     VkSwapchainKHR swapchain = make_swapchain(&device, surface, &images);
@@ -297,15 +400,18 @@ static void sandbox(void) {
 
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb|full] [threads <n>] [instances <n>] [fork] [sandbox]\n");
+        fprintf(stderr, "Usage: presenter <frames a second> <seconds> [headless|xcb|full|wayland|wayland-full] [threads <n>] [instances <n>] [fork] [sandbox]\n");
         return 2;
     }
-    struct run base = {.rate = atof(argv[1]), .seconds = atof(argv[2]), .headless = 1};
+    struct run base = {.rate = atof(argv[1]), .seconds = atof(argv[2]), .kind = HEADLESS};
     int threads = 1, instances = 0, forks = 0, sandboxed = 0;
     for (int i = 3; i < argc; i++) {
         if (strcmp(argv[i], "xcb") == 0 || strcmp(argv[i], "full") == 0) {
-            base.headless = 0;
+            base.kind = XCB;
             base.full = strcmp(argv[i], "full") == 0;
+        } else if (strcmp(argv[i], "wayland") == 0 || strcmp(argv[i], "wayland-full") == 0) {
+            base.kind = WAYLAND;
+            base.full = strcmp(argv[i], "wayland-full") == 0;
         } else if (strcmp(argv[i], "threads") == 0 && i + 1 < argc) {
             threads = atoi(argv[++i]);
         } else if (strcmp(argv[i], "instances") == 0 && i + 1 < argc) {
@@ -321,10 +427,10 @@ int main(int argc, char **argv) {
     fflush(stdout);
 
     for (int i = 0; i < instances; i++) {
-        look_at_devices(base.headless);
+        look_at_devices(base.kind);
     }
     // Kept to the end, so the loader keeps the layer, which decided before the filter, loaded.
-    VkInstance kept = sandboxed ? make_instance(base.headless) : VK_NULL_HANDLE;
+    VkInstance kept = sandboxed ? make_instance(base.kind) : VK_NULL_HANDLE;
     if (sandboxed) {
         sandbox();
     }

@@ -32,8 +32,7 @@ public sealed class GameInFrontTests
         var cancel = TestContext.Current.CancellationToken;
         var kind = desktop switch
         {
-            // The extension tells the windows as on Wayland, where the tests' presenter, an X11 client, shows on no screen.
-            Desktop.Gnome => DesktopKind.GnomeX11,
+            Desktop.Gnome => DesktopKind.Gnome,
             Desktop.Kwin => DesktopKind.KWin,
             Desktop.Sway => DesktopKind.Sway,
             Desktop.X11 => DesktopKind.X11,
@@ -45,11 +44,16 @@ public sealed class GameInFrontTests
         var thermi = await shown.ShowThermiAsync([], cancel);
 
         var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, game) = await layer.PresentAsync(60, 60, cancel, ["full"], steam);
+        // An X11 client on X11, a Wayland one elsewhere, as a game is: the session's X server is none of the compositor's.
+        var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
+        var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
         var first = await picked;
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
-        var (_, other) = await layer.PresentAsync(90, 30, cancel, ["xcb"], steam);
-        var activated = await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(other), "windowactivate", "--sync"], cancel: cancel);
+        var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
+        // A new window takes the keys as it maps on Wayland, which lets no tool give them.
+        var activated = desktop == Desktop.X11
+            ? await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(other), "windowactivate", "--sync"], cancel: cancel)
+            : new Ran(0, "", "");
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
 
