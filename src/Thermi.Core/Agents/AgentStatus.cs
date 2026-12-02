@@ -114,6 +114,8 @@ public enum AgentText
     FramesOldKernelFix,
     FramesNoLayerCause,
     FramesNoLayerFix,
+    FramesConsoleCause,
+    FramesConsoleFix,
 }
 
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
@@ -196,7 +198,8 @@ public static class AgentStatus
             problems.Add(AgentProblem.SettingsBroken);
         }
 
-        var (framesRead, framesBlock) = facts.Latest is { } snapshot ? GameSensors.FramesOf(snapshot) : (false, null);
+        // With no snapshot, the service's own problem is the one to say.
+        var (framesRead, framesBlock) = facts.Latest is { } snapshot ? GameSensors.FramesOf(snapshot) : (true, null);
         if (facts.Os == HostOs.MacOS || (facts.Os == HostOs.Linux && !framesRead))
         {
             problems.Add(AgentProblem.FramesNotRead);
@@ -264,6 +267,7 @@ public static class AgentStatus
         [FrameBlock.NameHeld] = (AgentText.FramesNameHeldCause, AgentText.FramesNameHeldFix),
         [FrameBlock.OldKernel] = (AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
         [FrameBlock.NoLayer] = (AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
+        [FrameBlock.Console] = (AgentText.FramesConsoleCause, AgentText.FramesConsoleFix),
     };
 
     private static (AgentText Cause, AgentText Fix)? OnLinux(

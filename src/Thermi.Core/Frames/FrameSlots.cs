@@ -5,8 +5,8 @@ namespace Thermi.Core.Frames;
 
 /// <summary>
 /// A second's frame rates as the pipe carries them: fixed slots of sensors, a slot's process id, its parent's, its FPS, its
-/// frame time and its two lows as values, and one sensor that says whether the service could read frames, or had no rights
-/// to try. The slots never change their ids or names, so the pipe keeps sending values alone
+/// frame time and its two lows as values, and one sensor that says whether the service could read frames, or why not
+/// (<see cref="FrameBlock"/>). The slots never change their ids or names, so the pipe keeps sending values alone
 /// (docs/adr/0012-sensor-pipe-catalog-once.md), and they never leave the reader: <see cref="GameSensors"/> turns them into
 /// the game's own sensors. A service of an earlier version sends no lows, which then read as unknown, never as 0.
 /// </summary>
@@ -37,7 +37,7 @@ public static class FrameSlots
 
     /// <summary>Why <paramref name="snapshot"/>'s host cannot read frames, where it said; null where it reads them or gave no reason.</summary>
     public static FrameBlock? BlockOf(Snapshot snapshot) =>
-        State(snapshot) is { } state && state is not ReadState && Enum.IsDefined((FrameBlock)(int)state) ? (FrameBlock)(int)state : null;
+        State(snapshot) is { } state && double.IsInteger(state) && Enum.IsDefined((FrameBlock)(int)state) ? (FrameBlock)(int)state : null;
 
     private static IEnumerable<RawSensor> Of(IReadOnlyList<FrameRate>? rates, double? state)
     {
@@ -112,4 +112,7 @@ public enum FrameBlock
 
     /// <summary>A Linux service with no thermi Vulkan layer installed beside it, as <c>thermi-sensors</c> alone.</summary>
     NoLayer = 4,
+
+    /// <summary>A <c>thermi-sensors --console</c> of a person's own on Linux, which leaves the frames to the service.</summary>
+    Console = 5,
 }

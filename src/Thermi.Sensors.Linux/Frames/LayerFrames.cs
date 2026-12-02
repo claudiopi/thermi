@@ -24,9 +24,6 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
 
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
-    // First kernel with SO_PEERPIDFD.
-    private static readonly Version PidfdKernel = new(6, 5);
-
     // What the slots say while frames are counted, and while they cannot be read for no reason they can give.
     private const int Counting = -1;
     private const int Failed = -2;
@@ -52,8 +49,8 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         {
             _state = (int)block;
             say(block is FrameBlock.OldKernel
-                ? $"Linux {Environment.OSVersion.Version} tells no connection's process, so no FPS reads before Linux 6.5."
-                : "No thermi Vulkan layer is installed, so no FPS reads until the thermi package is.");
+                ? $"Linux {Environment.OSVersion.Version} tells no connection's process by a pidfd, so no FPS reads."
+                : "No thermi Vulkan layer is installed where the Vulkan loader looks, so no FPS reads until the thermi package is.");
             return;
         }
 
@@ -90,12 +87,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     public Snapshot With(Snapshot read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        if (name is null)
-        {
-            return read;
-        }
-
-        var state = _state;
+        var state = name is null ? (int)FrameBlock.Console : _state;
         var slots = state == Counting ? FrameSlots.Of(_tally.Close(FramesSocket.Now(time) - Lag.TotalMilliseconds))
             : state == Failed ? FrameSlots.Of(null)
             : FrameSlots.Blocked((FrameBlock)state);
@@ -105,23 +97,51 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     public void Dispose() => _listener?.Dispose();
 
     private static FrameBlock? Blocked() =>
-        Environment.OSVersion.Version < PidfdKernel ? FrameBlock.OldKernel
+        !TellsPidfds() ? FrameBlock.OldKernel
         : !LayerFolders().Any(Holds) ? FrameBlock.NoLayer
         : null;
 
-    // Where the Vulkan loader looks for implicit layers, as its own search names them: the package's under the data
-    // folders, a person's own, and /etc's.
-    private static IEnumerable<string> LayerFolders()
+    // Asked of the kernel, as a distribution may bring SO_PEERPIDFD to a kernel older than 6.5: one that knows the option
+    // finds no peer on a socket that never connected, and one that does not, no option.
+    private static bool TellsPidfds()
     {
-        var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? data
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        var shared = Environment.GetEnvironmentVariable("XDG_DATA_DIRS") is { Length: > 0 } dirs ? dirs : "/usr/local/share:/usr/share";
-        return new[] { home, "/etc" }.Concat(shared.Split(':', StringSplitOptions.RemoveEmptyEntries))
-            .Select(folder => Path.Combine(folder, "vulkan", "implicit_layer.d"));
+        using var probe = new Socket(AddressFamily.Unix, SocketType.Seqpacket, ProtocolType.Unspecified);
+        try
+        {
+            probe.GetRawSocketOption(PeerProcess.SocketLevel, PeerProcess.PeerPidfd, new byte[sizeof(int)]);
+            return true;
+        }
+        catch (SocketException ex)
+        {
+            return ex.SocketErrorCode != SocketError.ProtocolOption;
+        }
     }
 
-    private static bool Holds(string folder) =>
-        Directory.Exists(folder) && Directory.EnumerateFiles(folder, "thermi_frames*.json").Any();
+    // The folders the Vulkan loader looks in for implicit layers, the package's among them; the data and configuration
+    // homes are a console's or a test's, as the service's user has no home.
+    private static IEnumerable<string> LayerFolders()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] homes = [Named("XDG_CONFIG_HOME", Path.Combine(home, ".config")), Named("XDG_DATA_HOME", Path.Combine(home, ".local", "share"))];
+        var shared = $"{Named("XDG_CONFIG_DIRS", "/etc/xdg")}:/etc:{Named("XDG_DATA_DIRS", "/usr/local/share:/usr/share")}";
+        return homes.Concat(shared.Split(':', StringSplitOptions.RemoveEmptyEntries)).Select(folder => Path.Combine(folder, "vulkan", "implicit_layer.d"));
+    }
+
+    private static string Named(string variable, string otherwise) =>
+        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } value ? value : otherwise;
+
+    // A folder that cannot be read holds no layer the loader could load either.
+    private static bool Holds(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "thermi_frames*.json").Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     private async Task<Socket> HeldAsync(string held, CancellationToken stop)
     {

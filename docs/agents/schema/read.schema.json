@@ -79,6 +79,7 @@
               "frames-name-held",
               "frames-need-newer-kernel",
               "frames-need-layer",
+              "frames-from-console",
               "no-lows",
               "ping-off",
               "ping-timed-out",

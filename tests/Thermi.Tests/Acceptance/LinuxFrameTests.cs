@@ -41,7 +41,7 @@ public sealed class LinuxFrameTests
     };
 
     // Each cause, from Linux's snapshots through the reader that turns frame slots into the game's sensors: FPS takes no
-    // room in the overlay, the window shows it missing, never 0, and a read and status say why,
+    // room in the overlay, nor does the frame time, the window shows both missing, never 0, and a read and status say why,
     // unlike while frames are read and the app in front presents through no layer, which reads as nothing presenting.
     [Theory] // Rows: each a cause the person is told apart.
     [InlineData(Cause.EarlierService)]
@@ -56,8 +56,8 @@ public sealed class LinuxFrameTests
         var blocked = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. slots] });
         var presenting = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. FrameSlots.Of([new FrameRate(Game + 1, 1, 60, 16.7, 50, 40)])] });
 
-        Assert.Equal([null, null], new[] { blocked, presenting }.Select(read => Fps(read, windowOpen: false)));
-        Assert.Equal([ReadingFormatter.Missing, ReadingFormatter.Missing], new[] { blocked, presenting }.Select(read => Fps(read, windowOpen: true)));
+        Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
+        Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
         Assert.Equal([why, NoValue.NoFrames], new[] { blocked, presenting }.Select(read => Single(read).Why));
         Assert.Equal([Texts.English.Of(said), null], new[] { blocked, presenting }.Select(FramesNotRead));
     }
@@ -74,9 +74,14 @@ public sealed class LinuxFrameTests
         return read;
     }
 
-    private static string? Fps(Snapshot read, bool windowOpen) =>
-        OverlayLayout.Build(OverlayConfig.First, SensorMap.Read(read, OverlayConfig.First), English, windowOpen: windowOpen)
-            .SingleOrDefault(item => item.Id == Metrics.Fps.Id)?.Value;
+    // What the default overlay with a frame time item shows of FPS and the frame time.
+    private static string?[] Shown(Snapshot read, bool windowOpen)
+    {
+        var frameTime = new ItemConfig { Id = Metrics.FrameTime.Id, Metric = Metrics.FrameTime.Id };
+        var overlay = OverlayConfig.First with { Items = [.. OverlayConfig.First.Items, frameTime] };
+        var items = OverlayLayout.Build(overlay, SensorMap.Read(read, overlay), English, windowOpen: windowOpen);
+        return [.. new[] { Metrics.Fps, Metrics.FrameTime }.Select(metric => items.SingleOrDefault(item => item.Id == metric.Id)?.Value)];
+    }
 
     private static ValueAnswer Single(Snapshot read) => Assert.Single(AgentReads.Read([read], ThermiConfig.New, [FpsItem], HostOs.Linux).Values);
 

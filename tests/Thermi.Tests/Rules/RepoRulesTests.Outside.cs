@@ -48,6 +48,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.App/Sensors/SensorReader.cs"] = "the Unix socket of the sensor service on this PC, on Linux and macOS, which reaches no network",
         ["Thermi.Sensors.Linux/Serving/SocketServer.cs"] = "the sensor service's own Unix socket, which only this PC reaches",
         ["Thermi.Sensors.Linux/Frames/FramesSocket.cs"] = "the abstract Unix socket thermi's Vulkan layer tells, which only this PC reaches",
+        ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "a Unix socket never connected, asked whether the kernel tells a peer's pidfd",
         ["Thermi.Sensors.Linux/Serving/Systemd.cs"] = "the sensor service's Unix socket as systemd hands it, which only this PC reaches",
         ["Thermi.App/Ping/IcmpEcho.cs"] = "the ping an item asks for, one echo a second to the person's host (docs/adr/0020-ping.md)",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping on Linux, over the datagram ICMP socket a user may open (docs/adr/0020-ping.md)",

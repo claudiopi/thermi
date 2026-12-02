@@ -140,6 +140,23 @@ internal sealed class LayerRun : IAsyncDisposable
     public Task<List<FrameRate>> RatesOfAsync(int process, double seconds, CancellationToken cancel) =>
         RatesOfAsync(told => told == process, seconds, cancel);
 
+    /// <summary>Why the service says it cannot read frames, from the first snapshot with frame slots; null while it reads them.</summary>
+    public async Task<FrameBlock?> BlockAsync(CancellationToken cancel)
+    {
+        var from = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
+        {
+            if (_sensors?.Latest is { } snapshot && snapshot.Sensors.Any(FrameSlots.Is))
+            {
+                return FrameSlots.BlockOf(snapshot);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+
+        throw new TimeoutException($"The service sent no frame slots within {Bound.LineSeconds} s.");
+    }
+
     /// <summary>Whether the service's snapshots carry frame slots that it reads.</summary>
     public bool ReadsFrames => _sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is not null;
 
@@ -163,10 +180,20 @@ internal sealed class LayerRun : IAsyncDisposable
         _reading.Dispose();
     }
 
-    private async Task ServeAsync(CancellationToken cancel)
+    /// <summary>
+    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it a home where the Vulkan loader
+    /// finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
+    /// </summary>
+    public async Task ServeAsync(CancellationToken cancel, bool layerless = false)
     {
         string[] serve = ["--console", "--root", Built.Tree(SensorFeed.Desktop)];
         var environment = new Dictionary<string, string> { ["THERMI_FRAMES_SOCKET"] = Socket };
+        if (layerless)
+        {
+            var bare = Directory.CreateDirectory(Path.Combine(Session.Home, "layerless")).FullName;
+            (environment["XDG_DATA_HOME"], environment["XDG_CONFIG_HOME"]) = (bare, bare);
+        }
+
         Service = Installed
             ? await Session.StartAsync(Apart()[0], [.. Apart().Skip(1), Built.Program("thermi-sensors"), .. serve], environment, cancel).ConfigureAwait(false)
             : await Session.StartAsync(Built.Program("thermi-sensors"), serve, environment, cancel).ConfigureAwait(false);

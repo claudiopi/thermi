@@ -74,6 +74,9 @@ public enum NoValue
     /// <summary>The game's sensors on Linux where no thermi Vulkan layer is installed, as with <c>thermi-sensors</c> alone.</summary>
     FramesNeedLayer,
 
+    /// <summary>The game's sensors from a <c>thermi-sensors --console</c> of a person's own on Linux, which reads no frames.</summary>
+    FramesFromConsole,
+
     /// <summary>The game's lows from a service of an earlier version, which reads FPS but sends no lows.</summary>
     NoLows,
 
@@ -379,6 +382,7 @@ public static class SensorCatalog
         [GameSensors.NameHeld] = NoValue.FramesNameHeld,
         [GameSensors.OldKernel] = NoValue.FramesNeedNewerKernel,
         [GameSensors.NoLayer] = NoValue.FramesNeedLayer,
+        [GameSensors.Console] = NoValue.FramesFromConsole,
         [GameSensors.NoLows] = NoValue.NoLows,
     };
 

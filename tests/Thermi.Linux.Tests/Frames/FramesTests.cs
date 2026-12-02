@@ -1,3 +1,5 @@
+using Thermi.Core.Frames;
+
 namespace Thermi.Linux.Tests.Frames;
 
 /// <summary>
@@ -87,6 +89,11 @@ public sealed class FramesTests
         await using var layer = await LayerRun.StartAsync(session, cancel, serve: serves);
         var environment = layer.Game();
         var other = await OtherServerAsync(layer, meets, environment, cancel);
+        // A service that finds no layer where the loader looks serves no name, so the layer meets none; one that finds the
+        // test's name held says so, and lets the holder be.
+        var block = meets is Meets.NoService or Meets.StoppedReading
+            ? await BlockOfLateServiceAsync(layer, layerless: meets == Meets.NoService, cancel)
+            : null;
         if (meets == Meets.Switch)
         {
             environment["THERMI_FRAMES_DISABLE"] = "1";
@@ -116,6 +123,14 @@ public sealed class FramesTests
         {
             Assert.Equal("received 0", (await other!.ToEndAsync(cancel)).Out.Trim().Split('\n')[^1]);
         }
+
+        Assert.Equal(meets == Meets.NoService ? FrameBlock.NoLayer : meets == Meets.StoppedReading ? FrameBlock.NameHeld : null, block);
+    }
+
+    private static async Task<FrameBlock?> BlockOfLateServiceAsync(LayerRun layer, bool layerless, CancellationToken cancel)
+    {
+        await layer.ServeAsync(cancel, layerless);
+        return await layer.BlockAsync(cancel);
     }
 
     [Theory(Timeout = Bound.Test)] // Rows: each a way a client that is no layer could take more of the service, or tell frames for another.
