@@ -106,3 +106,13 @@ export function placeText(overlay: Overlay, shown: readonly Monitor[], say: Say,
 export function displayName(display: Monitor, index: number, say: Say): string {
   return display.primary ? say('OverlayPageText.MainDisplay', index + 1) : say('OverlayPageText.DisplayName', index + 1);
 }
+
+/**
+ * What the map draws as boxes for an overlay: its copies, and a free one with copies itself, which they keep on its
+ * monitor; a snapped overlay shows as its spot.
+ */
+export function mapWindows(places: readonly (OverlayPlace | null)[], overlay: number, free: boolean): OverlayPlace[] {
+  const copies = places.flatMap((each) => (each?.copyOf === overlay ? [each] : []));
+  const own = free && copies.length > 0 ? places[overlay] : null;
+  return own === null || own === undefined ? copies : [own, ...copies];
+}

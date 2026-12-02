@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -7,10 +6,10 @@ using Thermi.App.Painting;
 using Thermi.App.SettingsFile;
 using Thermi.App.Window;
 using Thermi.Core.Bridge;
-using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.FirstRun;
 using Thermi.Core.Settings;
+using Thermi.Tests.Bridge;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -88,7 +87,7 @@ public sealed class FirstPlaceTests
         }
     }
 
-    private static FirstMeasures Measures(Layout layout, Func<Task<TaskbarThings?>> things) => new(things, () => [layout.Screen], () => new Wide());
+    private static FirstMeasures Measures(Layout layout, Func<Task<TaskbarThings?>> things) => new(things, () => [layout.Screen], Wide);
 
     // Where the first overlay shows at its widest once the first start wrote its settings, read back from the file.
     private static async Task<OverlayPlace> WrittenAsync(string file, FirstMeasures measures, Layout layout, FakeTimeProvider time)
@@ -105,7 +104,7 @@ public sealed class FirstPlaceTests
 
         await writing;
         var config = ThermiConfigJson.Read(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).Config;
-        return OverlayPlaces.Of(config, FirstPlacing.InputOf(config), [layout.Screen], () => new Wide())[0]!;
+        return OverlayPlaces.Of(config, FirstPlacing.InputOf(config), [layout.Screen], Wide)[0]!;
     }
 
     // A host whose taskbar never answers, as UI Automation hung on it.
@@ -116,22 +115,7 @@ public sealed class FirstPlaceTests
     }
 
     // An overlay 70 px wide an item and 30 high at 100 %, its items one under another when it stands upright.
-    private sealed class Wide : IOverlayPainter
-    {
-        public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
-
-        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) =>
-            look.Orientation == Orientation.Vertical
-                ? new((int)(70 * scale), (int)(30 * items.Count * scale))
-                : new((int)(70 * items.Count * scale), (int)(30 * scale));
-
-        public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => throw new NotSupportedException();
-
-        public PaintedPicture Stopped(string text, OverlayLook look, float scale, IReadOnlyList<OverlayItem> beside) => throw new NotSupportedException();
-
-        public void Dispose()
-        {
-            // It holds nothing.
-        }
-    }
+    private static IOverlayPainter Wide() => new MeasuringPainter((items, look, scale) => look.Orientation == Orientation.Vertical
+        ? new((int)(70 * scale), (int)(30 * items.Count * scale))
+        : new((int)(70 * items.Count * scale), (int)(30 * scale)));
 }
