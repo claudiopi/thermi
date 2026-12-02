@@ -105,6 +105,9 @@ public sealed record OverlayConfig(double Size = 1)
     /// <summary>A free position, in physical pixels of the whole desktop (all monitors).</summary>
     public Position? Position { get; init; }
 
+    /// <summary>The other monitors it shows a copy on, or null for its own alone.</summary>
+    public MirrorConfig? Mirror { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Visibility Visibility { get; init; }
 
