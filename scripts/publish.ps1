@@ -2,9 +2,14 @@
 <#
 .SYNOPSIS
 Builds one version of thermi for one processor as it installs and updates: both programs self-contained in one folder,
-with their launchers inside. scripts/install.ps1, the pack and the MSI of scripts/updates.ps1 dot-source it, so all
-three build the same files.
+with their launchers, thermi's license and the third-party notices inside. scripts/install.ps1, the pack and the MSI
+of scripts/updates.ps1 dot-source it, so all three build the same files.
 #>
+
+# thermi's license, and the notices of what ships with each license's text, which go beside the programs as the LGPL-2.1
+# of the PawnIO modules inside LibreHardwareMonitorLib asks of every copy: the MSI installs what the folder holds, and an
+# update's zip is the folder.
+$NoticeFiles = 'LICENSE', 'THIRD-PARTY-NOTICES.md'
 
 # A public key's PEM holds its SubjectPublicKeyInfo in base64, which the service takes as it is.
 function Get-PublicKey([string]$Folder, [string]$Name) {
@@ -53,12 +58,21 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
     }
 
     Assert-VendorsSigned $Out
+    foreach ($file in $NoticeFiles) { Copy-Item (Join-Path $root $file) $Out }
 
     # Every program and its launcher, as src/Thermi.Core/Install/InstallLayout.cs lists them: an update without one is refused.
     foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
         foreach ($file in "$program.exe", "launchers/$program.exe") {
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
+    }
+}
+
+# Fails on a folder without the publish's copy of each: the MSIs and every update's catalog are made from a folder
+# another step may have changed, SignPath's output.
+function Assert-Notices([string]$Folder) {
+    foreach ($file in $NoticeFiles) {
+        if (-not (Test-Path (Join-Path $Folder $file))) { throw "$Folder has no $file." }
     }
 }
 
@@ -112,6 +126,7 @@ function Assert-NoCrashTest([string]$Folder) {
 # box of updates on its first page, which -Updates $true forces, for the CI to build it from a build with none.
 function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser,
     [bool]$Updates = (Test-Metadata $Folder 'ThermiUpdatesFrom')) {
+    Assert-Notices $Folder
     $root = Split-Path $PSScriptRoot -Parent
     $numbers = ($Version -split '-')[0]
     $scope, $suffix = if ($PerUser) { 'perUser', '-user' } else { 'perMachine', '' }
