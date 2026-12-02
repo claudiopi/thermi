@@ -10,8 +10,8 @@
     },
     {
       "id": "A2",
-      "covers": ["R4", "R7"],
-      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back.",
+      "covers": ["R4", "R5", "R7"],
+      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while a crowd already there stays through an overlay deleted before it.",
       "check": "ACopyKeepsItsDropOnItsOwnMonitor",
       "passes": true
     },
@@ -25,7 +25,7 @@
     {
       "id": "A4",
       "covers": ["R1", "R2", "R4", "R5"],
-      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an app in front is full screen on one monitor, a pill lifted on a copy is dropped back on it past the next, a monitor goes and comes back, and a copy is dragged on its monitor, then each monitor has a window of its own showing the same items at its corner and scale, only the full screen's copy hides, the new order is written and shows on all three, the gone monitor's window goes and comes back, and the copy keeps its drop as its own place while the overlay stays.",
+      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an app in front is full screen on one monitor, a pill lifted on a copy is dropped back on it past the next, \"Copy as image\" is chosen in that copy's menu, a monitor goes and comes back, and a copy is dragged on its monitor, then each monitor has a window of its own showing the same items at its corner and scale, only the full screen's copy hides, the new order is written and shows on all three, the picture copied is that copy's, at its scale, the gone monitor's window goes and comes back, and the copy keeps its drop as its own place while the overlay stays.",
       "check": "EachMonitorOfAMirrorHasAWindowOfItsOwn",
       "passes": true
     },

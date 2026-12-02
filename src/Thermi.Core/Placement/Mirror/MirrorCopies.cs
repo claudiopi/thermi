@@ -66,7 +66,7 @@ public static class MirrorCopies
     /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them for the overlays, every window,
     /// <paramref name="shown"/>, boxing the others as they show now, the copies after the overlays, and <paramref name="fit"/>
     /// measuring each overlay of the settings it is given. A copy keeps its room on a taskbar as an overlay does: an edit
-    /// that moves a copy, or an overlay, onto a taskbar a copy leaves no room on is refused, one that adds an overlay too.
+    /// that puts a copy, or an overlay, where it was not, on a taskbar a copy leaves no room on, is refused.
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
@@ -78,9 +78,7 @@ public static class MirrorCopies
             return settled;
         }
 
-        // Each window matched to the one it was, by what it shows, the new ones last: an overlay added moves every copy along.
-        var wasAt = was.Shown.Select((window, at) => (window, at)).ToDictionary(each => each.window, each => each.at);
-        var matched = now.Shown.Select((window, at) => (Was: wasAt.GetValueOrDefault(window, -1), At: at)).ToList();
+        var matched = Matched(was.Config.Overlays, now.Config.Overlays);
         var kept = matched.Where(each => each.Was >= 0).ToList();
         List<OverlayConfig> overlays = [.. kept.Concat(matched.Where(each => each.Was < 0)).Select(each => now.Config.Overlays[each.At])];
         var measure = fit(now.Config with { Overlays = overlays });
@@ -88,6 +86,25 @@ public static class MirrorCopies
         var crowded = TaskbarRow.Crowded(
             [.. kept.Select(each => was.Config.Overlays[each.Was])], overlays, screens, natural, [.. kept.Select(each => shown.ElementAtOrDefault(each.Was))]);
         return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
+    }
+
+    // Each window matched to one that was at the same place, the rest moved or new: a place, not an index, tells, as an
+    // overlay added, removed or merged moves every window after it along.
+    private static List<(int Was, int At)> Matched(IReadOnlyList<OverlayConfig> was, IReadOnlyList<OverlayConfig> now)
+    {
+        var free = Enumerable.Range(0, was.Count).ToList();
+        var matched = new List<(int Was, int At)>();
+        for (var at = 0; at < now.Count; at++)
+        {
+            var same = free.FindIndex(each => was[each].Snap == now[at].Snap && was[each].Position == now[at].Position);
+            matched.Add((same < 0 ? -1 : free[same], at));
+            if (same >= 0)
+            {
+                free.RemoveAt(same);
+            }
+        }
+
+        return matched;
     }
 
     /// <summary>
