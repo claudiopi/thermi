@@ -237,6 +237,8 @@ jobs:
         run: |
           New-Item msi -ItemType Directory | Out-Null
           . ./scripts/publish.ps1
+          # A release names its channel, so its MSIs ask whether to check for updates (spec 004, R36).
+          if (-not (Test-Metadata signed 'ThermiUpdatesFrom')) { throw 'The signed build names no update channel.' }
           Build-Msi signed $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR.msi"
           Build-Msi signed $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
       - id: msi
