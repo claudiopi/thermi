@@ -35,7 +35,7 @@ public sealed class SoakTests : IDisposable
     [InlineData("nothing watched", true)]
     [InlineData("an overlay flat over its budget", true)]
     [InlineData("a Linux service flat over its budget", true)]
-    public async Task ARunFailsOnlyWhenSomethingGrows(string run, bool fails)
+    public async Task ARunFailsOnlyWhenSomethingGrowsOrHoldsPastItsBudget(string run, bool fails)
     {
         var csv = Path.Combine(_folder, "run.csv");
         await File.WriteAllTextAsync(csv, Samples(run), TestContext.Current.CancellationToken);
