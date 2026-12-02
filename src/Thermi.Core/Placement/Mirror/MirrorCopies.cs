@@ -83,7 +83,7 @@ public static class MirrorCopies
 
         // Each window beside the one it was, in its own order, which a taskbar's row breaks ties by; one new or moved beside
         // a place no window held, so it counts as moved.
-        var matched = Matched(was, now);
+        var matched = TaskbarRow.Matched(was.Config.Overlays, now.Config.Overlays, (had, at) => was.Shown[had].Equals(now.Shown[at]));
         var overlays = now.Config.Overlays;
         var measure = fit(now.Config);
         var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
@@ -94,34 +94,6 @@ public static class MirrorCopies
             natural,
             [.. matched.Select(had => had >= 0 ? shown.ElementAtOrDefault(had) : null)]);
         return crowded ? new EditResult(before, Refusal.NoRoomOnTaskbar) : settled;
-    }
-
-    // The window each one was, at the same place, or -1 for one moved or new: itself first, then any other there, as an
-    // overlay added, removed or merged moves every window after it along.
-    private static int[] Matched(MirrorView was, MirrorView view)
-    {
-        var (had, now) = (was.Config.Overlays, view.Config.Overlays);
-        var free = Enumerable.Range(0, had.Count).ToList();
-        var matched = Enumerable.Repeat(-1, now.Count).ToArray();
-        bool Same(int before, int at)
-        {
-            return Equals(had[before].Snap, now[at].Snap) && Equals(had[before].Position, now[at].Position);
-        }
-
-        foreach (var itself in new[] { true, false })
-        {
-            for (var at = 0; at < now.Count; at++)
-            {
-                var same = matched[at] < 0 ? free.FindIndex(each => Same(each, at) && (!itself || was.Shown[each].Equals(view.Shown[at]))) : -1;
-                if (same >= 0)
-                {
-                    matched[at] = free[same];
-                    free.RemoveAt(same);
-                }
-            }
-        }
-
-        return matched;
     }
 
     /// <summary>
