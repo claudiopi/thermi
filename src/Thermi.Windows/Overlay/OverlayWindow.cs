@@ -24,7 +24,7 @@ using SelectHow = Thermi.Core.Messages.SelectHow;
 namespace Thermi.Windows.Overlay;
 
 /// <summary>
-/// One overlay of the settings, found by its place in them: a layered window that only draws, with its own painter, its
+/// One overlay of the settings, or a copy of a mirrored one on a monitor of its own: a layered window that only draws, with its own painter, its
 /// own items' history, its menu and the mouse, whose presses its gestures decide, and its fade. The host runs its messages.
 /// </summary>
 internal sealed partial class OverlayWindow : IDisposable
@@ -367,7 +367,7 @@ internal sealed partial class OverlayWindow : IDisposable
 
     /// <summary>Where a drop at a point of the screen joins this overlay, as <see cref="PaintedPlaces.JoinAt"/> says.</summary>
     internal DropTarget JoinAt(Position cursor, IReadOnlySet<string> within) =>
-        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(Shown.Overlay, x, y, within, Painted?.Look.Orientation == Orientation.Vertical) : default;
+        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(_index, x, y, within, Painted?.Look.Orientation == Orientation.Vertical) : default;
 
     internal string? ItemAt(Position cursor) => OnPicture(cursor) is var (x, y) ? _painter.Places.At(x, y)?.Id : null;
 
@@ -387,7 +387,7 @@ internal sealed partial class OverlayWindow : IDisposable
     private void ShowMenu()
     {
         _tips.Quiet(Hush.Menu, true);
-        _actions.Menu(Shown.Overlay, ItemAt(_actions.Cursor()));
+        _actions.Menu(_index, ItemAt(_actions.Cursor()));
         _tips.Quiet(Hush.Menu, false);
     }
 

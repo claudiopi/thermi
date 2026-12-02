@@ -56,7 +56,9 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
     public TimeProvider Time => _parts.Time;
 
-    public string? CopyOn => _shown.Monitor;
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_index, _shown);
+
+    int IPressHost.OverlayOf(int window) => _parts.OverlayOf(window);
 
     public DropPreview Preview => _parts.Preview;
 
@@ -158,8 +160,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
     void IPressHost.RequestPaint() => _parts.RequestPaint();
 
-    // A drop joins an overlay where it shows itself: its copies are no target, and the surfaces past the overlays are copies.
-    IReadOnlyList<PixelRect?> IPressHost.Shown() => [.. _parts.Shown().Take(_parts.Settings.Config.Overlays.Count)];
+    IReadOnlyList<PixelRect?> IPressHost.Shown() => _parts.Shown();
 
     DropTarget IPressHost.JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => _parts.JoinAt(onto, cursor, within);
 

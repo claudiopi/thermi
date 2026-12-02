@@ -21,6 +21,9 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
 
     public int Overlays => parts.Overlays.Count;
 
+    /// <summary>The window whose menu is chosen from, a copy's, whose picture and gestures a row reaches; null for the overlay's own.</summary>
+    internal int? Window { get; set; }
+
     public void Choose(MenuRow row, int? menuOverlay) => MenuChoices.Choose(this, row, menuOverlay);
 
     public IReadOnlyList<StyleConfig> Looks() => MenuChoices.Looks(Settings);
@@ -31,9 +34,9 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
 
     public void OpenSize(int overlay) => parts.Actions.OpenSize(overlay);
 
-    public void UndoGesture(int overlay) => parts.Overlays[overlay].UndoGesture();
+    public void UndoGesture(int overlay) => parts.Overlays[Window ?? overlay].UndoGesture();
 
-    public void Separate(int overlay, string item) => parts.Overlays[overlay].Separate(item);
+    public void Separate(int overlay, string item) => parts.Overlays[Window ?? overlay].Separate(item);
 
     public void HideOverlays(bool hidden) => parts.Visibility.HideOverlays = hidden;
 
@@ -51,11 +54,11 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
         {
             parts.Environment.TaskManager();
         }
-        else if (overlay < parts.Overlays.Count && parts.Overlays[overlay].Picture() is { } picture)
+        else if ((Window ?? overlay) is var window && window < parts.Overlays.Count && parts.Overlays[window].Picture() is { } picture)
         {
             using (picture)
             {
-                parts.Environment.CopyImage(parts.Overlays[overlay].Hwnd, picture);
+                parts.Environment.CopyImage(parts.Overlays[window].Hwnd, picture);
             }
         }
     }

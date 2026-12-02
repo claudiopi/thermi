@@ -4,6 +4,7 @@ using Thermi.App.Gestures;
 using Thermi.Core.Editing;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 
 namespace Thermi.Tests.Acceptance;
@@ -108,7 +109,9 @@ public sealed class OverlayPressTests : IDisposable
 
         public TimeProvider Time => time;
 
-        public string? CopyOn => null;
+        public (int At, ShownOverlay Shows) Pressed => (0, new ShownOverlay(0));
+
+        public int OverlayOf(int window) => window;
 
         public DropPreview Preview { get; } = new();
 

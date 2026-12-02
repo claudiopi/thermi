@@ -296,7 +296,7 @@ internal sealed class DesktopOverlay : IDisposable
 
     /// <summary>Where a drop at a point of the screen joins this overlay, as <see cref="PaintedPlaces.JoinAt"/> says.</summary>
     public DropTarget JoinAt(Position cursor, IReadOnlySet<string> within) => OnPicture(cursor) is var (x, y) && Painted is { } painted
-        ? Places.JoinAt(Shown.Overlay, x, y, within, painted.Look.Orientation == Orientation.Vertical)
+        ? Places.JoinAt(_index, x, y, within, painted.Look.Orientation == Orientation.Vertical)
         : default;
 
     /// <summary>A point of the screen in the picture's own pixels, or null off the overlay.</summary>

@@ -73,10 +73,13 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     /// <summary>A drag or a hold ended, true when it wrote the settings, whose save then says it is done.</summary>
     public Action<bool> Dropped { get; init; } = _ => { };
 
-    /// <summary>Each overlay's box on the screen, by its place, null for one not shown.</summary>
+    /// <summary>Each surface's box on the screen, by its place, the copies after the overlays, null for one not shown.</summary>
     public Func<IReadOnlyList<PixelRect?>> Shown { get; init; } = () => [];
 
-    /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
+    /// <summary>The overlay a surface shows, by the surface's place: itself, or the one it is a copy of.</summary>
+    public Func<int, int> OverlayOf { get; init; } = window => window;
+
+    /// <summary>Where a drop at a point of the screen joins the overlay a surface shows, by the surface's place, as its painted places say.</summary>
     public Func<int, Position, IReadOnlySet<string>, DropTarget> JoinAt { get; init; } = (onto, _, _) => new DropTarget(onto, null);
 
     /// <summary>Writes an event of --trace's once what made it shows.</summary>
