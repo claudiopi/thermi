@@ -8,7 +8,7 @@ The overlay reads the service's socket, lets Core decide what each overlay shows
 
 It targets plain `net10.0`, marked for Linux in `Program.cs`. Its tests, against compositors of their own, are in `tests/Thermi.Linux.Tests`.
 
-The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there:
+The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and answers its own programs there, and KWin's script:
 
 | Call | Who calls it, and why |
 | --- | --- |
@@ -16,6 +16,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `HotkeyStatus` | The settings window, for the hotkeys the desktop refused. |
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
+| `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
@@ -23,9 +24,10 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`. |
 | `Commands` | How Linux runs the shared `thermi preview`, with its Cairo painter. |
 | `Desktop` | What the overlay and the agents' commands read from the desktop and the machine: which surfaces the session has, the session's D-Bus and the objects thermi serves on it, the monitors as GNOME and GDK lay them out, high contrast, the panels, the pointer's drag distance and double-click time, the CPU's base clock; the desktop's notifications, and the GTK window a picture and its menu show in off GNOME. |
-| `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it. |
+| `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells. |
 | `Gnome` | thermi's side of the D-Bus protocol with its GNOME Shell extension, the Shell's monitors as Core's screens, the extension's arrival and its switch in the person's Shell settings, and the extension as the overlay's surfaces, its icons in the top bar and its hotkeys; and the apps' windows the extension tells, for the game in front. |
 | `Hotkeys` | thermi's four hotkeys, through GNOME's extension, the GlobalShortcuts portal or X11's grab; one another program holds is refused, which the settings window asks the overlay about. |
+| `Kwin` | The apps' windows on KDE Plasma, for the game in front: a script of thermi's that KWin runs tells them each second through an action the overlay serves. |
 | `LayerShell` | The overlay's surfaces on a Wayland compositor with layer surfaces, through `gtk4-layer-shell`, each faded by the opacity of its window's drawing area and its menu GTK's own popover, and the surfaces and popups that measure each monitor's work area on every edge, and on KDE Plasma where its panel's launcher, task manager and tray are. |
 | `Logging` | The overlay's log events. |
 | `Overlay` | The overlay's host on one GLib main loop: each overlay and each copy of a mirrored one painted and placed, the pointer on it handed to `Thermi.App`'s press, the ghost and snap marks a drag shows, its menu, the `quit` it exports, and what it answers its own programs on the session's bus, as the hotkeys the desktop refused. |

@@ -36,6 +36,7 @@ public sealed partial class RepoRulesTests
     // The files of the Linux projects that call no Linux-only API, and why each stays there all the same.
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
+        ["Thermi.Linux/Agents/FoundSurfaces.cs"] = "the surfaces the overlay found, kept in the session's runtime folder, as Linux's sessions have",
         ["Thermi.Linux/Agents/LinuxAbout.cs"] = "the channel as the files of apt's and dnf's repositories name it, which only Linux's packages write",
         ["Thermi.Linux/Agents/LinuxReport.cs"] =
             "a report's journal, cores and Wi-Fi networks, from journalctl, coredumpctl, apport's folder, find and nmcli, which only Linux has",
@@ -43,6 +44,7 @@ public sealed partial class RepoRulesTests
             "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl, nmcli and find, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",
         ["Thermi.Linux/Commands/Preview.cs"] = "thermi preview on Linux: the shared preview painted by Linux's Cairo painter, as Windows' paints it with GDI+",
+        ["Thermi.Linux/Frames/ToldApps.cs"] = "the windows a Linux desktop tells, as GNOME's extension, KWin's script and Sway's tree tell them",
         ["Thermi.Linux/Gnome/ShellSurfaces.cs"] = "GNOME's surfaces, thermi's Shell extension, spoken to through the link to it on the session's bus",
         ["Thermi.Linux/Gnome/ShellIcons.cs"] = "thermi's icons in GNOME's top bar, which only its Shell extension shows",
         ["Thermi.Linux/Gnome/ShellFace.cs"] = "what thermi's GNOME Shell extension declares on the session's bus, read from its introspection",

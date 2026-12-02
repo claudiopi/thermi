@@ -25,7 +25,7 @@ public sealed class GameInFrontTests
     // in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
-    [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
+    [InlineData(Desktop.Kwin)]
     [InlineData(Desktop.Sway, Skip = "Sway's IPC comes with its block.")]
     [InlineData(Desktop.X11)]
     public async Task TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop)
@@ -49,6 +49,8 @@ public sealed class GameInFrontTests
         var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
         var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
         var first = await picked;
+        // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
+        await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
@@ -57,20 +59,42 @@ public sealed class GameInFrontTests
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
+        var (asked, refused) = await ForeignAsync(shown.Session, desktop, cancel);
         var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
         await FrontAsync(shown.Session, desktop, third, cancel);
         var taken = await takes;
-        // The windows are the overlay's alone: another program of the session is refused them.
-        var asked = desktop == Desktop.Gnome ? await shown.Session.RunAsync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell",
-            "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"], cancel: cancel) : null;
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
         Assert.Equal(Invariant(third), taken.About);
-        Assert.Contains("AccessDenied", asked?.Error ?? "AccessDenied", StringComparison.Ordinal);
+        Assert.Contains(refused, asked, StringComparison.Ordinal);
+    }
+
+    // The windows are the overlay's alone: another program of the session is refused them on GNOME; on KDE Plasma, it tells
+    // the overlay what is no list, which the next second's list replaces, and reads none back.
+    private static async Task<(string Said, string Refused)> ForeignAsync(OwnSession session, Desktop desktop, CancellationToken cancel)
+    {
+        string[] call = ["call", "--session", "--dest"];
+        if (desktop == Desktop.Gnome)
+        {
+            var shell = await session.RunAsync(
+                "gdbus", [.. call, "org.gnome.Shell", "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"],
+                cancel: cancel);
+            return (shell.Error, "AccessDenied");
+        }
+
+        if (desktop != Desktop.Kwin)
+        {
+            return ("", "");
+        }
+
+        string[] windows = [.. call, "io.github.claudiopi.thermi.Overlay", "--object-path", "/io/github/claudiopi/thermi/windows", "--method"];
+        await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Activate", "windows", "[<'[[1, 0'>]", "{}"], cancel: cancel);
+        var described = await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Describe", "windows"], cancel: cancel);
+        return (described.Out, "@av []");
     }
 
     // A new window takes the keys as it maps on Wayland, which lets no tool give them. xdotool takes what follows a search
