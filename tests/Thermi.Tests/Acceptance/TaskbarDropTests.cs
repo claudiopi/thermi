@@ -128,7 +128,7 @@ public sealed class TaskbarDropTests
 
         var target = DesktopGestures.JoinTarget(
             shown,
-            int.Parse(words[^3], CultureInfo.InvariantCulture),
+            at => at == int.Parse(words[^3], CultureInfo.InvariantCulture),
             new PixelRect(box[0], box[1], box[0] + box[2], box[1] + Height),
             new Position(cursor[0], cursor[1]),
             free: words[0] == "alt");

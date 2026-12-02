@@ -61,18 +61,20 @@ public static class DesktopGestures
     }
 
     /// <summary>
-    /// The overlay a drop joins, among <paramref name="shown"/> (null: not shown), <paramref name="self"/> apart: the one under
-    /// the cursor, else the one the <paramref name="dragged"/> box covers most, by at least half of the smaller of the two.
-    /// With it, the cursor brought onto it. None while <paramref name="free"/> (Alt held).
+    /// The window a drop joins, among <paramref name="shown"/> (null: not shown), those <paramref name="own"/> says are the
+    /// dragged overlay's apart, as it never joins itself or its copies: the one under the cursor, else the one the
+    /// <paramref name="dragged"/> box covers most, by at least half of the smaller of the two. With it, the cursor brought
+    /// onto it. None while <paramref name="free"/> (Alt held).
     /// </summary>
-    public static (int Onto, Position At)? JoinTarget(IReadOnlyList<PixelRect?> shown, int self, PixelRect dragged, Position cursor, bool free = false)
+    public static (int Onto, Position At)? JoinTarget(
+        IReadOnlyList<PixelRect?> shown, Func<int, bool> own, PixelRect dragged, Position cursor, bool free = false)
     {
         if (free)
         {
             return null;
         }
 
-        var others = shown.Select((box, at) => (Box: box.GetValueOrDefault(), At: at)).Where(each => each.At != self && each.Box.Area > 0).ToList();
+        var others = shown.Select((box, at) => (Box: box.GetValueOrDefault(), At: at)).Where(each => !own(each.At) && each.Box.Area > 0).ToList();
         var under = others.Where(each => each.Box.Contains(cursor))
             .Concat(others.Where(each => Covers(each.Box, dragged)).OrderByDescending(each => each.Box.Shared(dragged)))
             .Select(each => ((PixelRect Box, int At)?)each)
