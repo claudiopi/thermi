@@ -5,6 +5,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -93,6 +94,9 @@ internal sealed record OverlayScene(
     bool WindowOpen)
 {
     public ServiceState Service { get; init; } = ServiceState.Running;
+
+    /// <summary>What shows, one overlay per window, the mirrors' copies after the person's overlays; the tray reads <see cref="Config"/>.</summary>
+    public MirrorView View { get; init; } = MirrorCopies.Expand(Config, Screens);
 
     /// <summary>Whether apps are in light mode, which the values' tooltips follow as thermi's menus do.</summary>
     public bool LightApps { get; init; } = true;

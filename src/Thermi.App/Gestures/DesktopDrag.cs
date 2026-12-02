@@ -3,6 +3,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Messages;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 
 namespace Thermi.App.Gestures;
@@ -68,6 +69,9 @@ internal sealed class DesktopDrag(
     public bool Moves => start.Held != Held.Corner && !Lifted && !Refused;
 
     public bool Resizes => start.Held == Held.Corner;
+
+    /// <summary>The monitor whose copy of the overlay is dragged, whose move is that copy's own place; null for the overlay itself.</summary>
+    public string? CopyOn { get; init; }
 
     public bool Lifted { get; private set; }
 
@@ -211,6 +215,13 @@ internal sealed class DesktopDrag(
         var drop = start.Held == Held.Corner
             ? new DesktopDrop(GestureKind.Resize, OverlayEdits.Resize(before, overlay, Preview!.Value.Size, Preview.Value.Orientation))
             : Drop(before, at, target, Near(at));
+        if (CopyOn is { } monitor && drop is { Kind: GestureKind.Move, Result.Refused: null } && drop.Result.Config.Overlays.Count == before.Overlays.Count)
+        {
+            var moved = drop.Result.Config.Overlays[overlay];
+            var placed = new DesktopDrop(GestureKind.Move, MirrorCopies.Drop(before, new ShownOverlay(overlay, monitor), moved.Snap, moved.Position, screens));
+            return DropWrite.Write(settings, overlay, placed, (_, after) => new EditResult(after), move: null, undo);
+        }
+
         return DropWrite.Write(settings, overlay, drop, settle, Moves ? new PlainMove(press, Kept(cursor, at), distance) : null, undo);
     }
 

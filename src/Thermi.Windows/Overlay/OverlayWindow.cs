@@ -7,6 +7,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
@@ -34,6 +35,7 @@ internal sealed partial class OverlayWindow : IDisposable
 
     private const nuint GlowTimer = 1;
 
+    // The window's place among what shows.
     private readonly int _index;
     private readonly Settings _settings;
     private readonly OverlayActions _actions;
@@ -60,9 +62,9 @@ internal sealed partial class OverlayWindow : IDisposable
     // The item the pointer is on, which the open window marks on its row.
     private string? _pointed;
 
-    public OverlayWindow(int index, Settings settings, OverlayActions actions, ILogger log)
+    public OverlayWindow(int index, ShownOverlay shown, Settings settings, OverlayActions actions, ILogger log)
     {
-        _index = index;
+        (_index, Shown) = (index, shown);
         _settings = settings;
         _actions = actions;
         _log = log;
@@ -72,16 +74,21 @@ internal sealed partial class OverlayWindow : IDisposable
         _tips = new ValueTips(Hwnd, tool =>
             _actions.Lock.TipShown((nint)Hwnd, Painted?.Items.FirstOrDefault(each => each.Id == _painter.Places.ElementAtOrDefault(tool)?.Id)));
         _fade = new OverlayFade(Hwnd, actions.Cursor);
-        _gestures = new OverlayGestures(index, settings, actions, Hwnd);
+        _gestures = new OverlayGestures(shown, index, settings, actions, Hwnd);
     }
 
     public HWND Hwnd { get; }
 
+    /// <summary>The overlay this window shows, itself or its copy on a monitor, whose edits every gesture makes.</summary>
+    public ShownOverlay Shown { get; }
+
     /// <summary>What the open window marks on this overlay at the next paint.</summary>
     public EditMarks Marks { get; set; } = EditMarks.None;
 
-    // A deleted overlay's window lives until the next paint lets it go.
-    private OverlayConfig? Overlay => _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
+    // A deleted overlay's window lives until the next paint lets it go. A copy is pressed where it shows.
+    private OverlayConfig? Overlay =>
+        Shown.Copy ? (_scene?.View.Config.Overlays.ElementAtOrDefault(_index) is { } copy && Shown.Overlay < _settings.Config.Overlays.Count ? copy : null)
+        : _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
 
     // The display language is read once, at start; the settings' language whenever they reload.
     private Texts Translations => Texts.For(_settings.Config.Language, CultureInfo.CurrentUICulture);
@@ -168,7 +175,7 @@ internal sealed partial class OverlayWindow : IDisposable
             case PInvoke.WM_HOTKEY when wParam == OverlayGestures.EscapeKey:
                 Cancel();
                 return true;
-            case PInvoke.WM_TIMER when OnScreen && _scene is { } scene && _index < scene.Config.Overlays.Count:
+            case PInvoke.WM_TIMER when OnScreen && _scene is { } scene && _index < scene.View.Config.Overlays.Count:
                 Repaint(scene);
                 return true;
             default:
@@ -179,16 +186,17 @@ internal sealed partial class OverlayWindow : IDisposable
     public void Repaint(OverlayScene scene)
     {
         _scene = scene;
-        var overlay = _gestures.Drag?.Shown(scene.Config.Overlays[_index]) ?? scene.Config.Overlays[_index];
+        var shownConfig = scene.View.Config;
+        var overlay = _gestures.Drag?.Shown(shownConfig.Overlays[_index]) ?? shownConfig.Overlays[_index];
         var heldAt = _gestures.HeldAt(_mouse.Dragged);
         var texts = Texts.For(scene.Config.Language, CultureInfo.CurrentUICulture);
         var input = InputOf(scene, texts);
-        var shown = ThermiMark.Overlay(scene.Config, _index, input);
+        var shown = ThermiMark.Overlay(shownConfig, _index, input);
         TopLevelWindow.ClickThrough(Hwnd, overlay.ClickThrough);
         var look = Marks.Applied(OverlayLook.Of(overlay.Style, scene.LightTaskbar, scene.HighContrast), held: heldAt is not null);
         // A pill held in a drag goes where the pointer takes it, whose monitor's scale the window gets as it crosses.
         IReadOnlyList<Screen> screens = heldAt is null ? scene.Screens : [];
-        var overlays = scene.Config.Overlays.Select((each, index) => index == _index ? overlay : each).ToList();
+        var overlays = shownConfig.Overlays.Select((each, index) => index == _index ? overlay : each).ToList();
         var items = shown.WithProblem(scene.Problem, texts);
         var room = TaskbarRow.RoomOf(overlays, _index, screens, _actions.Shown());
         var scale = _painter.Within(items, look, ScaleOf(PInvoke.GetDpiForWindow(Hwnd), overlay, screens), room);
@@ -206,9 +214,9 @@ internal sealed partial class OverlayWindow : IDisposable
         _fade.Watch(overlay, scale, scene.WindowOpen, _gestures.Holds, OnScreen);
         if (!OnScreen)
         {
-            const SET_WINDOW_POS_FLAGS Shown = SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
+            const SET_WINDOW_POS_FLAGS ShowFlags = SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
                 | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
-            PInvoke.SetWindowPos(Hwnd, HWND.HWND_TOPMOST, 0, 0, 0, 0, Shown);
+            PInvoke.SetWindowPos(Hwnd, HWND.HWND_TOPMOST, 0, 0, 0, 0, ShowFlags);
             OnScreen = true;
         }
 
@@ -230,7 +238,7 @@ internal sealed partial class OverlayWindow : IDisposable
     private void Tips(OverlayScene scene, TrayInput input, Core.Tray.OverlayScene shown)
     {
         _tips.Theme(!scene.LightApps && scene.HighContrast is null);
-        _tips.Update(_painter.Places, shown.Tooltips.Count, at => ValueTooltips.Text(scene.Config, _index, input, shown.Tooltips[at]));
+        _tips.Update(_painter.Places, shown.Tooltips.Count, at => ValueTooltips.Text(scene.View.Config, _index, input, shown.Tooltips[at]));
     }
 
     private void Glow()
@@ -269,7 +277,7 @@ internal sealed partial class OverlayWindow : IDisposable
                 return true;
             case MouseAction.Open when !_gestures.DoubleClickedCorner(overlay, Painted, WindowPosition()):
                 _actions.Lock.DoubleClicked();
-                _actions.OpenSettings(_index, ItemAt(_actions.Cursor()));
+                _actions.OpenSettings(Shown.Overlay, ItemAt(_actions.Cursor()));
                 return true;
             case MouseAction.Open:
                 _actions.Lock.DoubleClicked();
@@ -337,7 +345,7 @@ internal sealed partial class OverlayWindow : IDisposable
             return false;
         }
 
-        _actions.Select(new Select(_index + 1, item, SelectHow.Click));
+        _actions.Select(new Select(Shown.Overlay + 1, item, SelectHow.Click));
         return true;
     }
 
@@ -349,7 +357,7 @@ internal sealed partial class OverlayWindow : IDisposable
             return;
         }
 
-        _actions.Point(_index, item);
+        _actions.Point(Shown.Overlay, item);
         _actions.Lock.Pointed((nint)Hwnd, item);
         if (item is not null)
         {
@@ -363,7 +371,7 @@ internal sealed partial class OverlayWindow : IDisposable
 
     /// <summary>Where a drop at a point of the screen joins this overlay, as <see cref="PaintedPlaces.JoinAt"/> says.</summary>
     internal DropTarget JoinAt(Position cursor, IReadOnlySet<string> within) =>
-        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(_index, x, y, within, Painted?.Look.Orientation == Orientation.Vertical) : default;
+        OnPicture(cursor) is var (x, y) ? _painter.Places.JoinAt(Shown.Overlay, x, y, within, Painted?.Look.Orientation == Orientation.Vertical) : default;
 
     internal string? ItemAt(Position cursor) => OnPicture(cursor) is var (x, y) ? _painter.Places.At(x, y)?.Id : null;
 
@@ -387,7 +395,7 @@ internal sealed partial class OverlayWindow : IDisposable
     private void ShowMenu()
     {
         _tips.Quiet(Hush.Menu, true);
-        _actions.Menu(_index, ItemAt(_actions.Cursor()));
+        _actions.Menu(Shown.Overlay, ItemAt(_actions.Cursor()));
         _tips.Quiet(Hush.Menu, false);
     }
 

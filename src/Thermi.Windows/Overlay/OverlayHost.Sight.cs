@@ -1,4 +1,5 @@
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Windows.Win32;
 using Windows.Win32;
@@ -58,7 +59,8 @@ internal sealed partial class OverlayHost
         SightChanged(seen);
         if (!Seen)
         {
-            FullScreen(_settings.Config, _desktop.Screens(), _environment.Foreground());
+            var screens = _desktop.Screens();
+            FullScreen(MirrorCopies.Expand(_settings.Config, screens).Config, screens, _environment.Foreground());
         }
         else if (seen)
         {

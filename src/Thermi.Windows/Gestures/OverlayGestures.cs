@@ -5,6 +5,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
@@ -45,15 +46,18 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
     internal const nuint EscapeKey = 1;
 
     private readonly int _index;
+    private readonly int _window;
+    private readonly string? _copyOn;
     private readonly Settings _settings;
     private readonly OverlayActions _actions;
     private readonly HWND _hwnd;
     private readonly OverlayPress _press;
 
-    public OverlayGestures(int index, Settings settings, OverlayActions actions, HWND hwnd)
+    /// <summary>The gestures of window <paramref name="window"/>, which shows <paramref name="shown"/>: its overlay, or a copy of it, whose edits are the overlay's.</summary>
+    public OverlayGestures(ShownOverlay shown, int window, Settings settings, OverlayActions actions, HWND hwnd)
     {
-        (_index, _settings, _actions, _hwnd) = (index, settings, actions, hwnd);
-        _press = new OverlayPress(index, settings, this);
+        (_index, _window, _copyOn, _settings, _actions, _hwnd) = (shown.Overlay, window, shown.Monitor, settings, actions, hwnd);
+        _press = new OverlayPress(_index, settings, this);
     }
 
     /// <summary>The drag a press holds, which the overlay is painted as, or null.</summary>
@@ -120,7 +124,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
             DragMarks.Gap(bitmap, drag.Gap, scale);
         }
 
-        if (_actions.Preview.Onto == _index)
+        if (_actions.Preview.Onto == _window)
         {
             DragMarks.RingAndBar(bitmap, places, (_actions.Preview.Before, _actions.Preview.Within), vertical, accent, scale);
         }
@@ -224,11 +228,14 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
         }
     }
 
+    string? IPressHost.CopyOn => _copyOn;
+
     Position IPressHost.Cursor() => _actions.Cursor();
 
     void IPressHost.RequestPaint() => _actions.RequestPaint();
 
-    IReadOnlyList<PixelRect?> IPressHost.Shown() => _actions.Shown();
+    // A drop joins an overlay where it shows itself: its copies are no target, and the windows past the overlays are copies.
+    IReadOnlyList<PixelRect?> IPressHost.Shown() => [.. _actions.Shown().Take(_settings.Config.Overlays.Count)];
 
     DropTarget IPressHost.JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => _actions.JoinAt(onto, cursor, within);
 

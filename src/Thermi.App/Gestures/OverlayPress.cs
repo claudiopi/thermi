@@ -14,6 +14,9 @@ internal interface IPressHost
 {
     TimeProvider Time { get; }
 
+    /// <summary>The monitor whose copy of its overlay the press is on, or null on the overlay itself.</summary>
+    string? CopyOn { get; }
+
     /// <summary>The pointer, in the screen's pixels.</summary>
     Position Cursor();
 
@@ -108,7 +111,7 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         var held = InCorner(overlay, size, scale, at, host.Cursor()) ? Held.Corner : carried is null ? Held.Edge : Held.Pill;
         var (box, gap) = carried is { Alone: true } ? (Rect(on.Place), Rect(on.Alone)) : (Rect(on.Pill), Rect(on.Pill));
         var start = new DragStart(held, carried, box, gap, at, size, scale);
-        Drag = new DesktopDrag(index, settings, start, screens, show(carried), host.Settle);
+        Drag = new DesktopDrag(index, settings, start, screens, show(carried), host.Settle) { CopyOn = host.CopyOn };
         _pressed = host.Time.GetTimestamp();
         _escape = host.HoldEscape();
         if (held == Held.Pill)

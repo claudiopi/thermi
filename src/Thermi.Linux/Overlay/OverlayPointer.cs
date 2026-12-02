@@ -54,6 +54,8 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
     public TimeProvider Time => _parts.Time;
 
+    public string? CopyOn => null;
+
     public DropPreview Preview => _parts.Preview;
 
     public GestureUndo? Gestures => _parts.Gestures;

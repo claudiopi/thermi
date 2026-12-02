@@ -4,6 +4,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core;
 using Thermi.Core.Messages;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Sensors;
 using Thermi.Core.Tray;
 using Thermi.Windows.Gestures;
@@ -344,18 +345,19 @@ internal sealed partial class OverlayHost : IDisposable
         }
 
         var config = _settings.Config;
-        OnePerOverlay(config);
-
         var screens = _desktop.Screens();
         var scene = Scene(config, screens);
+        var windows = scene.View;
+        OnePerWindow(windows);
+
         var editing = _link.Editing(config.Overlays.Count);
-        var (fullScreen, remote) = Covered(config, screens);
-        var shown = _visibility.Decide(config, fullScreen, remote);
+        var (fullScreen, remote) = Covered(windows.Config, screens);
+        var shown = _visibility.Decide(windows.Config, fullScreen, remote);
         for (var at = 0; at < _overlays.Count; at++)
         {
             if (shown[at] == OverlayShown.Shown)
             {
-                _overlays[at].Marks = _link.Marks(at, editing, config.Overlays[at], scene.LightTaskbar, scene.Accent);
+                _overlays[at].Marks = _link.Marks(windows.OverlayOf(at), editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
                 _overlays[at].Repaint(scene);
             }
             else
@@ -368,14 +370,25 @@ internal sealed partial class OverlayHost : IDisposable
         _log.Painted();
     }
 
-    private void OnePerOverlay(Core.Settings.ThermiConfig config)
+    // A window shows one overlay, or its copy on one monitor, for good: one whose place among what shows now holds another
+    // makes way for a new one, as monitors come and go.
+    private void OnePerWindow(MirrorView windows)
     {
-        while (_overlays.Count < config.Overlays.Count)
+        for (var at = 0; at < Math.Min(_overlays.Count, windows.Shown.Count); at++)
         {
-            _overlays.Add(new OverlayWindow(_overlays.Count, _settings, _actions, _log));
+            if (_overlays[at].Shown != windows.Shown[at])
+            {
+                _overlays[at].Dispose();
+                _overlays[at] = new OverlayWindow(at, windows.Shown[at], _settings, _actions, _log);
+            }
         }
 
-        while (_overlays.Count > config.Overlays.Count)
+        while (_overlays.Count < windows.Shown.Count)
+        {
+            _overlays.Add(new OverlayWindow(_overlays.Count, windows.Shown[_overlays.Count], _settings, _actions, _log));
+        }
+
+        while (_overlays.Count > windows.Shown.Count)
         {
             _overlays[^1].Dispose();
             _overlays.RemoveAt(_overlays.Count - 1);
