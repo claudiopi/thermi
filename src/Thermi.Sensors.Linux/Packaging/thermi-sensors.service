@@ -1,6 +1,7 @@
 # thermi's sensors (docs/adr/0019-linux.md): started by thermi-sensors.socket, ended by itself 10 s after its last client
 # left. It runs as a user of its own, with no capability, and reads only the kernel's files, which any user may read,
-# the energy counters, which 60-thermi-sensors.rules lets its group read, and NVIDIA's devices through NVML.
+# the energy counters, which 60-thermi-sensors.rules lets its group read, NVIDIA's devices through NVML, and the
+# present times thermi's Vulkan layer sends on an abstract socket any process may reach, whose shape alone it trusts.
 [Unit]
 Description=thermi's sensors
 Documentation=https://github.com/claudiopi/thermi
