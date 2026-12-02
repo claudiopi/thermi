@@ -125,9 +125,9 @@ internal static class ConfigFields
         overlay with { Mirror = value is MirrorConfig mirror ? mirror with { Places = overlay.Mirror?.Places } : null };
 
     private static OverlayConfig WithCopyPlaces(OverlayConfig overlay, object? value) =>
-        overlay.Mirror is null && value is null
+        overlay.Mirror is null
             ? overlay
-            : overlay with { Mirror = (overlay.Mirror ?? new MirrorConfig()) with { Places = (value as CopyPlaces)?.Places } };
+            : overlay with { Mirror = overlay.Mirror with { Places = (value as CopyPlaces)?.Places } };
 
     private sealed record Placement(SnapConfig? Snap, Position? Position);
 

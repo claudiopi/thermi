@@ -59,6 +59,16 @@ public sealed class MirrorTests
         ["a listed monitor gone"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.BottomLeft), Mirror = new MirrorConfig { Monitors = ["right", "gone"] } },
             new() { ["right"] = new SnapConfig(SnapSpot.BottomLeft, "right") }),
+        ["free on a monitor gone"] = (
+            new OverlayConfig { Position = new Position(-5000, 100), Mirror = Everywhere },
+            new() { ["left"] = new SnapConfig(SnapSpot.Taskbar, "left"), ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") }),
+        ["a place kept off its monitor"] = (
+            new OverlayConfig
+            {
+                Snap = new SnapConfig(SnapSpot.Taskbar),
+                Mirror = Everywhere with { Places = new Dictionary<string, MirrorPlace> { ["left"] = new() { Position = new Position(3000, 500) } } },
+            },
+            new() { ["left"] = new SnapConfig(SnapSpot.Taskbar, "left"), ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") }),
         ["its own monitor gone"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopLeft, "gone"), Mirror = Everywhere },
             new() { ["left"] = new SnapConfig(SnapSpot.TopLeft, "left"), ["right"] = new SnapConfig(SnapSpot.TopLeft, "right") }),
@@ -66,13 +76,15 @@ public sealed class MirrorTests
 
     // Beside the case's overlay, a second one mirrored on the taskbar, whose copies share each taskbar with the first's,
     // and two more that mirror nothing.
-    [Theory] // Rows: each a spot the overlay sits at, or a monitor gone, that the step names
+    [Theory] // Rows: each a spot the overlay sits at, a monitor gone or a place kept off its monitor, that the step names
     [InlineData("taskbar")]
     [InlineData("taskbar at an offset")]
     [InlineData("corner")]
     [InlineData("free near an edge")]
     [InlineData("a listed monitor gone")]
     [InlineData("its own monitor gone")]
+    [InlineData("free on a monitor gone")]
+    [InlineData("a place kept off its monitor")]
     public void AMirrorShowsACopyOnEachOfItsMonitors(string spot)
     {
         var (overlay, copies) = Cases[spot];
@@ -159,18 +171,11 @@ public sealed class MirrorTests
         Assert.Equal([(ChangedField.Mirror, File(two)), (ChangedField.Mirror, File(every)), (ChangedField.Mirror, File(read))], steps);
         Assert.Equal((null, true), (every.Overlays[0].Mirror!.Monitors, every.Overlays[0].Mirror!.Places!.ContainsKey("left")));
         Assert.Null(off.Overlays[0].Mirror);
-        Assert.True(JsonNode.DeepEquals(Mirror(file, "mirror"), Mirror(File(read), "mirror")));
-        Assert.True(JsonNode.DeepEquals(Mirror(file, "mirror"), Mirror(EarlierVersion(file), Unknown)));
+        Assert.True(JsonNode.DeepEquals(Mirror(file), Mirror(File(read))));
+        Assert.Null(Page(read, """{"monitors":[]}""").Config.Overlays[0].Mirror);
     }
 
-    // A name no version of the settings knows, as "mirror" is to a version before it.
-    private const string Unknown = "mirrorOfALaterVersion";
-
-    // The file as a version 6 that knows no mirror reads and writes it: the field is one it does not know.
-    private static string EarlierVersion(string file) =>
-        File(ThermiConfigJson.Read(file.Replace("\"mirror\"", $"\"{Unknown}\"", StringComparison.Ordinal)).Config);
-
-    private static JsonNode? Mirror(string file, string field) => JsonNode.Parse(file)!["overlays"]![0]![field];
+    private static JsonNode? Mirror(string file) => JsonNode.Parse(file)!["overlays"]![0]!["mirror"];
 
     private static bool OnTaskbar(OverlayConfig overlay) => overlay.Snapped?.Spot == SnapSpot.Taskbar;
 

@@ -130,6 +130,7 @@ internal sealed partial class OverlayWindow : IDisposable
     /// <summary>Takes the overlay off the screen until a paint shows it again; it keeps its history meanwhile.</summary>
     public void Hide()
     {
+        Cancel();
         if (OnScreen)
         {
             PInvoke.ShowWindow(Hwnd, SHOW_WINDOW_CMD.SW_HIDE);
@@ -318,7 +319,8 @@ internal sealed partial class OverlayWindow : IDisposable
         _actions.RequestPaint();
     }
 
-    // Esc, the overlay's hotkey while pressed, puts it back as another window taking the mouse does.
+    // Esc, the overlay's hotkey while pressed, or its hiding, whose held capture would let the release drop it unseen, puts it
+    // back as another window taking the mouse does: with no drop, its paint posted to the host's loop.
     private void Cancel()
     {
         if (_mouse.Cancel())
@@ -384,11 +386,7 @@ internal sealed partial class OverlayWindow : IDisposable
         return (cursor.X - corner.X, cursor.Y - corner.Y);
     }
 
-    private Position WindowPosition()
-    {
-        PInvoke.GetWindowRect(Hwnd, out var rect);
-        return new Position(rect.left, rect.top);
-    }
+    private Position WindowPosition() => PInvoke.GetWindowRect(Hwnd, out var rect) ? new Position(rect.left, rect.top) : new Position(0, 0);
 
     private DragDistance DragDistance() => Desktop.DragDistanceAt(PInvoke.GetDpiForWindow(Hwnd));
 

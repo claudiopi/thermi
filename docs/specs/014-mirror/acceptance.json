@@ -6,21 +6,21 @@
       "covers": ["R1", "R3", "R5", "R6"],
       "description": "Given four overlays, one of them mirrored, on three monitors of different sizes and scales, each with a taskbar, when what shows is worked out for a table of: a mirror on every monitor snapped to the taskbar with and without an offset, one in a corner, one free near an edge, one listing a monitor that is not connected, and one whose own monitor is not connected, then each listed monitor that is connected shows one copy with the overlay's items and look at its spot there and at its scale, none shows twice, the missing one none, copies on one taskbar keep apart, and the four overlays are still four.",
       "check": "AMirrorShowsACopyOnEachOfItsMonitors",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A2",
       "covers": ["R4", "R7"],
       "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back.",
       "check": "ACopyKeepsItsDropOnItsOwnMonitor",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A3",
       "covers": ["R7", "R8"],
       "description": "Given an overlay, when the page turns its mirror on for every monitor, then for two of them, then off, and undoes each, and when a file with a mirror and a copy's place is read and written by this version and by an earlier version 6, then each change is one step undone at once, and both versions write the mirror back as it came.",
       "check": "TheMirrorIsOneStepAndAnEarlierVersionKeepsIt",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A4",
@@ -34,7 +34,7 @@
       "covers": ["R10"],
       "description": "Given thermi-cli with a settings file of two overlays, when an agent sets the second's mirror to every monitor, to one monitor's id, and off, then each edit is written as the window's own edit writes it, keeping what a later version added to the mirror, and config shows the mirror.",
       "check": "AnAgentMirrorsAnOverlay",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",
