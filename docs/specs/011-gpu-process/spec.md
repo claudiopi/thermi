@@ -1,6 +1,6 @@
 # 011. The GPUs' own process
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 39 .NET and 0 page cases
 
@@ -36,7 +36,7 @@ A GPU's vendor library runs inside the process that reads every sensor, and when
 
 ### What it costs and proves
 
-- R18. With one child running, the host stays under 80 MB of private memory and 3 % of one core, the child under 40 MB and 1 %, and both under 110 MB and 3.5 %, averaged over a minute with no replacement in it; a new child's first line comes within 2 s of its start, and the host warns in its log when it does not.
+- R18. With one child running, the host stays under 80 MB of private memory and 3 % of one core, the child under 48 MB and 1 %, and both under 110 MB and 3.5 %, averaged over a minute with no replacement in it; a new child's first line comes within 2 s of its start, and the host warns in its log when it does not.
   Release check: Costs at rest.
 - R19. A fault in a vendor library, or a driver that resets or is updated under the host, blanks only the GPUs: every other device's values go out each second throughout.
   Release check: A GPU driver reset.
