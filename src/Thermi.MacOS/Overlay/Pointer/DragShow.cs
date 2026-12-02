@@ -78,13 +78,20 @@ internal sealed class DragShow(OverlayParts parts, Func<MacMonitor, Picture>? ca
     // ⌥, as Alt on Windows.
     public bool AltHeld() => NSEvent.CurrentModifierFlags.HasFlag(NSEventModifierMask.AlternateKeyMask);
 
+    // The carried pill goes once the paint its end asks for is shown, which the press's release or Esc makes at once, so
+    // no moment shows the gap without the pill, nor the pill in two places.
     public void Dispose()
     {
-        if (_ghost is { } ghost)
+        if (_ghost is not { } ghost)
+        {
+            return;
+        }
+
+        parts.Post(() =>
         {
             ghost.Hide();
             ghost.Close();
             ghost.Dispose();
-        }
+        });
     }
 }

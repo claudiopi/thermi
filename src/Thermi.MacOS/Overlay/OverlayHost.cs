@@ -283,15 +283,12 @@ internal sealed partial class OverlayHost : IDisposable
         Repaint();
     }
 
+    // The settings hold a drop at once, so it shows at once, as Windows shows it, in place of the gap and the pill carried;
+    // --trace says it only once it is saved too.
     private void Dropped(bool written)
     {
-        if (written)
-        {
-            _droppedOnSave = true;
-            return;
-        }
-
-        _droppedOwed = true;
+        _droppedOnSave |= written;
+        _droppedOwed |= !written;
         Repaint();
     }
 
