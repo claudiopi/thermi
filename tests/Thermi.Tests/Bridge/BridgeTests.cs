@@ -32,6 +32,7 @@ public sealed class BridgeTests
         """{"id":10,"method":"preview","args":[0,0]}""",
         """{"id":10,"result":{"png":"data:image/png;base64,","width":120,"height":38,"taskbar":null}}""")]
     [InlineData("""{"id":11,"method":"caption","args":["title-double-click"]}""", """{"id":11,"result":null}""")]
+    [InlineData("""{"id":17,"method":"fix","args":["add-cli-to-path"]}""", """{"id":17,"result":"refused"}""")]
     [InlineData("""{"id":12,"method":"chart","args":["none"]}""", """{"id":12,"error":"*"}""")]
     [InlineData("""{"id":13,"method":"deleteLook","args":["none"]}""", """{"id":13,"error":"Boom"}""")]
     [InlineData("""{"method":"undo","args":[]}""", """{"id":null,"error":"Boom"}""")]
@@ -158,6 +159,7 @@ public sealed class BridgeTests
             nameof(IWindowBridge.Undo) => Task.FromException<Undone?>(new InvalidOperationException("Boom")),
             nameof(IWindowBridge.Chart) => throw new ArgumentException("Boom", nameof(args)),
             nameof(IWindowBridge.DeleteLook) => throw new KeyNotFoundException("Boom"),
+            nameof(IWindowBridge.Fix) => Task.FromResult(args![0] is HostFix.AddCliToPath ? FixAnswer.Refused : FixAnswer.Done),
             _ => Task.CompletedTask,
         };
     }

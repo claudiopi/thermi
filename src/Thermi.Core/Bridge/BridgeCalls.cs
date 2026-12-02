@@ -223,6 +223,8 @@ internal sealed class BridgeEnums : JsonConverterFactory
 [JsonSerializable(typeof(WindowChangeEventArgs))]
 [JsonSerializable(typeof(WindowReadingsEventArgs))]
 [JsonSerializable(typeof(DriverInstall))]
+[JsonSerializable(typeof(HostFix))]
+[JsonSerializable(typeof(FixAnswer))]
 [JsonSerializable(typeof(Undone))]
 [JsonSerializable(typeof(WindowStatus))]
 [JsonSerializable(typeof(UndoSteps))]
