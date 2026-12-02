@@ -89,8 +89,5 @@ public sealed class GameInFrontTests
         Assert.Fail($"The service told no rate above 75 for {process}.");
     }
 
-    [Fact(Skip = "Waiting for its code")]
-    public void ThePackageBringsTheLayer() => Assert.Fail("The layer in the packages is block B5's.");
-
     private static string Invariant(int process) => process.ToString(CultureInfo.InvariantCulture);
 }

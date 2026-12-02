@@ -84,6 +84,43 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror!.Places![Right.Id].Position!)));
     }
 
+    // One overlay, then the same mirrored on three monitors, over the same five seconds of readings: the three windows
+    // read the sensors' latest snapshot as often as the one does, and the history records each reading once.
+    [Fact]
+    public async Task AMirrorReadsTheSensorsAsOftenAsOneOverlay()
+    {
+        var (reads, recorded) = (new List<int>(), new List<int>());
+        var item = OverlayConfig.DefaultItems[0].Id;
+        foreach (var mirror in new[] { null, new MirrorConfig() })
+        {
+            var overlay = new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight), Mirror = mirror };
+            var settings = await Folder.LoadedAsync(new ThermiConfig { Overlays = [overlay] });
+            var read = 0;
+            Run(settings, host =>
+            {
+                var windows = mirror is null ? 1 : 3;
+                HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == windows && host.Overlays.All(each => Box(each).Width > 0));
+                (read, var before) = (0, host.History.TenMinutes(item).Count(value => value is not null));
+                for (var second = 0; second < 5; second++)
+                {
+                    Folder.Clock.Advance(TimeSpan.FromSeconds(1));
+                    host.Arrived();
+                    HostRun.Tick(host);
+                }
+
+                Folder.Clock.Advance(Thermi.App.SettingsFile.Settings.Interval);
+                HostRun.Pump(host);
+                (reads, recorded) = ([.. reads, read], [.. recorded, host.History.TenMinutes(item).Count(value => value is not null) - before]);
+            }, reads: () => new DesktopReads(given: () => [Main, Left, Right]), latest: () =>
+            {
+                read++;
+                return HostRun.Recorded;
+            });
+        }
+
+        Assert.Equal((reads[0], 5, 5), (reads[1], recorded[0], recorded[1]));
+    }
+
     // The first two items shown, the second first.
     private static IReadOnlyList<string> Swapped(IReadOnlyList<string> shown) => [shown[1], shown[0], .. shown.Skip(2)];
 
