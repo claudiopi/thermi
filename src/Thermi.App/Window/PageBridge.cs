@@ -5,6 +5,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Search;
@@ -141,6 +142,8 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task<LookSamples> LookSamples(double scale) => Ready(() => _previews.Samples(_looks.Looks(), _texts, scale));
 
+    public Task<IReadOnlyList<RunningApp>> RunningApps() => Ready(() => RunningApp.Of(_host.RunningApps()));
+
     public Task<IReadOnlyList<PresetView>> Welcome() =>
         _start.Welcome && !_editor.Config.TipsSeen ? Presets(0, 0, null) : Task.FromResult<IReadOnlyList<PresetView>>([]);
 
@@ -185,12 +188,6 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     }
 
     public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
-
-    public Task Open(Opened what)
-    {
-        _host.Open(LinkOf(what, _start.SettingsPath), _start.Log);
-        return Task.CompletedTask;
-    }
 
     public Task<AgentsView> Agents() => Task.FromResult(_host.Agents(_views.Format(_texts), _start.Time.LocalTimeZone));
 
@@ -339,15 +336,6 @@ internal partial class PageBridge : IWindowBridge, IDisposable
             _views.Dispose();
         }
     }
-
-    private static string LinkOf(Opened what, string settingsPath) => what switch
-    {
-        Opened.SettingsFile => settingsPath,
-        Opened.AgentsLog => AgentsLog.Newest(ThermiLog.AgentsPath),
-        Opened.Source => Repository,
-        Opened.Report => $"{Repository}/issues/new/choose",
-        Opened.Notices or _ => $"{Repository}/blob/main/THIRD-PARTY-NOTICES.md",
-    };
 
     private Task<T> Ready<T>(Func<T> read) => _watch.AfterFirst(read);
 

@@ -130,7 +130,8 @@ public interface IWindowBridge
 
     /// <summary>
     /// Where each overlay shows on the desktop, in Windows' pixels, as its own window places it with its settings now, and
-    /// whether beside its taskbar for want of room on it: null for one with no monitor to show on.
+    /// whether beside its taskbar for want of room on it: null for one hidden or with no monitor to show on; then each copy of a
+    /// mirror, after the overlays.
     /// </summary>
     Task<IReadOnlyList<OverlayPlace?>> Places();
 

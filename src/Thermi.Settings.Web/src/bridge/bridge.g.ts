@@ -315,6 +315,8 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
+  monitor?: string;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';

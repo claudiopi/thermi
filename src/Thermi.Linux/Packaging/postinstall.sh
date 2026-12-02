@@ -6,7 +6,10 @@
 # The .deb says configure with no version before, the .rpm and the AUR's 1 installed. On each install and update, the
 # .deb's AppArmor profile loads, so the settings window opens without a restart where AppArmor would keep WebKit's sandbox
 # from its user namespace; with no AppArmor, or no profile, there is nothing to load, and a failure fails no install.
+# On each install and update, the file beside thermi's Vulkan layer goes to the service's user, which thermi-sensors'
+# post-install made: the layer sends frames only to the user that owns it.
 set -e
+chown thermi /usr/lib/thermi/thermi-frames.owner
 if [ -f /etc/apparmor.d/thermi ] && [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
     apparmor_parser -r -T -W /etc/apparmor.d/thermi >/dev/null 2>&1 || true
 fi

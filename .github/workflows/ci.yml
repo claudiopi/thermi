@@ -206,8 +206,11 @@ jobs:
       # The shells thermi-cli is run from in the tests, beside bash, and the tools the repositories' indexes are written with.
       - run: sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
       # The Vulkan loader's headers and XCB's, which thermi's layer and the tests' presenter build against, the loader's
-      # tools, and MangoHud, the layer that most often shares a game with thermi's.
-      - run: sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev vulkan-tools mangohud
+      # tools, MangoHud, the layer that most often shares a game with thermi's, and the compilers the package's layer is
+      # built with for 32-bit x86 and arm64.
+      - run: |
+          sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev vulkan-tools mangohud \
+            gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
       # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
       # lists any more is dropped first.
