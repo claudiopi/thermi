@@ -9,7 +9,7 @@ internal static class FrameClients
     /// <summary>
     /// A server on an abstract name: with <c>read</c>, it takes in every connection and counts what it receives, as a
     /// squatter would; with <c>hold</c>, it takes them in and reads nothing, as a stalled service. It says it listens, and
-    /// after 10 s what it received.
+    /// after the seconds it is given what it received.
     /// </summary>
     public const string Listener = """
         import select, socket, sys, time
@@ -18,7 +18,7 @@ internal static class FrameClients
         server.listen(64)
         print('listening', flush=True)
         reads = sys.argv[2] == 'read'
-        held, received, end = [], 0, time.monotonic() + 10
+        held, received, end = [], 0, time.monotonic() + float(sys.argv[3])
         while time.monotonic() < end:
             ready, _, _ = select.select([server] + (held if reads else []), [], [], 0.1)
             for each in ready:
@@ -33,8 +33,8 @@ internal static class FrameClients
         """;
 
     /// <summary>
-    /// The clients of <see cref="FramesTests.Client"/>, by name: each waits for the game's layer to connect, then does
-    /// what its row says and tells whether the service dropped it.
+    /// The clients of <see cref="FramesTests.Client"/>, by name: each says its process id, waits for the game's layer to
+    /// connect, then does what its row says and tells, on its last line, whether the service dropped it.
     /// </summary>
     public const string Clients = """
         import os, socket, struct, sys, time
@@ -61,11 +61,13 @@ internal static class FrameClients
             except OSError:
                 return True
 
+        print(f'pid {os.getpid()}', flush=True)
         time.sleep(2)
         if mode == 'Garbage':
-            client = connect()
+            client, silent = connect(), connect()
             client.send(b'hello')
-            print('dropped' if dropped(client) else 'kept')
+            said = 'dropped' if dropped(client) else 'kept'
+            print(said, 'dropped' if dropped(silent, 8) else 'kept')
         elif mode == 'Ahead':
             client = connect()
             client.send(message([now() + 10_000_000_000]))
@@ -73,7 +75,7 @@ internal static class FrameClients
         elif mode == 'Flood':
             client = connect()
             client.setblocking(False)
-            end = time.monotonic() + 3
+            end = time.monotonic() + 8
             while time.monotonic() < end:
                 try:
                     client.send(message([now()] * 512))
@@ -101,7 +103,8 @@ internal static class FrameClients
     {
         FramesTests.Client.Flood => "flooded",
         FramesTests.Client.Crowd => $"kept {Thermi.Sensors.Linux.Frames.FramesSocket.NewPerSecond}",
-        FramesTests.Client.Garbage or FramesTests.Client.Ahead or FramesTests.Client.Passed => "dropped",
+        FramesTests.Client.Garbage => "dropped dropped",
+        FramesTests.Client.Ahead or FramesTests.Client.Passed => "dropped",
         _ => throw new ArgumentOutOfRangeException(nameof(client)),
     };
 }

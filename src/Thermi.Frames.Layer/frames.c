@@ -253,7 +253,8 @@ void frames_count(void) {
     int64_t now = now_ns();
     if (now >= 0) {
         if (now - second_start >= SECOND_NS) {
-            steady = second_frames >= STEADY_FRAMES;
+            // A second that ended long ago, as a burst before an hour of rest, says nothing of now.
+            steady = second_frames >= STEADY_FRAMES && now - second_start < 2 * SECOND_NS;
             second_start = now;
             second_frames = 0;
         }
@@ -278,14 +279,17 @@ void frames_flush(void) {
     pthread_mutex_unlock(&batch_gate);
 }
 
-// Taken as a present's send takes it, so an exit while another thread presents never closes a file the program reused.
+// Tried as a present's send tries it: an exit while another thread sends leaves the connection to the kernel rather than
+// close a file the program may reuse, or wait on a thread that will not run again.
 __attribute__((destructor)) static void unloaded(void) {
-    pthread_mutex_lock(&batch_gate);
+    atomic_store(&counting, 0);
+    if (pthread_mutex_trylock(&batch_gate) != 0) {
+        return;
+    }
     if (connection >= 0) {
         close(connection);
         connection = -1;
     }
-    atomic_store(&counting, 0);
     pthread_mutex_unlock(&batch_gate);
 }
 

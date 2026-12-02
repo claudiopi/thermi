@@ -4,7 +4,8 @@
 // Usage: presenter <frames a second> <seconds> [headless|xcb] [threads <n>] [instances <n>] [fork] [sandbox]
 // threads presents from n threads at once, each with a device of its own; instances makes and destroys n instances and
 // devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once;
-// sandbox makes an instance, then puts on a seccomp filter that kills the process for a socket call, as a sandbox does.
+// sandbox makes an instance it keeps, then puts on a seccomp filter that kills the process for a socket call, as a
+// browser's GPU process does.
 
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -217,11 +218,10 @@ static void *present_for(void *argument) {
     check("vkCreateSemaphore", vkCreateSemaphore(device.handle, &semaphore_info, NULL, &drawn));
     check("vkCreateFence", vkCreateFence(device.handle, &fence_info, NULL, &done));
 
-    int64_t period = (int64_t)(1e9 / run->rate);
     int64_t start = now_ns();
-    int64_t end = start + (int64_t)(run->seconds * 1e9);
-    for (int64_t next = start; next < end; next += period) {
-        sleep_until(next);
+    int64_t frames = (int64_t)(run->rate * run->seconds + 0.5);
+    for (int64_t frame = 0; frame < frames; frame++) {
+        sleep_until(start + (int64_t)((double)frame * 1e9 / run->rate));
         uint32_t index;
         check("vkAcquireNextImageKHR", vkAcquireNextImageKHR(device.handle, swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index));
         VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
@@ -300,9 +300,11 @@ int main(int argc, char **argv) {
     printf("pid %d\n", (int)getpid());
     fflush(stdout);
 
-    for (int i = 0; i < instances || (sandboxed && i == 0); i++) {
+    for (int i = 0; i < instances; i++) {
         look_at_devices(base.headless);
     }
+    // Kept to the end, so the loader keeps the layer, which decided before the filter, loaded.
+    VkInstance kept = sandboxed ? make_instance(base.headless) : VK_NULL_HANDLE;
     if (sandboxed) {
         sandbox();
     }
@@ -319,6 +321,7 @@ int main(int argc, char **argv) {
         sleep_until(now_ns() + 1500000000ll);
         pid_t child = fork();
         if (child == 0) {
+            sleep_until(now_ns() + 2000000000ll);
             _exit(0);
         }
         waitpid(child, NULL, 0);
@@ -330,6 +333,9 @@ int main(int argc, char **argv) {
         presents += runs[i].presents;
         unlike += runs[i].unlike;
         longest = runs[i].longest > longest ? runs[i].longest : longest;
+    }
+    if (kept) {
+        vkDestroyInstance(kept, NULL);
     }
     printf("presented %ld unlike %ld longest %lld\n", presents, unlike, (long long)(longest / 1000));
     fflush(stdout);

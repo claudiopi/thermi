@@ -16,8 +16,8 @@
 #define EXPORT __attribute__((visibility("default")))
 
 // What the layer keeps of an instance or a device, by its dispatch key: the next layer's lookup, which differs from one
-// instance's chain to another's, and the calls it wraps. An entry is never freed, only taken again, so a lookup that
-// walks the list while another thread adds to it never reads freed memory.
+// instance's chain to another's, and the calls it wraps. An entry is taken again rather than freed, so a lookup that
+// walks the list while another thread adds to it never reads freed memory; the lists go as the library unloads.
 struct entry {
     _Atomic(void *) key;
     PFN_vkVoidFunction next_proc;
@@ -30,7 +30,40 @@ static struct entry *_Atomic instances;
 static struct entry *_Atomic devices;
 static pthread_mutex_t entries_gate = PTHREAD_MUTEX_INITIALIZER;
 
+static pthread_once_t fork_handled = PTHREAD_ONCE_INIT;
+
 static void *key_of(const void *handle) { return *(void *const *)handle; }
+
+// A child of a fork whose other thread held the gate would wait on it for ever.
+static void forked(void) { pthread_mutex_init(&entries_gate, NULL); }
+
+static void handle_fork(void) { pthread_atfork(NULL, NULL, forked); }
+
+// Freed only when nothing is kept, as the loader unloads the layer after the last instance went; at a program's exit
+// with instances alive, another thread may still be presenting through them.
+static int free_list(struct entry *_Atomic *list, int check) {
+    for (struct entry *at = atomic_load(list); at; at = atomic_load(&at->next)) {
+        if (check && atomic_load(&at->key)) {
+            return 0;
+        }
+    }
+    if (!check) {
+        struct entry *at = atomic_exchange(list, NULL);
+        while (at) {
+            struct entry *next = atomic_load(&at->next);
+            free(at);
+            at = next;
+        }
+    }
+    return 1;
+}
+
+__attribute__((destructor)) static void unloaded(void) {
+    if (free_list(&instances, 1) && free_list(&devices, 1)) {
+        free_list(&instances, 0);
+        free_list(&devices, 0);
+    }
+}
 
 static struct entry *find(struct entry *_Atomic *list, void *key) {
     for (struct entry *at = atomic_load_explicit(list, memory_order_acquire); at; at = atomic_load_explicit(&at->next, memory_order_acquire)) {
@@ -125,6 +158,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL thermi_CreateInstance(const VkInstanceCrea
         return VK_ERROR_INITIALIZATION_FAILED;
     }
     frames_start();
+    pthread_once(&fork_handled, handle_fork);
     VkResult result = create(info, allocator, instance);
     if (result != VK_SUCCESS) {
         return result;
