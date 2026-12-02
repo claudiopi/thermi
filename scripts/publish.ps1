@@ -60,6 +60,16 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
             if (-not (Test-Path (Join-Path $Out $file))) { throw "The publish has no $file." }
         }
     }
+    Assert-Notices $Out
+}
+
+# thermi's license, and the notices of what ships with each license's text, beside the programs, as the LGPL-2.1 of the
+# PawnIO modules inside LibreHardwareMonitorLib asks of every copy: the MSI installs what the folder holds, and an
+# update's zip is the folder.
+function Assert-Notices([string]$Folder) {
+    foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+        if (-not (Test-Path (Join-Path $Folder $file))) { throw "$Folder has no $file." }
+    }
 }
 
 # Fails on an assembly the publish left unsigned but thermi's own, which its .deps.json files list as projects, and the
@@ -112,6 +122,7 @@ function Assert-NoCrashTest([string]$Folder) {
 # box of updates on its first page, which -Updates $true forces, for the CI to build it from a build with none.
 function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser,
     [bool]$Updates = (Test-Metadata $Folder 'ThermiUpdatesFrom')) {
+    Assert-Notices $Folder
     $root = Split-Path $PSScriptRoot -Parent
     $numbers = ($Version -split '-')[0]
     $scope, $suffix = if ($PerUser) { 'perUser', '-user' } else { 'perMachine', '' }
