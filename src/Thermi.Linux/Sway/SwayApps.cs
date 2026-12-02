@@ -25,6 +25,7 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(1);
 
+    private readonly uint? _user = SocketFeed.OwnUserId();
     private bool _failed;
 
     /// <summary>
@@ -37,8 +38,9 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
         // sway-ipc.<user>.<pid>.sock and leaves it behind when it crashes.
         var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         string[] found = runtime is { Length: > 0 } ? Sockets(runtime) : [];
-        string[] named = Environment.GetEnvironmentVariable("SWAYSOCK") is { Length: > 0 } swaysock ? [swaysock] : [];
-        return named.Concat(found.Order(StringComparer.Ordinal)).Where(Runs).Select(EndPoint).FirstOrDefault(point => point is not null);
+        // SWAYSOCK may name a socket of Sway's own choosing, which only its peer, checked as it connects, vouches for.
+        string[] named = Environment.GetEnvironmentVariable("SWAYSOCK") is { Length: > 0 } swaysock && File.Exists(swaysock) ? [swaysock] : [];
+        return named.Concat(found.Order(StringComparer.Ordinal).Where(Runs)).Select(EndPoint).FirstOrDefault(point => point is not null);
     }
 
     // The tree is read and parsed off the main loop.
@@ -60,19 +62,7 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
         Path.GetFileName(file).Split('.') is ["sway-ipc", var user, var process, "sock"]
         && uint.TryParse(user, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) && uid == SocketFeed.OwnUserId()
         && int.TryParse(process, NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
-        && Program(pid) == "sway";
-
-    private static string? Program(int process)
-    {
-        try
-        {
-            return File.ReadAllText($"/proc/{process}/comm").Trim();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+        && AppProcesses.Command(pid) == "sway";
 
     // A path longer than a Unix socket's address holds is none Sway could have made.
     private static UnixDomainSocketEndPoint? EndPoint(string path)
@@ -96,7 +86,7 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
             using var late = new CancellationTokenSource(Wait, time);
             using var sway = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             await sway.ConnectAsync(socket, late.Token);
-            if (PeerCredentials.UserOf(sway) is not { } user || user != SocketFeed.OwnUserId())
+            if (PeerCredentials.UserOf(sway) is not { } user || user != _user)
             {
                 return Failed("another user serves the socket");
             }
@@ -113,8 +103,9 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
             }
 
             using var tree = JsonDocument.Parse(await ReadAsync(sway, length, late.Token));
+            var windows = Read(tree.RootElement);
             _failed = false;
-            return Read(tree.RootElement);
+            return windows;
         }
         catch (Exception ex) when (ex is SocketException or IOException or JsonException or InvalidOperationException
             or KeyNotFoundException or FormatException or OperationCanceledException)

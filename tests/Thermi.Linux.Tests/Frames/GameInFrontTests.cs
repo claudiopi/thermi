@@ -22,8 +22,9 @@ public sealed class GameInFrontTests
         X11,
     }
 
-    // A game full screen, which Steam started, as its environment says, then another presenting faster in a window, which
-    // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor. A third full screen
+    // A game that fills its monitor, full screen or on Sway as its workspace's only tiled window, which Steam started, as its
+    // environment says, then another presenting faster in a window, which takes the focus: the game stays the one in
+    // front, as no window of the other fills a monitor. A third full screen
     // in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
@@ -123,10 +124,7 @@ public sealed class GameInFrontTests
     {
         if (desktop == Desktop.Sway)
         {
-            var socket = Directory.GetFiles(session.RuntimeFolder, "sway-ipc.*.sock").Single();
-            var ran = await session.RunAsync(
-                "swaymsg", ["for_window [title=\"presenter\"] floating enable"], new Dictionary<string, string> { ["SWAYSOCK"] = socket }, cancel);
-            Assert.True(ran.Exit == 0, ran.Error + ran.Out);
+            await session.SwayAsync("for_window [title=\"presenter\"] floating enable", cancel);
         }
     }
 

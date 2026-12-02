@@ -62,10 +62,9 @@ internal sealed partial class KWinApps : ToldApps, IDisposable
                 "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
                 GLib.Variant.NewTuple([GLib.Variant.NewString(KWin)]), null, Gio.DBusCallFlags.None, 1000, null);
             using var process = owner.GetChildValue(0);
-            var program = File.ReadAllText($"/proc/{process.GetUint32()}/comm").Trim();
-            return program is "kwin_wayland" or "kwin_x11";
+            return AppProcesses.Command((int)process.GetUint32()) is "kwin_wayland" or "kwin_x11";
         }
-        catch (Exception ex) when (ex is GLib.GException or IOException or UnauthorizedAccessException)
+        catch (GLib.GException)
         {
             return false;
         }
