@@ -313,6 +313,7 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';

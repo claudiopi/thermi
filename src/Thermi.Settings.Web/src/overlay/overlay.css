@@ -408,6 +408,22 @@
   border-radius: 50%;
 }
 
+/* Where a copy of the overlay shows, on another monitor of its mirror, as C# places it. */
+.t-copy {
+  position: absolute;
+  min-width: 4px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--t-accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.t-contrast .t-copy {
+  forced-color-adjust: none;
+  background: Highlight;
+}
+
 .t-spot.t-spot-bar {
   width: 10px;
   height: 10px;

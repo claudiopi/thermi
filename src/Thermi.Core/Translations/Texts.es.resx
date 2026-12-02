@@ -798,6 +798,12 @@
   <data name="OverlayPageText.OledHint" xml:space="preserve">
     <value>La mueve 1 px cada 3 minutos</value>
   </data>
+  <data name="OverlayPageText.Mirror" xml:space="preserve">
+    <value>Mostrar también en otros monitores</value>
+  </data>
+  <data name="OverlayPageText.MirrorHint" xml:space="preserve">
+    <value>La misma superposición en cada monitor marcado, cambiada como una</value>
+  </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>

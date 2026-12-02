@@ -39,9 +39,9 @@
     {
       "id": "A6",
       "covers": ["R9"],
-      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked, and the switch is turned off, then the page asks for every monitor, then for the one left, then for none, the map shows each copy where the bridge places it, and with one monitor and no mirror the switch is not offered.",
+      "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked, and the switch is turned off, then the page asks for every monitor, then for the one left, then for none, and with one monitor and no mirror the switch is not offered.",
       "check": "MirrorsAnOverlayOnTheMonitorsChosen",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",

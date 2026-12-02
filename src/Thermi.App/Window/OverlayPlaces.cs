@@ -3,6 +3,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 
@@ -18,16 +19,23 @@ internal static class OverlayPlaces
 {
     /// <summary>
     /// Where each overlay shows while the window is open, which <paramref name="input"/> says, kept to its room on a taskbar
-    /// with parts by its size with the window closed, as <see cref="TaskbarRow.RoomOf"/> keeps it.
+    /// with parts by its size with the window closed, as <see cref="TaskbarRow.RoomOf"/> keeps it; then where each copy of
+    /// a mirror shows.
     /// </summary>
-    public static IReadOnlyList<OverlayPlace?> Of(ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
+    public static IReadOnlyList<OverlayPlace?> Of(ThermiConfig settings, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
     {
+        var view = MirrorCopies.Expand(settings, screens);
+        var config = view.Config;
         using var measure = painter();
         var closed = input.WindowOpen ? Fit(measure, config, input with { WindowOpen = false }, screens) : null;
         var shown = TaskbarRow.Fitted(config.Overlays, screens, [], Fit(measure, config, input, screens), closed).Fitted;
-        return [.. shown.Select((size, at) => size is { } box && TaskbarRow.Locate(config.Overlays, at, screens, (box.Width, box.Height), shown) is { } corner
+        return [.. shown.Select((size, at) =>
+            size is { } box && TaskbarRow.Locate(config.Overlays, at, view.ScreensOf(at, screens), (box.Width, box.Height), shown) is { } corner
             ? new OverlayPlace(corner.X, corner.Y, box.Width, box.Height, TaskbarRow.Beside(
                 config.Overlays[at], screens, new PixelRect(corner.X, corner.Y, corner.X + box.Width, corner.Y + box.Height)))
+            {
+                CopyOf = view.Shown[at].Copy ? view.Shown[at].Overlay : null,
+            }
             : null)];
     }
 
