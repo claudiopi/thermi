@@ -38,8 +38,9 @@ public sealed class SigningTests : IDisposable
     [InlineData(false)]
     public async Task TheUpdaterTakesAVersionOnlyWhenThePinnedCertificateSignedIt(bool pinned)
     {
+        // Never skipped on the CI, whose runner is an administrator: there a green run proves the chain.
         Assert.SkipUnless(
-            new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),
+            new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true",
             "Trusting the test's own root takes an administrator, as the CI's runner is.");
         using var signer = new TestSigner();
         await using var pc = new UpdatePc();
