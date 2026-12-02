@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 30 .NET and 0 page cases
+**Budget**: 32 .NET and 0 page cases
 
 thermi reads FPS, frame time and the 1 % and 0.1 % lows on Linux as spec 005 reads them on Windows, for the games that present through Vulkan: native Vulkan games and every Direct3D game under Proton or Wine. A Vulkan layer of thermi's, which the `thermi` package installs, counts each present inside the game and tells the sensor service, which tallies them as on Windows; the overlay finds the game in front from the desktop. A layer is thermi's code in a stranger's process, so it never changes, slows or stalls a game, and a game can keep it out. Why a layer, and why it talks to the service, is in `docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`.
 
