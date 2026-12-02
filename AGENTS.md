@@ -20,7 +20,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, unused until the channels are set up (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket, and the presents thermi's Vulkan layer sends from each game. |
-| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, the game in front from what each desktop tells, and the agents' environment. |
+| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, the game in front from each desktop that tells it, and the agents' environment. |
 | `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every program that uses Vulkan, it tells the sensor service each present, for the game's FPS; `THERMI_FRAMES_DISABLE=1` keeps it out. |
 | `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar, and tells it the apps' windows, for the game in front. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |

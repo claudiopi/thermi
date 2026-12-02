@@ -95,7 +95,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware. On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and tells their times to the sensor service alone.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware. On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy

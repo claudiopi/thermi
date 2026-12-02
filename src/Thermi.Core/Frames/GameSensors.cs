@@ -101,7 +101,7 @@ public static class GameSensors
     }
 
     /// <summary>
-    /// Whether a snapshot comes from a reader that reads no frames at all, as Linux's, which adds no game sensors; a reader
+    /// Whether a snapshot comes from a reader that reads no frames at all, as macOS's or a Linux service from before them, which adds no game sensors; a reader
     /// that reads them adds them to every snapshot, read or not.
     /// </summary>
     public static bool Unread(Snapshot? snapshot) => snapshot is not null && !snapshot.Sensors.Any(Is);
