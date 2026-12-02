@@ -56,7 +56,10 @@ public static class OverlayEdits
         ConfigEdits.OnOverlay(config, overlay, () => ConfigEdits.Apply(config, current => ConfigEdits.WithOverlay(
             current,
             overlay,
-            current.Overlays[overlay] with { Mirror = mirror is null ? null : mirror with { Places = current.Overlays[overlay].Mirror?.Places } })));
+            current.Overlays[overlay] with
+            {
+                Mirror = mirror is null || mirror.Monitors is { Count: 0 } ? null : mirror with { Places = current.Overlays[overlay].Mirror?.Places },
+            })));
 
     /// <summary>Leaves the overlay where a drag dropped it, which takes it off its snap.</summary>
     public static EditResult Drop(ThermiConfig config, int overlay, Position position) =>
@@ -115,7 +118,12 @@ public static class OverlayEdits
 
             var copy = Cornered(
                 config,
-                config.Overlays[overlay] with { Name = null, Items = [.. config.Overlays[overlay].Items.Select(item => item with { Id = "" })] });
+                config.Overlays[overlay] with
+                {
+                    Name = null,
+                    Items = [.. config.Overlays[overlay].Items.Select(item => item with { Id = "" })],
+                    Mirror = config.Overlays[overlay].Mirror is { } mirror ? mirror with { Places = null } : null,
+                });
             return ConfigEdits.Apply(
                 config,
                 current => current with { Overlays = [.. current.Overlays.Take(overlay + 1), copy, .. current.Overlays.Skip(overlay + 1)] });

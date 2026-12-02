@@ -14,11 +14,7 @@ public sealed record ShownOverlay(int Overlay, string? Monitor = null)
 /// copies, and which overlay and monitor each window is. A host places, sizes, shows and paints each as an overlay, from
 /// <see cref="Config"/>, and edits the person's settings through <see cref="Shown"/>.
 /// </summary>
-public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown)
-{
-    /// <summary>The overlay of the settings window <paramref name="at"/> shows, itself or as a copy.</summary>
-    public int OverlayOf(int at) => at < Shown.Count ? Shown[at].Overlay : at;
-}
+public sealed record MirrorView(ThermiConfig Config, IReadOnlyList<ShownOverlay> Shown);
 
 /// <summary>
 /// An overlay's copies on other monitors (<c>docs/adr/0033-a-mirrored-overlay-is-one-overlay-on-many-monitors.md</c>): each
@@ -82,9 +78,9 @@ public static class MirrorCopies
             return copy with { Snap = kept.Snap, Position = kept.Position };
         }
 
-        return overlay.Snapped is { } snap
-            ? copy with { Snap = snap with { Monitor = Named(screen) }, Position = null }
-            : copy with { Snap = null, Position = Across(overlay.Position!, own, screen) };
+        return overlay.Snapped is null && overlay.Position is { } free && own.Bounds.Contains(free)
+            ? copy with { Snap = null, Position = Across(free, own, screen) }
+            : copy with { Snap = (overlay.Snapped ?? Snaps.Default) with { Monitor = Named(screen) }, Position = null };
     }
 
     private static OverlayConfig? Placed(MirrorPlace place, Screen screen) =>
@@ -108,6 +104,7 @@ public static class MirrorCopies
             Along(free.Y, own.Work.Top, own.Work.Bottom, screen.Work.Top, screen.Work.Bottom, ratio));
     }
 
+    // Kept on this monitor, which may be smaller than the scales make the distance.
     private static int Along(int at, int start, int end, int toStart, int toEnd, double ratio) =>
-        at - start <= end - at ? toStart + (int)Math.Round((at - start) * ratio) : toEnd - (int)Math.Round((end - at) * ratio);
+        Math.Clamp(at - start <= end - at ? toStart + (int)Math.Round((at - start) * ratio) : toEnd - (int)Math.Round((end - at) * ratio), toStart, toEnd - 1);
 }

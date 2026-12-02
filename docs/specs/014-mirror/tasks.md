@@ -1,6 +1,6 @@
 # 014-mirror: Tasks
 
-**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 1 of 8 tasks. Current block: B2.
+**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 2 of 8 tasks. Current block: B3.
 
 Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the page's edits and `thermi-cli`; A4 in `Thermi.Windows.Tests`, the overlay's process on a desktop of the tests' own with screens the test gives; A6 in the page's Playwright tests; A7 in `Thermi.Linux.Tests`, on an X11 desktop of two monitors.
 
@@ -10,7 +10,7 @@ Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the pag
 
 ## B2. The rule, in Core
 
-- [ ] T2. `MirrorConfig` on `OverlayConfig`, `MirrorCopies.Expand` and `MirrorCopies.Drop`, `OverlayEdits.SetMirror`, the page's and the agents' field `mirror`, `ConfigFields`, and the file's shape in `shapes.json` (R1, R3–R8, R10).
+- [x] T2. `MirrorConfig` on `OverlayConfig`, `MirrorCopies.Expand` and `MirrorCopies.Drop`, `OverlayEdits.SetMirror`, the page's and the agents' field `mirror`, `ConfigFields`, and the file's shape in `shapes.json` (R1, R3–R8, R10).
 
 ## B3. Windows
 

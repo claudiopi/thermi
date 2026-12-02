@@ -47,7 +47,7 @@ public static class Snaps
 
     private static readonly SnapSpot[] Corners = [SnapSpot.TopLeft, SnapSpot.TopRight, SnapSpot.BottomLeft, SnapSpot.BottomRight];
 
-    private static readonly SnapConfig Default = new(SnapSpot.Taskbar);
+    internal static readonly SnapConfig Default = new(SnapSpot.Taskbar);
 
     /// <summary>
     /// The top-left corner of an overlay of that size: at its snap, or at its free position while that still touches a
