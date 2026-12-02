@@ -1,4 +1,5 @@
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Windows.Win32;
 using Windows.Win32;
@@ -10,7 +11,8 @@ namespace Thermi.Windows.Overlay;
 
 // Nobody sees the overlays while the session is away, as Desktop.UserState says, or its display is off: they draw nothing and
 // their own frames rest, while the sensors are still read, so the history, the notices and the agents stay right. Windows
-// tells at once; the tick asks again, which sees a screen saver Windows never tells of, and heals a word missed.
+// tells at once; the tick asks again, which sees a screen saver Windows never tells of, and heals a word missed. Which
+// windows there are to show, one per overlay and copy, is kept here too, as the same paint decides it.
 internal sealed partial class OverlayHost
 {
     // The display's state as Windows gives it: off, on, or dimmed, which still shows.
@@ -58,7 +60,8 @@ internal sealed partial class OverlayHost
         SightChanged(seen);
         if (!Seen)
         {
-            FullScreen(_settings.Config, _desktop.Screens(), _environment.Foreground());
+            var screens = _desktop.Screens();
+            FullScreen(MirrorCopies.Expand(_settings.Config, screens).Config, screens, _environment.Foreground());
         }
         else if (seen)
         {
@@ -121,6 +124,31 @@ internal sealed partial class OverlayHost
         else
         {
             _overlays.ForEach(overlay => overlay.Rest());
+        }
+    }
+
+    // A window shows one overlay, or its copy on one monitor, for good: one whose place among what shows now holds another
+    // makes way for a new one, as monitors come and go.
+    private void OnePerWindow(MirrorView windows)
+    {
+        for (var at = 0; at < Math.Min(_overlays.Count, windows.Shown.Count); at++)
+        {
+            if (_overlays[at].Shown != windows.Shown[at])
+            {
+                _overlays[at].Dispose();
+                _overlays[at] = new OverlayWindow(at, windows.Shown[at], _settings, _actions, _log);
+            }
+        }
+
+        while (_overlays.Count < windows.Shown.Count)
+        {
+            _overlays.Add(new OverlayWindow(_overlays.Count, windows.Shown[_overlays.Count], _settings, _actions, _log));
+        }
+
+        while (_overlays.Count > windows.Shown.Count)
+        {
+            _overlays[^1].Dispose();
+            _overlays.RemoveAt(_overlays.Count - 1);
         }
     }
 }

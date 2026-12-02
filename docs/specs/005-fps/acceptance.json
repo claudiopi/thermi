@@ -84,6 +84,55 @@
       "description": "Given games made up frame by frame, steady but for a share of slow frames in their first 30 s at 100 FPS and at 1000, and at 10 FPS with a 3 s load and later a 6 s pause, when each second is tallied, then the lows read the slowest frames of the last minute, the 0.1 % low the rarer and slower ones, steady again once the slow frames are a minute old, or at 1000 FPS once 30 000 frames came after them; they hold while FPS reads 0, a load counts once it ends as one frame of 999.9 ms, and a dropped game starts its minute again.",
       "check": "TheLowsReadTheSlowestFramesOfTheLastMinute",
       "passes": true
+    },
+    {
+      "id": "A15",
+      "covers": ["R16", "R17", "R19"],
+      "description": "Given apps that present behind and in front, a game the OS knows, a terminal maximized, a browser full screen and a video player full screen, when each second picks the game with FPS only while playing, then only the known game is ever the game and FPS takes no room while it does not play; an alt-tab that leaves it filling its monitor keeps it, one that minimizes it hides FPS until it is back in front, at once; it stays the game while the person works on the other monitor; FPS never comes and goes second by second; and with the setting off the terminal is the game as before.",
+      "check": "FpsShowsOnlyWhileAGamePlays",
+      "passes": true
+    },
+    {
+      "id": "A16",
+      "covers": ["R18"],
+      "description": "Given a video player marked by its name in a window at 24 FPS and a browser marked whose frames come from its child, with names in other case and without .exe, when each second picks the game, then each is the game while no game plays, the player on another monitor never takes over from the game, and a known game in front that fills its monitor takes over from the player after 3 s though the player still shows.",
+      "check": "AMarkedAppShowsItsFrames",
+      "passes": true
+    },
+    {
+      "id": "A17",
+      "covers": ["R19"],
+      "description": "Given an overlay that holds nothing but FPS and the first overlay, in a corner, dropped along the taskbar and in the taskbar's default place, when a game starts and stops, then the overlay of FPS alone shows no pill with no game, and each overlay keeps the edge its place holds.",
+      "check": "TheFpsPillComesAndGoesWithoutMovingTheOverlay",
+      "passes": true
+    },
+    {
+      "id": "A18",
+      "covers": ["R17", "R20", "R21"],
+      "description": "Given a settings file without the new fields and the window's or an agent's edits of them, when apps are marked, unmarked and undone and the switch is turned, then a file without them shows FPS only while playing with no app marked, a name with a folder, of no name, too long or past the 32nd is refused, a blank one is dropped, a name marked twice is kept once, each edit is a step undo takes back, and a null name in a file is dropped.",
+      "check": "FpsAppsAreMarkedByTheWindowsRules",
+      "passes": true
+    },
+    {
+      "id": "A19",
+      "covers": ["R20"],
+      "description": "Given the window on an FPS item with apps running, when the person turns Only while playing off, marks an app from the running ones and one by its typed name, and removes one, then the options show each change and undo takes it back.",
+      "check": "AnAppIsMarkedFromTheFpsItem",
+      "passes": false
+    },
+    {
+      "id": "A20",
+      "covers": ["R21"],
+      "description": "Given apps running with a window, some known as games and some marked, when an agent runs apps, then each is listed with its name, whether thermi knows it as a game and whether it is marked, and the document validates against its schema.",
+      "check": "AgentsListTheAppsTheyMayMark",
+      "passes": false
+    },
+    {
+      "id": "A21",
+      "covers": ["R16"],
+      "description": "Given Game Bar's store with an entry for a program and programs in game libraries' folders and outside them, when Windows is asked whether each is a game, then a program the store holds or a library holds is a game and any other is not.",
+      "check": "WindowsKnowsAGameByGameBarAndItsLibrary",
+      "passes": true
     }
   ]
 }
