@@ -14,6 +14,10 @@
     "/lpc/it8689e/0/temperature/1": "Chipset"
   },
   "pingHost": "eu.game-server.example",
+  "fpsAnyApp": true,
+  "fpsApps": [
+    "mpv.exe"
+  ],
   "overlays": [
     {
       "size": 1.25,
