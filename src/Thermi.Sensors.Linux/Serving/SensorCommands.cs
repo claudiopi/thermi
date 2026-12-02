@@ -18,6 +18,9 @@ internal sealed record SensorServe(bool Console, string? Root) : ISensorRequest;
 /// </summary>
 internal sealed record SensorRecord(string? Dump, string? Tree, int Seconds, string? Root) : ISensorRequest;
 
+/// <summary><c>--frames &lt;file&gt; --seconds &lt;n&gt;</c>: each present thermi's Vulkan layer tells for a while, as ids and times.</summary>
+internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
+
 /// <summary><c>--help</c> or <c>--version</c>, which System.CommandLine answers itself.</summary>
 internal sealed record SensorBuiltIn(ParseResult Parsed) : ISensorRequest;
 
@@ -30,7 +33,7 @@ internal static class SensorCommands
         var options = new Options();
         var command = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
-            options.Console, options.Dump, options.Tree, options.Seconds, options.Root,
+            options.Console, options.Dump, options.Tree, options.Frames, options.Seconds, options.Root,
         };
         command.Validators.Add(options.Validate);
         var parsed = command.Parse(args);
@@ -46,9 +49,14 @@ internal static class SensorCommands
 
         public Option<string> Tree { get; } = new("--tree") { Description = "Saves the files under /sys and /proc the sensors read, for tests to replay." };
 
+        public Option<string> Frames { get; } = new("--frames")
+        {
+            Description = "Records each present thermi's Vulkan layer tells, with the service stopped, for --seconds.",
+        };
+
         public Option<int?> Seconds { get; } = new("--seconds")
         {
-            Description = "With --dump or --tree, records a series of one snapshot a second.",
+            Description = "With --dump or --tree, records a series of one snapshot a second; with --frames, how long it records.",
             CustomParser = SecondsOf,
         };
 
@@ -57,9 +65,15 @@ internal static class SensorCommands
         public void Validate(CommandResult result)
         {
             var records = result.GetResult(Dump) is not null || result.GetResult(Tree) is not null;
-            if (result.GetResult(Seconds) is not null && !records)
+            var frames = result.GetResult(Frames) is not null;
+            if (result.GetResult(Seconds) is not null && !records && !frames)
             {
-                result.AddError("--seconds needs --dump or --tree.");
+                result.AddError("--seconds needs --dump, --tree or --frames.");
+            }
+
+            if (frames && (result.GetResult(Seconds) is null || records || result.GetResult(Console) is not null || result.GetResult(Root) is not null))
+            {
+                result.AddError("--frames needs --seconds, and goes alone.");
             }
 
             if (result.GetResult(Console) is not null && records)
@@ -74,7 +88,8 @@ internal static class SensorCommands
         }
 
         public ISensorRequest Request(ParseResult parsed) =>
-            parsed.GetValue(Dump) is not null || parsed.GetValue(Tree) is not null
+            parsed.GetValue(Frames) is { } frames ? new SensorFrames(frames, parsed.GetValue(Seconds)!.Value)
+            : parsed.GetValue(Dump) is not null || parsed.GetValue(Tree) is not null
                 ? new SensorRecord(parsed.GetValue(Dump), parsed.GetValue(Tree), parsed.GetValue(Seconds) ?? 1, parsed.GetValue(Root))
                 : new SensorServe(parsed.GetValue(Console), parsed.GetValue(Root));
 

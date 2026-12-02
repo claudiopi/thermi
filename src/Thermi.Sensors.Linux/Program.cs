@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.Versioning;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Sensors.Linux.Frames;
 using Thermi.Sensors.Linux.Kernel;
 using Thermi.Sensors.Linux.Reading;
 using Thermi.Sensors.Linux.Serving;
@@ -27,17 +28,18 @@ internal static class Program
         var request = SensorCommands.Parse(args, out var errors);
         if (request is null)
         {
-            foreach (var said in errors)
-            {
-                await error.WriteLineAsync(said);
-            }
-
+            await error.WriteLineAsync(string.Join(Environment.NewLine, errors));
             return 2;
         }
 
         if (request is SensorBuiltIn builtIn)
         {
             return await builtIn.Parsed.InvokeAsync(new InvocationConfiguration { Output = output, Error = error }, stop);
+        }
+
+        if (request is SensorFrames frames)
+        {
+            return await FrameRecording.RecordAsync(frames, time, error, stop);
         }
 
         var root = request switch
@@ -93,15 +95,35 @@ internal static class Program
             return 2;
         }
 
-        using var broadcast = new SnapshotBroadcast(_ => Task.FromResult(sensors.Read()), time);
-        var server = new SocketServer(listener, broadcast, time);
-        if (!serve.Console)
+        void Say(string line)
         {
-            await server.RunAsync(idles: true, stop);
-            return 0;
+            error.WriteLine(line);
         }
 
+        using var frames = new LayerFrames(LayerFrames.NameFor(serve.Console), time);
+        using var broadcast = new SnapshotBroadcast(_ => Task.FromResult(frames.With(sensors.Read())), time);
+        var server = new SocketServer(listener, broadcast, time);
         using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var framing = frames.RunAsync(Say, serving.Token);
+        try
+        {
+            return serve.Console ? await ConsoleAsync(server, listener, output, serving) : await ServiceAsync(server, serving.Token);
+        }
+        finally
+        {
+            await serving.CancelAsync();
+            await framing;
+        }
+    }
+
+    private static async Task<int> ServiceAsync(SocketServer server, CancellationToken stop)
+    {
+        await server.RunAsync(idles: true, stop);
+        return 0;
+    }
+
+    private static async Task<int> ConsoleAsync(SocketServer server, Socket listener, TextWriter output, CancellationTokenSource serving)
+    {
         void Stop(object? sender, ConsoleCancelEventArgs e)
         {
             e.Cancel = true;
@@ -113,7 +135,7 @@ internal static class Program
         {
             // Its first line says it listens, so whoever started it may connect.
             await output.WriteLineAsync($"thermi-sensors is serving readings on {listener.LocalEndPoint}. Ctrl+C stops it.");
-            await output.FlushAsync(stop);
+            await output.FlushAsync(serving.Token);
             await server.RunAsync(idles: false, serving.Token);
             return 0;
         }
