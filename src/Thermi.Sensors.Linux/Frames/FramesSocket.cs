@@ -53,7 +53,24 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
     private readonly Lock _gate = new();
     private readonly Dictionary<uint, int> _owners = [];
     private readonly Dictionary<uint, (long From, int Count)> _arrivals = [];
+    private readonly HashSet<Socket> _open = [];
     private int _clients;
+    private double? _heard;
+
+    /// <summary>
+    /// The newest present read while a connection still holds a message unread, as while the service reads late; null
+    /// while every message is read.
+    /// </summary>
+    public double? Behind
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _open.Any(Unread) ? _heard : null;
+            }
+        }
+    }
 
     /// <summary>The abstract socket named <paramref name="name"/>, or null when another process holds the name.</summary>
     public static Socket? Listen(string name)
@@ -203,6 +220,11 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
     private async Task ServeAsync(Socket client, PeerProcess process, uint owner, CancellationToken stop)
     {
         var buffer = new byte[MaxMessage + 1];
+        lock (_gate)
+        {
+            _open.Add(client);
+        }
+
         try
         {
             while (await ReceiveAsync(client, buffer, stop) is > 0 and var length
@@ -211,6 +233,11 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
                 foreach (var at in times)
                 {
                     add(new Present(process.Id, 0, at, PresentSource.Layer));
+                }
+
+                lock (_gate)
+                {
+                    _heard = Math.Max(_heard ?? times.Max(), times.Max());
                 }
 
                 await Task.Delay(Pace, time, stop);
@@ -222,9 +249,26 @@ internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Pr
         }
         finally
         {
+            lock (_gate)
+            {
+                _open.Remove(client);
+            }
+
             process.Dispose();
             client.Dispose();
             Leave(owner);
+        }
+    }
+
+    private static bool Unread(Socket client)
+    {
+        try
+        {
+            return client.Available > 0;
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            return false;
         }
     }
 

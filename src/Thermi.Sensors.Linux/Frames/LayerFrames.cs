@@ -25,6 +25,8 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
     public static readonly TimeSpan Retry = TimeSpan.FromMinutes(1);
 
     private readonly FrameTally _tally = new();
+    private FramesSocket? _socket;
+    private IReadOnlyList<FrameRate>? _last;
     private Socket? _listener;
     private volatile bool _unread;
 
@@ -55,7 +57,9 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             }
 
             Volatile.Write(ref _listener, listener);
-            await new FramesSocket(listener, time, _tally.Add).RunAsync(stop);
+            var socket = new FramesSocket(listener, time, _tally.Add);
+            Volatile.Write(ref _socket, socket);
+            await socket.RunAsync(stop);
         }
         catch (SocketException ex)
         {
@@ -70,7 +74,11 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
         }
     }
 
-    /// <summary><paramref name="read"/> with this second's frame slots, closed <see cref="Lag"/> behind now.</summary>
+    /// <summary>
+    /// <paramref name="read"/> with this second's frame slots, closed <see cref="Lag"/> behind now, or at the newest present
+    /// read while the socket holds more, as when the service reads late on a loaded PC: a present read after its second
+    /// closed would go uncounted.
+    /// </summary>
     public Snapshot With(Snapshot read)
     {
         ArgumentNullException.ThrowIfNull(read);
@@ -79,7 +87,12 @@ internal sealed class LayerFrames(string? name, TimeProvider time) : IDisposable
             return read;
         }
 
-        var rates = _unread ? null : _tally.Close(FramesSocket.Now(time) - Lag.TotalMilliseconds);
+        var closing = FramesSocket.Now(time) - Lag.TotalMilliseconds;
+        var behind = Volatile.Read(ref _socket)?.Behind;
+        var rates = _unread ? null : _tally.Close(Math.Min(closing, behind ?? closing));
+        // A read so late that nothing came since the last second closed shows that second again.
+        rates = behind is not null && rates is [] ? _last : rates;
+        _last = rates;
         return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(rates)] };
     }
 
