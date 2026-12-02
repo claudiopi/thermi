@@ -1,3 +1,4 @@
+using System.Globalization;
 using Thermi.Core.Frames;
 
 namespace Thermi.Linux.Tests.Frames;
@@ -118,7 +119,9 @@ public sealed class FramesTests
         // A present that waited on the service would wait for good; a shared runner may pause any thread for a while.
         Assert.True(longest < 1_000_000, $"A present took {longest} µs.");
         var stayedOut = meets is Meets.Switch or Meets.OwnFolder or Meets.Compositor or Meets.LateSandbox;
-        Assert.Equal(counts && !stayedOut, rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1));
+        Assert.True(
+            (counts && !stayedOut) == rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1),
+            $"The service read {string.Join(", ", rates.Select(rate => rate.Fps.ToString("0.#", CultureInfo.InvariantCulture)))}.");
         if (meets == Meets.Squatter)
         {
             Assert.Equal("received 0", (await other!.ToEndAsync(cancel)).Out.Trim().Split('\n')[^1]);
