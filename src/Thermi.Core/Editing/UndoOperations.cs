@@ -46,7 +46,11 @@ internal sealed record ThermiChange(Field<ThermiConfig> Field, object? Found, ob
 
 internal sealed record OverlayChange(int Overlay, Field<OverlayConfig> Field, object? Found, object? Wrote) : IOperation
 {
-    public StepName Name => StepNames.Of(Field.Name, Found, Wrote);
+    // A copy's drop changes only the places of its mirror, which is where a copy sits.
+    public StepName Name => Field == ConfigFields.OverlayMirror && Found is MirrorConfig was && Wrote is MirrorConfig now
+        && was with { Places = null } == now with { Places = null }
+            ? new StepName(ChangedField.Position, null, null)
+            : StepNames.Of(Field.Name, Found, Wrote);
 
     public bool ChangesNothing => ConfigFields.Same(Found, Wrote);
 
