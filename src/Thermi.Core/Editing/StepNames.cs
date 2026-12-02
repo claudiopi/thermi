@@ -13,6 +13,10 @@ namespace Thermi.Core.Editing;
 /// </summary>
 internal static class StepNames
 {
+    // Two fields one choice changes together, named by the first.
+    private static readonly (ChangedField Named, ChangedField With)[] Pairs =
+        [(ChangedField.Size, ChangedField.Direction), (ChangedField.Mirror, ChangedField.Position)];
+
     public static StepName Of(IReadOnlyList<IOperation> operations)
     {
         // The items a sensor's rename carries along are part of it, not changes of their own.
@@ -21,12 +25,16 @@ internal static class StepNames
         return names.Count == 1 ? names[0]
             : names.Find(name => name.Field == ChangedField.SensorName) is { } renamed ? renamed
             : fields.Count == 1 ? new StepName(names[0].Field, null, null)
-            : fields is [ChangedField.Size, ChangedField.Direction] or [ChangedField.Direction, ChangedField.Size]
-                ? new StepName(ChangedField.Size, null, null)
+            : Paired(fields) is { } paired ? new StepName(paired, null, null)
             : Moved(operations) ?? new StepName(ChangedField.Changes, null, null);
     }
 
     public static StepName Of(ChangedField field, object? before, object? after, SensorKind? kind = null) => new(field, Value(before), Value(after), kind);
+
+    private static ChangedField? Paired(List<ChangedField> fields) =>
+        fields.Count == 2 && Pairs.FirstOrDefault(pair => fields.Contains(pair.Named) && fields.Contains(pair.With)) is var (named, with) && named != with
+            ? named
+            : null;
 
     // Items that only went to another overlay: into one that went away is a merge, into a new one a new overlay, and
     // into one that stays a move.

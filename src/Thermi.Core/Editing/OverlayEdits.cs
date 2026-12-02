@@ -48,6 +48,16 @@ public static class OverlayEdits
         ConfigEdits.OnOverlay(config, overlay, () =>
             ConfigEdits.Apply(config, current => ConfigEdits.WithOverlay(current, overlay, current.Overlays[overlay] with { Snap = snap, Position = null })));
 
+    /// <summary>
+    /// Mirrors the overlay on every other monitor, on those <paramref name="mirror"/> lists, or with null on none, its copies
+    /// keeping the places they were dropped at.
+    /// </summary>
+    public static EditResult SetMirror(ThermiConfig config, int overlay, MirrorConfig? mirror) =>
+        ConfigEdits.OnOverlay(config, overlay, () => ConfigEdits.Apply(config, current => ConfigEdits.WithOverlay(
+            current,
+            overlay,
+            current.Overlays[overlay] with { Mirror = mirror is null ? null : mirror with { Places = current.Overlays[overlay].Mirror?.Places } })));
+
     /// <summary>Leaves the overlay where a drag dropped it, which takes it off its snap.</summary>
     public static EditResult Drop(ThermiConfig config, int overlay, Position position) =>
         ConfigEdits.OnOverlay(config, overlay, () =>

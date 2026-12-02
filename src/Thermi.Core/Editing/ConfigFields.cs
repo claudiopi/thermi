@@ -41,6 +41,8 @@ internal static class ConfigFields
     public static IReadOnlyList<Field<OverlayConfig>> Overlay { get; } =
     [
         new(ChangedField.Position, overlay => new Placement(overlay.Snap, overlay.Position), (overlay, value) => Placed(overlay, (Placement)value!)),
+        new(ChangedField.Position, overlay => overlay.Mirror?.Places is { } places ? new CopyPlaces(places) : null, WithCopyPlaces),
+        new(ChangedField.Mirror, overlay => overlay.Mirror is { } mirror ? mirror with { Places = null } : null, Mirrored),
         new(ChangedField.Size, overlay => overlay.Size, (overlay, value) => overlay with { Size = (double)value! }),
         new(ChangedField.WhenToShow, overlay => overlay.Visibility, (overlay, value) => overlay with { Visibility = (Visibility)value! }),
         new(ChangedField.ClickThrough, overlay => overlay.ClickThrough, (overlay, value) => overlay with { ClickThrough = (bool)value! }),
@@ -117,7 +119,24 @@ internal static class ConfigFields
 
     private static OverlayConfig Placed(OverlayConfig overlay, Placement placement) => overlay with { Snap = placement.Snap, Position = placement.Position };
 
+    // Whether it mirrors and on which monitors is one choice, and its copies' own places, which drops make, another. The
+    // places come first, so an undo, which goes backward, turns a mirror back on before it gives its copies their places.
+    private static OverlayConfig Mirrored(OverlayConfig overlay, object? value) =>
+        overlay with { Mirror = value is MirrorConfig mirror ? mirror with { Places = overlay.Mirror?.Places } : null };
+
+    private static OverlayConfig WithCopyPlaces(OverlayConfig overlay, object? value) =>
+        overlay.Mirror is null && value is null
+            ? overlay
+            : overlay with { Mirror = (overlay.Mirror ?? new MirrorConfig()) with { Places = (value as CopyPlaces)?.Places } };
+
     private sealed record Placement(SnapConfig? Snap, Position? Position);
+
+    private sealed record CopyPlaces(IReadOnlyDictionary<string, MirrorPlace> Places)
+    {
+        public bool Equals(CopyPlaces? other) => other is not null && MirrorConfig.SamePlaces(Places, other.Places);
+
+        public override int GetHashCode() => Places.Count;
+    }
 
     /// <summary>What an item warns by with what needs it, as one field.</summary>
     internal sealed record Metering(WarnByConfig? WarnBy, Threshold? Threshold, bool AlertOnly, bool Notify)

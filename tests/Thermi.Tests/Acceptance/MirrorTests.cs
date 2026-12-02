@@ -1,0 +1,214 @@
+using System.Text.Json.Nodes;
+using Thermi.Core.Bridge;
+using Thermi.Core.Editing;
+using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
+using Thermi.Core.Settings;
+using Thermi.Core.Translations;
+using static Thermi.Tests.Acceptance.Edited;
+
+namespace Thermi.Tests.Acceptance;
+
+/// <summary>
+/// One overlay on many monitors (<c>docs/specs/014-mirror/spec.md</c>): a copy at its spot on each monitor of its mirror,
+/// each drawn at its monitor's scale, every change shown on all and undone once.
+/// </summary>
+public sealed class MirrorTests
+{
+    // The main monitor of SnapTests, 2560 × 1440 at 150 %; a 1920 × 1080 one at 100 % to its left, and a 3840 × 2160 one at
+    // 200 % to its right, each with a taskbar at the bottom and its clock at the end.
+    private static readonly Screen Main = SnapTests.Main;
+
+    private static readonly Screen Left = new("left", false, new PixelRect(-1920, 0, 0, 1080), new PixelRect(-1920, 0, 0, 1032), 1)
+    {
+        Taskbar = new PixelRect(-1920, 1032, 0, 1080),
+        Tray = new PixelRect(-300, 1032, 0, 1080),
+    };
+
+    private static readonly Screen Right = new("right", false, new PixelRect(2560, 0, 6400, 2160), new PixelRect(2560, 0, 6400, 2064), 2)
+    {
+        Taskbar = new PixelRect(2560, 2064, 6400, 2160),
+        Tray = new PixelRect(5800, 2064, 6400, 2160),
+    };
+
+    private static readonly IReadOnlyList<Screen> Screens = [Main, Left, Right];
+
+    private static readonly MirrorConfig Everywhere = new();
+
+    // The mirrored overlay of each case, and where each monitor's copy goes: a snap there, or a free position.
+    private static readonly Dictionary<string, (OverlayConfig Overlay, Dictionary<string, object> Copies)> Cases = new(StringComparer.Ordinal)
+    {
+        ["taskbar"] = (
+            new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar), Mirror = Everywhere },
+            new() { ["left"] = new SnapConfig(SnapSpot.Taskbar, "left"), ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") }),
+        ["taskbar at an offset"] = (
+            new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = 400 }, Mirror = Everywhere },
+            new()
+            {
+                ["left"] = new SnapConfig(SnapSpot.Taskbar, "left") { Offset = 400 },
+                ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") { Offset = 400 },
+            }),
+        ["corner"] = (
+            new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight, "left"), Mirror = Everywhere },
+            new() { [""] = new SnapConfig(SnapSpot.TopRight), ["right"] = new SnapConfig(SnapSpot.TopRight, "right") }),
+
+        // 630 px from the main monitor's right edge and 40 from its top, at 150 %: two thirds of that at 100 %, four at 200 %.
+        ["free near an edge"] = (
+            new OverlayConfig { Position = new Position(1930, 40), Mirror = Everywhere },
+            new() { ["left"] = new Position(-420, 27), ["right"] = new Position(5560, 53) }),
+        ["a listed monitor gone"] = (
+            new OverlayConfig { Snap = new SnapConfig(SnapSpot.BottomLeft), Mirror = new MirrorConfig { Monitors = ["right", "gone"] } },
+            new() { ["right"] = new SnapConfig(SnapSpot.BottomLeft, "right") }),
+        ["its own monitor gone"] = (
+            new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopLeft, "gone"), Mirror = Everywhere },
+            new() { ["left"] = new SnapConfig(SnapSpot.TopLeft, "left"), ["right"] = new SnapConfig(SnapSpot.TopLeft, "right") }),
+    };
+
+    // Beside the case's overlay, a second one mirrored on the taskbar, whose copies share each taskbar with the first's,
+    // and two more that mirror nothing.
+    [Theory] // Rows: each a spot the overlay sits at, or a monitor gone, that the step names
+    [InlineData("taskbar")]
+    [InlineData("taskbar at an offset")]
+    [InlineData("corner")]
+    [InlineData("free near an edge")]
+    [InlineData("a listed monitor gone")]
+    [InlineData("its own monitor gone")]
+    public void AMirrorShowsACopyOnEachOfItsMonitors(string spot)
+    {
+        var (overlay, copies) = Cases[spot];
+        var second = new OverlayConfig { Snap = new SnapConfig(SnapSpot.Taskbar) { Offset = 1200 }, Mirror = Everywhere };
+        var config = new ThermiConfig { Overlays = [overlay, second, new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopLeft) }, new OverlayConfig()] };
+
+        var view = MirrorCopies.Expand(config, Screens);
+        var shown = view.Shown.Select((window, at) => (window, Overlay: view.Config.Overlays[at])).ToList();
+        var firsts = shown.Where(each => each.window is { Overlay: 0, Copy: true }).ToList();
+
+        Assert.Equal(config.Overlays, view.Config.Overlays.Take(4));
+        Assert.Equal(config.Overlays.Count, view.Shown.Count(window => !window.Copy));
+        Assert.Equal(copies.Keys.Order(), firsts.Select(each => Key(each.Overlay)).Order());
+        Assert.All(firsts, each => Assert.Equal(copies[Key(each.Overlay)], Place(each.Overlay)));
+        Assert.All(firsts, each => Assert.Equal(overlay with { Mirror = null, Snap = each.Overlay.Snap, Position = each.Overlay.Position }, each.Overlay));
+        Assert.Equal(view.Shown.Count, view.Shown.Distinct().Count());
+        Assert.Empty(Overlapping(view.Config.Overlays));
+    }
+
+    // The overlay on the main monitor's taskbar, copied on the other two: a copy dropped in a corner of its monitor, and one
+    // dropped free on its monitor, keep their drops; one dropped on another monitor goes back to its spot; and the
+    // overlay's own drag moves the copies that keep no place of their own.
+    [Fact]
+    public void ACopyKeepsItsDropOnItsOwnMonitor()
+    {
+        var history = new UndoHistory();
+        var start = Done(OverlayEdits.SetMirror(new ThermiConfig(), 0, Everywhere));
+        var (left, right) = (new ShownOverlay(0, "left"), new ShownOverlay(0, "right"));
+
+        var cornered = Done(history, start, config => MirrorCopies.Drop(config, left, new SnapConfig(SnapSpot.TopLeft, "left"), null, Screens));
+        var free = Done(history, cornered, config => MirrorCopies.Drop(config, right, null, new Position(3000, 500), Screens));
+        var elsewhere = Done(history, free, config => MirrorCopies.Drop(config, left, null, new Position(100, 100), Screens));
+        var moved = Done(history, elsewhere, config => OverlayEdits.Snap(config, 0, new SnapConfig(SnapSpot.BottomRight)));
+
+        object[][] places =
+        [
+            [new SnapConfig(SnapSpot.TopLeft, "left"), new SnapConfig(SnapSpot.Taskbar, "right")],
+            [new SnapConfig(SnapSpot.TopLeft, "left"), new Position(3000, 500)],
+            [new SnapConfig(SnapSpot.Taskbar, "left"), new Position(3000, 500)],
+            [new SnapConfig(SnapSpot.BottomRight, "left"), new Position(3000, 500)],
+        ];
+        Assert.Equal(places, new[] { cornered, free, elsewhere, moved }.Select(Copies));
+
+        var undone = new List<ThermiConfig>();
+        while (history.Undo(undone.Count == 0 ? moved : undone[^1]) is { } step)
+        {
+            undone.Add(step.Config);
+        }
+
+        Assert.Equal([File(elsewhere), File(free), File(cornered), File(start)], undone.Select(File));
+    }
+
+    // The page's own field: every monitor, then two, then off, each one step that undo takes back whole; and a file whose
+    // mirror holds a copy's place and what a later version added, read and written back by this version, and by one that
+    // knows no mirror, whose overlay keeps the field it does not know as it came.
+    [Fact]
+    public void TheMirrorIsOneStepAndAnEarlierVersionKeepsIt()
+    {
+        var snapshot = TestRecordings.Read(TestRecordings.Admin);
+        EditResult Page(ThermiConfig config, string value)
+        {
+            var edit = new OverlayFieldEdit(0, "mirror", System.Text.Json.JsonDocument.Parse(value).RootElement);
+            return PageEdits.Of(edit, snapshot, Texts.English, () => new HashSet<int>())(config);
+        }
+
+        var history = new UndoHistory();
+        var file = """
+            {"version":6,"overlays":[{"snap":{"spot":"top-left"},"mirror":{
+              "monitors":["left"],"places":{"left":{"snap":{"spot":"bottom-left","monitor":"left"}}},"later":1}}]}
+            """;
+        var read = ThermiConfigJson.Read(file).Config;
+
+        var every = Done(history, read, config => Page(config, "{}"));
+        var two = Done(history, every, config => Page(config, """{"monitors":["left","right"]}"""));
+        var off = Done(history, two, config => Page(config, "null"));
+        var steps = new List<(ChangedField?, string)>();
+        var config = off;
+        while (history.UndoName is { } name)
+        {
+            config = history.Undo(config)!.Config;
+            steps.Add((name.Field, File(config)));
+        }
+
+        Assert.Equal([(ChangedField.Mirror, File(two)), (ChangedField.Mirror, File(every)), (ChangedField.Mirror, File(read))], steps);
+        Assert.Equal((null, true), (every.Overlays[0].Mirror!.Monitors, every.Overlays[0].Mirror!.Places!.ContainsKey("left")));
+        Assert.Null(off.Overlays[0].Mirror);
+        Assert.True(JsonNode.DeepEquals(Mirror(file, "mirror"), Mirror(File(read), "mirror")));
+        Assert.True(JsonNode.DeepEquals(Mirror(file, "mirror"), Mirror(EarlierVersion(file), Unknown)));
+    }
+
+    // A name no version of the settings knows, as "mirror" is to a version before it.
+    private const string Unknown = "mirrorOfALaterVersion";
+
+    // The file as a version 6 that knows no mirror reads and writes it: the field is one it does not know.
+    private static string EarlierVersion(string file) =>
+        File(ThermiConfigJson.Read(file.Replace("\"mirror\"", $"\"{Unknown}\"", StringComparison.Ordinal)).Config);
+
+    private static JsonNode? Mirror(string file, string field) => JsonNode.Parse(file)!["overlays"]![0]![field];
+
+    private static bool OnTaskbar(OverlayConfig overlay) => overlay.Snapped?.Spot == SnapSpot.Taskbar;
+
+    // The monitor a copy shows on, as the cases name it: the main one by no name, as its snap names none.
+    private static string Key(OverlayConfig overlay) => Snaps.ScreenOf(overlay, Screens)!.Id.Replace("main", "", StringComparison.Ordinal);
+
+    private static object Place(OverlayConfig overlay) => (object?)overlay.Snap ?? overlay.Position!;
+
+    // Each copy's place on its monitor, in the order of the left and the right monitor.
+    private static object[] Copies(ThermiConfig config)
+    {
+        var view = MirrorCopies.Expand(config, Screens);
+        return [.. view.Shown.Select((window, at) => (window, at)).Where(each => each.window.Copy).OrderBy(each => each.window.Monitor, StringComparer.Ordinal)
+            .Select(each => Place(view.Config.Overlays[each.at]))];
+    }
+
+    // The windows on one taskbar that overlap, each 400 × 38 px at 100 % times its monitor's scale.
+    private static IEnumerable<(int, int)> Overlapping(IReadOnlyList<OverlayConfig> overlays)
+    {
+        PixelRect Natural(int at)
+        {
+            var scale = Snaps.ScreenOf(overlays[at], Screens)!.Scale;
+            return new PixelRect(0, 0, (int)(400 * scale), (int)(38 * scale));
+        }
+
+        PixelRect Fit(int at, Func<(int Width, int Height), int?>? room)
+        {
+            var box = Natural(at);
+            return room?.Invoke((box.Width, box.Height)) is { } most && most < box.Width ? box with { Right = most } : box;
+        }
+
+        var fitted = TaskbarRow.Fitted(overlays, Screens, [], Fit).Fitted;
+        var boxes = fitted.Select((box, at) => TaskbarRow.Locate(overlays, at, Screens, (box!.Value.Width, box.Value.Height), fitted) is { } corner
+            ? new PixelRect(corner.X, corner.Y, corner.X + box.Value.Width, corner.Y + box.Value.Height)
+            : default).ToList();
+        return from first in Enumerable.Range(0, boxes.Count)
+               from second in Enumerable.Range(first + 1, boxes.Count - first - 1)
+               where OnTaskbar(overlays[first]) && OnTaskbar(overlays[second]) && boxes[first].Overlaps(boxes[second])
+               select (first, second);
+    }
+}

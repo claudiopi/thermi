@@ -249,6 +249,16 @@ export interface Mark {
 
 export type MarkState = 'calm' | 'warm' | 'hot' | 'stopped' | 'high-contrast' | 'app';
 
+export interface Mirror {
+  monitors?: string[];
+  places?: Record<string, MirrorPlace>;
+}
+
+export interface MirrorPlace {
+  snap?: Snap;
+  position?: Position;
+}
+
 export interface Monitor {
   id: string;
   primary: boolean;
@@ -278,6 +288,7 @@ export interface Overlay {
   name: string;
   snap?: Snap;
   position?: Position;
+  mirror?: Mirror;
   visibility?: Visibility;
   clickThrough?: boolean;
   locked?: boolean;
