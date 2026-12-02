@@ -195,9 +195,9 @@ function Get-EmbeddedRows([string]$Package, [string]$Folder) {
 # Each program is published self-contained (scripts/publish.ps1, scripts/linux-packages.ps1), so it carries the runtime
 # of the SDK global.json pins, and Windows Forms' with it where it uses them.
 function Get-RuntimeRows([string]$Project) {
-    $file = Join-Path $root 'src' $Project "$Project.csproj"
-    if (-not (Test-Path $file)) { return }
-    $csproj = [xml](Get-Content $file -Raw)
+    $file = Get-ChildItem (Join-Path $root 'src' $Project) -Filter *.csproj -ErrorAction Ignore | Select-Object -First 1
+    if (-not $file) { return }
+    $csproj = [xml](Get-Content $file.FullName -Raw)
     if ($csproj.SelectSingleNode('//OutputType').InnerText -notmatch 'Exe$') { return }
     $desktop = @($csproj.SelectNodes('//FrameworkReference') | Where-Object { $_.Include -like 'Microsoft.WindowsDesktop.App*' })
     foreach ($framework in @('Microsoft.NETCore.App') + @(if ($desktop) { 'Microsoft.WindowsDesktop.App' })) {

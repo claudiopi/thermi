@@ -65,8 +65,9 @@ public sealed class NoticesTests : IDisposable
     private void Make(string made)
     {
         var system = made == "a package for another system" ? "linux-x64" : "win-x64";
+        const string program = "App";
         File.WriteAllText(
-            Path.Combine(_folder, "src", "App", "App.csproj"),
+            Path.Combine(_folder, "src", program, $"{program}.csproj"),
             $"<Project><PropertyGroup><OutputType>Exe</OutputType><RuntimeIdentifiers>{system}</RuntimeIdentifiers></PropertyGroup></Project>");
         File.WriteAllText(
             Path.Combine(_folder, "src", "App", "packages.lock.json"),
@@ -103,8 +104,8 @@ public sealed class NoticesTests : IDisposable
             + "$declared = @{}; $copyrights = @{}; $ownResources = @(); $embedded = @{}; $runtime = '1.0.0'; "
             + "$licenseFile = '^LICENSE$'; $noticeFile = '^NOTICE$'; ";
         var run = "try { Assert-Programs; $rows = @(Get-NuGetRows App) + @(Get-RuntimeRows App) } "
-            + "catch { Write-Host $_; if ($_.Exception.Message -like '*scripts/notices.ps1*') { exit 3 }; exit 4 }; "
-            + "Write-Host ('|' + ($rows.Name -join '|') + '|'); exit 0";
+            + "catch { [Console]::Error.WriteLine($_); if ($_.Exception.Message -like '*scripts/notices.ps1*') { exit 3 }; exit 4 }; "
+            + "[Console]::Error.WriteLine('|' + ($rows.Name -join '|') + '|'); exit 0";
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh", ["-NoProfile", "-NonInteractive", "-Command", load + lists + settings + run], TimeSpan.FromMinutes(2));
         TestContext.Current.TestOutputHelper?.WriteLine(said);
