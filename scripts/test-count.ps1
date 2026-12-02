@@ -47,8 +47,39 @@ function Get-DotNetCases {
         if (-not $exe -or -not (Test-Path $exe)) { throw "$($project.Name) is not built: build $Configuration first." }
         $listed = & $exe -list full/json -preEnumerateTheories | Out-String
         if ($LASTEXITCODE -ne 0) { throw "$exe could not list its tests." }
-        foreach ($case in @($listed | ConvertFrom-Json)) {
-            [pscustomobject]@{ Names = @($case.Method); Table = "$($case.Class).$($case.Method)"; Folder = $project.FullName; Line = 0; Runner = $project.Name }
+        Get-ListedCases $listed $project.FullName $project.Name
+    }
+}
+
+# xUnit lists a theory skipped as a whole once, without enumerating it, so its rows are counted from its source.
+function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
+    foreach ($case in @($Listed | ConvertFrom-Json)) {
+        $table = "$($case.Class).$($case.Method)"
+        $theory = if ($case.Skip) { Find-Theory $table $Project | Where-Object Skipped | Select-Object -First 1 }
+        $rows = if (-not $theory) { 1 } elseif ($theory.Rows) { $theory.Rows }
+            else { throw "$table is a skipped theory whose rows are no [InlineData], which the ratchet cannot count: skip its data instead." }
+        foreach ($row in 1..$rows) {
+            [pscustomobject]@{ Names = @($case.Method); Table = $table; Folder = $Project; Line = 0; Runner = $Runner }
+        }
+    }
+}
+
+# The [Theory] that $Table names, in each of its project's files that declares one: the file's lines, the line of its
+# [Theory], whether it is skipped as a whole, and its rows of inline data.
+function Find-Theory([string]$Table, [string]$Project) {
+    $class, $method = $Table -split '\.(?=[^.]+$)'
+    $class = $class -replace '^.*\.', ''
+    $test = "\[Theory\b[^\n]*\n((?!\s*public\s)[^\n]*\n)*?\s*public\s+(async\s+)?(void|Task)\s+$method\s*\("
+    foreach ($file in Get-SourceFiles $Project) {
+        $source = (Get-Content $file.FullName -Raw) -replace "`r", ''
+        if ($source -notmatch "\bclass\s+$class\b" -or $source -notmatch $test) { continue }
+        $declared = $Matches[0]
+        [pscustomobject]@{
+            Lines = $source -split "`n"
+            At = ($source.Substring(0, $source.IndexOf($declared, [StringComparison]::Ordinal)) -split "`n").Count - 1
+            # xUnit enumerates a theory whose skip depends on SkipUnless or SkipWhen.
+            Skipped = $declared -match '^\[Theory\((?![^\n]*\bSkip(Unless|When)\b)[^\n]*\bSkip\s*='
+            Rows = [regex]::Matches($declared, '(?m)^\s*\[InlineData\b').Count
         }
     }
 }
@@ -92,16 +123,7 @@ function Get-WebCases {
 # Where a table's case starts, as the lines of its file and the line to look from: a .NET test's [Theory], a page's title.
 function Test-TableSaysWhy($Case) {
     if ($Case.Line -eq 0) {
-        $class, $method = $Case.Table -split '\.(?=[^.]+$)'
-        $class = $class -replace '^.*\.', ''
-        $test = "\[Theory\b[^\n]*\n((?!\s*public\s)[^\n]*\n)*?\s*public\s+(async\s+)?(void|Task)\s+$method\s*\("
-        foreach ($file in Get-SourceFiles $Case.Folder) {
-            $source = (Get-Content $file.FullName -Raw) -replace "`r", ''
-            if ($source -notmatch "\bclass\s+$class\b" -or $source -notmatch $test) { continue }
-            $at = ($source.Substring(0, $source.IndexOf($Matches[0], [StringComparison]::Ordinal)) -split "`n").Count - 1
-            if (Test-RowsSayWhy ($source -split "`n") $at) { return $true }
-        }
-        return $false
+        return [bool](Find-Theory $Case.Table $Case.Folder | Where-Object { Test-RowsSayWhy $_.Lines $_.At })
     }
     $path = $Case.Table -replace ':\d+$', ''
     Test-RowsSayWhy (Get-Content $(if ([IO.Path]::IsPathRooted($path)) { $path } else { Join-Path $Case.Folder $path })) ($Case.Line - 1)
