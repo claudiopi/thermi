@@ -1,6 +1,6 @@
 # thermi for AI agents and other programs
 
-`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
+`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen; on Linux, the game's FPS reads only while an overlay runs, as only it may ask the desktop which window is in front. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
 
 ## As an MCP server
 

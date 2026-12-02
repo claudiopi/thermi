@@ -51,6 +51,6 @@ Beyond its own files, installing thermi makes these changes:
 
 Each person's settings and logs stay in their own folders: under `%APPDATA%` and `%LOCALAPPDATA%` on Windows, and in their home on Linux. The service's logs and dumps stay in `%ProgramData%\thermi`.
 
-On Linux, to tell the game in front, the overlay reads the windows the desktop lists, the program of each window's process, to leave its own out, and, for each app that presents, its program, the start of its command line and its environment, from `/proc`. It keeps only the program's name and whether a launcher's library holds it or Steam started it, and sends none of it anywhere.
+On Linux, to tell the game in front, the overlay reads the windows the desktop lists, the program of each window's process, to leave its own out, and, for each app that presents, its program, the start of its command line and its environment, from `/proc`. It keeps only the program's name and whether a launcher's library holds it or Steam started it, and sends none of it anywhere; it tells only the process of the game it picked to the programs of the session that ask, as the settings window and `thermi-cli` do.
 
 Uninstall on Windows from Installed apps. On Linux, uninstall with your package manager: `sudo apt remove thermi` or `sudo dnf remove thermi`, or `thermi-sensors` on a box with no screen.

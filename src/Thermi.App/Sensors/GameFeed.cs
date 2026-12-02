@@ -77,7 +77,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
 
     // The same snapshot for the same reading, as readers tell snapshots by reference, and one pick each: FrontGame counts the seconds it is asked.
     // The desktop is asked on the thread that gave Apps alone, the overlay's main loop, as GTK is; another, as the ping's,
-    // reads the game last picked.
+    // reads the game last picked. Told is asked by whichever thread reads, so it must never wait long.
     private Snapshot With(Snapshot read)
     {
         int? changed;

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Thermi.Linux.Gnome;
 
 namespace Thermi.Linux.Tests;
 
@@ -198,6 +199,15 @@ internal sealed class OwnSession : IAsyncDisposable
     public async Task<Ran> RunAsync(
         string program, IEnumerable<string> args, IReadOnlyDictionary<string, string>? environment = null, CancellationToken cancel = default) =>
         await (await StartAsync(program, args, environment, cancel).ConfigureAwait(false)).ToEndAsync(cancel).ConfigureAwait(false);
+
+    /// <summary>Ends the running overlay as the settings window's "Exit thermi" does, through its quit on the session's bus.</summary>
+    public async Task QuitThermiAsync(CancellationToken cancel)
+    {
+        string[] quit =
+            ["call", "--session", "--dest", ShellLink.Name, "--object-path", ShellLink.ObjectPath, "--method", "org.gtk.Actions.Activate", "quit", "[]", "{}"];
+        var ran = await RunAsync("gdbus", quit, cancel: cancel).ConfigureAwait(false);
+        Assert.True(ran.Exit == 0, ran.Error);
+    }
 
     /// <summary>What a program of the person's reads through the SDK, as the tests' own program in the session says it (<see cref="TheSdk"/>).</summary>
     public async Task<(string Service, bool Overlay)> SdkStatusAsync(CancellationToken cancel) =>

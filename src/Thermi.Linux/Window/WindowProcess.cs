@@ -48,7 +48,7 @@ internal static class WindowProcess
         }
 
         var sensors = new PingFeed(
-            OverlayGame.Feed(time, logs.CreateLogger<SocketFeed>()),
+            OverlayGame.WindowFeed(time, logs.CreateLogger<SocketFeed>()),
             new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);

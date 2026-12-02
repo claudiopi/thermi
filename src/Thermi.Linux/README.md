@@ -22,7 +22,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 
 | Folder | What lives there |
 | --- | --- |
-| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`. |
+| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`; and the sensors it and the settings window read, with the game the overlay picked. |
 | `Commands` | How Linux runs the shared `thermi preview`, with its Cairo painter. |
 | `Desktop` | What the overlay and the agents' commands read from the desktop and the machine: which surfaces the session has, the session's D-Bus and the objects thermi serves on it, the monitors as GNOME and GDK lay them out, high contrast, the panels, the pointer's drag distance and double-click time, the CPU's base clock; the desktop's notifications, and the GTK window a picture and its menu show in off GNOME. |
 | `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells. |
