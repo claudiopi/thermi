@@ -56,7 +56,8 @@ public sealed partial class FrameTests
     // from its child are each the game while no game plays. A game Windows knows comes first: picked over the player when
     // both present, and in front it takes over from the player after 3 s though the player is faster and still shows on
     // the other monitor, which the player in front never takes back. On the game's own monitor the faster player in front
-    // takes over as R2 says, and unmarked it gives the game back.
+    // takes over as R2 says, and unmarked it gives the game back. With Only while playing off the windowed player still
+    // counts; unmarked, a player that fills its monitor is no longer the game.
     [Fact]
     public void AMarkedAppShowsItsFrames()
     {
@@ -72,6 +73,11 @@ public sealed partial class FrameTests
         Assert.Equal<int?>(Browser, new FrontGame().Next([BrowserVideo], InFront(BrowserParent, 2, fills: false), PlayerOn(2), Named, marked));
         Assert.Null(new FrontGame().Next([Film, BrowserVideo], InFront(Player, 2, fills: false), PlayerOn(2), Named, GameChoice.OnlyGames));
         Assert.Equal<int?>(Known, new FrontGame().Next([fastFilm, slowGame], InFront(Player, 2, fills: false), PlayerOn(2), Named, marked));
+        Assert.Equal<int?>(Player, new FrontGame().Next([Film], InFront(Player, 2, fills: false), PlayerOn(2), Named, marked with { AnyApp = true }));
+        var unmarked = new FrontGame();
+        Assert.Equal<int?>(
+            [Player, null],
+            new[] { marked, GameChoice.OnlyGames }.Select(choice => unmarked.Next([fastFilm], InFront(Player, 2), _ => [new(2, true, true)], Named, choice)));
 
         var apart = new FrontGame();
         FrontWindow[] fronts =
@@ -131,7 +137,7 @@ public sealed partial class FrameTests
 
         var history = new UndoHistory();
         var config = before;
-        foreach (var edit in (string[])["""{"field":"fpsApps","value":[" mpv.exe ","MPV","vlc"]}""", """{"field":"fpsAnyApp","value":true}"""])
+        foreach (var edit in (string[])["""{"field":"fpsApps","value":[" mpv.exe ","MPV"," ","vlc"]}""", """{"field":"fpsAnyApp","value":true}"""])
         {
             config = Edited.Done(history, config, current => Edit(current, edit));
         }

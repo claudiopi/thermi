@@ -8,8 +8,8 @@ namespace Thermi.Core.Frames;
 /// in front, then the fastest: a browser's or a terminal's frames come from a child, a game's from itself. An app in front
 /// takes over from the game after <see cref="HeldFor"/> seconds in a row of doing so, when it ranks above the game, or
 /// when it beats the game the same way and no window of the game's shows on another monitor. While only games count, an
-/// app that is neither known nor marked is never the game, and a marked app counts at any rate and with any window it
-/// shows; while every app counts, none ranks above another, as before the setting.
+/// app that is neither known nor marked is never the game; while every app counts, none ranks above another, as before
+/// the setting. A marked app counts at any rate and with any window it shows, either way.
 /// </summary>
 public sealed class FrontGame
 {
@@ -102,7 +102,7 @@ public sealed class FrontGame
                 var name = names(rate);
                 var marked = choice.Marks(name.Program);
                 var rank = choice.AnyApp ? Rank.App : name.KnownGame ? Rank.Game : marked ? Rank.Marked : Rank.App;
-                candidate = new Candidate(rate, () => windows(rate), front, rank, marked && !choice.AnyApp, choice.AnyApp || rank > Rank.App);
+                candidate = new Candidate(rate, () => windows(rate), front, rank, marked, choice.AnyApp || rank > Rank.App);
                 _asked[rate] = candidate;
             }
 
