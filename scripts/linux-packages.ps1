@@ -7,7 +7,8 @@ amd64 and arm64, the build's tarball for each, and the AUR's PKGBUILD that insta
 Each processor's build is one dotnet publish of the service and one of thermi, self-contained, so a PC needs no .NET,
 staged as the packages install it: thermi-sensors' tree, with thermi-cli and the service's units, user and rule from
 src/Thermi.Sensors.Linux/Packaging; thermi's, with the overlay's launcher, its user unit and launcher's entry from
-src/Thermi.Linux/Packaging, the icons of src/Thermi.Windows/thermi.ico and the GNOME Shell extension of src/Thermi.Gnome.
+src/Thermi.Linux/Packaging, the icons of src/Thermi.Windows/thermi.ico, the GNOME Shell extension of src/Thermi.Gnome, and
+thermi's Vulkan layer, which the publish builds with a C compiler for each processor the package holds, and its manifests.
 The tarball, thermi-<version>-linux-<processor>.tar.gz, is both trees and, in packaging/, each package's nfpm.yaml and
 scripts, and the .deb's AppArmor profile; nfpm (scripts/nfpm.ps1) packs each package from it with them, and signs the .rpm, which dnf checks
 (docs/adr/0019-linux.md). The .deb's and the .rpm's thermi hold both trees, a desktop's one file, and thermi-sensors

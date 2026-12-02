@@ -45,6 +45,7 @@ public sealed partial class PackageTests
         Assert.Equal(["2", "183"], elf);
         Assert.Contains("thermi_frames.json", files);
         Assert.DoesNotContain("libthermi_frames_32.so", files);
+        Assert.DoesNotContain("thermi_frames_32.json", files);
         Assert.Equal("", removed.Trim());
     }
 

@@ -109,8 +109,6 @@ public sealed partial class PackageTests
         var loaded = await pc.RunAsync(Tool.Load(), cancel);
         var unclaimed = await pc.MustAsync(tool.Unclaimed(), cancel);
         var files = (await pc.MustAsync(tool.Files(), cancel)).Split('\n');
-        // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's.
-        var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         var signed = await pc.RunAsync(tool.SignedRepository(), cancel);
         var arm64 = await pc.RunAsync(tool.Arm64(), cancel);
         var profile = await pc.RunAsync(tool.AppArmor(), cancel);
@@ -128,6 +126,9 @@ public sealed partial class PackageTests
         // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
         await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
+        // install, as a reinstall lays the file down as root's again.
+        var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
         // Installed again with the network cut, once its libraries are on the PC, it downloads nothing.
         await pc.MustAsync(tool.Remove(), cancel);
