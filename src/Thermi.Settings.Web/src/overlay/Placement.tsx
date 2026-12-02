@@ -5,8 +5,9 @@ import { SwitchLine } from '../app/SwitchLine';
 import { Card, CardRow, Dropdown } from '../kit';
 import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
+import { MirrorChoice } from './MirrorChoice';
 import { MonitorMap } from './MonitorMap';
-import { placedOf, positionHint, snapAt } from './placeModel';
+import { mapWindows, placedOf, positionHint, snapAt } from './placeModel';
 
 export interface PlacementProps {
   data: WindowData;
@@ -59,6 +60,10 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   // A hidden overlay shows only here, so the map says it, dimmed where it sits.
   const hint = positionHint(placed, vertical, shown, places[overlay] ?? null);
   const said = [hidden ? t('UiText.OverlayHidden') : null, hint === null ? null : t(hint)].filter((part) => part !== null).join(' · ');
+  const mirror = one.mirror ?? null;
+  // A hidden overlay shows nowhere, so it offers only the switch, and its monitors when it shows again.
+  const own = places[overlay]?.monitor ?? null;
+  const windows = mapWindows(places, overlay, placed === null);
   return (
     <section className="t-col t-col-place" aria-label={t('OverlayPageText.PlacementSection')}>
       <h3 className="t-pane-h">{t('OverlayPageText.PlacementSection')}</h3>
@@ -71,9 +76,13 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
             place={places[overlay] ?? null}
             vertical={vertical}
             hidden={hidden}
+            windows={windows}
             onSnap={snapTo}
           />
         </div>
+        {(shown.length > 1 || mirror !== null) && (
+          <MirrorChoice shown={shown} mirror={mirror} own={own} onSet={(value) => set('mirror', value)} />
+        )}
         <Card>
           <CardRow label={t('OverlayPageText.WhenToShowField')}>
             <Dropdown

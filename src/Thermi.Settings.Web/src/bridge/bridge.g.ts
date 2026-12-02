@@ -135,7 +135,7 @@ export type Edit =
   | { kind: 'resetLines'; item: string }
   | { kind: 'sensorName'; sensor: string; name: string };
 
-export type ExtensionState = 'missing' | 'disabled' | 'other-version' | 'next-sign-in' | 'enabled';
+export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
@@ -315,6 +315,8 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
+  monitor?: string;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
@@ -347,6 +349,11 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+export interface RunningApp {
+  name: string;
+  knownGame: boolean;
 }
 
 export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
@@ -384,6 +391,8 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  fpsAnyApp?: boolean;
+  fpsApps?: string[];
   tipsSeen?: boolean;
   overlays: Overlay[];
 }
@@ -529,6 +538,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;
+  runningApps(): Promise<RunningApp[]>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

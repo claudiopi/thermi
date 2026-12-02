@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Sensors;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
@@ -174,7 +175,9 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     {
         if (environment.Echo is not { } echo)
         {
-            return environment.Sensors();
+            var sensors = environment.Sensors();
+            (sensors as IFollowsSettings)?.Follow(settings);
+            return sensors;
         }
 
         var feed = new PingFeed(environment.Sensors(), new PingReader(echo, time, new Failures(environment.Log)));

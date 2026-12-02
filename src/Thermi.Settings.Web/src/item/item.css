@@ -68,6 +68,20 @@
   width: 120px;
 }
 
+/* A program's name runs as long as a host's. */
+.t-fps-app-box.t-fps-app-box input,
+.t-fps-app-box.t-fps-app-box > span,
+.t-fps-running.t-fps-running {
+  width: 180px;
+}
+
+.t-fps-apps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 /* A host name runs longer than a label. */
 .t-ping-box.t-ping-box input,
 .t-ping-box.t-ping-box > span {

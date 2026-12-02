@@ -163,6 +163,9 @@ public enum OverlayPageText
     ClickThroughHint,
     OledHint,
 
+    Mirror,
+    MirrorHint,
+
     /// <summary>Two states side by side, as "Locked · OLED care".</summary>
     SummaryJoin,
 

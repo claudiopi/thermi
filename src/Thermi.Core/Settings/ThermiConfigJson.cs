@@ -144,6 +144,7 @@ public static class ThermiConfigJson
     {
         Version = ThermiConfig.CurrentVersion,
         Overlays = read.Overlays is null ? new ThermiConfig().Overlays : [.. read.Overlays.OfType<OverlayConfig>().Select(Complete)],
+        FpsApps = read.FpsApps?.OfType<string>().ToList() is { Count: > 0 } apps ? apps : null,
     };
 
     private static OverlayConfig Complete(OverlayConfig read) => read with

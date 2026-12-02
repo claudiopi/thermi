@@ -1,9 +1,12 @@
+using Thermi.App.Overlay;
+using Thermi.App.Window;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Tests.Bridge;
 using static Thermi.Tests.Acceptance.Edited;
 
 namespace Thermi.Tests.Acceptance;
@@ -97,8 +100,11 @@ public sealed class MirrorTests
         var config = new ThermiConfig { Overlays = [overlay, second, new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopLeft) }, new OverlayConfig()] };
 
         var view = MirrorCopies.Expand(config, Screens);
-        var boxes = Boxes(view);
-        var shown = view.Shown.Select((window, at) => (window, Overlay: view.Config.Overlays[at], Box: boxes[at])).ToList();
+        // Each window 400 × 38 px at 100 %, times its monitor's scale.
+        var places = OverlayPlaces.Of(
+            config, FirstPlacing.InputOf(config), Screens, () => new MeasuringPainter((_, _, scale) => new((int)(400 * scale), (int)(38 * scale))));
+        var boxes = places.Select(place => new PixelRect(place!.X, place.Y, place.X + place.Width, place.Y + place.Height)).ToList();
+        var shown = view.Shown.Select((window, at) => (window, Overlay: view.Config.Overlays[at], Box: boxes[at], Place: places[at]!)).ToList();
         var firsts = shown.Where(each => each.window is { Overlay: 0, Copy: true }).ToList();
 
         Assert.Equal(config.Overlays, view.Config.Overlays.Take(4));
@@ -108,9 +114,13 @@ public sealed class MirrorTests
         Assert.All(firsts, each => Assert.Equal(overlay with { Mirror = null, Snap = each.Overlay.Snap, Position = each.Overlay.Position }, each.Overlay));
         Assert.Equal(view.Shown.Count, view.Shown.Distinct().Count());
         Assert.Empty(Overlapping(view.Config.Overlays, boxes));
-        Assert.All(shown.Where(each => each.window.Copy), each => Assert.Equal(each.window.Monitor, Snaps.ScreenOf(each.Box, Screens)!.Id));
-        var onMonitors = shown.Where(each => each.window.Overlay == 0).Select(each => Snaps.ScreenOf(each.Box, Screens)!.Id).ToList();
+        Assert.All(shown.Where(each => each.window.Copy), each => Assert.Equal(
+            (each.window.Monitor, each.window.Overlay, each.window.Monitor), (Snaps.ScreenOf(each.Box, Screens)!.Id, each.Place.CopyOf, each.Place.Monitor)));
+        var firstsAll = shown.Where(each => each.window.Overlay == 0).ToList();
+        var onMonitors = firstsAll.Select(each => Snaps.ScreenOf(each.Box, Screens)!.Id).ToList();
         Assert.Equal(onMonitors.Count, onMonitors.Distinct().Count());
+        Assert.Equal(Snaps.ScreenOf(overlay, Screens)?.Id, firstsAll[0].Place.Monitor);
+        Assert.Null(firstsAll[0].Place.CopyOf);
     }
 
     // The overlay on the main monitor's taskbar, copied on the other two: a copy dropped in a corner of its monitor, and one
@@ -227,30 +237,6 @@ public sealed class MirrorTests
         var view = MirrorCopies.Expand(config, Screens);
         return [.. view.Shown.Select((window, at) => (window, at)).Where(each => each.window.Copy).OrderBy(each => each.window.Monitor, StringComparer.Ordinal)
             .Select(each => Place(view.Config.Overlays[each.at]))];
-    }
-
-    // Each window's box, 400 × 38 px at 100 % times its monitor's scale, fitted to its room on a taskbar and placed as the
-    // hosts place it.
-    private static List<PixelRect> Boxes(MirrorView view)
-    {
-        var overlays = view.Config.Overlays;
-        PixelRect Natural(int at)
-        {
-            var scale = Snaps.ScreenOf(overlays[at], Screens)!.Scale;
-            return new PixelRect(0, 0, (int)(400 * scale), (int)(38 * scale));
-        }
-
-        PixelRect Fit(int at, Func<(int Width, int Height), int?>? room)
-        {
-            var box = Natural(at);
-            return room?.Invoke((box.Width, box.Height)) is { } most && most < box.Width ? box with { Right = most } : box;
-        }
-
-        var fitted = TaskbarRow.Fitted(overlays, Screens, [], Fit).Fitted;
-        return [.. fitted.Select((box, at) =>
-            TaskbarRow.Locate(overlays, at, view.ScreensOf(at, Screens), (box!.Value.Width, box.Value.Height), fitted) is { } corner
-            ? new PixelRect(corner.X, corner.Y, corner.X + box.Value.Width, corner.Y + box.Value.Height)
-            : default)];
     }
 
     // The windows on one taskbar that overlap.

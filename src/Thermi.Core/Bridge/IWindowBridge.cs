@@ -79,6 +79,12 @@ public interface IWindowBridge
     /// <summary>Ends thermi: the overlay, and then the window.</summary>
     Task ExitThermi();
 
+    /// <summary>
+    /// The apps running with a window, to mark one so FPS reads it as a game, each once by its program's name; none where
+    /// the OS's window cannot list them.
+    /// </summary>
+    Task<IReadOnlyList<Frames.RunningApp>> RunningApps();
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 
@@ -124,7 +130,8 @@ public interface IWindowBridge
 
     /// <summary>
     /// Where each overlay shows on the desktop, in Windows' pixels, as its own window places it with its settings now, and
-    /// whether beside its taskbar for want of room on it: null for one with no monitor to show on.
+    /// whether beside its taskbar for want of room on it: null for one hidden or with no monitor to show on; then each copy of a
+    /// mirror, after the overlays.
     /// </summary>
     Task<IReadOnlyList<OverlayPlace?>> Places();
 
