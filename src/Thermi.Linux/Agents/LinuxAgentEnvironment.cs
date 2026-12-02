@@ -60,7 +60,7 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public string FinderRan => Path.Combine(UserFolders.Local, "thermi", "fan-finder-ran.txt");
 
-    public ISensorFeed Sensors() => new GameFeed(new SocketFeed(time, log));
+    public ISensorFeed Sensors() => OverlayGame.Feed(time, log);
 
     public IEcho? Echo => _echo;
 

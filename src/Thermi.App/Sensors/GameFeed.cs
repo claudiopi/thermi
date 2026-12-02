@@ -9,7 +9,8 @@ namespace Thermi.App.Sensors;
 /// <summary>
 /// A feed whose frame slots become the sensors of the game <see cref="FrontGame"/> picks from what <see cref="Apps"/> says
 /// (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). With no desktop to ask, as in the settings window and thermi-cli,
-/// FPS reads as nothing presenting. A service of an earlier version sends no slots, and its snapshots pass as they came.
+/// the game is the one <see cref="Told"/> says, or none. A service of an earlier version sends no slots, and its snapshots
+/// pass as they came.
 /// </summary>
 internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSettings
 {
@@ -35,6 +36,24 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         {
             _asker = Environment.CurrentManagedThreadId;
             _apps = value;
+        }
+    }
+
+    /// <summary>
+    /// The game another process picked, as the running overlay tells it on Linux, where only it may ask the desktop; asked
+    /// only while an app presents.
+    /// </summary>
+    public Func<int?>? Told { get; init; }
+
+    /// <summary>The game last picked, or null for none.</summary>
+    public int? Game
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _picked;
+            }
         }
     }
 
@@ -78,7 +97,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
                 return made.With;
             }
 
-            var game = Game(read);
+            var game = Pick(read);
             with = Slotted(read, game);
             _made = new Made(read, with);
             changed = game == _picked ? null : game ?? 0;
@@ -93,14 +112,14 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         return with;
     }
 
-    private int? Game(Snapshot read)
+    private int? Pick(Snapshot read)
     {
+        var rates = FrameSlots.Read(read);
         if (Apps is not { } apps)
         {
-            return null;
+            return rates is { Count: > 0 } ? Told?.Invoke() : null;
         }
 
-        var rates = FrameSlots.Read(read);
         var choice = _settings() is { } config ? GameChoice.Of(config) : GameChoice.OnlyGames;
         return _game.Next(rates, rates is { Count: > 0 } ? apps.Front() : null, apps.Windows, apps.NameOf, choice);
     }

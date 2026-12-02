@@ -57,11 +57,9 @@ internal sealed class OverlayHost : IDisposable
     private bool _droppedOnSave;
     private bool _watching;
 
-    public OverlayHost(Gio.DBusConnection bus, Settings settings, ISensorFeed feed, TraceEvents trace, ILogger log, ThermiStart start)
+    public OverlayHost(Gio.DBusConnection bus, Settings settings, ISensorFeed feed, Func<int?> game, TraceEvents trace, ILogger log, ThermiStart start)
     {
-        _bus = bus;
-        _feed = feed;
-        _trace = trace;
+        (_bus, _feed, _trace) = (bus, feed, trace);
         var kind = _kind = start.Kind;
         var time = trace.Time;
         _link = new ShellLink(bus, log);
@@ -94,6 +92,7 @@ internal sealed class OverlayHost : IDisposable
             State = () => new OverlayState(_surfaces.Ready, _screens.Screens),
             Heard = _links.Heard,
             Launch = (token, ask) => _links.Launched(token, ask, _menu),
+            Game = game,
         };
         _channel.Changed = _links.WindowChanged;
         _channel.Failed = _desk.Notices.WindowFailed;
