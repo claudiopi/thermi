@@ -799,10 +799,10 @@
     <value>La mueve 1 px cada 3 minutos</value>
   </data>
   <data name="OverlayPageText.Mirror" xml:space="preserve">
-    <value>Mostrar también en otros monitores</value>
+    <value>Mostrar también en otras pantallas</value>
   </data>
   <data name="OverlayPageText.MirrorHint" xml:space="preserve">
-    <value>La misma superposición en cada monitor marcado, cambiada como una</value>
+    <value>La misma superposición en cada pantalla marcada; lo que cambies en una cambia en todas</value>
   </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>

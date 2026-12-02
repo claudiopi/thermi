@@ -790,10 +790,10 @@
     <value>Moves it 1 px every 3 minutes</value>
   </data>
   <data name="OverlayPageText.Mirror" xml:space="preserve">
-    <value>Show on other monitors too</value>
+    <value>Show on other displays too</value>
   </data>
   <data name="OverlayPageText.MirrorHint" xml:space="preserve">
-    <value>The same overlay on each monitor checked, changed as one</value>
+    <value>The same overlay on each display checked; a change to one changes all</value>
   </data>
   <data name="OverlayPageText.SummaryJoin" xml:space="preserve">
     <value>{0} · {1}</value>

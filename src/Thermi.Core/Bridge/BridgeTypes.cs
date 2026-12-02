@@ -139,6 +139,9 @@ public sealed record OverlayPlace(int X, int Y, int Width, int Height, bool Besi
 {
     /// <summary>The overlay this is a copy of, on another monitor of its mirror, or null for an overlay itself.</summary>
     public int? CopyOf { get; init; }
+
+    /// <summary>The id of the monitor the overlay or its copy belongs to, as the mirror names it.</summary>
+    public string? Monitor { get; init; }
 }
 
 /// <summary>
