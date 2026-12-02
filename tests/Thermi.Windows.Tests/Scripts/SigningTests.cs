@@ -147,8 +147,16 @@ public sealed class SigningTests : IDisposable
             _leaf = X509CertificateLoader.LoadPkcs12(
                 withKey.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.PersistKeySet);
 
-            Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Add(_root));
-            Store(StoreName.My, StoreLocation.CurrentUser, store => store.Add(_leaf));
+            try
+            {
+                Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Add(_root));
+                Store(StoreName.My, StoreLocation.CurrentUser, store => store.Add(_leaf));
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
         public string Sha256 => _leaf.GetCertHashString(HashAlgorithmName.SHA256);

@@ -223,7 +223,10 @@ jobs:
   # The zips and MSIs get build provenance, the zips and the LGPL sources go up first, and only then the channel's next signed manifest.
   publish:
     needs: [ready, build, zip, sign-msi]
-    if: always() && needs.ready.outputs.ready == 'true' && needs.zip.result == 'success' && (needs.sign-msi.result == 'success' || needs.sign-msi.result == 'skipped')
+    # A release only with its MSIs signed; a beta has none.
+    if: >-
+      always() && needs.ready.outputs.ready == 'true' && needs.zip.result == 'success' &&
+      needs.sign-msi.result == (inputs.lever == 'release' && 'success' || 'skipped')
     environment: release
     runs-on: windows-latest
     timeout-minutes: 30

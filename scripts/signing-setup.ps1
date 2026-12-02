@@ -43,7 +43,14 @@ function Copy-Scripts {
     foreach ($script in 'signing-hook.ps1', 'signing.ps1', 'simplysign.ps1') {
         Copy-Item (Join-Path $PSScriptRoot $script) $home_ -Force
     }
-    icacls $home_ /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
+    Set-Access $home_ "${account}:(OI)(CI)RX"
+}
+
+# Administrators and SYSTEM in full, by their SIDs, which every language of Windows names alike, and $Grant.
+function Set-Access([string]$Path, [string]$Grant) {
+    $inherit = (Test-Path $Path -PathType Container) ? '(OI)(CI)' : ''
+    icacls $Path /inheritance:r /grant:r "*S-1-5-32-544:${inherit}F" "*S-1-5-18:${inherit}F" $Grant | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "icacls could not set $Path's access." }
 }
 
 if ($ScriptsOnly) {
@@ -56,6 +63,8 @@ if (-not (Get-LocalUser $account -ErrorAction SilentlyContinue)) {
     $password = Read-Host "A password for the new standard account $account" -AsSecureString
     $description = 'Signs thermi''s releases; runs nothing else.'
     New-LocalUser $account -Password $password -FullName 'thermi signing' -Description $description -PasswordNeverExpires | Out-Null
+    # Users, by its SID: an account in no group may not sign in at the console.
+    Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $account
 }
 
 if (-not (Test-Path (Join-Path $env:ProgramFiles 'Certum\SimplySign Desktop\SimplySignDesktop.exe'))) {
@@ -70,22 +79,23 @@ if (-not (Test-Path (Join-Path $env:ProgramFiles 'Certum\SimplySign Desktop\Simp
 
 Copy-Scripts
 
-# The runner never updates itself, so the account writes only its work and its logs: not its programs, nor the .env
-# that names the hook. Only the label thermi-signing, so no job asking for any self-hosted runner lands here.
+# The runner updates itself, as GitHub stops giving jobs to one a release behind for 30 days, so the account writes its
+# folder, all but the .env that names the hook. Only the label thermi-signing, so no job asking for any self-hosted
+# runner lands here.
 New-Item $runnerFolder -ItemType Directory -Force | Out-Null
 if (-not (Test-Path (Join-Path $runnerFolder 'config.cmd'))) {
     Expand-Archive (Get-Checked $runner) $runnerFolder
 }
-$token = [Net.NetworkCredential]::new('', (Read-Host 'The runner''s registration token (hidden)' -AsSecureString)).Password
-& (Join-Path $runnerFolder 'config.cmd') --unattended --url $repository --token $token --name living-signing `
-    --labels thermi-signing --no-default-labels --disableupdate --work _work --replace
-if ($LASTEXITCODE -ne 0) { throw 'The runner did not register.' }
-Set-Content (Join-Path $runnerFolder '.env') "ACTIONS_RUNNER_HOOK_JOB_STARTED=$(Join-Path $home_ 'signing-hook.ps1')"
-icacls $runnerFolder /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' "${account}:(OI)(CI)RX" | Out-Null
-foreach ($writable in '_work', '_diag') {
-    $folder = New-Item (Join-Path $runnerFolder $writable) -ItemType Directory -Force
-    icacls $folder.FullName /grant "${account}:(OI)(CI)M" | Out-Null
+if (-not (Test-Path (Join-Path $runnerFolder '.runner'))) {
+    $token = [Net.NetworkCredential]::new('', (Read-Host 'The runner''s registration token (hidden)' -AsSecureString)).Password
+    & (Join-Path $runnerFolder 'config.cmd') --unattended --url $repository --token $token --name living-signing `
+        --labels thermi-signing --no-default-labels --work _work
+    if ($LASTEXITCODE -ne 0) { throw 'The runner did not register.' }
 }
+$environment = Join-Path $runnerFolder '.env'
+Set-Content $environment "ACTIONS_RUNNER_HOOK_JOB_STARTED=$(Join-Path $home_ 'signing-hook.ps1')"
+Set-Access $runnerFolder "${account}:(OI)(CI)M"
+Set-Access $environment "${account}:R"
 
 # Started as the account at its sign-in, in its session, where SimplySign Desktop shows the certificate.
 $action = New-ScheduledTaskAction -Execute (Join-Path $runnerFolder 'run.cmd') -WorkingDirectory $runnerFolder

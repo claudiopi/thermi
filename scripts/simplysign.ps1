@@ -28,6 +28,10 @@ function Save-Seed {
     $secure = Read-Host "The otpauth:// URI of SimplySign's activation QR (hidden)" -AsSecureString
     $totp = ConvertFrom-OtpAuth ([Net.NetworkCredential]::new('', $secure).Password)
     New-Item (Split-Path $Seed) -ItemType Directory -Force | Out-Null
+    # SimplySign then takes the certificate out of the store when it logs out, so connect logs in whenever it is missing.
+    $settings = 'HKCU:\Software\Certum\SimplySign'
+    if (-not (Test-Path $settings)) { New-Item $settings -Force | Out-Null }
+    Set-ItemProperty $settings UnregisterCertificatesOnDisconnect 1 -Type DWord
     # Without a key, ConvertFrom-SecureString encrypts with DPAPI for the current user.
     $secure | ConvertFrom-SecureString | Set-Content $Seed -NoNewline
     "Kept for $($totp.Account) at $Seed. The code of now is $(Get-Totp $totp ([DateTimeOffset]::UtcNow)): the SimplySign app should show the same."
