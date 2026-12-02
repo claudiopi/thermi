@@ -1,6 +1,6 @@
 {
-  "color": "lightgrey",
-  "label": "Bug hunt",
+  "schemaVersion": 1,
   "message": "– caught",
-  "schemaVersion": 1
+  "label": "Bug hunt",
+  "color": "lightgrey"
 }
