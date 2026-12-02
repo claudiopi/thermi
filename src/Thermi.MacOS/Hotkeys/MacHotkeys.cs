@@ -12,9 +12,10 @@ namespace Thermi.MacOS.Hotkeys;
 /// The four hotkeys of the settings, held through Carbon's hot keys each time they change, and what each does when pressed,
 /// as on Windows (<see cref="HotkeyPresses"/>), with no permission asked. One another program holds is refused, as is one
 /// of a key no Mac has: thermi logs it, and under <c>--trace</c> says <c>hotkey-refused</c> with its role as the settings
-/// name it. On AppKit's main thread.
+/// name it. Which it could not take it tells <paramref name="told"/> each time, as <see cref="Core.Hotkeys.Status"/> says
+/// it, for the settings window. On AppKit's main thread.
 /// </summary>
-internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace) : IDisposable
+internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace, Action<long> told) : IDisposable
 {
     // What Carbon is never asked: a combination of a key no Mac's keyboard has.
     private const int NoKey = -1;
@@ -22,19 +23,44 @@ internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace) 
     private readonly List<IntPtr> _held = [];
     private HotkeysConfig? _tried;
     private bool _taken;
+    private bool _resting;
 
     public void Update(ThermiConfig config)
     {
-        if (_taken && config.Hotkeys == _tried)
+        if (!_taken || config.Hotkeys != _tried)
+        {
+            Take(config.Hotkeys);
+        }
+    }
+
+    /// <summary>
+    /// Lets every hotkey go while a hotkey's row of the window records, as Carbon would take its keys from the window, and
+    /// takes them again after; the settings they change meanwhile are taken then.
+    /// </summary>
+    public void Rest(bool rest)
+    {
+        if (rest == _resting)
         {
             return;
         }
 
-        (_tried, _taken) = (config.Hotkeys, true);
+        _resting = rest;
+        if (_taken)
+        {
+            Take(_tried);
+        }
+    }
+
+    public void Dispose() => Let();
+
+    private void Take(HotkeysConfig? hotkeys)
+    {
+        (_tried, _taken) = (hotkeys, true);
         Let();
+        var failed = HotkeyFailures.None;
         foreach (var role in Core.Hotkeys.Roles)
         {
-            if (Core.Hotkeys.Of(config.Hotkeys, role) is not { } written)
+            if (_resting || Core.Hotkeys.Of(hotkeys, role) is not { } written)
             {
                 continue;
             }
@@ -48,12 +74,13 @@ internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace) 
                 continue;
             }
 
+            failed |= (HotkeyFailures)(1 << (int)role);
             Refused(parts.Log, role, written, status);
             trace.Write(TraceEvents.HotkeyRefused, JsonNamingPolicy.CamelCase.ConvertName(role.ToString()));
         }
-    }
 
-    public void Dispose() => Let();
+        told(Core.Hotkeys.Status(hotkeys, failed));
+    }
 
     private void Let()
     {

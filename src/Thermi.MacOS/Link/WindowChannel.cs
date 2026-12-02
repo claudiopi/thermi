@@ -30,8 +30,10 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     private readonly bool _traced;
     private readonly Action<Action> _post;
     private readonly CancellationTokenSource _stop = new();
+    private readonly Lock _told = new();
     private Socket? _listener;
     private LinkConnection? _window;
+    private long _hotkeys = Core.Hotkeys.Status(null, Core.HotkeyFailures.None);
 
     public WindowChannel(ILogger log, TimeProvider time, bool traced, Action<Action> post)
     {
@@ -53,6 +55,12 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     /// <summary>The window could not start, or ended with an error, on AppKit's thread.</summary>
     public Action Failed { get; set; } = () => { };
 
+    /// <summary>
+    /// The window's ask that the hotkeys rest while a hotkey's row records, so its keys reach the window, or are taken
+    /// again, on AppKit's thread; a window that leaves takes them again, as one that dies while recording never asks.
+    /// </summary>
+    public Action<bool> Rest { get; set; } = _ => { };
+
     /// <summary>Listens for the window and for starts that ask for it.</summary>
     public void Listen()
     {
@@ -73,6 +81,19 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     public bool Send(WindowMessage message, bool front) =>
         Volatile.Read(ref _window) is { } window && window.Write(new LinkFrame(LinkKind.Message, front, WindowMessages.Encode(message)));
+
+    /// <summary>
+    /// Which hotkeys the overlay could not take, as <see cref="Core.Hotkeys.Status"/> says it, told to the open window and to
+    /// each that connects, which reads the overlay as running once told.
+    /// </summary>
+    public void TellHotkeys(long status)
+    {
+        lock (_told)
+        {
+            _hotkeys = status;
+            Volatile.Read(ref _window)?.Write(LinkFrame.Hotkeys(status));
+        }
+    }
 
     public void Open(int overlay, string? item, bool sizeRow, bool welcome)
     {
@@ -128,36 +149,61 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
             var isWindow = false;
             while (await connection.ReadAsync(stop).ConfigureAwait(false) is { } frame)
             {
-                switch (frame.Kind)
-                {
-                    case LinkKind.Hello:
-                        isWindow = true;
-                        Interlocked.Exchange(ref _window, connection)?.Dispose();
-                        _post(Changed);
-                        break;
-                    case LinkKind.Message when isWindow && WindowMessages.Decode(frame.Payload) is { } message:
-                        _post(() => Heard(message));
-                        break;
-                    case LinkKind.Launch:
-                        var args = frame.Args;
-                        _post(() => Launched(args));
-                        break;
-                    case LinkKind.Quit when isWindow:
-                        _post(Quit);
-                        break;
-                    case LinkKind.Message:
-                    case LinkKind.Quit:
-                        break;
-                    default:
-                        break;
-                }
+                isWindow = Serve(connection, frame, isWindow);
             }
 
             if (isWindow && Interlocked.CompareExchange(ref _window, null, connection) == connection)
             {
+                _post(() => Rest(false));
                 _post(Changed);
             }
         }
+    }
+
+    // One frame of a connection, which is the window's once it said hello: whether it is now.
+    private bool Serve(LinkConnection connection, LinkFrame frame, bool isWindow)
+    {
+        switch (frame.Kind)
+        {
+            case LinkKind.Hello:
+                Hello(connection);
+                return true;
+            case LinkKind.Message when isWindow && WindowMessages.Decode(frame.Payload) is { } message:
+                _post(() => Heard(message));
+                break;
+            case LinkKind.Launch:
+                var args = frame.Args;
+                _post(() => Launched(args));
+                break;
+            case LinkKind.Quit when isWindow:
+                _post(Quit);
+                break;
+            case LinkKind.Rest when isWindow:
+                var rest = frame.Payload is [1];
+                _post(() => Rest(rest));
+                break;
+            case LinkKind.Message:
+            case LinkKind.Quit:
+            case LinkKind.Rest:
+            case LinkKind.Hotkeys:
+                break;
+            default:
+                break;
+        }
+
+        return isWindow;
+    }
+
+    // The window's own connection, which hears at once which hotkeys the overlay could not take.
+    private void Hello(LinkConnection window)
+    {
+        lock (_told)
+        {
+            Interlocked.Exchange(ref _window, window)?.Dispose();
+            window.Write(LinkFrame.Hotkeys(_hotkeys));
+        }
+
+        _post(Changed);
     }
 
     // The window under --trace too when the overlay runs under it, as the window's events are what the tests wait for.

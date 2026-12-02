@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using Thermi.Core;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -81,8 +83,13 @@ public sealed partial class DesktopTests
         await Input.KeyAsync(mac.Session, Input.F9, cancel, Input.ControlOption);
         await hidden;
         var gone = await Screen.CaptureAsync(mac.Session, area, cancel);
+        // The window hears from the overlay, over their link, which hotkey it could not take, as Windows' asks its own.
+        var told = Traced.NextAsync(thermi.Error, Traced.HotkeyStatus, cancel);
+        await mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel);
+        var status = long.Parse((await told).About, CultureInfo.InvariantCulture);
 
         Assert.Equal("clickThrough", refused.About);
+        Assert.Equal(HotkeyFailures.ClickThrough, Hotkeys.Trusted(status, hotkeys));
         Assert.NotEqual(before.Overlays[0].Style, after.Overlays[0].Style);
         Assert.NotEqual(0, reset);
         Assert.NotEqual(0, gone.Differing(shown));

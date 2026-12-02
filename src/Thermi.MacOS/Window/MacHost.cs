@@ -79,14 +79,13 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public bool HotkeyHeld(string combination, HotkeysConfig? own) => false;
 
-    public long? HotkeyStatus() => null;
+    // What the overlay told over the link last, which it tells as it connects and each time it takes the hotkeys again.
+    public long? HotkeyStatus() => _overlay.HotkeyStatus();
 
     public bool OverlayRunning() => _overlay.Running;
 
-    public void RestHotkeys(bool rest)
-    {
-        // The overlay holds no hotkey yet that a field of the page would take while it listens.
-    }
+    // Carbon gives a held hotkey's keys to the overlay alone, so a hotkey's row would never hear them.
+    public void RestHotkeys(bool rest) => _overlay.Rest(rest);
 
     public void Editing(int? overlay, string? selected, string? pointed) => _windowEnd?.Editing(overlay, selected, pointed);
 

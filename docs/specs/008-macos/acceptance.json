@@ -109,7 +109,7 @@
     {
       "id": "A16",
       "covers": ["R20"],
-      "description": "Given a session made for tests and another program holding one combination, when the four hotkeys are set and pressed, then each does what it does on Windows, with no permission asked, and the held one is refused.",
+      "description": "Given a session made for tests and another program holding one combination, when the four hotkeys are set and pressed, then each does what it does on Windows, with no permission asked, and the held one is refused, which the settings window hears from the overlay.",
       "check": "HotkeysWorkOnMacOS",
       "passes": true
     },

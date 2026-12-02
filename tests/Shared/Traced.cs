@@ -50,6 +50,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 
+    /// <summary>On a Mac, the settings window heard which hotkeys the overlay could not take, about its status as a number.</summary>
+    public const string HotkeyStatus = "hotkey-status";
+
     /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
     public const string ExtensionFix = "extension-fix";
 

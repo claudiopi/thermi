@@ -26,8 +26,9 @@ internal sealed class ThermiBar : IDisposable
         _parts = parts;
         Menus = new MacMenus(parts, overlays, feed);
         _items = new StatusItems(parts, Menus);
-        _hotkeys = new MacHotkeys(parts, trace);
+        _hotkeys = new MacHotkeys(parts, trace, window.TellHotkeys);
         window.Asked = Asked;
+        window.Rest = _hotkeys.Rest;
     }
 
     /// <summary>

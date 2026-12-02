@@ -22,6 +22,12 @@ internal enum LinkKind : byte
 
     /// <summary>The window's "Exit thermi".</summary>
     Quit,
+
+    /// <summary>Which hotkeys the overlay could not take, as <c>Hotkeys.Status</c> says it in eight bytes, little-endian.</summary>
+    Hotkeys,
+
+    /// <summary>The window's ask that the hotkeys rest while a hotkey's row records, in one byte, 1, or are taken again, 0.</summary>
+    Rest,
 }
 
 /// <summary>One frame of the link: what it is, whether the window may come in front for it, and what it carries.</summary>
@@ -30,6 +36,16 @@ internal sealed record LinkFrame(LinkKind Kind, bool Front, byte[] Payload)
     public static LinkFrame Launch(IReadOnlyList<string> args) => new(LinkKind.Launch, true, Encoding.UTF8.GetBytes(string.Join('\0', args)));
 
     public IReadOnlyList<string> Args => Payload.Length == 0 ? [] : Encoding.UTF8.GetString(Payload).Split('\0');
+
+    /// <summary>The hotkeys' status a <see cref="LinkKind.Hotkeys"/> frame carries, or null for another frame.</summary>
+    public long? Status => Kind == LinkKind.Hotkeys && Payload.Length == sizeof(long) ? BinaryPrimitives.ReadInt64LittleEndian(Payload) : null;
+
+    public static LinkFrame Hotkeys(long status)
+    {
+        var payload = new byte[sizeof(long)];
+        BinaryPrimitives.WriteInt64LittleEndian(payload, status);
+        return new(LinkKind.Hotkeys, false, payload);
+    }
 }
 
 /// <summary>
@@ -277,7 +293,7 @@ internal sealed class LinkConnection(Socket socket) : IDisposable
         {
             await _stream.ReadExactlyAsync(header, stop).ConfigureAwait(false);
             var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(2));
-            if (length is < 0 or > MostPayload || header[0] > (byte)LinkKind.Quit)
+            if (length is < 0 or > MostPayload || header[0] > (byte)LinkKind.Rest)
             {
                 return null;
             }
