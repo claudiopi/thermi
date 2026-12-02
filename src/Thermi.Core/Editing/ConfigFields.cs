@@ -23,6 +23,13 @@ internal static class ConfigFields
     /// <summary>What an item warns by with what needs it, which a step names by what of it changed.</summary>
     public static Field<ItemConfig> ItemMetering { get; } = new(ChangedField.WarnBy, Metering.Of, (item, value) => ((Metering)value!).On(item));
 
+    /// <summary>
+    /// An overlay's mirror with its copies' own places, as one field, which an edit writes forward and an undo backward
+    /// alike; a step names it by what of it changed.
+    /// </summary>
+    public static Field<OverlayConfig> OverlayMirror { get; } =
+        new(ChangedField.Mirror, overlay => overlay.Mirror, (overlay, value) => overlay with { Mirror = (MirrorConfig?)value });
+
     public static IReadOnlyList<Field<ThermiConfig>> Thermi { get; } =
     [
         new(ChangedField.Hotkeys, config => config.Hotkeys, (config, value) => config with { Hotkeys = (HotkeysConfig?)value }),
@@ -31,6 +38,8 @@ internal static class ConfigFields
         new(ChangedField.WindowTheme, config => config.WindowTheme, (config, value) => config with { WindowTheme = (WindowTheme)value! }),
         new(ChangedField.Agents, config => config.Agents, (config, value) => config with { Agents = (AgentAccess)value! }),
         new(ChangedField.PingHost, config => config.PingHost, (config, value) => config with { PingHost = (string?)value }),
+        new(ChangedField.FpsAnyApp, config => config.FpsAnyApp, (config, value) => config with { FpsAnyApp = (bool)value! }),
+        new(ChangedField.FpsApps, config => config.FpsApps, (config, value) => config with { FpsApps = (IReadOnlyList<string>?)value }),
         new(
             ChangedField.SensorName,
             config => config.SensorNames,
@@ -41,6 +50,7 @@ internal static class ConfigFields
     public static IReadOnlyList<Field<OverlayConfig>> Overlay { get; } =
     [
         new(ChangedField.Position, overlay => new Placement(overlay.Snap, overlay.Position), (overlay, value) => Placed(overlay, (Placement)value!)),
+        OverlayMirror,
         new(ChangedField.Size, overlay => overlay.Size, (overlay, value) => overlay with { Size = (double)value! }),
         new(ChangedField.WhenToShow, overlay => overlay.Visibility, (overlay, value) => overlay with { Visibility = (Visibility)value! }),
         new(ChangedField.ClickThrough, overlay => overlay.ClickThrough, (overlay, value) => overlay with { ClickThrough = (bool)value! }),
@@ -90,6 +100,7 @@ internal static class ConfigFields
     {
         ItemConfig item => second is ItemConfig other && Same(item, other),
         IReadOnlyDictionary<string, string> names => second is IReadOnlyDictionary<string, string> others && Same(names, others),
+        IReadOnlyList<string> apps => second is IReadOnlyList<string> others && apps.SequenceEqual(others, StringComparer.Ordinal),
         _ => Equals(first, second),
     };
 

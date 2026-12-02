@@ -1,0 +1,110 @@
+namespace Thermi.Linux.Tests.Frames;
+
+/// <summary>
+/// Programs on the frames' socket that are no layer, in Python: a server that holds the socket's name, and clients that
+/// send what a layer never does. Each says what came of it on its last line.
+/// </summary>
+internal static class FrameClients
+{
+    /// <summary>
+    /// A server on an abstract name: with <c>read</c>, it takes in every connection and counts what it receives, as a
+    /// squatter would; with <c>hold</c>, it takes them in and reads nothing, as a stalled service. It says it listens, and
+    /// after the seconds it is given what it received.
+    /// </summary>
+    public const string Listener = """
+        import select, socket, sys, time
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        server.bind('\0' + sys.argv[1])
+        server.listen(64)
+        print('listening', flush=True)
+        reads = sys.argv[2] == 'read'
+        held, received, end = [], 0, time.monotonic() + float(sys.argv[3])
+        while time.monotonic() < end:
+            ready, _, _ = select.select([server] + (held if reads else []), [], [], 0.1)
+            for each in ready:
+                if each is server:
+                    held.append(server.accept()[0])
+                else:
+                    data = each.recv(8192)
+                    received += len(data)
+                    if not data:
+                        held.remove(each)
+        print(f'received {received}' if reads else 'held', flush=True)
+        """;
+
+    /// <summary>
+    /// The clients of <see cref="FramesTests.Client"/>, by name: each says its process id, waits for the game's layer to
+    /// connect, then does what its row says and tells, on its last line, whether the service dropped it.
+    /// </summary>
+    public const string Clients = """
+        import os, socket, struct, sys, time
+        name, mode = sys.argv[1], sys.argv[2]
+
+        def connect():
+            client = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            client.connect('\0' + name)
+            return client
+
+        def now():
+            return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+
+        def message(times):
+            return struct.pack('<IHH', 0x52464854, 1, len(times)) + b''.join(struct.pack('<Q', at) for at in times)
+
+        # The service never writes, so a connection that ends was dropped, and one still open after the wait was kept.
+        def dropped(client, wait=3):
+            client.settimeout(wait)
+            try:
+                return client.recv(1) == b''
+            except socket.timeout:
+                return False
+            except OSError:
+                return True
+
+        print(f'pid {os.getpid()}', flush=True)
+        time.sleep(2)
+        if mode == 'Garbage':
+            client, silent = connect(), connect()
+            client.send(b'hello')
+            said = 'dropped' if dropped(client) else 'kept'
+            print(said, 'dropped' if dropped(silent, 8) else 'kept')
+        elif mode == 'Ahead':
+            client = connect()
+            client.send(message([now() + 10_000_000_000]))
+            print('dropped' if dropped(client) else 'kept')
+        elif mode == 'Flood':
+            client = connect()
+            client.setblocking(False)
+            end = time.monotonic() + 8
+            while time.monotonic() < end:
+                try:
+                    client.send(message([now()] * 512))
+                except BlockingIOError:
+                    time.sleep(0.001)
+            print('flooded')
+        elif mode == 'Crowd':
+            # Past the second in which the game's own layer took one of the user's seats.
+            time.sleep(1.5)
+            crowd = [connect() for _ in range(10)]
+            for client in crowd:
+                client.send(message([now()]))
+            print(f'kept {sum(1 for client in crowd if not dropped(client, 1))}')
+        elif mode == 'Passed':
+            client = connect()
+            if os.fork() > 0:
+                os._exit(0)
+            time.sleep(1.5)
+            client.send(message([now()]))
+            print('dropped' if dropped(client) else 'kept', flush=True)
+        """;
+
+    /// <summary>What each client says as it ends, as the requirement has the service answer it.</summary>
+    public static string Expected(FramesTests.Client client) => client switch
+    {
+        FramesTests.Client.Flood => "flooded",
+        FramesTests.Client.Crowd => $"kept {Thermi.Sensors.Linux.Frames.FramesSocket.NewPerSecond}",
+        FramesTests.Client.Garbage => "dropped dropped",
+        FramesTests.Client.Ahead or FramesTests.Client.Passed => "dropped",
+        _ => throw new ArgumentOutOfRangeException(nameof(client)),
+    };
+}

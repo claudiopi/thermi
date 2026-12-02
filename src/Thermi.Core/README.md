@@ -16,6 +16,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Look` | What the overlay draws: layout, look, formatting, saved styles, item history, charts. |
 | `Painting` | What every OS's painter draws alike: the sizes, the pills' parts, the meters' and graphs' shapes, where each item was drawn, and whether a draw would show anything new. |
 | `Placement` | Where an overlay goes: snaps, the taskbar row, desktop gestures, monitor ids, OLED care, visibility. |
+| `Placement/Mirror` | An overlay's copies on the other monitors of its mirror: what shows on each, and where a copy's drop leaves it. |
 | `Placement/FirstRun` | Where the first overlay goes on thermi's first start, once: on the taskbar clear of everything it holds, or the top right corner. |
 | `Search` | The window's one search. |
 | `Frames` | Presents counted into frame rates, frame times and their 1 % and 0.1 % lows, and the game in front. |

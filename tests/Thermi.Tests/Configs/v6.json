@@ -14,6 +14,10 @@
     "/lpc/it8689e/0/temperature/1": "Chipset"
   },
   "pingHost": "eu.game-server.example",
+  "fpsAnyApp": true,
+  "fpsApps": [
+    "mpv.exe"
+  ],
   "overlays": [
     {
       "size": 1.25,
@@ -22,6 +26,19 @@
         "spot": "taskbar",
         "monitor": "DEL-41A8-3132344A",
         "offset": 1652
+      },
+      "mirror": {
+        "monitors": [
+          "SAM-0F9C-30303031"
+        ],
+        "places": {
+          "SAM-0F9C-30303031": {
+            "snap": {
+              "spot": "top-right",
+              "monitor": "SAM-0F9C-30303031"
+            }
+          }
+        }
       },
       "visibility": "hide-in-fullscreen",
       "clickThrough": true,

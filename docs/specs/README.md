@@ -12,13 +12,15 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [002. The settings window](002-settings-window/spec.md) | `done` | Shipped. |
 | [003. AI agents](003-agents/spec.md) | `done` | Shipped: `thermi-cli` and its MCP server. |
 | [004. Updates](004-updates/spec.md) | `done` | Built and tested, but off in 0.9: its builds name no update channel, so they never update themselves (`docs/RELEASES.md`). The installer may turn the checks off, and About back on. |
-| [005. FPS and voltages](005-fps/spec.md) | `done` | Shipped, FPS on Windows alone. |
+| [005. FPS and voltages](005-fps/spec.md) | `approved` | Shipped, FPS on Windows alone; Only while playing and the marked apps (R16 to R21) in progress. |
 | [006. Linux](006-linux/spec.md) | `approved` | In progress: every acceptance step passes and Linux ships in 0.9; the last task, the Linux release checks on the test machines and the physical PC, is open. Its apt and dnf repositories and the AUR are built but not turned on. |
+| [007. FPS on Linux](007-fps-linux/spec.md) | `approved` | FPS read on Linux by a Vulkan layer of thermi's that tells the service each present (ADR 0032). |
 | [008. macOS](008-macos/spec.md) | `approved` | In progress, out of the repo for now: its code comes back in a pull request of its own (`008-macos/tasks.md`). |
 | [009. The first run](009-first-run/spec.md) | `done` | Shipped. |
 | [010. Crash reports](010-crash-reports/spec.md) | `approved` | Built and every acceptance step passes: the services' own logs, a last line and small dumps on a crash, and `thermi-cli report`; waiting for the release check "A crash report". |
 | [011. The GPUs' own process](011-gpu-process/spec.md) | `done` | Shipped in 0.9.2: the GPUs read in a child of the host, so a fault or a driver update blanks only them (ADR 0027). |
 | [013. The CPU's own process](013-cpu-process/spec.md) | `draft` | Approved, to turn `approved` with its acceptance tests once ADR 0029 lands: the CPU read in a child of the host beside the GPUs', so a starved or stuck CPU read blanks only the CPU (ADR 0030). |
+| [014. The mirror](014-mirror/spec.md) | `approved` | In progress: one overlay on many monitors, the rule in Core first, then Windows, the window and Linux (ADR 0033). |
 
 ## The folder
 

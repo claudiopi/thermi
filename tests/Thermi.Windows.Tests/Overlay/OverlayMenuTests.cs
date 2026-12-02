@@ -240,20 +240,7 @@ public sealed class OverlayMenuTests : IDisposable
         {
             cursor = OverlayPresses.PillOf(host.Overlays[0], gpu);
             var key = HostMenus.KeyOf(host, 0, gpu, MenuEntry.Separate);
-            var typed = false;
-            using (new MenuWatcher(() =>
-            {
-                if (!typed && MenuWatcher.OpenMenu() is { } menu)
-                {
-                    typed = PInvoke.PostMessage(menu, TestPInvoke.WM_CHAR, key, 0);
-                }
-
-                return typed && MenuWatcher.OpenMenu() is null;
-            }))
-            {
-                // Sent, not posted: the menu's own loop would take the message a pump waits for.
-                PInvoke.SendMessage(host.Overlays[0].Hwnd, PInvoke.WM_RBUTTONUP, 0, 0);
-            }
+            MenuWatcher.Press(host.Overlays[0].Hwnd, key);
 
             HostRun.Until(host, _folder.Clock, () => _folder.Read().Overlays.Count == 2);
             separated.AddRange(_folder.Read().Overlays.Select(overlay => string.Join(',', overlay.Items.Select(item => item.Id))));

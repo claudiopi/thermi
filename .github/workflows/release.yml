@@ -364,9 +364,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # The tools the repositories' indexes are written with (scripts/linux-index.sh).
+      # The tools the repositories' indexes are written with (scripts/linux-index.sh), and the compilers thermi's Vulkan
+      # layer is built with for 32-bit x86 and arm64.
       - if: steps.ready.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common \
+            libvulkan-dev gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # A version the bucket has published already, by a run whose AUR push failed, is only pushed to the AUR now.
       - id: sync
         if: steps.ready.outputs.ready == 'true'

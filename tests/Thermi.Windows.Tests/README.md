@@ -2,7 +2,7 @@
 
 The tests that need Windows: real named pipes, real windows, the painter, the settings file shared by two processes, the tray and the settings window's C# side. Core's behavior is tested in `tests/Thermi.Tests`; these check what Windows itself does to thermi.
 
-They never touch the user's PC. Windows go on a desktop of the test's own (`TestWindows.OnOwnDesktop`), and every process a test starts goes through `DesktopProcess` to such a desktop, so nothing shows on the user's screen; a repo rule holds both. Files go under the test's output (`SettingsFolder.cs`), tray icons to a fake notification area (`FakeTray.cs`), logs to a `ListLogger`. They need no admin rights and run on a fake clock, except `FullLoadTests`, which loads the CPU for real and so runs last, alone.
+They never touch the user's PC. Windows go on a desktop of the test's own (`TestWindows.OnOwnDesktop`), and every process a test starts goes through `DesktopProcess` to such a desktop, so nothing shows on the user's screen; a repo rule holds both. Files go under the test's output (`SettingsFolder.cs`), a registry key of a test's own under `HKCU\Software\thermi-tests`, deleted when it ends, tray icons to a fake notification area (`FakeTray.cs`), logs to a `ListLogger`. They need no admin rights and run on a fake clock, except `FullLoadTests`, which loads the CPU for real and so runs last, alone.
 
 | Folder | What lives there |
 | --- | --- |
@@ -10,6 +10,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Sensors` | `src/Thermi.Sensors.Windows`: the pipe server, the service, a device that stalls, the command line, on recorded sensors. |
 | `Sensors/Frames` | The service's frames: the trace's life, and the processes that present, held while they run. |
 | `Sensors/Gpus` | A sensor host and its GPUs' processes, this assembly again: the host on the recording's devices, and children that write its GPUs, die or fall silent only as their test signals. |
+| `Games` | Which programs Windows knows as games, from a store of the test's own laid out as Game Bar's. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
 | `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |
 | `Updates` | The updater, the watchdog's switch, a machine install, on a folder of the test's own, and a start beside the overlay before. |
@@ -18,7 +19,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Logging` | The overlay's and the window's logs, and a child process that ends on a failure, which they log. |
 | `Reports` | What a report takes of Windows' own: the administrator's copy of the dumps, run in both PowerShells, the PC's log folder and the real Application log. |
 | `Processes` | `DesktopProcess`, which starts a process on the test's desktop, unelevated when asked: WebView2 in an elevated process, as on a GitHub runner, starts its browser on the user's desktop instead. |
-| `Scripts` | The repo's own scripts' rules, as the ratchet's on a raise of its baseline, on a git repository of the test's own. |
+| `Scripts` | The repo's own scripts' rules, as the ratchet's on a raise of its baseline, on a git repository of the test's own, and the notices' on packages of the test's own. |
 | `Acceptance` | The tests a spec's acceptance steps name. |
 
 Entry points worth knowing:

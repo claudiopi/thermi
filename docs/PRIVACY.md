@@ -47,6 +47,7 @@ Beyond its own files, installing thermi makes these changes:
 | Linux | The overlay starts in every signed-in session when the package installs | — |
 | Linux | Starting at sign-in, which thermi's first start turns on in your user's systemd units | Removed |
 | Linux | On GNOME, thermi turns on its extension in your settings | The setting stays |
+| Linux | The `thermi` package's Vulkan layer, `VK_LAYER_THERMI_frames`, and `VK_LAYER_THERMI_frames_32` for 32-bit games, which the Vulkan loader loads into every program that uses Vulkan: it tells thermi's sensor service when each frame shows, and nothing else. `THERMI_FRAMES_DISABLE=1` in a program's environment, as in a Steam game's launch options, keeps it out | Removed |
 
 Each person's settings and logs stay in their own folders: under `%APPDATA%` and `%LOCALAPPDATA%` on Windows, and in their home on Linux. The service's logs and dumps stay in `%ProgramData%\thermi`.
 
