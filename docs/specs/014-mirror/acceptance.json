@@ -37,6 +37,13 @@
       "passes": true
     },
     {
+      "id": "A8",
+      "covers": ["R12"],
+      "description": "Given the overlay's process with one overlay, then the same overlay mirrored on three monitors that are not there, when five seconds of readings come, then the three windows read the sensors' latest snapshot as often as the one overlay's window does, and the history records each reading once.",
+      "check": "AMirrorReadsTheSensorsAsOftenAsOneOverlay",
+      "passes": true
+    },
+    {
       "id": "A6",
       "covers": ["R9"],
       "description": "Given the window on an overlay with three monitors, when its mirror switch is turned on, one monitor is unchecked, and the switch is turned off, then the page asks for every monitor, then for the one left, then for none, and with one monitor and no mirror the switch is not offered.",
