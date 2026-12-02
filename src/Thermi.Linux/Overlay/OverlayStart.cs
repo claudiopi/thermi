@@ -11,6 +11,7 @@ using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Kwin;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
@@ -48,17 +49,20 @@ internal static class OverlayStart
         return (new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>())), games);
     }
 
-    private static void FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace)
+    // What tells the apps' windows lasts as the overlay does, as KWin runs a script of thermi's until it ends.
+    private static IDisposable? FollowGames(GameFeed games, SurfaceKind kind, Gio.DBusConnection bus, TraceEvents trace, ILogger log)
     {
         var processes = new AppProcesses(trace.Time);
         games.Apps = kind switch
         {
             SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
             SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
+            SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, log),
             SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
             _ => null,
         };
         games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
+        return games.Apps as IDisposable;
     }
 
     public static async Task<int> RunAsync(OverlayRequest request, TimeProvider time)
@@ -97,7 +101,7 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                FollowGames(games, kind, bus, trace);
+                using var told = FollowGames(games, kind, bus, trace, log);
                 // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();

@@ -25,7 +25,7 @@ public sealed class GameInFrontTests
     // in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
-    [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
+    [InlineData(Desktop.Kwin)]
     [InlineData(Desktop.Sway, Skip = "Sway's IPC comes with its block.")]
     [InlineData(Desktop.X11)]
     public async Task TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop)
