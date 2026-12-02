@@ -70,8 +70,8 @@ public static class MirrorCopies
     /// <paramref name="shown"/>, boxing the others as they show now, the copies after the overlays, and <paramref name="fit"/>
     /// measuring each overlay of the settings it is given. A copy keeps its room on a taskbar as an overlay does: an edit
     /// that puts a copy, or an overlay, where it was not, on a taskbar a copy leaves no room on, is refused, a copy its
-    /// overlay's push moves along with it included. An edit that moves none, as one shown again or grown, pushes as a
-    /// taskbar's row does, never refused for it.
+    /// overlay's push moves along with it included, when the edit moved one onto or along that overlay's taskbar. An edit
+    /// that moves none there, as one shown again or grown, pushes as a taskbar's row does, never refused for it.
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
@@ -84,11 +84,15 @@ public static class MirrorCopies
         }
 
         // Each window beside the one it was, in its own order, which a taskbar's row breaks ties by; one new or moved beside
-        // a place no window held, so it counts as moved. An overlay is judged where the edit puts it, and when the edit moved
-        // one, each copy where the settle leaves it, so a copy its overlay's push moves along is judged where it goes.
+        // a place no window held, so it counts as moved. An overlay is judged where the edit puts it, and a copy where the
+        // settle leaves it when the edit moved an overlay onto or along its overlay's taskbar, so a copy that move pushes
+        // along is judged where it goes, and one its overlay's own growth pushes stays as it was.
         var mine = Matched(was, asked);
-        var pushed = mine.Take(after.Overlays.Count).Any(had => had < 0) ? Matched(was, now) : mine;
-        var matched = mine.Select((had, at) => now.Shown[at].Copy ? pushed[at] : had).ToArray();
+        var pushed = Matched(was, now);
+        var moved = Enumerable.Range(0, after.Overlays.Count).Where(at => mine[at] < 0)
+            .Select(at => Snaps.OnTaskbar(after.Overlays[at], screens)?.Screen.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var matched = mine.Select((had, at) => now.Shown[at] is { Copy: true } copy
+            && Snaps.OnTaskbar(after.Overlays[copy.Overlay], screens)?.Screen.Id is { } bar && moved.Contains(bar) ? pushed[at] : had).ToArray();
         var overlays = now.Config.Overlays;
         var measure = fit(now.Config);
         var natural = overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)measure(at, null)).ToList();
