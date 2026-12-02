@@ -1,6 +1,6 @@
 # thermi for AI agents and other programs
 
-`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
+`thermi-cli` reads the PC's sensors and changes thermi's settings, from any shell, with or without an overlay on screen; on Linux, the game's FPS reads only while an overlay runs, as only it may ask the desktop which window is in front. It is installed with thermi, or with its sensors alone (`scripts/install.ps1 -SensorsOnly` on Windows, the `thermi-sensors` package on Linux), and is on the machine's `PATH`. It never runs elevated, never asks for administrator rights and never installs or starts anything itself: when the sensors cannot be read, `status` says why and what a person does about it. On Linux, systemd starts the sensor service when any client connects to its socket, `thermi-cli` too, and ends it 10 s after the last leaves. Why it is built this way: `docs/adr/0013-agents-cli-and-mcp.md`.
 
 ## As an MCP server
 
@@ -85,6 +85,19 @@ A command that ends with 0 or 1 prints one JSON document on stdout, with `"schem
 | 4 | The settings file is broken, newer than this thermi or locked, or the system refused to write it or a saved look's file; nothing was written, and stderr says why. |
 
 Each value is in its type's fixed unit, whatever the overlay shows it in: °C, % (load and fan duty), MHz, W, RPM, GB, B/s, `s`, `fps`, `ms` for a frame's time and the ping, `V`, and `ipv4` for an address, whose `text` holds it. A value that cannot be read is null, with `why`, never 0; while the settings hold a ping item, a read sends an echo a second and waits for the first's reply, a second at most; a 0 that is read, as a fan at rest, stays 0 and says why. An item picked by its metric that no sensor of this PC is for, as the fans of a laptop whose board reports none, says `unreported`, with no `shown`, as the overlay leaves it out; only while `status` says no `driver-missing`, since without the driver, or on Linux the CPU's module, what it would read is unread, not absent from this PC. An item's `shown` is its reading of this moment as the overlay writes it, in its unit and decimals; an overlay item that shows a minimum, maximum, average or smoothed value shows one over its own history, which `read --seconds` gives as `min`, `max` and `average`. A choice, as a type or a problem's code, is a word in kebab-case; a reader should take a word it does not know as unknown, not as an error.
+
+The game's values, FPS, frame time and the lows, say why they are null. On Linux, while the service reads no frames at all, `status` also says `frames-not-read`, with the same cause and its fix.
+
+| `why` | When |
+| --- | --- |
+| `no-frames` | No game in front presents, as on Linux while no overlay runs to say which one is. |
+| `no-lows` | The lows, from a service of an earlier version. |
+| `frames-unread` | The service reads no frames: it is of an earlier version, or could not start reading them. |
+| `frames-need-install-for-everyone` | Windows' install for one person, whose service has no rights to trace frames. |
+| `frames-need-layer` | Linux with `thermi-sensors` alone, which brings no Vulkan layer. |
+| `frames-name-held` | Linux, while another program holds the frames' socket. |
+| `frames-need-newer-kernel` | Linux before 6.5, whose kernel cannot say which process sent frames. |
+| `frames-from-console` | Linux, from a `thermi-sensors --console`, which leaves frames to the service. |
 
 Within a schema, fields are only added. A change that removes, renames or changes the meaning of one is a new schema, and `--schema n` keeps answering the one before for two years after the new one ships. `tests/Thermi.Tests/Contract/shipped-1` holds schema 1 as the last release shipped it, and a test fails when a field it has is gone or changed.
 

@@ -17,11 +17,12 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
 | `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
+| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
 | --- | --- |
-| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`. |
+| `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`; and the sensors it and the settings window read, with the game the overlay picked. |
 | `Commands` | How Linux runs the shared `thermi preview`, with its Cairo painter. |
 | `Desktop` | What the overlay and the agents' commands read from the desktop and the machine: which surfaces the session has, the session's D-Bus and the objects thermi serves on it, the monitors as GNOME and GDK lay them out, high contrast, the panels, the pointer's drag distance and double-click time, the CPU's base clock; the desktop's notifications, and the GTK window a picture and its menu show in off GNOME. |
 | `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells. |

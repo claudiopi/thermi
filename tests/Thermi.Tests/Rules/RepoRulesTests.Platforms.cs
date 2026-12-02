@@ -37,6 +37,7 @@ public sealed partial class RepoRulesTests
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
         ["Thermi.Linux/Agents/FoundSurfaces.cs"] = "the surfaces the overlay found, kept in the session's runtime folder, as Linux's sessions have",
+        ["Thermi.Linux/Agents/OverlayGame.cs"] = "the game the overlay picked, asked on the session's bus, as only it may ask a Linux desktop",
         ["Thermi.Linux/Agents/LinuxAbout.cs"] = "the channel as the files of apt's and dnf's repositories name it, which only Linux's packages write",
         ["Thermi.Linux/Agents/LinuxReport.cs"] =
             "a report's journal, cores and Wi-Fi networks, from journalctl, coredumpctl, apport's folder, find and nmcli, which only Linux has",

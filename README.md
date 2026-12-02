@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/claudiopi/thermi/stats/badges/license.json"></a>
 </p>
 
-A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows and Linux, with the game's FPS on Windows. Free and open source, with no telemetry and no account.
+A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows and Linux, the game's FPS included. Free and open source, with no telemetry and no account.
 
 <p align="center">
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
@@ -51,7 +51,7 @@ Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNO
 | | |
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
-| **FPS, on Windows** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front, from the frames Windows already traces: no injection or hook into the game. Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. |
+| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, in a corner or floating, on any monitor, or on several at once, a copy on each. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
@@ -77,14 +77,13 @@ claude mcp add thermi -- thermi-cli mcp
 ## Not yet
 
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
-- Read the game's FPS on Linux.
+- On Linux, the FPS of OpenGL games, of games in Steam's Flatpak or Snap, and of any game on Hyprland.
 - macOS: coming soon.
 - Code signing: until then, SmartScreen asks once.
 
 ## Roadmap
 
 - macOS
-- FPS on Linux
 - Real vs generated FPS
 - A signed installer with silent updates
 - History, with CSV export
@@ -96,7 +95,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware. On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy

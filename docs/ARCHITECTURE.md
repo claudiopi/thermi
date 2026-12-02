@@ -37,11 +37,14 @@ flowchart LR
         lgnome["thermi's extension<br/>inside GNOME Shell"]
         lwin["thermi settings<br/>the window, WebKitGTK, as you"]
         lcli["thermi-cli, thermi-cli mcp<br/>as you"]
+        lgame["a Vulkan game<br/>with thermi's layer inside"]
         lsens -->|"Unix socket /run/thermi/sensors.sock"| lover
         lsens -->|"Unix socket"| lwin
         lsens -->|"Unix socket"| lcli
         lover <-->|"D-Bus session bus"| lwin
         lover <-->|"D-Bus session bus"| lgnome
+        lcli -->|"D-Bus, the game in front"| lover
+        lgame -->|"abstract socket @thermi-frames"| lsens
     end
 
     agent -->|"a command, or MCP on stdio"| wcli
@@ -52,6 +55,7 @@ flowchart LR
 | --- | --- | --- |
 | **Sensors** | `thermi-sensors`, a service as SYSTEM, the only program with admin rights, with the GPUs read in a child of its own; in a per-user install `thermi-sensors --user`, as you, on a pipe of yours | `thermi-sensors`, a system service as the user `thermi`, started by its socket; nothing of thermi's runs as root |
 | **Readings** | Named pipe `thermi-sensors`, one way, one JSON line a second | Unix socket `/run/thermi/sensors.sock`, the same lines |
+| **Frames** | The service traces the presents Windows logs for every process, with no code in the game (`docs/adr/0014-frames-from-etw.md`) | thermi's Vulkan layer, which the loader loads into every program that uses Vulkan, sends each game's presents to the service on the abstract socket `@thermi-frames` (`docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`). Only the overlay asks the desktop which game is in front; the window and `thermi-cli` ask the overlay |
 | **Overlay and window** | Messages between hidden windows (`docs/adr/0009-overlay-and-window-messages.md`) | The D-Bus session bus, also to the GNOME Shell extension |
 | **The window's fixes** | `thermi-elevated`, as SYSTEM, started by an administrator behind one UAC prompt: start the sensors, install the driver, or turn on the updates the install turned off | `pkexec systemctl start thermi-sensors.socket`, behind polkit's prompt, to start a stopped service |
 | **Agents** | `thermi-cli`, or `thermi-cli mcp` on stdio, as you, never elevated | The same |
@@ -197,9 +201,10 @@ sequenceDiagram
 | `src/Thermi.App` | a library, any OS | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file under its mutex, the sensor service's client, the settings window's bridge, each end of the overlay and the window's link (`OverlayEnd`, `WindowEnd`), the desktop gestures and value tooltips (`OverlayTips`) that each OS's surface only feeds the pointer and draws, and the ping (`PingReader`). Its `README.md` lists the rest. |
 | `src/Thermi.Cli` | a library, any OS | `thermi-cli`'s commands and its MCP server, over what each OS answers in `IAgentEnvironment`. |
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe`, as you | The overlay and tray, `thermi preview`, the settings window that hosts the page, and what an agent's command reaches on Windows. |
-| `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, serves snapshots on `/run/thermi/sensors.sock`, and records or replays a tree of the kernel's files. |
-| `src/Thermi.Linux` | `thermi` and `thermi-cli`, as you, the overlay in the graphical session's user unit | The overlay, painted with Cairo and Pango on one GLib main loop and shown on each desktop's surface: GNOME Shell's extension, a layer surface, or a window kept above on X11. Its tray icons, hotkeys and notices, each the desktop's own way. The settings window, with the page in WebKitGTK. `thermi preview`, and what an agent's command reaches on Linux. |
+| `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, and each game's presents from thermi's Vulkan layer, serves snapshots on `/run/thermi/sensors.sock`, and records or replays a tree of the kernel's files. |
+| `src/Thermi.Linux` | `thermi` and `thermi-cli`, as you, the overlay in the graphical session's user unit | The overlay, painted with Cairo and Pango on one GLib main loop and shown on each desktop's surface: GNOME Shell's extension, a layer surface, or a window kept above on X11. Its tray icons, hotkeys and notices, each the desktop's own way. The game in front, from each desktop that tells it. The settings window, with the page in WebKitGTK. `thermi preview`, and what an agent's command reaches on Linux. |
 | `src/Thermi.Gnome` | an extension inside GNOME Shell | Shows the pictures `thermi` paints above every window and the top bar, its icons in the top bar, the Shell's own menus, takes its hotkeys, and sends back the pointer, the presses, the monitors and the apps' windows. It decides only whether a window fills its monitor. |
+| `src/Thermi.Frames.Layer` | a library the Vulkan loader loads into every program that uses Vulkan | Counts each present and sends the times to the sensor service, never holding the program back; stays out of thermi's own programs, gamescope, browsers' sandboxed processes and the games its list names. |
 | `src/Thermi.Settings.Web` | the page in WebView2 on Windows, in WebKitGTK on Linux | The settings window's page, in React and Fluent UI. It holds no logic: it reads and edits through the bridge. |
 | `src/Thermi.Settings.Types` | the build | Writes the page's TypeScript and the agents' JSON Schemas from Core, then installs and builds the page once for every host, which only takes its `dist`. |
 | `src/Thermi.Client` | a library other programs ship | The .NET SDK of the agents' contract. |
@@ -237,7 +242,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 
 | Topic | Rule | Why |
 | --- | --- | --- |
-| Trust | The sensors never read from their pipe or socket. The overlay trusts the service's pipe only when SYSTEM or Administrators own it, and the per-user pipe only when its owner, its server's folder and their integrity levels hold. Nothing of thermi's is raised by UAC. On Linux it trusts the socket only when root or the user `thermi` serves it, and nothing of thermi's runs as root. | `docs/adr/0003-sensor-service.md`, `docs/adr/0016-admin-on-demand.md`, `docs/adr/0019-linux.md` |
+| Trust | The sensors never read from their pipe or socket. The overlay trusts the service's pipe only when SYSTEM or Administrators own it, and the per-user pipe only when its owner, its server's folder and their integrity levels hold. Nothing of thermi's is raised by UAC. On Linux it trusts the socket only when root or the user `thermi` serves it, and nothing of thermi's runs as root. Any process may send the frames' socket presents, so the service checks only their shape and counts them for the process the kernel names; the layer sends only to a server of root or of the user `thermi`, who owns the file beside the library. Inside a user namespace that maps neither, as Steam's container, both show as the overflow user, and there the layer trusts that user; `THERMI_FRAMES_SOCKET` names another socket and makes it trust the person's own user too. | `docs/adr/0003-sensor-service.md`, `docs/adr/0016-admin-on-demand.md`, `docs/adr/0019-linux.md`, `docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md` |
 | Failure | A stuck read ends the service, and Windows or systemd starts it again. A stalled device holds back none of the others, and on Windows one stuck past the read limit is said and read as missing, ending the service only after 5 minutes. The CPU's pinned update runs above any game's thread. On Windows a GPU that faults ends only the GPUs' process, which the service starts again after a rest. Nothing the overlay reads can crash it; Windows offers to restart a crashed overlay, and Linux's user unit restarts one that crashes or hangs. | `docs/adr/0015-a-stalled-device-holds-back-none.md`, `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`, `docs/adr/0029-a-pinned-update-outranks-any-game.md`, `docs/adr/0017-windows-restarts-the-overlay.md`, `docs/adr/0025-a-resetting-gpu-is-left-alone.md`, `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md` |
 | Time | Code gets time from an injected `TimeProvider`, so tests run on a fake clock. | `AGENTS.md` |
 | Settings | A broken or newer file is never written over. Every writer holds the file's mutex. | `docs/adr/0005-settings-window-process.md` |
@@ -261,6 +266,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | What the page shows and does | `src/Thermi.Settings.Web/src`, tested in `src/Thermi.Settings.Web/tests` |
 | What the page may ask of C# | `src/Thermi.Core/Bridge/IWindowBridge.cs`, answered in `src/Thermi.App/Window` on every OS |
 | What an agent's command answers | `src/Thermi.Core/Agents`, served by `src/Thermi.Cli`, which reaches Windows through `src/Thermi.Windows/Agents` and Linux through `src/Thermi.Linux/Agents` |
+| How FPS is counted, and for which game | `src/Thermi.Core/Frames`, fed by `src/Thermi.Sensors.Windows/Frames`, and on Linux by `src/Thermi.Frames.Layer` through `src/Thermi.Sensors.Linux/Frames`; the game in front by `src/Thermi.Windows/Win32/FrontApp.cs`, and on Linux by `src/Thermi.Linux/Frames` with each desktop's folder |
 | What the service reads | `src/Thermi.Sensors.Windows/Reading`, the GPUs in `src/Thermi.Sensors.Windows/Gpus`, `src/Thermi.Sensors.Linux/Reading` |
 | How updates switch and roll back | `src/Thermi.Core/Updates`, `src/Thermi.Sensors.Windows/Updates`; on Linux, the repositories' levers in `scripts/repository.ps1` |
 | Install and uninstall | `scripts/install.ps1`, `src/Thermi.Installer`; on Linux, `scripts/linux-packages.ps1` with `src/Thermi.Linux/Packaging` and `src/Thermi.Sensors.Linux/Packaging` |
