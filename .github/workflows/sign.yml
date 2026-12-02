@@ -34,7 +34,7 @@ jobs:
     steps:
       # The runner's workspace outlives a job, and no checkout cleans it: what an earlier run left is never signed.
       - shell: pwsh
-        run: Remove-Item unsigned, signed -Recurse -Force -ErrorAction SilentlyContinue
+        run: foreach ($left in 'unsigned', 'signed') { if (Test-Path $left) { Remove-Item $left -Recurse -Force -ErrorAction Stop } }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ${{ inputs.artifacts }}

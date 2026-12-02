@@ -164,24 +164,26 @@ public sealed class SigningTests : IDisposable
 
         public void Dispose()
         {
+            var leaf = _leaf;
+            var root = _root;
             try
             {
-                var leaf = _leaf;
-                var root = _root;
                 Store(StoreName.My, StoreLocation.CurrentUser, store => store.Remove(leaf));
                 Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Remove(root));
-
-                // The key the import kept on disk, wherever Windows kept it.
-                using var key = leaf.GetRSAPrivateKey();
-                if (key is RSACryptoServiceProvider legacy)
-                {
-                    legacy.PersistKeyInCsp = false;
-                }
-
-                (key as RSACng)?.Key.Delete();
             }
             finally
             {
+                // The key the import kept on disk, wherever Windows kept it, even when a store refused.
+                using (var key = leaf.GetRSAPrivateKey())
+                {
+                    if (key is RSACryptoServiceProvider legacy)
+                    {
+                        legacy.PersistKeyInCsp = false;
+                    }
+
+                    (key as RSACng)?.Key.Delete();
+                }
+
                 _leaf.Dispose();
                 _root.Dispose();
             }
