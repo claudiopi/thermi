@@ -1,6 +1,8 @@
 using Thermi.App.Gestures;
+using Thermi.App.Sensors;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
 
 namespace Thermi.Linux.Overlay;
@@ -34,6 +36,9 @@ internal interface IOverlaySurfaces : IDisposable
     /// closes, chosen or not, which frees the overlay's tooltips.
     /// </summary>
     Action<uint, int> Chosen { get; set; }
+
+    /// <summary>What the desktop says of its apps, for the game in front, naming each by <paramref name="processes"/>; null where it says nothing.</summary>
+    IFrontApps? Apps(AppProcesses processes) => null;
 
     /// <summary>Starts the surfaces, as thermi starts; <see cref="Arrived"/> follows once they show.</summary>
     void Start();

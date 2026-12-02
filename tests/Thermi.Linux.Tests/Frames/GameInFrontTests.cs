@@ -1,3 +1,7 @@
+using System.Globalization;
+using Thermi.Core.Frames;
+using Thermi.Linux.Tests.Desktops;
+
 namespace Thermi.Linux.Tests.Frames;
 
 /// <summary>
@@ -6,6 +10,8 @@ namespace Thermi.Linux.Tests.Frames;
 /// </summary>
 public sealed class GameInFrontTests
 {
+    private static readonly TestMonitor Monitor = new(1920, 1080);
+
     public enum Desktop
     {
         Gnome,
@@ -14,13 +20,45 @@ public sealed class GameInFrontTests
         X11,
     }
 
-    [Theory(Skip = "Waiting for its code")] // Rows: each a desktop that tells the window in front its own way.
-    [InlineData(Desktop.Gnome)]
-    [InlineData(Desktop.Kwin)]
-    [InlineData(Desktop.Sway)]
+    // A game full screen, which Steam started, as its environment says, then another presenting faster in a window, which
+    // takes the focus: the game stays the full-screen one, as no window of the other fills a monitor.
+    [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
+    [InlineData(Desktop.Gnome, Skip = "The GNOME extension's call for the windows comes with its block.")]
+    [InlineData(Desktop.Kwin, Skip = "KWin's script comes with its block.")]
+    [InlineData(Desktop.Sway, Skip = "Sway's IPC comes with its block.")]
     [InlineData(Desktop.X11)]
-    public void TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop) => Assert.Fail($"The front app on {desktop} is block B4's.");
+    public async Task TheOverlayShowsTheFpsOfTheGameInFront(Desktop desktop)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var kind = desktop switch
+        {
+            Desktop.Gnome => DesktopKind.Gnome,
+            Desktop.Kwin => DesktopKind.KWin,
+            Desktop.Sway => DesktopKind.Sway,
+            Desktop.X11 => DesktopKind.X11,
+            _ => throw new ArgumentOutOfRangeException(nameof(desktop)),
+        };
+        await using var shown = await TestDesktop.StartAsync(kind, [Monitor], cancel, PanelEdge.Bottom);
+        await using var layer = await LayerRun.StartAsync(shown.Session, cancel);
+        var steam = new Dictionary<string, string>(layer.Game()) { ["SteamAppId"] = "1" };
+        var thermi = await shown.ShowThermiAsync([], cancel);
+
+        var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
+        var (_, game) = await layer.PresentAsync(60, 60, cancel, ["full"], steam);
+        var first = await picked;
+        var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
+        var (_, other) = await layer.PresentAsync(90, 30, cancel, ["xcb"], steam);
+        var activated = await shown.Session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(other), "windowactivate", "--sync"], cancel: cancel);
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
+        var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
+
+        Assert.Equal(Invariant(game), first.About);
+        Assert.Equal(0, activated.Exit);
+        Assert.Null(changedTo);
+    }
 
     [Fact(Skip = "Waiting for its code")]
     public void ThePackageBringsTheLayer() => Assert.Fail("The layer in the packages is block B5's.");
+
+    private static string Invariant(int process) => process.ToString(CultureInfo.InvariantCulture);
 }

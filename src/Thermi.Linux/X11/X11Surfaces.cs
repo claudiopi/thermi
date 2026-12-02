@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
+using Thermi.App.Sensors;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
 
@@ -46,6 +48,8 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
     public Action<uint, int> Chosen { get; set; } = (_, _) => { };
 
     public Action<uint> Lost { get; set; } = _ => { };
+
+    public IFrontApps? Apps(AppProcesses processes) => Gdk.Display.GetDefault() is { } display ? new X11FrontApps(display, Ours, processes) : null;
 
     public void Start()
     {
