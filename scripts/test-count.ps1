@@ -37,7 +37,9 @@ $rowCap = 17
 
 function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page' }[$Half] }
 
-# xUnit's own listing, which enumerates a theory's rows: per case, the test it is a row of.
+# xUnit's own listing, which enumerates a theory's rows when it can at discovery: per case, the test it is a row of.
+# A theory whose data it cannot enumerate then, as one with DisableDiscoveryEnumeration or data it cannot serialize,
+# it lists once, and that counts as one case.
 function Get-DotNetCases {
     foreach ($project in Get-ChildItem (Join-Path $root 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") }) {
         $program = if ($IsWindows) { "$($project.Name).exe" } else { $project.Name }
@@ -53,12 +55,16 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists a test skipped as a whole once, with no row's arguments in its name, even a theory, which it leaves
-# unenumerated; so a skipped theory's rows are counted from its source, or the count fails rather than count low.
+# xUnit lists a test skipped as a whole once, even a theory, which it leaves unenumerated; so a skipped test listed
+# once has its rows counted from its source, or the count fails rather than count low. A fact, or a theory of one row,
+# is one case all the same.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
-    foreach ($case in @($Listed | ConvertFrom-Json)) {
+    $cases = @($Listed | ConvertFrom-Json)
+    $times = @{}
+    foreach ($case in $cases) { $times["$($case.Class).$($case.Method)"]++ }
+    foreach ($case in $cases) {
         $table = "$($case.Class).$($case.Method)"
-        $rows = if ($case.Skip -and $case.DisplayName -notmatch '\(') { Get-SkippedRows $case.Class $case.Method $Project } else { 1 }
+        $rows = if ($case.Skip -and $times[$table] -eq 1) { Get-SkippedRows $case.Class $case.Method $Project } else { 1 }
         foreach ($row in 1..$rows) {
             [pscustomobject]@{ Names = @($case.Method); Table = $table; Folder = $Project; Line = 0; Runner = $Runner }
         }
