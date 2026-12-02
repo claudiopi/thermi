@@ -273,6 +273,27 @@
       "description": "Given the welcome where the system's packages bring the updates from thermi's repository and where they do not, when it opens, then the first says under its heading that thermi updates with the system's packages, and the other says nothing of updates.",
       "check": "TheWelcomeAppliesAChoiceAsOneStep",
       "passes": true
+    },
+    {
+      "id": "A49",
+      "covers": ["R2", "R10", "R39"],
+      "description": "Given a version of thermi's unsigned programs and a library its vendor signed, signed by the release's script with a certificate of the test's own, when it is offered to a release build that pins that certificate and to one that pins another, then thermi's programs carry that certificate's signature, the vendor's library keeps its own, the first build takes the version and the other refuses it.",
+      "check": "TheUpdaterTakesAVersionOnlyWhenThePinnedCertificateSignedIt",
+      "passes": true
+    },
+    {
+      "id": "A50",
+      "covers": ["R40"],
+      "description": "Given the signing runner's hook, when a job starts from the release workflow on main, a preview's tag, a pull request or a branch, then only the first two run.",
+      "check": "OnlyTheReleaseWorkflowsRunWhereTheSeedIs",
+      "passes": true
+    },
+    {
+      "id": "A51",
+      "covers": ["R40"],
+      "description": "Given the URI of SimplySign's activation QR, with SHA-1 or SHA-256, when the login's code is computed at a moment of RFC 6238's vectors, then it is the vector's code.",
+      "check": "TheLoginCodeIsRfc6238s",
+      "passes": true
     }
   ]
 }

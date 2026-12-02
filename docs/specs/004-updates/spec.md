@@ -2,11 +2,11 @@
 
 **Status**: done
 
-**Budget**: 162 .NET and 1 page cases
+**Budget**: 170 .NET and 1 page cases
 
 thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author. The person who installs it may turn the checks off in the installer, and back on in About.
 
-The decisions, the threat model and the alternatives are in `docs/adr/0008-updates.md`; installing without administrator rights is in `docs/adr/0016-admin-on-demand.md`.
+The decisions, the threat model and the alternatives are in `docs/adr/0008-updates.md`; installing without administrator rights is in `docs/adr/0016-admin-on-demand.md`; how and where a release is signed is in `docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md`.
 
 ## Requirements
 
@@ -21,6 +21,12 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
   Release check: Install over the previous release.
 - R4. `scripts/install.ps1` installs the same layout as the MSI. Its builds never check for updates unless it is given a manifest's address and public key, and the window says that this build does not update itself.
 - R34. Neither MSI shows a window for a program it runs, so a repair a standard user starts with `msiexec /fa` shows no console of a program running as SYSTEM, and still puts back the services and the launchers. Run by hand with its full UI, an MSI has Explorer start the overlay unelevated, as the person, even from an administrator's elevated console. Where no shell runs, the overlay may be started with the elevated client's token; then the overlay and the settings window refuse to run with an administrator's token that UAC raised, say why on the terminal and exit before any window, writing no file, and the overlay starts at the next sign-in.
+
+### Signing
+
+- R39. A release, from a tag or the release workflow, signs its Windows files with thermi's own Authenticode certificate on the owner's signing PC, each signature with a timestamp: every `.exe` and `.dll` of a version that holds no valid signature, the catalog made over them, and both MSIs; a file its vendor signed keeps that signature. A tag's release with no certificate set up ships its files unsigned, and its run says so.
+  Release check: With Smart App Control on.
+- R40. The signing PC logs in to Certum's SimplySign with the one-time codes of the seed it keeps, encrypted for its signing account alone, and runs only the jobs of the two workflows that sign, from `main` or a release's tag.
 
 ### Checking
 
@@ -102,6 +108,7 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 | `src/Thermi.Sensors.Windows/Install`, `User` | `--adopt`, `--undo`, `--forget` and `--remove`, which the MSIs and `scripts/install.ps1` run; the `--user` host with its pipe, file log, named events and the download and run of the machine MSI (`MachineInstaller.cs`). |
 | `src/Thermi.Windows/Updates` | The overlay reads the highest numbered copy of the state, `update\status-<n>.json`, sends code 128 at its quiet moment, and hands over to the new version through the fixed `thermi.exe`; the window's `WindowUpdates` sends 129 when About opens and 130 for Restart to update. |
 | `src/Thermi.Releases` | The owner's levers, which `scripts/updates.ps1` runs: `keys`, `pack`, `publish`, `promote`, `rollback`, `disable`, `refresh`, `revoke`, `unrevoke`, `status` and `serve`, over a folder or the R2 bucket. It shares Core's manifest code; nothing of it ships. |
+| `scripts/signing.ps1`, `.github/workflows/sign.yml` | Signing a version and its MSIs on Living's runner, which `scripts/signing-setup.ps1` sets up, `scripts/simplysign.ps1` logs in to Certum and `scripts/signing-hook.ps1` keeps to the release's jobs. |
 | `src/Thermi.Installer` | The two MSIs, machine and per-user, built with WiX 5 from a published version. Every program they run goes through WiX's util extension: `WixQuietExec`, and `WixUnelevatedShellExec` for the overlay. |
 
 **Layout.** `C:\Program Files\thermi` holds `thermi.exe` and `thermi-sensors.exe`, .NET app hosts that start `<version>\thermi.dll` and `<version>\thermi-sensors.dll`; a folder per kept version, each a self-contained publish of both programs with its own launchers in `<version>\launchers\`; and `update\`, with the service's `state.json`, its downloads and the files it renamed aside. The services' image paths name `<version>\thermi-sensors.exe`. The launchers come from the SDK's own `CreateAppHost` task in `src/Launchers.targets`. `src/Thermi.Windows/Ui/StartWithWindows.cs` writes the launcher's path, and the tray icons' ids come from it, so they survive an update.

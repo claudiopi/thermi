@@ -100,9 +100,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
-
-Signing starts with the first release built through SignPath. Until then, the files on GitHub's releases are unsigned.
+thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Until the first release signed so, the files on GitHub's releases are unsigned.
 
 | Role | Who |
 | --- | --- |

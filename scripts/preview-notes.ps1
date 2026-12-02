@@ -22,6 +22,9 @@ Where the notes go.
 .PARAMETER Stable
 A release rather than a preview: each file also under its name with no version, which a link to
 /releases/latest/download/<name> finds whatever the version.
+
+.PARAMETER Signed
+The Windows files were signed on Living (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md).
 #>
 param(
     [Parameter(Mandatory)][string]$Folder,
@@ -29,7 +32,8 @@ param(
     [Parameter(Mandatory)][string]$Commit,
     [Parameter(Mandatory)][string]$Repository,
     [Parameter(Mandatory)][string]$Notes,
-    [switch]$Stable
+    [switch]$Stable,
+    [switch]$Signed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,13 +84,13 @@ $sums = foreach ($file in $files) { "$((Get-FileHash $file.FullName -Algorithm S
 $short = $Commit.Substring(0, 7)
 $built = "Built from [``$short``](https://github.com/$Repository/commit/$Commit)"
 $lines = @(
-    if ($Stable) { '> [!NOTE]'; "> $built, unsigned for now, and it does not update itself yet." }
-    else { '> [!WARNING]'; "> **Preview build, not for production.** $built, unsigned, and it never updates itself." }
+    if ($Stable) { '> [!NOTE]'; "> $built, $($Signed ? 'signed' : 'unsigned for now'), and it does not update itself yet." }
+    else { '> [!WARNING]'; "> **Preview build, not for production.** $built, $($Signed ? 'signed' : 'unsigned'), and it never updates itself." }
     ''
     '| System | Files | Install |'
     '| --- | --- | --- |'
     "| 🪟 Windows | $(Get-Link $msi.x64 'x64') · $(Get-Link $msi.arm64 'Arm64') | Run the ``.msi``. " +
-    'SmartScreen warns, as it is unsigned for now: **More info → Run anyway**. ' +
+    $(if (-not $Signed) { 'SmartScreen warns, as it is unsigned for now: **More info → Run anyway**. ' }) +
     "Without admin rights: $(Get-Link $msi['x64-user'] 'x64') · $(Get-Link $msi['arm64-user'] 'Arm64') for you alone. |"
     "| 🐧 Ubuntu 24.04+, Debian 13 | $(Get-Link $deb.thermi 'amd64') · $(Get-Link $debArm.thermi 'arm64') | " +
     "Open ``$($deb.thermi)``, the one file a desktop needs, or ``sudo apt install ./$($deb.thermi)``. " +

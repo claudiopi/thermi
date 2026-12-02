@@ -1,0 +1,72 @@
+name: "✍️ Sign · on the signing PC"
+
+# Signs thermi's files with its Authenticode certificate on Living, the one runner labeled thermi-signing, whose hook runs
+# only release.yml's and preview.yml's jobs (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md). It logs SimplySign
+# in, signs and logs out, so the certificate shows only while a job signs; one runner runs one job at a time, as a
+# one-time code works once. GitHub holds no part of the key, the seed or the account. The job runs the copies of the
+# scripts scripts/signing-setup.ps1 left where only administrators write, never the checkout's, and no action but the
+# two that move the run's artifacts, which Renovate never merges by itself here (renovate.json).
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: 'version: each artifact is a version''s folder, whose programs and catalog are signed; msi: each holds MSIs.'
+        type: string
+        required: true
+      artifacts:
+        description: 'The pattern of the run''s artifacts to sign.'
+        type: string
+        required: true
+      out:
+        description: 'The artifact the signed files go up as: a version''s folder under its artifact''s name, or every MSI side by side.'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: ✍️ Sign
+    runs-on: [thermi-signing]
+    environment: signing
+    timeout-minutes: 30
+    steps:
+      # The runner's workspace outlives a job, and no checkout cleans it: what an earlier run left is never signed.
+      - shell: pwsh
+        run: foreach ($left in 'unsigned', 'signed') { if (Test-Path $left) { Remove-Item $left -Recurse -Force -ErrorAction Stop } }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.artifacts }}
+          path: unsigned
+      - shell: pwsh
+        env:
+          CERTIFICATE: ${{ vars.THERMI_SIGNING_CERT }}
+        run: '& "$env:ProgramData\thermi-signing\simplysign.ps1" connect -Certificate $env:CERTIFICATE'
+      - shell: pwsh
+        env:
+          CERTIFICATE: ${{ vars.THERMI_SIGNING_CERT }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          . "$env:ProgramData\thermi-signing\signing.ps1"
+          New-Item signed -ItemType Directory | Out-Null
+          if ($env:KIND -eq 'version') {
+            foreach ($folder in Get-ChildItem unsigned -Directory) {
+              Protect-Version $folder.FullName $env:CERTIFICATE
+              Move-Item $folder.FullName signed/
+            }
+          }
+          else {
+            $msis = @(Get-ChildItem unsigned -Recurse -Filter *.msi).FullName
+            if (-not $msis) { throw 'No MSI to sign.' }
+            Invoke-SignTool $msis $env:CERTIFICATE
+            Move-Item $msis signed/
+          }
+      - if: always()
+        shell: pwsh
+        run: '& "$env:ProgramData\thermi-signing\simplysign.ps1" disconnect'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.out }}
+          path: signed
+          if-no-files-found: error
