@@ -65,7 +65,10 @@ internal sealed class OverlayPanel : NSPanel
     /// <summary>Whether the panel is on the screen.</summary>
     public bool Shown { get; private set; }
 
-    /// <summary>Shows <paramref name="picture"/> at <paramref name="frame"/>, AppKit's, drawn at <paramref name="backing"/> pixels a point.</summary>
+    /// <summary>
+    /// Shows <paramref name="picture"/> at <paramref name="frame"/>, AppKit's, drawn at <paramref name="backing"/> pixels a
+    /// point: the picture and the frame in one transaction, as Windows moves and repaints a layered window in one call.
+    /// </summary>
     public void Show(CGImage picture, CGRect frame, double backing)
     {
         CATransaction.Begin();
@@ -73,11 +76,12 @@ internal sealed class OverlayPanel : NSPanel
         var layer = _view.Layer!;
         layer.ContentsScale = (NFloat)backing;
         layer.Contents = picture;
-        CATransaction.Commit();
         if (Frame != frame)
         {
             SetFrame(frame, display: false);
         }
+
+        CATransaction.Commit();
 
         if (!Shown)
         {
@@ -128,6 +132,9 @@ internal sealed class OverlayPanel : NSPanel
         {
             _input = input;
             WantsLayer = true;
+            // A frame the window server shows before its picture, or after, keeps the picture at the overlay's corner, where
+            // Core places it, and at its own size: stretched to the frame, it would show twice, its edges moving.
+            LayerContentsPlacement = NSViewLayerContentsPlacement.TopLeft;
             AccessibilityElement = false;
             AccessibilityHidden = true;
             if (input is not null)

@@ -359,7 +359,7 @@ internal sealed class DesktopOverlay : IDisposable
     // The open window's marks on the values it edits, the gap a lifted pill leaves, and where a drop onto this overlay joins it.
     private void Mark(Picture picture, OverlayLook look, double scale, (IReadOnlyList<OverlayItem> Items, WindowMarks Window) marks)
     {
-        if (Painted is null)
+        if (Painted is not { } painted)
         {
             return;
         }
@@ -367,7 +367,7 @@ internal sealed class DesktopOverlay : IDisposable
         EditBars.Draw(picture, Places, marks.Items, (marks.Window.Selected, marks.Window.Pointed), _parts.Look.Accent, scale);
         if (Pointer.Drag is { Lifted: true } drag)
         {
-            DropMarks.Gap(picture, new PillBox(drag.Gap.X, drag.Gap.Y, drag.Gap.Width, drag.Gap.Height), scale);
+            DropMarks.Gap(picture, drag.Gap, 1 / painted.ToThermi, scale);
         }
 
         var preview = _parts.Preview;
