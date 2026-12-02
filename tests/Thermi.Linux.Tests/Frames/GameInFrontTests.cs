@@ -57,10 +57,12 @@ public sealed class GameInFrontTests
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
-        var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
         await FrontAsync(shown.Session, desktop, third, cancel);
-        var taken = await takes;
+        // Sway lets one window of a workspace be full screen: the game leaves it as the third takes it, and for the second
+        // before the third steadies, no game is in front.
+        var taken = await thermi.Error.FirstAsync(line => line.EndsWith($" {Traced.Game} {Invariant(third)}", StringComparison.Ordinal),
+            "the third as the game", cancel);
         // The windows are the overlay's alone: another program of the session is refused them.
         var asked = desktop == Desktop.Gnome ? await shown.Session.RunAsync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell",
             "--object-path", "/io/github/claudiopi/thermi", "--method", "io.github.claudiopi.thermi.Shell.Windows"], cancel: cancel) : null;
@@ -69,7 +71,7 @@ public sealed class GameInFrontTests
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
-        Assert.Equal(Invariant(third), taken.About);
+        Assert.EndsWith(Invariant(third), taken, StringComparison.Ordinal);
         Assert.Contains("AccessDenied", asked?.Error ?? "AccessDenied", StringComparison.Ordinal);
     }
 
