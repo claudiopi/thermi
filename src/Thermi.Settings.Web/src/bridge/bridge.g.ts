@@ -8,6 +8,8 @@ export interface About {
   windows: string;
   updates: string;
   restart: boolean;
+  turnOn: boolean;
+  repository: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -535,6 +537,7 @@ export interface Bridge {
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
   restartToUpdate(): Promise<void>;
+  turnUpdatesOn(): Promise<void>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;
   copy(text: string): Promise<boolean>;

@@ -5,6 +5,8 @@
        ThermiScope perUser builds the per-user MSI of docs/adr/0016-admin-on-demand.md, named with -user. -->
   <PropertyGroup>
     <ThermiScope Condition="'$(ThermiScope)' == ''">perMachine</ThermiScope>
+    <!-- yes for a build given an update channel, whose first page asks whether to check for updates. -->
+    <ThermiUpdates Condition="'$(ThermiUpdates)' == ''">no</ThermiUpdates>
     <OutputType>Package</OutputType>
     <OutputName>thermi-$(ThermiVersion)-$(Platform)</OutputName>
     <OutputName Condition="'$(ThermiScope)' == 'perUser'">$(OutputName)-user</OutputName>
@@ -16,7 +18,7 @@
          which the version it ships cannot carry: the files are the MSI's own, and thermi-sensors.exe empties the folder
          on its removal. ICE91 warns that a per-machine install of it would not reach each profile, which it never is. -->
     <SuppressIces Condition="'$(ThermiScope)' == 'perUser'">$(SuppressIces);ICE38;ICE64;ICE91</SuppressIces>
-    <DefineConstants>Version=$(ThermiMsiVersion);PublishDir=$(ThermiPublishDir);Scope=$(ThermiScope)</DefineConstants>
+    <DefineConstants>Version=$(ThermiMsiVersion);PublishDir=$(ThermiPublishDir);Scope=$(ThermiScope);Updates=$(ThermiUpdates)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <!-- WixQuietExec and WixUnelevatedShellExec, which run the MSI's programs with no console window. -->
