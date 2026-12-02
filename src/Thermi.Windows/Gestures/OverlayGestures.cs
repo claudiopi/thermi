@@ -47,7 +47,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
     private readonly int _index;
     private readonly int _window;
-    private readonly string? _copyOn;
+    private readonly ShownOverlay _shown;
     private readonly Settings _settings;
     private readonly OverlayActions _actions;
     private readonly HWND _hwnd;
@@ -59,7 +59,7 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
     /// </summary>
     public OverlayGestures(ShownOverlay shown, int window, Settings settings, OverlayActions actions, HWND hwnd)
     {
-        (_index, _window, _copyOn, _settings, _actions, _hwnd) = (shown.Overlay, window, shown.Monitor, settings, actions, hwnd);
+        (_index, _window, _shown, _settings, _actions, _hwnd) = (shown.Overlay, window, shown, settings, actions, hwnd);
         _press = new OverlayPress(_index, settings, this);
     }
 
@@ -231,14 +231,15 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
         }
     }
 
-    string? IPressHost.CopyOn => _copyOn;
+    (int At, ShownOverlay Shows) IPressHost.Pressed => (_window, _shown);
+
+    int IPressHost.OverlayOf(int window) => _actions.OverlayOf(window);
 
     Position IPressHost.Cursor() => _actions.Cursor();
 
     void IPressHost.RequestPaint() => _actions.RequestPaint();
 
-    // A drop joins an overlay where it shows itself: its copies are no target, and the windows past the overlays are copies.
-    IReadOnlyList<PixelRect?> IPressHost.Shown() => [.. _actions.Shown().Take(_settings.Config.Overlays.Count)];
+    IReadOnlyList<PixelRect?> IPressHost.Shown() => _actions.Shown();
 
     DropTarget IPressHost.JoinAt(int onto, Position cursor, IReadOnlySet<string> within) => _actions.JoinAt(onto, cursor, within);
 

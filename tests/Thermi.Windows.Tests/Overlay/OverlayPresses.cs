@@ -175,10 +175,16 @@ public abstract class OverlayPresses
 
     private protected static void Post(HWND window, uint message) => PInvoke.PostMessage(window, message, 0, 0);
 
-    private protected void Run(Settings settings, Action<OverlayHost> body, Action<int>? openSettings = null, Func<DesktopReads>? reads = null)
+    private protected void Run(
+        Settings settings,
+        Action<OverlayHost> body,
+        Action<int>? openSettings = null,
+        Func<DesktopReads>? reads = null,
+        Func<HostEnvironment, HostEnvironment>? with = null)
     {
         var environment = _tray.Environment(_windowMutex, openSettings) with { Cursor = () => Pointer };
-        HostRun.Run(settings, Folder, reads is null ? environment : environment with { Reads = reads }, body);
+        environment = reads is null ? environment : environment with { Reads = reads };
+        HostRun.Run(settings, Folder, with is null ? environment : with(environment), body);
     }
 
     // A press in the overlay's middle, the cursor nudged by a pixel, within any drag distance, then moved by By, or by

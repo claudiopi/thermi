@@ -20,8 +20,8 @@ namespace Thermi.Windows.Overlay;
 /// The overlay process's one hidden top-level window, of class <c>thermi-host</c>, which other processes find by that
 /// class: it receives "show", "launch" and "hotkey status" from them, <c>TaskbarCreated</c> and the hotkeys, and owns the tray
 /// icons whatever shows, which a message-only window could not. It runs the one message loop, the once-a-second tick and
-/// the paint throttle every overlay shares, keeps one <see cref="OverlayWindow"/> per overlay of the settings, and shows
-/// each as Core's <see cref="OverlayVisibility"/> says.
+/// the paint throttle every overlay shares, keeps one <see cref="OverlayWindow"/> per overlay of the settings and per copy
+/// of a mirrored one, and shows each as Core's <see cref="OverlayVisibility"/> says.
 /// </summary>
 internal sealed partial class OverlayHost : IDisposable
 {
@@ -77,9 +77,10 @@ internal sealed partial class OverlayHost : IDisposable
             Point = _link.Point,
             Shown = () => WindowDragShow.Boxes(_overlays),
             Settle = (before, after) => Scene(after, _desktop.Screens()).Settled(before, after, culture, WindowDragShow.Boxes(_overlays)),
-            JoinAt = (overlay, cursor, within) => overlay < _overlays.Count ? _overlays[overlay].JoinAt(cursor, within) : new DropTarget(overlay, null),
+            OverlayOf = window => window < _overlays.Count ? _overlays[window].Shown.Overlay : window,
+            JoinAt = (window, cursor, within) => window < _overlays.Count ? _overlays[window].JoinAt(cursor, within) : new DropTarget(window, null),
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
-            Menu = (overlay, item) => Tray?.Menu(overlay, item: item),
+            Menu = (window, item) => Tray?.Menu(_overlays[window].Shown.Overlay, item: item, window: window),
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
         };
         _settings.Changed += SettingsChanged;

@@ -41,22 +41,37 @@ internal static class OverlayPlaces
 
     /// <summary>
     /// The settings after an edit or a gesture, as <see cref="TaskbarRow.Settled"/> gives them, the others measured as they
-    /// showed <paramref name="before"/> it, as each overlay fits itself beside the others' windows.
+    /// showed <paramref name="before"/> it, as each overlay and copy fits itself beside the others' windows.
     /// </summary>
     public static EditResult Settled(ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
     {
         using var measure = painter();
-        var shown = TaskbarRow.Fitted(before.Overlays, screens, [], Fit(measure, before, input, screens)).Fitted;
-        return TaskbarRow.Settled(before, after, screens, shown, Fit(measure, after, input, screens));
+        var was = MirrorCopies.Expand(before, screens).Config;
+        return Settled(before, after, input, screens, TaskbarRow.Fitted(was.Overlays, screens, [], Fit(measure, was, input, screens)).Fitted, measure);
     }
 
     /// <summary>
     /// As <see cref="Settled(ThermiConfig, ThermiConfig, TrayInput, IReadOnlyList{Screen}, Func{IOverlayPainter})"/>, from
-    /// the overlays' own process: the others as their windows, <paramref name="shown"/>, box them now.
+    /// the overlays' own process: every window, <paramref name="shown"/>, boxes the others now, the copies after the
+    /// overlays. A copy keeps its room on a taskbar as an overlay does: an edit that moves one, or an overlay, onto a
+    /// taskbar without room for it is refused.
     /// </summary>
     public static EditResult Settled(
-        ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, IOverlayPainter painter) =>
-        TaskbarRow.Settled(before, after, screens, shown, Fit(painter, after, input, screens));
+        ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, IOverlayPainter painter)
+    {
+        var settled = TaskbarRow.Settled(before, after, screens, [.. shown.Take(before.Overlays.Count)], Fit(painter, after, input, screens));
+        if (settled.Refused is not null || before.Overlays.Count != after.Overlays.Count)
+        {
+            return settled;
+        }
+
+        var (was, now) = (MirrorCopies.Expand(before, screens).Config, MirrorCopies.Expand(settled.Config, screens).Config);
+        var fit = Fit(painter, now, input, screens);
+        var natural = now.Overlays.Select((overlay, at) => overlay.Hidden ? null : (PixelRect?)fit(at, null)).ToList();
+        return now.Overlays.Count > after.Overlays.Count && TaskbarRow.Crowded(was.Overlays, now.Overlays, screens, natural, shown)
+            ? new EditResult(before, Refusal.NoRoomOnTaskbar)
+            : settled;
+    }
 
     /// <summary>
     /// Whether each overlay off a taskbar shows smaller than its size so as to fit its monitor's work area, as its window

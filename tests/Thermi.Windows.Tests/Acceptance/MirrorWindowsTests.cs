@@ -18,34 +18,48 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
 
     public void Dispose() => Folder.Dispose();
 
-    // A mirror on three monitors shows a window on each, at the overlay's corner there and drawn at that monitor's scale;
-    // a monitor unplugged takes its copy's window with it, and the copy's window comes back with the monitor; the copy on
-    // the right one dragged to its middle stays there, and the overlay where it was.
+    // A mirror on three monitors shows a window on each, at the overlay's corner there and drawn at that monitor's scale,
+    // with the same items; a full-screen app on one hides only its copy, as the overlay hides in full screen; a pill lifted
+    // on the right copy and put back after the next shows the new order on all three; a monitor unplugged takes its copy's
+    // window with it, and the copy's window comes back with the monitor; the right copy dragged to its middle stays there,
+    // and the overlay where it was.
     [Fact]
     public async Task EachMonitorOfAMirrorHasAWindowOfItsOwn()
     {
-        var overlay = new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight), Mirror = new MirrorConfig() };
+        var overlay = new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight), Mirror = new MirrorConfig(), Visibility = Visibility.HideInFullscreen };
         var settings = await Folder.LoadedAsync(new ThermiConfig { Overlays = [overlay] });
         IReadOnlyList<Screen> screens = [Main, Left, Right];
-        var (three, unplugged, back) = (new List<(ShownOverlay, PixelRect)>(), 0, 0);
+        var sight = new Sight(Folder.Clock);
+        var (three, items, hidden) = (new List<(ShownOverlay, PixelRect)>(), new List<IReadOnlyList<string>>(), Array.Empty<bool>());
+        var (unplugged, back) = (Array.Empty<ShownOverlay>(), Array.Empty<ShownOverlay>());
 
         Run(settings, host =>
         {
             HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 3 && host.Overlays.All(each => Box(each).Width > 0));
             three.AddRange(host.Overlays.Select(each => (each.Shown, Box(each))));
+            items.AddRange(host.Overlays.Select(ItemsOf));
+            sight.Front = new ForegroundWindow("Game", Left.Bounds, Maximized: false, Minimized: false) { Monitor = Left.Bounds };
+            Folder.Clock.Advance(TimeSpan.FromSeconds(1));
+            host.Arrived();
+            HostRun.Tick(host);
+            HostRun.Until(host, Folder.Clock, () => !TestWindows.IsWindowVisible(host.Overlays[1].Hwnd));
+            hidden = [.. host.Overlays.Select(each => !TestWindows.IsWindowVisible(each.Hwnd))];
+            sight.Front = null;
+            Reorder(host, host.Overlays[2], items[0]);
+            HostRun.Until(host, Folder.Clock, () => host.Overlays.All(each => ItemsOf(each).SequenceEqual(Swapped(items[0]))));
             screens = [Main, Right];
             HostRun.Tick(host);
             HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 2);
-            unplugged = host.Overlays.Count;
+            unplugged = [.. host.Overlays.Select(each => each.Shown)];
             screens = [Main, Left, Right];
             HostRun.Tick(host);
             HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 3);
-            back = host.Overlays.Count(each => each.Shown.Monitor == Left.Id);
+            back = [.. host.Overlays.Select(each => each.Shown)];
             var copy = host.Overlays.Single(each => each.Shown.Monitor == Right.Id);
             DragBy(host, copy.Hwnd, new Position(-1500, 800));
             End(host, copy.Hwnd, "drop");
             HostRun.Until(host, Folder.Clock, () => settings.Config.Overlays[0].Mirror?.Places is not null);
-        }, reads: () => new DesktopReads(given: () => screens));
+        }, reads: () => new DesktopReads(given: () => screens), with: sight.Of);
 
         Assert.Equal([new ShownOverlay(0), new(0, Left.Id), new(0, Right.Id)], three.Select(each => each.Item1));
         var (own, left, right) = (three[0].Item2, three[1].Item2, three[2].Item2);
@@ -53,9 +67,34 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         Assert.Equal(gap, (Left.Work.Right - left.Right, left.Top - Left.Work.Top));
         Assert.True(Near(right.Width, own.Width * 2) && Near(Right.Work.Right - right.Right, gap.Item1 * 2) && Near(right.Top - Right.Work.Top, gap.Item2 * 2),
             $"{own} on the main monitor, {right} on the right one at twice its scale");
-        Assert.Equal((2, 1), (unplugged, back));
+        Assert.Equal([items[0], items[0], items[0]], items);
+        Assert.Equal([false, true, false], hidden);
+        Assert.Equal(Swapped(items[0]), settings.Config.Overlays[0].Items.Select(each => each.Id).Where(items[0].Contains));
+        Assert.Equal([new ShownOverlay(0), new(0, Right.Id), .. three.Select(each => each.Item1)], [.. unplugged, .. back]);
         var placed = settings.Config.Overlays[0];
         Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror!.Places![Right.Id].Position!)));
+    }
+
+    // The first two items shown, the second first.
+    private static IReadOnlyList<string> Swapped(IReadOnlyList<string> shown) => [shown[1], shown[0], .. shown.Skip(2)];
+
+    // The first pill's item lifted on the copy and dropped just past the second's end, on the copy too.
+    private void Reorder(OverlayHost host, OverlayWindow copy, IReadOnlyList<string> shown)
+    {
+        var (pressed, past) = (PillOf(copy, shown[0]), EndOf(copy, shown[1], label: false));
+        MoveTo(host, copy, pressed, PInvoke.WM_LBUTTONDOWN);
+        Hold(host, copy);
+        MoveTo(host, copy, past with { Y = past.Y + 1 });
+        MoveTo(host, copy, past with { X = past.X + 1 });
+        End(host, copy.Hwnd, "drop");
+    }
+
+    // The items the window shows, as its middle row has them from its left.
+    private static List<string> ItemsOf(OverlayWindow window)
+    {
+        var box = Box(window);
+        var y = (box.Top + box.Bottom) / 2;
+        return [.. Enumerable.Range(box.Left, box.Width).Select(x => window.ItemAt(new Position(x, y))).OfType<string>().Distinct()];
     }
 
     // Within the pixel or two a scale's rounding moves an edge.

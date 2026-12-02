@@ -5,6 +5,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 
 namespace Thermi.App.Gestures;
@@ -14,8 +15,11 @@ internal interface IPressHost
 {
     TimeProvider Time { get; }
 
-    /// <summary>The monitor whose copy of its overlay the press is on, or null on the overlay itself.</summary>
-    string? CopyOn { get; }
+    /// <summary>The window pressed, by its place among every window, as <see cref="Shown"/> and a drag's preview count them, and what it shows.</summary>
+    (int At, ShownOverlay Shows) Pressed { get; }
+
+    /// <summary>The overlay the window at <paramref name="window"/> shows, itself or a copy of it.</summary>
+    int OverlayOf(int window);
 
     /// <summary>The pointer, in the screen's pixels.</summary>
     Position Cursor();
@@ -25,10 +29,10 @@ internal interface IPressHost
     /// <summary>The overlay a drag is over now, and where a drop would join it, which that overlay marks.</summary>
     DropPreview Preview { get; }
 
-    /// <summary>Each overlay's box on the screen, by its place, null for one not shown.</summary>
+    /// <summary>Each window's box on the screen, by its place, the copies after the overlays, null for one not shown.</summary>
     IReadOnlyList<PixelRect?> Shown();
 
-    /// <summary>Where a drop at a point of the screen joins an overlay, as its painted places say.</summary>
+    /// <summary>Where a drop at a point of the screen joins the overlay a window shows, as that window's painted places say.</summary>
     DropTarget JoinAt(int onto, Position cursor, IReadOnlySet<string> within);
 
     /// <summary>A gesture's settings, with the overlays it pushed along a taskbar keeping their places, or why it is refused.</summary>
@@ -93,10 +97,7 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     public Position? HeldAt(Position? dragged) => Drag?.Moves == false ? null : dragged;
 
     /// <summary>Whether a drag holds the overlay or is over it, which keeps it whole, without its fade.</summary>
-    public bool Holds => Drag is not null || host.Preview.Onto == index;
-
-    // A lifted pill leaves its overlay in place, which a drop back on it joins as any other.
-    private int Self => Drag?.Lifted == true ? -1 : index;
+    public bool Holds => Drag is not null || host.Preview.Onto == host.Pressed.At;
 
     /// <summary>
     /// A press on <paramref name="overlay"/> at <paramref name="at"/>, drawn <paramref name="size"/> big at
@@ -111,7 +112,7 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         var held = InCorner(overlay, size, scale, at, host.Cursor()) ? Held.Corner : carried is null ? Held.Edge : Held.Pill;
         var (box, gap) = carried is { Alone: true } ? (Rect(on.Place), Rect(on.Alone)) : (Rect(on.Pill), Rect(on.Pill));
         var start = new DragStart(held, carried, box, gap, at, size, scale);
-        Drag = new DesktopDrag(index, settings, start, screens, show(carried), host.Settle) { CopyOn = host.CopyOn };
+        Drag = new DesktopDrag(index, settings, start, screens, show(carried), host.Settle) { Copy = host.Pressed.Shows is { Copy: true } copy ? copy : null };
         _pressed = host.Time.GetTimestamp();
         _escape = host.HoldEscape();
         if (held == Held.Pill)
@@ -165,17 +166,28 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     public bool Release(Press press, DragDistance distance)
     {
         var cursor = host.Cursor();
-        var written = Drag?.Release(press, cursor, distance, Target(cursor, Drag.Dropped), host.Gestures) == true;
+        var written = Drag?.Release(press, cursor, distance, Joined(Target(cursor, Drag.Dropped)), host.Gestures) == true;
         Let();
         return written;
     }
 
-    // A drag may land within a pill of its label, which only the overlay under it can tell.
-    private DropTarget Target(Position cursor, Position? dragged) =>
-        dragged is { } at && Drag is { } drag
-        && DesktopGestures.JoinTarget(host.Shown(), Self, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
-            ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Carried, drag.Lifted, onto))
+    // A drag may land within a pill of its label, which only the window under it can tell. A lifted pill leaves its overlay
+    // in place, which a drop back on it or any of its copies joins as any other; the overlay itself never joins its own.
+    private DropTarget Target(Position cursor, Position? dragged)
+    {
+        if (dragged is not { } at || Drag is not { } drag)
+        {
+            return default;
+        }
+
+        IReadOnlyList<PixelRect?> targets = [.. host.Shown().Select((box, window) => drag.Lifted || host.OverlayOf(window) != index ? box : null)];
+        return DesktopGestures.JoinTarget(targets, -1, drag.Box(at), cursor, drag.AltHeld()) is var (onto, point)
+            ? host.JoinAt(onto, point, DesktopGestures.Within(settings.Config, index, drag.Carried, drag.Lifted, host.OverlayOf(onto)))
             : default;
+    }
+
+    // The window a drop is over, which its preview marks, is the overlay it shows to the edit it writes.
+    private DropTarget Joined(DropTarget target) => target.Onto is { } window ? target with { Onto = host.OverlayOf(window) } : target;
 
     /// <summary>
     /// Esc, or another grab taking the pointer from the press, as the overview or a dialog does: the drag ends where it
