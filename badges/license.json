@@ -1,6 +1,6 @@
 {
-  "color": "blue",
+  "schemaVersion": 1,
   "label": "license",
-  "message": "MIT",
-  "schemaVersion": 1
+  "color": "blue",
+  "message": "MIT"
 }
