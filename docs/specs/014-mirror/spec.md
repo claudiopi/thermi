@@ -40,7 +40,7 @@ A person with two, three or four monitors wants the same overlay on each, and to
 
 ### The overlay's menu
 
-- R13. The overlay's own menu, on every OS, has "Show on other screens", offered while two or more monitors are connected or the overlay mirrors, and checked while it mirrors: chosen, it mirrors the overlay on every monitor, or turns its mirror off, as one undo step of the menu. Choosing the monitors stays in the window.
+- R13. The overlay's own menu, on every OS, has "Show on other displays too", after "Lock position", offered while two or more monitors are connected or the overlay mirrors, and checked while it mirrors: chosen, it mirrors the overlay on every monitor, or turns its mirror off, as one undo step of the menu. Choosing the monitors stays in the window.
 
 ## Design
 

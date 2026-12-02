@@ -47,6 +47,9 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     private readonly Lock _jumpGate = new();
 
     private Snapshot? _known;
+
+    // The monitors of the last paint, which the overlay's menu offers sizes and the mirror by.
+    private IReadOnlyList<Screen> _screens = [];
     private string? _jumpLanguage;
     private string? _jumpWanted;
     private bool _jumpWriting;
@@ -67,6 +70,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     {
         var scene = state.Scene;
         _known = scene.Snapshot ?? _known;
+        _screens = scene.Screens;
         var input = new TrayInput(scene.Snapshot, parts.Service(), Actions.Culture, Translations, scene.LightTaskbar, parts.Environment.ExePath)
         {
             History = Actions.History,
@@ -191,7 +195,8 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
             parts.Service(),
             undo is null ? null : TimeSpan.Zero,
             _choices.Looks(),
-            UpdateReady: false);
+            UpdateReady: false)
+        { Screens = _screens };
         var texts = Translations;
         var rows = overlay is { } shown ? Menus.OfOverlay(config, shown, state, item, fromTray) : Menus.Thermis(config, state);
         return (rows, new MenuPlace(config, texts, Actions.Culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = _known });

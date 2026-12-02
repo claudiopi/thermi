@@ -37,6 +37,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         var (unplugged, back) = (Array.Empty<ShownOverlay>(), Array.Empty<ShownOverlay>());
         var (copied, pressed) = (default(Size), default(Size));
         var menu = new List<bool?>();
+        var placed = overlay;
 
         Run(settings, host =>
         {
@@ -66,6 +67,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
             DragBy(host, copy.Hwnd, new Position(-1500, 800));
             End(host, copy.Hwnd, "drop");
             HostRun.Until(host, Folder.Clock, () => settings.Config.Overlays[0].Mirror?.Places is not null);
+            placed = settings.Config.Overlays[0];
             menu.Add(MirrorRow(host)?.Checked);
             host.Tray!.Choose(MirrorRow(host)!, 0);
             HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 1);
@@ -86,8 +88,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         Assert.Equal(Swapped(items[0]), settings.Config.Overlays[0].Items.Select(each => each.Id).Where(items[0].Contains));
         Assert.Equal(pressed, copied);
         Assert.Equal([new ShownOverlay(0), new(0, Right.Id), .. three.Select(each => each.Item1)], [.. unplugged, .. back]);
-        var placed = settings.Config.Overlays[0];
-        Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror!.Places![Right.Id].Position!)));
+        Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror.Places![Right.Id].Position!)));
     }
 
     // One overlay, then the same mirrored on three monitors, over the same five seconds of readings: the three windows

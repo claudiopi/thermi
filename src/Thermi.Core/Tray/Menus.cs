@@ -100,7 +100,7 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 
 /// <summary>
 /// What the menus show besides the settings: the hide flag, the file's and the service's state, the last desktop gesture's age,
-/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered.
+/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
 /// </summary>
 public sealed record MenuState(
     bool HideOverlays,

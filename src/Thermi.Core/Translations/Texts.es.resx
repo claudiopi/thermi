@@ -1735,7 +1735,7 @@
     <value>Deshacer bloqueo</value>
   </data>
   <data name="OverlayText.UndoMirror" xml:space="preserve">
-    <value>Deshacer otras pantallas</value>
+    <value>Deshacer mostrar en otras pantallas</value>
   </data>
   <data name="OverlayText.UndoClickThrough" xml:space="preserve">
     <value>Deshacer dejar pasar los clics</value>
