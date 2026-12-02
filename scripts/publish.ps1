@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
 Builds one version of thermi for one processor as it installs and updates: both programs self-contained in one folder,
-with their launchers inside. scripts/install.ps1, the pack and the MSI of scripts/updates.ps1 dot-source it, so all
+with their launchers, thermi's license and the third-party notices inside. scripts/install.ps1, the pack and the MSI of scripts/updates.ps1 dot-source it, so all
 three build the same files.
 #>
 
@@ -53,6 +53,7 @@ function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [str
     }
 
     Assert-VendorsSigned $Out
+    foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md') { Copy-Item (Join-Path $root $file) $Out }
 
     # Every program and its launcher, as src/Thermi.Core/Install/InstallLayout.cs lists them: an update without one is refused.
     foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {

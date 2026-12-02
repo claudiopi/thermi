@@ -346,7 +346,7 @@ internal class PageBridge : IWindowBridge, IDisposable
         Opened.AgentsLog => AgentsLog.Newest(ThermiLog.AgentsPath),
         Opened.Source => Repository,
         Opened.Report => $"{Repository}/issues/new/choose",
-        Opened.Notices or _ => $"{Repository}/blob/main/THIRD-PARTY-NOTICES.md",
+        Opened.Notices or _ => InstalledNotices.Of(AppContext.BaseDirectory, Version),
     };
 
     private Task<T> Ready<T>(Func<T> read) => _watch.AfterFirst(read);

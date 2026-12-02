@@ -321,10 +321,14 @@ jobs:
           gh release view "v$env:VERSION" 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) { gh release upload "v$env:VERSION" (Get-ChildItem out/*.msi).FullName --clobber }
           else {
-            # The signing policy on every download page, as SignPath's terms ask; GitHub's own notes follow it.
+            # The signing policy on every download page, as SignPath's terms ask, and where the source of each LGPL library
+            # inside the MSIs is, as that license asks; GitHub's own notes follow them.
             $link = "https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy"
             $policy = "What thermi connects to, and how its releases are signed: the [code signing policy]($link)."
-            gh release create "v$env:VERSION" (Get-ChildItem out/*.msi).FullName --title "thermi $env:VERSION" --notes $policy --generate-notes
+            $sources = @(pwsh -NoProfile -File scripts/notices.ps1 -Sources)
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $notes = (@($policy) + $sources) -join "`n`n"
+            gh release create "v$env:VERSION" (Get-ChildItem out/*.msi).FullName --title "thermi $env:VERSION" --notes $notes --generate-notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - shell: pwsh

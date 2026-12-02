@@ -8,9 +8,10 @@
     notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the page's
     packages the build installed, never the network. A package that holds no license file gets SPDX's text of the
     license it names, from scripts/licenses, with the copyright its package states, or else the one its source's license
-    states, and the notices say so.
+    states, and the notices say so. -Sources only prints the release notes' line for each library a package carries
+    under the LGPL, which asks that its source be offered where the binary is.
 #>
-param([switch]$Check)
+param([switch]$Check, [switch]$Sources)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -100,7 +101,15 @@ $embedded = @{
     }
 }
 
-$licenseFile = '^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
+if ($Sources) {
+    $embedded.Values.Rows | Where-Object { $_.License -like 'LGPL-*' } | ForEach-Object {
+        "[$($_.Name) $($_.Version)]($($_.Source)), $($_.Note), is under $($_.License): its source is at that link, " +
+        'and its license in `THIRD-PARTY-NOTICES.md` beside the programs.'
+    }
+    return
+}
+
+$licenseFile ='^(LICEN[CS]E|COPYING)([.-][\w.-]*)?$'
 $noticeFile = '^NOTICE(\.(txt|md))?$'
 # A line that states a copyright, not one of a license's sentences about copyright holders or notices.
 $copyrightLine = '^\s*(copyright\b(?!\s+(holders?|owners?|notices?|and|or|license|law|statement)\b)|\(c\)\s*\d|©)'
