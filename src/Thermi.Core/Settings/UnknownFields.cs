@@ -49,6 +49,20 @@ public sealed class UnknownFields : Dictionary<string, JsonElement>, IEquatable<
         return kept;
     }
 
+    /// <summary>A mirror sent, as <see cref="Kept(StyleConfig, StyleConfig?)"/> keeps a style.</summary>
+    [return: NotNullIfNotNull(nameof(sent))]
+    internal static MirrorConfig? Kept(MirrorConfig? sent, MirrorConfig? had)
+    {
+        if (sent is null)
+        {
+            return null;
+        }
+
+        var kept = sent with { };
+        kept.Unknown = had?.Unknown;
+        return kept;
+    }
+
     /// <summary>A reading to warn by sent, as <see cref="Kept(StyleConfig, StyleConfig?)"/> keeps a style.</summary>
     [return: NotNullIfNotNull(nameof(sent))]
     internal static WarnByConfig? Kept(WarnByConfig? sent, WarnByConfig? had)
