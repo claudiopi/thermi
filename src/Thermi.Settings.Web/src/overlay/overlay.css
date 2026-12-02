@@ -408,6 +408,26 @@
   border-radius: 50%;
 }
 
+.t-copy {
+  position: absolute;
+  min-width: 4px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--t-accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.t-mirror-on {
+  display: flex;
+  flex-direction: column;
+}
+
+.t-contrast .t-copy {
+  forced-color-adjust: none;
+  background: Highlight;
+}
+
 .t-spot.t-spot-bar {
   width: 10px;
   height: 10px;
