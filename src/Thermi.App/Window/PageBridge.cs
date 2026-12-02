@@ -5,6 +5,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Search;
@@ -140,6 +141,8 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task<OverlayPicture?> Preview(int overlay, int room) => Ready(() => _previews.Preview(overlay, room, _texts));
 
     public Task<LookSamples> LookSamples(double scale) => Ready(() => _previews.Samples(_looks.Looks(), _texts, scale));
+
+    public Task<IReadOnlyList<RunningApp>> RunningApps() => Ready(() => RunningApp.Of(_host.RunningApps()));
 
     public Task<IReadOnlyList<PresetView>> Welcome() =>
         _start.Welcome && !_editor.Config.TipsSeen ? Presets(0, 0, null) : Task.FromResult<IReadOnlyList<PresetView>>([]);
