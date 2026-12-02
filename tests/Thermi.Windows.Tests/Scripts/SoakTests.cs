@@ -22,7 +22,7 @@ public sealed class SoakTests : IDisposable
     // Each run samples the overlay and the service once a minute for 210 minutes, private memory scattered by half a
     // megabyte, as a GC's does. A leak of 1.5 MB an hour fails, as does one that starts late; the service's warm-up after a
     // restart by hand, a GPUs' process replaced every 10 minutes and an elevated service that ended with its fix do not;
-    // a run that watched nothing fails.
+    // a run that watched nothing fails, as does an overlay that holds flat past its 48 MB.
     // Rows: each a way a run reads as flat or growing that the verdict must tell apart.
     [Theory]
     [InlineData("flat", false)]
@@ -32,6 +32,7 @@ public sealed class SoakTests : IDisposable
     [InlineData("a GPUs' process replaced every 10 minutes", false)]
     [InlineData("an elevated service that ended", false)]
     [InlineData("nothing watched", true)]
+    [InlineData("an overlay flat over its budget", true)]
     public async Task ARunFailsOnlyWhenSomethingGrows(string run, bool fails)
     {
         var csv = Path.Combine(_folder, "run.csv");
@@ -56,13 +57,7 @@ public sealed class SoakTests : IDisposable
         {
             // A GC's sawtooth, the same for every run.
             var scatter = 0.5 * Math.Sin(minute * 1.7);
-            var leak = run switch
-            {
-                "leaking 1.5 MB an hour" => 1.5 * minute / 60,
-                "leaking from its last hour" => Math.Max(0, minute - (Minutes - 60)) * 0.1,
-                _ => 0,
-            };
-            Row(csv, minute, "Overlay", 40 + leak + scatter, "100");
+            Row(csv, minute, "Overlay", Overlay(run, minute) + scatter, "100");
             var restarted = run == "the service restarted, warming up after" && minute >= 80;
             // The new process grows by 10 MB over its first 40 minutes, then holds.
             var service = restarted ? 20 + (Math.Min(minute - 80, 40) * 0.25) : 30;
@@ -80,6 +75,14 @@ public sealed class SoakTests : IDisposable
 
         return csv.ToString();
     }
+
+    private static double Overlay(string run, int minute) => run switch
+    {
+        "leaking 1.5 MB an hour" => 40 + (1.5 * minute / 60),
+        "leaking from its last hour" => 40 + (Math.Max(0, minute - (Minutes - 60)) * 0.1),
+        "an overlay flat over its budget" => 52,
+        _ => 40,
+    };
 
     private static void Row(StringBuilder csv, int minute, string part, double privateMb, string ids) =>
         csv.Append(CultureInfo.InvariantCulture, $"\"2026-12-02T00:00:00Z\",\"{minute}\",\"{part}\",\"1\",\"{privateMb:0.00}\",\"300\",\"20\",\"{ids}\"\n");

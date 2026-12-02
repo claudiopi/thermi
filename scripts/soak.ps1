@@ -24,7 +24,8 @@ The verdict, which -Judge gives again on a CSV already written: after -WarmUp mi
 flat. A least squares line over the last -Fit minutes may grow, over those minutes, no more than the counter's noise:
 2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, 2 % of its mean, or three standard errors of
 the line when more; and the median of the last 30 minutes may pass that of the 30 before by no more than that, or
-three standard deviations of the samples around the line. A part started again once or twice, as the service restarted
+three standard deviations of the samples around the line; and the overlay's, the service's and the GPUs' process's
+private memory, that last half hour, must stay within its budget. A part started again once or twice, as the service restarted
 by hand, is judged from -WarmUp minutes after its last start; the overlay or the service started more often, or gone
 before the end, may have crashed of a leak, and fails. Exits 1 when one grows, or when the overlay, the service or
 with -Window the window was not watched long enough, or their memory could not be read.
@@ -53,6 +54,13 @@ $share = 0.02
 # How many standard errors, or deviations, a change must pass to be more than the samples' scatter.
 $sure = 3
 $recent = 30
+# Private megabytes each part may hold once settled: on Windows measure.ps1's; on Linux what the overlay and the service
+# held after an hour on a 24-core PC, 84 and 65 MB, with a margin. Linux counts more as private than Windows: the JIT's
+# code twice, as W^X maps it, and the libraries' pages it relocated.
+$budgets = @{
+    Windows = @{ Overlay = 48; Service = 80; 'GPU process' = 48 }
+    Linux = @{ Overlay = 92; Service = 72 }
+}
 
 if ($IsWindows) {
     Add-Type -Namespace ThermiSoak -Name Native -MemberDefinition (
@@ -226,6 +234,8 @@ function Get-Verdict([string]$Csv) {
     $rows = @(Import-Csv $Csv | Where-Object { [int]$_.Processes -gt 0 })
     $last = ($rows | ForEach-Object { [double]$_.Minute } | Measure-Object -Maximum).Maximum
     $groups = @($rows | Group-Object Part)
+    # The system the run watched: only Linux reads Pss.
+    $system = if ($rows | Where-Object { $_.PssMB -and [double]$_.PssMB -gt 0 }) { 'Linux' } else { 'Windows' }
     $required = @('Overlay', 'Service') + @(if ($Window) { 'Window' })
     $required | Where-Object { $groups.Name -notcontains $_ } | ForEach-Object { [pscustomobject]@{ Part = $_; Counter = '-'; Verdict = 'missing' } }
     foreach ($group in $groups) {
@@ -261,11 +271,12 @@ function Get-Verdict([string]$Csv) {
             $now = & $middle ($last - $recent) $last
             $before = & $middle ($last - 2 * $recent) ($last - $recent)
             $flat = $growth -le $noise -and ($null -eq $before -or $now -le $before + $spread)
+            $budget = if ($counter -eq 'PrivateMB') { $budgets[$system][$group.Name] }
             [pscustomobject]@{
                 Part = $group.Name; Counter = $counter; AtWarmUp = [Math]::Round([double]$settled[0].$counter, 1)
                 AtEnd = [Math]::Round([double]$settled[-1].$counter, 1); PerHour = [Math]::Round($growth / $span * 60, 2)
                 Growth = [Math]::Round($growth, 2); Noise = [Math]::Round($noise, 2); HalfHourNow = $now; HalfHourBefore = $before
-                Verdict = if ($flat) { 'flat' } else { 'GROWS' }
+                Verdict = if ($budget -and $now -gt $budget) { "over its $budget MB" } elseif ($flat) { 'flat' } else { 'GROWS' }
             }
         }
     }
