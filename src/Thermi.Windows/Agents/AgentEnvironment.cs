@@ -7,6 +7,7 @@ using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Reports;
+using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
@@ -19,6 +20,7 @@ using Thermi.Windows.Overlay;
 using Thermi.Windows.Ui;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
+using Thermi.Windows.Win32.Games;
 using Windows.Win32.Foundation;
 
 namespace Thermi.Windows.Agents;
@@ -26,8 +28,8 @@ namespace Thermi.Windows.Agents;
 /// <summary>
 /// What an agent's command reaches on Windows, each part of which a test may replace: the sensors read from the pipe as the
 /// overlay reads them, the service's registration and the installer's key, the overlay's mutex, UAC's raised token, the
-/// Run key, a network logon's token, the monitors and taskbars, the keyboard layouts' AltGr keys, a <c>thermi cpu-load</c> of its own and the
-/// overlay's painter, as <c>thermi preview</c> paints with it.
+/// Run key, a network logon's token, the monitors and taskbars, the apps running with a window, the keyboard layouts'
+/// AltGr keys, a <c>thermi cpu-load</c> of its own and the overlay's painter, as <c>thermi preview</c> paints with it.
 /// </summary>
 internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> Sensors, StartWithWindows Startup, ILogger Log) : IAgentEnvironment
 {
@@ -62,6 +64,9 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     public Func<IReadOnlySet<int>> AltGrKeys { get; init; } = HotkeyRegistry.AltGrKeys;
 
+    /// <summary>The apps running with a window, named in <see cref="Of"/> by one <see cref="KnownGames"/>, which reads Game Bar once a minute.</summary>
+    public Func<IReadOnlyList<AppName>> RunningApps { get; init; } = () => [];
+
     // The window's load: a thermi cpu-load of its own, at idle priority, so the PC stays as it was for the person using it.
     public Action<CancellationToken> Load { get; init; } =
         stop => CpuLoad.Start(ThermiPaths.Own, CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds), stop);
@@ -76,12 +81,16 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     public static AgentEnvironment Of(ILoggerFactory logs, TimeProvider time)
     {
+        var games = new KnownGames(time);
         return new(
             ConfigStore.DefaultPath,
             () => new SystemFeed(
                 new SensorClient(time, logs.CreateLogger<SensorClient>(), new SensorPipes(time, logs.CreateLogger<SensorPipes>(), starts: false)), time),
             StartWithWindows.Of(ThermiPaths.Launcher),
-            logs.CreateLogger("Thermi.Agents"));
+            logs.CreateLogger("Thermi.Agents"))
+        {
+            RunningApps = () => Win32.Games.RunningApps.List(games),
+        };
     }
 
     ISensorFeed IAgentEnvironment.Sensors() => Sensors();
@@ -103,6 +112,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     IReadOnlyList<Screen> IAgentEnvironment.Screens() => Screens();
 
     IReadOnlySet<int> IAgentEnvironment.AltGrKeys() => AltGrKeys();
+
+    IReadOnlyList<AppName> IAgentEnvironment.RunningApps() => RunningApps();
 
     void IAgentEnvironment.Load(CancellationToken stop) => Load(stop);
 

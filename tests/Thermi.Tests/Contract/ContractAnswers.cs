@@ -1,6 +1,7 @@
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -55,6 +56,10 @@ internal static class ContractAnswers
         var perUser = new AgentFacts(ServiceState.Stopped, Installed: false, Taken: false, Latest: null, ConfigProblem.Missing) { PerUser = true };
         yield return ("status", AgentJson.Write(AgentStatus.Of(perUser)));
         yield return ("status", AgentJson.Write(AgentStatus.Of(perUser with { PerUser = false, Installed = true, PipeDenied = true })));
+
+        // The apps running: a game Windows knows, a marked app and one neither.
+        AppName[] apps = [new("Game.exe", KnownGame: true), new("mpv.exe", KnownGame: false), new("Code.exe", KnownGame: false)];
+        yield return ("apps", AgentJson.Write(AppsAnswer.Of(apps, new ThermiConfig { FpsApps = ["mpv"] })));
 
         // A report on Windows, with the command that copies the dumps, and one on Linux with cores and the names kept.
         var report = new ReportAnswer(
