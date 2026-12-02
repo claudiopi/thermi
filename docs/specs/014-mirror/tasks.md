@@ -1,8 +1,8 @@
 # 014-mirror: Tasks
 
-**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 3 of 8 tasks. Current block: B4.
+**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 4 of 8 tasks. Current block: B5.
 
-Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the page's edits and `thermi-cli`; A4 in `Thermi.Windows.Tests`, the overlay's process on a desktop of the tests' own with screens the test gives; A6 in the page's Playwright tests; A7 in `Thermi.Linux.Tests`, on an X11 desktop of two monitors.
+Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the page's edits and `thermi-cli`; A4 and A8 in `Thermi.Windows.Tests`, the overlay's process on a desktop of the tests' own with screens the test gives; A6 in the page's Playwright tests; A7 in `Thermi.Linux.Tests`, on an X11 desktop of two monitors.
 
 ## B1. Red first
 
@@ -18,7 +18,7 @@ Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the pag
 
 ## B4. The window
 
-- [ ] T4. The bridge's places for each copy, and the switch with the monitors' checkboxes in `Placement.tsx`, with their texts in English and Spanish (R9).
+- [x] T4. The bridge's places for each copy, and the switch with the monitors' checkboxes in `Placement.tsx`, with their texts in English and Spanish (R9).
 
 ## B5. Linux
 
