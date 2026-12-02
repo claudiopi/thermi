@@ -14,12 +14,12 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Translations;
+using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
 using Thermi.Linux.Updates;
-using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Window;
 

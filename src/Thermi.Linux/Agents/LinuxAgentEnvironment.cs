@@ -15,7 +15,6 @@ using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
 using Thermi.Linux.Sensors;
-using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Agents;
 
