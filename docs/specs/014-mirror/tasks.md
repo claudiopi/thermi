@@ -1,6 +1,6 @@
 # 014-mirror: Tasks
 
-**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 5 of 8 tasks. Current block: B6.
+**Status**: approved, by Thermi for the owner on 2026-12-01. Progress: 6 of 8 tasks. Current block: B6.
 
 Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the page's edits and `thermi-cli`; A4 in `Thermi.Windows.Tests`, the overlay's process on a desktop of the tests' own with screens the test gives; A6 in the page's Playwright tests; A7 in `Thermi.Linux.Tests`, on an X11 desktop of two monitors.
 
@@ -27,5 +27,5 @@ Each step's layer: A1, A2, A3 and A5 in `Thermi.Tests`, on Core's rules, the pag
 ## B6. Costs, checks and docs
 
 - [ ] T6. `scripts/measure.ps1` with a mirror on two monitors, on the installed build, and the release checks "Costs at rest" and "A mirror on three monitors" (R12).
-- [ ] T7. The docs the code makes false: `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md`'s names, `docs/agents/README.md`'s fields, and the projects' READMEs.
+- [x] T7. The docs the code makes false: `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md`'s names, `docs/agents/README.md`'s fields, and the projects' READMEs.
 - [ ] T8. Every step passes; the status `done`.
