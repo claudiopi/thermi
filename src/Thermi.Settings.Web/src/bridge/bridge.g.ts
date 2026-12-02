@@ -135,7 +135,7 @@ export type Edit =
   | { kind: 'resetLines'; item: string }
   | { kind: 'sensorName'; sensor: string; name: string };
 
-export type ExtensionState = 'missing' | 'disabled' | 'other-version' | 'next-sign-in' | 'enabled';
+export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
@@ -274,7 +274,7 @@ export interface Monitor {
 
 export type NameFrom = 'library' | 'likely' | 'own';
 
-export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
 
 export interface Opacity {
   background?: number;
@@ -349,6 +349,11 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+export interface RunningApp {
+  name: string;
+  knownGame: boolean;
 }
 
 export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
@@ -533,6 +538,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;
+  runningApps(): Promise<RunningApp[]>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

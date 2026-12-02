@@ -1,6 +1,6 @@
 # 014. The mirror
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 16 .NET and 2 page cases
 

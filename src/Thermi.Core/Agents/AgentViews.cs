@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -47,6 +48,21 @@ public sealed record EditAnswer(bool Done)
 
     /// <summary>What an undo or a redo took back or made again, in English, or null when there was nothing to.</summary>
     public string? Step { get; init; }
+}
+
+/// <summary>An app running with a window, by its program's name.</summary>
+public sealed record AppAnswer(string Name, bool KnownGame, bool Marked);
+
+/// <summary>The apps running with a window, which an agent may mark so FPS reads them as games.</summary>
+public sealed record AppsAnswer(IReadOnlyList<AppAnswer> Apps)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    public static AppsAnswer Of(IEnumerable<AppName> running, ThermiConfig settings)
+    {
+        var choice = GameChoice.Of(settings);
+        return new([.. RunningApp.Of(running).Select(app => new AppAnswer(app.Name, app.KnownGame, choice.Marks(app.Name)))]);
+    }
 }
 
 public sealed record MonitorsAnswer(IReadOnlyList<MonitorView> Monitors)

@@ -86,6 +86,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.Sensors => SensorsAsync(request, stop),
         AgentVerb.Config => ConfigAsync(),
         AgentVerb.Monitors => Task.FromResult(Monitors()),
+        AgentVerb.Apps => AppsAsync(),
         AgentVerb.Looks => Task.FromResult(Looks()),
         AgentVerb.Preview => PreviewAsync(request, stop),
         AgentVerb.Edit => EditAsync(request.Text ?? "", stop),
@@ -193,6 +194,12 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
             Detail = read.Problem is { } problem ? problem.OneLine(Core.Translations.Texts.English, System.Globalization.CultureInfo.InvariantCulture) : null,
         };
         return new AgentReply(read.Problem is null ? AgentExit.Done : AgentExit.SettingsBroken, AgentJson.Write(answer), answer.Detail);
+    }
+
+    private async Task<AgentReply> AppsAsync()
+    {
+        var settings = (await SettingsAsync()).Config;
+        return new AgentReply(AgentExit.Done, AgentJson.Write(AppsAnswer.Of(environment.RunningApps(), settings)));
     }
 
     // None, with why, is still an answer: monitors no overlay measured are no error of the command's.
