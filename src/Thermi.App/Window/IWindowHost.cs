@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Painting;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -98,6 +99,12 @@ internal interface IWindowHost
 
     /// <summary>Restarts thermi into the update that waits, and closes the window, when one waits.</summary>
     void RestartToUpdate();
+
+    /// <summary>
+    /// The processes running with a window, each named by its program and whether the OS knows it as a game; none where the
+    /// window's process cannot list them.
+    /// </summary>
+    IReadOnlyList<AppName> RunningApps() => [];
 
     /// <summary>
     /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no

@@ -20,7 +20,7 @@ namespace Thermi.App.Window;
 /// pseudo-language, and the desktop's picks. What only an OS can do, its painter, clipboard, dialogs, hotkeys, fixes and
 /// updates, it asks of its <see cref="IWindowHost"/>.
 /// </summary>
-internal class PageBridge : IWindowBridge, IDisposable
+internal partial class PageBridge : IWindowBridge, IDisposable
 {
     /// <summary>thermi's repository, where About's pages and its downloads are.</summary>
     public const string Repository = "https://github.com/claudiopi/thermi";

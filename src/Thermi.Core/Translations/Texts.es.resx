@@ -2577,6 +2577,30 @@
   <data name="UiText.PingHostHint" xml:space="preserve">
     <value>Un nombre o una dirección IP, para todos los elementos de ping; vacío hace ping a 1.1.1.1</value>
   </data>
+  <data name="UiText.FpsOnlyWhilePlaying" xml:space="preserve">
+    <value>Solo mientras juego</value>
+  </data>
+  <data name="UiText.FpsOnlyWhilePlayingHint" xml:space="preserve">
+    <value>Los FPS se muestran mientras se juega a un juego, o a una app marcada abajo, para todos los elementos de FPS</value>
+  </data>
+  <data name="UiText.FpsApps" xml:space="preserve">
+    <value>Apps marcadas</value>
+  </data>
+  <data name="UiText.FpsAppsHint" xml:space="preserve">
+    <value>Sus FPS se muestran como los de un juego, como los de un reproductor de video o un navegador</value>
+  </data>
+  <data name="UiText.FpsAppName" xml:space="preserve">
+    <value>Nombre del programa, como mpv.exe</value>
+  </data>
+  <data name="UiText.FpsAppRunning" xml:space="preserve">
+    <value>Marcar una app abierta</value>
+  </data>
+  <data name="UiText.FpsAppGame" xml:space="preserve">
+    <value>{0} (juego)</value>
+  </data>
+  <data name="UiText.FpsAppRemove" xml:space="preserve">
+    <value>Desmarcar {0}</value>
+  </data>
   <data name="AgentText.ServiceMissingCause" xml:space="preserve">
     <value>El servicio de sensores de thermi no está instalado en esta PC, así que nada lee los sensores.</value>
   </data>

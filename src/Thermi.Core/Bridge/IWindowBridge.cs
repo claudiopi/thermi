@@ -79,6 +79,12 @@ public interface IWindowBridge
     /// <summary>Ends thermi: the overlay, and then the window.</summary>
     Task ExitThermi();
 
+    /// <summary>
+    /// The apps running with a window, to mark one so FPS reads it as a game, each once by its program's name; none where
+    /// the OS's window cannot list them.
+    /// </summary>
+    Task<IReadOnlyList<Frames.RunningApp>> RunningApps();
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 

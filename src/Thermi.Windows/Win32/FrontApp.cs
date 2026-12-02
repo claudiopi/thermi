@@ -144,7 +144,7 @@ internal sealed class FrontApp(TimeProvider time)
     }
 
     // Explorer's own process, whose dialogs, flyouts and folder windows are the shell's too, whatever their class.
-    private static bool IsShell(uint process) =>
+    internal static bool IsShell(uint process) =>
         PInvoke.GetShellWindow() is { IsNull: false } shell && PInvoke.GetWindowThreadProcessId(shell, out var explorer) != 0 && explorer == process;
 
     // Shown on screen as an app: a window may be visible to Windows yet minimized, or cloaked, as a suspended Store app's;
@@ -152,21 +152,30 @@ internal sealed class FrontApp(TimeProvider time)
     internal static unsafe bool Shown(HWND window)
     {
         var cloaked = stackalloc uint[1];
-        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLongPtr(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-        return PInvoke.IsWindowVisible(window)
+        return AnApps(window)
             && !PInvoke.IsIconic(window)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TRANSPARENT)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW)
-            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_NOACTIVATE)
             && (PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_CLOAKED, cloaked, sizeof(uint)).Failed || cloaked[0] == 0);
     }
 
+    // An app's own window, though minimized or on another virtual desktop.
+    internal static bool AnApps(HWND window)
+    {
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLongPtr(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        return PInvoke.IsWindowVisible(window)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TRANSPARENT)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW)
+            && !style.HasFlag(WINDOW_EX_STYLE.WS_EX_NOACTIVATE);
+    }
+
     // A thermi's, or of a process a thermi started, as the settings window's WebView2, whose windows and frames are its own.
+    internal static bool Thermis(uint process) =>
+        HiddenWindow.SameProgram(process) || (ParentOf(process) is { } parent && HiddenWindow.SameProgram(parent));
+
     private bool Ours(uint process)
     {
         if (process != _asked)
         {
-            (_asked, _ours) = (process, HiddenWindow.SameProgram(process) || (ParentOf(process) is { } parent && HiddenWindow.SameProgram(parent)));
+            (_asked, _ours) = (process, Thermis(process));
         }
 
         return _ours;
