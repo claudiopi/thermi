@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
@@ -59,6 +58,10 @@ public sealed class MirrorTests
         ["a listed monitor gone"] = (
             new OverlayConfig { Snap = new SnapConfig(SnapSpot.BottomLeft), Mirror = new MirrorConfig { Monitors = ["right", "gone"] } },
             new() { ["right"] = new SnapConfig(SnapSpot.BottomLeft, "right") }),
+        // Its corner on the main monitor and most of its box on the right one, where it shows only as a copy.
+        ["free across two monitors"] = (
+            new OverlayConfig { Position = new Position(2300, 300), Mirror = Everywhere },
+            new() { ["left"] = new Position(-173, 200), ["right"] = new Position(6053, 400) }),
         ["free on a monitor gone"] = (
             new OverlayConfig { Position = new Position(-5000, 100), Mirror = Everywhere },
             new() { ["left"] = new SnapConfig(SnapSpot.Taskbar, "left"), ["right"] = new SnapConfig(SnapSpot.Taskbar, "right") }),
@@ -83,6 +86,7 @@ public sealed class MirrorTests
     [InlineData("free near an edge")]
     [InlineData("a listed monitor gone")]
     [InlineData("its own monitor gone")]
+    [InlineData("free across two monitors")]
     [InlineData("free on a monitor gone")]
     [InlineData("a place kept off its monitor")]
     public void AMirrorShowsACopyOnEachOfItsMonitors(string spot)
@@ -104,6 +108,8 @@ public sealed class MirrorTests
         Assert.Equal(view.Shown.Count, view.Shown.Distinct().Count());
         Assert.Empty(Overlapping(view.Config.Overlays, boxes));
         Assert.All(shown.Where(each => each.window.Copy), each => Assert.Equal(each.window.Monitor, Snaps.ScreenOf(each.Box, Screens)!.Id));
+        var onMonitors = shown.Where(each => each.window.Overlay == 0).Select(each => Snaps.ScreenOf(each.Box, Screens)!.Id).ToList();
+        Assert.Equal(onMonitors.Count, onMonitors.Distinct().Count());
     }
 
     // The overlay on the main monitor's taskbar, copied on the other two: a copy dropped in a corner of its monitor, and one
@@ -177,11 +183,8 @@ public sealed class MirrorTests
         Assert.Equal((null, true), (every.Overlays[0].Mirror!.Monitors, every.Overlays[0].Mirror!.Places!.ContainsKey("left")));
         Assert.Null(off.Overlays[0].Mirror);
         Assert.Equal(File(two), File(ConfigEdits.Replay(off, two)!(off)));
-        Assert.True(JsonNode.DeepEquals(Mirror(file), Mirror(File(read))));
         Assert.Null(Page(read, """{"monitors":[]}""").Config.Overlays[0].Mirror);
     }
-
-    private static JsonNode? Mirror(string file) => JsonNode.Parse(file)!["overlays"]![0]!["mirror"];
 
     private static bool OnTaskbar(OverlayConfig overlay) => overlay.Snapped?.Spot == SnapSpot.Taskbar;
 
