@@ -45,7 +45,10 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
 
-    /// <summary>The settings window first showed with the GNOME Shell extension's fix it offers, about its name, or about none.</summary>
+    /// <summary>
+    /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and
+    /// each time the fix changes after.
+    /// </summary>
     public const string ExtensionFix = "extension-fix";
 
     /// <summary>

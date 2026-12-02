@@ -1,6 +1,6 @@
 # 005-fps: Tasks
 
-**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 5 of 9, block B2. How R1 to R15 were built is in git's history.
+**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 8 of 9; B4 is spec 007's. How R1 to R15 were built is in git's history.
 
 ## B1. Core and Windows
 
@@ -12,12 +12,12 @@
 
 ## B2. The window
 
-- [ ] T6. The apps running with a window, on Windows, and the bridge's call for them (R20).
-- [ ] T7. The switch and the marked apps in the FPS items' options (R20).
+- [x] T6. The bridge's `RunningApps`, which `IWindowHost` answers on Windows from the shown windows (R20).
+- [x] T7. The switch and the marked apps in the FPS items' options (R20).
 
 ## B3. Agents
 
-- [ ] T8. `thermi-cli apps` and its schema, and the edits in `docs/agents/README.md` (R21).
+- [x] T8. `thermi-cli apps` and its schema, and the edits in `docs/agents/README.md` (R21).
 
 ## B4. Linux
 

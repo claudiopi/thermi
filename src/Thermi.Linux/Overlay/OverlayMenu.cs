@@ -12,7 +12,11 @@ using Thermi.Linux.Gnome;
 namespace Thermi.Linux.Overlay;
 
 /// <summary>A menu as shown: Core's rows, submenus' rows after their own, the Shell's rows alike, and the overlay it is of, if any.</summary>
-internal sealed record ShownMenu(IReadOnlyList<MenuRow> All, IReadOnlyList<ShellRow> Rows, int? Overlay);
+internal sealed record ShownMenu(IReadOnlyList<MenuRow> All, IReadOnlyList<ShellRow> Rows, int? Overlay)
+{
+    /// <summary>The surface the menu opened beside, the overlay's or a copy's, whose picture "Copy as image" copies.</summary>
+    public int? Surface { get; init; }
+}
 
 /// <summary>
 /// An overlay's menu as the desktop's own, the Shell's popup menu on GNOME and GTK's elsewhere: Core's rows, each with the
@@ -38,6 +42,9 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
 
     private ShownMenu _shown = new([], [], null);
 
+    // The surface of the menu whose row is being chosen, while it is.
+    private int? _choosing;
+
     public Settings Settings => parts.Settings;
 
     public GestureUndo? Gestures => parts.Gestures;
@@ -47,30 +54,32 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     public int Overlays => overlays.Count;
 
     /// <summary>
-    /// Shows overlay <paramref name="overlay"/>'s menu beside it, below or above as its screen has room, at the pointer's x,
-    /// a point of thermi's pixels, on <paramref name="item"/> or its edge, so it covers none of its pills.
+    /// Shows overlay <paramref name="overlay"/>'s menu beside the surface pressed, <paramref name="surface"/>, its own or a
+    /// copy's, below or above as its screen has room, at the pointer's x, a point of thermi's pixels, on
+    /// <paramref name="item"/> or its edge, so it covers none of its pills.
     /// </summary>
-    public void Show(int overlay, Position cursor, string? item, ServiceState service, Snapshot? known)
+    public void Show(int overlay, int surface, Position cursor, string? item, ServiceState service, Snapshot? known)
     {
-        if (overlay >= overlays.Count || overlays[overlay].Box is not { } box)
+        if (surface >= overlays.Count || overlays[surface].Box is not { } box)
         {
             return;
         }
 
-        _shown = Rows(overlay, item, fromTray: false, service, known);
+        _shown = Rows(overlay, item, fromTray: false, service, known, surface) with { Surface = surface };
         var stage = screens();
         var screen = stage.Screens.FirstOrDefault(each => each.Bounds.Contains(cursor))?.Bounds ?? box;
         var spot = MenuSpots.Beside(box, cursor, screen);
         var (left, top) = stage.Stage(new Position(spot.Anchor.Left, spot.Anchor.Top));
         var (right, bottom) = stage.Stage(new Position(spot.Anchor.Right, spot.Anchor.Bottom));
-        _ = parts.Call(parts.Surfaces.Menu((uint)overlay, _shown.Rows, PillBox.FromEdges(left, top, right, bottom), spot.Side));
+        _ = parts.Call(parts.Surfaces.Menu((uint)surface, _shown.Rows, PillBox.FromEdges(left, top, right, bottom), spot.Side));
     }
 
     /// <summary>
     /// The rows of thermi's menu, with no <paramref name="overlay"/>, or of that overlay's, on <paramref name="item"/> or
-    /// its edge, as the Shell's rows; an overlay that does not show has thermi's.
+    /// its edge, as the Shell's rows; an overlay that does not show has thermi's. Its picture is <paramref name="surface"/>'s,
+    /// or its own.
     /// </summary>
-    public ShownMenu Rows(int? overlay, string? item, bool fromTray, ServiceState service, Snapshot? known)
+    public ShownMenu Rows(int? overlay, string? item, bool fromTray, ServiceState service, Snapshot? known, int? surface = null)
     {
         var config = Settings.Config;
         var shown = overlay < Math.Min(config.Overlays.Count, overlays.Count) ? overlay : null;
@@ -79,7 +88,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
         var state = new MenuState(parts.Visibility.HideOverlays, Settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, looks, false)
         {
             Screens = screens().Screens,
-            CanCopy = shown is { } on && overlays[on].Painted is not null,
+            CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null,
         };
         var texts = Texts.For(config.Language, System.Globalization.CultureInfo.CurrentUICulture);
         var place = new MenuPlace(config, texts, parts.Culture, shown) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
@@ -100,18 +109,18 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     }
 
     /// <summary>
-    /// The row at <paramref name="index"/> of the overlay's menu last shown was chosen; or, for -1, the menu of overlay
-    /// <paramref name="overlay"/> closed, chosen or not, which frees its tooltips, whichever menu shows by then.
+    /// The row at <paramref name="index"/> of the overlay's menu last shown was chosen; or, for -1, the menu beside surface
+    /// <paramref name="surface"/> closed, chosen or not, which frees its tooltips, whichever menu shows by then.
     /// </summary>
-    public void Chosen(uint overlay, int index)
+    public void Chosen(uint surface, int index)
     {
         if (index >= 0)
         {
             Choose(_shown, index);
         }
-        else if (overlay < overlays.Count)
+        else if (surface < overlays.Count)
         {
-            overlays[(int)overlay].Pointer.MenuClosed();
+            overlays[(int)surface].Pointer.MenuClosed();
         }
     }
 
@@ -120,7 +129,15 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     {
         if (index >= 0 && index < menu.All.Count)
         {
-            MenuChoices.Choose(this, menu.All[index], menu.Overlay);
+            _choosing = menu.Surface;
+            try
+            {
+                MenuChoices.Choose(this, menu.All[index], menu.Overlay);
+            }
+            finally
+            {
+                _choosing = null;
+            }
         }
     }
 
@@ -152,7 +169,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
             parts.Channel.Click = Now;
             parts.Channel.Start(own.Concat(TaskManagers).Select(each => each.Program).FirstOrDefault(Installed) ?? TaskManagers[0].Program);
         }
-        else if (entry == MenuEntry.CopyImage && overlay < overlays.Count && overlays[overlay].Png() is { } png)
+        else if (entry == MenuEntry.CopyImage && (_choosing ?? overlay) is var surface && surface < overlays.Count && overlays[surface].Png() is { } png)
         {
             _ = parts.Call(parts.Surfaces.Copy(png));
         }

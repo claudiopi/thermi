@@ -23,6 +23,7 @@ internal enum AgentVerb
     Config,
     Edit,
     Monitors,
+    Apps,
     Looks,
     Preview,
     Look,
@@ -194,6 +195,8 @@ internal static class AgentCommandLine
                 new AgentRequest(AgentVerb.Sensors) { Search = it.GetValue(search), Types = it.GetValue(types) ?? [] },
             [new Command("config", "Gives the settings as thermi reads them.")] = _ => new AgentRequest(AgentVerb.Config),
             [new Command("monitors", "Lists the monitors, their bounds and taskbars, in Windows' pixels.")] = _ => new AgentRequest(AgentVerb.Monitors),
+            [new Command("apps", "Lists the apps running with a window, whether each is a game thermi knows, and whether it is marked.")] =
+                _ => new AgentRequest(AgentVerb.Apps),
             [new Command("looks", "Lists the saved looks.")] = _ => new AgentRequest(AgentVerb.Looks),
         };
     }

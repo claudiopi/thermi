@@ -256,7 +256,9 @@ public static class SensorMap
 
     // The library names a battery's rate by which way the charge goes; thermi shows one rate, below zero while it discharges.
     private static double? Signed(RawSensor sensor) =>
-        sensor is { HardwareType: "Battery", Name: "Discharge Rate", Value: { } value } ? -Math.Abs(value) : PingSensors.Failed(sensor) ? null : sensor.Value;
+        sensor is { HardwareType: "Battery", Name: "Discharge Rate", Value: { } value } ? -Math.Abs(value)
+        : PingSensors.Failed(sensor) || GameSensors.Says(sensor) ? null
+        : sensor.Value;
 
     private static Dictionary<string, RawSensor?> Chosen(Snapshot snapshot, IReadOnlyDictionary<string, string> sources, string? drive)
     {

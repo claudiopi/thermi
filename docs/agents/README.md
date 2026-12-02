@@ -18,7 +18,7 @@ Settings, AI agents, has a switch, "Let agents change settings", on by default a
 
 The tools are the commands below, with `find_cpu_fan` and `start_with_windows` spelled with underscores, no `watch`, and `undo` and `redo` of the session's own edits.
 
-- `status`, `read`, `sensors`, `config`, `monitors`, `looks` and `preview` only read; `preview` answers its picture as an image, so the model sees the overlay it set up.
+- `status`, `read`, `sensors`, `config`, `monitors`, `apps`, `looks` and `preview` only read; `preview` answers its picture as an image, so the model sees the overlay it set up.
 - `edit`, `look` and `start_with_windows` are marked destructive: deleting an overlay, resetting the settings, deleting a look's file or the start at sign-in are beyond undo.
 - `report` takes no argument and writes, but changes no setting, so it is marked neither read-only nor destructive: it writes a zip to `reports` in thermi's log folder, every name replaced and no dump, keeps the three newest there, and answers its path. It runs where agents only read and from a network logon, but never elevated.
 - A refusal, or a service that cannot be read, is a tool error that says why.
@@ -33,6 +33,7 @@ The tools are the commands below, with `find_cpu_fan` and `start_with_windows` s
 | `watch [ids]` | `read`'s document, one line a second, until its stdin closes, or until the service goes quiet, which ends it with exit 3. |
 | `sensors [--search text] [--type t]` | Every sensor the service reads, by device, found as the settings window's search finds; an address's text only with `--type address`. |
 | `config` | The settings as thermi reads them. |
+| `apps` | The apps running with a window, each once by its program's `name`, as `mpv.exe`, with `knownGame`, whether thermi knows it as a game, and `marked`, whether the settings' `fpsApps` mark it, to mark one with the edit `{"kind": "thermi", "field": "fpsApps", "value": [...]}`, the whole list, which `config`'s `fpsApps` holds with the marks of apps not running; none from a network logon, as over SSH, which sees no desktop, nor on Linux until its overlay lists them. |
 | `monitors` | The monitors, their bounds and taskbars, in Windows' pixels. On Linux, as the running overlay places its overlays on them; with none running, or none that can show, no monitor and a `problem`, as status says one, `overlay-not-running` or `overlay-cannot-show`. |
 | `preview [--overlay n] [--scale s]` | An overlay, the first when none, painted as it draws the readings of now on the taskbar's color, or high contrast's, at its size times s, 0.25 to 8, or the largest that keeps it within 2000 px a side, which may be under 0.25: the PNG in base64 as `png`, with its `width` and `height` in pixels and the `scale` used. One it could not paint ends with 1 and nothing on stdout; on Windows, `preview <snapshot> <png>` writes a saved snapshot's picture to its file and ends with 0, with nothing on stdout. It is one reading: a graph shows one second, a minimum, maximum, average or smoothed value the value of now, an item naming the busiest process none, and an item shown only on alert only if it alerts now. On Linux, `thermi-cli` paints none, for the readings of now or a saved snapshot: it ends with 1, saying so on stderr, with nothing on stdout. |
 | `looks`, `look wear/save/rename/delete/export/import` | The saved looks, with the settings window's rules; a look file goes in and out as text. |
@@ -47,7 +48,7 @@ An edit is a JSON object with its `kind`; its fields are in `src/Thermi.Core/Bri
 
 | Kind | Does |
 | --- | --- |
-| `thermi`, `overlay`, `style`, `item` | Set one field, as the settings window does. |
+| `thermi`, `overlay`, `style`, `item` | Set one field, as the settings window does. Among thermi's own, `fpsAnyApp` true shows FPS for any app, not only while a game plays, and `fpsApps` is the list of programs' names marked to count as games, up to 32 of up to 64 characters with no folder. |
 | `addItem`, `removeItem`, `moveItem`, `sensorName` | Change an overlay's items. |
 | `movePill`, `dropPill`, `dropItem` | Move a pill among its overlay's pills by `by`, or a pill or an item before another's place, in any overlay, as the window's list does. |
 | `newOverlay`, `duplicateOverlay`, `mergeOverlay`, `deleteOverlay`, `nudgeOverlay` | Change the overlays. |
@@ -73,7 +74,7 @@ An edit made while the overlay or the window writes the file keeps both changes.
 
 ## The contract
 
-A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors`, `preview` and `report`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
+A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors`, `apps`, `preview` and `report`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
 
 | Exit | Means |
 | --- | --- |

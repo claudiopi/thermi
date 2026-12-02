@@ -123,14 +123,14 @@ internal static class OverlayStart
         return SessionBus.HasOwner(ShellLink.Name);
     }
 
-    // A first start is one that found no settings, which thermi then writes. One in a GNOME session whose Shell has not read
-    // the extension yet, as when the package came after the person signed in, shows only that a sign-in is owed: the
+    // A first start is one that found no settings, which thermi then writes. One in a GNOME session whose next sign-in alone
+    // shows the overlay, as when the package came after the person signed in, shows only that a sign-in is owed: the
     // welcome waits for the start after it, which shows the overlay.
     private static bool FirstStart(SurfaceKind kind)
     {
         var owed = Path.Combine(UserFolders.State, "thermi", "welcome-owed");
         var first = !File.Exists(ConfigStore.DefaultPath) || File.Exists(owed);
-        if (first && kind == SurfaceKind.Shell && LinuxAgentEnvironment.ExtensionUnread())
+        if (first && kind == SurfaceKind.Shell && ShellSettings.NextSignInShows(LinuxAgentEnvironment.ExtensionUnread()))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(owed)!);
             File.WriteAllText(owed, "");

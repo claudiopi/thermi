@@ -1,10 +1,12 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -78,10 +80,11 @@ internal sealed class OverlayHost : IDisposable
             Post = Post,
             Screens = () => _screens,
             OpenSettings = (overlay, item, at) => _menu!.OpenSettings(overlay, item, at),
-            Menu = (overlay, cursor, item) => _menu!.Show(overlay, cursor, item, feed.State, feed.Latest),
+            Menu = (overlay, surface, cursor, item) => _menu!.Show(overlay, surface, cursor, item, feed.State, feed.Latest),
             Settle = Settle,
             Dropped = Dropped,
             Shown = Boxes,
+            OverlayOf = window => window < _overlays.Count ? _overlays[window].Shown.Overlay : window,
             JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = Traced,
         };
@@ -276,30 +279,25 @@ internal sealed class OverlayHost : IDisposable
             return;
         }
 
-        while (_overlays.Count < config.Overlays.Count)
-        {
-            _overlays.Add(new DesktopOverlay(_overlays.Count, _parts));
-        }
-
-        while (_overlays.Count > config.Overlays.Count)
-        {
-            _ = _overlays[^1].Hide();
-            _overlays[^1].Dispose();
-            _overlays.RemoveAt(_overlays.Count - 1);
-        }
-
         var said = _feed.State is var state && (state != ServiceState.Running || _feed.Latest is not null);
         var scene = SceneOf(config, state);
+        // A surface that goes is gone before the paint says it is done.
+        var dropped = new List<Task>();
+        MirrorWindows.Keep(_overlays, scene.View, each => each.Shown, (at, shown) => new DesktopOverlay(at, shown, _parts), each =>
+        {
+            dropped.Add(each.Hide());
+            each.Dispose();
+        });
         // Full screen where each overlay shows, measured only for one shown by it.
-        var fullScreen = config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
+        var fullScreen = scene.Config.Overlays.Select((overlay, at) => overlay.Visibility != Visibility.Always
             && _screens.FullScreen(Snaps.ScreenOf(Placed(scene, at, overlay), _screens.Screens))).ToList();
-        var shown = _parts.Visibility.Decide(config, fullScreen);
-        var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).ToList();
+        var shown = _parts.Visibility.Decide(scene.Config, fullScreen);
+        var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).Concat(dropped).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
         sent.Add(_desk.Hotkeys.Update(config));
         Announce(sent, second, said);
-        Watch(config, shown);
+        Watch(scene.Config, shown);
     }
 
     // The pointer anywhere is told only while an overlay that fades near it shows, so one without costs nothing.
@@ -350,7 +348,7 @@ internal sealed class OverlayHost : IDisposable
             BaseClock = _baseClock,
             Os = HostOs.Linux,
         };
-        return new OverlayPaint(config, Settings.Problem, _screens, input, _parts.Look.HighContrast);
+        return new OverlayPaint(MirrorCopies.Expand(config, _screens.Screens), Settings.Problem, _screens, input, _parts.Look.HighContrast);
     }
 
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
@@ -365,10 +363,12 @@ internal sealed class OverlayHost : IDisposable
             _overlays[(int)pointer.Overlay].Pointer.On(pointer, _screens);
         }
 
-        var overlays = Settings.Config.Overlays;
-        for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
+        foreach (var overlay in _overlays)
         {
-            _ = _overlays[at].Fade(overlays[at]);
+            if (overlay.Placed is { } placed)
+            {
+                _ = overlay.Fade(placed);
+            }
         }
     }
 
@@ -384,7 +384,7 @@ internal sealed class OverlayHost : IDisposable
     private EditResult Settle(ThermiConfig before, ThermiConfig after)
     {
         var scene = SceneOf(after, _feed.State);
-        return TaskbarRow.Settled(before, after, _screens.Screens, Boxes(), (at, room) => Placed(scene, at, after.Overlays[at], room));
+        return MirrorCopies.Settled(before, after, _screens.Screens, Boxes(), config => (at, room) => Placed(scene, at, config.Overlays[at], room));
     }
 
     // Where an overlay shows, measured as its painter fits it now, within a room when given one.

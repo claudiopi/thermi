@@ -1,4 +1,5 @@
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -26,7 +27,7 @@ public enum AgentProblem
     /// <summary>A per-user install whose own host serves the sensors only while thermi runs, and none runs.</summary>
     NotRunning,
 
-    /// <summary>An OS whose games' frames thermi does not read, as Linux and macOS: FPS and frame time read missing.</summary>
+    /// <summary>A host whose games' frames thermi does not read, as macOS, or Linux's where they cannot be read: FPS and frame time read missing.</summary>
     FramesNotRead,
 
     /// <summary>A desktop where no overlay can show, as GNOME without thermi's extension.</summary>
@@ -106,6 +107,15 @@ public enum AgentText
     OverlayNotRunningFixMac,
     ServiceRefusedCause,
     ServiceRefusedFix,
+    FramesNotReadFixLinux,
+    FramesNameHeldCause,
+    FramesNameHeldFix,
+    FramesOldKernelCause,
+    FramesOldKernelFix,
+    FramesNoLayerCause,
+    FramesNoLayerFix,
+    FramesConsoleCause,
+    FramesConsoleFix,
 }
 
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
@@ -188,7 +198,9 @@ public static class AgentStatus
             problems.Add(AgentProblem.SettingsBroken);
         }
 
-        if (facts.Os != HostOs.Windows)
+        // With no snapshot, the service's own problem is the one to say.
+        var (framesRead, framesBlock) = facts.Latest is { } snapshot ? GameSensors.FramesOf(snapshot) : (true, null);
+        if (facts.Os == HostOs.MacOS || (facts.Os == HostOs.Linux && !framesRead))
         {
             problems.Add(AgentProblem.FramesNotRead);
         }
@@ -198,7 +210,7 @@ public static class AgentStatus
             problems.Add(AgentProblem.OverlayCannotShow);
         }
 
-        var said = problems.Select(problem => Said(problem, facts.SensorsOnly, facts.Os, facts.OverlayCannotShow));
+        var said = problems.Select(problem => Said(problem, facts.SensorsOnly, facts.Os, facts.OverlayCannotShow, framesBlock));
         return new StatusAnswer(facts.Service, facts.Overlay, facts.SensorsOnly, [.. said])
         {
             Settings = facts.Settings is { Kind: not ConfigProblemKind.Missing } problem ? problem.Kind : null,
@@ -216,13 +228,14 @@ public static class AgentStatus
     /// <summary>
     /// A problem's cause and fix; with the sensors alone installed, a fix sends the person to no menu or window, on Linux to
     /// systemd and the package rather than to Windows, and on macOS to launchd, Login Items and thermi's app; an overlay that
-    /// cannot show, to what <paramref name="noOverlay"/> lacks.
+    /// cannot show, to what <paramref name="noOverlay"/> lacks; frames that cannot be read, to what <paramref name="frames"/> says.
     /// </summary>
-    public static ProblemAnswer Said(AgentProblem problem, bool sensorsOnly = false, HostOs os = HostOs.Windows, NoOverlayCause? noOverlay = null)
+    public static ProblemAnswer Said(
+        AgentProblem problem, bool sensorsOnly = false, HostOs os = HostOs.Windows, NoOverlayCause? noOverlay = null, FrameBlock? frames = null)
     {
         var own = os switch
         {
-            HostOs.Linux => OnLinux(problem, sensorsOnly, noOverlay),
+            HostOs.Linux => OnLinux(problem, sensorsOnly, noOverlay, frames),
             HostOs.MacOS => OnMac(problem),
             HostOs.Windows => null,
             _ => throw new ArgumentOutOfRangeException(nameof(os), os, "Unknown OS."),
@@ -248,22 +261,35 @@ public static class AgentStatus
         return new ProblemAnswer(problem, Texts.English.Of(cause), Texts.English.Of(fix));
     }
 
-    private static (AgentText Cause, AgentText Fix)? OnLinux(AgentProblem problem, bool sensorsOnly, NoOverlayCause? noOverlay) => problem switch
+    // Why Linux's service says it reads no frames; one that says nothing is of an earlier version, or its socket failed.
+    private static readonly Dictionary<FrameBlock, (AgentText Cause, AgentText Fix)> LinuxFrames = new()
     {
-        AgentProblem.OverlayCannotShow when noOverlay == NoOverlayCause.LayerShellMissing =>
-            (AgentText.OverlayCannotShowCauseLayerShell, AgentText.OverlayCannotShowFixLayerShell),
-        AgentProblem.OverlayCannotShow when noOverlay == NoOverlayCause.SignInAgain =>
-            (AgentText.OverlayCannotShowCauseSignIn, AgentText.OverlayCannotShowFixSignIn),
-        AgentProblem.ServiceStopped => (AgentText.ServiceStoppedCause, AgentText.ServiceStoppedFixLinux),
-        AgentProblem.ServiceStale => (AgentText.ServiceStaleCause, AgentText.ServiceStaleFixLinux),
-        AgentProblem.PipeTaken => (AgentText.PipeTakenCauseLinux, AgentText.PipeTakenFixLinux),
-        AgentProblem.DriverMissing => (AgentText.DriverMissingCauseLinux, AgentText.DriverMissingFixLinux),
-        AgentProblem.SettingsBroken when sensorsOnly => (AgentText.SettingsBrokenCause, AgentText.SettingsBrokenFixLinuxSensorsOnly),
-        // Said as on Windows: they name nothing of Windows', or never happen on Linux, as a per-user install's.
-        AgentProblem.ServiceMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning or AgentProblem.FramesNotRead
-            or AgentProblem.OverlayCannotShow or AgentProblem.OverlayNotRunning or AgentProblem.ServiceRefused => null,
-        _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
+        [FrameBlock.NameHeld] = (AgentText.FramesNameHeldCause, AgentText.FramesNameHeldFix),
+        [FrameBlock.OldKernel] = (AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
+        [FrameBlock.NoLayer] = (AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
+        [FrameBlock.Console] = (AgentText.FramesConsoleCause, AgentText.FramesConsoleFix),
     };
+
+    private static (AgentText Cause, AgentText Fix)? OnLinux(
+        AgentProblem problem, bool sensorsOnly, NoOverlayCause? noOverlay, FrameBlock? frames) => problem switch
+        {
+            AgentProblem.FramesNotRead => frames is { } block && LinuxFrames.TryGetValue(block, out var said)
+                ? said
+                : (AgentText.FramesNotReadCause, AgentText.FramesNotReadFixLinux),
+            AgentProblem.OverlayCannotShow when noOverlay == NoOverlayCause.LayerShellMissing =>
+                (AgentText.OverlayCannotShowCauseLayerShell, AgentText.OverlayCannotShowFixLayerShell),
+            AgentProblem.OverlayCannotShow when noOverlay == NoOverlayCause.SignInAgain =>
+                (AgentText.OverlayCannotShowCauseSignIn, AgentText.OverlayCannotShowFixSignIn),
+            AgentProblem.ServiceStopped => (AgentText.ServiceStoppedCause, AgentText.ServiceStoppedFixLinux),
+            AgentProblem.ServiceStale => (AgentText.ServiceStaleCause, AgentText.ServiceStaleFixLinux),
+            AgentProblem.PipeTaken => (AgentText.PipeTakenCauseLinux, AgentText.PipeTakenFixLinux),
+            AgentProblem.DriverMissing => (AgentText.DriverMissingCauseLinux, AgentText.DriverMissingFixLinux),
+            AgentProblem.SettingsBroken when sensorsOnly => (AgentText.SettingsBrokenCause, AgentText.SettingsBrokenFixLinuxSensorsOnly),
+            // Said as on Windows: they name nothing of Windows', or never happen on Linux, as a per-user install's.
+            AgentProblem.ServiceMissing or AgentProblem.SettingsBroken or AgentProblem.NotRunning
+                or AgentProblem.OverlayCannotShow or AgentProblem.OverlayNotRunning or AgentProblem.ServiceRefused => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown problem."),
+        };
 
     // A socket launchd holds answers even while the service it starts fails, so one that does not answer is one launchd
     // no longer holds: Login Items keeps thermi's agents out of it, or someone took the service's out.

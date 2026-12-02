@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R4", "R5", "R7"],
-      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while one with room fits beside a copy, and a crowd already there stays through an overlay deleted before it.",
+      "description": "Given an overlay mirrored on three monitors, when a copy is dropped on its own monitor, at a corner and free, when a copy is dropped on another monitor, and when the overlay itself is dragged, then the copy keeps its drop on its monitor alone, the one dropped elsewhere goes back to its spot, the overlay's drag moves the copies with no place of their own, and each drop is one undo step that undoing takes back; and on a taskbar with room for one, another overlay moved or added beside a copy, or a copy dropped beside another, is refused, while one with room fits beside a copy, and a crowd already there stays through an overlay deleted before it; and an overlay dropped on a taskbar that pushes a mirrored one along, whose copy then lands on another without room, is refused, while an edit that moves no overlay, as one shown again or grown, is never refused for what its push moves.",
       "check": "ACopyKeepsItsDropOnItsOwnMonitor",
       "passes": true
     },
@@ -53,9 +53,9 @@
     {
       "id": "A7",
       "covers": ["R11"],
-      "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does.",
+      "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does; and with three free overlays mirrored, a drag of one leaves the others' copies showing, and a copy's menu opens beside that copy, on its monitor.",
       "check": "EachMonitorOfAMirrorHasASurfaceOfItsOwn",
-      "passes": false
+      "passes": true
     }
   ]
 }

@@ -5,6 +5,7 @@ using Thermi.App.Painting;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -17,6 +18,7 @@ using Thermi.Windows.Ui.Views;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
 using Thermi.Windows.Win32.Clipboard;
+using Thermi.Windows.Win32.Games;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 
@@ -31,6 +33,7 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
 {
     private readonly WindowFixes _fixes = new(start.Environment, start.Time);
     private readonly WindowUpdates _updates = new(start.Time, start.Environment.Log, UpdatesReach.Windows(start.Environment.Elevate));
+    private readonly KnownGames _games = new(start.Time);
 
     public WindowEnd? Link { get; set; }
 
@@ -136,4 +139,6 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
     public Task TurnUpdatesOn() => _updates.TurnOn();
 
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => WindowAgents.View(format, zone);
+
+    public IReadOnlyList<AppName> RunningApps() => Win32.Games.RunningApps.List(_games);
 }
