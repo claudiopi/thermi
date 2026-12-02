@@ -75,8 +75,9 @@ public static class MirrorCopies
         ThermiConfig before, ThermiConfig after, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, Func<ThermiConfig, OverlayFit> fit)
     {
         var settled = TaskbarRow.Settled(before, after, screens, [.. shown.Take(before.Overlays.Count)], fit(after));
-        var (was, now) = (Expand(before, screens), Expand(after, screens));
-        if (settled.Refused is not null || now.Shown.Count == after.Overlays.Count)
+        // The copies as the settle leaves them, so one an overlay's push moves along is judged where it goes.
+        var (was, now) = (Expand(before, screens), Expand(settled.Config, screens));
+        if (settled.Refused is not null || now.Shown.Count == settled.Config.Overlays.Count)
         {
             return settled;
         }
