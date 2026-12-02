@@ -56,18 +56,22 @@ public sealed partial class OverlayTests
     public async Task AnEarlierExtensionStillShowsTheOverlays()
     {
         var cancel = TestContext.Current.CancellationToken;
+        const string Kept = "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox, Main.panel._leftBox];";
         var earlier = await ExtensionBeforeAsync(
             code =>
             {
-                const string Kept = "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox, Main.panel._leftBox];";
                 const string Parts = "ddddddbbdddddd";
-                Assert.All([Kept, Parts], part => Assert.Contains(part, code, StringComparison.Ordinal));
+                Assert.Contains(Parts, code, StringComparison.Ordinal);
                 var floor = FloorOnly().Replace(code, "");
-                Assert.DoesNotContain("<method name=\"Menu\">", floor, StringComparison.Ordinal);
-                return floor.Replace(Kept, "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox];", StringComparison.Ordinal)
-                    .Replace(Parts, "ddddddbbdddd", StringComparison.Ordinal);
+                Assert.All(["<method name=\"Menu\">", "<method name=\"Windows\">"], call => Assert.DoesNotContain(call, floor, StringComparison.Ordinal));
+                return floor.Replace(Parts, "ddddddbbdddd", StringComparison.Ordinal);
             },
-            cancel);
+            cancel,
+            screens =>
+            {
+                Assert.Contains(Kept, screens, StringComparison.Ordinal);
+                return screens.Replace(Kept, "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox];", StringComparison.Ordinal);
+            });
         try
         {
             await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [Monitor], earlier, cancel);
@@ -109,7 +113,8 @@ public sealed partial class OverlayTests
     }
 
     // A copy of thermi's extension that says the protocol before its own, with its code changed as the test says.
-    private static async Task<string> ExtensionBeforeAsync(Func<string, string> change, CancellationToken cancel)
+    private static async Task<string> ExtensionBeforeAsync(
+        Func<string, string> change, CancellationToken cancel, Func<string, string>? screensChange = null)
     {
         var copy = Directory.CreateTempSubdirectory("thermi-extension-").FullName;
         foreach (var file in Directory.EnumerateFiles(TestShell.Thermi))
@@ -122,12 +127,14 @@ public sealed partial class OverlayTests
         await File.WriteAllTextAsync(Path.Combine(copy, "metadata.json"), metadata.ToJsonString(), cancel);
         var code = Path.Combine(copy, "extension.js");
         await File.WriteAllTextAsync(code, change(await File.ReadAllTextAsync(code, cancel)), cancel);
+        var screens = Path.Combine(copy, "screens.js");
+        await File.WriteAllTextAsync(screens, (screensChange ?? (same => same))(await File.ReadAllTextAsync(screens, cancel)), cancel);
         return copy;
     }
 
     // What the Shell's interface declares past the overlay's own calls, which an extension before them lacks.
     [GeneratedRegex(
-        @"<method name=""(Fade|Menu|Cursor|Copy|Watch|Activation)"">.*?</method>|<signal name=""(Key|Chosen)"">.*?</signal>",
+        @"<method name=""(Fade|Menu|Cursor|Copy|Watch|Activation|Windows)"">.*?</method>|<signal name=""(Key|Chosen)"">.*?</signal>",
         RegexOptions.Singleline | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex FloorOnly();
