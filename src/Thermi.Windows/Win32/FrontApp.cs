@@ -77,7 +77,7 @@ internal sealed class FrontApp(TimeProvider time)
         }
 
         var own = rate.Parent == 0 || HasWindow((uint)rate.Process);
-        var name = Named((uint)(own ? rate.Process : rate.Parent));
+        var name = Named((uint)(own ? rate.Process : rate.Parent), _games);
         _names[(rate.Process, rate.Parent)] = (name, now, own);
         return name;
     }
@@ -120,10 +120,11 @@ internal sealed class FrontApp(TimeProvider time)
         return has;
     }
 
-    private AppName Named(uint process)
+    // A program's file name, as the person marks it, and whether Windows knows it as a game.
+    internal static AppName Named(uint process, KnownGames games)
     {
         var path = HiddenWindow.PathOf(process);
-        return new AppName(path is null ? null : Path.GetFileName(path), _games.IsGame(path));
+        return new AppName(path is null ? null : Path.GetFileName(path), games.IsGame(path));
     }
 
     // The monitor a window is on, and whether it fills it: maximized, or as large as the monitor's work area, as a game

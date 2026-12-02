@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bridge, Edit, RunningApp, Settings } from '../bridge/bridge.g';
 import { useBridgeRead } from '../bridge/useWindow';
 import { SwitchLine } from '../app/SwitchLine';
@@ -11,31 +11,33 @@ const readRunning = (from: Bridge): Promise<RunningApp[]> => from.runningApps().
 export interface FpsAppsProps {
   settings: Settings;
   edit: (edit: Edit) => Promise<string | null>;
-  /** Counts each change, so the running apps are read again as the window refreshes. */
+  /** Counts each change, so the running apps are read again with it. */
   changes: number;
 }
 
 /** Only while playing and the marked apps, which the settings hold once for every FPS item; C# says what is no program's name. */
 export function FpsApps({ settings, edit, changes }: FpsAppsProps) {
   const t = useText();
-  const running = useBridgeRead(readRunning, '', changes, true) ?? [];
+  // Each read walks every window on the window's thread, so they are read each second only while the picker has the focus.
+  const [picking, setPicking] = useState(false);
+  const running = useBridgeRead(readRunning, '', changes, picking) ?? [];
   const [typed, setTyped] = useState('');
   const [refused, setRefused] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
-  const marked = settings.fpsApps ?? [];
+  const marked = useMemo(() => settings.fpsApps ?? [], [settings.fpsApps]);
   // A change sends the whole list, so one made before C#'s answer to the last redraws builds on what that one sent.
   const latest = useRef(marked);
   useEffect(() => {
     latest.current = marked;
   }, [marked]);
-  const mark = async (change: (names: string[]) => string[]): Promise<void> => {
+  const mark = async (change: (names: string[]) => string[], typedOne = false): Promise<void> => {
     const names = change(latest.current);
     latest.current = names;
     const refusal = await edit({ kind: 'thermi', field: 'fpsApps', value: names });
     setRefused(refusal === null ? null : t(refusal as TextKey));
-    if (refusal === null) {
+    if (refusal === null && typedOne) {
       setTyped('');
-    } else {
+    } else if (refusal !== null) {
       latest.current = marked;
     }
   };
@@ -67,14 +69,15 @@ export function FpsApps({ settings, edit, changes }: FpsAppsProps) {
         </div>
       </CardRow>
       <CardRow label={t('UiText.FpsAppRunning')}>
-        <Dropdown
-          className="t-fps-running"
-          label={t('UiText.FpsAppRunning')}
-          choices={running.map((app) => ({ value: app.name, text: app.knownGame ? t('UiText.FpsAppGame', app.name) : app.name }))}
-          value=""
-          disabled={running.length === 0}
-          onChange={(name) => void mark((names) => [...names, name])}
-        />
+        <div className="t-fps-picker" onFocus={() => setPicking(true)} onBlur={() => setPicking(false)}>
+          <Dropdown
+            className="t-fps-running"
+            label={t('UiText.FpsAppRunning')}
+            choices={running.map((app) => ({ value: app.name, text: app.knownGame ? t('UiText.FpsAppGame', app.name) : app.name }))}
+            value=""
+            onChange={(name) => void mark((names) => [...names, name])}
+          />
+        </div>
       </CardRow>
       <CardRow label={t('UiText.FpsAppName')}>
         <TextField
@@ -87,7 +90,7 @@ export function FpsApps({ settings, edit, changes }: FpsAppsProps) {
           onChange={setTyped}
           onCommit={(value) => {
             if (value.trim() !== '') {
-              void mark((names) => [...names, value]);
+              void mark((names) => [...names, value], true);
             }
           }}
           onCancel={() => {
