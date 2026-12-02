@@ -6,9 +6,10 @@ namespace Thermi.Core.Frames;
 /// presents at <see cref="TakesOverAt"/> or more with such a window is the game at once, one the OS knows as a game first,
 /// then one the person marked, then the rest, and within each one that presents from its own window first, then the one
 /// in front, then the fastest: a browser's or a terminal's frames come from a child, a game's from itself. An app in front
-/// takes over from the game after <see cref="HeldFor"/> seconds in a row of doing so, when it beats the game the same way
-/// and no window of the game's shows on another monitor, or when it ranks above the game. While only games count, an app
-/// that is neither known nor marked is never the game. A marked app counts at any rate and with any window it shows.
+/// takes over from the game after <see cref="HeldFor"/> seconds in a row of doing so, when it ranks above the game, or
+/// when it beats the game the same way and no window of the game's shows on another monitor. While only games count, an
+/// app that is neither known nor marked is never the game, and a marked app counts at any rate and with any window it
+/// shows; while every app counts, none ranks above another, as before the setting.
 /// </summary>
 public sealed class FrontGame
 {
@@ -100,8 +101,8 @@ public sealed class FrontGame
             {
                 var name = names(rate);
                 var marked = choice.Marks(name.Program);
-                var rank = name.KnownGame ? Rank.Game : marked ? Rank.Marked : Rank.App;
-                candidate = new Candidate(rate, () => windows(rate), front, rank, marked, choice.AnyApp || rank > Rank.App);
+                var rank = choice.AnyApp ? Rank.App : name.KnownGame ? Rank.Game : marked ? Rank.Marked : Rank.App;
+                candidate = new Candidate(rate, () => windows(rate), front, rank, marked && !choice.AnyApp, choice.AnyApp || rank > Rank.App);
                 _asked[rate] = candidate;
             }
 
@@ -130,6 +131,6 @@ public sealed class FrontGame
 
         public bool InFront => front is { } process && (rate.Process == process || rate.Parent == process);
 
-        public bool Beats(Candidate game) => Rank != game.Rank ? Rank > game.Rank : Own != game.Own ? Own : rate.Fps > game.Rate.Fps;
+        public bool Beats(Candidate game) => Rank > game.Rank || (Own != game.Own ? Own : rate.Fps > game.Rate.Fps);
     }
 }

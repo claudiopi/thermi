@@ -12,7 +12,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Thermi.Windows.Win32;
 
 /// <summary>
-/// The process of the app in front, and the monitor its window fills, from which <c>FrontGame</c> tells the game:
+/// The process of the app in front, the monitor its window is on and whether it fills it, from which <c>FrontGame</c> tells the game:
 /// the foreground window's, or while a window of thermi's or of a process it started is in front, the first window under
 /// it that is shown. The desktop, the taskbar and any of Explorer's windows give none: Explorer starts nearly every app,
 /// so frames matched by their parent would name any game behind it. Each app that presents is named by the program that
@@ -56,8 +56,9 @@ internal sealed class FrontApp(TimeProvider time)
     }
 
     /// <summary>
-    /// The program that shows the app's window, the process that presents or, when it shows none, as a browser's child,
-    /// the one that started it, and whether Windows knows it as a game.
+    /// The program that shows the app's window, and whether Windows knows it as a game: the process that presents, when it
+    /// has a window, though minimized or behind another, or else, as a browser's child, the one that started it. A name is
+    /// kept a minute only when it is the process's own, as one that shows no window yet may show one in a moment.
     /// </summary>
     public AppName NameOf(FrameRate rate)
     {
@@ -72,9 +73,12 @@ internal sealed class FrontApp(TimeProvider time)
             _names.Remove(stale);
         }
 
-        var shows = rate.Parent == 0 || Windows(rate).Any(window => window.Own) ? rate.Process : rate.Parent;
-        var path = HiddenWindow.PathOf((uint)shows);
-        var name = new AppName(path is null ? null : Path.GetFileName(path), _games.IsGame(path));
+        if (rate.Parent != 0 && !HasWindow((uint)rate.Process))
+        {
+            return Named((uint)rate.Parent);
+        }
+
+        var name = Named((uint)rate.Process);
         _names[(rate.Process, rate.Parent)] = (name, now);
         return name;
     }
@@ -101,6 +105,26 @@ internal sealed class FrontApp(TimeProvider time)
             },
             0);
         return windows;
+    }
+
+    // Visible to Windows, minimized windows included, which a game's frames come from even while it hides.
+    private static bool HasWindow(uint process)
+    {
+        var has = false;
+        PInvoke.EnumWindows(
+            (window, _) =>
+            {
+                has = PInvoke.GetWindowThreadProcessId(window, out var owner) != 0 && owner == process && PInvoke.IsWindowVisible(window);
+                return !has;
+            },
+            0);
+        return has;
+    }
+
+    private AppName Named(uint process)
+    {
+        var path = HiddenWindow.PathOf(process);
+        return new AppName(path is null ? null : Path.GetFileName(path), _games.IsGame(path));
     }
 
     // The monitor a window is on, and whether it fills it: maximized, or as large as the monitor's work area, as a game

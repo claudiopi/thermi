@@ -11,8 +11,9 @@ public sealed class KnownGamesTests : IDisposable
 
     public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(_store, throwOnMissingSubKey: false);
 
-    // A program the store holds as a game, matched without case, or one in a game library's folder, is a game; one the
-    // store holds as no game, an entry with no program, or any other program is not, and neither is a process with no path.
+    // A program the store holds as a game, matched without case, or one in a game's folder in a library, is a game; a
+    // launcher's own folder in a library, an entry of another kind or with no program, any other program, or a process
+    // with no path is not.
     [Fact]
     public void WindowsKnowsAGameByGameBarAndItsLibrary()
     {
@@ -26,12 +27,14 @@ public sealed class KnownGamesTests : IDisposable
             @"c:\program files (x86)\zwift\zwiftapp.exe",
             @"C:\Program Files (x86)\Steam\steamapps\common\Hades\Hades.exe",
             @"C:\Program Files\Epic Games\Fortnite\FortniteClient.exe",
+            @"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe",
+            @"C:\Program Files\Riot Games\Riot Client\RiotClientServices.exe",
             @"C:\Program Files\Tools\NotAGame.exe",
             @"C:\Program Files\mpv\mpv.exe",
             null,
         ];
 
-        Assert.Equal([true, true, true, false, false, false], paths.Select(known.IsGame));
+        Assert.Equal([true, true, true, false, false, false, false, false], paths.Select(known.IsGame));
     }
 
     private void Entry(string name, int kind, string? path)

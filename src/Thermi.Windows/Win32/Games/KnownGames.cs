@@ -13,7 +13,7 @@ internal sealed class KnownGames(TimeProvider time, string store = KnownGames.St
     /// <summary>Game Bar's store under the user's own hive, one key for each program it matched.</summary>
     public const string Store = @"System\GameConfigStore\Children";
 
-    // The store's kind of an entry for a game; another kind marks a program the person told Game Bar is none.
+    // The store's kind of an entry for a game, the one kind seen naming its program.
     private const int GameEntry = 1;
 
     private static readonly TimeSpan Kept = TimeSpan.FromMinutes(1);

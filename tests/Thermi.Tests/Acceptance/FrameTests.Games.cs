@@ -1,6 +1,8 @@
 using Thermi.Core.Agents;
 using Thermi.Core.Editing;
 using Thermi.Core.Frames;
+using Thermi.Core.Look;
+using Thermi.Core.Painting;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -25,7 +27,7 @@ public sealed partial class FrameTests
     // a video player each fill the second. Only while playing, none of them is the game while it is missing: the overlay
     // keeps no room for FPS. The game is at once; an alt-tab that leaves it full screen keeps it while the terminal has the
     // focus, one that minimizes it, as exclusive full screen does, hides FPS until it is back in front. With the setting off,
-    // the terminal in front is the game, as before the setting.
+    // the terminal in front is the game, as before the setting, over the game Windows knows and a marked player alike.
     [Fact]
     public void FpsShowsOnlyWhileAGamePlays()
     {
@@ -47,39 +49,50 @@ public sealed partial class FrameTests
             game.Next(second.Rates, second.Front, rate => Seen(rate, second.Minimized), Named, GameChoice.OnlyGames)));
 
         Assert.Equal([null, null, null, "100", "100", "100", "100", null, null, "100", "100"], shown);
-        Assert.Equal(Streamer, new FrontGame().Next(others, InFront(Streamer, 2), rate => Seen(rate, false), Named, new GameChoice(true, [])));
+        Assert.Equal(Streamer, new FrontGame().Next(playing, InFront(Streamer, 2), rate => Seen(rate, false), Named, new GameChoice(true, ["mpv"])));
     }
 
     // Marked by names in another case and without .exe, a video player in a window at 24 FPS and a browser whose frames come
-    // from its child are each the game while no game plays. A game Windows knows comes first: in front and filling its
-    // monitor, it takes over from the marked player at its third second though the player still shows on the other monitor,
-    // and the player in front never takes it back.
+    // from its child are each the game while no game plays. A game Windows knows comes first: picked over the player when
+    // both present, and in front it takes over from the player after 3 s though the player is faster and still shows on
+    // the other monitor, which the player in front never takes back. On the game's own monitor the faster player in front
+    // takes over as R2 says, and unmarked it gives the game back.
     [Fact]
     public void AMarkedAppShowsItsFrames()
     {
         var marked = new GameChoice(false, ["MPV", "Chrome"]);
-        static AppWindow[] Windowed(FrameRate rate)
+        var slowGame = KnownGame with { Fps = 40 };
+        var fastFilm = Film with { Fps = 144 };
+        static Func<FrameRate, IReadOnlyList<AppWindow>> PlayerOn(nint monitor)
         {
-            return rate.Process == Known ? [new(1, true, true)] : [new(2, false, rate.Parent == 0)];
+            return rate => rate.Process == Known ? [new(1, true, true)] : [new(monitor, false, rate.Parent == 0)];
         }
 
-        Assert.Equal<int?>(Player, new FrontGame().Next([Film], InFront(Player, 2, fills: false), Windowed, Named, marked));
-        Assert.Equal<int?>(Browser, new FrontGame().Next([BrowserVideo], InFront(BrowserParent, 2, fills: false), Windowed, Named, marked));
-        Assert.Null(new FrontGame().Next([Film, BrowserVideo], InFront(Player, 2, fills: false), Windowed, Named, GameChoice.OnlyGames));
+        Assert.Equal<int?>(Player, new FrontGame().Next([Film], InFront(Player, 2, fills: false), PlayerOn(2), Named, marked));
+        Assert.Equal<int?>(Browser, new FrontGame().Next([BrowserVideo], InFront(BrowserParent, 2, fills: false), PlayerOn(2), Named, marked));
+        Assert.Null(new FrontGame().Next([Film, BrowserVideo], InFront(Player, 2, fills: false), PlayerOn(2), Named, GameChoice.OnlyGames));
+        Assert.Equal<int?>(Known, new FrontGame().Next([fastFilm, slowGame], InFront(Player, 2, fills: false), PlayerOn(2), Named, marked));
 
-        var game = new FrontGame();
+        var apart = new FrontGame();
         FrontWindow[] fronts =
         [
             InFront(Player, 2, fills: false), InFront(Known, 1), InFront(Known, 1), InFront(Known, 1),
             InFront(Player, 2, fills: false), InFront(Player, 2, fills: false), InFront(Player, 2, fills: false), InFront(Player, 2, fills: false),
         ];
-
-        var shown = fronts.Select((front, at) => game.Next(at == 0 ? [Film] : [Film, KnownGame], front, Windowed, Named, marked));
-
+        var shown = fronts.Select((front, at) => apart.Next(at == 0 ? [fastFilm] : [fastFilm, slowGame], front, PlayerOn(2), Named, marked));
         Assert.Equal<int?>([Player, Player, Player, Known, Known, Known, Known, Known], shown);
+
+        var together = new FrontGame();
+        var turns = new[] { marked, marked, marked, marked, GameChoice.OnlyGames }.Select((choice, at) => together.Next(
+            at == 0 ? [slowGame] : [slowGame, fastFilm],
+            at == 0 ? InFront(Known, 1) : InFront(Player, 1, fills: false),
+            PlayerOn(1),
+            Named,
+            choice));
+        Assert.Equal<int?>([Known, Known, Known, Player, Known], turns);
     }
 
-    // An overlay that holds FPS alone shows no pill while no game plays, and its pill once one does. As FPS comes and goes,
+    // An overlay that holds FPS alone shows no pill while no game plays, nor a single bar's frame, and its pill once one does. As FPS comes and goes,
     // each overlay keeps the edge its place holds: a corner its two edges, one dropped along the taskbar its left end, and
     // one in the taskbar's default place its right end beside the notification area, for an FPS pill 100 pixels wide.
     [Fact]
@@ -89,6 +102,8 @@ public sealed partial class FrameTests
         Assert.Equal<string[]>(
             [[], [Metrics.Fps.Id]],
             new int?[] { null, Known }.Select(picked => Shown(alone, Desktop, [KnownGame], picked).Keys.ToArray()));
+        var bar = OverlayLook.Of(new StyleConfig { Layout = PillLayout.One }, lightTaskbar: false);
+        Assert.Empty(PaintLayout.PillsOf([], bar, 1, (text, _) => text.Length * 10));
 
         OverlayConfig[] places =
         [
@@ -106,8 +121,8 @@ public sealed partial class FrameTests
     }
 
     // A file from before the setting shows FPS only while playing with no app marked. The window's and the agents' edit
-    // marks names trimmed and once each, refuses a name with a folder, a blank one, one too long or a 33rd, turns the setting
-    // off, and undo takes each step back; an earlier version keeps both fields as it keeps any it does not know.
+    // marks names trimmed and once each, refuses a name with a folder, one of no name, one too long or a 33rd, turns the
+    // setting off, and undo takes each step back. A file written by hand drops a null name and refuses one with a folder.
     [Fact]
     public void FpsAppsAreMarkedByTheWindowsRules()
     {
@@ -129,10 +144,10 @@ public sealed partial class FrameTests
                 .Select(names => Edit(config, $$"""{"field":"fpsApps","value":{{names}}}""").Refused));
         Assert.Equal(Edited.File(before), Edited.File(history.Undo(history.Undo(config)!.Config)!.Config));
 
-        var kept = ThermiConfigJson.Write(config);
-        var (read, problem) = ThermiConfigJson.Read(kept);
-        Assert.Null(problem);
-        Assert.Equal(kept, ThermiConfigJson.Write(read));
+        var (written, nothing) = ThermiConfigJson.Read("""{"version":6,"overlays":[{}],"fpsApps":[null,"mpv.exe"]}""");
+        Assert.Equal(["mpv.exe"], written.FpsApps);
+        Assert.Null(nothing);
+        Assert.NotNull(ThermiConfigJson.Read("""{"version":6,"overlays":[{}],"fpsApps":["Games/a.exe"]}""").Problem);
 
         static EditResult Edit(ThermiConfig config, string edit)
         {

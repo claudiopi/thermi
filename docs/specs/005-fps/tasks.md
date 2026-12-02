@@ -1,18 +1,18 @@
 # 005-fps: Tasks
 
-**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 0 of 9, block B1. How R1 to R15 were built is in git's history.
+**Status**: approved again for Only while playing and the marked apps (R16 to R21); progress 5 of 9, block B2. How R1 to R15 were built is in git's history.
 
 ## B1. Core and Windows
 
-- [ ] T1. The settings `fpsAnyApp` and `fpsApps`, their rules, edits and undo (R17, R20, R21).
-- [ ] T2. `FrontGame` ranks known games, marked apps and the rest, with `FrontWindow`, `AppSeen` and `GameChoice` (R16, R17, R18).
-- [ ] T3. `GameLibraries` in Core, and Windows' `KnownGames` from Game Bar's store (R16).
-- [ ] T4. Windows' `FrontApp` names each app and says whether it is a game, and `SystemFeed` passes the settings (R16, R18).
-- [ ] T5. The overlay of FPS alone and the edges its place holds (R19).
+- [x] T1. The settings `fpsAnyApp` and `fpsApps`, their rules, edits and undo (R17, R20, R21).
+- [x] T2. `FrontGame` ranks known games, marked apps and the rest, with `FrontWindow`, `AppName` and `GameChoice` (R16, R17, R18).
+- [x] T3. `GameLibraries` in Core, and Windows' `KnownGames` from Game Bar's store (R16).
+- [x] T4. Windows' `FrontApp` names each app and says whether it is a game, and `SystemFeed` passes the settings (R16, R18).
+- [x] T5. The overlay of FPS alone and the edges its place holds (R19).
 
 ## B2. The window
 
-- [ ] T6. `IRunningApps` on Windows and the bridge's call for it (R20).
+- [ ] T6. The apps running with a window, on Windows, and the bridge's call for them (R20).
 - [ ] T7. The switch and the marked apps in the FPS items' options (R20).
 
 ## B3. Agents
@@ -21,7 +21,7 @@
 
 ## B4. Linux
 
-- [ ] T9. Linux's `FrontApp` and `IRunningApps`, in spec 007 (R16, R18).
+- [ ] T9. Linux's `FrontApp` and running apps, in spec 007 (R16, R18).
 
 ## Open
 
