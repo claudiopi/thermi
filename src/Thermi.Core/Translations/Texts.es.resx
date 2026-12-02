@@ -1137,7 +1137,7 @@
     <value>Host del ping</value>
   </data>
   <data name="ChangedField.Mirror" xml:space="preserve">
-    <value>Espejo en otros monitores</value>
+    <value>Espejo en otras pantallas</value>
   </data>
   <data name="ChartText.OutOfRange" xml:space="preserve">
     <value>Entre {0} y {1}</value>

@@ -17,6 +17,9 @@ const third = {
 test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
   const state = fakeState();
   state.monitors = [...state.monitors, third];
+  // Free on the main monitor, where only C#'s place says which monitor is its own.
+  state.settings.overlays[0] = { ...overlayOf(state.settings, 0), position: { x: 200, y: 100 } };
+  state.places = [{ x: 200, y: 100, width: 300, height: 40, monitor: state.monitors[0]?.id ?? '' }];
   const page = await windowWith(context, state);
   await select(page, 'Taskbar');
   const pane = page.getByRole('main');

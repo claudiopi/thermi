@@ -14,8 +14,8 @@ export interface MonitorMapProps {
   vertical: boolean;
   /** Hidden, the overlay's spot shows dimmed and says so. */
   hidden: boolean;
-  /** Where the overlay and each of its copies show, each on its monitor. */
-  windows?: readonly OverlayPlace[];
+  /** Where each copy of the overlay shows, each on its monitor. */
+  copies?: readonly OverlayPlace[];
   onSnap: (spot: SnapSpot, display: Monitor) => void;
 }
 
@@ -84,7 +84,7 @@ function drawnAt(box: Rect, on: Box): CSSProperties {
   };
 }
 
-export function MonitorMap({ shown, placed, place, vertical, hidden, windows = [], onSnap }: MonitorMapProps) {
+export function MonitorMap({ shown, placed, place, vertical, hidden, copies = [], onSnap }: MonitorMapProps) {
   const t = useText();
   const [block, width] = useWidth();
   const group = useRef<HTMLDivElement>(null);
@@ -127,10 +127,10 @@ export function MonitorMap({ shown, placed, place, vertical, hidden, windows = [
             <div key={box.one.id} className={`t-mon${mine ? ' t-on' : ''}`} style={style}>
               <span className="t-mon-name">{label(box.one, box.index)}</span>
               {box.one.taskbar && <span className={`t-mon-bar${box.one.edge === 'top' ? ' t-mon-bar-top' : ''}`} style={{ height: bar }} />}
-              {windows
-                .filter((shows) => shows.monitor === box.one.id)
-                .map((shows) => (
-                  <span key={`${shows.x},${shows.y}`} className="t-copy" aria-hidden="true" style={drawnAt(shows, box)} />
+              {copies
+                .filter((copy) => copy.monitor === box.one.id)
+                .map((copy) => (
+                  <span key={`${copy.x},${copy.y}`} className="t-copy" aria-hidden="true" style={drawnAt(copy, box)} />
                 ))}
               {all
                 .filter((spot) => spot.display === box.index)

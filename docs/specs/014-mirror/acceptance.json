@@ -3,7 +3,7 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R1", "R3", "R5", "R6"],
+      "covers": ["R1", "R3", "R5", "R6", "R9"],
       "description": "Given four overlays, one of them mirrored, on three monitors of different sizes and scales, each with a taskbar, when what shows is worked out for a table of: a mirror on every monitor snapped to the taskbar with and without an offset, one in a corner, one free near an edge, one listing a monitor that is not connected, and one whose own monitor is not connected, then each listed monitor that is connected shows one copy with the overlay's items and look at its spot there and at its scale, none shows twice, the missing one none, copies on one taskbar keep apart, the four overlays are still four, and the settings window's map is told where each copy shows and on which monitor.",
       "check": "AMirrorShowsACopyOnEachOfItsMonitors",
       "passes": true

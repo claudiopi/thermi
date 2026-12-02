@@ -1,14 +1,12 @@
-using System.Drawing;
 using Thermi.App.Overlay;
-using Thermi.App.Painting;
 using Thermi.App.Window;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
-using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Tests.Bridge;
 using static Thermi.Tests.Acceptance.Edited;
 
 namespace Thermi.Tests.Acceptance;
@@ -102,7 +100,9 @@ public sealed class MirrorTests
         var config = new ThermiConfig { Overlays = [overlay, second, new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopLeft) }, new OverlayConfig()] };
 
         var view = MirrorCopies.Expand(config, Screens);
-        var places = OverlayPlaces.Of(config, FirstPlacing.InputOf(config), Screens, () => new Sized());
+        // Each window 400 × 38 px at 100 %, times its monitor's scale.
+        var places = OverlayPlaces.Of(
+            config, FirstPlacing.InputOf(config), Screens, () => new MeasuringPainter((_, _, scale) => new((int)(400 * scale), (int)(38 * scale))));
         var boxes = places.Select(place => new PixelRect(place!.X, place.Y, place.X + place.Width, place.Y + place.Height)).ToList();
         var shown = view.Shown.Select((window, at) => (window, Overlay: view.Config.Overlays[at], Box: boxes[at], Place: places[at]!)).ToList();
         var firsts = shown.Where(each => each.window is { Overlay: 0, Copy: true }).ToList();
@@ -119,7 +119,7 @@ public sealed class MirrorTests
         var firstsAll = shown.Where(each => each.window.Overlay == 0).ToList();
         var onMonitors = firstsAll.Select(each => Snaps.ScreenOf(each.Box, Screens)!.Id).ToList();
         Assert.Equal(onMonitors.Count, onMonitors.Distinct().Count());
-        Assert.Equal(onMonitors.Count, firstsAll.Select(each => each.Place.Monitor).OfType<string>().Distinct().Count());
+        Assert.Equal(Snaps.ScreenOf(overlay, Screens)?.Id, firstsAll[0].Place.Monitor);
         Assert.Null(firstsAll[0].Place.CopyOf);
     }
 
@@ -245,21 +245,4 @@ public sealed class MirrorTests
         from second in Enumerable.Range(first + 1, boxes.Count - first - 1)
         where OnTaskbar(overlays[first]) && OnTaskbar(overlays[second]) && boxes[first].Overlaps(boxes[second])
         select (first, second);
-
-    // Each window 400 × 38 px at 100 %, times the scale it is drawn at, as the window's own painter measures it.
-    private sealed class Sized : IOverlayPainter
-    {
-        public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
-
-        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => new((int)(400 * scale), (int)(38 * scale));
-
-        public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) => throw new NotSupportedException();
-
-        public PaintedPicture Stopped(string text, OverlayLook look, float scale, IReadOnlyList<OverlayItem> beside) => throw new NotSupportedException();
-
-        public void Dispose()
-        {
-            // It holds nothing.
-        }
-    }
 }

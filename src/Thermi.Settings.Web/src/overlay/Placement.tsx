@@ -63,7 +63,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   // A hidden overlay has no place, so its snap's monitor is its own; a hidden free one offers no monitors to choose.
   const own = places[overlay]?.monitor ?? (placed === null ? null : (shown[placed.display]?.id ?? null));
   const others = own === null ? [] : shown.filter((each) => each.id !== own);
-  const windows = places.flatMap((each, at) => (each !== null && each !== undefined && (at === overlay || each.copyOf === overlay) ? [each] : []));
+  const copies = places.flatMap((each) => (each?.copyOf === overlay ? [each] : []));
   const mirrored = (id: string): boolean => mirror !== null && (mirror.monitors === undefined || mirror.monitors.includes(id));
   // A monitor listed while it is not connected stays listed, so its copy comes back with it; every one connected checked
   // is the switch's every monitor, which a monitor connected later joins.
@@ -84,7 +84,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
             place={places[overlay] ?? null}
             vertical={vertical}
             hidden={hidden}
-            windows={windows}
+            copies={copies}
             onSnap={snapTo}
           />
         </div>
@@ -97,7 +97,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
               onChange={(value) => set('mirror', value ? {} : null)}
             />
             {mirror !== null && others.length > 0 && (
-              <div role="group" aria-label={t('OverlayPageText.Mirror')}>
+              <div role="group" aria-label={t('OverlayPageText.Mirror')} className="t-mirror-on">
                 {others.map((each) => (
                   <Checkbox
                     key={each.id}
