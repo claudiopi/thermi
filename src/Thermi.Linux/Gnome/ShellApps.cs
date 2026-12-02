@@ -7,7 +7,7 @@ namespace Thermi.Linux.Gnome;
 /// main loop never waits on the Shell. An extension of an earlier protocol, which the Shell keeps until the next sign-in,
 /// answers none, and so tells no game.
 /// </summary>
-internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, TimeProvider time) : ToldApps(processes)
+internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, TimeProvider time) : AskedApps(processes)
 {
     private const string Shape = "(a(iibbb))";
 
@@ -15,20 +15,10 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
 
     private ShellFace _face = ShellFace.None;
     private DateTimeOffset _faceAt = DateTimeOffset.MinValue;
-    private volatile bool _asking;
-
-    protected override void Ask()
-    {
-        if (!_asking)
-        {
-            _asking = true;
-            _ = AskAsync();
-        }
-    }
 
     // Only what the running extension declares is called, as its face read again each minute tells, and only an answer of
     // the call's shape is read; a call that fails, as to an extension of an earlier protocol or none, leaves no windows.
-    private async Task AskAsync()
+    protected override async Task<IReadOnlyList<ToldWindow>> AskAsync()
     {
         try
         {
@@ -43,27 +33,22 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
 
             if (!_face.Shows || _face.Lacks("Shell", "Windows", "()"))
             {
-                Told = [];
-                return;
+                return [];
             }
 
             using var answer = await bus.CallAsync(ShellLink.Shell, ShellLink.ObjectPath, ShellLink.Interface, "Windows", GLib.Variant.NewTuple([]));
-            Told = answer.GetTypeString() == Shape ? Read(answer) : [];
+            return answer.GetTypeString() == Shape ? Read(answer) : [];
         }
         catch (GLib.GException)
         {
-            Told = [];
-        }
-        finally
-        {
-            _asking = false;
+            return [];
         }
     }
 
     private static ToldWindow[] Read(GLib.Variant answer)
     {
         using var windows = answer.GetChildValue(0);
-        return [.. Enumerable.Range(0, (int)windows.NChildren()).Select(at =>
+        return [.. Enumerable.Range(0, (int)Math.Min(windows.NChildren(), MostWindows)).Select(at =>
         {
             using var each = windows.GetChildValue((nuint)at);
             using var process = each.GetChildValue(0);

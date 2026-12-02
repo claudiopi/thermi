@@ -47,10 +47,13 @@ public sealed class GameInFrontTests
         var picked = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         // An X11 client on X11, a Wayland one elsewhere, as a game is: the session's X server is none of the compositor's.
         var (full, windowed) = desktop == Desktop.X11 ? ("full", "xcb") : ("wayland-full", "wayland");
-        var (_, game) = await layer.PresentAsync(60, 60, cancel, [full], steam);
+        // Sway maps no window in front of a full-screen one: there the game fills its workspace as its only tiled window,
+        // and the windows after it float.
+        var (_, game) = await layer.PresentAsync(60, 60, cancel, [desktop == Desktop.Sway ? windowed : full], steam);
         var first = await picked;
         // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
         await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
+        await FloatAsync(shown.Session, desktop, cancel);
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
@@ -60,18 +63,19 @@ public sealed class GameInFrontTests
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
         var (asked, refused) = await ForeignAsync(shown.Session, desktop, cancel);
+        // Sway shows no window under a full-screen one: the game leaves as the third covers it, and until the third steadies
+        // no game is in front.
+        var takes = thermi.Error.NextAsync(
+            line => Traced.Of(line) is { Event: Traced.Game } said && (desktop != Desktop.Sway || said.About.Length > 0), "the third as the game", cancel);
         var (_, third) = await layer.PresentAsync(90, 30, cancel, [full], steam);
         await FrontAsync(shown.Session, desktop, third, cancel);
-        // Sway lets one window of a workspace be full screen: the game leaves it as the third takes it, and for the second
-        // before the third steadies, no game is in front.
-        var taken = await thermi.Error.FirstAsync(line => line.EndsWith($" {Traced.Game} {Invariant(third)}", StringComparison.Ordinal),
-            "the third as the game", cancel);
+        var taken = Traced.Of(await takes)!;
 
         Assert.Equal(Invariant(game), first.About);
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
-        Assert.EndsWith(Invariant(third), taken, StringComparison.Ordinal);
+        Assert.Equal(Invariant(third), taken.About);
         Assert.Contains(refused, asked, StringComparison.Ordinal);
     }
 
@@ -97,6 +101,17 @@ public sealed class GameInFrontTests
         await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Activate", "windows", "[<'[[1, 0'>]", "{}"], cancel: cancel);
         var described = await session.RunAsync("gdbus", [.. windows, "org.gtk.Actions.Describe", "windows"], cancel: cancel);
         return (described.Out, "@av []");
+    }
+
+    private static async Task FloatAsync(OwnSession session, Desktop desktop, CancellationToken cancel)
+    {
+        if (desktop == Desktop.Sway)
+        {
+            var socket = Directory.GetFiles(session.RuntimeFolder, "sway-ipc.*.sock").Single();
+            var ran = await session.RunAsync(
+                "swaymsg", ["for_window [title=\"presenter\"] floating enable"], new Dictionary<string, string> { ["SWAYSOCK"] = socket }, cancel);
+            Assert.True(ran.Exit == 0, ran.Error + ran.Out);
+        }
     }
 
     // A new window takes the keys as it maps on Wayland, which lets no tool give them. xdotool takes what follows a search

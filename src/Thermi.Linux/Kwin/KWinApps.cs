@@ -25,7 +25,6 @@ internal sealed partial class KWinApps : ToldApps, IDisposable
 
     private const string KWin = "org.kde.KWin";
     private const string Scripting = "org.kde.kwin.Scripting";
-    private const int MostWindows = 256;
     private const int LongestTold = 64 * 1024;
 
     private readonly Gio.DBusConnection _bus;
