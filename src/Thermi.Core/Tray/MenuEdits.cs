@@ -19,6 +19,7 @@ public static class MenuEdits
                 on.Aggregate(config, (current, each) => OverlayEdits.SetHidden(current, each, row.Entry == MenuEntry.HideThisOverlay).Config),
             MenuEntry.ClickThrough => config => on.Aggregate(config, (current, each) => OverlayEdits.SetClickThrough(current, each, !row.Checked).Config),
             MenuEntry.Lock => config => on.Aggregate(config, (current, each) => OverlayEdits.SetLocked(current, each, !row.Checked).Config),
+            MenuEntry.Mirror => config => OverlayEdits.SetMirror(config, at, row.Checked ? null : new MirrorConfig()).Config,
             MenuEntry.Graph when row.Graph is { } graph => config => OverlayEdits.SetGraph(config, at, graph).Config,
             MenuEntry.Vertical => config =>
                 StyleEdits.Restyle(config, at, style => style with { Orientation = row.Checked ? Orientation.Horizontal : Orientation.Vertical }).Config,
@@ -28,7 +29,7 @@ public static class MenuEdits
             MenuEntry.SettingsBroken or MenuEntry.StartSensors or MenuEntry.ShowOverlays or MenuEntry.UndoGesture or MenuEntry.Settings
                 or MenuEntry.TaskManager or MenuEntry.CopyImage or MenuEntry.HideOverlays or MenuEntry.ResetMinMax or MenuEntry.Overlay
                 or MenuEntry.Update or MenuEntry.Exit or MenuEntry.EditItem or MenuEntry.Separate or MenuEntry.GraphOwn or MenuEntry.SeparateFull
-                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar or MenuEntry.Mirror => null,
+                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar => null,
             _ => null,
         };
 }

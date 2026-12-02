@@ -62,7 +62,7 @@
       "covers": ["R13"],
       "description": "Given an overlay on three monitors, unmirrored, mirrored on every monitor, and mirrored on one chosen, when its own menu is built and its mirror entry chosen, then the entry shows unchecked and turns the mirror on for every monitor, or shows checked and turns it off, each choice offering its undo; and with one monitor the entry is offered only while the overlay mirrors.",
       "check": "TheOverlaysMenuTurnsItsMirrorOnAndOff",
-      "passes": false
+      "passes": true
     }
   ]
 }

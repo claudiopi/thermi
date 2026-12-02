@@ -1,6 +1,6 @@
 # 014. The mirror
 
-**Status**: approved, amended with R13 by Thermi for the owner on 2026-12-02
+**Status**: done
 
 **Budget**: 16 .NET and 2 page cases
 

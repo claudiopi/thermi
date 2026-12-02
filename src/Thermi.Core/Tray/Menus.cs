@@ -132,6 +132,7 @@ public static class Menus
         [MenuEntry.Graph] = OverlayText.UndoGraph,
         [MenuEntry.Vertical] = OverlayText.UndoOrientation,
         [MenuEntry.Lock] = OverlayText.UndoLock,
+        [MenuEntry.Mirror] = OverlayText.UndoMirror,
         [MenuEntry.ClickThrough] = OverlayText.UndoClickThrough,
         [MenuEntry.Look] = OverlayText.UndoLook,
         [MenuEntry.HideThisOverlay] = OverlayText.UndoHide,
@@ -275,6 +276,7 @@ public static class Menus
         }
 
         rows.Add(new MenuRow(MenuEntry.Lock, shown.Locked));
+        rows.AddRange(state.Screens.Count > 1 || shown.Mirror is not null ? [new MenuRow(MenuEntry.Mirror, shown.Mirror is not null)] : []);
         return rows;
     }
 
