@@ -125,7 +125,7 @@ public static class AgentReads
             Critical = judged?.Critical,
         };
         var valued = Valued(answer, readings, sensor);
-        // A reader of no frames, as Linux's, sends neither the game's sensors nor the slots they are made of, so nothing of the
+        // A reader of no frames, as macOS's or a Linux service from before them, sends neither the game's sensors nor their slots, so nothing of the
         // item's says why it reads nothing.
         var unread = GameSensors.Unread(last) && !last.Sensors.Any(FrameSlots.Is);
         return valued.Value is not null ? valued

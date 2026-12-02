@@ -1,6 +1,6 @@
 # thermi
 
-A light, always-on-top hardware monitor for Windows and Linux: CPU, GPU, RAM, fans, voltages and, on Windows, the FPS of the game in front, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
+A light, always-on-top hardware monitor for Windows and Linux: CPU, GPU, RAM, fans, voltages and the FPS of the game in front, on Linux of the games that draw through Vulkan, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
 
 This is the one guide for people and AI agents alike. Keep it short. New here? Read `docs/QUICKSTART.md`, then `docs/ARCHITECTURE.md`.
 
@@ -19,10 +19,10 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, unused until the channels are set up (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
-| `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket. |
-| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, and the agents' environment. |
-| `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every Vulkan game, it tells the sensor service each present, for the game's FPS. |
-| `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar. |
+| `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket, and the presents thermi's Vulkan layer sends from each game. |
+| `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, the game in front from each desktop that tells it, and the agents' environment. |
+| `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every program that uses Vulkan, it tells the sensor service each present, for the game's FPS; `THERMI_FRAMES_DISABLE=1` keeps it out. |
+| `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar, and tells it the apps' windows, for the game in front. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |

@@ -47,7 +47,9 @@ Beyond its own files, installing thermi makes these changes:
 | Linux | The overlay starts in every signed-in session when the package installs | — |
 | Linux | Starting at sign-in, which thermi's first start turns on in your user's systemd units | Removed |
 | Linux | On GNOME, thermi turns on its extension in your settings | The setting stays |
-| Linux | The `thermi` package's Vulkan layer, `VK_LAYER_THERMI_frames`, and `VK_LAYER_THERMI_frames_32` for 32-bit games, which the Vulkan loader loads into every program that uses Vulkan: it tells thermi's sensor service when each frame shows, and nothing else. `THERMI_FRAMES_DISABLE=1` in a program's environment, as in a Steam game's launch options, keeps it out | Removed |
+| Linux | The `thermi` package's Vulkan layer, `VK_LAYER_THERMI_frames`, and `VK_LAYER_THERMI_frames_32` for 32-bit games, which the Vulkan loader loads into every program that uses Vulkan: it sends the times the program presents frames, and through the connection its process id, to whoever serves `@thermi-frames` as the service's user, `thermi`, or root. Inside Steam's container both show as the overflow user, which the layer trusts there, so while the service is stopped another account on the PC that takes the name could receive them. `THERMI_FRAMES_DISABLE=1` in a program's environment keeps it out: for one game, `THERMI_FRAMES_DISABLE=1 %command%` in Steam's launch options; for your programs, the line `THERMI_FRAMES_DISABLE=1` in `~/.config/environment.d/thermi.conf`, which reaches only the sessions systemd's user manager starts or whose environment it imports, as GNOME's and KDE Plasma's, from your next sign-in; for every account on any desktop, the same line in `/etc/environment`; or remove the `thermi` package | Removed |
+
+On Linux, any account on the PC may read the sensor service, as `thermi-cli` does, and with it which processes present frames and at what FPS, as on Windows.
 
 Each person's settings and logs stay in their own folders: under `%APPDATA%` and `%LOCALAPPDATA%` on Windows, and in their home on Linux. The service's logs and dumps stay in `%ProgramData%\thermi`.
 
