@@ -25,7 +25,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
     // on the right copy and put back after the next shows the new order on all three, and its menu copies its own picture,
     // at its scale, as an image; a monitor unplugged takes its copy's
     // window with it, and the copy's window comes back with the monitor; the right copy dragged to its middle stays there,
-    // and the overlay where it was.
+    // and the overlay where it was; and the overlay's menu, built on the monitors shown, turns the mirror off and offers it again.
     [Fact]
     public async Task EachMonitorOfAMirrorHasAWindowOfItsOwn()
     {
@@ -36,6 +36,8 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         var (three, items, hidden) = (new List<(ShownOverlay, PixelRect)>(), new List<IReadOnlyList<string>>(), Array.Empty<bool>());
         var (unplugged, back) = (Array.Empty<ShownOverlay>(), Array.Empty<ShownOverlay>());
         var (copied, pressed) = (default(Size), default(Size));
+        var menu = new List<bool?>();
+        var placed = overlay;
 
         Run(settings, host =>
         {
@@ -65,11 +67,17 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
             DragBy(host, copy.Hwnd, new Position(-1500, 800));
             End(host, copy.Hwnd, "drop");
             HostRun.Until(host, Folder.Clock, () => settings.Config.Overlays[0].Mirror?.Places is not null);
+            placed = settings.Config.Overlays[0];
+            menu.Add(MirrorRow(host)?.Checked);
+            host.Tray!.Choose(MirrorRow(host)!, 0);
+            HostRun.Until(host, Folder.Clock, () => host.Overlays.Count == 1);
+            menu.Add(MirrorRow(host)?.Checked);
         },
         reads: () => new DesktopReads(given: () => screens),
         with: environment => sight.Of(environment) with { CopyImage = (_, picture) => copied = picture.Size });
 
         Assert.Equal([new ShownOverlay(0), new(0, Left.Id), new(0, Right.Id)], three.Select(each => each.Item1));
+        Assert.Equal([true, false], menu);
         var (own, left, right) = (three[0].Item2, three[1].Item2, three[2].Item2);
         var gap = (Main.Work.Right - own.Right, own.Top - Main.Work.Top);
         Assert.Equal(gap, (Left.Work.Right - left.Right, left.Top - Left.Work.Top));
@@ -80,8 +88,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         Assert.Equal(Swapped(items[0]), settings.Config.Overlays[0].Items.Select(each => each.Id).Where(items[0].Contains));
         Assert.Equal(pressed, copied);
         Assert.Equal([new ShownOverlay(0), new(0, Right.Id), .. three.Select(each => each.Item1)], [.. unplugged, .. back]);
-        var placed = settings.Config.Overlays[0];
-        Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror!.Places![Right.Id].Position!)));
+        Assert.Equal((new SnapConfig(SnapSpot.TopRight), true), (placed.Snap, Right.Bounds.Contains(placed.Mirror.Places![Right.Id].Position!)));
     }
 
     // One overlay, then the same mirrored on three monitors, over the same five seconds of readings: the three windows
@@ -158,4 +165,7 @@ public sealed class MirrorWindowsTests : OverlayPresses, IDisposable
         PInvoke.GetWindowRect(window.Hwnd, out var rect);
         return new PixelRect(rect.left, rect.top, rect.right, rect.bottom);
     }
+
+    // The overlay's own menu's mirror entry, as the host builds it on the screens it shows on.
+    private static MenuRow? MirrorRow(OverlayHost host) => host.Tray!.RowsOf(0).Rows.SingleOrDefault(row => row.Entry == MenuEntry.Mirror);
 }

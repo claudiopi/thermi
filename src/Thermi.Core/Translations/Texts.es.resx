@@ -1455,6 +1455,9 @@
   <data name="MenuEntry.Lock" xml:space="preserve">
     <value>Bloquear la posición</value>
   </data>
+  <data name="MenuEntry.Mirror" xml:space="preserve">
+    <value>Mostrar también en otras pantallas</value>
+  </data>
   <data name="MenuEntry.ResetMinMax" xml:space="preserve">
     <value>Reiniciar mínimo y máximo</value>
   </data>
@@ -1730,6 +1733,9 @@
   </data>
   <data name="OverlayText.UndoLock" xml:space="preserve">
     <value>Deshacer bloqueo</value>
+  </data>
+  <data name="OverlayText.UndoMirror" xml:space="preserve">
+    <value>Deshacer mostrar en otras pantallas</value>
   </data>
   <data name="OverlayText.UndoClickThrough" xml:space="preserve">
     <value>Deshacer dejar pasar los clics</value>

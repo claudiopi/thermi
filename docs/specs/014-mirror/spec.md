@@ -38,11 +38,15 @@ A person with two, three or four monitors wants the same overlay on each, and to
   Release check: Costs at rest.
   Release check: A mirror on three monitors.
 
+### The overlay's menu
+
+- R13. The overlay's own menu, on every OS, has "Show on other displays too", after "Lock position", offered while two or more monitors are connected or the overlay mirrors, and checked while it mirrors: chosen, it mirrors the overlay on every monitor, or turns its mirror off, as one undo step of the menu. Choosing the monitors stays in the window.
+
 ## Design
 
 - **The rule** (R1, R3–R6) is pure, in `Thermi.Core`'s `Placement`: `MirrorCopies.Expand` turns the settings and the screens into what shows, one overlay per window, the overlay itself first and then a copy per monitor of its mirror, each copy the overlay with its place on that monitor worked out and no mirror of its own, and says which overlay and monitor each is. The hosts hand that to what they place, size, show and paint an overlay by today, `Snaps`, `TaskbarRow`, `OverlayVisibility` and `ThermiMark`, so copies on one taskbar keep apart and a full screen is judged per copy's monitor with no new rule; each places a window among the monitors `MirrorView.ScreensOf` gives it, which keeps a free copy, and a free overlay with a copy, whole on the monitor it is counted on. The settings the tray, the history and "Notify me" read stay the person's, never the expanded ones (R12).
 - **Gestures** (R2, R4) on a copy are the overlay's: each host maps a copy's window back to its overlay's index for every edit, and a copy's drop goes to `MirrorCopies.Drop`, which writes its place under its monitor's id in `mirror.places`, or forgets it for a drop on another monitor.
-- **The edits** (R7, R8, R10) are `OverlayEdits.SetMirror`, from the page's and the agents' overlay field `mirror`, and `MirrorCopies.Drop`; `ConfigFields` tracks the mirror with its copies' places as one field, which an undo writes back whole, and a step names it by what changed, so turning it on and a copy's drop are steps of their own. `MirrorConfig` keeps what a later version adds, as every part of the settings does.
+- **The edits** (R7, R8, R10) are `OverlayEdits.SetMirror`, from the page's and the agents' overlay field `mirror` and the overlay's menu (R13), which Core's `Menus.OfOverlay` offers by the monitors each host gives it and `MenuEdits.EditOf` turns into the edit, and `MirrorCopies.Drop`; `ConfigFields` tracks the mirror with its copies' places as one field, which an undo writes back whole, and a step names it by what changed, so turning it on and a copy's drop are steps of their own. `MirrorConfig` keeps what a later version adds, as every part of the settings does.
 - **The window** (R9) asks the bridge for each copy's place beside the overlays', `OverlayPlaces.Of` working them out from the expanded settings, and sends the `mirror` field from a switch and the monitors' checkboxes in `Placement.tsx`.
 - **Windows** (R1, R5, R12): `OverlayHost` keeps one `OverlayWindow` per window `MirrorCopies.Expand` gives, each knowing its overlay and monitor. The host's environment gives the screens, so the tests show three monitors that are not there.
 - **Linux** (R11): `OverlayHost` keeps one `DesktopOverlay` per window `MirrorCopies.Expand` gives, and each surface places it as it places an overlay.

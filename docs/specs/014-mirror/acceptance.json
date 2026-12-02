@@ -24,8 +24,8 @@
     },
     {
       "id": "A4",
-      "covers": ["R1", "R2", "R4", "R5"],
-      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an app in front is full screen on one monitor, a pill lifted on a copy is dropped back on it past the next, \"Copy as image\" is chosen in that copy's menu, a monitor goes and comes back, and a copy is dragged on its monitor, then each monitor has a window of its own showing the same items at its corner and scale, only the full screen's copy hides, the new order is written and shows on all three, the picture copied is that copy's, at its scale, the gone monitor's window goes and comes back, and the copy keeps its drop as its own place while the overlay stays.",
+      "covers": ["R1", "R2", "R4", "R5", "R13"],
+      "description": "Given the overlay's process on three monitors that are not there, with an overlay set to hide in full screen and mirrored on every monitor, when readings come, an app in front is full screen on one monitor, a pill lifted on a copy is dropped back on it past the next, \"Copy as image\" is chosen in that copy's menu, a monitor goes and comes back, and a copy is dragged on its monitor, then each monitor has a window of its own showing the same items at its corner and scale, only the full screen's copy hides, the new order is written and shows on all three, the picture copied is that copy's, at its scale, the gone monitor's window goes and comes back, and the copy keeps its drop as its own place while the overlay stays; and the overlay's menu, built on the monitors the host shows on, turns the mirror off and then offers it again.",
       "check": "EachMonitorOfAMirrorHasAWindowOfItsOwn",
       "passes": true
     },
@@ -55,6 +55,13 @@
       "covers": ["R11"],
       "description": "Given thermi on an X11 desktop of two monitors, when an overlay snapped to a corner is mirrored on every monitor, then each monitor shows it at that corner, and once the mirror is off, only its own monitor does; and with three free overlays mirrored, a drag of one leaves the others' copies showing, and a copy's menu opens beside that copy, on its monitor.",
       "check": "EachMonitorOfAMirrorHasASurfaceOfItsOwn",
+      "passes": true
+    },
+    {
+      "id": "A9",
+      "covers": ["R13"],
+      "description": "Given an overlay on three monitors, unmirrored, mirrored on every monitor, and mirrored on one chosen, when its own menu is built and its mirror entry chosen, then the entry shows unchecked and turns the mirror on for every monitor, or shows checked and turns it off, each choice offering its undo; and with one monitor the entry is offered only while the overlay mirrors.",
+      "check": "TheOverlaysMenuTurnsItsMirrorOnAndOff",
       "passes": true
     }
   ]
