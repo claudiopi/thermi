@@ -205,7 +205,7 @@ internal sealed partial class OverlayWindow : IDisposable
         var running = _clock.Running;
         Position Place(Size size)
         {
-            return Located(overlays, scene.Screens, size, running, heldAt) ?? WindowPosition();
+            return Located(overlays, scene.View.ScreensOf(_index, scene.Screens), size, running, heldAt) ?? WindowPosition();
         }
 
         Show(FrameOf(overlay, items, look, scale, shown.SensorsStopped ? texts.Of(OverlayText.SensorsStopped) : null), overlay, scene.Accent, glow, Place);
