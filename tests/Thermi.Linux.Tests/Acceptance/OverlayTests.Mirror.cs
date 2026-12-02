@@ -7,7 +7,8 @@ namespace Thermi.Linux.Tests.Acceptance;
 public sealed partial class OverlayTests
 {
     // An overlay in the top right corner, mirrored, on X11 with two monitors: it shows in that corner of each, a surface of
-    // its own on the second, and nowhere else at the top; with the mirror off, the second's surface goes.
+    // its own on the second, and nowhere else at the top; with the mirror off, the second's surface goes. Then three free
+    // overlays, mirrored: a drag's snap marks leave every copy's surface be, and the menu of a copy opens beside it.
     [Fact(Timeout = Bound.Test)]
     public async Task EachMonitorOfAMirrorHasASurfaceOfItsOwn()
     {
@@ -23,13 +24,38 @@ public sealed partial class OverlayTests
         var unmirrored = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [mirrored with { Mirror = null }] }, cancel);
         await unmirrored;
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
         var alone = await desktop.ScreenshotAsync(cancel);
+        var copies = await ThreeMirroredAsync(desktop, thermi, cancel);
+        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
+        await desktop.Input.DragAsync((Scene.OnWindow.X + 8, Rows[2] + 8), (Scene.OnWindow.X + 108, Rows[2] + 8), cancel);
+        await dropped;
+        var dragged = await desktop.ScreenshotAsync(cancel);
+        await desktop.Input.ClickAsync(1920 + Scene.OnWindow.X + 8, Rows[0] + 8, cancel, button: 3);
+        _ = Assert.Single(await Accessible.OpenMenusAsync(desktop.Session, cancel));
+        var menu = await desktop.ScreenshotAsync(cancel);
+        await desktop.Input.PressAsync("Escape", cancel);
+        await Accessible.ClosedAsync(desktop.Session, cancel);
 
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920 - 300, 0, 300, 120), cancel));
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (3840 - 300, 0, 300, 120), cancel));
         Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, before, screen, (1920, 0, 1000, 120), cancel));
         Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, before, alone, (1920 - 300, 0, 300, 120), cancel));
         Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, before, alone, (3840 - 300, 0, 300, 120), cancel));
+        Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, copies, dragged, (1920, Rows[0], 1920, Rows[2] - Rows[0]), cancel));
+        Assert.NotEqual(0, await Pictures.ChangedAsync(desktop.Session, dragged, menu, (1920, 0, 1920, 1080), cancel));
+        Assert.Equal(0, await Pictures.ChangedAsync(desktop.Session, dragged, menu, (0, 0, 1920, 1080), cancel));
+    }
+
+    // Where the three free overlays sit on the first monitor, one under another, and their copies on the second.
+    private static readonly int[] Rows = [500, 700, 900];
+
+    // Three overlays mirrored, so their copies take the surfaces past thermi's four overlays.
+    private static async Task<string> ThreeMirroredAsync(TestDesktop desktop, SessionProcess thermi, CancellationToken cancel)
+    {
+        var three = Rows.Select(row => OverlayConfig.First with { Position = Scene.OnWindow with { Y = row }, Mirror = new MirrorConfig() });
+        var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
+        await desktop.WriteSettingsAsync(ThermiConfig.New with { Overlays = [.. three] }, cancel);
+        await applied;
+        return await desktop.ScreenshotAsync(cancel);
     }
 }
