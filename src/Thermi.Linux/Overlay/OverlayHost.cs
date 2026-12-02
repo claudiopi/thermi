@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
-using Thermi.App.Sensors;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
@@ -11,7 +10,6 @@ using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.Linux.Desktop;
-using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.LayerShell;
 using Thermi.Linux.Logging;
@@ -126,9 +124,6 @@ internal sealed class OverlayHost : IDisposable
     /// reaches, with 0, or until it hands over to an update, with its own code; 0 at once when another overlay of the session
     /// runs, which does what this start asks, as a second start does on Windows.
     /// </summary>
-    /// <summary>What the desktop says of its apps, for the game in front; null where it says nothing.</summary>
-    public IFrontApps? Apps(AppProcesses processes) => _surfaces.Apps(processes);
-
     public int Run()
     {
         if (!_link.Own())

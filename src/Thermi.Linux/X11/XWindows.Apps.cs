@@ -1,8 +1,8 @@
 namespace Thermi.Linux.X11;
 
 /// <summary>
-/// The apps' windows as the window manager lists them on the root window, for the game in front
-/// (docs/specs/007-fps-linux/spec.md, R2): each client's process, as <c>_NET_WM_PID</c> says, and its state.
+/// The apps' windows as the window manager lists them on the root window, for the game in front:
+/// each client's process, as <c>_NET_WM_PID</c> says, and its state.
 /// </summary>
 internal static partial class XWindows
 {

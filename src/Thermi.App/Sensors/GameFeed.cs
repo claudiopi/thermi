@@ -7,11 +7,9 @@ using Thermi.Core.Tray;
 namespace Thermi.App.Sensors;
 
 /// <summary>
-/// A feed with its frame slots turned into the game's sensors, for the game <see cref="FrontGame"/> picks from what
-/// <see cref="Apps"/>, the desktop, says of its apps, as the settings it follows choose, as Linux's readers take the
-/// frames thermi's Vulkan layer tells the service (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). With no desktop
-/// to ask, as the settings window and thermi-cli, FPS reads as nothing presenting. A service of an earlier version sends
-/// no slots, and its snapshots pass as they came, so the catalog still says frames are not read.
+/// A feed whose frame slots become the sensors of the game <see cref="FrontGame"/> picks from what <see cref="Apps"/> says
+/// (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). With no desktop to ask, as in the settings window and thermi-cli,
+/// FPS reads as nothing presenting. A service of an earlier version sends no slots, and its snapshots pass as they came.
 /// </summary>
 internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSettings
 {
@@ -51,8 +49,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         (inner as IFollowsSettings)?.Follow(settings);
     }
 
-    // The same snapshot for the same reading, as a reader that keeps what it made of a snapshot tells them by reference,
-    // and the game picked once for each, as FrontGame counts the seconds it is asked.
+    // The same snapshot for the same reading, as readers tell snapshots by reference, and one pick each: FrontGame counts the seconds it is asked.
     private Snapshot With(Snapshot read)
     {
         int? changed;

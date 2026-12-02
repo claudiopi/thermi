@@ -7,11 +7,12 @@ namespace Thermi.Linux.X11;
 
 /// <summary>
 /// The apps on an X11 desktop, as EWMH's window manager lists them, from which <see cref="FrontGame"/> tells the game: the
-/// active window, or while one of thermi's is, the highest client under it that is shown; none for the desktop's or a
-/// dock. A window's monitor is GDK's that holds its middle, and it fills it full screen, maximized or as large. The clients
-/// are read once a second, as the front is asked, and the presenting apps' windows found among them.
+/// active window, or while one of thermi's is, the highest client under it that is shown, thermi's own windows being those
+/// of its processes; none for the desktop's or a dock. A window's monitor is GDK's that holds its middle, and it fills it
+/// full screen, maximized or as large. The clients are read once a second, as the front is asked, and the presenting apps'
+/// windows found among them.
 /// </summary>
-internal sealed class X11FrontApps(Gdk.Display display, Func<IReadOnlyCollection<uint>> ours, AppProcesses processes) : IFrontApps
+internal sealed class X11FrontApps(Gdk.Display display, AppProcesses processes) : IFrontApps
 {
     private IReadOnlyList<XClient> _clients = [];
 
@@ -19,11 +20,10 @@ internal sealed class X11FrontApps(Gdk.Display display, Func<IReadOnlyCollection
     {
         var (active, stacked) = XWindows.Clients(display);
         _clients = stacked;
-        var shown = ours();
         var front = stacked.FirstOrDefault(client => client.Window == active);
-        if (front.Window == 0 || Thermi(front, shown))
+        if (front.Window == 0 || AppProcesses.IsThermi(front.Process))
         {
-            front = stacked.FirstOrDefault(client => !Thermi(client, shown) && !client.Shell && !client.Hidden);
+            front = stacked.FirstOrDefault(client => !AppProcesses.IsThermi(client.Process) && !client.Shell && !client.Hidden);
         }
 
         return front.Window == 0 || front.Shell || front.Process == 0 || Placed(front) is not { } placed
@@ -40,8 +40,6 @@ internal sealed class X11FrontApps(Gdk.Display display, Func<IReadOnlyCollection
     ];
 
     public AppName NameOf(FrameRate rate) => processes.NameOf(rate, process => _clients.Any(client => client.Process == process));
-
-    private static bool Thermi(XClient client, IReadOnlyCollection<uint> shown) => shown.Contains(client.Window) || AppProcesses.IsThermi(client.Process);
 
     private AppWindow? Placed(XClient client)
     {

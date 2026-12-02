@@ -45,7 +45,6 @@ internal sealed class AppProcesses(TimeProvider time)
         return name;
     }
 
-    /// <summary>Whether the process runs thermi's own program, as its overlay and its settings window do.</summary>
     public static bool IsThermi(int process) =>
         process == Environment.ProcessId || (Ours is not null && Program(process) is { } path && path == Ours);
 

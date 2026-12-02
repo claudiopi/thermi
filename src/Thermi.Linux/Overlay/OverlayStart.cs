@@ -14,6 +14,7 @@ using Thermi.Linux.Gnome;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.X11;
 using Thermi.App.Sensors;
 
 namespace Thermi.Linux.Overlay;
@@ -48,9 +49,10 @@ internal static class OverlayStart
     }
 
     // The game in front, as the desktop tells it, traced as it changes.
-    private static void FollowGames(GameFeed games, OverlayHost host, TraceEvents trace)
+    private static void FollowGames(GameFeed games, SurfaceKind kind, TraceEvents trace)
     {
-        games.Apps = host.Apps(new AppProcesses(trace.Time));
+        var processes = new AppProcesses(trace.Time);
+        games.Apps = kind == SurfaceKind.X11 && Gdk.Display.GetDefault() is { } display ? new X11FrontApps(display, processes) : null;
         games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -90,7 +92,7 @@ internal static class OverlayStart
             {
                 var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
                 using var host = new OverlayHost(bus, settings, sensors, trace, logs.CreateLogger<OverlayHost>(), start);
-                FollowGames(games, host, trace);
+                FollowGames(games, kind, trace);
                 // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
                 sensors.Follow(() => settings.Loaded ? settings.Config : null);
                 code = host.Run();
