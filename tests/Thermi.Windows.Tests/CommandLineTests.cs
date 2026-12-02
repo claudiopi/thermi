@@ -5,6 +5,7 @@ using sensors::Thermi.Sensors.Windows.Service;
 using Thermi.Cli.Commands;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
 using Windows.Win32;
 using Windows.Win32.System.Recovery;
@@ -61,6 +62,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData(false, "elevated", "--pseudo", StartSensors.Verb)]
     [InlineData(true, "elevated", StartSensors.Verb)]
     [InlineData(true, "elevated", InstallDriver.Verb)]
+    [InlineData(true, "elevated", InstallChoice.Verb)]
     public void AWordItDoesNotKnowExitsWithTwo(bool known, params string[] words)
     {
         var request = ThermiCommands.Parse(words, door: false, out var errors);

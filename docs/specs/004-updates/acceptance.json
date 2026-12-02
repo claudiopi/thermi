@@ -3,8 +3,8 @@
   "steps": [
     {
       "id": "A3",
-      "covers": ["R4", "R5", "R7", "R8"],
-      "description": "Given a fake clock and a service with updates built in, when it runs, then it checks a minute after it starts, every 4 hours and after a resume past 4 hours; it asks the beta address only under the beta policy; it never checks with Updates = 0 or in a build without a key; and on a metered network it downloads only an urgent version.",
+      "covers": ["R4", "R5", "R7", "R8", "R36"],
+      "description": "Given a fake clock and a service with updates built in, when it runs, then it checks a minute after it starts, every 4 hours and after a resume past 4 hours; it asks the beta address only under the beta policy; it never checks with Updates = 0 from the policy or the install, or in a build without a key; and on a metered network it downloads only an urgent version.",
       "check": "ChecksFollowTheScheduleThePolicyAndTheNetwork",
       "passes": true
     },
@@ -80,8 +80,8 @@
     },
     {
       "id": "A13",
-      "covers": ["R23"],
-      "description": "Given each state of the updates, when About shows it, then its line says up to date and when, a version ready, turned off by policy, the beta channel, no check for 14 days, or a build that does not update itself.",
+      "covers": ["R7", "R23", "R36"],
+      "description": "Given each state of the updates, when About shows it, then its line says up to date and when, a version ready, turned off by policy, turned off at install unless a policy decides, the beta channel, no check for 14 days, or a build that does not update itself.",
       "check": "TheUpdateLineSaysWhatThisPcDoes",
       "passes": true
     },
@@ -251,6 +251,27 @@
       "covers": ["R31"],
       "description": "Given the per-user MSI's source, when the machine's overlay looks for the per-user product to remove, then the UpgradeCode it looks for is the one the per-user MSI is built with.",
       "check": "ThePerUserMsiCarriesTheUpgradeCodeItIsRemovedBy",
+      "passes": true
+    },
+    {
+      "id": "A46",
+      "covers": ["R36"],
+      "description": "Given both MSIs' source, when the box of updates and its property are read, then only a build given an update channel shows the box, checked on the first page unless the install before, or the person's per-user install where the machine holds none, wrote 0; its answer or AUTOUPDATES, a secure property whose every value but 1 means off, is written as Updates under the scope's SOFTWARE\\thermi before the service starts, and an install without either keeps the value found.",
+      "check": "TheMsiAsksWhetherToCheckForUpdatesAndKeepsTheAnswer",
+      "passes": true
+    },
+    {
+      "id": "A47",
+      "covers": ["R37"],
+      "description": "Given updates turned off at install, when About's Turn on updates runs, then in a machine install the prompt's elevated mode writes the install's value on and About asks for a check, a refused prompt leaves them off, a per-user install writes its own value with no prompt, and updates the policy turned off offer nothing to turn on.",
+      "check": "AboutTurnsUpdatesBackOn",
+      "passes": true
+    },
+    {
+      "id": "A48",
+      "covers": ["R38"],
+      "description": "Given the welcome where the system's packages bring the updates from thermi's repository and where they do not, when it opens, then the first says under its heading that thermi updates with the system's packages, and the other says nothing of updates.",
+      "check": "TheWelcomeAppliesAChoiceAsOneStep",
       "passes": true
     }
   ]
