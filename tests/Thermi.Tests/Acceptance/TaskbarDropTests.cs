@@ -257,7 +257,8 @@ public sealed class TaskbarDropTests
     // others keep their size and place; one shown again there squeezes none, the one before it held back over the app
     // buttons only while it shows, so hiding it again puts that one back where it was. Touching is no overlap, so a move
     // that ends where the next begins fits, as one a pixel over would not.
-    [Theory] // Rows: a reproduction each, of QA round 5 and 6 and a bug: shrink, show, drop, hide, a move without room, touching and a pixel over, a duplicate
+    // A duplicate moves the overlays after it along the list, never on the taskbar.
+    [Theory] // Rows: a reproduction each, of QA rounds 5 and 6 and #63: shrink, show, drop, hide, no room, touching, a pixel over, two duplicates
     [InlineData("1000 1400 free", "size 0 2,hide 0", "- 1608 100")]
     [InlineData("1000 1400", "size 0 2,size 0 1", "1000 1608")]
     [InlineData("1000 1400", "hide 1,size 0 2,show 1", "1000 1608")]
@@ -269,6 +270,7 @@ public sealed class TaskbarDropTests
     [InlineData("1700 tray", "hide 1,size 1 2,show 1", "1594 1902")]
     [InlineData("1700 tray", "hide 1,size 1 2,show 1,hide 1", "1700 -")]
     [InlineData("free 1000 tray", "size 2 4,dup 0", "100 2252 1000 1308")]
+    [InlineData("1000 1308 tray", "size 1 2,size 0 2,dup 0", "1000 1952 1308 1902")]
     public void AnOverlayMovesOnlyWhenThePersonMovesIt(string overlays, string edits, string shown)
     {
         // With their items' ids, as every saved overlay has them, so a duplicate's new ids are its own.
@@ -294,7 +296,7 @@ public sealed class TaskbarDropTests
             }
 
             (before, configs) = (configs, [.. settled.Config.Overlays]);
-            boxes = Fitted(configs, boxes);
+            boxes = Fitted(configs, [.. TaskbarRow.Matched(before, configs, (had, at) => had == at).Select(had => had >= 0 ? boxes[had] : null)]);
             history.Record(new ThermiConfig { Overlays = before }, new ThermiConfig { Overlays = configs });
         }
 
