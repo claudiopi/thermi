@@ -6,7 +6,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 
 | Folder | What lives there |
 | --- | --- |
-| `Overlay` | The overlay process: its hidden host window, one layered window per overlay, the mouse, the hotkeys and the pipe's client. |
+| `Overlay` | The overlay process: its hidden host window, one layered window per overlay and per copy of a mirrored one, the mouse, the hotkeys and the pipe's client. |
 | `Painting` | Draws what Core's `OverlayLook` says with GDI+, for the screen, `thermi preview` and `thermi-cli preview`, "Copy as image" and the window's preview alike. |
 | `Gestures` | An overlay's gestures on Windows around `Thermi.App`'s decisions: the hold's timer, Esc while pressed, the window moved, and what a drag shows, its ghost, snap marks and cursor. |
 | `Tray` | The tray icons, their painter and the overlay's menus. |

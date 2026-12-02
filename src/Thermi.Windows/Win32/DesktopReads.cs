@@ -12,7 +12,8 @@ namespace Thermi.Windows.Win32;
 /// </summary>
 /// <param name="highContrast">High contrast as Windows answers it, unless a test answers for it.</param>
 /// <param name="animations">Whether Windows' animation effects are on, as it answers, unless a test answers for it.</param>
-internal sealed class DesktopReads(Func<HighContrastColors?>? highContrast = null, Func<bool>? animations = null)
+/// <param name="given">The monitors, as Windows lists them, unless a test gives monitors that are not there.</param>
+internal sealed class DesktopReads(Func<HighContrastColors?>? highContrast = null, Func<bool>? animations = null, Func<IReadOnlyList<Screen>>? given = null)
 {
     private IReadOnlyList<ListedMonitor>? _monitors;
     private bool? _lightTaskbar;
@@ -24,6 +25,11 @@ internal sealed class DesktopReads(Func<HighContrastColors?>? highContrast = nul
     /// <summary>The monitors as they are now.</summary>
     public IReadOnlyList<Screen> Screens()
     {
+        if (given is not null)
+        {
+            return given();
+        }
+
         _monitors ??= Desktop.Monitors();
         var screens = Desktop.OnTaskbars(_monitors, out var stale);
         if (stale)

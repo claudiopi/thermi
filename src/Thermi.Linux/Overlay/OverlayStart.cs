@@ -41,7 +41,7 @@ internal static class OverlayStart
     // How long the notice's server has to take it, past which thermi ends without it, as every server answers in far less.
     private static readonly TimeSpan NoticeBound = TimeSpan.FromSeconds(5);
 
-    // The service's readings with the game's sensors and the ping added, as the window and thermi-cli read them.
+    // The service's readings with the game's sensors and the ping added.
     private static (PingFeed Sensors, GameFeed Games) SensorsOf(TimeProvider time, ILoggerFactory logs)
     {
         var games = new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()));

@@ -10,7 +10,8 @@ namespace Thermi.Linux.Frames;
 /// What a process that presents is, from its files under <c>/proc</c>, the person's own: the program it runs, and whether
 /// the PC knows it as a game, as it lies in a launcher's library (<see cref="GameLibraries"/>) or Steam started it, which
 /// names its app in the process's environment. A game under Wine or Proton runs Wine's loader, so its program is the
-/// Windows path Wine was given, which lies in the library as on Windows. Reading another's command line or environment
+/// Windows path Wine was given, which lies in the library as on Windows, while Proton's own loader lies there too. The
+/// service tells no parent on Linux, so a process is named by its own program. Reading another's command line or environment
 /// waits on its memory, which a hung or hostile process can hold, so they are read on a thread of their own and the name
 /// comes a second later; only so much of each is read.
 /// </summary>
@@ -32,7 +33,7 @@ internal sealed class AppProcesses
     private readonly AppNames _names;
     private readonly ConcurrentDictionary<int, AppName> _read = new();
     private readonly ConcurrentDictionary<int, bool> _reading = new();
-    private readonly Dictionary<int, (bool Thermi, int Parent, DateTimeOffset At)> _known = [];
+    private readonly Dictionary<int, (bool Thermi, DateTimeOffset At)> _known = [];
 
     public AppProcesses(TimeProvider time)
     {
@@ -40,15 +41,12 @@ internal sealed class AppProcesses
         _names = new AppNames(time, Named);
     }
 
-    public AppName NameOf(FrameRate rate, Func<int, bool> hasWindow) => _names.NameOf(WithParent(rate), hasWindow);
-
-    /// <summary>The rate with the process that started its own, from <c>/proc</c>, which the service does not tell on Linux.</summary>
-    public FrameRate WithParent(FrameRate rate) => rate.Parent != 0 ? rate : rate with { Parent = Known(rate.Process).Parent };
+    public AppName NameOf(FrameRate rate, Func<int, bool> hasWindow) => _names.NameOf(rate, hasWindow);
 
     public bool IsThermi(int process) => process == Environment.ProcessId || Known(process).Thermi;
 
-    // Whether it is thermi and its parent, kept a minute, as both are asked of every window each second.
-    private (bool Thermi, int Parent, DateTimeOffset At) Known(int process)
+    // Whether it is thermi, kept a minute, as it is asked of every window each second.
+    private (bool Thermi, DateTimeOffset At) Known(int process)
     {
         var now = _time.GetUtcNow();
         if (_known.TryGetValue(process, out var known) && now - known.At < Kept)
@@ -61,7 +59,7 @@ internal sealed class AppProcesses
             _known.Remove(stale);
         }
 
-        known = (Ours is not null && Program(process) == Ours, Parent(process), now);
+        known = (Ours is not null && Program(process) == Ours, now);
         _known[process] = known;
         return known;
     }
@@ -77,8 +75,14 @@ internal sealed class AppProcesses
         {
             _ = Task.Run(() =>
             {
-                _read[process] = Read(process);
-                _reading.TryRemove(process, out _);
+                try
+                {
+                    _read[process] = Read(process);
+                }
+                finally
+                {
+                    _reading.TryRemove(process, out _);
+                }
             });
         }
 
@@ -93,7 +97,7 @@ internal sealed class AppProcesses
         var shown = (windows ?? program)?.Split(Separators)[^1];
         return new AppName(
             shown?[..Math.Min(shown.Length, LongestName)],
-            GameLibraries.Holds(program) || GameLibraries.Holds(windows) || SteamApp(process));
+            GameLibraries.Holds(windows ?? program) || SteamApp(process));
     }
 
     private static string? Program(int process)
@@ -105,19 +109,6 @@ internal sealed class AppProcesses
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
-        }
-    }
-
-    private static int Parent(int process)
-    {
-        try
-        {
-            return File.ReadLines(Proc(process, "status")).FirstOrDefault(line => line.StartsWith("PPid:", StringComparison.Ordinal)) is { } line
-                && int.TryParse(line.AsSpan("PPid:".Length).Trim(), CultureInfo.InvariantCulture, out var parent) ? parent : 0;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return 0;
         }
     }
 

@@ -10,7 +10,7 @@ namespace Thermi.Linux.Tests.Frames;
 /// </summary>
 public sealed class GameInFrontTests
 {
-    private static readonly TestMonitor Monitor = new(1920, 1080);
+    private static readonly TestMonitor Monitor = new(1280, 720);
 
     public enum Desktop
     {
@@ -52,7 +52,9 @@ public sealed class GameInFrontTests
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 3);
+        // The other counts once the service tells its rate, from which a wrongful takeover would take HeldFor seconds.
+        await FasterAsync(layer, other, cancel);
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
         var takes = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
@@ -71,11 +73,33 @@ public sealed class GameInFrontTests
         Assert.Contains("AccessDenied", asked?.Error ?? "AccessDenied", StringComparison.Ordinal);
     }
 
-    // A new window takes the keys as it maps on Wayland, which lets no tool give them.
-    private static async Task<Ran> FrontAsync(OwnSession session, Desktop desktop, int process, CancellationToken cancel) =>
-        desktop == Desktop.X11
-            ? await session.RunAsync("xdotool", ["search", "--sync", "--pid", Invariant(process), "windowactivate", "--sync"], cancel: cancel)
-            : new Ran(0, "", "");
+    // A new window takes the keys as it maps on Wayland, which lets no tool give them. xdotool takes what follows a search
+    // as its pattern, so the window it finds is activated by a call of its own.
+    private static async Task<Ran> FrontAsync(OwnSession session, Desktop desktop, int process, CancellationToken cancel)
+    {
+        if (desktop != Desktop.X11)
+        {
+            return new Ran(0, "", "");
+        }
+
+        var found = await session.RunAsync("xdotool", ["search", "--sync", "--onlyvisible", "--pid", Invariant(process)], cancel: cancel);
+        var window = found.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return window is null ? found with { Exit = 1 } : await session.RunAsync("xdotool", ["windowactivate", "--sync", window], cancel: cancel);
+    }
+
+    // Seconds enough for the layer's steady second and the tally's; past them the other never presented faster.
+    private static async Task FasterAsync(LayerRun layer, int process, CancellationToken cancel)
+    {
+        for (var second = 0; second < 15; second++)
+        {
+            if ((await layer.RatesOfAsync(process, 1, cancel)).Any(rate => rate.Fps > 75))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"The service told no rate above 75 for {process}.");
+    }
 
     [Fact(Skip = "Waiting for its code")]
     public void ThePackageBringsTheLayer() => Assert.Fail("The layer in the packages is block B5's.");

@@ -40,10 +40,9 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
 
     public IReadOnlyList<AppWindow> Windows(FrameRate rate)
     {
-        var parent = processes.WithParent(rate).Parent;
         return
         [
-            .. _windows.Where(window => window.Shown && (window.Process == rate.Process || window.Process == parent)
+            .. _windows.Where(window => window.Shown && (window.Process == rate.Process || window.Process == rate.Parent)
                     && !processes.IsThermi(window.Process))
                 .Select(window => new AppWindow(window.Monitor, window.Fills, window.Process == rate.Process)),
         ];
