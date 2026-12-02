@@ -14,8 +14,11 @@ namespace Thermi.Linux.Overlay;
 /// </summary>
 internal sealed class SnapMarks : IDragMarks
 {
-    /// <summary>The first id of a mark's, past every overlay's.</summary>
-    public const uint FirstId = ThermiConfig.MaxOverlays;
+    /// <summary>
+    /// The first id of a mark's, past every overlay's and copy's surface, which count up from 0, and below the ghost's and
+    /// the tooltips', which count down from the top.
+    /// </summary>
+    public const uint FirstId = 1u << 31;
 
     private const double Border = 2;
     private const double Fill = 40 / 255.0;
