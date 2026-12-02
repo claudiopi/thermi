@@ -368,7 +368,8 @@ jobs:
       # layer is built with for 32-bit x86 and arm64.
       - if: steps.ready.outputs.ready == 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common             gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common \
+            gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # A version the bucket has published already, by a run whose AUR push failed, is only pushed to the AUR now.
       - id: sync
         if: steps.ready.outputs.ready == 'true'

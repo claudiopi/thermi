@@ -39,7 +39,7 @@
     {
       "id": "A6",
       "covers": ["R5"],
-      "description": "Given a clean Ubuntu container with the Vulkan loader and lavapipe, when thermi-sensors is installed alone, then the built thermi package, then removed, then the loader loads thermi's amd64 layer into vulkaninfo with thermi installed, and none with thermi-sensors alone or after the removal; the 32-bit x86 library beside it is x86's, its manifest says so, the arm64 package holds arm64's alone, and the file beside the library belongs to the service's user. Every distribution's package installs the same files, as ThePackagesInstallWhatTheySay checks.",
+      "description": "Given a clean container of the oldest Ubuntu with the Vulkan loader and lavapipe, when thermi-sensors is installed alone, then the built thermi package, then removed, then the loader loads thermi's amd64 layer into vulkaninfo with thermi installed, and none with thermi-sensors alone or after the removal; the 32-bit x86 library beside it is x86's, its manifest says so, and the arm64 package holds arm64's alone. Every distribution's package installs the same files, the file beside the library given to the service's user, as ThePackagesInstallWhatTheySay checks.",
       "check": "ThePackageBringsTheLayer",
       "passes": false
     },

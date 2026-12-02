@@ -12,11 +12,12 @@
 
   <ItemGroup>
     <ThermiFramesLayerSource Include="$(MSBuildThisFileDirectory)*.c;$(MSBuildThisFileDirectory)*.h" />
-    <!-- A library without the CET or BTI mark turns shadow stacks or branch targets off for the whole game it loads into.
+    <!-- A 64-bit library without the CET or BTI mark turns shadow stacks or branch targets off for the whole game it loads
+         into, so the linker fails where any of its parts lacks the mark; Linux keeps no shadow stack for a 32-bit process.
          Each compiler is named by its target, which a PC of that processor has as its own and another has as a cross one. -->
-    <ThermiFramesLayerTarget Include="X64" Compiler="x86_64-linux-gnu-gcc" Flags="-fcf-protection=full" Library="libthermi_frames.so" Runtime="linux-x64" />
-    <ThermiFramesLayerTarget Include="X86" Compiler="i686-linux-gnu-gcc" Flags="-fcf-protection=full" Library="libthermi_frames_32.so" Runtime="linux-x64" />
-    <ThermiFramesLayerTarget Include="Arm64" Compiler="aarch64-linux-gnu-gcc" Flags="-mbranch-protection=standard" Library="libthermi_frames.so" Runtime="linux-arm64" />
+    <ThermiFramesLayerTarget Include="X64" Compiler="x86_64-linux-gnu-gcc" Flags="-fcf-protection=full -Wl,-z,cet-report=error" Library="libthermi_frames.so" Runtime="linux-x64" />
+    <ThermiFramesLayerTarget Include="X86" Compiler="i686-linux-gnu-gcc" Flags="" Library="libthermi_frames_32.so" Runtime="linux-x64" />
+    <ThermiFramesLayerTarget Include="Arm64" Compiler="aarch64-linux-gnu-gcc" Flags="-mbranch-protection=standard -Wl,-z,bti-report=error" Library="libthermi_frames.so" Runtime="linux-arm64" />
   </ItemGroup>
 
   <Target Name="BuildThermiFramesLayer" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"

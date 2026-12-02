@@ -109,6 +109,8 @@ public sealed partial class PackageTests
         var loaded = await pc.RunAsync(Tool.Load(), cancel);
         var unclaimed = await pc.MustAsync(tool.Unclaimed(), cancel);
         var files = (await pc.MustAsync(tool.Files(), cancel)).Split('\n');
+        // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's.
+        var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         var signed = await pc.RunAsync(tool.SignedRepository(), cancel);
         var arm64 = await pc.RunAsync(tool.Arm64(), cancel);
         var profile = await pc.RunAsync(tool.AppArmor(), cancel);
@@ -155,6 +157,7 @@ public sealed partial class PackageTests
         // Each file spec.md lists is among the package's; the rest, the libraries it holds and the docs a distribution
         // asks of every package, may be there too.
         Assert.Empty(SensorsFiles.Concat(ThermiFiles).Except(files, StringComparer.Ordinal));
+        Assert.Equal("thermi", trusted.Out.Trim());
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal("inactive", fallback.Out.Trim());
