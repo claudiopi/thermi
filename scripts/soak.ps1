@@ -4,16 +4,17 @@
 Watches thermi's processes for hours and fails when one of them grows: the check that thermi leaks nothing before a release.
 
 .DESCRIPTION
-thermi runs all day, so a leak of a few kilobytes a minute is gigabytes in a month: a run of 60 s, as measure.ps1's,
+thermi runs all day, so a leak of 20 kB a minute is most of a gigabyte in a month: a run of 60 s, as measure.ps1's,
 cannot see it. Once every -Every seconds for -Minutes, it writes one line per part of thermi to -Out, a CSV: the processes
 it found, their private and resident memory, handles (on Linux, open files), threads, and on Windows GDI and USER objects,
 on Linux Pss. A part is every process of one role, summed, so a child the host replaces, as the GPUs' process each 10
 minutes, or a window opened again, stays one series.
 
-Windows parts: the overlay, the settings window, its WebView2 processes, the thermi-sensors service, its GPUs' process,
-and the thermi-elevated service while it runs. GDI and USER objects are read only in the session it runs in. Linux
-parts: the overlay, the settings window, its WebKit processes, and the service; the service's Pss and open files are
-read with `sudo -n` when this user may not read them.
+Windows parts: the overlay, the settings window, its WebView2 processes, the sensor host, the thermi-sensors service or
+a per-user one, its GPUs' process, the thermi-elevated service and its helper while they run a fix, and thermi-cli, as
+an agent's MCP server. GDI and USER objects are read only in the session it runs in. Linux parts: the overlay, the
+settings window, its WebKit processes, the service and thermi-cli; the service's memory and open files are read with
+`sudo -n` when this user may not read them.
 
 With -Window it opens the settings window every 5 minutes and closes it 2 minutes later, as a person does: in the session
 that shows the overlay, since a window opened from a service's or SSH's session draws on no desktop, and on Windows
@@ -24,7 +25,9 @@ flat. A least squares line over the last -Fit minutes may grow, over those minut
 2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, 2 % of its mean, or three standard errors of
 the line when more; and the median of the last 30 minutes may pass that of the 30 before by no more than that, or
 three standard deviations of the samples around the line. A part started again once or twice, as the service restarted
-by hand, is judged from -WarmUp minutes after its last start. Exits 1 when one grows.
+by hand, is judged from -WarmUp minutes after its last start; the overlay or the service started more often, or gone
+before the end, may have crashed of a leak, and fails. Exits 1 when one grows, or when the overlay, the service or
+with -Window the window was not watched long enough, or their memory could not be read.
 #>
 param(
     [int]$Minutes = 210,
@@ -43,6 +46,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'thermi-processes.ps1')
 $counters = 'PrivateMB', 'ResidentMB', 'PssMB', 'Handles', 'Gdi', 'User', 'Threads'
 $floors = @{ PrivateMB = 2; ResidentMB = 2; PssMB = 2; Handles = 20; Gdi = 5; User = 5; Threads = 3 }
 $share = 0.02
@@ -57,46 +61,19 @@ if ($IsWindows) {
         '[DllImport("user32.dll")] public static extern uint GetGuiResources(System.IntPtr process, uint flags);')
 }
 
-# Every process of $Roots and their children's children, by parent id.
-function Get-Tree([object[]]$All, [int[]]$Roots) {
-    $tree = [System.Collections.Generic.List[int]]::new()
-    $Roots | Where-Object { $_ } | ForEach-Object { $tree.Add($_) }
-    $grew = $true
-    while ($grew) {
-        $grew = $false
-        foreach ($each in $All) {
-            if ($tree.Contains([int]$each.Parent) -and -not $tree.Contains([int]$each.Id)) {
-                $tree.Add([int]$each.Id)
-                $grew = $true
-            }
-        }
-    }
-    @($tree | Where-Object { $Roots -notcontains $_ })
-}
-
-# The service's command lines are an administrator's to read: without, its one child is its GPUs' process, as in
-# measure.ps1, and while an update's watchdog runs beside it, none is told apart.
-function Get-GpuProcess([object[]]$All, $Service) {
-    $children = @($All | Where-Object { $Service -and $_.Parent -eq $Service -and $_.Name -eq 'thermi-sensors.exe' })
-    $named = @($children | Where-Object Line -Match '\s--gpus(\s|$)')
-    if ($named.Count -eq 1) { $named[0].Id } elseif ($children.Count -eq 1 -and -not $children[0].Line) { $children[0].Id }
-}
-
 function Get-WindowsParts {
-    $all = Get-CimInstance Win32_Process | ForEach-Object {
-        [pscustomobject]@{ Id = [int]$_.ProcessId; Parent = [int]$_.ParentProcessId; Name = $_.Name; Path = $_.ExecutablePath; Line = "$($_.CommandLine)" }
-    }
-    $mine = @($all | Where-Object Path -EQ $Exe)
-    $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object Id)
-    $service = (Get-CimInstance Win32_Service -Filter "Name='thermi-sensors'" -ErrorAction SilentlyContinue).ProcessId
+    $found = Find-Thermi $Exe
     $elevated = (Get-CimInstance Win32_Service -Filter "Name='thermi-elevated'" -ErrorAction SilentlyContinue).ProcessId
+    # The elevated service's helper, the thermi.exe beside it that runs its fixes.
+    $helpers = $found.All | Where-Object { $_.Name -eq 'thermi.exe' -and $_.CommandLine -match '\selevated(\s|$)' } | ForEach-Object { [int]$_.ProcessId }
     [ordered]@{
-        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview|cpu-load)(\s|$)' | ForEach-Object Id)
-        Window = $window
-        WebView2 = Get-Tree $all $window
-        Service = @($service | Where-Object { $_ })
-        'GPU process' = @(Get-GpuProcess $all $service)
-        Elevated = @($elevated | Where-Object { $_ })
+        Overlay = $found.Overlay
+        Window = $found.Window
+        WebView2 = $found.Tree
+        Service = @($found.Service | Where-Object { $_ })
+        'GPU process' = @($found.Gpus.ProcessId | Where-Object { $_ })
+        Elevated = @(@($elevated) + @($helpers) | Where-Object { $_ })
+        Agent = @($found.All | Where-Object Name -EQ 'thermi-cli.exe' | ForEach-Object { [int]$_.ProcessId })
     }
 }
 
@@ -105,15 +82,16 @@ function Get-LinuxParts {
         $status = Get-Content "/proc/$($_.Name)/status" -Raw -ErrorAction SilentlyContinue
         if ($status -notmatch '(?m)^Name:\s+(\S+)[\s\S]*^PPid:\s+(\d+)') { return }
         $line = (Get-Content "/proc/$($_.Name)/cmdline" -Raw -ErrorAction SilentlyContinue) -replace "`0", ' '
-        [pscustomobject]@{ Id = [int]$_.Name; Parent = [int]$Matches[2]; Name = $Matches[1]; Line = "$line" }
+        [pscustomobject]@{ ProcessId = [int]$_.Name; ParentProcessId = [int]$Matches[2]; Name = $Matches[1]; Line = "$line" }
     }
     $mine = @($all | Where-Object { $_.Name -eq 'thermi' })
-    $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object Id)
+    $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object ProcessId)
     [ordered]@{
-        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview)(\s|$)' | ForEach-Object Id)
+        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview)(\s|$)' | ForEach-Object ProcessId)
         Window = $window
-        WebKit = Get-Tree $all $window
-        Service = @($all | Where-Object Name -EQ 'thermi-sensors' | Where-Object Line -NotMatch '\s--' | ForEach-Object Id)
+        WebKit = @(Get-Descendants $all $window)
+        Service = @($all | Where-Object Name -EQ 'thermi-sensors' | Where-Object Line -NotMatch '\s--' | ForEach-Object ProcessId)
+        Agent = @($all | Where-Object Name -EQ 'thermi-cli' | ForEach-Object ProcessId)
     }
 }
 
@@ -168,8 +146,10 @@ function Write-Sample([datetime]$Start) {
                 $counters | ForEach-Object { $sums[$_] += $each[$_] }
                 $id
             })
-        $row = [ordered]@{ Time = $at.ToString('o'); Minute = [Math]::Round(($at - $Start).TotalMinutes, 2); Part = $part; Processes = $read.Count }
-        $counters | ForEach-Object { $row[$_] = [Math]::Round($sums[$_], 2) }
+        # Numbers are written as -Judge reads them, with a point, whatever this PC's culture.
+        $number = { param($value) ([Math]::Round($value, 2)).ToString([cultureinfo]::InvariantCulture) }
+        $row = [ordered]@{ Time = $at.ToString('o'); Minute = & $number ($at - $Start).TotalMinutes; Part = $part; Processes = $read.Count }
+        $counters | ForEach-Object { $row[$_] = & $number $sums[$_] }
         $row.Ids = $read -join ' '
         [pscustomobject]$row | Export-Csv $Out -Append
     }
@@ -180,14 +160,20 @@ function Get-WindowIds { @($(if ($IsWindows) { Get-WindowsParts } else { Get-Lin
 # The process started may only ask the running overlay, which starts the window as a child of its own.
 function Open-Window { $null = Start-Process $Exe -ArgumentList 'settings' }
 
-# Closed as a person closes it: its window on Windows, SIGTERM on Linux, which thermi takes as its own close.
+# Closed as a person closes it: its window on Windows, SIGTERM on Linux, which thermi takes as its own close. Says how
+# many windows did not close, which stops the cycle the run was to test.
 function Close-Window {
+    $stuck = 0
     foreach ($id in Get-WindowIds) {
         $process = Get-Process -Id $id -ErrorAction SilentlyContinue
         if (-not $process) { continue }
         if ($IsWindows) { $null = $process.CloseMainWindow() } else { & kill -TERM $id }
-        if (-not $process.WaitForExit(30000)) { Write-Host "The settings window $id did not close in 30 s." }
+        if (-not $process.WaitForExit(30000)) {
+            Write-Host "The settings window $id did not close in 30 s."
+            $stuck++
+        }
     }
+    $stuck
 }
 
 # The least squares line of $Y over $X: its slope per unit of $X, and how far the points scatter around it.
@@ -206,9 +192,22 @@ function Get-Fit([double[]]$X, [double[]]$Y) {
 # When a part's processes settled: -WarmUp minutes after its last start, for one started again once or twice, as the
 # service restarted by hand, whose warm-up would read as growth; from the run's start for one replaced as it runs, as
 # the GPUs' process and the window.
+function Get-Starts([object[]]$Rows) {
+    @(for ($i = 1; $i -lt $Rows.Count; $i++) { if ($Rows[$i].Ids -ne $Rows[$i - 1].Ids) { [double]$Rows[$i].Minute } })
+}
+
 function Get-Settled([object[]]$Rows) {
-    $starts = @(for ($i = 1; $i -lt $Rows.Count; $i++) { if ($Rows[$i].Ids -ne $Rows[$i - 1].Ids) { [double]$Rows[$i].Minute } })
+    $starts = Get-Starts $Rows
     if ($starts.Count -ge 1 -and $starts.Count -le 2) { $starts[-1] + $WarmUp } else { $WarmUp }
+}
+
+# Why a part that must be judged cannot be: started three times or more, or gone ten minutes before the run's end, as a
+# crash leaves it, or its memory unread, as when sudo asked for a password.
+function Get-Unjudged([object[]]$Rows, [double]$Last) {
+    $starts = (Get-Starts $Rows).Count
+    if ($starts -gt 2) { return "started again $starts times" }
+    if ([double]$Rows[-1].Minute -lt $Last - 10) { return "gone at minute $($Rows[-1].Minute)" }
+    if (-not ($Rows | Where-Object { [double]$_.PrivateMB -gt 0 })) { return 'memory unread' }
 }
 
 # The median of $Values, by nearest rank, or null for none.
@@ -218,14 +217,27 @@ function Get-Middle([double[]]$Values) {
     $sorted[[Math]::Ceiling(0.5 * $sorted.Count) - 1]
 }
 
+# Each part's each counter, flat or growing. The overlay and the service, and with -Window the window, must have run
+# long enough to be judged, or nothing was watched; another part seen too little, as the elevated service, which ends
+# with its fix, or an agent's command, is only said to be.
 function Get-Verdict([string]$Csv) {
     $rows = @(Import-Csv $Csv | Where-Object { [int]$_.Processes -gt 0 })
     $last = ($rows | ForEach-Object { [double]$_.Minute } | Measure-Object -Maximum).Maximum
-    foreach ($group in $rows | Group-Object Part) {
+    $groups = @($rows | Group-Object Part)
+    $required = @('Overlay', 'Service') + @(if ($Window) { 'Window' })
+    $required | Where-Object { $groups.Name -notcontains $_ } | ForEach-Object { [pscustomobject]@{ Part = $_; Counter = '-'; Verdict = 'missing' } }
+    foreach ($group in $groups) {
         $settled = @($group.Group | Where-Object { [double]$_.Minute -ge (Get-Settled $group.Group) })
         $fitted = @($settled | Where-Object { [double]$_.Minute -ge $last - $Fit })
+        # The window is opened again each cycle, and closed at the end, so only the processes that run on are held to it.
+        $unjudged = if ($group.Name -in 'Overlay', 'Service') { Get-Unjudged $group.Group $last }
+        if ($unjudged) {
+            [pscustomobject]@{ Part = $group.Name; Counter = '-'; Verdict = $unjudged }
+            continue
+        }
         if ($fitted.Count -lt 10) {
-            [pscustomobject]@{ Part = $group.Name; Counter = '-'; Verdict = "too few samples ($($fitted.Count))" }
+            $seen = if ($required -contains $group.Name) { 'too few samples' } else { 'seen too little to judge' }
+            [pscustomobject]@{ Part = $group.Name; Counter = '-'; Verdict = "$seen ($($fitted.Count))" }
             continue
         }
         $x = [double[]]@($fitted | ForEach-Object { [double]$_.Minute })
@@ -262,6 +274,7 @@ if (-not $Judge) {
     $end = $start.AddMinutes($Minutes)
     $cycle = 5
     $open = 2
+    $stuck = 0
     Write-Host "Watching thermi for $Minutes minutes into $Out"
     try {
         while ((Get-Date) -lt $end) {
@@ -272,16 +285,17 @@ if (-not $Judge) {
                 $inCycle = $minute % $cycle
                 $shown = (Get-WindowIds).Count -gt 0
                 if ($inCycle -lt $open -and -not $shown) { Open-Window }
-                elseif ($inCycle -ge $open -and $shown) { Close-Window }
+                elseif ($inCycle -ge $open -and $shown) { $stuck += Close-Window }
             }
             $next = $start.AddSeconds([Math]::Ceiling(((Get-Date) - $start).TotalSeconds / $Every) * $Every)
             Start-Sleep -Milliseconds ([Math]::Max(0, ($next - (Get-Date)).TotalMilliseconds))
         }
     }
-    finally { if ($Window) { Close-Window } }
+    finally { if ($Window) { $stuck += Close-Window } }
     $Judge = $Out
 }
 
 $verdict = @(Get-Verdict $Judge)
 $verdict | Format-Table -AutoSize | Out-Host
-if ($verdict | Where-Object Verdict -NE 'flat') { exit 1 }
+if ($stuck) { Write-Host "The settings window did not close $stuck times, so the run tested less than it was to." }
+if ($stuck -or ($verdict | Where-Object { $_.Verdict -ne 'flat' -and $_.Verdict -notlike 'seen too little*' })) { exit 1 }
