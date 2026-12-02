@@ -97,7 +97,8 @@ internal static class McpTools
             Reading("monitors", "The monitors, their bounds and taskbars, in Windows' pixels."));
         yield return McpServerTool.Create(
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Apps), stop),
-            Reading("apps", "The apps running with a window, each a game thermi knows or not, and marked or not, to mark one with edit's fpsApps."));
+            Reading("apps", "The apps running with a window, each a game thermi knows or not, and marked or not. To mark one, edit thermi's fpsApps with "
+                + "the whole list: config's fpsApps, which holds marks of apps not running too, with the new name added."));
         yield return McpServerTool.Create(
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Looks), stop),
             Reading("looks", "The saved looks' names."));

@@ -123,7 +123,7 @@
     {
       "id": "A20",
       "covers": ["R21"],
-      "description": "Given apps running with a window, some known as games and some marked, when an agent runs apps, then each is listed with its name, whether thermi knows it as a game by any of its processes and whether it is marked, once a program, and an edit marks one; ContractTests holds the document to its schema.",
+      "description": "Given apps running with a window, some known as games and some marked, when an agent runs apps, then each is listed with its name, whether thermi knows it as a game by any of its processes and whether it is marked, once a program; ContractTests holds the document to its schema.",
       "check": "AgentsListTheAppsTheyMayMark",
       "passes": true
     },
