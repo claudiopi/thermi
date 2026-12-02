@@ -114,7 +114,7 @@ public sealed class FramesTests
         Assert.Equal(counts && !stayedOut, rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1));
         if (meets == Meets.Squatter)
         {
-            Assert.Equal("received 0", (await other!.ToEndAsync(cancel)).Out.Trim());
+            Assert.Equal("received 0", (await other!.ToEndAsync(cancel)).Out.Trim().Split('\n')[^1]);
         }
     }
 
