@@ -85,15 +85,18 @@ function EmptyNote({ why, plot }: { why: ChartEmpty; plot: Plot }) {
 }
 
 /**
- * The latest reading as a pill beside the knobs, in its level's color, so now is not lost at the line's end. Hidden from
- * screen readers, as the plot's description says it already, and never focused or pressed: it moves nothing.
+ * The latest reading as a pill beside the knobs, outlined in its level's color where the knobs are filled, so it reads as
+ * the reading and not as a third line to drag, and says "now" before it. Hidden from screen readers, as the plot's
+ * description says it already, and never focused or pressed: it moves nothing.
  */
 function NowPill({ chart, top }: { chart: ChartView; top: number | null }) {
+  const t = useText();
   const value = latest(chart);
   return value === undefined || top === null ? null : (
     <div className="t-knob-place t-now" style={{ top: `${top}px` }} aria-hidden="true">
-      <div className="t-now-pill" style={{ background: `var(--thermi-${levelAt(chart, value)})` }}>
-        {chart.nowText}
+      <div className="t-now-pill" style={{ color: `var(--thermi-${levelAt(chart, value)})` }}>
+        <span className="t-now-word">{t('UiText.ChartNow')}</span>
+        <span>{chart.nowText}</span>
       </div>
     </div>
   );

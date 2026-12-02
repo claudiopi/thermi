@@ -245,7 +245,7 @@ public enum UiText
     /// <summary>The name of the chart's "…" button.</summary>
     ChartActions,
 
-    /// <summary>The chart's axis at its end, and a point of the chart at this second.</summary>
+    /// <summary>The chart's axis at its end, a point of the chart at this second, and the word before the latest reading in its pill.</summary>
     ChartNow,
 
     /// <summary>The name of an item's chart on a span of the history: the item's name.</summary>

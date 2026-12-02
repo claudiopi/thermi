@@ -4,8 +4,8 @@ import type { ChartView, Level, Line } from '../bridge/bridge.g';
 // the knobs sit and which second a point across it is. The values, their points' texts, the range and the colors are the
 // C# side's; this only places them.
 
-/** The knobs' column beside the plot, as wide as the widest knob's text. */
-export const knobColumn = 64;
+/** The knobs' column beside the plot, as wide as the now's pill with its longest word and value, "ahora 100 °C" or the pseudo-language's. */
+export const knobColumn = 88;
 /** The gap between the plot and the knobs, which chart.css' `.t-knob-place` leaves, that the now's stroke crosses to its pill. */
 export const knobGap = 8;
 /**
