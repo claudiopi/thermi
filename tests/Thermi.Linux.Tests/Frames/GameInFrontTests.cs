@@ -89,6 +89,7 @@ public sealed class GameInFrontTests
         Assert.Contains(refused, asked, StringComparison.Ordinal);
         Assert.True(read > 0, $"thermi-cli read {read} as the game's FPS");
         Assert.Null(alone);
+        Assert.Equal(UnixFileMode.None, File.GetUnixFileMode(folder) & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
     }
 
     // Only the overlay may ask the desktop, so thermi-cli, as the settings window, reads the game the running overlay picked,
