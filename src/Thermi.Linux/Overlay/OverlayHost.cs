@@ -288,7 +288,8 @@ internal sealed class OverlayHost : IDisposable
         var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).Concat(dropped).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
-        // As on Windows, the hotkeys wait for the file: a key taken from another program is no edit to show before it lands.
+        // As on Windows, what the window shows before its write lands is only painted: the hotkeys are taken at the next paint
+        // of the settings, not at each step of a drag, which would fight other programs for their keys.
         if (!live)
         {
             sent.Add(_desk.Hotkeys.Update(config));

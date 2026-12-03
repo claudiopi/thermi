@@ -22,7 +22,7 @@ Spec 002 has a slider's change show on the overlay within 300 ms. The settings w
 
 - A slider dragged moves the overlay at up to 33 paints a second, as the window shows it, whatever the disk is doing.
 - The overlay may show an edit that never lands, as on a read-only file, until the window says so, once its quick tries failed, and then shows the file. A write the store tries again at once says nothing, so the overlay never flicks back to the file meanwhile.
-- A drag or hotkey of the overlay's own that is written while the window's edit waits shows the file from then, with it, and the window's edit again as its write lands.
+- A drag or hotkey of the overlay's own that is written while the window's edit waits shows the file from then, with it. A window still dragging a slider then may show its own settings without it for a moment, until the window reads the file again.
 - The window sends the whole file's text, a few KB, at most 33 times a second while a slider moves, well under the 1 MB cap.
 - Each OS's host adds the kind to what it carries: its name is in `WindowMessages.Names`.
 
