@@ -347,15 +347,15 @@ internal sealed class TestMac : IAsyncDisposable
     private async Task TakenAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
-        for (var second = 0; second < Bound.Line.TotalSeconds && hit != thermi.Id; second++)
+        for (var second = 0; second < Bound.Line.TotalSeconds && hit.Pid != thermi.Id; second++)
         {
             await PaintedAsync(thermi, cancel).ConfigureAwait(false);
             hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
         }
 
-        if (hit != thermi.Id)
+        if (hit.Pid != thermi.Id)
         {
-            throw new TimeoutException($"The window server gives a press at {at.X},{at.Y} to the process {hit}, where thermi's overlay takes it.");
+            throw new TimeoutException($"The window server gives a press at {at.X},{at.Y} to the process {hit.Said}, where thermi's {thermi.Id} takes it.");
         }
     }
 }

@@ -90,11 +90,12 @@ internal static class Input
         }
         function hit(x, y) {
           const height = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
-          const number = $.NSWindow.windowNumberAtPointBelowWindowWithWindowNumber($.NSMakePoint(x, height - y), 0);
+          const number = Number($.NSWindow.windowNumberAtPointBelowWindowWithWindowNumber({ x: x, y: height - y }, 0));
           const listed = number > 0 ? ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(8, number))) || [] : [];
-          return listed.length > 0 ? listed[0].kCGWindowOwnerPID : 0;
+          return `${listed.length > 0 ? listed[0].kCGWindowOwnerPID : 0} window ${number} of a screen ${height} high`;
         }
         function run() {
+          $.NSApplication.sharedApplication;
           const input = $.NSFileHandle.fileHandleWithStandardInput;
           let pending = '';
           for (;;) {
@@ -209,11 +210,14 @@ internal static class Input
         return [.. steps, .. letGo ? [Mouse(LeftUp, to.X, to.Y, modifiers)] : Array.Empty<string>()];
     }
 
-    /// <summary>The process whose window a press at <paramref name="x"/>, <paramref name="y"/> would reach now, or 0 for none.</summary>
-    public static async Task<int> HitAsync(OwnSession session, int x, int y, CancellationToken cancel)
+    /// <summary>
+    /// The process whose window a press at <paramref name="x"/>, <paramref name="y"/> would reach now, or 0 for none, and
+    /// what the window server said of it.
+    /// </summary>
+    public static async Task<(int Pid, string Said)> HitAsync(OwnSession session, int x, int y, CancellationToken cancel)
     {
-        var said = await AskAsync(session, Invariant($"hit {x} {y}"), "hit ", cancel).ConfigureAwait(false);
-        return int.Parse(said["hit ".Length..], CultureInfo.InvariantCulture);
+        var said = (await AskAsync(session, Invariant($"hit {x} {y}"), "hit ", cancel).ConfigureAwait(false))["hit ".Length..];
+        return (int.Parse(said.Split(' ')[0], CultureInfo.InvariantCulture), said);
     }
 
     // Each session's poster.
