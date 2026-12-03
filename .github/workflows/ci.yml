@@ -236,32 +236,35 @@ jobs:
       # A game in Steam's container runs in a user namespace of its own, which Ubuntu 24.04 lets only programs AppArmor names
       # make, bubblewrap not among them; the tests would prove only that refusal.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # The package tests' containers install from the same mirrors, so what their apt downloads is kept too, a folder per
-      # distribution, which each container checks against its signed index before it takes a file (tests/Thermi.Linux.Tests/Container.cs).
-      - id: container-apt
+      # The package tests' containers install from the same mirrors, so what their apt and dnf download is kept too, a folder
+      # per distribution, whose files each container's package tool checks against its signed index before it installs one
+      # (tests/Thermi.Linux.Tests/Container.cs).
+      - id: container-packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/container-apt
-          key: container-apt-
-          restore-keys: container-apt-
+          path: ~/container-packages
+          key: container-packages-
+          restore-keys: container-packages-
       - run: |
-          mkdir -p ~/container-apt && touch ~/container-apt.before
-          THERMI_APT_CACHE="$HOME/container-apt" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
-      # Saved whatever the tests ended with, under a name of what it holds, when that differs from what was restored.
-      - id: container-apt-key
+          mkdir -p ~/container-packages && touch ~/container-packages.before
+          THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # Saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was restored:
+      # the indexes beside them go along, and a container takes newer ones itself when they are too old.
+      - id: container-packages-key
         if: always()
         run: |
-          for folder in ~/container-apt/*/; do
+          for folder in ~/container-packages/*/; do
             [ -d "$folder" ] || continue
-            new=$(find "$folder" -name '*.deb' -newer ~/container-apt.before | wc -l)
-            echo "$(basename "$folder"): $(find "$folder" -name '*.deb' | wc -l) kept, $new of them new"
+            new=$(find "$folder" \( -name '*.deb' -o -name '*.rpm' \) -newer ~/container-packages.before | wc -l)
+            echo "$(basename "$folder"): $(find "$folder" \( -name '*.deb' -o -name '*.rpm' \) | wc -l) kept, $new of them new"
           done
-          echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: always() && steps.container-apt-key.outputs.key != steps.container-apt.outputs.cache-matched-key
+          kept=$(find ~/container-packages \( -name '*.deb' -o -name '*.rpm' \) -printf '%P\n' | sort | sha256sum | cut -c1-16)
+          echo "key=container-packages-$kept" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.container-packages-key.outputs.key != steps.container-packages.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/container-apt
-          key: ${{ steps.container-apt-key.outputs.key }}
+          path: ~/container-packages
+          key: ${{ steps.container-packages-key.outputs.key }}
       # What the job measured, for the 📊 Stats dashboard.
       - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
