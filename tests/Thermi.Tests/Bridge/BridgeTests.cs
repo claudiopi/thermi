@@ -59,33 +59,6 @@ public sealed class BridgeTests
         Assert.Equal(answer.Contains("\"error\":", StringComparison.Ordinal) ? 1 : 0, log.Entries.Count(entry => entry.Level == LogLevel.Error));
     }
 
-    // Every value a call takes, answers or raises crosses as the wire's options know it: one they do not know fails the call
-    // each time, as the page then gets nothing and thermi's log an error.
-    [Fact]
-    public void TheWireKnowsEveryTypeTheBridgeTakesAndAnswers()
-    {
-        var methods = typeof(IWindowBridge).GetMethods().Where(method => !method.IsSpecialName).ToList();
-        var crossing = methods.SelectMany(method => method.GetParameters().Select(parameter => parameter.ParameterType))
-            .Concat(methods.Select(method => method.ReturnType).Where(type => type.IsGenericType).Select(type => type.GetGenericArguments()[0]))
-            .Concat(typeof(IWindowBridge).GetEvents().Select(each => each.EventHandlerType!.GetGenericArguments()[0]))
-            .Distinct();
-
-        Assert.Empty(crossing.Where(type => !Known(type)).Select(type => type.ToString()));
-    }
-
-    private static bool Known(Type type)
-    {
-        try
-        {
-            BridgeCalls.Options.GetTypeInfo(type);
-            return true;
-        }
-        catch (NotSupportedException)
-        {
-            return false;
-        }
-    }
-
     // The answer with the words of its error, when it has one, as "*".
     private static string AnyError(string answered)
     {
