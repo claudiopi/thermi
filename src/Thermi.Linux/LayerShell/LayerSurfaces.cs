@@ -10,18 +10,19 @@ using Thermi.Linux.Overlay;
 namespace Thermi.Linux.LayerShell;
 
 /// <summary>
-/// The surfaces of a Wayland compositor with layer surfaces (docs/adr/0019-linux.md): each picture a layer surface of its
-/// own on the top layer, above every window and panel, anchored to its monitor's top-left corner over the panels' zones and
-/// kept as far in as it goes, as big as its picture. It never takes the keyboard but for Esc while a press holds it. A
-/// window gone full screen covers the top layer, as compositors stack it, so nothing here hides it then. The compositor
-/// tells the pointer only on a surface, so a fade sees the pointer only on its overlay. A surface goes to another monitor
-/// only mapped again, which ends the press on it, so a drag onto another monitor shows the picture on a surface of its
-/// own there, while the one pressed stays, drawing nothing, until the press ends on it. Surfaces of one layer stack as
-/// they were mapped, so what a press moves, the overlay or the pill it lifted, goes up to the overlay layer until the press
-/// ends, above the snap marks mapped after it, as GNOME's extension raises it. Each monitor's panels are measured as it
-/// comes, and again each time they change (<see cref="LayerProbe"/>), and on KDE Plasma what its panels hold, read as they
-/// change too (<see cref="PlasmaPanels"/>). A compositor closes a surface only as its monitor goes: it is taken off, and
-/// shown again where thermi places it next.
+/// The surfaces of a Wayland compositor with layer surfaces (docs/adr/0019-linux.md): each picture a layer surface of its own
+/// on the top layer, above every window and panel, anchored to its monitor's top-left corner over the panels' zones and kept
+/// as far in as it goes, as big as its picture. It never takes the keyboard but for Esc while a press holds it. A window gone
+/// full screen covers the top layer, as compositors stack it, so nothing here hides it then. The compositor tells the pointer
+/// only on a surface, so a fade sees the pointer only on its overlay. The surface a press began on never moves while the
+/// press holds: the compositor tells the pointer on it from where it has it, which thermi learns a frame later or never, and
+/// a surface goes to another monitor only mapped again, which ends the press on it. So a drag shows the picture on a surface
+/// of its own, while the one pressed stays, drawing nothing, until the press ends on it. Surfaces of one layer stack as they
+/// were mapped, so what a press moves, the overlay or the pill it lifted, goes up to the overlay layer until the press ends,
+/// above the snap marks mapped after it, as GNOME's extension raises it. Each monitor's panels are measured as it comes, and
+/// again each time they change (<see cref="LayerProbe"/>), and on KDE Plasma what its panels hold, read as they change too
+/// (<see cref="PlasmaPanels"/>). A compositor closes a surface only as its monitor goes: it is taken off, and shown again
+/// where thermi places it next.
 /// </summary>
 internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimeProvider time, Action<Action> post) : IOverlaySurfaces
 {
@@ -185,17 +186,9 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
         _plasma.Dispose();
         _probes.Values.ToList().ForEach(probe => probe.Dispose());
         _probes.Clear();
-        foreach (var (window, _) in _shown.Values)
-        {
-            window.Dispose();
-        }
-
+        _shown.Values.ToList().ForEach(shown => shown.Window.Dispose());
         _shown.Clear();
-        foreach (var window in _pressed.Values)
-        {
-            window.Dispose();
-        }
-
+        _pressed.Values.ToList().ForEach(pressed => pressed.Dispose());
         _pressed.Clear();
     }
 
@@ -220,6 +213,8 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
         {
             _pressed.Remove(id);
             _raised.Remove(pressed);
+            // What it tells after, as the leave the release brings, is no more the overlay's, whose tooltips wait out the drop.
+            pressed.Pointer = _ => { };
             GLib.Functions.IdleAdd(0, () =>
             {
                 pressed.Dispose();
@@ -250,8 +245,8 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
     }
 
     // On the monitor the corner is on, a whole logical pixel in, and the rest as the picture's own pixels inside the
-    // surface: the compositor puts the surface's corner on the pixel its logical one rounds to. A picture that goes to a
-    // surface of its own on another monitor during a press shows there as the one it leaves showed it.
+    // surface: the compositor puts the surface's corner on the pixel its logical one rounds to. A picture that moves
+    // during a press shows on a surface of its own as the one it leaves showed it.
     private ((PictureWindow Window, Gdk.Monitor Monitor) Placed, Task Shows) Placed(
         uint id, (PictureWindow Window, Gdk.Monitor Monitor) shown, double x, double y, double scale, ShellPicture? picture)
     {
@@ -265,7 +260,9 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
 
         var offset = (Rest(x - place.X, left), Rest(y - place.Y, top));
         PictureWindow? behind = null;
-        if (monitor != shown.Monitor && _held.Contains(id) && !_pressed.ContainsKey(id) && shown.Window.Window.GetVisible())
+        var corner = (place.X + left, place.Y + top);
+        var moves = monitor != shown.Monitor || shown.Window.Corner != corner || shown.Window.Origin != corner;
+        if (moves && _held.Contains(id) && !_pressed.ContainsKey(id) && shown.Window.Window.GetVisible())
         {
             behind = shown.Window;
             _pressed[id] = behind;
@@ -285,7 +282,7 @@ internal sealed class LayerSurfaces(ILogger log, Gio.DBusConnection bus, TimePro
             : behind is not null ? shown.Window.ShowLike(behind, offset)
             : shown.Window.Place(offset);
         behind?.Blank();
-        shown.Window.MoveTo((place.X + left, place.Y + top));
+        shown.Window.MoveTo(corner);
         return ((shown.Window, monitor), shows);
     }
 
