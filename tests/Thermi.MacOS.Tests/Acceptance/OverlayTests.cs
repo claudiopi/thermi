@@ -154,7 +154,7 @@ public sealed partial class OverlayTests
 
         // Let go past the visible frame's top right corner: it snaps inside it, beside the menu bar.
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await Input.DragAsync(mac.Session, (main.X + 308, main.Y + 308), (main.X + main.Width + 40, main.Y - 10), cancel);
+        await mac.DragAsync(thermi, (main.X + 308, main.Y + 308), (main.X + main.Width + 40, main.Y - 10), cancel);
         await dropped;
         var snapped = (await mac.ReadSettingsAsync(cancel)).Overlays[0];
         thermi.Kill();
