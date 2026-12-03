@@ -27,6 +27,7 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
+        MallocArenas.Cap();
         var door = Path.GetFileName(Environment.ProcessPath) == ConsoleDoor;
         var request = Parse(args, door, out var errors);
         if (request is null)

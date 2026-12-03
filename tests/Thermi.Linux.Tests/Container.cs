@@ -5,10 +5,17 @@ namespace Thermi.Linux.Tests;
 /// other users, systemd, installing a package. The packages the build packed are in it, read only, at <see cref="Packages"/>,
 /// and a folder of the test's at <see cref="Work"/>; with THERMI_PACKAGE_CACHE set, a Debian, Ubuntu or Fedora container
 /// keeps its package tool's downloads in that folder of the PC's too. Ending it removes it, the image it booted from, and the distribution's image
-/// when the test pulled it.
+/// when the run pulled it and no other of its containers uses it.
 /// </summary>
 internal sealed class Container(OwnSession session, string id, IReadOnlyList<string> images) : IAsyncDisposable
 {
+    // The distributions' images, which the run's tests share: one removed under another test's container leaves that
+    // container's commit without the image's content.
+    private static readonly Holds Distributions = new();
+
+    // The distribution's image this container holds, booted from what it committed.
+    private string? _held;
+
     public const string Packages = "/packages";
 
     public const string Work = "/work";
@@ -78,25 +85,26 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     // dnf keeps what it downloads, its repositories' indexes and packages, so a container that a mirror answers slowly, or
     // not at all, still installs what another took before; a folder per release, as fedora:latest moves on, and a newer
-    // release's run drops an older's. Each run of dnf takes first what the folder holds and it lacks, a package linked and an
-    // index copied, and leaves there after what it has and the folder lacks, or holds otherwise: never thermi's own
-    // repository's, nor the caches dnf makes of each index and of what the container has installed. A copy keeps its file's
-    // time, by which dnf tells an index too old to trust without asking its mirror again, and one dated ahead is never
-    // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
-    // installs none whose signature it does not check. A file is moved in whole, as containers side by side share the
-    // folder, and a move a killed container left half done goes after a while; a package only after dnf ended well, as one
-    // it gave up on may lie half downloaded under its name. A kept file goes back only when newer than the folder's, and a
-    // link to a package the folder dropped goes before dnf runs, which would download through it in place: one the folder
-    // drops while dnf runs, rarely, may be. Once a container read its indexes, the folder drops the
-    // packages they no longer name, and of each repository the container read, the index files it no longer has. Within
-    // the hours dnf trusts a kept index, a package it names that the folder lacks comes from a mirror, which may have
-    // dropped it since: rarely, as the folder holds what the tests installed last.
-    internal const string KeepsRpms = """
+    // release's run drops an older's.
+    // - In: each run of dnf first takes what the folder holds and it lacks, a package linked and an index copied, never one
+    //   dated ahead, and drops a link to a package the folder dropped, which dnf would download through in place.
+    // - Out: after, it leaves there what it has and the folder lacks or holds older, never thermi's own repository's nor
+    //   the caches dnf makes of each index and of what is installed; a package only when dnf ended well, as one it gave up
+    //   on may lie half downloaded under its name. Each file is moved in whole, as containers side by side share the
+    //   folder; a move a killed container left half done goes after a while.
+    // - Pruned: once a container read its indexes, the packages they no longer name, and of each repository it read, the
+    //   index files it no longer has.
+    // A copy keeps its file's time, by which dnf tells an index too old to trust without asking its mirror again; until
+    // then a package it names that the folder lacks comes from a mirror, which may have dropped it, rarely, as the folder
+    // holds what the tests installed last. What the containers' root leaves there anyone may change or delete, as a test
+    // that keeps the folder in its session's home, which only the session's user may enter, does after: safe, as dnf
+    // checks each package's signature, so a kept file installs nothing Fedora did not sign.
+    private const string KeepsRpms = """
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
         #!/bin/sh
         . /etc/os-release
-        mkdir -p "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
+        mkdir -p -m 777 "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
         find . -name '.*.part.*' -mmin +10 -delete
         find /var/cache/libdnf5 -xtype l -delete 2>/dev/null
         find . -type f ! -name '.*' ! -newermt now | while read -r file; do
@@ -123,8 +131,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
             kept="$to/$file"
             case $file in *.rpm) [ "$1" = 0 ] || continue ;; esac
             [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && continue
-            mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
-                && cp --preserve=timestamps "$file" "$part" && chmod 644 "$part" && mv "$part" "$kept"
+            (umask 0 && mkdir -p "${kept%/*}") && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
+                && cp --preserve=timestamps "$file" "$part" && chmod 666 "$part" && mv "$part" "$kept"
         done
         for dir in */; do
             case $dir in thermi-*) continue ;; esac
@@ -168,10 +176,11 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// </summary>
     public static async Task<Container> BootAsync(OwnSession session, string image, string work, string? cache, CancellationToken cancel)
     {
-        // An image of the test's own, which no other run shares, and which goes with the container, as does the
-        // distribution's when the test pulled it; they go too when the boot fails.
+        // An image of the test's own, which no other run shares, and which goes with the container, or when the boot fails;
+        // the distribution's goes when the run pulled it and the last of its containers ended.
         var booting = $"thermi-tests/{image.Replace(':', '-')}-systemd:{Guid.NewGuid():N}";
-        string[] owned = [booting, .. await PulledAsync(session, image, cancel).ConfigureAwait(false)];
+        string[] owned = [booting];
+        await Distributions.HoldAsync(image, () => PulledAsync(session, image), () => RemoveAsync(session, [image]), cancel).ConfigureAwait(false);
         try
         {
             await using (var plain = await RunAsync(session, image, work, Kept(image, cache), Idle, [], cancel).ConfigureAwait(false))
@@ -187,11 +196,21 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 
-            return await BootedAsync(session, booting, work, Kept(image, cache), owned, cancel).ConfigureAwait(false);
+            var booted = await BootedAsync(session, booting, work, Kept(image, cache), owned, cancel).ConfigureAwait(false);
+            booted._held = image;
+            return booted;
         }
         catch
         {
-            await RemoveAsync(session, owned).ConfigureAwait(false);
+            try
+            {
+                await RemoveAsync(session, owned).ConfigureAwait(false);
+            }
+            finally
+            {
+                await Distributions.LetGoAsync(image, () => RemoveAsync(session, [image])).ConfigureAwait(false);
+            }
+
             throw;
         }
     }
@@ -235,8 +254,20 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     public async ValueTask DisposeAsync()
     {
-        await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
-        await RemoveAsync(session, images).ConfigureAwait(false);
+        var held = _held;
+        _held = null;
+        try
+        {
+            await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
+            await RemoveAsync(session, images).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (held is not null)
+            {
+                await Distributions.LetGoAsync(held, () => RemoveAsync(session, [held])).ConfigureAwait(false);
+            }
+        }
     }
 
     // systemd runs in a container with a cgroup namespace of its own and /run in memory. Docker mounts that namespace's
@@ -271,17 +302,17 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         return booted;
     }
 
-    // The distribution's image, when the PC holds none yet: the test pulls it, and removes it after.
-    private static async Task<string[]> PulledAsync(OwnSession session, string image, CancellationToken cancel)
+    // The distribution's image, when the PC holds none yet: the run pulls it, and removes it after.
+    private static async Task<bool> PulledAsync(OwnSession session, string image)
     {
-        var held = await session.RunAsync("docker", ["image", "inspect", image], cancel: cancel).ConfigureAwait(false);
+        var held = await session.RunAsync("docker", ["image", "inspect", image]).ConfigureAwait(false);
         if (held.Exit == 0)
         {
-            return [];
+            return false;
         }
 
-        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image], cancel: cancel).ConfigureAwait(false);
-        return pulled.Exit == 0 ? [image] : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
+        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image]).ConfigureAwait(false);
+        return pulled.Exit == 0 ? true : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
     }
 
     // An image another run's container still uses stays: docker refuses to remove it, and that run removes it after.
@@ -309,9 +340,12 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// in a folder of the distribution's own, as two releases' packages of one name differ; --volume, as the first run makes
     /// the folder.
     /// </summary>
-    internal static string[] Kept(string distribution, string? cache) => cache is not null && KeptAt(distribution) is { } kept
-        ? ["--volume", $"{Path.Combine(cache, distribution.Replace(':', '-'))}:{kept}"]
+    private static string[] Kept(string distribution, string? cache) => cache is not null && KeptAt(distribution) is { } kept
+        ? ["--volume", $"{Path.Combine(cache, KeptFolder(distribution))}:{kept}"]
         : [];
+
+    /// <summary>The name of the folder of <paramref name="distribution"/>'s kept downloads, in a cache.</summary>
+    internal static string KeptFolder(string distribution) => distribution.Replace(':', '-');
 
     private static async Task<Container> RunAsync(
         OwnSession session, string image, string work, string[] options, string[] command, IReadOnlyList<string> images, CancellationToken cancel)
