@@ -51,9 +51,7 @@ internal static class FrameClients
             try:
                 client.send(data)
                 return True
-            except BlockingIOError:
-                raise
-            except OSError:
+            except (BrokenPipeError, ConnectionResetError):
                 return False
 
         def now():
