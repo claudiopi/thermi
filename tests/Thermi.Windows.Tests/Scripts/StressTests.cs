@@ -18,9 +18,10 @@ public sealed class StressTests : IDisposable
 
     // Three rounds, in the shapes the CI's logs have: a .NET test that failed in every round, in two jobs of the first; a
     // Python peer's traceback; Playwright's failures as the Linux page job prints them and as scripts/check.ps1 does on
-    // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is one entry, its rounds counted once however many
-    // jobs it failed in, with the message that says what broke; the one of every round is broken. A message's backticks,
-    // pipes and mentions, which come from programs outside the repo, keep their row of the summary whole and notify no one.
+    // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is
+    // one entry, its rounds counted once however many jobs it failed in, with the message that says what broke; the one of
+    // every round is broken. A message's backticks, pipes and mentions, which come from programs outside the repo, keep
+    // their row of the summary whole and notify no one.
     [Fact]
     public async Task EachFailedTestIsOneEntryWithItsRounds()
     {
