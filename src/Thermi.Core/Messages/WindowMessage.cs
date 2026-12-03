@@ -109,16 +109,7 @@ public static class WindowMessages
         switch (message)
         {
             case History history:
-                writer.Int(history.Items.Count);
-                foreach (var item in history.Items)
-                {
-                    writer.Text(item.ItemId);
-                    writer.Long(item.Newest);
-                    writer.Floats(item.Slots);
-                    writer.Doubles(item.Values);
-                    writer.Stats(item.Stats);
-                }
-
+                WriteHistory(writer, history);
                 break;
             case Select select:
                 writer.Int(select.Overlay);
@@ -192,6 +183,19 @@ public static class WindowMessages
         6 => new Live(reader.Long(), reader.Text()),
         _ => null,
     };
+
+    private static void WriteHistory(Writer writer, History history)
+    {
+        writer.Int(history.Items.Count);
+        foreach (var item in history.Items)
+        {
+            writer.Text(item.ItemId);
+            writer.Long(item.Newest);
+            writer.Floats(item.Slots);
+            writer.Doubles(item.Values);
+            writer.Stats(item.Stats);
+        }
+    }
 
     private static History ReadHistory(ref Reader reader)
     {
