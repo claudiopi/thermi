@@ -42,7 +42,10 @@ function Read-Run([string]$Repo, [string]$Id) {
     foreach ($job in $jobs | Where-Object { $_.conclusion -notin 'success', 'skipped' }) {
         $annotations["$($job.id)"] = @(Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations")
     }
-    @{ id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest.Count ? $newest[0].id : $run.id; jobs = $jobs; annotations = $annotations }
+    @{
+        id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest.Count ? $newest[0].id : $run.id
+        jobs = $jobs; annotations = $annotations
+    }
 }
 
 # The names of the jobs the first attempt lost for want of a runner, or none when any other job failed: one that ran a
