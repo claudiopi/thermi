@@ -74,10 +74,52 @@ internal sealed class LayerRun : IAsyncDisposable
 
     /// <summary>What runs a program in the user and network namespaces of the process <paramref name="process"/>.</summary>
     public static string[] Into(int process) =>
-        ["nsenter", "-t", process.ToString(CultureInfo.InvariantCulture), "-U", "-n", "--preserve-credentials"];
+        ["nsenter", "-t", Inner(process).ToString(CultureInfo.InvariantCulture), "-U", "-n", "--preserve-credentials"];
 
     /// <summary>What runs a program in a user and network namespace of its own, mapping the person's own id to itself.</summary>
-    public static string[] Apart() => ["unshare", "--user", "--map-current-user", "--net"];
+    public static string[] Apart() => [.. Contained(), "--unshare-net", "--"];
+
+    /// <summary>
+    /// What runs a program in a user namespace of its own, mapping the person's own id to itself: bubblewrap, as Steam's
+    /// container does, which Ubuntu's AppArmor lets make one from 26.04, where it keeps <c>unshare</c> from it.
+    /// </summary>
+    public static string[] Contained() => ["bwrap", "--unshare-user", "--dev-bind", "/", "/"];
+
+    /// <summary>
+    /// Whether the PC refuses bubblewrap a user namespace, as Ubuntu 24.04's AppArmor does, with no profile for it
+    /// (<c>docs/adr/0019-linux.md</c>): there a game runs in one only through a program AppArmor names, as Steam, so a row
+    /// that needs one proves the refusal is that restriction's, and no more.
+    /// </summary>
+    public static async Task<bool> RefusedApartAsync(OwnSession session, CancellationToken cancel)
+    {
+        var probe = await session.RunAsync(Apart()[0], [.. Apart().Skip(1), "true"], cancel: cancel).ConfigureAwait(false);
+        if (probe.Exit == 0)
+        {
+            return false;
+        }
+
+        // The CI lifts the restriction, so there a refusal is a failure, never a row proved by it.
+        Assert.False(Environment.GetEnvironmentVariable("CI") == "true", $"bubblewrap made no user namespace: {probe.Error}");
+        Assert.Matches("uid.map", probe.Error);
+        var restricted = await File.ReadAllTextAsync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", cancel).ConfigureAwait(false);
+        Assert.True(restricted.Trim() == "1", $"bubblewrap made no user namespace, with no restriction to say why: {probe.Error}");
+        return true;
+    }
+
+    // bubblewrap stays in the namespaces it was started in, and its one child, the program it runs, holds the new ones.
+    private static int Inner(int process)
+    {
+        // Any other process would be the test's own namespaces, where a game could meet the PC's own service.
+        if (File.ReadAllText($"/proc/{process}/comm").Trim() != "bwrap")
+        {
+            throw new InvalidOperationException($"Process {process} is no bubblewrap that holds namespaces of its own.");
+        }
+
+        var children = File.ReadAllText($"/proc/{process}/task/{process}/children").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return children is [var child, ..]
+            ? int.Parse(child, CultureInfo.InvariantCulture)
+            : throw new InvalidOperationException($"bubblewrap {process} runs no program, whose namespaces a game would join.");
+    }
 
     /// <summary>The environment a game starts with: the session's software driver, and the layer told the test's socket unless installed.</summary>
     public Dictionary<string, string> Game()

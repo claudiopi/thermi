@@ -36,8 +36,6 @@ internal sealed class LayerFrames(string? name, TimeProvider time, Func<FrameBlo
 
     private readonly FrameTally _tally = new();
     private FramesSocket? _socket;
-    private IReadOnlyList<FrameRate>? _last;
-    private double _closed = double.MinValue;
     private Socket? _listener;
     private volatile int _state = Counting;
     private readonly Func<FrameBlock?> _blocked = blocked ?? Blocked;
@@ -104,11 +102,7 @@ internal sealed class LayerFrames(string? name, TimeProvider time, Func<FrameBlo
 
         var closing = FramesSocket.Now(time) - Lag.TotalMilliseconds;
         var at = Volatile.Read(ref _socket)?.Behind is { } behind ? Math.Clamp(behind, closing - MostHeld.TotalMilliseconds, closing) : closing;
-        // A read so late that nothing came since the last second closed shows that second again, for MostHeld at most.
-        var rates = at <= _closed ? _last : _tally.Close(at);
-        _closed = Math.Max(_closed, at);
-        _last = rates;
-        return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(rates)] };
+        return read with { Sensors = [.. read.Sensors, .. FrameSlots.Of(_tally.Close(at))] };
     }
 
     public void Dispose() => _listener?.Dispose();

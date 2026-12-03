@@ -118,11 +118,19 @@ public sealed class FrameTally
     /// </summary>
     public const int LowsKept = 30_000;
 
+    /// <summary>
+    /// The shortest second closed, in milliseconds: a read late after a stall and the next on time would tell a frame or two
+    /// over a few milliseconds as a rate tens of times the game's.
+    /// </summary>
+    public const double Shortest = 500;
+
     private const double Second = 1000;
 
     private readonly Lock _gate = new();
     private readonly Dictionary<int, Track> _tracks = [];
     private double? _closed;
+
+    private IReadOnlyList<FrameRate> _told = [];
 
     public void Add(Present present)
     {
@@ -146,19 +154,27 @@ public sealed class FrameTally
 
     /// <summary>
     /// Closes the second that ends <paramref name="at"/>, on the trace's clock, and gives its rates, the busiest first; the
-    /// first second is taken as one second long.
+    /// first second is taken as one second long, and one shorter than <see cref="Shortest"/> stays open and gives the last
+    /// second's rates again.
     /// </summary>
-    public IReadOnlyList<FrameRate> Close(double at) => [.. Tally(at).Select(slot => WithLows(slot.Rate, slot.Waits))];
+    public IReadOnlyList<FrameRate> Close(double at)
+    {
+        IReadOnlyList<FrameRate>? told = Tally(at) is { } slots ? [.. slots.Select(slot => WithLows(slot.Rate, slot.Waits))] : null;
+        lock (_gate)
+        {
+            return _told = told ?? _told;
+        }
+    }
 
     // The lows are sorted out of the lock, so the trace's thread waits only while each slot's waits are copied.
-    private List<(FrameRate Rate, (double[] Pooled, int Count) Waits)> Tally(double at)
+    private List<(FrameRate Rate, (double[] Pooled, int Count) Waits)>? Tally(double at)
     {
         lock (_gate)
         {
             var from = _closed ?? (at - Second);
-            if (at <= from)
+            if (at - from < Shortest)
             {
-                return [];
+                return null;
             }
 
             _closed = at;

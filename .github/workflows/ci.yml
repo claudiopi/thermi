@@ -207,9 +207,10 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
       # The Vulkan loader's headers, XCB's and Wayland's with its xdg-shell protocol, which thermi's layer and the tests'
       # presenter build against, the loader's tools, MangoHud, the layer that most often shares a game with thermi's, and
-      # the compilers the package's layer is built with for 32-bit x86 and arm64.
+      # the compilers the package's layer is built with for 32-bit x86 and arm64, and bubblewrap, which makes a game's
+      # user namespace as Steam's container does.
       - run: |
-          sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud \
+          sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud bubblewrap \
             gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
       # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
@@ -226,7 +227,8 @@ jobs:
           key: ${{ steps.apt-save.outputs.key }}
       # The tests' own user manager runs in a scope the runner's own delegates, which only a lingering user has.
       - run: sudo loginctl enable-linger "$(id -un)"
-      # A game in Steam's container runs in a user namespace of its own, which Ubuntu lets only programs AppArmor names make.
+      # A game in Steam's container runs in a user namespace of its own, which Ubuntu 24.04 lets only programs AppArmor names
+      # make, bubblewrap not among them; the tests would prove only that refusal.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The package tests' containers install from the same mirrors, so what their apt downloads is kept too, a folder per
       # distribution, which each container checks against its signed index before it takes a file (tests/Thermi.Linux.Tests/Container.cs).
