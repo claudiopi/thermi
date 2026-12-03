@@ -83,7 +83,7 @@ function Get-CoverageRows($Run, $Floors = $coverageFloors) {
                 $row.Lines = $Run.Coverage.($assembly.Value).lines
                 $row.Branches = $Run.Coverage.($assembly.Value).branches
             }
-            elseif ($Run.App[$tests] -and $Run.App[$tests][$assembly.Key]) {
+            elseif ($Run.App -and $Run.App[$tests] -and $Run.App[$tests][$assembly.Key]) {
                 $row.Lines = Get-Rate $Run.App[$tests][$assembly.Key].Lines
                 $row.Branches = Get-Rate $Run.App[$tests][$assembly.Key].Branches
             }
@@ -98,16 +98,16 @@ function Get-CoverageRows($Run, $Floors = $coverageFloors) {
 
 # The share of every line the tests measure that they ran, each line once: Thermi.Tests' projects as its report counted
 # them, the app's as every OS's tests ran it, the same line on two OSes or in two jobs once, and the page's. Null unless
-# the results came from a run of every test, -Complete, and every part counted its lines.
+# the results came from a run of every test, -Complete, and every part counted its lines, every OS's tests each module.
 function Get-TotalCoverage($Run, [switch]$Complete) {
     $parts = @($coverageMeasured['Thermi.Tests'].Values | ForEach-Object { $Run.Coverage.$_ }) + @($Run.Web)
     if (-not $Complete -or @($parts | Where-Object { -not $_.linesTotal }).Count) { return }
-    $lines = @{}
-    foreach ($tests in @($coverageMeasured.Keys) -ne 'Thermi.Tests') {
-        foreach ($module in $coverageMeasured[$tests].Keys) {
-            foreach ($line in @($Run.App[$tests][$module].Lines.GetEnumerator())) { if ($line) { $lines[$line.Key] = $lines[$line.Key] -or $line.Value } }
-        }
+    $apps = foreach ($tests in @($coverageMeasured.Keys) -ne 'Thermi.Tests') {
+        foreach ($module in $coverageMeasured[$tests].Keys) { $Run.App ? $Run.App[$tests]?[$module] : $null }
     }
+    if (@($apps | Where-Object { $null -eq $_ }).Count) { return }
+    $lines = @{}
+    foreach ($line in $apps.ForEach({ $_.Lines.GetEnumerator() })) { $lines[$line.Key] = $lines[$line.Key] -or $line.Value }
     $covered = @($lines.Values | Where-Object { $_ }).Count + ($parts | Measure-Object linesCovered -Sum).Sum
     100 * $covered / ($lines.Count + ($parts | Measure-Object linesTotal -Sum).Sum)
 }
