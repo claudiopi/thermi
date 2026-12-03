@@ -151,6 +151,14 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     // has no values to send, so it is left out and shows as missing.
     internal static void Collect(IHardware device, List<RawSensor> sensors, DeviceRead read, bool speedsHold)
     {
+        // The library keeps a day of each sensor's values unless told not to, which nothing of thermi's reads, and holds them
+        // in arrays that double as they fill: tens of megabytes by the end of the day. The sensors an update adds, a failed
+        // one's too, keep none either, as each read reaches them.
+        foreach (var sensor in device.Sensors)
+        {
+            sensor.ValuesTimeWindow = TimeSpan.Zero;
+        }
+
         if (read == DeviceRead.Failed)
         {
             return;
