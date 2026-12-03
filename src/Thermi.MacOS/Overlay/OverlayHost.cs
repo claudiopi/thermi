@@ -70,6 +70,7 @@ internal sealed partial class OverlayHost : IDisposable
             Shown = Boxes,
             JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = name => trace.Write(name),
+            TraceAbout = trace.Write,
             Holding = Held,
         };
         _bar = new ThermiBar(_parts, _overlays, feed, trace, _window) { Owed = ask };
@@ -115,7 +116,7 @@ internal sealed partial class OverlayHost : IDisposable
         Monitors();
         // A click on a pill before any move takes it.
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
-        using var pointer = new PointerWatch(() => Post(Pointer));
+        using var pointer = new PointerWatch(() => Post(Pointer), at => Post(() => PressedElsewhere(at)));
         using var ticks = _parts.Time.CreateTimer(_ => Post(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var notices = _parts.Notices = new MacNotices(_parts);
         app.Run();
@@ -235,6 +236,12 @@ internal sealed partial class OverlayHost : IDisposable
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
+        // A move the pointer's watch was never told of is heard at the next second, or the overlay would let a press through.
+        if (_screens.Thermi(NSEvent.CurrentMouseLocation) != _parts.Cursor)
+        {
+            Pointer();
+        }
+
         var look = MacLook.Now();
         var screens = MacScreens.Read();
         var moved = !screens.Screens.SequenceEqual(_screens.Screens);

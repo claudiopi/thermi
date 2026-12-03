@@ -174,7 +174,7 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
 
         _menu?.Dispose();
         _menu = menus.Menu(itemId is null ? null : TrayScene.OverlayOf(parts.Settings.Config, itemId), itemId, fromTray: true);
-        _ = _menu.PopUpMenu(null, new CGPoint(0, button.Bounds.Height + Gap), button);
+        _ = PoppedMenu.Pop(parts, _menu, menu => menu.PopUpMenu(null, new CGPoint(0, button.Bounds.Height + Gap), button));
     }
 
     // The mark at the menu bar's scale, as a template that macOS tints for the menu bar where it is one color.

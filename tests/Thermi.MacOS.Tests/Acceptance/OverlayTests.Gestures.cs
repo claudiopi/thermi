@@ -36,7 +36,7 @@ public sealed partial class OverlayTests
         CriticalCpu,
     }
 
-    [Theory(Skip = "Its rows time out on the CI one at a time with no known cause, as the drags fail on a real Mac: spec 008's T16", Timeout = Bound.Test)]
+    [Theory(Timeout = Bound.Test)]
     [InlineData(Gesture.TakenByMissionControl)]
     [InlineData(Gesture.UnderAWindowAbove)]
     [InlineData(Gesture.ResizeCorner)]
@@ -70,6 +70,8 @@ public sealed partial class OverlayTests
     // from its app, as the Dock opens it for ⌃↑.
     private static async Task TakenAwayAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
     {
+        var dock = await Screen.DockAsync(mac.Session, cancel);
+        var resting = await Screen.WindowsAsync(mac.Session, dock, cancel);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
         await mac.DragAsync(thermi, pill, (pill.X + 300, pill.Y + 200), cancel, letGo: false);
         await mac.Session.RunAsync("open", ["-a", "Mission Control"], cancel: cancel);
@@ -79,32 +81,14 @@ public sealed partial class OverlayTests
         }
         finally
         {
-            // Mission Control left open would take the next test's every click.
-            await Input.KeyAsync(mac.Session, Input.Escape, CancellationToken.None);
+            // Left open, Mission Control would take the next test's first press, and Esc, with a press held into it, now and
+            // then leaves it open: its app, which opened it, closes it.
             await Input.LetGoAsync(mac.Session, pill.X + 300, pill.Y + 200, CancellationToken.None);
+            await mac.Session.RunAsync("open", ["-a", "Mission Control"], cancel: CancellationToken.None);
         }
 
-        // Two of thermi's seconds, as Mission Control slides away before the next test presses anything.
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        await Screen.DockRestsAsync(mac.Session, thermi, dock, resting, cancel);
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
-    }
-
-    // A window of another program's above the overlay that takes no pointer, as a notification, the volume's or a cursor
-    // highlighter's: the drag under it lands, as only the system's own windows take the pointer away.
-    private static async Task LandsUnderAWindowAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
-    {
-        await Screen.ShowWindowAsync(mac.Session, (pill.X - 100, pill.Y - 100, 600, 400), fullScreen: false, cancel, Screen.ScreenSaverLevel);
-        // Its app comes in front as it shows: one of thermi's seconds passes before the pointer comes, as a person's would.
-        await TestMac.PaintedAsync(thermi, cancel);
-        var to = (X: pill.X + 200, Y: pill.Y + 100);
-        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await mac.DragAsync(thermi, pill, to, cancel, letGo: false);
-        // Held for two of thermi's seconds, through many of the press watch's looks, a tenth of a second apart.
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
-        await Input.LetGoAsync(mac.Session, to.X, to.Y, cancel);
-        await dropped;
-
-        Assert.NotEqual(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
     }
 
     // Near the top right corner, where a snap would take it, ⌥ lands it where it was let go, with no snap: 20 points from
@@ -164,10 +148,11 @@ public sealed partial class OverlayTests
         var cancel = TestContext.Current.CancellationToken;
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
         var main = (await mac.MonitorsAsync(cancel))[0];
+        // thermi preview paints one second, which a graph, growing each second, then draws unlike the overlay that copies it.
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [TestMac.Steady] }, cancel);
         var picture = await mac.PreviewAsync(main.Scale, cancel);
-        var height = (int)(picture.Height / main.Scale);
-        var y = row == Menu.AtTheBottom ? main.Visible.Y + main.Visible.Height - height - 10 : main.Visible.Y + 10;
-        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Position = new(main.Visible.X + 200, y) }] }, cancel);
+        var y = row == Menu.AtTheBottom ? main.Visible.Y + main.Visible.Height - (int)(picture.Height / main.Scale) - 10 : main.Visible.Y + 10;
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [TestMac.Steady with { Position = new(main.Visible.X + 200, y) }] }, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
         var pill = (X: main.Visible.X + 208, Y: y + 8);
         var shown = await OverlayBoundsAsync(mac, thermi, cancel);
@@ -175,24 +160,22 @@ public sealed partial class OverlayTests
         if (row == Menu.CopyAsImage)
         {
             var state = new MenuState(false, false, ServiceState.Running, null, [], false);
-            var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
+            var entries = Menus.OfOverlay(ThermiConfig.New with { Overlays = [TestMac.Steady] }, 0, state, TestMac.Steady.Items[0].Id).ToList();
             await mac.MenuClickAsync(thermi, pill, cancel);
-            await MenuReader.ChooseAsync(mac.Session, thermi.Id, entries.FindIndex(each => each.Entry == MenuEntry.CopyImage), cancel);
+            await MenuReader.ChooseAsync(mac.Session, thermi, entries, MenuEntry.CopyImage, cancel);
             var copied = await Screen.ClipboardPictureAsync(mac.Session, cancel);
-            Assert.NotNull(copied);
-            Assert.Equal(0, copied.Differing(picture));
+            Assert.Equal(0, copied?.Differing(picture));
             return;
         }
 
         await mac.MenuClickAsync(thermi, pill, cancel);
         // The screen with the menu, kept for a person to see beside the overlay where Screen.Kept names a folder.
         await Screen.CaptureAsync(mac.Session, (main.Visible.X, main.Visible.Y, main.Visible.Width, main.Visible.Height), cancel);
-        var menu = await MenuReader.BoundsAsync(mac.Session, thermi.Id, cancel);
-        await Input.KeyAsync(mac.Session, Input.Escape, cancel);
+        var menu = await MenuReader.BoundsAsync(mac.Session, thermi, cancel);
+        await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
 
         // Below the overlay where there is room, above it at the bottom of the monitor; over none of its pills either way.
-        Assert.Equal(row == Menu.AtTheTop, menu.Y >= shown.Y + shown.Height);
-        Assert.Equal(row == Menu.AtTheBottom, menu.Y + menu.Height <= shown.Y);
+        Assert.True(row == Menu.AtTheTop ? menu.Y >= shown.Y + shown.Height : menu.Y + menu.Height <= shown.Y, $"The menu {menu} covers the overlay {shown}.");
     }
 
     [Theory(Timeout = Bound.Test)]

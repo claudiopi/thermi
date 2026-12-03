@@ -61,12 +61,22 @@ internal sealed partial record Traced(double At, string Event, string About)
 
     /// <summary>
     /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through: an overlay takes a press
-    /// only over what it draws, so a press before this line reaches what is under it.
+    /// only over what it draws, so a press before this line reaches what is under it. About where it is, in points from the
+    /// main monitor's top left: x,y.
     /// </summary>
     public const string Pointer = "pointer";
 
-    /// <summary>On a Mac, an overlay's menu opens at the pointer, as AppKit's menu loop starts.</summary>
+    /// <summary>
+    /// On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, is in place with thermi in front, so the keys
+    /// reach it, about how many entries it holds, separators counted out.
+    /// </summary>
     public const string MenuOpens = "menu-opens";
+
+    /// <summary>On a Mac, the menu open closed, about whether an entry was chosen: <c>chosen</c> or <c>none</c>.</summary>
+    public const string MenuClosed = "menu-closed";
+
+    /// <summary>On a Mac, an entry of the menu open is highlighted, about its place among the entries, separators counted out, from 0.</summary>
+    public const string MenuHighlights = "menu-highlights";
 
     /// <summary>
     /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and

@@ -28,9 +28,9 @@ internal static class MenuBarItems
         }
         """;
 
-    /// <summary>Each of thermi's items' area, in points from the main monitor's top left, thermi's icon first.</summary>
+    /// <summary>Each of thermi's items' area, in points from the main monitor's top left, thermi's icon first, once <paramref name="least"/> show.</summary>
     public static async Task<IReadOnlyList<(int X, int Y, int Width, int Height)>> AreasAsync(
-        OwnSession session, SessionProcess thermi, CancellationToken cancel)
+        OwnSession session, SessionProcess thermi, CancellationToken cancel, int least = 1)
     {
         var script = Path.Combine(session.Temporary, "menubar.js");
         await File.WriteAllTextAsync(script, Listed, cancel).ConfigureAwait(false);
@@ -43,7 +43,7 @@ internal static class MenuBarItems
                     .Select(line => line.Split(' ').Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray())
                     .Select(n => (n[0], n[1], n[2], n[3])),
             ];
-            if (areas.Count > 0)
+            if (areas.Count >= least)
             {
                 return areas;
             }
@@ -58,7 +58,7 @@ internal static class MenuBarItems
     /// <summary>Clicks the item at <paramref name="item"/>, thermi's icon first, as a person does.</summary>
     public static async Task ClickAsync(OwnSession session, SessionProcess thermi, CancellationToken cancel, int item = 0)
     {
-        var (x, y, width, height) = (await AreasAsync(session, thermi, cancel).ConfigureAwait(false))[item];
+        var (x, y, width, height) = (await AreasAsync(session, thermi, cancel, item + 1).ConfigureAwait(false))[item];
         await Input.ClickAsync(session, x + (width / 2), y + (height / 2), cancel).ConfigureAwait(false);
     }
 }

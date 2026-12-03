@@ -1,85 +1,73 @@
 using System.Globalization;
+using Thermi.Core.Tray;
 
 namespace Thermi.MacOS.Tests.Desktop;
 
 /// <summary>
-/// A menu thermi has open, as VoiceOver reads it, through the accessibility of System Events, which the user of a session
-/// made for tests lets osascript use: AppKit's own menus are the only ones it finds there, with their titles.
+/// A menu thermi has open, as thermi tells it under <c>--trace</c>: how many entries it holds once it takes the keys, and
+/// whether an entry closed it. A person's keys choose an entry, ↓ to it and Return, and Esc closes it, sent to thermi itself,
+/// which is in front while its menu is open, one at a time. System Events finds none of the menus macOS 26 draws for an app.
 /// </summary>
 internal static class MenuReader
 {
-    // Lists the titles of the menu the app of a pid has open, its overlay's or one of its menu bar items', "-" for a
-    // separator; clicks the entry at an index. A menu opens as the app takes the click, which tells no one, so it is looked
-    // for every tenth of a second, as many times as given. A menu found nowhere says what the accessibility lists of the app
-    // instead, for the test that waited for it to say.
-    private const string Read = """
-        function run([pid, looks, choose]) {
-          const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
-          const open = () => {
-            if (app.menus.length > 0) { return app.menus[0]; }
-            const popped = app.uiElements.whose({ role: 'AXMenu' });
-            if (popped.length > 0) { return popped[0]; }
-            const items = app.menuBars.length > 1 ? app.menuBars[1].menuBarItems() : [];
-            const status = items.find(each => each.menus.length > 0);
-            return status === undefined ? null : status.menus[0];
-          };
-          let menu = open();
-          for (let look = 1; menu === null && look < Number(looks); look++) { delay(0.1); menu = open(); }
-          if (menu === null) {
-            const roles = app.uiElements().map(each => { try { return each.role(); } catch (e) { return '?'; } });
-            return `none: in front ${app.frontmost()}, elements ${roles.join(',')}`;
-          }
-          if (choose === 'bounds') { return [...menu.position(), ...menu.size()].join(' '); }
-          const items = menu.menuItems();
-          if (choose !== undefined) { items[Number(choose)].click(); return ''; }
-          return items.map(item => item.title() || '-').join('\n');
-        }
-        """;
+    // What thermi says of a menu an entry closed.
+    private const string Chosen = "chosen";
 
-    // A line's bound, in looks a tenth of a second apart.
-    private static readonly string Looks = $"{Bound.LineSeconds}0";
+    /// <summary>The menu <paramref name="click"/> opens, once it takes the keys: how many entries it holds, separators counted out.</summary>
+    public static async Task<int> OpensAsync(SessionProcess thermi, Func<Task> click, CancellationToken cancel)
+    {
+        var opens = Traced.NextAsync(thermi.Error, Traced.MenuOpens, cancel);
+        await click().ConfigureAwait(false);
+        return int.Parse((await opens.ConfigureAwait(false)).About, CultureInfo.InvariantCulture);
+    }
 
-    // What the script says where it found no menu.
-    private const string None = "none:";
+    /// <summary>Chooses the entry of <paramref name="rows"/>, Core's rows of the menu open, that does <paramref name="entry"/>.</summary>
+    public static Task ChooseAsync(OwnSession session, SessionProcess thermi, IReadOnlyList<MenuRow> rows, MenuEntry entry, CancellationToken cancel)
+    {
+        var at = rows.ToList().FindIndex(row => row.Entry == entry);
+        return at < 0
+            ? throw new InvalidOperationException($"Core's rows hold no {entry}.")
+            : ChooseAsync(session, thermi, rows.Take(at).Count(row => !row.Heading), cancel);
+    }
 
     /// <summary>
-    /// The titles of the entries of the menu <paramref name="pid"/> has open, separators left out; none when it has none, or,
-    /// where it is <paramref name="opening"/>, once it opened.
+    /// Chooses the entry at <paramref name="index"/> of those the menu open lets be chosen, its headings counted out, as a
+    /// person's keys do: ↓ once for each up to it, and Return; once the menu closed with it. Each key goes once thermi says
+    /// the menu took the one before, as keys sent to a process at once fill its queue, which drops the rest.
     /// </summary>
-    public static async Task<IReadOnlyList<string>> EntriesAsync(OwnSession session, int pid, CancellationToken cancel, bool opening = false)
+    public static async Task ChooseAsync(OwnSession session, SessionProcess thermi, int index, CancellationToken cancel)
     {
-        var told = await RunAsync(session, [$"{pid}", opening ? Looks : "1"], cancel).ConfigureAwait(false);
-        return told.StartsWith(None, StringComparison.Ordinal) ? [] : [.. told.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(title => title != "-")];
+        for (var down = 0; down <= index; down++)
+        {
+            var highlighted = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, cancel);
+            await Input.KeyAsync(session, Input.Down, cancel, pid: thermi.Id).ConfigureAwait(false);
+            await highlighted.ConfigureAwait(false);
+        }
+
+        var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
+        await Input.KeyAsync(session, Input.Return, cancel, pid: thermi.Id).ConfigureAwait(false);
+        var how = (await closed.ConfigureAwait(false)).About;
+        if (how != Chosen)
+        {
+            throw new InvalidOperationException($"thermi's menu closed with entry {index} not chosen: {how}.");
+        }
     }
 
-    /// <summary>Chooses the entry at <paramref name="index"/> of the menu <paramref name="pid"/> has open, separators counted out.</summary>
-    public static async Task ChooseAsync(OwnSession session, int pid, int index, CancellationToken cancel)
+    /// <summary>Esc on the menu open, once thermi says it closed: whether it closed with no entry chosen.</summary>
+    public static async Task<bool> EscapedAsync(OwnSession session, SessionProcess thermi, CancellationToken cancel)
     {
-        var told = await RunAsync(session, [$"{pid}", Looks], cancel).ConfigureAwait(false);
-        var entries = told.StartsWith(None, StringComparison.Ordinal)
-            ? []
-            : told.Split('\n').Select((title, each) => (title, each)).Where(entry => entry.title is not ("-" or "")).ToList();
-        var at = index >= 0 && index < entries.Count
-            ? entries[index].each
-            : throw new InvalidOperationException($"System Events read no entry {index} of thermi's menu: {told}");
-        await RunAsync(session, [$"{pid}", "1", $"{at}"], cancel).ConfigureAwait(false);
+        var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
+        await Input.KeyAsync(session, Input.Escape, cancel, pid: thermi.Id).ConfigureAwait(false);
+        return (await closed.ConfigureAwait(false)).About != Chosen;
     }
 
-    /// <summary>Where the menu <paramref name="pid"/> has open is on the screen, in points from the main monitor's top left.</summary>
-    public static async Task<Area> BoundsAsync(OwnSession session, int pid, CancellationToken cancel)
+    /// <summary>Where the menu thermi has open is on the screen, in points from the main monitor's top left: its window at the menus' level.</summary>
+    public static async Task<Area> BoundsAsync(OwnSession session, SessionProcess thermi, CancellationToken cancel)
     {
-        var told = await RunAsync(session, [$"{pid}", Looks, "bounds"], cancel).ConfigureAwait(false);
-        var n = told.StartsWith(None, StringComparison.Ordinal)
-            ? []
-            : told.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray();
-        return n.Length == 4 ? new Area(n[0], n[1], n[2], n[3]) : throw new InvalidOperationException($"System Events placed no menu: {told}");
-    }
-
-    private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel)
-    {
-        var script = Path.Combine(session.Temporary, "menu.js");
-        await File.WriteAllTextAsync(script, Read, cancel).ConfigureAwait(false);
-        var ran = await session.RunAsync("osascript", ["-l", "JavaScript", script, .. args], cancel: cancel).ConfigureAwait(false);
-        return ran.Exit == 0 ? ran.Out : throw new InvalidOperationException($"System Events read no menu: {ran.Error}");
+        var windows = await Screen.WindowsAsync(session, thermi.Id, cancel).ConfigureAwait(false);
+        var menus = windows.Where(window => window.Level == Screen.PopUpMenuLevel).ToList();
+        return menus.Count == 1
+            ? new Area(menus[0].Bounds.X, menus[0].Bounds.Y, menus[0].Bounds.Width, menus[0].Bounds.Height)
+            : throw new InvalidOperationException($"thermi has {menus.Count} menus on the screen, of its windows {string.Join(", ", windows)}.");
     }
 }

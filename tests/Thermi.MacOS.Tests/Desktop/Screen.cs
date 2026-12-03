@@ -114,7 +114,13 @@ internal static class Screen
         var (script, file) = (Path.Combine(session.Temporary, "clipboard.js"), Path.Combine(session.Temporary, $"clipboard-{Guid.NewGuid():N}.png"));
         await File.WriteAllTextAsync(script, Clipboard, cancel).ConfigureAwait(false);
         var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, file], cancel: cancel).ConfigureAwait(false);
-        return told.Out.Trim() == "written" ? await Picture.ReadAsync(session, file, cancel).ConfigureAwait(false) : null;
+        if (told.Out.Trim() != "written")
+        {
+            return null;
+        }
+
+        Keep(file, "clipboard");
+        return await Picture.ReadAsync(session, file, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -223,5 +229,33 @@ internal static class Screen
     {
         var info = await session.RunAsync("lsappinfo", ["info", "-only", "ApplicationType", $"{pid}"], cancel: cancel).ConfigureAwait(false);
         return info.Out.Split('=', 2) is [_, var kind] ? kind.Trim().Trim('"') : throw new InvalidOperationException($"lsappinfo knows no app {pid}.");
+    }
+
+    /// <summary>The pid of the person's Dock, whose windows Mission Control draws in.</summary>
+    public static async Task<int> DockAsync(OwnSession session, CancellationToken cancel)
+    {
+        var dock = await session.RunAsync("/bin/sh", ["-c", "pgrep -x -U \"$(id -u)\" Dock"], cancel: cancel).ConfigureAwait(false);
+        return int.Parse(dock.Out.Trim(), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Once the Dock of <paramref name="dock"/> has the windows it had, <paramref name="resting"/>, as Mission Control leaves
+    /// it once it has slid away, looked at each of thermi's seconds for a line's bound: until then the Dock takes a press.
+    /// </summary>
+    public static async Task DockRestsAsync(
+        OwnSession session, SessionProcess thermi, int dock, IReadOnlyList<(int Level, (int X, int Y, int Width, int Height) Bounds)> resting,
+        CancellationToken cancel)
+    {
+        var windows = await WindowsAsync(session, dock, cancel).ConfigureAwait(false);
+        for (var second = 0; second < Bound.Line.TotalSeconds && !windows.SequenceEqual(resting); second++)
+        {
+            await Traced.NextAsync(thermi.Error, Traced.Paint, cancel).ConfigureAwait(false);
+            windows = await WindowsAsync(session, dock, cancel).ConfigureAwait(false);
+        }
+
+        if (!windows.SequenceEqual(resting))
+        {
+            throw new TimeoutException($"Mission Control left the Dock {string.Join(", ", windows)}, which had {string.Join(", ", resting)}.");
+        }
     }
 }
