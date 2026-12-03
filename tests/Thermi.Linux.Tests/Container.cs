@@ -83,7 +83,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // repository's, nor the caches dnf makes of each index and of what the container has installed. A copy keeps its file's
     // time, by which dnf tells an index too old to trust without asking its mirror again, and one dated ahead is never
     // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
-    // installs none whose signature it does not check. A file is moved in whole, as containers side by side share the
+    // installs none whose signature it does not check. What the container's root leaves there anyone may delete, as the PC's
+    // user, who owns the folder, does after. A file is moved in whole, as containers side by side share the
     // folder, and a move a killed container left half done goes after a while; a package only after dnf ended well, as one
     // it gave up on may lie half downloaded under its name. A kept file goes back only when newer than the folder's, and a
     // link to a package the folder dropped goes before dnf runs, which would download through it in place: one the folder
@@ -96,7 +97,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
         #!/bin/sh
         . /etc/os-release
-        mkdir -p "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
+        mkdir -p -m 777 "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
         find . -name '.*.part.*' -mmin +10 -delete
         find /var/cache/libdnf5 -xtype l -delete 2>/dev/null
         find . -type f ! -name '.*' ! -newermt now | while read -r file; do
@@ -123,8 +124,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
             kept="$to/$file"
             case $file in *.rpm) [ "$1" = 0 ] || continue ;; esac
             [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && continue
-            mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
-                && cp --preserve=timestamps "$file" "$part" && chmod 644 "$part" && mv "$part" "$kept"
+            (umask 0 && mkdir -p "${kept%/*}") && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
+                && cp --preserve=timestamps "$file" "$part" && chmod 666 "$part" && mv "$part" "$kept"
         done
         for dir in */; do
             case $dir in thermi-*) continue ;; esac
