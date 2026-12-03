@@ -89,24 +89,6 @@ public sealed partial class OverlayTests
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
     }
 
-    // A window of another program's above the overlay that takes no pointer, as a notification, the volume's or a cursor
-    // highlighter's: the drag under it lands, as only the system's own windows take the pointer away.
-    private static async Task LandsUnderAWindowAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
-    {
-        await Screen.ShowWindowAsync(mac.Session, (pill.X - 100, pill.Y - 100, 600, 400), fullScreen: false, cancel, Screen.ScreenSaverLevel);
-        // Its app comes in front as it shows: one of thermi's seconds passes before the pointer comes, as a person's would.
-        await TestMac.PaintedAsync(thermi, cancel);
-        var to = (X: pill.X + 200, Y: pill.Y + 100);
-        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await mac.DragAsync(thermi, pill, to, cancel, letGo: false);
-        // Held for two of thermi's seconds, through many of the press watch's looks, a tenth of a second apart.
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
-        await Input.LetGoAsync(mac.Session, to.X, to.Y, cancel);
-        await dropped;
-
-        Assert.NotEqual(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
-    }
-
     // Near the top right corner, where a snap would take it, ⌥ lands it where it was let go, with no snap: 20 points from
     // the visible frame's top and right edges, whole on the monitor, which no drop leaves an overlay past.
     private static async Task LandsWhereLetGoAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, Area main, CancellationToken cancel)

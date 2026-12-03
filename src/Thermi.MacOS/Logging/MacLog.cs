@@ -47,6 +47,9 @@ internal static partial class MacLog
     [LoggerMessage(Level = LogLevel.Debug, Message = "While a press holds, the windows above the overlay at the pointer are {Windows}")]
     public static partial void WindowsAbove(this ILogger logger, string windows);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi left the front while its menu was open, for {App}, which then has its keys")]
+    public static partial void MenuLostFront(this ILogger logger, string app);
+
     [LoggerMessage(
         Level = LogLevel.Debug,
         Message = "A press over overlay {Overlay} went to another app, the overlay letting it through: {Through}; at the pointer, front to back: {Windows}")]

@@ -376,4 +376,25 @@ public sealed partial class OverlayTests
         await mac.MenuClickAsync(thermi, pill, cancel);
         await MenuReader.ChooseAsync(mac.Session, thermi, entries, entry, cancel);
     }
+
+    // Another app's window above that takes no pointer, as a notification or a cursor highlighter: a drag under it lands.
+    private static async Task LandsUnderAWindowAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
+    {
+        var above = await Screen.ShowWindowAsync(mac.Session, (pill.X - 100, pill.Y - 100, 600, 400), fullScreen: false, cancel, Screen.ScreenSaverLevel);
+        // Its app comes in front as it shows: one of thermi's seconds passes before the pointer comes, as a person's would.
+        await TestMac.PaintedAsync(thermi, cancel);
+        var to = (X: pill.X + 200, Y: pill.Y + 100);
+        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
+        using var unasked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var clicked = above.Error.NextAsync(line => line == "click", unasked.Token);
+        await mac.DragAsync(thermi, pill, to, cancel, letGo: false);
+        // Held for two of thermi's seconds, through many of the press watch's looks, a tenth of a second apart.
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        Assert.False(clicked.IsCompleted, "The window above, which lets the pointer through, took the press.");
+        await unasked.CancelAsync();
+        await Input.LetGoAsync(mac.Session, to.X, to.Y, cancel);
+        await dropped;
+
+        Assert.NotEqual(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
+    }
 }

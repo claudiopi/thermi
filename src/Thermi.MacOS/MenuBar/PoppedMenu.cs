@@ -1,6 +1,7 @@
 using System.Globalization;
 using CoreFoundation;
 using Thermi.App.Logging;
+using Thermi.MacOS.Logging;
 using Thermi.MacOS.Overlay;
 
 namespace Thermi.MacOS.MenuBar;
@@ -17,6 +18,7 @@ internal sealed class PoppedMenu : IDisposable
     private readonly CGPoint? _top;
     private readonly NSObject _tracking;
     private NSObject? _active;
+    private NSObject? _resigned;
     private bool _told;
     private bool _closed;
 
@@ -60,10 +62,10 @@ internal sealed class PoppedMenu : IDisposable
         _closed = true;
         NSNotificationCenter.DefaultCenter.RemoveObserver(_tracking);
         _tracking.Dispose();
-        if (_active is not null)
+        foreach (var observer in new[] { _active, _resigned }.OfType<NSObject>())
         {
-            NSNotificationCenter.DefaultCenter.RemoveObserver(_active);
-            _active.Dispose();
+            NSNotificationCenter.DefaultCenter.RemoveObserver(observer);
+            observer.Dispose();
         }
     }
 
@@ -124,7 +126,16 @@ internal sealed class PoppedMenu : IDisposable
         }
 
         _told = true;
+        var app = NSApplication.SharedApplication;
+        _resigned = NSNotificationCenter.DefaultCenter.AddObserver(NSApplication.DidResignActiveNotification, _ => LostFront(), app);
         var entries = _menu.Items.Count(item => !item.IsSeparatorItem);
         _parts.TraceAbout(TraceEvents.MenuOpens, entries.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void LostFront()
+    {
+        var front = NSWorkspace.SharedWorkspace.FrontmostApplication;
+        var app = front is null ? "no app" : string.Create(CultureInfo.InvariantCulture, $"{front.LocalizedName} ({front.ProcessIdentifier})");
+        _parts.Log.MenuLostFront(app);
     }
 }
