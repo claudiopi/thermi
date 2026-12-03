@@ -74,7 +74,7 @@
     {
       "id": "A11",
       "covers": ["R1", "R16"],
-      "description": "Given the app the CI builds and packs, when its bundle, its .dmg and the cask are checked, then the app is arm64 alone, signed with thermi's Developer ID and the hardened runtime and no entitlement but those its runtime needs, notarized with its ticket stapled, an agent app off the Dock, asks for no privacy permission in its Info.plist, and Gatekeeper opens it and the .dmg with no warning; and the cask installs it, quarantined, links thermi-cli and runs thermi register.",
+      "description": "Given the app the CI builds and packs, when its bundle, its .dmg and the cask are checked, then the app is arm64 alone, signed with thermi's Developer ID and the hardened runtime and no entitlement but those its runtime needs, notarized with its ticket stapled, an agent app off the Dock, asks for no privacy permission in its Info.plist, carries LICENSE and THIRD-PARTY-NOTICES.md, and Gatekeeper opens it and the .dmg with no warning; and the cask installs it, quarantined, links thermi-cli and runs thermi register.",
       "check": "TheAppIsPackedAsItSays",
       "passes": true
     },

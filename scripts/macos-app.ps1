@@ -85,6 +85,9 @@ function Build-App {
     $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
+    # thermi's license and the notices of what ships, with each license's text, inside the bundle, which seals them, as
+    # Windows' and Linux's packages carry them beside the programs (scripts/publish.ps1).
+    foreach ($file in $NoticeFiles) { Copy-Item (Join-Path $root $file) (Join-Path $app 'Contents' 'Resources' $file) }
 }
 
 # Restored apart, with the processor and self-contained, as a publish's own restore would rewrite the lock files.

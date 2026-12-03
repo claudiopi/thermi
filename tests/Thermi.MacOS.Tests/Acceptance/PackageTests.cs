@@ -41,6 +41,7 @@ public sealed partial class PackageTests
         var archs = await session.RunAsync("lipo", ["-archs", program], cancel: cancel);
         var signed = await session.RunAsync("codesign", ["--verify", "--deep", "--strict", "--verbose=2", app], cancel: cancel);
         var info = await PlistAsync(session, Path.Combine(app, "Contents", "Info.plist"), cancel);
+        bool[] notices = [.. new[] { "LICENSE", "THIRD-PARTY-NOTICES.md" }.Select(file => File.Exists(Path.Combine(app, "Contents", "Resources", file)))];
         try
         {
             await TheTeamSignedAsync(session, app, team, cancel);
@@ -57,6 +58,7 @@ public sealed partial class PackageTests
         Assert.Equal(0, signed.Exit);
         Assert.True((bool)info["LSUIElement"]!);
         Assert.DoesNotContain(info.AsObject(), pair => pair.Key.EndsWith("UsageDescription", StringComparison.Ordinal));
+        Assert.Equal([true, true], notices);
         // Gatekeeper says on stderr whose signature it accepted: a .dmg it opens with no warning.
         Assert.Equal(0, opens.Exit);
         Assert.Contains("source=Notarized Developer ID", opens.Error, StringComparison.Ordinal);
