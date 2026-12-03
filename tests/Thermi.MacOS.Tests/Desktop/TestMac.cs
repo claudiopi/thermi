@@ -350,6 +350,9 @@ internal sealed class TestMac : IAsyncDisposable
 
     private static string Spot(Traced pointer) => pointer.About.Split(' ')[0];
 
+    /// <summary>Once the window server gives a press at <paramref name="at"/> to thermi, as to an overlay that took the pointer.</summary>
+    public Task TakenAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel) => TakenAsync(thermi, at, takes: true, cancel);
+
     // Whether the window server gives a press there to thermi as thermi says, looked at as the pointer came and then each of
     // thermi's seconds, for a line's bound.
     private async Task TakenAsync(SessionProcess thermi, (int X, int Y) at, bool takes, CancellationToken cancel)

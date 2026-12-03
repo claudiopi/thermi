@@ -195,7 +195,10 @@ public sealed partial class OverlayTests
         Assert.Equal(0, back.Differing(before));
         Assert.Equal(0, thermi.ExitCode);
         // Last, as Activity Monitor comes in front as it starts and as it quits, which a menu then open would miss its keys to.
+        // Started under a pointer left on the pill, which the overlay takes as it shows: thermi hears it there with no move.
+        await Input.ArriveAsync(mac.Session, pill.X, pill.Y, cancel);
         thermi = await mac.ShowThermiAsync([], cancel);
+        await mac.TakenAsync(thermi, pill, cancel);
         Assert.True(await MonitorOpensAsync(mac, thermi, pill, entries, cancel), "Activity Monitor did not open.");
         Assert.Skip("launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
     }
