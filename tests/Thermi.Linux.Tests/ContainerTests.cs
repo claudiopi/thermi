@@ -3,7 +3,8 @@ namespace Thermi.Linux.Tests;
 /// <summary>
 /// What every test that installs a package in a container stands on: the packages one container downloaded install in the
 /// next with no mirror at all, so once the CI's cache holds them, a mirror that answers slowly is asked only for the indexes
-/// it changed since and the packages the cache lacks.
+/// it changed since and the packages the cache lacks; and the distributions' images, which the run's containers share, go
+/// only when the last of them ended.
 /// </summary>
 public sealed class ContainerTests
 {
@@ -32,6 +33,69 @@ public sealed class ContainerTests
         Assert.True(offline.Exit == 0, $"dnf, with no network, from what the first container kept: {offline.Out}{offline.Error}");
     }
 
+    // Two boots of a distribution share one pull, and when the last of their containers ended, the image goes if the run
+    // pulled it, never one the PC held: a container whose image went cannot be committed.
+    [Theory(Timeout = Bound.Test)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task ADistributionsImageGoesWhenTheLastContainerEndedIfTheRunPulledIt(bool pulled, int removed)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var pull = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pulls = new Counted(() => pull.Task.WaitAsync(cancel));
+        var removals = new Counted(() => Task.FromResult(true));
+
+        var first = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
+        var second = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
+        pull.SetResult(pulled);
+        await Task.WhenAll(first, second);
+        await holds.LetGoAsync(Container.Fedora, removals.Async);
+        var whileOneRuns = removals.Times;
+        await holds.LetGoAsync(Container.Fedora, removals.Async);
+
+        Assert.Equal((1, 0, removed), (pulls.Times, whileOneRuns, removals.Times));
+    }
+
+    // A boot while the last container's image goes pulls it again only once it went, or it would find it there and lose it.
+    [Fact(Timeout = Bound.Test)]
+    public async Task ADistributionsImageHeldWhileItGoesIsPulledAgainAfter()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var removal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pulls = new Counted(() => Task.FromResult(true));
+        var removals = new Counted(() => removal.Task.WaitAsync(cancel));
+        await holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
+
+        var going = holds.LetGoAsync(Container.Fedora, removals.Async);
+        var again = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
+        var beforeItWent = pulls.Times;
+        removal.SetResult(true);
+        await Task.WhenAll(going, again);
+
+        Assert.Equal((1, 2), (beforeItWent, pulls.Times));
+    }
+
+    // A boot that gives up while the image is pulled still removes what the run pulled once the pull ended.
+    [Fact(Timeout = Bound.Test)]
+    public async Task ADistributionsImageABootGaveUpOnGoesOnceItsPullEnded()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var pull = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pulls = new Counted(() => pull.Task.WaitAsync(cancel));
+        var removals = new Counted(() => Task.FromResult(true));
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+
+        var holding = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, giveUp.Token);
+        await giveUp.CancelAsync();
+        pull.SetResult(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => holding.WaitAsync(cancel));
+
+        Assert.Equal(1, removals.Times);
+    }
+
     // Each file with its time, by which dnf tells an index too old; a half moved file, which a name of a dot marks, stays.
     private static void Copy(string from, string to)
     {
@@ -47,6 +111,17 @@ public sealed class ContainerTests
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
             File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(file));
+        }
+    }
+
+    private sealed class Counted(Func<Task<bool>> done)
+    {
+        public int Times { get; private set; }
+
+        public Task<bool> Async()
+        {
+            Times++;
+            return done();
         }
     }
 }
