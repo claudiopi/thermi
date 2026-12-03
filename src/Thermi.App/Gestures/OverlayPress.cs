@@ -113,7 +113,8 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     /// pill, or the item alone as Core's <see cref="DesktopGestures.Grip"/> says; <paramref name="show"/> shows what the
     /// drag carries.
     /// </summary>
-    public void Press(OverlayConfig overlay, Size size, float scale, IReadOnlyList<Screen> screens, PressedPixels pressed, Position at, Func<Carried?, IDragShow> show)
+    public void Press(
+        OverlayConfig overlay, Size size, float scale, IReadOnlyList<Screen> screens, PressedPixels pressed, Position at, Func<Carried?, IDragShow> show)
     {
         Let();
         var (on, by) = (pressed.On, pressed.PerPixel);
@@ -321,5 +322,6 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         return x >= size.Width - side && y >= size.Height - side && x < size.Width && y < size.Height;
     }
 
-    private static RectangleF Rect(PillBox box, double by) => new((float)(box.Left * by), (float)(box.Top * by), (float)(box.Width * by), (float)(box.Height * by));
+    private static RectangleF Rect(PillBox box, double by) =>
+        new((float)(box.Left * by), (float)(box.Top * by), (float)(box.Width * by), (float)(box.Height * by));
 }

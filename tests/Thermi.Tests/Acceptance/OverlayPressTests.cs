@@ -46,7 +46,8 @@ public sealed class OverlayPressTests : IDisposable
         var resizing = press.Shape(floating, Drawn, 1, Corner);
         press.Let();
         host.At = new Position(150, 110);
-        press.Press(floating, Drawn, 1, [SnapTests.Main], new PressedPixels(new PressedOn(floating.Items[0].Id, default, default, default, false), 1), Corner, _ => host);
+        var onItem = new PressedPixels(new PressedOn(floating.Items[0].Id, default, default, default, false), 1);
+        press.Press(floating, Drawn, 1, [SnapTests.Main], onItem, Corner, _ => host);
         var waiting = press.Shape(floating, Drawn, 1, Corner);
         _folder.Clock.Advance(DesktopGestures.Hold);
         press.Hold();
