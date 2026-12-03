@@ -35,4 +35,7 @@ public enum SheetText
 
     /// <summary>Where a floating overlay is dragged to resize it.</summary>
     ItsCorner,
+
+    /// <summary>The Mac's words for <see cref="AnywhereInWindows"/>.</summary>
+    AnywhereOnTheMac,
 }

@@ -42,6 +42,9 @@ public enum NameText
 
     /// <summary>The words for <see cref="Taskbar"/> of a desktop with no bar, as Sway's, where it sits on the screen's bottom edge.</summary>
     BottomEdge,
+
+    /// <summary>The Mac's words for <see cref="Taskbar"/>: an overlay made below its menu bar.</summary>
+    MenuBar,
 }
 
 /// <summary>

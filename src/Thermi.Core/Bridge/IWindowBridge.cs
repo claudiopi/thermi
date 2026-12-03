@@ -193,6 +193,9 @@ public interface IWindowBridge
     /// </summary>
     Task<bool> InstallExtension();
 
+    /// <summary>Takes one of a Mac's fixes; failed where it is not offered.</summary>
+    Task<FixAnswer> Fix(HostFix fix);
+
     /// <summary>Starts the overlay: false when it did not start, which the page then says.</summary>
     Task<bool> StartOverlay();
 

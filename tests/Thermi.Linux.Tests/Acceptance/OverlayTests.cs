@@ -1,10 +1,10 @@
 using System.Globalization;
+using Thermi.App.Notifications;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 using Thermi.Linux.Tests.Desktops;
 using Thermi.Linux.Tests.Desktops.X11;
-using Thermi.Linux.Tray;
 using Thermi.Linux.Window;
 
 namespace Thermi.Linux.Tests.Acceptance;
@@ -364,7 +364,7 @@ public sealed partial class OverlayTests
         await units.SystemctlAsync(["stop", "graphical-session.target"], cancel);
         await running.WaitForExitAsync(cancel);
 
-        Assert.Equal(0, notices.Count(ThermiNotices.OpenAgain));
+        Assert.Equal(0, notices.Count(NoticeFlow.OpenAgain));
         Assert.Equal(
             ("0", "success"),
             (await units.SystemctlAsync(["show", "-p", "ExecMainStatus", "--value", "thermi.service"], cancel),

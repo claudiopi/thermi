@@ -61,6 +61,8 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
   const hint = positionHint(placed, vertical, shown, places[overlay] ?? null);
   const said = [hidden ? t('UiText.OverlayHidden') : null, hint === null ? null : t(hint)].filter((part) => part !== null).join(' · ');
   const mirror = one.mirror ?? null;
+  // A Mac shows no copies of a mirrored overlay, as its overlay's menu offers no Mirror there either.
+  const mirrors = data.status.os !== 'macos' && (shown.length > 1 || mirror !== null);
   // A hidden overlay shows nowhere, so it offers only the switch, and its monitors when it shows again.
   const own = places[overlay]?.monitor ?? null;
   const windows = mapWindows(places, overlay, placed === null);
@@ -80,7 +82,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
             onSnap={snapTo}
           />
         </div>
-        {(shown.length > 1 || mirror !== null) && (
+        {mirrors && (
           <MirrorChoice shown={shown} mirror={mirror} own={own} onSet={(value) => set('mirror', value)} />
         )}
         <Card>

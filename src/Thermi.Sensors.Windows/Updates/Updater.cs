@@ -209,27 +209,18 @@ internal sealed class Updater(
             return;
         }
 
-        state = state with
-        {
-            Bucket = state.Bucket is >= 0 and <= 99 ? state.Bucket : RandomNumberGenerator.GetInt32(100),
-            FirstCheck = state.FirstCheck ?? now,
-            LastCheck = now,
-        };
+        state = UpdateCheck.Begun(state, now, () => RandomNumberGenerator.GetInt32(100));
         var envelope = await EnvelopeAsync(state, channel, stop);
         var read = envelope is null ? null : build.Open(envelope, state);
         var plan = read?.Manifest is null ? null : UpdatePlan.Decide(state, read, channel, build.Processor, now, build.ReleaseKeyHash);
-        if (read?.Manifest is not { } manifest || plan is null || plan.Kind == PlanKind.Refuse)
+        if (read?.Manifest is null || plan is null || plan.Kind == PlanKind.Refuse)
         {
-            say($"thermi refused the {channel} channel's manifest: {Refusal(envelope, read, plan)}.", EventLogEntryType.Warning);
+            say($"thermi refused the {channel} channel's manifest: {UpdateCheck.Refusal(envelope, read, plan)}.", EventLogEntryType.Warning);
             WriteAfterCheck(state);
             return;
         }
 
-        state = state.WithSequence(channel, manifest.Sequence) with
-        {
-            LastSuccess = now,
-            RevokedKey = UpdatePlan.Revokes(state, read, build.ReleaseKeyHash) ? manifest.RevokedKey : state.RevokedKey,
-        };
+        state = UpdateCheck.Taken(state, read, channel, build.ReleaseKeyHash, now);
         var (next, switchTo) = UpdatePlan.Apply(state, plan, await CarryOutAsync(state, plan, stop), build.Version, now);
         next = WriteAfterCheck(next);
         if (switchTo is { } to)
@@ -368,16 +359,4 @@ internal sealed class Updater(
         say($"{folder.Top} is not a folder only its owners change, so thermi does not update.", EventLogEntryType.Error);
         return false;
     }
-
-    private static string Refusal(byte[]? envelope, ManifestRead? read, Plan? plan) =>
-        envelope is null ? "it could not be read"
-            : read?.Problem is { } problem ? problem switch
-            {
-                ManifestProblem.TooLong => "it is longer than a manifest may be",
-                ManifestProblem.NotSigned => "no key thermi trusts signed it",
-                ManifestProblem.Malformed => "it is not a manifest",
-                ManifestProblem.Invalid => "it breaks a manifest's rules",
-                _ => "it breaks a manifest's rules",
-            }
-            : plan?.Refused ?? "it was refused";
 }

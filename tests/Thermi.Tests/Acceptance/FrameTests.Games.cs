@@ -1,4 +1,5 @@
 using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Frames;
 using Thermi.Core.Look;
@@ -157,7 +158,7 @@ public sealed partial class FrameTests
 
         static EditResult Edit(ThermiConfig config, string edit)
         {
-            return AgentEdits.Of($$"""{"kind":"thermi",{{edit[1..]}}""", Desktop, Texts.English, () => new HashSet<int>())(config);
+            return AgentEdits.Of($$"""{"kind":"thermi",{{edit[1..]}}""", Desktop, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config);
         }
 
         static string Many(int count)

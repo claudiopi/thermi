@@ -51,6 +51,8 @@ A network logon of an account proves what a sign-in at the PC proves: its passwo
 | Linux | any local user, the socket being `0666` (ADR 0019) | none, once Linux's `IAgentEnvironment.Remote` reads SSH's logon |
 | macOS | the person alone, whose LaunchAgent serves the socket (ADR 0021) | the person, until the Mac's `IAgentEnvironment.Remote` reads SSH's logon too |
 
+Amended on 02/12/2026: the Mac's follow-up is done, so over SSH a Mac's `thermi-cli` changes nothing, as Windows' and Linux's. `MacAgentEnvironment.Remote` counts a login remote by sshd's variables, which an MCP client, `sudo` or `env -u` may drop, or by the Security framework's session of the login, which sshd marks remote and none of them leave. Screen Sharing is the person at the screen, as Windows' Remote Desktop is, and may write.
+
 ## What it replaces in earlier ADRs
 
 - `docs/adr/0003-sensor-service.md`: "The pipe allows local interactive users to read, administrators and SYSTEM full control, and denies network access." Instead, local interactive and network logons may read, administrators and SYSTEM keep full control, and no other PC's client connects.

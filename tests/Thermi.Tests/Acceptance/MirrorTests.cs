@@ -229,7 +229,7 @@ public sealed class MirrorTests
         EditResult Page(ThermiConfig config, string value)
         {
             var edit = new OverlayFieldEdit(0, "mirror", System.Text.Json.JsonDocument.Parse(value).RootElement);
-            return PageEdits.Of(edit, snapshot, Texts.English, () => new HashSet<int>())(config);
+            return PageEdits.Of(edit, snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config);
         }
 
         var history = new UndoHistory();
@@ -258,8 +258,8 @@ public sealed class MirrorTests
     }
 
     // The overlay's own menu turns its mirror on, on every monitor, or off, checked while on, each choice with its undo;
-    // with one monitor it is offered only while the overlay mirrors, so it can be turned off. Choosing monitors stays in
-    // the window.
+    // with one monitor it is offered only while the overlay mirrors, so it can be turned off, and never where the host shows
+    // no copies, as a Mac. Choosing monitors stays in the window.
     [Fact]
     public void TheOverlaysMenuTurnsItsMirrorOnAndOff()
     {
@@ -281,6 +281,7 @@ public sealed class MirrorTests
             [(false, Everywhere), (true, null), (true, null)],
             new[] { off, on, chosen }.Select(config => (Row(config, Screens)!.Checked, Chosen(config).Overlays[0].Mirror)));
         Assert.Equal((false, true, true), (Row(off, [Main]) is not null, Row(chosen, [Main]) is not null, Menus.UndoOf(Row(off, Screens)!) is not null));
+        Assert.DoesNotContain(Menus.OfOverlay(chosen, 0, state with { Screens = Screens, CanMirror = false }), row => row.Entry == MenuEntry.Mirror);
         var entries = Menus.OfOverlay(off, 0, state with { Screens = Screens }).Select(row => row.Entry).ToList();
         Assert.Equal(MenuEntry.Lock, entries[entries.IndexOf(MenuEntry.Mirror) - 1]);
     }

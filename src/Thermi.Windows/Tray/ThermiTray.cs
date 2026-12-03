@@ -187,19 +187,10 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     /// <summary>The rows of thermi's menu, or with <paramref name="overlay"/> that overlay's, and where they show.</summary>
     internal (IReadOnlyList<MenuRow> Rows, MenuPlace Place) RowsOf(int? overlay, bool fromTray = false, string? item = null)
     {
-        var config = Settings.Config;
-        var undo = Actions.Gestures?.Offered(config);
-        var state = new MenuState(
-            parts.Visibility.HideOverlays,
-            Settings.Problem is not null,
-            parts.Service(),
-            undo is null ? null : TimeSpan.Zero,
-            _choices.Looks(),
-            UpdateReady: false)
-        { Screens = _screens };
-        var texts = Translations;
-        var rows = overlay is { } shown ? Menus.OfOverlay(config, shown, state, item, fromTray) : Menus.Thermis(config, state);
-        return (rows, new MenuPlace(config, texts, Actions.Culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = _known });
+        var (now, place) = MenuChoices.Now(Settings, Actions.Gestures, parts.Visibility.HideOverlays, parts.Service(), Actions.Culture, _known, overlay);
+        var state = now with { Screens = _screens };
+        var rows = overlay is { } shown ? Menus.OfOverlay(place.Config, shown, state, item, fromTray) : Menus.Thermis(place.Config, state);
+        return (rows, place);
     }
 
     /// <summary>A row chosen: in an overlay's menu, or an overlay's submenu, it acts on that overlay; in thermi's menu, on all.</summary>
