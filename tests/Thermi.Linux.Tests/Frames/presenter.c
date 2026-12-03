@@ -1,6 +1,7 @@
 // The tests' game: a Vulkan program that presents at the rate it is given for the seconds it is given, to a headless
-// surface or an X11 window, with whatever layers the loader brings, as a game does. It says its process id first, then,
-// as it ends, how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
+// surface or an X11 window, with whatever layers the loader brings, as a game does. It says its process id first, then
+// "presenting" once a present first succeeds, as a test reads the service only from then on, past a slow driver's start,
+// and as it ends how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
 // Usage: presenter <frames a second> <seconds> [headless|xcb|full|wayland|wayland-full] [threads <n>] [instances <n>]
 //        [fork] [sandbox]
 // xcb presents to an X11 window of its own, which names its process as EWMH asks, and full to one that fills the screen,
@@ -12,6 +13,7 @@
 // browser's GPU process does.
 
 #define _GNU_SOURCE
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -290,6 +292,11 @@ static void *present_for(void *argument) {
         run->longest = took > run->longest ? took : run->longest;
         run->presents++;
         run->unlike += result != VK_SUCCESS;
+        static atomic_int said;
+        if (result >= VK_SUCCESS && !atomic_exchange(&said, 1)) {
+            printf("presenting\n");
+            fflush(stdout);
+        }
         check("vkWaitForFences", vkWaitForFences(device.handle, 1, &done, VK_TRUE, UINT64_MAX));
         check("vkResetFences", vkResetFences(device.handle, 1, &done));
     }
