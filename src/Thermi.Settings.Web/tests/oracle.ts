@@ -1,4 +1,5 @@
 import { test as base, type Page } from '@playwright/test';
+import { addPageCoverage, startPageCoverage } from './coverage';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import type { FakeState, OracleAnswer, OracleCall, OracleStart, PureCall, Sensor } from './bridgeTypes';
@@ -169,9 +170,20 @@ const resizeLoop = 'ResizeObserver loop';
 
 /**
  * The tests of the page: each fails when its fake asked the oracle for a call it lacks, or when a resize the page
- * answered resized again within its own frame, which the browser reports as a ResizeObserver loop and the window logs.
+ * answered resized again within its own frame, which the browser reports as a ResizeObserver loop and the window logs;
+ * and each adds what it ran of the page to the run's coverage, when the run measures it.
  */
-export const test = base.extend<{ oracle: undefined; resizes: undefined }>({
+export const test = base.extend<{ oracle: undefined; resizes: undefined; coverage: undefined }>({
+  coverage: [
+    async ({ page, browserName }, use) => {
+      const counted = await startPageCoverage(page, browserName);
+      await use(undefined);
+      if (counted) {
+        await addPageCoverage(page);
+      }
+    },
+    { auto: true },
+  ],
   resizes: [
     async ({ page }, use) => {
       const loops: string[] = [];

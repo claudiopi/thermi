@@ -21,14 +21,14 @@
 
   <Target Name="EmbedSettingsWeb" BeforeTargets="PrepareResources" Condition="'$(DesignTimeBuild)' != 'true' And '$(SettingsWebFiles)' != 'true'">
     <ItemGroup>
-      <SettingsWebFile Include="$(SettingsWeb)dist/**/*" />
+      <SettingsWebFile Include="$(SettingsWeb)dist/**/*" Exclude="$(SettingsWeb)dist/**/*.map" />
       <EmbeddedResource Include="@(SettingsWebFile)" LogicalName="web/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" WithCulture="false" Type="Non-Resx" />
     </ItemGroup>
   </Target>
 
   <Target Name="CopySettingsWeb" BeforeTargets="PrepareResources" Condition="'$(DesignTimeBuild)' != 'true' And '$(SettingsWebFiles)' == 'true'">
     <ItemGroup>
-      <SettingsWebFile Include="$(SettingsWeb)dist/**/*" />
+      <SettingsWebFile Include="$(SettingsWeb)dist/**/*" Exclude="$(SettingsWeb)dist/**/*.map" />
       <ContentWithTargetPath Include="@(SettingsWebFile)" TargetPath="web/%(RecursiveDir)%(Filename)%(Extension)"
                              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>

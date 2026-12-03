@@ -207,10 +207,10 @@ function Show-AppCoverage([switch]$Partial) {
     Add-SummaryRow "app coverage$of" 'info' 0 $shown
 }
 
-# Shown, not gated: the share of the page's code its unit tests run, from the summary Vitest wrote. Its components run in
-# the page's tests, in a browser, which measure nothing.
+# Shown, not gated: the share of the page's code its unit tests and its page tests run, merged from what V8 counted in
+# both, as the page's tests/coverage.ts writes it.
 function Show-WebCoverage {
-    $summary = Join-Path $results 'coverage-web' 'coverage-summary.json'
+    $summary = Join-Path $results 'coverage-web' 'all' 'coverage-summary.json'
     if (-not (Test-Path $summary)) { return }
     $total = (Get-Content $summary -Raw | ConvertFrom-Json).total
     Save-Stats 'coverage-web' @{ lines = $total.lines.pct; branches = $total.branches.pct }

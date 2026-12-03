@@ -131,7 +131,7 @@ function Write-Coverage {
     '| --- | --: | --: | --- | --- |'
     $rows = @(Get-CoverageRows) + [pscustomobject]@{
         Project = 'Thermi.Settings.Web'; Lines = $run.Web.lines; Branches = $run.Web.branches
-        By = 'Vitest unit tests, not the Playwright tests · shown, not gated'
+        By = 'Vitest unit tests and Playwright in Edge · shown, not gated'
     }
     $rows += foreach ($each in $coverageUnmeasured.GetEnumerator()) { [pscustomobject]@{ Project = $each.Key; By = $each.Value } }
     foreach ($row in $rows | Sort-Object Project -Stable) { Format-CoverageRow $row.Project $row.Lines $row.Branches $row.By }

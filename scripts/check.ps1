@@ -225,9 +225,10 @@ function Invoke-Web {
         New-Step 'web dead code' ($npm + 'deadcode') -Explain { Write-Host '  Delete what nothing uses, or say in knip.jsonc why it stays.' }
     )
     Invoke-Together $steps
-    Show-WebCoverage
-    # Playwright with axe, against the built page in the Edge that Windows ships.
+    # Playwright with axe, against the built page in the Edge that Windows ships, which counts what the page runs.
+    $env:THERMI_WEB_COVERAGE = '1'
     Invoke-Step 'web page tests' { npm run test:e2e --prefix $web }
+    Show-WebCoverage
     if ($Mutation) {
         pwsh -NoProfile -File scripts/mutation.ps1 -Web
         if ($LASTEXITCODE -ne 0) { exit 1 }
