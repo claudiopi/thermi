@@ -59,6 +59,20 @@ public sealed class BridgeTests
         Assert.Equal(answer.Contains("\"error\":", StringComparison.Ordinal) ? 1 : 0, log.Entries.Count(entry => entry.Level == LogLevel.Error));
     }
 
+    // Every type a call takes or answers, and every event's value, is one the bridge's JSON knows: one it lacks fails each
+    // call that uses it, on every OS, and the page, whose tests answer from a fake, sees only an error it may swallow.
+    [Fact]
+    public void TheBridgesJsonKnowsEveryTypeACallTakesOrAnswers()
+    {
+        var calls = typeof(IWindowBridge).GetMethods().Where(method => !method.IsSpecialName).SelectMany(
+            method => method.GetParameters().Select(parameter => parameter.ParameterType).Concat(method.ReturnType.GenericTypeArguments));
+        var events = typeof(IWindowBridge).GetEvents().SelectMany(each => each.EventHandlerType!.GenericTypeArguments);
+
+        var unknown = calls.Concat(events).Distinct().Where(type => !BridgeCalls.Options.TryGetTypeInfo(type, out _));
+
+        Assert.Empty(unknown.Select(type => type.ToString()));
+    }
+
     // The answer with the words of its error, when it has one, as "*".
     private static string AnyError(string answered)
     {

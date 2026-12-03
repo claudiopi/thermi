@@ -5,8 +5,13 @@ import { SwitchLine } from '../app/SwitchLine';
 import { Button, CardRow, Dropdown, Icon, TextField } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
 
-// Apps C# could not list are none: the box still marks one by its typed name.
-const readRunning = (from: Bridge): Promise<RunningApp[]> => from.runningApps().catch((): RunningApp[] => []);
+// C# answers none where it cannot list them, so a call that fails is the bridge's bug, which goes to thermi's log; the box
+// still marks an app by its typed name.
+const readRunning = (from: Bridge): Promise<RunningApp[]> =>
+  from.runningApps().catch(async (error: unknown): Promise<RunningApp[]> => {
+    await from.report(error instanceof Error ? (error.stack ?? error.message) : String(error)).catch(() => undefined);
+    return [];
+  });
 
 export interface FpsAppsProps {
   settings: Settings;
