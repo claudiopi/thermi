@@ -264,10 +264,10 @@ jobs:
           key: container-rpms-
           restore-keys: container-rpms-
       # The distributions' images the containers boot from, each a constant of tests/Thermi.Linux.Tests/Container.cs, read
-      # from there, kept as their packages are: a test pulls none the runner already holds, so whether Docker Hub answers
-      # reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept; a kept file docker
-      # cannot load is pulled instead, and main saves it again. Only main saves, and it saves before the tests, under a name
-      # of the images' ids, when they changed.
+      # from there, kept as their packages are: a test pulls none the runner already holds, so once main kept them, whether
+      # Docker Hub answers reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept;
+      # a kept file docker cannot load is pulled instead, and main saves it again. Only main saves, and it saves before the
+      # tests, under a name of the images' ids, when they changed.
       - id: container-images
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -284,7 +284,10 @@ jobs:
             fi
           done
           for image in $images; do
-            docker pull --quiet "$image" || echo "::warning::Docker Hub refused $image; the kept one stays, if any."
+            if ! docker pull --quiet "$image"; then
+              docker image inspect "$image" > /dev/null 2>&1 && kept="the kept one stays" || kept="none is kept, so its tests pull it"
+              echo "::warning::Docker Hub refused $image: $kept."
+            fi
           done
           ids=$(for image in $images; do docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true; done)
           echo "key=container-images-$(echo "$ids" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
