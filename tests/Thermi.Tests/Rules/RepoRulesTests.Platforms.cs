@@ -97,6 +97,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Agents/Registration.cs"] = "thermi register and unregister, which load the agents into the person's launchd and take them out",
         ["Thermi.MacOS/Desktop/FullScreen.cs"] = "an app full screen on a Mac's monitor, as the window server lists its windows",
         ["Thermi.MacOS/Hotkeys/MacHotkeys.cs"] = "the four hotkeys, which Carbon's hot keys of a file of its folder hold on a Mac",
+        ["Thermi.MacOS/Link/LinkConnection.cs"] = "the link's frames, over a Unix socket of a file of its folder that calls macOS to trust its peer",
         ["Thermi.MacOS/Link/OverlayLink.cs"] = "the window's end of its link with the overlay, over the sockets of a file of its folder that calls macOS",
         ["Thermi.MacOS/Link/WindowChannel.cs"] = "the overlay's end of its link with the window, over the sockets of a file of its folder that calls macOS",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
