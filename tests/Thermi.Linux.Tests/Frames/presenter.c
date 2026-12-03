@@ -262,7 +262,7 @@ static void *present_for(void *argument) {
     check("vkCreateSemaphore", vkCreateSemaphore(device.handle, &semaphore_info, NULL, &drawn));
     check("vkCreateFence", vkCreateFence(device.handle, &fence_info, NULL, &done));
 
-    int64_t start = now_ns();
+    int64_t start = 0;
     int64_t frames = (int64_t)(run->rate * run->seconds + 0.5);
     for (int64_t frame = 0; frame < frames; frame++) {
         sleep_until(start + (int64_t)((double)frame * 1e9 / run->rate));
@@ -288,6 +288,7 @@ static void *present_for(void *argument) {
                                     .pImageIndices = &index};
         static atomic_long set_off;
         for (atomic_fetch_add(&set_off, 1); atomic_load(&set_off) < (frame + 1) * run->threads;) {}
+        start = frame == 0 ? now_ns() : start;
         int64_t before = now_ns();
         VkResult result = vkQueuePresentKHR(device.queue, &present);
         int64_t took = now_ns() - before;

@@ -280,8 +280,8 @@ void frames_count(void) {
     }
     int64_t now = now_ns();
     if (now >= 0) {
-        store_missed(now);
         store(now);
+        store_missed(now);
     }
     pthread_mutex_unlock(&batch_gate);
 }

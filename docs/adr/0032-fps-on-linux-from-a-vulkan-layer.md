@@ -56,7 +56,7 @@ A layer is thermi's code running inside a stranger's process, a game's, that the
 ## Consequences
 
 - FPS reads on Linux for Vulkan games and every Direct3D game under Proton or Wine, 64-bit and 32-bit, native or in Steam's container. Steam as a Flatpak or a Snap loads no host layer, nor does any game in a Flatpak: their FPS reads as no game, which the window and `status` say.
-- thermi's code runs in every Vulkan program on the PC, a GTK 4 app among them: one clock read and a trylock a frame, a send every 100 ms while it presents steadily, and nothing else.
+- thermi's code runs in every Vulkan program on the PC, a GTK 4 app among them: one clock read, a trylock and an atomic exchange a frame, a send every 100 ms while it presents steadily, and nothing else.
 - A crash in the layer crashes the game. So the layer is small, and is tested through the real loader on Mesa's software driver, lavapipe, in the CI: with two threads presenting at once, a fork, instances made and destroyed over and over, a service that drops it mid-game, and in a user namespace as Steam's container makes.
 - Known limits: at most some 10 000 FPS are counted; the frames of the last 0.1 s before a game stalls arrive after their second closed; a kernel before 6.5 reads no FPS.
 - What to watch: pressure-vessel's handling of host layers, each Proton release, and a game or anti-cheat that refuses the layer.
