@@ -17,19 +17,20 @@ namespace Thermi.MacOS.Tests.Acceptance;
 /// </summary>
 public sealed partial class AgentTests
 {
-    // Each command of spec 003 a shell runs to its end, and what it ends with when the service serves and no overlay runs;
-    // an edit and a look change the file as no overlay holds it. watch, mcp, start-with-windows and find-cpu-fan are checked below.
-    private static readonly (string Args, string? Schema, int Exit)[] Commands =
+    // Each command of spec 003 a shell runs to its end, what it ends with when the service serves and no overlay runs, and
+    // whether it writes: an edit and a look change the file as no overlay holds it, but over SSH, where they are refused.
+    // watch, mcp, start-with-windows and find-cpu-fan are checked below.
+    private static readonly (string Args, string? Schema, int Exit, bool Writes)[] Commands =
     [
-        ("status --schema 1", "status", 0),
-        ("read --schema 1", "read", 0),
-        ("sensors --schema 1", "sensors", 0),
-        ("config", null, 0),
-        ("monitors", null, 0),
-        ("looks", null, 0),
-        ("look save mine --overlay 0", null, 0),
-        ("""edit '{"kind":"overlay","overlay":0,"field":"size","value":1.25}'""", null, 0),
-        ("read no.such.metric", null, 2),
+        ("status --schema 1", "status", 0, false),
+        ("read --schema 1", "read", 0, false),
+        ("sensors --schema 1", "sensors", 0, false),
+        ("config", null, 0, false),
+        ("monitors", null, 0, false),
+        ("looks", null, 0, false),
+        ("look save mine --overlay 0", null, 0, true),
+        ($"edit '{Resize}'", null, 0, true),
+        ("read no.such.metric", null, 2, false),
     ];
 
     public enum Cli
@@ -73,24 +74,32 @@ public sealed partial class AgentTests
         // Each command by the name thermi-cli has on the PATH, a link into the build as the cask's in Homebrew's bin is one
         // into the app; over SSH, in a login of the person's, which macOS gives no window server. The test's user stays
         // signed in at the screen all the while, so a Mac with no one at it, whose graphical session is none, never runs here.
-        foreach (var (args, schema, exit) in Commands)
+        foreach (var (args, schema, exit, writes) in Commands)
         {
+            var refused = writes && row == Cli.OverSsh;
             var said = await RunAsync(session, row, $"thermi-cli {args}; echo \"ended $?\"", cancel);
             var lines = said.Out.TrimEnd().Split('\n');
-            Assert.Equal($"ended {exit}", lines[^1]);
+            Assert.Equal($"ended {(refused ? 1 : exit)}", lines[^1]);
             var json = string.Join('\n', lines[..^1]);
             var document = json.Length == 0 ? null : JsonNode.Parse(json);
             Assert.Equal(exit == 0, document is not null);
             Assert.Empty(schema is null ? [] : SchemaCheck.Findings(AgentSchemas.Current[schema], document));
+            Assert.True(!refused || RemoteRefusal(json), said.Out);
         }
 
         var monitors = JsonNode.Parse((await RunAsync(session, row, "thermi-cli monitors", cancel)).Out)!;
         Assert.Equal("overlay-not-running", NotMeasured(monitors));
-        var log = Path.Combine(session.Home, "Library", "Logs", "thermi", "thermi-agents.log");
-        Assert.True(File.Exists(log), "The agents' changes went to no log where a Mac keeps them.");
         Assert.Equal(("running", false), await session.SdkStatusAsync(cancel));
         await WatchesAsync(session, row, cancel);
         await ServesMcpAsync(session, row, cancel);
+        await (row == Cli.OverSsh ? OnlyReadsAsync(session, cancel) : WritesAsync(session, row, cancel));
+    }
+
+    // At the Mac, the changes go to the agents' log where a Mac keeps it, and the writes that touch no settings land.
+    private static async Task WritesAsync(OwnSession session, Cli row, CancellationToken cancel)
+    {
+        var log = Path.Combine(session.Home, "Library", "Logs", "thermi", "thermi-agents.log");
+        Assert.True(File.Exists(log), "The agents' changes went to no log where a Mac keeps them.");
         await StartsAtLoginAsync(session, row, cancel);
         await ReachesThePerformanceCoresAsync(session, row, cancel);
     }
@@ -99,7 +108,7 @@ public sealed partial class AgentTests
     public async Task AFileLosesNothingOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
-        await using var session = new OwnSession();
+        await using var session = OwnSession.AtTheMac();
         await SensorFeed.ServeAsync(session, SensorFeed.MacMini, cancel);
         var settings = Path.Combine(session.Home, "Library", "Application Support", "thermi", "config.json");
         Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
@@ -160,7 +169,7 @@ public sealed partial class AgentTests
     public async Task HotkeysFollowTheMacsRules(MacHotkey row, string combination)
     {
         var cancel = TestContext.Current.CancellationToken;
-        await using var session = new OwnSession();
+        await using var session = OwnSession.AtTheMac();
         var edit = new JsonObject { ["kind"] = "thermi", ["field"] = "hotkeys.toggle", ["value"] = combination };
 
         var edited = await session.RunAsync("thermi-cli", ["edit", edit.ToJsonString()], cancel: cancel);

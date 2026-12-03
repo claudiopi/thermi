@@ -38,11 +38,28 @@ public sealed partial class AgentTests
         var refused = Assert.Single(write["content"]!.AsArray())!["text"]!.GetValue<string>();
         Assert.Equal((0, 1, true, 0), (status.Exit, edit.Exit, (bool?)write["isError"], served.Exit));
         Assert.Equal(before, await File.ReadAllTextAsync(settings, cancel));
-        Assert.All([edit.Out, refused.Split('\n')[^1]], answer => Assert.Equal(Texts.Key(Refusal.RemoteReadsOnly), (string?)JsonNode.Parse(answer)!["refusal"]));
+        Assert.All([edit.Out, refused.Split('\n')[^1]], answer => Assert.True(RemoteRefusal(answer), answer));
         var stopped = AgentStatus.Said(AgentProblem.ServiceStopped, os: HostOs.MacOS).Cause;
         Assert.All([edit.Error, refused], said => Assert.DoesNotContain(stopped, said, StringComparison.Ordinal));
         Assert.NotEqual(true, (bool?)read["isError"]);
         Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], JsonNode.Parse((string)read["content"]![0]!["text"]!)));
         Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], JsonNode.Parse(status.Out)));
     }
+
+    // Over SSH, the writes that touch no settings are refused as from elsewhere too, and an edit still is once sshd's
+    // variables are gone, as an MCP client's own environment drops them: the login's session tells it.
+    private static async Task OnlyReadsAsync(OwnSession session, CancellationToken cancel)
+    {
+        string[] lines = ["thermi-cli start-with-windows on", "thermi-cli find-cpu-fan", $"env -u SSH_CONNECTION -u SSH_CLIENT thermi-cli edit '{Resize}'"];
+        foreach (var line in lines)
+        {
+            var said = await RunAsync(session, Cli.OverSsh, line, cancel);
+            Assert.Equal((1, true), (said.Exit, RemoteRefusal(said.Out)));
+        }
+
+        Assert.False((bool)JsonNode.Parse((await RunAsync(session, Cli.OverSsh, "thermi-cli start-with-windows", cancel)).Out)!["on"]!);
+    }
+
+    // Whether a command's document is the refusal of a write from elsewhere.
+    private static bool RemoteRefusal(string document) => (string?)JsonNode.Parse(document)!["refusal"] == Texts.Key(Refusal.RemoteReadsOnly);
 }

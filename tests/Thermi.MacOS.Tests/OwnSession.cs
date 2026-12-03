@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Thermi.MacOS.Cli.Native;
 
 namespace Thermi.MacOS.Tests;
 
@@ -90,6 +91,19 @@ internal sealed class OwnSession : IAsyncDisposable
         Assert.True(ForTests || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true", why);
         Assert.SkipUnless(ForTests, why);
         return new OwnSession(onScreen: true);
+    }
+
+    /// <summary>
+    /// A plain session whose <c>thermi-cli</c> writes as the person at the Mac: in a login over SSH, which these tests may run
+    /// in and every process they start stays in, it only reads, so the test skips there; on the CI, whose runner is at the
+    /// screen, it fails.
+    /// </summary>
+    public static OwnSession AtTheMac()
+    {
+        var why = "It writes through thermi-cli, which only reads in a login over SSH, as these tests run in.";
+        Assert.True(!Login.Remote() || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true", why);
+        Assert.SkipWhen(Login.Remote(), why);
+        return new OwnSession();
     }
 
     /// <summary>
