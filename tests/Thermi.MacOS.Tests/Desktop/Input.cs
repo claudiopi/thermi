@@ -63,10 +63,11 @@ internal static class Input
     // say 2, with CGEventFlags' modifiers; "key code down flags", a key pressed or let go; "wheel x y lines flags", the
     // wheel's notches; "wait ms", a pause; "to pid", the process the ones after go to, where the window server would route
     // them by the app in front. Each comes from the HID system's own state, as a person's do, and the button is pressed down
-    // while it holds. It ends with its input.
+    // while it holds. A line "hit x y" posts nothing and says "hit pid", the process whose window a press there would reach.
+    // It ends with its input.
     private const string Post = """
+        ObjC.import('AppKit');
         ObjC.import('CoreGraphics');
-        ObjC.import('Foundation');
         function post(steps) {
           const source = $.CGEventSourceCreate(1);
           let to = 0;
@@ -87,6 +88,12 @@ internal static class Input
             if (to > 0) { $.CGEventPostToPid(to, event); } else { $.CGEventPost(0, event); }
           }
         }
+        function hit(x, y) {
+          const height = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
+          const number = $.NSWindow.windowNumberAtPointBelowWindowWithWindowNumber($.NSMakePoint(x, height - y), 0);
+          const listed = number > 0 ? ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(8, number))) || [] : [];
+          return listed.length > 0 ? listed[0].kCGWindowOwnerPID : 0;
+        }
         function run() {
           const input = $.NSFileHandle.fileHandleWithStandardInput;
           let pending = '';
@@ -95,9 +102,15 @@ internal static class Input
             if (data.length === 0) { return; }
             pending += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
             for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
-              post(pending.slice(0, end).split('|'));
+              const line = pending.slice(0, end);
               pending = pending.slice(end + 1);
-              console.log('posted');
+              if (line.startsWith('hit ')) {
+                const [, x, y] = line.split(' ');
+                console.log(`hit ${hit(Number(x), Number(y))}`);
+              } else {
+                post(line.split('|'));
+                console.log('posted');
+              }
             }
           }
         }
@@ -196,6 +209,13 @@ internal static class Input
         return [.. steps, .. letGo ? [Mouse(LeftUp, to.X, to.Y, modifiers)] : Array.Empty<string>()];
     }
 
+    /// <summary>The process whose window a press at <paramref name="x"/>, <paramref name="y"/> would reach now, or 0 for none.</summary>
+    public static async Task<int> HitAsync(OwnSession session, int x, int y, CancellationToken cancel)
+    {
+        var said = await AskAsync(session, Invariant($"hit {x} {y}"), "hit ", cancel).ConfigureAwait(false);
+        return int.Parse(said["hit ".Length..], CultureInfo.InvariantCulture);
+    }
+
     // Each session's poster.
     private static readonly ConditionalWeakTable<OwnSession, SessionProcess> Posters = new();
 
@@ -204,13 +224,16 @@ internal static class Input
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     // One batch at a time, as a test does one thing at a time; the session ends its poster as it ends.
-    private static async Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps)
+    private static Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps) =>
+        AskAsync(session, string.Join('|', steps), "posted", cancel);
+
+    private static async Task<string> AskAsync(OwnSession session, string line, string answer, CancellationToken cancel)
     {
         var poster = Posters.GetValue(session, Poster);
-        var posted = poster.Error.NextAsync(line => line == "posted", cancel);
-        await poster.Input.WriteLineAsync(string.Join('|', steps).AsMemory(), cancel).ConfigureAwait(false);
+        var said = poster.Error.NextAsync(each => each.StartsWith(answer, StringComparison.Ordinal), cancel);
+        await poster.Input.WriteLineAsync(line.AsMemory(), cancel).ConfigureAwait(false);
         await poster.Input.FlushAsync(cancel).ConfigureAwait(false);
-        await posted.ConfigureAwait(false);
+        return await said.ConfigureAwait(false);
     }
 
     private static SessionProcess Poster(OwnSession session)

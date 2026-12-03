@@ -57,7 +57,10 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>On a Mac, the settings window heard which hotkeys the overlay could not take, about its status as a number.</summary>
     public const string HotkeyStatus = "hotkey-status";
 
-    /// <summary>On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through, about where it is: x,y.</summary>
+    /// <summary>
+    /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through, about where it is: x,y,
+    /// then <c>takes</c> where an overlay takes it, which the window server does a moment later.
+    /// </summary>
     public const string Pointer = "pointer";
 
     /// <summary>
