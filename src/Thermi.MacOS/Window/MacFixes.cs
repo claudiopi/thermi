@@ -159,17 +159,11 @@ internal sealed partial class MacFixes
                 return (-1, $"{program} did not start");
             }
 
-            var said = running.StandardError.ReadToEndAsync(bound.Token);
-            try
-            {
-                await running.WaitForExitAsync(bound.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                return (Ended(running), $"{program} still asked after {Asking.TotalMinutes} minutes");
-            }
-
-            return (running.ExitCode, await said);
+            return await CliLink.WithinAsync(
+                () => running.WaitForExitAsync(bound.Token),
+                () => running.StandardError.ReadToEndAsync(bound.Token),
+                () => running.ExitCode,
+                () => (Ended(running), $"{program} still asked after {Asking.TotalMinutes} minutes"));
         }
         catch (Win32Exception ex)
         {
