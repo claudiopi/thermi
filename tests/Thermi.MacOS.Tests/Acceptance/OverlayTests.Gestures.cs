@@ -36,7 +36,7 @@ public sealed partial class OverlayTests
         CriticalCpu,
     }
 
-    [Theory(Skip = "Its rows time out on the CI one at a time with no known cause, as the drags fail on a real Mac: spec 008's T16", Timeout = Bound.Test)]
+    [Theory(Timeout = Bound.Test)]
     [InlineData(Gesture.TakenByMissionControl)]
     [InlineData(Gesture.UnderAWindowAbove)]
     [InlineData(Gesture.ResizeCorner)]
