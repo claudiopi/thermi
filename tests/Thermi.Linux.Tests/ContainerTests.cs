@@ -6,13 +6,14 @@ namespace Thermi.Linux.Tests;
 /// </summary>
 public sealed class ContainerTests
 {
+    // In the cache the CI keeps, where there is one, so this test too downloads only what the cache lacks.
     [Fact(Timeout = Bound.Test)]
     public async Task AFedoraContainerInstallsWhatAnotherDownloadedWithNoNetwork()
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
-        var cache = Directory.CreateDirectory(Path.Combine(session.Home, "cache")).FullName;
-        await (await Container.BootAsync(session, Container.Fedora, session.Home, cache, cancel)).DisposeAsync();
+        var cache = Container.PackageCache ?? Directory.CreateDirectory(Path.Combine(session.Home, "cache")).FullName;
+        await using var first = await Container.BootAsync(session, Container.Fedora, session.Home, cache, cancel);
 
         // dnf from the cache alone, its indexes and packages, in a container cut off every network.
         var script = $"{Container.KeepsRpms.ReplaceLineEndings("\n")}\n/usr/local/sbin/thermi-dnf-in && /usr/bin/dnf --cacheonly install -y systemd";

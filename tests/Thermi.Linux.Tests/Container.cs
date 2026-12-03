@@ -26,7 +26,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     private static readonly string[] Idle = ["sleep", "infinity"];
 
     // A folder of the PC's where the package tools' downloads outlast the containers, as the CI's cache restores and saves them.
-    private static readonly string? PackageCache = Environment.GetEnvironmentVariable("THERMI_PACKAGE_CACHE") is { Length: > 0 } folder ? folder : null;
+    internal static readonly string? PackageCache = Environment.GetEnvironmentVariable("THERMI_PACKAGE_CACHE") is { Length: > 0 } folder ? folder : null;
 
     private const string AptKept = "/thermi-apt";
 
@@ -77,47 +77,59 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         """;
 
     // dnf keeps what it downloads, its repositories' indexes and packages, so a container that a mirror answers slowly, or
-    // not at all, still installs what another took before. Each run of dnf takes first what the folder holds and it lacks,
-    // and leaves there after what it has and the folder lacks, or holds otherwise: never thermi's own repository's, nor the
-    // caches dnf makes of each index and of what the container has installed. A copy keeps its file's time, by which dnf
-    // tells an index too old to trust without asking its mirror again. dnf checks a package against its index's checksum
-    // and its signature as it would a download, so a kept file installs nothing an index does not name. A file is moved in
-    // whole, as containers side by side share the folder, and a move a killed container left half done goes after a while.
-    // Once a container read its indexes, the folder drops the packages they no longer name, and of each repository the
-    // container read, the index files it no longer has.
+    // not at all, still installs what another took before; a folder per release, as fedora:latest moves on, and a newer
+    // release's run drops an older's. Each run of dnf takes first what the folder holds and it lacks, a package linked and an
+    // index copied, and leaves there after what it has and the folder lacks, or holds otherwise: never thermi's own
+    // repository's, nor the caches dnf makes of each index and of what the container has installed. A copy keeps its file's
+    // time, by which dnf tells an index too old to trust without asking its mirror again, and one dated ahead is never
+    // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
+    // installs none whose signature it does not check. A file is moved in whole, as containers side by side share the
+    // folder, and a move a killed container left half done goes after a while. Once a container read its indexes, the
+    // folder drops the packages they no longer name, and of each repository the container read, the index files it no
+    // longer has.
     internal const string KeepsRpms = """
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
         #!/bin/sh
-        cd /thermi-dnf || exit 0
+        . /etc/os-release
+        mkdir -p "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
         find . -name '.*.part.*' -mmin +10 -delete
-        find . -type f ! -name '.*' | while read -r file; do
-            [ -e "/var/cache/libdnf5/$file" ] || { mkdir -p "/var/cache/libdnf5/${file%/*}" && cp -p "$file" "/var/cache/libdnf5/$file"; }
+        find . -type f ! -name '.*' ! -newermt now | while read -r file; do
+            cached="/var/cache/libdnf5/$file"
+            [ -e "$cached" ] || [ -L "$cached" ] && continue
+            mkdir -p "${cached%/*}"
+            case $file in
+                *.rpm) ln -s "$PWD/$file" "$cached" ;;
+                *) cp --preserve=timestamps "$file" "$cached" ;;
+            esac
+        done
+        for release in /thermi-dnf/*/; do
+            release=${release%/}
+            [ "${release##*/}" -lt "$VERSION_ID" ] 2>/dev/null && rm -rf "$release"
         done
         exit 0
         EOF
         cat > /usr/local/sbin/thermi-dnf-out <<'EOF'
         #!/bin/sh
-        [ -d /thermi-dnf ] && cd /var/cache/libdnf5 || exit 0
+        . /etc/os-release
+        to="/thermi-dnf/$VERSION_ID"
+        [ -d "$to" ] && cd /var/cache/libdnf5 || exit 0
         find . -type f ! -path './thermi-*' ! -path './@*' ! -name '.*' ! -name '*.solv*' | while read -r file; do
-            kept="/thermi-dnf/$file"
-            case $file in
-                *.rpm) [ -e "$kept" ] && continue ;;
-                *) [ -e "$kept" ] && cmp -s "$file" "$kept" && continue ;;
-            esac
-            mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") && chmod 644 "$part" \
-                && cp -p "$file" "$part" && mv "$part" "$kept"
+            kept="$to/$file"
+            [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && [ ! "$file" -ot "$kept" ] && continue
+            mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
+                && cp --preserve=timestamps "$file" "$part" && chmod 644 "$part" && mv "$part" "$kept"
         done
         for dir in */; do
             case $dir in thermi-*) continue ;; esac
-            [ -d "/thermi-dnf/$dir" ] && find "/thermi-dnf/$dir" -type f ! -name '*.rpm' ! -name '.*' ! -name '*.solv*' | while read -r kept; do
-                [ -e "${kept#/thermi-dnf/}" ] || rm -f "$kept"
+            [ -d "$to/$dir" ] && find "$to/$dir" -type f ! -name '*.rpm' ! -name '.*' | while read -r kept; do
+                [ -e "${kept#"$to"/}" ] || rm -f "$kept"
             done
         done
         if [ ! -e .thermi-pruned ] && listed=$(/usr/bin/dnf -C -q repoquery --available \
             --qf '%{name}-%{version}-%{release}.%{arch}.rpm\n' 2>/dev/null) && [ -n "$listed" ]; then
             touch .thermi-pruned
-            find /thermi-dnf -name '*.rpm' | while read -r rpm; do
+            find "$to" -name '*.rpm' | while read -r rpm; do
                 printf '%s\n' "$listed" | grep -qxF "${rpm##*/}" || rm -f "$rpm"
             done
         fi
