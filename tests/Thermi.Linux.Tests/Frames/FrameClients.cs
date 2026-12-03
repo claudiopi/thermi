@@ -45,6 +45,15 @@ internal static class FrameClients
             client.connect('\0' + name)
             return client
 
+        # The service may drop a connection at any time before a send, as it refuses a seat or its process ends: a send
+        # to it fails, which says so as the connection's end does.
+        def sent(client, data):
+            try:
+                client.send(data)
+                return True
+            except (BrokenPipeError, ConnectionResetError):
+                return False
+
         def now():
             return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
 
@@ -65,42 +74,34 @@ internal static class FrameClients
         time.sleep(2)
         if mode == 'Garbage':
             client, silent = connect(), connect()
-            client.send(b'hello')
-            said = 'dropped' if dropped(client) else 'kept'
+            said = 'dropped' if not sent(client, b'hello') or dropped(client) else 'kept'
             print(said, 'dropped' if dropped(silent, 8) else 'kept')
         elif mode == 'Ahead':
             client = connect()
-            client.send(message([now() + 10_000_000_000]))
-            print('dropped' if dropped(client) else 'kept')
+            print('dropped' if not sent(client, message([now() + 10_000_000_000])) or dropped(client) else 'kept')
         elif mode == 'Flood':
             client = connect()
             client.setblocking(False)
-            end = time.monotonic() + 8
-            while time.monotonic() < end:
+            end, kept = time.monotonic() + 8, True
+            while kept and time.monotonic() < end:
                 try:
-                    client.send(message([now()] * 512))
+                    kept = sent(client, message([now()] * 512))
                 except BlockingIOError:
                     time.sleep(0.001)
-            print('flooded')
+            print('flooded' if kept else 'dropped')
         elif mode == 'Crowd':
             # Past the second in which the game's own layer took one of the user's seats.
             time.sleep(1.5)
             crowd = [connect() for _ in range(10)]
-            for client in crowd:
-                client.send(message([now()]))
-            print(f'kept {sum(1 for client in crowd if not dropped(client, 1))}')
+            # The service refuses a seat past the second's as it takes the connection in, before the client sends.
+            time.sleep(0.5)
+            print(f'kept {sum(1 for client in crowd if sent(client, message([now()])) and not dropped(client, 1))}')
         elif mode == 'Passed':
             client = connect()
             if os.fork() > 0:
                 os._exit(0)
             time.sleep(1.5)
-            # The service may drop it as its process ends, before it sends.
-            try:
-                client.send(message([now()]))
-            except OSError:
-                print('dropped', flush=True)
-                sys.exit(0)
-            print('dropped' if dropped(client) else 'kept', flush=True)
+            print('dropped' if not sent(client, message([now()])) or dropped(client) else 'kept', flush=True)
         """;
 
     /// <summary>What each client says as it ends, as the requirement has the service answer it.</summary>
