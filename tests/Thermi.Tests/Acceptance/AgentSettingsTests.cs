@@ -271,7 +271,7 @@ public sealed class AgentSettingsTests : IDisposable
         OperatingSystem.IsWindows() ? File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read) : Unwritable(file);
 
     // A file the OS will not let anyone write or replace: read-only on Windows; on Linux, one of a folder that grants no writing.
-    private static Restored Unwritable(string file)
+    internal static IDisposable Unwritable(string file)
     {
         if (OperatingSystem.IsWindows())
         {

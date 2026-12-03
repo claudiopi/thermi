@@ -4,6 +4,7 @@ namespace Thermi.MacOS.Tests;
 /// What every macOS test stands on: a process it starts sees the session's environment alone, what would show on the
 /// screen or load an agent never starts in a session that may not, and the session leaves nothing behind.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class OwnSessionTests
 {
     [Fact(Timeout = Bound.Test)]

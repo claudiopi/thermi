@@ -10,6 +10,7 @@ namespace Thermi.Linux.Tests.Desktops.Surfaces;
 /// the tray and the clock: the task manager fills what the others leave and tells no program where its buttons end, so
 /// the default panel has no room for an overlay, which shows above it, as a vertical one does.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class PlasmaPanelsTests
 {
     // Kubuntu 26.04's default panel, Plasma 6.6, along the bottom of a 1280 by 800 monitor, as thermi's script printed it

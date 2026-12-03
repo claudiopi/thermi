@@ -75,13 +75,14 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
         if (!WindowOpen)
         {
             _edited = null;
+            settings.EndLive();
         }
     }
 
     /// <summary>
-    /// A message from the window, acted on: true when it asks for the ten minutes, which the host sends through
-    /// <see cref="SendHistory"/> from its own loop once the window's call has returned, so neither side sends inside the
-    /// other's handler.
+    /// A message from the window, which only the window's own end may send, acted on: true when it asks for the ten
+    /// minutes, which the host sends through <see cref="SendHistory"/> from its own loop once the window's call has
+    /// returned, so neither side sends inside the other's handler. The settings it shows before its write lands show at once.
     /// </summary>
     public bool Heard(WindowMessage message)
     {
@@ -90,6 +91,10 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
             LookForWindow();
             _edited = edited;
             requestPaint();
+        }
+        else if (message is Live live)
+        {
+            settings.ShowLive(live);
         }
 
         return message is HistoryAsked;

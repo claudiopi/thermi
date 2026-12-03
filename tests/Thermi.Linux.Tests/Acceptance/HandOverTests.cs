@@ -5,7 +5,11 @@ using Thermi.Linux.Tests.Desktops;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
-public sealed partial class PackageTests
+/// <summary>
+/// The overlay and its window across an update or a removal of the packed build (<c>docs/specs/006-linux/spec.md</c>),
+/// apart from <see cref="PackageTests"/>, as they show the settings window and its page.
+/// </summary>
+public sealed class HandOverTests
 {
     [Fact(Timeout = Bound.Test)]
     public async Task TheOverlayHandsOverAfterAnUpdateOnLinux()

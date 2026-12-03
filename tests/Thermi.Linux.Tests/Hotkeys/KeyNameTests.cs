@@ -4,6 +4,7 @@ using Thermi.Linux.Hotkeys;
 namespace Thermi.Linux.Tests.Hotkeys;
 
 /// <summary>Every key a hotkey may take on Windows has its name on the Linux desktops, so none of them is refused here alone.</summary>
+[Trait("Page", "None")]
 public sealed class KeyNameTests
 {
     [Fact]

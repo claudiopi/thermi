@@ -29,6 +29,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>One change of the settings is saved and on screen, wherever it came from; a notch of the wheel that resizes is one.</summary>
     public const string EditApplied = "edit-applied";
 
+    /// <summary>An edit of the settings window's is on screen, before its write lands, which <see cref="EditApplied"/> says.</summary>
+    public const string EditShown = "edit-shown";
+
     /// <summary>A hold lifted a pill or an item, which follows the pointer from now on.</summary>
     public const string Lifted = "lifted";
 

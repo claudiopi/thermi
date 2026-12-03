@@ -1,4 +1,3 @@
-using Thermi.App.Gestures;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -34,10 +33,10 @@ public sealed partial class OverlayTests
 
     [Theory(Timeout = Bound.Test)]
     [InlineData(Shown.Retina)]
-    [InlineData(Shown.NotRetina, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.OtherAppFocused, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.FullScreen, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.SensorsStopped, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
+    [InlineData(Shown.NotRetina)]
+    [InlineData(Shown.OtherAppFocused)]
+    [InlineData(Shown.FullScreen)]
+    [InlineData(Shown.SensorsStopped)]
     [InlineData(Shown.HiddenInFullScreen)]
     [InlineData(Shown.OnlyInFullScreen)]
     public async Task TheOverlayShowsAboveEveryWindowOnMacOS(Shown row)
@@ -82,32 +81,6 @@ public sealed partial class OverlayTests
         var screen = await CaptureAsync(mac, [areas[0], (dock.X, beside, width, height)], cancel);
         Assert.All(screen, shown => Assert.Equal(0, shown.DifferingWhereDrawn(picture)));
         await ClicksThroughAsync(mac, window, thermi, picture, at, main.Scale, cancel);
-    }
-
-    // Where it draws nothing, the click is the window's, which keeps the focus; and thermi is an agent app.
-    private static async Task ClicksThroughAsync(
-        TestMac mac, SessionProcess window, SessionProcess thermi, Picture picture, Position at, double scale, CancellationToken cancel)
-    {
-        // Off the resize corner, which takes the pointer though nothing is drawn there.
-        var (x, y) = picture.Nothing((int)Math.Ceiling(OverlayPress.CornerSize * scale));
-        var clicked = window.Error.NextAsync(line => line == "click", cancel);
-        await Input.ClickAsync(mac.Session, at.X + (int)(x / scale), at.Y + (int)(y / scale), cancel);
-        await clicked;
-        Assert.Equal(window.Id, await Screen.FrontAsync(mac.Session, cancel));
-        Assert.Equal("UIElement", await Screen.AppKindAsync(mac.Session, thermi.Id, cancel));
-        await StaysOutOfTheWayAsync(mac, thermi, at, cancel);
-    }
-
-    // Above the Dock and below every menu, Spotlight's and Notification Center's among them; and no window VoiceOver stops at,
-    // a value's tooltip's neither, but thermi's menu bar and menus.
-    private static async Task StaysOutOfTheWayAsync(TestMac mac, SessionProcess thermi, Position at, CancellationToken cancel)
-    {
-        var tip = Traced.NextAsync(thermi.Error, Traced.TipShown, cancel);
-        await Input.MoveAsync(mac.Session, at.X + 8, at.Y + 8, cancel);
-        await tip;
-        var levels = (await Screen.WindowsAsync(mac.Session, thermi.Id, cancel)).Select(shown => shown.Level);
-        Assert.All(levels, level => Assert.InRange(level, Screen.DockLevel + 1, Screen.PopUpMenuLevel - 1));
-        Assert.All(await Screen.AccessibleRolesAsync(mac.Session, thermi.Id, cancel), role => Assert.Contains(role, (string[])["AXMenuBar", "AXMenu"]));
     }
 
     // The window server fades a window in as it first shows, which it says it shows from the start: what lies under the

@@ -9,6 +9,7 @@ namespace Thermi.Linux.Tests.Frames;
 /// Vulkan loader into the tests' presenter on lavapipe, telling the service on a recorded tree each present, and the frames'
 /// socket against clients that are no layer.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class FramesTests
 {
     private const double Rate = 60;

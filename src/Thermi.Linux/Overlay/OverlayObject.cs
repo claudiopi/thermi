@@ -7,11 +7,11 @@ namespace Thermi.Linux.Overlay;
 /// <summary>What the running overlay does for its own programs on the bus: each on the GLib main loop's thread.</summary>
 /// <param name="HotkeyStatus">Which hotkeys the desktop refused, as <see cref="Core.Hotkeys.Status"/> says it.</param>
 /// <param name="State">What it tells agents.</param>
-/// <param name="Heard">A message of the settings window's, Core's payload in base64.</param>
+/// <param name="Heard">A message of the settings window's, Core's payload in base64, and who on the bus sent it.</param>
 /// <param name="Launch">Another start of thermi's ask, with the token the desktop gave that start, or empty.</param>
 /// <param name="Game">The process of the game it picked, or null for none.</param>
 internal sealed record OverlayAnswers(
-    Func<long> HotkeyStatus, Func<OverlayState> State, Action<string> Heard, Action<string, LaunchAsk> Launch, Func<int?> Game);
+    Func<long> HotkeyStatus, Func<OverlayState> State, Action<string, string> Heard, Action<string, LaunchAsk> Launch, Func<int?> Game);
 
 /// <summary>
 /// What the running overlay answers its own programs on the session's bus, under its name <see cref="ShellLink.Name"/>:
@@ -44,14 +44,14 @@ internal sealed class OverlayObject(OverlayAnswers answers) : IBusObject
 
     public GLib.Variant Property(string name) => throw new ArgumentException($"{Name} has no property {name}.", nameof(name));
 
-    public GLib.Variant? Call(string method, GLib.Variant args)
+    public GLib.Variant? Call(string method, GLib.Variant args, string caller)
     {
         switch (method)
         {
             case State:
                 return answers.State().Variant();
             case Message:
-                answers.Heard(args.GetChildValue(0).GetString(out _));
+                answers.Heard(args.GetChildValue(0).GetString(out _), caller);
                 return null;
             case Game:
                 return GLib.Variant.NewTuple([GLib.Variant.NewInt32(answers.Game() ?? 0)]);

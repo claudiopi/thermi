@@ -21,6 +21,7 @@ public sealed class MessageTests
     [InlineData("edited-none", true)]
     [InlineData("gesture", true)]
     [InlineData("raise", true)]
+    [InlineData("live", true)]
     [InlineData("asked", true)]
     [InlineData("cut", false)]
     [InlineData("version", false)]
@@ -136,6 +137,7 @@ public sealed class MessageTests
             "edited-none" => Encoded(new Edited(null, null, null)),
             "gesture" => Encoded(new Gesture(GestureKind.Merge, "{ \"version\": 2 }", "{ \"version\": 2, \"überall\": 1 }")),
             "raise" => Encoded(new Raise(0, null)),
+            "live" => Encoded(new Live(-5_000_000_000, "{ \"version\": 2 }")),
             "asked" => Encoded(new HistoryAsked()),
             "cut" => (select, good[..^1]),
             "version" => (select, [1, .. good[1..]]),
