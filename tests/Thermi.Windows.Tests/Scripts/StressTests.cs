@@ -18,9 +18,11 @@ public sealed class StressTests : IDisposable
 
     // Three rounds, in the shapes the CI's logs have: a .NET test that failed in every round, in two jobs of the first; a
     // Python peer's traceback; Playwright's failures as the Linux page job prints them and as scripts/check.ps1 does on
-    // Windows; Vitest's; and a job that failed naming no test. Each test is one entry, its rounds counted once however many
-    // jobs it failed in, with the message that says what broke; the one of every round is broken. A message's backticks,
-    // pipes and mentions, which come from programs outside the repo, keep their row of the summary whole and notify no one.
+    // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is
+    // one entry, its rounds counted once however many jobs it failed in, with the message that says what broke; the one of
+    // every round is broken. A message's backticks, pipes and mentions, which come from programs outside the repo, keep
+    // their row of the summary whole and notify no one. Each test opens an issue, but one already open, whose title turns
+    // from flaky to broken and which is told so.
     [Fact]
     public async Task EachFailedTestIsOneEntryWithItsRounds()
     {
@@ -44,23 +46,37 @@ public sealed class StressTests : IDisposable
             "2026-12-02T00:53:32.0662468Z     [webkit] › Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ────",
             "2026-12-02T00:53:32.0662932Z   196 passed (8.1m)",
         ]);
-        Save("3 Settings page", [
-            "FAIL web page tests",
-            "      1 failed",
-            "        [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
-            "  Run one test while you fix it: pwsh scripts/test.ps1 -Web <file>.spec.ts -g \"<title>\"",
+        await ShownAsync("3 Settings page", "FAIL web page tests", [
+            "  ✘  3 [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme (5.0s)",
+            "    Error Context: results/Quality-every-theme-edge/error-context.md",
+            "  1 failed",
+            "    [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
+            "  1 interrupted",
+            "    [edge] › Other.spec.ts:3:1 › TheOtherPage › shows an error once ─────",
+            "  40 passed (1.2m)",
         ]);
-        Save("1 Settings page", ["FAIL web unit tests", "   FAIL  logic/edit.test.ts > undo > takes the last edit back"]);
+        await ShownAsync("1 Settings page", "FAIL web unit tests", [
+            " FAIL  logic/edit.test.ts > undo > takes the last edit back",
+            "AssertionError: expected 2 to be 1",
+            "Vitest caught 1 unhandled error during the test run.",
+            " Test Files  1 failed | 30 passed (31)",
+        ]);
         Save("2 Installers", ["FAIL web lint", "##[error]Process completed with exit code 1."]);
 
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
         var json = Path.Combine(_folder, "found.json");
         var summary = Path.Combine(_folder, "summary.md");
+        var issues = FakeGh();
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json],
+            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json, "-Issues", "-Repo", "owner/thermi"],
             TimeSpan.FromMinutes(2),
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["GITHUB_STEP_SUMMARY"] = summary });
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["GITHUB_STEP_SUMMARY"] = summary,
+                ["GH_TOKEN"] = "no token: the real gh, were it found first, is refused",
+                ["PATH"] = Path.GetDirectoryName(issues) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+            });
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
         var found = written.RootElement.EnumerateArray()
@@ -89,9 +105,51 @@ public sealed class StressTests : IDisposable
             .Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
         var cells = row.Where((each, at) => each == '|' && (at == 0 || row[at - 1] != '\\')).Count();
         Assert.Equal((5, 4, false), (cells, row.Count(each => each == '`'), row.Contains("@thermi", StringComparison.Ordinal)));
+        using var filed = JsonDocument.Parse(await File.ReadAllTextAsync(issues, TestContext.Current.CancellationToken));
+        var titles = filed.RootElement.EnumerateArray().Select(issue => issue.GetProperty("title").GetString()).Order(StringComparer.Ordinal);
+        var told = filed.RootElement[0].GetProperty("comments").EnumerateArray().Any(
+            comment => comment.GetString()!.Contains("main is broken", StringComparison.Ordinal));
+        Assert.Equal(
+            [.. found.Select(each => $"{(each.Every ? "Broken" : "Flaky")}: {each.Test}").Order(StringComparer.Ordinal), "told"],
+            [.. titles, told ? "told" : "untold"]);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    // What scripts/check.ps1 prints of a failed step's output, through its own Show-Errors, as the Windows page job does.
+    private async Task ShownAsync(string job, string step, string[] output)
+    {
+        var raw = Path.Combine(_folder, job + ".raw");
+        var log = Path.Combine(_folder, job + ".log");
+        await File.WriteAllLinesAsync(raw, output, TestContext.Current.CancellationToken);
+        var root = TestRecordings.RepoRoot();
+        var command = $"$root = '{root}'; . (Join-Path $root 'scripts' 'check-steps.ps1'); "
+            + $"@('{step}') + @(Show-Errors (Get-Content -Encoding utf8 '{raw}') 6>&1 | ForEach-Object {{ \"$_\" }}) | Set-Content -Encoding utf8 '{log}'";
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], TimeSpan.FromMinutes(2));
+        Assert.True(code == 0, said);
+    }
+
+    // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky.
+    private string FakeGh()
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
+        var issues = Path.Combine(bin, "issues.json");
+        File.WriteAllText(issues, """[{ "number": 7, "title": "Flaky: Thermi.Tests.CoreTests.TheReadingHolds", "comments": [] }]""");
+        File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
+            $given = $args
+            function Option([string]$name) { $given[[array]::IndexOf($given, $name) + 1] }
+            $issues = @(Get-Content '{{issues}}' -Raw | ConvertFrom-Json)
+            switch ("$($given[0]) $($given[1])") {
+                'issue list' { $issues | Select-Object number, title | ConvertTo-Json -AsArray }
+                'issue edit' { ($issues | Where-Object number -eq ([int]$given[2])).title = Option '--title' }
+                'issue comment' { ($issues | Where-Object number -eq ([int]$given[2])).comments += Option '--body' }
+                'issue create' { $issues += [pscustomobject]@{ number = 8 + $issues.Count; title = Option '--title'; comments = @(Option '--body') } }
+            }
+            $issues | ConvertTo-Json -AsArray -Depth 4 | Set-Content '{{issues}}' -Encoding utf8
+            exit 0
+            """);
+        return issues;
+    }
 
     private void Save(string job, string[] lines) => File.WriteAllLines(Path.Combine(_folder, job + ".log"), lines);
 }
