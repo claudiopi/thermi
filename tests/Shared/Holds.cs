@@ -68,5 +68,4 @@ internal sealed class Holds
 #pragma warning restore VSTHRD003
         return await take().ConfigureAwait(false);
     }
-
 }
