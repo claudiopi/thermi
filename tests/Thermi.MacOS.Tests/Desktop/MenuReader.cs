@@ -83,7 +83,29 @@ internal static class MenuReader
         {
             _ = await Screen.CaptureAsync(session, (0, 0, 1, 1), CancellationToken.None).ConfigureAwait(false);
             var front = await Screen.FrontAsync(session, CancellationToken.None).ConfigureAwait(false);
-            throw new TimeoutException($"thermi's menu took no ↓, with the app of pid {front} in front.", lost);
+            var again = await TakesAsync(session, thermi, thermi.Id).ConfigureAwait(false);
+            var routed = await TakesAsync(session, thermi, 0).ConfigureAwait(false);
+            throw new TimeoutException(
+                $"thermi's menu took no ↓, with the app of pid {front} in front; a ↓ sent to thermi after it was taken: {again}, "
+                + $"and one the window server routed: {routed}.",
+                lost);
+        }
+    }
+
+    // Whether the menu takes a ↓ sent to the process of pid, or routed by the window server for none, within a few seconds.
+    private static async Task<bool> TakesAsync(OwnSession session, SessionProcess thermi, int pid)
+    {
+        using var awhile = new CancellationTokenSource(TimeSpan.FromSeconds(10), TimeProvider.System);
+        var highlighted = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, awhile.Token);
+        await Input.KeyAsync(session, Input.Down, CancellationToken.None, pid: pid).ConfigureAwait(false);
+        try
+        {
+            await highlighted.ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception missed) when (missed is OperationCanceledException or TimeoutException)
+        {
+            return false;
         }
     }
 }
