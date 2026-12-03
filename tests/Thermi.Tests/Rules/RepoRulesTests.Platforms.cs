@@ -100,6 +100,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Link/LinkConnection.cs"] = "the link's frames, over a Unix socket of a file of its folder that calls macOS to trust its peer",
         ["Thermi.MacOS/Link/OverlayLink.cs"] = "the window's end of its link with the overlay, over the sockets of a file of its folder that calls macOS",
         ["Thermi.MacOS/Link/WindowChannel.cs"] = "the overlay's end of its link with the window, over the sockets of a file of its folder that calls macOS",
+        ["Thermi.MacOS/Link/WindowHeld.cs"] = "which of the overlay's connections on a Mac's link is the window's, whose leaving wakes the Carbon hotkeys",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
         ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
         ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",

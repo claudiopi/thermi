@@ -3,7 +3,7 @@ using Thermi.MacOS.Link;
 
 namespace Thermi.MacOS.Tests;
 
-/// <summary>The link between thermi's overlay and its window, as each end reads the other.</summary>
+/// <summary>The link between thermi's overlay and its window, as each end reads the other and knows which is the window.</summary>
 public sealed class LinkTests
 {
     // An end of another version, as across an update's swap, writes a kind of frame this one does not know: it is passed by
@@ -35,5 +35,25 @@ public sealed class LinkTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    // The window's connection said hello, and another after it, as a second window; each that ends after is no more the
+    // window. The hotkeys are taken again each time a window is no more: here, as the second took the first's place, and as
+    // it left. The first leaving after changes nothing.
+    [Fact]
+    public void AWindowThatIsNoMoreTakesTheHotkeysAgain()
+    {
+        var wakes = 0;
+        var held = new WindowHeld<object>(() => wakes++);
+        var first = new object();
+        var second = new object();
+
+        object?[] replaced = [held.Hello(first), held.Hello(second)];
+        bool[] left = [held.Left(first), held.Left(second)];
+
+        Assert.Equal([null, first], replaced);
+        Assert.Equal([false, true], left);
+        Assert.Equal(2, wakes);
+        Assert.Null(held.Window);
     }
 }
