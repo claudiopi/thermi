@@ -221,12 +221,10 @@ public sealed partial class OverlayTests
         Assert.NotEqual(0, hidden.Differing(before));
         Assert.Equal(0, back.Differing(before));
         Assert.Equal(0, thermi.ExitCode);
-        Assert.Skip(
-            "Task Manager waits for a thermi started again after Exit that hears the pointer, which in 2 runs of 11 on the CI heard no move; "
-            + "launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
         // Last, as Activity Monitor comes in front as it starts and as it quits, which a menu then open would miss its keys to.
         thermi = await mac.ShowThermiAsync([], cancel);
         Assert.True(await MonitorOpensAsync(mac, thermi, pill, entries, cancel), "Activity Monitor did not open.");
+        Assert.Skip("launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
     }
 
     // Hide overlays from the overlay's menu hides it, and thermi show, which goes to the overlay that runs, shows it again;
