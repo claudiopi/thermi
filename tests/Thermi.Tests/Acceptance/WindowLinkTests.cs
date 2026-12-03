@@ -163,7 +163,7 @@ public sealed class WindowLinkTests : IDisposable
         var landed = Shows();
         var third = await EditedAsync(4);
         _ = end.Heard(third);
-        overlay.Edit(config => OverlayEdits.SetSize(config, 0, 9).Config);
+        overlay.Edit(config => OverlayEdits.SetSize(config, 0, 1.5).Config);
         await _folder.Settled(overlay.SyncAsync);
         var own = Shows();
         channel.Running = false;
@@ -174,7 +174,7 @@ public sealed class WindowLinkTests : IDisposable
         var landings = new List<int>();
         using (AgentSettingsTests.Unwritable(_folder.File))
         {
-            window.Edit(config => OverlayEdits.SetSize(config, 0, 5).Config);
+            window.Edit(config => OverlayEdits.SetSize(config, 0, 2.5).Config);
             await _folder.StepWhileAsync(window.SyncAsync());
             // Past the link's throttle, short of the write's next try.
             _folder.Clock.Advance(TimeSpan.FromMilliseconds(50));
@@ -190,7 +190,7 @@ public sealed class WindowLinkTests : IDisposable
         }
 
         string[] shown = [live, unmoved, settled, landed, own, closed];
-        Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(9), Sized(9)], shown);
+        Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(1.5), Sized(1.5)], shown);
         long[] landedAt = [first.Revision, second.Revision, third.Revision, told[^1].Revision];
         Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
         Assert.Equal([3, 4], landings);
