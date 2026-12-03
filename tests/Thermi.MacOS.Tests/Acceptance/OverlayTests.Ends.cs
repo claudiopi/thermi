@@ -121,12 +121,11 @@ public sealed partial class OverlayTests
     {
         await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
         var overlay = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
-        // Opening the app while its overlay runs only reopens the overlay, which starts the window; one still starting has
-        // no AppKit yet to hear it, and launchd tells no one when it has, so the shell opens it again each second. Launch
-        // Services tells a program of plain .NET of no app's start, so it looks every tenth of a second, for a line's bound,
-        // for the window the overlay starts as the app asks it to.
-        var look = $"pgrep -P {overlay} -x thermi && exit 0; [ $((i % 10)) = 1 ] && open '{Built.App}'; sleep 0.1";
-        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do {look}; done; exit 1"];
+        // Opened at once, while the overlay may still be starting, as a person double-clicks the app at login: the window
+        // comes all the same. Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth
+        // of a second, for a line's bound, for the window the overlay starts as the app asks it to.
+        await mac.Session.RunAsync("open", [Built.App], cancel: cancel);
+        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do pgrep -P {overlay} -x thermi && exit 0; sleep 0.1; done; exit 1"];
         var started = await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel);
         Assert.True(started.Exit == 0, $"The overlay of launchd's agent, {overlay}, started no window in {Bound.Line.TotalSeconds:0} s.");
         var window = int.Parse(started.Out.Trim(), CultureInfo.InvariantCulture);
