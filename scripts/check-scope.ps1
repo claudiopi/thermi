@@ -22,7 +22,7 @@ $linuxReads = @(
 $macReads = @('scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*')
 # What only the repo rules of Thermi.Tests read: docs, agent briefs, workflows, tools and the scripts no step runs.
 $rulesOnly = @('*.md', 'docs/*', '.claude/*', '.github/*', '.config/*', 'scripts/*', 'LICENSE', '.gitignore', 'renovate.json')
-$notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')
+$notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices*.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')
 $page = 'src/Thermi.Settings.Web/'
 # What the build of Settings.Types writes into the repo: the page's bridge, and the contract's schemas.
 $generated = @("$($page)src/bridge/*", 'docs/agents/schema/*')
