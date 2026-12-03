@@ -510,6 +510,7 @@ export interface WindowStatus {
   lightTaskbar: boolean;
   forEveryone: boolean;
   os: HostOs;
+  startElevates: boolean;
   accent: string | null;
   extension: ExtensionState | null;
   contrast: boolean;

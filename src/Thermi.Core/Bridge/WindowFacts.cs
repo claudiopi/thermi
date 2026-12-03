@@ -40,6 +40,13 @@ public sealed record WindowStatus(
     /// <summary>The OS the window shows on, whose words its start at sign-in takes.</summary>
     public HostOs Os { get; init; }
 
+    /// <summary>
+    /// Whether starting the stopped sensor service asks Windows for administrator rights, which its button's shield says:
+    /// a per-user install starts the user's own host with no prompt, and a Mac's launchd starts the person's own agent with
+    /// none. Linux's polkit asks in its own words, with no shield of Windows'.
+    /// </summary>
+    public bool StartElevates => Os == HostOs.Windows && !ForEveryone;
+
     /// <summary>The desktop's accent as <c>#rrggbb</c>, which the page's accent takes, or null for the page's own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Accent { get; init; }

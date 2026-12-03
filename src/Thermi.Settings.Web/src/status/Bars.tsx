@@ -162,7 +162,7 @@ function ServiceBar({ data }: { data: WindowData }) {
       title={t('WindowText.ServiceStopped')}
       message={t(data.sensors.taken ? 'WindowText.PipeTaken' : 'WindowText.ServiceStoppedMore')}
       actions={
-        <Button shield={!data.status.forEveryone} onClick={() => void bridge()?.startService()}>
+        <Button shield={data.status.startElevates} onClick={() => void bridge()?.startService()}>
           {t('WindowText.StartIt')}
         </Button>
       }
