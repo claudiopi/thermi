@@ -1,0 +1,74 @@
+name: "Lab · the Mac's session tests"
+
+# Temporary: runs only the macOS tests whose service, window, hotkeys and menu bar fail on the CI's runner, with what
+# launchd and the runner's own home say of thermi, to find what each waits on. Removed before the branch merges.
+on:
+  push:
+    branches: [night/008-ci-mac]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cimac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  session:
+    name: Session tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - run: echo "THERMI_TEST_SESSION=$(id -un)" >> "$GITHUB_ENV"
+      - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
+      - name: The local network's question
+        run: |
+          dns-sd -B _services._dns-sd._udp local. > /dev/null & browse=$!
+          gateway=$(route -n get default | awk '/gateway:/ { print $2 }')
+          if [ -n "$gateway" ]; then nc -z -G 2 "$gateway" 53 > /dev/null 2>&1 & fi
+          osascript -l JavaScript scripts/macos-local-network.js 20
+          kill "$browse" || true
+      - run: |
+          dotnet restore tests/Thermi.MacOS.Tests --locked-mode
+          dotnet restore src/Thermi.MacOS --locked-mode
+          dotnet build tests/Thermi.MacOS.Tests -c Release --no-restore
+          dotnet build src/Thermi.MacOS -c Release --no-restore
+      - name: Session tests, with thermi's processes every 5 s
+        run: |
+          mkdir -p "$RUNNER_TEMP/captures"
+          (while :; do date -u +%T; ps -axo pid,ppid,etime,command | grep -i '[t]hermi' | cut -c1-220; sleep 5; done) > "$RUNNER_TEMP/captures/ps.txt" 2>&1 &
+          dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/cimac \
+            --filter-method "*ThermiEndsAsExitDoesOnMacOS" --filter-method "*TheSecondKeepsItsBeatOnMacOS" \
+            --filter-method "*TheWindowFollowsTheMac" --filter-method "*HotkeysWorkOnMacOS" --filter-method "*MenuBarItemsShowOnMacOS"
+      - name: What launchd and the runner's home say of thermi
+        if: always()
+        run: |
+          c="$RUNNER_TEMP/captures"; mkdir -p "$c"
+          launchctl print "user/$(id -u)" > "$c/launchd-user.txt" 2>&1 || true
+          launchctl print "gui/$(id -u)" > "$c/launchd-gui.txt" 2>&1 || true
+          ps -axo pid,ppid,etime,command > "$c/ps-end.txt"
+          cp -R ~/Library/Logs/thermi "$c/runner-logs" 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/*thermi* "$c/" 2>/dev/null || true
+          log show --last 90m --style compact --predicate 'eventMessage CONTAINS[c] "thermi"' > "$c/unified.txt" 2>&1 || true
+          osascript -l JavaScript scripts/macos-local-network.js 0 || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cimac
+          path: |
+            ${{ runner.temp }}/captures
+            TestResults/cimac
+          if-no-files-found: ignore

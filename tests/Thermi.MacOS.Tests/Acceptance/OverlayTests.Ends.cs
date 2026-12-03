@@ -125,7 +125,9 @@ public sealed partial class OverlayTests
         // Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth of a second, for a line's
         // bound, for the window the overlay starts as the app asks it to.
         string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do pgrep -P {overlay} -x thermi && exit 0; sleep 0.1; done; exit 1"];
-        var window = int.Parse((await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel)).Out.Trim(), CultureInfo.InvariantCulture);
+        var started = await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel);
+        Assert.True(started.Exit == 0, $"The overlay of launchd's agent, {overlay}, started no window in {Bound.Line.TotalSeconds:0} s.");
+        var window = int.Parse(started.Out.Trim(), CultureInfo.InvariantCulture);
         using var running = Process.GetProcessById(window);
         await mac.Session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
 
@@ -255,6 +257,11 @@ public sealed partial class OverlayTests
         {
             await session.RunAsync("plutil", ["-insert", "EnvironmentVariables", "-dictionary", plist], cancel: cancel);
             await session.RunAsync("plutil", ["-insert", "EnvironmentVariables.DOTNET_ROOT", "-string", dotnet, plist], cancel: cancel);
+        }
+
+        if (Screen.KeptPath("thermi-sensors-stderr") is { } stderr)
+        {
+            await session.RunAsync("plutil", ["-insert", "StandardErrorPath", "-string", stderr, plist], cancel: cancel);
         }
 
         var loaded = await session.RunAsync("launchctl", ["bootstrap", user, plist], cancel: cancel);
