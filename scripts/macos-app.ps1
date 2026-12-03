@@ -226,6 +226,40 @@ function Set-Look([string]$Mounted) {
     sync
 }
 
+# The processes that have the image's disk open, or a file on its volume while mounted, as "mds (412)". Only root sees
+# the system's own, which the CI's runner asks sudo for; elsewhere the person's own alone.
+function Get-ImageHolder([string]$Device, [string]$Mounted) {
+    $disk = Split-Path $Device -Leaf
+    $where = @([IO.Directory]::GetFiles('/dev') | Where-Object { (Split-Path $_ -Leaf) -match "^r?$disk(s\d+)*$" })
+    if (Test-Path $Mounted) { $where += '+D', $Mounted }
+    sudo -n true 2>$null
+    $said = if ($LASTEXITCODE -eq 0) { sudo -n lsof -F pc @where 2>$null } else { lsof -F pc @where 2>$null }
+    $held = foreach ($line in $said) {
+        if ($line -match '^p(\d+)$') { $process = $Matches[1] }
+        elseif ($line -match '^c(.+)$') { "$($Matches[1]) ($process)" }
+    }
+    @($held | Select-Object -Unique)
+}
+
+# hdiutil detach unmounts the volume, then ejects its disk, which fails with "Resource busy" while a process still has the
+# disk open, the volume by then gone. macOS's storagekitd, which looks over each disk that comes or changes, holds the raw
+# disk for a second or two now and then, as the CI's runner showed. So the disk is detached by its device, never its mount
+# point, again once what held it lets go, and what still holds it is named.
+function Dismount-Image([string]$Device, [string]$Mounted) {
+    $held = @()
+    foreach ($try in 1..3) {
+        hdiutil detach $Device
+        if ($LASTEXITCODE -eq 0) { return }
+        $held = Get-ImageHolder $Device $Mounted
+        Write-Host "$Device is held by $(if ($held) { $held -join ', ' } else { 'no process this user sees' })."
+        foreach ($wait in 1..20) {
+            Start-Sleep -Milliseconds 500
+            if (-not (Get-ImageHolder $Device $Mounted)) { break }
+        }
+    }
+    throw "Ejecting $Device failed: it is held by $(if ($held) { $held -join ', ' } else { 'no process this user sees' })."
+}
+
 function New-Image([string]$Dmg) {
     Invoke-Native 'Linking /Applications' { ln -s /Applications (Join-Path $image 'Applications') }
     $art = Join-Path $root 'src' 'Thermi.MacOS'
@@ -242,8 +276,9 @@ function New-Image([string]$Dmg) {
     $attached = hdiutil attach -readwrite -noverify -noautoopen $writable
     if ($LASTEXITCODE -ne 0) { throw "hdiutil could not attach $writable." }
     $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+    $device = [regex]::Match(($attached -join "`n"), '^/dev/disk\d+', 'Multiline').Value
     try { Set-Look $mounted }
-    finally { Invoke-Retried "Ejecting $mounted" { hdiutil detach $mounted } }
+    finally { Dismount-Image $device $mounted }
     Remove-Item $Dmg -Force -ErrorAction SilentlyContinue
     # LZMA, which macOS reads since 10.15, makes the .dmg smaller than zlib does.
     Invoke-Retried "Compressing $Dmg" { hdiutil convert $writable -format ULMO -o $Dmg -ov }
