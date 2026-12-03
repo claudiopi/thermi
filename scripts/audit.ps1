@@ -3,7 +3,7 @@
 .SYNOPSIS
     Fails on a package with a known vulnerability: any NuGet package, transitive ones and build tools included, and any npm
     package that ships in the settings window's page. Advisories are published after a package is chosen, so the CI runs
-    this on every PR and push and each day. An advisory without a fix passes only while $allowed lists it, with why it
+    this on every PR, on a push to main that no PR's run checked, and each day. An advisory without a fix passes only while $allowed lists it, with why it
     cannot reach a user and the day it is looked at again; past that day it fails once more.
 #>
 param(
