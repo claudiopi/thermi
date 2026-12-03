@@ -67,8 +67,20 @@ internal sealed class PoppedMenu : IDisposable
         }
     }
 
-    // AppKit's menu window shows once the loop that tracks it runs, which serves the main queue too.
-    private void Tracking() => DispatchQueue.MainQueue.DispatchAsync(() =>
+    // A menu bar item's menu is placed, and takes the keys, as macOS opens it; its loop serves no main queue.
+    private void Tracking()
+    {
+        if (_top is null)
+        {
+            Ready();
+            return;
+        }
+
+        // An overlay's menu window shows once the loop that tracks it runs, which serves the main queue too.
+        DispatchQueue.MainQueue.DispatchAsync(Placed);
+    }
+
+    private void Placed()
     {
         if (_closed)
         {
@@ -85,7 +97,7 @@ internal sealed class PoppedMenu : IDisposable
         // thermi comes in front a moment after it asked, and a key before then goes to the app that was.
         var app = NSApplication.SharedApplication;
         _active = NSNotificationCenter.DefaultCenter.AddObserver(NSApplication.DidBecomeActiveNotification, _ => Ready(), app);
-    });
+    }
 
     // macOS 26 puts a menu's first entry where it was asked, not its top, which then covers the pill above it.
     private void Place()

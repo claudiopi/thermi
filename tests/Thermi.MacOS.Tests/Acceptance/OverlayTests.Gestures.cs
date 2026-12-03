@@ -164,10 +164,11 @@ public sealed partial class OverlayTests
         var cancel = TestContext.Current.CancellationToken;
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
         var main = (await mac.MonitorsAsync(cancel))[0];
+        // thermi preview paints one second, which a graph, growing each second, then draws unlike the overlay that copies it.
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [TestMac.Steady] }, cancel);
         var picture = await mac.PreviewAsync(main.Scale, cancel);
-        var height = (int)(picture.Height / main.Scale);
-        var y = row == Menu.AtTheBottom ? main.Visible.Y + main.Visible.Height - height - 10 : main.Visible.Y + 10;
-        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Position = new(main.Visible.X + 200, y) }] }, cancel);
+        var y = row == Menu.AtTheBottom ? main.Visible.Y + main.Visible.Height - (int)(picture.Height / main.Scale) - 10 : main.Visible.Y + 10;
+        await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [TestMac.Steady with { Position = new(main.Visible.X + 200, y) }] }, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
         var pill = (X: main.Visible.X + 208, Y: y + 8);
         var shown = await OverlayBoundsAsync(mac, thermi, cancel);
@@ -175,12 +176,11 @@ public sealed partial class OverlayTests
         if (row == Menu.CopyAsImage)
         {
             var state = new MenuState(false, false, ServiceState.Running, null, [], false);
-            var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
+            var entries = Menus.OfOverlay(ThermiConfig.New with { Overlays = [TestMac.Steady] }, 0, state, TestMac.Steady.Items[0].Id).ToList();
             await mac.MenuClickAsync(thermi, pill, cancel);
             await MenuReader.ChooseAsync(mac.Session, thermi, entries, MenuEntry.CopyImage, cancel);
             var copied = await Screen.ClipboardPictureAsync(mac.Session, cancel);
-            Assert.NotNull(copied);
-            Assert.Equal(0, copied.Differing(picture));
+            Assert.Equal(0, copied?.Differing(picture));
             return;
         }
 
@@ -191,7 +191,7 @@ public sealed partial class OverlayTests
         await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
 
         // Below the overlay where there is room, above it at the bottom of the monitor; over none of its pills either way.
-        Assert.True(row == Menu.AtTheTop ? menu.Y >= shown.Y + shown.Height : menu.Y + menu.Height <= shown.Y, $"The menu at {menu} is not beside the overlay at {shown}.");
+        Assert.True(row == Menu.AtTheTop ? menu.Y >= shown.Y + shown.Height : menu.Y + menu.Height <= shown.Y, $"The menu {menu} covers the overlay {shown}.");
     }
 
     [Theory(Timeout = Bound.Test)]
