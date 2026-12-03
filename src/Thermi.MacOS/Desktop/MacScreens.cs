@@ -116,6 +116,7 @@ internal sealed class MacScreens
         {
             Taskbar = bar.Height > 0 ? bar : null,
             Start = bar.Height > 0 ? bar : null,
+            MenuBar = true,
         };
         var space = screen.ColorSpace?.ColorSpace ?? Picture.Srgb;
         return new MacMonitor(placed, screen.BackingScaleFactor, space, display, screen.Frame);

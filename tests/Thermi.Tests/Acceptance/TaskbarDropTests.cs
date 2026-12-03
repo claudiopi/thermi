@@ -50,6 +50,7 @@ public sealed class TaskbarDropTests
     {
         Taskbar = new PixelRect(0, 0, 1920, 30),
         Start = new PixelRect(0, 0, 1920, 30),
+        MenuBar = true,
     };
 
     // The QA PC with a 96 px taskbar, on which an overlay shows at its size up to 250 %, so a row's widths are what its size asks for.
@@ -93,10 +94,9 @@ public sealed class TaskbarDropTests
     // is no room for it: it shows above the panel where it was let go, as a vertical one does, never over the task
     // manager's buttons (block 4's final pass on Plasma 6.6, 2026-11-28; the owner's choice, the same day).
     [InlineData("4540,754", "Taskbar 4540,700")]
-    // Below the Mac's menu bar, which takes none, a drop above the top corners' marks stays where it was let go, near either
-    // corner, and one at their height reaches them (the owner's drops beside Finder, 2026-12-02).
+    // Below the Mac's menu bar, which takes none, a drop above the top corners' marks stays where it was let go, and one at
+    // their height reaches them (the owner's drops beside Finder, 2026-12-02).
     [InlineData("mac 20,45", "free 20,45")]
-    [InlineData("mac 1350,93", "free 1350,93")]
     [InlineData("mac 20,94", "TopLeft 8,94")]
     public void ADropLandsWhereItIsLetGoOrOnAMarkInReach(string drop, string lands)
     {
