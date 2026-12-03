@@ -374,9 +374,10 @@ jobs:
           path: TestResults/app/*.json
           if-no-files-found: ignore
 
-  # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed ad hoc until thermi has a Developer
-  # ID, then opened and copied out as a person would, and each program started from the copy. The test Mac runs only the
-  # .dmg the CI built. A job of its own, beside the macOS tests, whose failures it never waits on.
+  # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed with thermi's Developer ID and
+  # notarized, or ad hoc where the secrets do not reach the run, then opened and copied out as a person would, and each
+  # program started from the copy. The test Mac runs only the .dmg the CI built. A job of its own, beside the macOS tests,
+  # whose failures it never waits on.
   macos-app:
     name: 🍎 macOS app · .dmg
     runs-on: macos-26
@@ -397,7 +398,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
-      - run: pwsh -NoProfile -File scripts/macos-app.ps1 -Output artifacts/macos
+      # Signed with thermi's Developer ID and notarized where the repository's secrets reach the run, so a pull request
+      # proves it; ad hoc where none do, as from a fork. The script takes them out of its environment before it builds.
+      - name: Pack thermi.app
+        shell: pwsh
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          $signing = @(if ($env:MACOS_CERT_P12) { '-DeveloperId' } else { '::notice::The Mac''s app is signed ad hoc: no MACOS_CERT_P12 reaches this run.' | Write-Host })
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Output artifacts/macos @signing
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/macos-signing.ps1 -Remove
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -415,6 +433,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
           if (-not (Test-Path "$mounted/Applications")) { '::error::The .dmg has no link to /Applications.'; exit 1 }
+          # Its look: the background, the window Finder laid out, and the volume's icon with the mark that shows it.
+          foreach ($part in '.background/background.tiff', '.DS_Store', '.VolumeIcon.icns') {
+            if (-not (Test-Path "$mounted/$part")) { "::error::The .dmg has no $part."; exit 1 }
+          }
+          if ("$(GetFileInfo -aC $mounted)".Trim() -ne '1') { '::error::The .dmg''s volume is not marked to show its icon.'; exit 1 }
           # Opened from the .dmg, as a person may before dragging it out, thermi runs the overlay itself and registers no
           # agent, which would start nothing once the .dmg is ejected.
           $agent = "$HOME/Library/LaunchAgents/io.github.claudiopi.thermi.plist"
@@ -464,8 +487,8 @@ jobs:
           }
       # The cask as Homebrew installs it, from a tap of the job's own: the app in Applications, thermi-cli linked onto the
       # PATH and thermi register run; a reinstall, which unregisters and registers again, keeps Open at login off as the
-      # person left it; and the uninstall takes both agents out. Signed ad hoc, the app runs only unquarantined, until a
-      # notarized one passes Gatekeeper as it is.
+      # person left it; and the uninstall takes both agents out. Unquarantined, as a run the secrets do not reach signs the
+      # app ad hoc, which Gatekeeper refuses.
       - name: Install thermi with its cask
         shell: pwsh
         env:

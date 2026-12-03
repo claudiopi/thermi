@@ -12,15 +12,32 @@ Contents/MacOS holds code alone: codesign takes any other file there for code, w
 bundle is signed before what holds it, as a signature seals what is inside: codesign's --deep signs only what sits where
 Apple puts nested code, and .NET's runtime sits in Contents/MonoBundle.
 
-The .dmg's window is laid out by Finder, driven through osascript, and its volume's icon marked with SetFile: the script
-runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH.
+The .dmg's window is laid out by Finder, driven through osascript, and its volume's icon marked with SetFile: in a
+signed-in session whose terminal may control Finder, as the CI's runner is. Over SSH Finder refuses, and the .dmg opens
+a plain window, with a warning; on the CI, where CI is true, that fails the build.
+
+With -DeveloperId, the app and the .dmg are signed with thermi's Developer ID and notarized, each ticket stapled, and
+Gatekeeper must accept both: the app is sent to Apple's notary service first, so the .dmg and the zip hold it stapled, then
+the .dmg (scripts/macos-signing.ps1).
 
 .PARAMETER Version
 The build's version, as Directory.Build.props writes it.
 
 .PARAMETER Identity
-What codesign signs with: "-", ad hoc, until thermi has a Developer ID, which signs with the hardened runtime, the one
-entitlement .NET's JIT needs and a secure timestamp, as notarizing asks (docs/adr/0021-macos.md).
+What codesign signs with: "-", ad hoc, or a Developer ID in the person's keychain, which signs with the hardened runtime,
+the one entitlement .NET's JIT needs and a secure timestamp, as notarizing asks (docs/adr/0021-macos.md), and notarizes
+nothing.
+
+.PARAMETER DeveloperId
+Signs with the Developer ID in the environment's secrets, which scripts/macos-signing.ps1 names, and notarizes, in place
+of -Identity.
+
+.PARAMETER UpdatesFrom
+The update channels' address a release build checks, as scripts/publish.ps1's; with -DeveloperId alone, as the build then
+takes only apps of the Developer ID's team, which it names as ThermiUpdatesTeam (docs/adr/0036-mac-updates-that-go-back.md).
+
+.PARAMETER UpdatesKeys
+The folder with the channels' public keys, release.pub.pem and backup.pub.pem.
 
 .PARAMETER Output
 Where the .dmg, the zip and the tap go.
@@ -28,15 +45,29 @@ Where the .dmg, the zip and the tap go.
 param(
     [string]$Version,
     [string]$Identity = '-',
+    [switch]$DeveloperId,
+    [string]$UpdatesFrom,
+    [string]$UpdatesKeys,
     [string]$Output = (Join-Path $PSScriptRoot '..' 'artifacts' 'macos')
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsMacOS) { throw 'thermi.app is packed on a Mac, where Xcode builds it and codesign signs it.' }
+. (Join-Path $PSScriptRoot 'macos-signing.ps1')
+. (Join-Path $PSScriptRoot 'publish.ps1')
 
+# Taken before anything builds, so no program the build runs reads them.
+$secrets = if ($DeveloperId) { Read-SigningSecrets }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Version) {
     $Version = @(([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+}
+$channel = @()
+if ($UpdatesFrom) {
+    if (-not $DeveloperId) { throw 'A build that updates itself takes only apps of its Developer ID''s team: give -DeveloperId.' }
+    if (-not $UpdatesKeys) { throw 'A build that checks for updates needs the folder with the channel''s public keys.' }
+    $channel = "-p:ThermiUpdatesFrom=$UpdatesFrom", "-p:ThermiUpdatesKey=$(Get-PublicKey $UpdatesKeys release.pub.pem)",
+        "-p:ThermiUpdatesBackupKey=$(Get-PublicKey $UpdatesKeys backup.pub.pem)", "-p:ThermiUpdatesTeam=$($secrets.APPLE_TEAM_ID)"
 }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
@@ -47,15 +78,10 @@ $app = Join-Path $image 'thermi.app'
 $programs = Join-Path $app 'Contents' 'MacOS'
 $locked = @('--locked-mode', '--nologo', '-v', 'quiet')
 
-function Invoke-Native([string]$What, [scriptblock]$Run) {
-    & $Run
-    if ($LASTEXITCODE -ne 0) { throw "$What failed with $LASTEXITCODE." }
-}
-
 function Build-App {
     $project = Join-Path $root 'src' 'Thermi.MacOS'
     Invoke-Native 'Restoring Thermi.MacOS' { dotnet restore $project @locked }
-    Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" }
+    Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @channel }
     $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
@@ -65,6 +91,7 @@ function Build-App {
 function Publish-Helpers {
     $properties = "-p:Version=$Version", '-p:PublishSingleFile=true', '-p:DebugType=none', '-p:PublishDocumentationFile=false',
         '-p:PublishReferencesDocumentationFiles=false'
+    $properties += $channel
     foreach ($project in 'Thermi.Sensors.MacOS', 'Thermi.MacOS.Cli') {
         $path = Join-Path $root 'src' $project
         $published = Join-Path $stage $project
@@ -118,6 +145,16 @@ function Invoke-SignApp {
     foreach ($item in $nested) { Invoke-Sign $item.FullName -Program:((Split-Path $item.FullName) -eq $programs) }
     Invoke-Sign $app -Program
     Invoke-Native 'Checking thermi.app''s signature' { codesign --verify --deep --strict --verbose=2 $app }
+    if ($signing) {
+        # The team the updater of a release build takes apps of, which must be the app's own.
+        $said = (codesign -dv $app 2>&1) -join "`n"
+        if ($said -notmatch "(?m)^TeamIdentifier=$($signing.Team)$") { throw "thermi.app is not signed by team $($signing.Team): $said" }
+        $zip = Join-Path $stage 'thermi-notarize.zip'
+        Invoke-Native "Zipping $app for the notary service" { ditto -c -k --keepParent $app $zip }
+        Invoke-Notarize $zip $signing.Notary
+        Invoke-Staple $app
+        Remove-Item $zip
+    }
 }
 
 # hdiutil fails now and then with "Resource busy" while the Mac indexes what it reads, and Finder's scripting times out
@@ -161,12 +198,21 @@ on run argv
 end run
 '@
 
-function Set-Look([string]$Mounted) {
+function Set-Layout([string]$Mounted) {
     $script = Join-Path $stage 'layout.applescript'
     [IO.File]::WriteAllText($script, $layout)
     Invoke-Retried 'Laying out the .dmg''s window' { osascript $script (Split-Path $Mounted -Leaf) }
     foreach ($try in 1..40) { if (Test-Path (Join-Path $Mounted '.DS_Store')) { break }; Start-Sleep -Milliseconds 500 }
     if (-not (Test-Path (Join-Path $Mounted '.DS_Store'))) { throw 'Finder wrote no .DS_Store for the .dmg''s window.' }
+}
+
+function Set-Look([string]$Mounted) {
+    try { Set-Layout $Mounted }
+    catch {
+        # Over SSH, Finder refuses to be driven (-1743): a person's build still packs, with a plain window; the CI's never.
+        if ($env:CI -eq 'true') { throw }
+        Write-Warning "The .dmg opens a plain window, as Finder could not lay it out: $_"
+    }
     # The volume shows thermi's icon, its .VolumeIcon.icns, once its root says it has a custom icon. Both are set on the
     # mounted volume, as hdiutil leaves a .VolumeIcon.icns of its source folder out, and after the layout, as Finder
     # rewrites the root's flags when it saves the window.
@@ -226,10 +272,25 @@ function New-Zip([string]$Zip) {
     }
 }
 
-Build-App
-Publish-Helpers
-Invoke-SignApp
+$signing = $null
 $dmg = Join-Path $Output "thermi-$Version-macos-arm64.dmg"
-New-Image $dmg
+try {
+    Build-App
+    Publish-Helpers
+    # The certificate comes into a keychain only once the build is done.
+    if ($DeveloperId) {
+        $signing = Import-DeveloperId $secrets
+        $Identity = $signing.Identity
+    }
+    Invoke-SignApp
+    New-Image $dmg
+    if ($signing) {
+        Invoke-Notarize $dmg $signing.Notary
+        Invoke-Staple $dmg
+        Test-Gatekeeper $app $dmg
+    }
+}
+finally { if ($DeveloperId) { Remove-DeveloperId } }
 New-Zip (Join-Path $Output "thermi-$Version-macos-arm64.zip")
-Write-Host "Packed thermi $Version into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB, and its zip and cask beside it"
+$how = if ($signing) { 'signed with the Developer ID and notarized' } elseif ($Identity -eq '-') { 'signed ad hoc' } else { "signed by $Identity" }
+Write-Host "Packed thermi $Version, $how, into $dmg, $([Math]::Round((Get-Item $dmg).Length / 1MB)) MB, and its zip and cask beside it"

@@ -8,20 +8,37 @@ A tag runs `.github/workflows/preview.yml`, which builds every package from the 
 
 | Tag | What it makes |
 | --- | --- |
-| `v0.9.0`, a version alone | GitHub's latest release, for Windows and Linux. Each file is there twice: with its version, and with the version taken out of its name, as `thermi-x64.msi`, `thermi-x64-user.msi`, `thermi_amd64.deb`, `thermi.x86_64.rpm` and `thermi-linux-x64.tar.gz`, so a link to `/releases/latest/download/<name>` always finds the newest. The README's downloads are those links. |
-| `v0.9.0-preview.1` | A pre-release to try by hand, with the Mac's `.dmg` too, signed ad hoc. Run by hand, the workflow names the version `<version>-preview.<run>`, or with `dry_run` only writes the notes to its summary. |
+| `v0.9.0`, a version alone | GitHub's latest release, for Windows, Linux and macOS. Each file is there twice: with its version, and with the version taken out of its name, as `thermi-x64.msi`, `thermi-x64-user.msi`, `thermi_amd64.deb`, `thermi.x86_64.rpm`, `thermi-linux-x64.tar.gz`, `thermi-macos-arm64.dmg` and `thermi-macos-arm64.zip`, so a link to `/releases/latest/download/<name>` always finds the newest. The README's downloads are those links. Without the Developer ID's secrets, the run fails rather than release a Mac app Gatekeeper refuses. |
+| `v0.9.0-preview.1` | A pre-release to try by hand, the same files under their versions alone, the Mac's signed ad hoc where the secrets are missing. Run by hand, the workflow names the version `<version>-preview.<run>`, or with `dry_run` only writes the notes to its summary. |
 
 To release: set `Directory.Build.props`' version to the one to release, run the checks under "Before each release" on a build of that commit, then tag it with that version, `git tag v0.9.0`, and `git push origin v0.9.0`. A run again for the same tag puts its files and notes back on the release it made.
 
 What such a release is:
 
-| | Windows | Linux |
-| --- | --- | --- |
-| **Files** | For x64 and Arm64, the machine MSI, which asks for admin rights once, and the per-user `-user.msi`, which asks for nothing. | For amd64 and arm64, `thermi`, the desktop's one package as a `.deb` or an `.rpm`, which holds the service too; `thermi-sensors` alone, for a box with no screen, which `thermi` replaces, as the two conflict; and a tarball for Arch. |
-| **Signing** | Once the owner set up step 4 below, a tag's run signs on Living every `.exe` and `.dll` that holds no signature, thermi's own and the packages nuget.org ships unsigned, which are compiled ahead as thermi's own are (`Directory.Build.targets`), then the MSIs; the runtime's and the vendors' files keep their own signatures (`docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md`). Until then, or on a run by hand, the files go out unsigned and the run says so: Windows' SmartScreen may warn, and Smart App Control may block them, as "With Smart App Control on" checks. | Each `.rpm` is signed with a key of the run's own, which nothing else trusts. |
-| **Updates** | None: the build names no update channel, so the service never checks one. A person installs the next MSI over it. | None: the packages add no repository. A person installs the next package over it. |
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| **Files** | For x64 and Arm64, the machine MSI, which asks for admin rights once, and the per-user `-user.msi`, which asks for nothing. | For amd64 and arm64, `thermi`, the desktop's one package as a `.deb` or an `.rpm`, which holds the service too; `thermi-sensors` alone, for a box with no screen, which `thermi` replaces, as the two conflict; and a tarball for Arch. | For Apple silicon, the `.dmg`, and the same app zipped, as an update and the cask carry it. |
+| **Signing** | Once the owner set up step 4 below, a tag's run signs on Living every `.exe` and `.dll` that holds no signature, thermi's own and the packages nuget.org ships unsigned, which are compiled ahead as thermi's own are (`Directory.Build.targets`), then the MSIs; the runtime's and the vendors' files keep their own signatures (`docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md`). Until then, or on a run by hand, the files go out unsigned and the run says so: Windows' SmartScreen may warn, and Smart App Control may block them, as "With Smart App Control on" checks. | Each `.rpm` is signed with a key of the run's own, which nothing else trusts. | Signed with thermi's Developer ID and notarized, as "Signing the Mac's app" says. |
+| **Updates** | None: the build names no update channel, so the service never checks one. A person installs the next MSI over it. | None: the packages add no repository. A person installs the next package over it. | None: the build names no channel. A person installs the next `.dmg` over it. |
 
-The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, so it runs in a signed-in session whose terminal may control Finder, as the CI's runner is, never over SSH. Each CI run builds it, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. It is signed ad hoc, so Gatekeeper refuses it until the person allows it: the script signs with a Developer ID and the hardened runtime when given one as `-Identity`, and notarizing is still to come; the levers write the cask of the Mac app stable offers into the tap `--tap` names. Beside the `.dmg` it writes the same app zipped, as an update and the cask carry it, and a tap of the build's own, whose cask, written by `scripts/updates.ps1 cask`, installs that zip: the job installs it with Homebrew, reinstalls it with Open at login off, which stays off, and uninstalls it.
+The Mac's `.dmg` comes from `scripts/macos-app.ps1`, on a Mac alone: the build's `thermi.app` with `thermi-sensors` and `thermi-cli` beside `thermi`, each a single file, every piece of code signed before what holds it, and the bundle checked with `codesign --verify --deep --strict`, in a `.dmg` whose window Finder lays out. The script drives Finder through `osascript` and marks the volume's icon with `SetFile`, in a signed-in session whose terminal may control Finder, as the CI's runner is; over SSH Finder refuses, and a person's build gets a plain window with a warning, which the CI refuses. Each CI run builds it, checks its background, window and volume icon, opens it and starts each program from it, as artifact `thermi-macos-arm64`, which the test Mac installs. Beside the `.dmg` it writes the same app zipped, as an update and the cask carry it, and a tap of the build's own, whose cask, written by `scripts/updates.ps1 cask`, installs that zip: the job installs it with Homebrew, reinstalls it with Open at login off, which stays off, and uninstalls it. The levers write the cask of the Mac app stable offers into the tap `--tap` names.
+
+### Signing the Mac's app
+
+Gatekeeper opens a downloaded app with no warning only when a Developer ID signed it and Apple notarized it (`docs/adr/0021-macos.md`), and a Mac's updater takes no other (`docs/adr/0036-mac-updates-that-go-back.md`). Every run that packs the Mac's app where the repository's secrets reach it, the CI's on a pull request from this repository too, signs it with `-DeveloperId`:
+
+1. The script takes the six secrets out of its environment before it builds, so nothing the build runs reads them.
+2. Once built, it imports the certificate into a keychain of its own, with a random password, and signs every piece of code with the hardened runtime, the JIT's one entitlement and a secure timestamp.
+3. It sends the app to Apple's notary service with `notarytool` and the API key, and staples the ticket to it; then it packs the `.dmg` around the stapled app, signs, notarizes and staples the `.dmg` too, and fails unless `spctl` accepts both as notarized Developer ID.
+4. The zip carries the stapled app, so the updater checks it with no network. The keychain and the key files are deleted when the script ends, and again by a step that runs whatever became of the job (`scripts/macos-signing.ps1 -Remove`).
+
+| Secret | What it holds |
+| --- | --- |
+| `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD` | The "Developer ID Application" certificate with its key, exported as a `.p12` and in base64, and its password. |
+| `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | An App Store Connect API key with the Developer role, which `notarytool` signs in with: the `.p8`'s text, its id and its issuer's. |
+| `APPLE_TEAM_ID` | The team the certificate must be of, which a release build names as `ThermiUpdatesTeam`. |
+
+Without `MACOS_CERT_P12`, as on a fork's pull request, the CI and a preview sign ad hoc and say so; a tag's latest release and the release workflow fail instead. With only some of the six, every run that signs fails. The certificate ends on 2 January 2028; each run that signs prints its last day and warns 60 days before: make a new one in the Apple Developer account, put it in `MACOS_CERT_P12` and `MACOS_CERT_PASSWORD`, and keep the same team, or every installed Mac refuses the next update.
 
 ## Turning on signing, updates, the repositories and the AUR
 
@@ -125,6 +142,7 @@ Why some of it is this way:
 `.github/workflows/release.yml` does the rest:
 
 - Each merge to main goes to beta as `<version>-beta.<run>`.
+- The Mac's app of each version is built pointed at the channel, naming `APPLE_TEAM_ID` as `ThermiUpdatesTeam`, signed and notarized as "Signing the Mac's app" says; its zip goes to the channel beside Windows' with `--app`, and a release's `.dmg` on its GitHub release beside the MSIs. The tap's cask is not written yet: run the levers with `--tap` on your PC.
 - Run by hand with `release`, it puts `Directory.Build.props`' version on stable at the rollout given, with its MSIs on a GitHub release. With `promote`, `rollback`, `disable` or `refresh` it pulls that lever.
 - Each version's zips go up with the source of each LGPL library thermi carries, the PawnIO modules inside LibreHardwareMonitorLib, which `scripts/lgpl-sources.ps1` fetches and checks against the SHA-256 `scripts/notices.ps1` pins; a release's GitHub page carries it too, and its notes say so. A preview's or a tag's release does the same through `scripts/preview-notes.ps1`.
 - On the first of each month it signs both channels again, before their manifests expire.
@@ -138,7 +156,7 @@ Why some of it is this way:
 
 The specs are proven by tests alone. What only a person can see, on the development PC and its installed build, is checked here before a version goes out; none of it holds back a spec, and a spec's requirement names the check that covers what its tests cannot (`docs/specs/README.md`). What needs other hardware, such as Windows 10, Arm64 or a laptop, comes from [Hardware reports](https://github.com/claudiopi/thermi/issues/new?template=hardware-report.yml) instead.
 
-Run them on the release's build, installed; `pwsh scripts/release-checks.ps1` lists them, and the signed release's run shows the same list in its summary. A release from a tag skips what needs a channel, and before step 4 what needs signing: the signatures of **Install the release's MSI**, the steps that publish to a channel or let an update run, the Updates checks and **An update on Linux**; and it skips the macOS checks while the Mac is not released. A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
+Run them on the release's build, installed; `pwsh scripts/release-checks.ps1` lists them, and the signed release's run shows the same list in its summary. A release from a tag skips what needs a channel, and before step 4 what needs signing: the signatures of **Install the release's MSI**, the steps that publish to a channel or let an update run, the Updates checks, **An update on Linux** and **An update on macOS**. A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
 
 ### Install and start
 
