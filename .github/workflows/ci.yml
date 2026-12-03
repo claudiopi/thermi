@@ -299,9 +299,10 @@ jobs:
             docker image inspect "$image" > /dev/null 2>&1 || missing="$missing $image"
           done
           ids=$(for image in $images; do docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true; done)
-          key="container-images-$(echo "$ids" | sha256sum | cut -c1-16)$broken"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-          [ -z "$missing" ] && [ "$key" != "$RESTORED" ] && echo "save=true" >> "$GITHUB_OUTPUT" || true
+          base="container-images-$(echo "$ids" | sha256sum | cut -c1-16)"
+          echo "key=$base$broken" >> "$GITHUB_OUTPUT"
+          # A name the last save gave these images, the run's number after it or not, is theirs: no need to save them again.
+          [ -z "$missing" ] && { [ -n "$broken" ] || [ "${RESTORED#"$base"}" = "$RESTORED" ]; } && echo "save=true" >> "$GITHUB_OUTPUT" || true
       - id: container-images-saved
         if: github.ref == 'refs/heads/main' && steps.container-images-held.outputs.save == 'true'
         run: |
