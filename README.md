@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/claudiopi/thermi/stats/badges/license.json"></a>
 </p>
 
-A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. The same on Windows, Linux and macOS, with the game's FPS on Windows and Linux. Free and open source, with no telemetry and no account.
+A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. On Windows and Linux, with the game's FPS, and new on Apple silicon Macs, with [less there yet](#on-a-mac). Free and open source, with no telemetry and no account.
 
 <p align="center">
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
@@ -34,27 +34,42 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 | Ubuntu 24.04 and later, Debian 13 | [thermi_amd64.deb](https://github.com/claudiopi/thermi/releases/latest/download/thermi_amd64.deb) · [thermi_arm64.deb](https://github.com/claudiopi/thermi/releases/latest/download/thermi_arm64.deb) | Open it, or `sudo apt install ./thermi_amd64.deb` |
 | Fedora | [thermi.x86_64.rpm](https://github.com/claudiopi/thermi/releases/latest/download/thermi.x86_64.rpm) · [thermi.aarch64.rpm](https://github.com/claudiopi/thermi/releases/latest/download/thermi.aarch64.rpm) | Open it, or `sudo dnf install ./thermi.x86_64.rpm` |
 | Arch | [thermi-linux-x64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-x64.tar.gz) · [thermi-linux-arm64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-arm64.tar.gz) | The steps are in the release notes. |
-| macOS 15 and later, Apple silicon | [thermi-macos-arm64.dmg](https://github.com/claudiopi/thermi/releases/latest/download/thermi-macos-arm64.dmg) | Open it, drag thermi to Applications and open it. |
+| macOS 15 and later, Apple silicon | [thermi-macos-arm64.dmg](https://github.com/claudiopi/thermi/releases/latest/download/thermi-macos-arm64.dmg) | Open it, drag thermi to Applications, and open thermi from Applications, not from the `.dmg`'s window. |
 
 - **Windows builds aren't code-signed yet**, so SmartScreen asks once: **More info**, then **Run anyway**.
 - The Windows installer is for everyone on the PC: it asks for admin rights once, and installs the sensor service and, with a box it checks for you, PawnIO, the signed, open-source driver that LibreHardwareMonitor uses, which the CPU's temperature and power need. Without admin rights, take [thermi-x64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-x64-user.msi) or [thermi-arm64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-arm64-user.msi), for you alone. It reads less: no CPU temperature, power or clocks, board fans, drive health or FPS.
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
-- On a Mac, thermi's first start registers its sensor service and overlay as LaunchAgents of your own, with no administrator prompt. To put `thermi-cli` on the `PATH`, press Add to PATH in the settings window, which asks once for an administrator's password.
-- Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`.
+- Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.
 - 0.9 doesn't update itself: to update, download the new version and install it over the old one. A release that does asks first: the installer's box "Check for updates automatically" turns its checks off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
-- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux. On a Mac, run `/Applications/thermi.app/Contents/MacOS/thermi unregister` and move thermi to the Trash. The PawnIO driver stays, with its own entry in Installed apps, and so do your settings: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
+- To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux; a Mac's steps are [below](#on-a-mac). Your settings stay, and on Windows so does the PawnIO driver, with its own entry in Installed apps: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
-Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops. The Mac's app runs on Apple silicon with macOS 15 and later, tested on macOS 26.
+Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
+
+### On a Mac
+
+The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, and the settings window were tried by hand on a Mac; its menus, tooltips, hotkeys and notices are built and wait for a person's hand, as [the spec's tasks](docs/specs/008-macos/tasks.md) list.
+
+| | |
+| --- | --- |
+| **Runs on** | Apple silicon with macOS 15 and later, tested on a Mac mini M4 with macOS 26. |
+| **Install** | Open the `.dmg`, drag thermi to Applications, and open thermi from Applications: opened from the `.dmg`'s window, it sets nothing up to start. Apple notarized it, so Gatekeeper opens it as any app from the internet. |
+| **First start** | thermi sets up its sensor service and its overlay as LaunchAgents, background items macOS starts for you, with no administrator prompt. It has no Dock icon: its icon is in the menu bar. macOS lists it in System Settings › General › Login Items, under Allow in the Background; turned off there, thermi cannot start. At thermi's first notice, macOS asks whether it may show notifications. |
+| **`thermi-cli` on the `PATH`** | Not at first. The settings window says so in a bar at its top, whose Add to PATH links `thermi-cli` into `/usr/local/bin`, asking once for an administrator's password. An app in a home folder, as `~/Applications`, is not offered it, as a program of yours could change the file root links: there, run `thermi-cli` by its path inside the app. |
+| **Sensors** | Read as you, with no driver, no root and no privacy permission, from the SMC, the HID sensors and IOReport, the Mac's own sensor interfaces. |
+| **Over SSH** | `thermi-cli` reads every sensor and refuses every change: changes are made at the Mac. |
+| **Logs** | In `~/Library/Logs/thermi`, which Console shows under Log Reports. `thermi-cli report` zips them for a bug report. |
+| **Uninstall** | Run `/Applications/thermi.app/Contents/MacOS/thermi unregister`, then move thermi to the Trash. What stays: `/usr/local/bin/thermi-cli`, if you pressed Add to PATH, which `sudo rm /usr/local/bin/thermi-cli` removes; your settings, in `~/Library/Application Support/thermi`; and the logs, in `~/Library/Logs/thermi`. |
+| **Not yet** | FPS, as macOS lets no program count another's frames; Mirror, a copy of an overlay on each monitor; and Intel Macs. |
 
 ## What it shows
 
 | | |
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
-| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. Not on a Mac, where macOS lets no program count another's frames. |
+| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. Not on a Mac. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
-| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, and values can show in the menu bar too. |
+| **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z, or ⌘Z on a Mac, takes it back. In English and Spanish. |
 
@@ -66,12 +81,14 @@ Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNO
 claude mcp add thermi -- thermi-cli mcp
 ```
 
+On a Mac, press Add to PATH in the settings window first, or name it by its path: `claude mcp add thermi -- /Applications/thermi.app/Contents/MacOS/thermi-cli mcp`.
+
 | Agents can | |
 | --- | --- |
 | Read every sensor | with its unit, with or without an overlay on screen; a value it cannot read comes back empty with the reason, never as a zero. |
 | See the overlay | as a picture, as you see it, on Windows. |
 | Change it | the same edits as the settings window, with undo. |
-| Read from another PC | over SSH: `claude mcp add thermi -- ssh <pc> thermi-cli mcp`. Changes stay at the PC itself. |
+| Read from another PC | over SSH: `claude mcp add thermi -- ssh <pc> thermi-cli mcp`, or to a Mac `ssh <mac> /Applications/thermi.app/Contents/MacOS/thermi-cli mcp`. Changes stay at the PC itself. |
 
 "Let agents change settings", in Settings under AI agents, is on by default. Turn it off and agents only read. The switch governs what agents ask `thermi-cli` for; it is no sandbox. More in [thermi for agents](docs/agents/README.md).
 
@@ -79,7 +96,7 @@ claude mcp add thermi -- thermi-cli mcp
 
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
 - On Linux, the FPS of OpenGL games, of games in Steam's Flatpak or Snap, and of any game on Hyprland.
-- The FPS on a Mac.
+- On a Mac, what [On a Mac](#on-a-mac) lists.
 - Code signing: until then, SmartScreen asks once.
 
 ## Roadmap
@@ -95,7 +112,10 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report. The overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware. On a Mac it needs none: it runs as you, with no driver and no root, and reads the SMC, the HID sensors and IOReport, which macOS lets any user read. thermi asks for no privacy permission there but notifications, and runs one thing as root only when you ask: the settings window's link of `thermi-cli` into `/usr/local/bin`, behind macOS's own password prompt. On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
+- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report.
+- On Windows and Linux, the overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
+- On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
+- On a Mac, everything runs as you, the sensor service too, which needs no driver and no root. thermi asks for no privacy permission but notifications, and runs one thing as root only when you ask: Add to PATH's link of `thermi-cli` into `/usr/local/bin`, behind macOS's own password prompt.
 - What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy
