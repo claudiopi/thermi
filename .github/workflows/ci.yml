@@ -154,11 +154,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # The containers' folders of kept Debian and Ubuntu packages, which one cache holds.
+      # The containers' folders of kept Debian and Ubuntu packages, which one cache holds: all but Fedora's.
       CONTAINER_DEBS: |
-        ~/container-packages/ubuntu-24.04
-        ~/container-packages/ubuntu-26.04
-        ~/container-packages/debian-13
+        ~/container-packages/*
+        !**/container-packages/fedora-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

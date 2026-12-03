@@ -2,8 +2,8 @@ namespace Thermi.Linux.Tests;
 
 /// <summary>
 /// What every test that installs a package in a container stands on: the packages one container downloaded install in the
-/// next with no mirror at all, so once the CI's cache holds them, a mirror that answers slowly is asked at most for the
-/// indexes it changed since.
+/// next with no mirror at all, so once the CI's cache holds them, a mirror that answers slowly is asked only for the indexes
+/// it changed since and the packages the cache lacks.
 /// </summary>
 public sealed class ContainerTests
 {

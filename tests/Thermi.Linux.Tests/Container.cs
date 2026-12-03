@@ -85,7 +85,9 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
     // installs none whose signature it does not check. A file is moved in whole, as containers side by side share the
     // folder, and a move a killed container left half done goes after a while; a package only after dnf ended well, as one
-    // it gave up on may lie half downloaded under its name. Once a container read its indexes, the folder drops the
+    // it gave up on may lie half downloaded under its name. A kept file goes back only when newer than the folder's, and a
+    // link to a package the folder dropped goes before dnf runs, which would download through it in place: one the folder
+    // drops while dnf runs, rarely, may be. Once a container read its indexes, the folder drops the
     // packages they no longer name, and of each repository the container read, the index files it no longer has. Within
     // the hours dnf trusts a kept index, a package it names that the folder lacks comes from a mirror, which may have
     // dropped it since: rarely, as the folder holds what the tests installed last.
@@ -96,6 +98,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         . /etc/os-release
         mkdir -p "/thermi-dnf/$VERSION_ID" && cd "/thermi-dnf/$VERSION_ID" || exit 0
         find . -name '.*.part.*' -mmin +10 -delete
+        find /var/cache/libdnf5 -xtype l -delete 2>/dev/null
         find . -type f ! -name '.*' ! -newermt now | while read -r file; do
             cached="/var/cache/libdnf5/$file"
             [ -e "$cached" ] || [ -L "$cached" ] && continue
@@ -119,7 +122,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         find . -type f ! -path './thermi-*' ! -path './@*' ! -name '.*' ! -name '*.solv*' | while read -r file; do
             kept="$to/$file"
             case $file in *.rpm) [ "$1" = 0 ] || continue ;; esac
-            [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && [ ! "$file" -ot "$kept" ] && continue
+            [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && continue
             mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
                 && cp --preserve=timestamps "$file" "$part" && chmod 644 "$part" && mv "$part" "$kept"
         done
