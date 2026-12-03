@@ -4,13 +4,13 @@
 // and as it ends how many presents it made, how many did not return VK_SUCCESS, and the longest present in microseconds.
 // Usage: presenter <frames a second> <seconds> [headless|xcb|full|wayland|wayland-full] [threads <n>] [instances <n>]
 //        [fork] [sandbox]
-// xcb presents to an X11 window of its own, which names its process as EWMH asks, and full to one that fills the screen,
-// full screen as it maps; wayland and wayland-full to a Wayland toplevel, full screen for the latter, which the compositor
-// knows the process of from its socket.
-// threads presents from n threads at once, each with a device of its own; instances makes and destroys n instances and
-// devices first, as DXVK does as it looks for adapters; fork forks a child as it starts presenting, which ends at once;
-// sandbox makes an instance it keeps, then puts on a seccomp filter that kills the process for a socket call, as a
-// browser's GPU process does.
+// xcb presents to an X11 window of its own, which names its process as EWMH asks, and full to one that fills the
+// screen, full screen as it maps; wayland and wayland-full to a Wayland toplevel, full screen for the latter, which the
+// compositor knows the process of from its socket. threads presents from n threads at once, each with a device of its
+// own, whose presents of a frame set off as one, to meet in the layer as a game's threads' may; instances makes and
+// destroys n instances and devices first, as DXVK does as it looks for adapters; fork forks a child as it starts
+// presenting, which ends at once; sandbox makes an instance it keeps, then puts on a seccomp filter that kills the
+// process for a socket call, as a browser's GPU process does.
 
 #define _GNU_SOURCE
 #include <stdatomic.h>
@@ -222,8 +222,8 @@ struct run {
     double seconds;
     enum kind kind;
     int full;
-    long presents;
-    long unlike;
+    int threads;
+    long presents, unlike;
     int64_t longest;
 };
 
@@ -286,6 +286,8 @@ static void *present_for(void *argument) {
                                     .swapchainCount = 1,
                                     .pSwapchains = &swapchain,
                                     .pImageIndices = &index};
+        static atomic_long set_off;
+        for (atomic_fetch_add(&set_off, 1); atomic_load(&set_off) < (frame + 1) * run->threads;) {}
         int64_t before = now_ns();
         VkResult result = vkQueuePresentKHR(device.queue, &present);
         int64_t took = now_ns() - before;
@@ -352,7 +354,7 @@ int main(int argc, char **argv) {
             sandboxed = 1;
         }
     }
-    threads = threads < 1 ? 1 : threads > MAX_THREADS ? MAX_THREADS : threads;
+    base.threads = threads = threads < 1 ? 1 : threads > MAX_THREADS ? MAX_THREADS : threads;
     printf("pid %d\n", (int)getpid());
     fflush(stdout);
 
@@ -390,9 +392,7 @@ int main(int argc, char **argv) {
         unlike += runs[i].unlike;
         longest = runs[i].longest > longest ? runs[i].longest : longest;
     }
-    if (kept) {
-        vkDestroyInstance(kept, NULL);
-    }
+    vkDestroyInstance(kept, NULL);
     printf("presented %ld unlike %ld longest %lld\n", presents, unlike, (long long)(longest / 1000));
     fflush(stdout);
     return 0;
