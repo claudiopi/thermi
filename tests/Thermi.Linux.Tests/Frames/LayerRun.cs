@@ -214,8 +214,10 @@ internal sealed class LayerRun : IAsyncDisposable
         var environment = new Dictionary<string, string> { ["THERMI_FRAMES_SOCKET"] = Socket };
         if (layerless)
         {
+            // The shared folders too, or a PC with thermi installed would show the service its own package's layer.
             var bare = Directory.CreateDirectory(Path.Combine(Session.Home, "layerless")).FullName;
             (environment["XDG_DATA_HOME"], environment["XDG_CONFIG_HOME"]) = (bare, bare);
+            (environment["XDG_DATA_DIRS"], environment["XDG_CONFIG_DIRS"]) = (bare, bare);
         }
 
         Service = Installed
