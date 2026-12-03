@@ -106,7 +106,7 @@ public sealed class FramesTests
         var counts = serves && meets != Meets.DroppedMidGame;
         if (meets == Meets.DroppedMidGame)
         {
-            await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, cancel);
+            await layer.FirstRateAsync(process, cancel);
             layer.Service!.Kill();
         }
 
@@ -148,6 +148,8 @@ public sealed class FramesTests
         await using var session = new OwnSession();
         await using var layer = await LayerRun.StartAsync(session, cancel);
         var (game, process) = await layer.PresentAsync(Rate, 16, cancel);
+        // The clients take their seats past the second the game's layer took one of the user's in.
+        await layer.FirstRateAsync(process, cancel);
         var running = await session.StartAsync("python3", ["-c", FrameClients.Clients, layer.Socket, client.ToString()], cancel: cancel);
         var flooder = int.Parse((await running.ReadyAsync(cancel))["pid ".Length..], System.Globalization.CultureInfo.InvariantCulture);
         var rates = await layer.RatesOfAsync(told => told == process || told == flooder, 12, cancel);
@@ -158,8 +160,9 @@ public sealed class FramesTests
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
         Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
         // One message of the layer's batch every 50 ms at most, and one more in a second that ends on a message, as one
-        // closed while the flood waits unread does.
-        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 21 * 512));
+        // closed while the flood waits unread does. A rate is a second's frames over its length, which a late read of the
+        // service's shortens: 20 + 1 / length messages a second, at most twice the pace's 20 while it lasts a pace.
+        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 2 * 20 * 512));
         Assert.True(layer.ReadsFrames);
     }
 
