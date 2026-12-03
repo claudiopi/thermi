@@ -32,7 +32,7 @@ jobs:
       - id: rounds
         env:
           ROUNDS: ${{ inputs.rounds || 10 }}
-        # From 1 to 50: a matrix holds no more than 256 jobs, seven a round.
+        # From 1 to 50: GitHub holds a matrix to 256 entries, each a round here, and fifty is a night of runners.
         run: |
           rounds=$(( ROUNDS < 1 ? 1 : ROUNDS > 50 ? 50 : ROUNDS ))
           echo "rounds=[$(seq -s, 1 "$rounds")]" >> "$GITHUB_OUTPUT"

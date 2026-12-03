@@ -276,10 +276,11 @@ jobs:
           name: coverage-linux
           path: TestResults/app/*.json
           if-no-files-found: ignore
-      - if: failure() && !inputs.round
+      # A Stress round's too, the one run made to catch a failure that does not come back.
+      - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: scenes-linux
+          name: scenes-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
           path: TestResults/scenes
           if-no-files-found: ignore
 

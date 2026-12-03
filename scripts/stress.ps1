@@ -9,15 +9,16 @@
 .EXAMPLE
     pwsh scripts/stress.ps1 -Run 46963885851
 .EXAMPLE
-    pwsh scripts/stress.ps1 -Logs <folder> -Rounds 3
-    Judges saved logs instead of a run's, each named "<round> <job>.log", and prints what it found as JSON.
+    pwsh scripts/stress.ps1 -Logs <folder> -Rounds 3 -Out <file>
+    Judges saved logs instead of a run's, each named "<round> <job>.log", and writes what it found as JSON.
 #>
 param(
     [long]$Run,
     [switch]$Issues,
     [string]$Repo = $env:GITHUB_REPOSITORY,
     [string]$Logs,
-    [int]$Rounds
+    [int]$Rounds,
+    [string]$Out
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,9 +94,7 @@ if ($Logs) {
         Get-JobFailure ([int]$round) $job (Get-Content $_.FullName)
     }
     $flaky = Get-Flaky @($failures) $Rounds
-    # Playwright's names hold a "›", which a console's own code page would turn into another character.
-    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-    ConvertTo-Json @($flaky) -Depth 3
+    ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8
     exit $(if ($flaky) { 1 } else { 0 })
 }
 
@@ -103,7 +102,7 @@ if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWit
 $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
 $jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
 $Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
-$failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out') {
+$failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
     $log = @(gh api "repos/$Repo/actions/jobs/$($job.id)/logs" 2>$null)
     if ($LASTEXITCODE -ne 0) { $log = $null }
     Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
@@ -115,7 +114,8 @@ $lines = @("### 🎲 $($flaky.Count) failed in $Rounds rounds of every test job"
 if ($flaky) {
     $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
     $lines += $flaky | ForEach-Object {
-        "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join ', ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | ``$(Format-Cell $_.Message)`` |"
+        $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
+        "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join ', ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
     }
 }
 $lines | ForEach-Object { Write-Host $_ }
@@ -125,8 +125,8 @@ if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
     Invoke-Gh label create flaky -R $Repo --color B60205 --description 'Failed in a round of the nightly Stress run' --force | Out-Null
     $open = Invoke-Gh issue list -R $Repo --label flaky --state open --limit 500 --json number,title | ConvertFrom-Json
     foreach ($test in $flaky | Where-Object { -not $_.Unread }) {
-        $title = "$(if ($test.Every) { 'Broken' } else { 'Flaky' }): $($test.Test)"
-        if ($title.Length -gt 240) { $title = $title.Substring(0, 240) }
+        $named = if ($test.Test.Length -gt 230) { $test.Test.Substring(0, 230) } else { $test.Test }
+        $title = "$(if ($test.Every) { 'Broken' } else { 'Flaky' }): $named"
         $body = @(
             "Failed in $($test.Rounds.Count) of $Rounds rounds ($($test.Rounds -join ', ')) of [the Stress run]($url), in $($test.Jobs -join ', ')."
             ''
@@ -134,7 +134,8 @@ if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
             $(if ($test.Message) { Format-Said $test.Message } else { 'See the round''s log.' })
             '```'
         ) -join "`n"
-        $issue = $open | Where-Object title -eq $title | Select-Object -First 1
+        # By the test alone: one that turns from flaky to broken, or back, keeps its issue.
+        $issue = $open | Where-Object { ($_.title -replace '^(Flaky|Broken): ', '') -eq $named } | Select-Object -First 1
         if ($issue) { Invoke-Gh issue comment $issue.number -R $Repo --body $body | Out-Null; continue }
         $body += "`n`n" + $(if ($test.Every) {
                 'It failed in every round: main is broken, not flaky. Fix it first.'
