@@ -60,7 +60,7 @@
     {
       "id": "A9",
       "covers": ["R2", "R22", "R27"],
-      "description": "Given a recorded Mac feed served on the socket (a table of zsh and bash with no overlay running, an SSH session with no graphical session, the overlay running on a Retina monitor), when every command of spec 003 runs by a link on the PATH and the SDK reads, then each waits, answers JSON that validates against its schema and exits with its code; status says the service serves and whether an overlay runs; monitors gives the visible frames the running overlay places its overlays in, and with none running none and why, with no window server needed; start-with-windows sets Open at login for the program the link leads to without starting the overlay, and where the person's desktop holds no agent of the overlay's, as Login Items' switch and a register whose load launchd refused leave it, reads off and refuses on, writing nothing; and find-cpu-fan's load reaches the performance cores.",
+      "description": "Given a recorded Mac feed served on the socket (a table of zsh and bash with no overlay running, an SSH session with no graphical session, the overlay running on a Retina monitor), when every command of spec 003 runs by a link on the PATH and the SDK reads, then each waits, answers JSON that validates against its schema and exits with its code, but that over SSH every write is refused as from elsewhere, still once the login's variables are gone; status says the service serves and whether an overlay runs; monitors gives the visible frames the running overlay places its overlays in, and with none running none and why, with no window server needed; start-with-windows sets Open at login for the program the link leads to without starting the overlay, and where the person's desktop holds no agent of the overlay's, as Login Items' switch and a register whose load launchd refused leave it, reads off and refuses on, writing nothing; and find-cpu-fan's load reaches the performance cores, at the Mac.",
       "check": "TheCliAnswersOnMacOS",
       "passes": false
     },
@@ -272,6 +272,13 @@
       "covers": ["R3"],
       "description": "Given an installed app and the one the updater swaps for it, each answering as a version (a table of a new app that answers as the version offered in place, one that does not, a kept app that answers as the version before, one that does not, and a new version that ends twice on probation in a build signed ad hoc), when the service swaps them, then the app in place is always one that answered there, whole, the one before is kept to go back to while the new one stays, a new one refused leaves the app kept before as it was, and the probation goes back only to a kept app the build can check.",
       "check": "TheAppIsSwappedInWholeAndBackOnlyToOneThatAnswers",
+      "passes": true
+    },
+    {
+      "id": "A40",
+      "covers": ["R22"],
+      "description": "Given a recorded Mac feed served on the socket and sshd's variables in thermi-cli's environment, when status runs, an edit runs and an MCP session reads status and edits, then every read answers as at the Mac and validates against its schema, and every edit is refused with exit 1, or as a tool error, with the key of the refusal of a login from elsewhere, never as a stopped service, writing nothing.",
+      "check": "TheCliOnlyReadsOverSsh",
       "passes": true
     }
   ]

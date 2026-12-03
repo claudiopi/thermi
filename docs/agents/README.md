@@ -8,7 +8,7 @@
 claude mcp add thermi -- thermi-cli mcp
 ```
 
-From another PC, run it over SSH: `claude mcp add thermi -- ssh pc thermi-cli mcp`, or `ssh pc thermi-cli read`. On Windows, over SSH, WinRM or another network logon, on Linux, over SSH or another remote session with no screen of its own, as sshd's variables or logind tell, and on any OS elevated or as root, `thermi-cli` and its MCP server read as at the PC, and every change is refused with `Refusal.RemoteReadsOnly` or `Refusal.RaisedReadsOnly`: changes are made at the PC (`docs/adr/0024-network-logons-read-the-sensors.md`).
+From another PC, run it over SSH: `claude mcp add thermi -- ssh pc thermi-cli mcp`, or `ssh pc thermi-cli read`. On Windows, over SSH, WinRM or another network logon; on Linux, over SSH or another remote session with no screen of its own, as sshd's variables or logind tell; on a Mac, over SSH, as sshd's variables or the login's own session tell, where Screen Sharing is the person at the screen; and on any OS elevated or as root, `thermi-cli` and its MCP server read as at the PC, and every change is refused with `Refusal.RemoteReadsOnly` or `Refusal.RaisedReadsOnly`: changes are made at the PC (`docs/adr/0024-network-logons-read-the-sensors.md`).
 
 In Claude Desktop, the same under `mcpServers` in its config: `"thermi": { "command": "thermi-cli", "args": ["mcp"] }`. thermi's Settings, under AI agents, shows both with a copy button, naming `thermi-cli` by its full path where its folder is not on the `PATH`, and lists the last changes agents made.
 
