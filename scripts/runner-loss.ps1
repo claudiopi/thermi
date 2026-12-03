@@ -3,13 +3,15 @@
 .SYNOPSIS
     Reruns a CI run's first attempt once when it failed only because GitHub found no runner for some of its jobs, as its
     Apple silicon runners are few: every job that failed ran no step and carries GitHub's "not acquired by Runner"
-    annotation. A job that ran a step, a test's failure among them, leaves the run red. -Explain writes to a later
-    attempt's summary which jobs its first lost, rerunning nothing.
+    annotation. A job that ran a step, a test's failure among them, leaves the run red, and a pull request's run a newer
+    push stands for is left alone. -Explain writes to a later attempt's summary which jobs its first lost, rerunning
+    nothing.
 .PARAMETER Run
     The run's id.
 .PARAMETER Recorded
-    A run saved as the GitHub API answered it, for the tests: its attempt, its first attempt's jobs, and each failed job's
-    annotations. Nothing is asked of GitHub, and nothing rerun: the summary says what would be.
+    A run as the script reads it, for the tests: its id, attempt and event, the id of the newest run that stands for it,
+    and its first attempt's jobs and each failed job's annotations as the GitHub API answered them. Nothing is asked of
+    GitHub, and nothing rerun: the summary says what would be.
 #>
 param(
     [string]$Run,
