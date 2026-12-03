@@ -65,7 +65,7 @@ internal sealed class PoppedMenu : IDisposable
         _closed = true;
         NSNotificationCenter.DefaultCenter.RemoveObserver(_tracking);
         _tracking.Dispose();
-        _menu.Delegate = null!;
+        _menu.Delegate = null;
         _highlights.Dispose();
         Stop(_active);
         Stop(_resigned);
