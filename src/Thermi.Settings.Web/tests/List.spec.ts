@@ -247,8 +247,8 @@ test.describe('TheCatalogAddsWithTheKeyboard', () => {
     await search.fill(text('LikelyName.Vrm'));
     await search.press('ArrowDown');
     await expect(options.first()).toHaveAccessibleName(startingWith(text('LikelyName.Vrm')));
-    // F2 waits for the row, as Down waits for the answer's rows before it moves there, and typing for the box: WebKit can
-    // take the keys before the focus has come.
+    // F2 waits for the row, and typing for the box: Down moves the focus once the answer's rows have drawn, and a key
+    // before that, in any engine, lands where the focus still is.
     await expect(options.first()).toBeFocused();
     const nameBox = catalog.getByRole('textbox');
     await page.keyboard.press('F2');
@@ -271,6 +271,7 @@ test.describe('TheCatalogAddsWithTheKeyboard', () => {
     const before = await count();
     await page.keyboard.press('Control+N');
     await search.fill(text('LikelyName.Vrm'));
+    await expect(options.first()).toHaveAccessibleName(startingWith(text('LikelyName.Vrm')));
     await options.first().click();
     await expect.poll(count).toBe(before + 1);
   });
