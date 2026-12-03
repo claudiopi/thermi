@@ -77,7 +77,10 @@ $lines = @(
 )
 if ($flaky) {
     $lines += '| Test | Job | Failed | Rounds | First message |', '| --- | --- | --: | --- | --- |'
-    $lines += $flaky | ForEach-Object { "| ``$($_.Test -replace '\|', '\|')`` | $($_.Job) | $($_.Count) of $rounds | $($_.Rounds) | $("$($_.Message)" -replace '\|', '\|') |" }
+    $lines += $flaky | ForEach-Object {
+        $test, $message = ($_.Test -replace '\|', '\|'), ("$($_.Message)" -replace '\|', '\|')
+        "| ``$test`` | $($_.Job) | $($_.Count) of $rounds | $($_.Rounds) | $message |"
+    }
 }
 $lines | ForEach-Object { Write-Host $_ }
 if ($env:GITHUB_STEP_SUMMARY) { $lines + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
