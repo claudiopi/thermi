@@ -236,7 +236,7 @@ internal sealed class OracleReplay : IAsyncDisposable
     {
         var message = new JsonObject { ["id"] = 0, ["method"] = method, ["args"] = args.DeepClone() };
         // The real clock only bounds a call that never answers, which fails the replay with its name instead of hanging.
-        var answer = await BridgeCalls.AnswerAsync(_bridge, message.ToJsonString())
+        var answer = await BridgeCalls.AnswerAsync(_bridge, message.ToJsonString(), _ => { })
             .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
         return JsonNode.Parse(answer)?.AsObject() ?? [];
     }

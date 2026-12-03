@@ -37,11 +37,13 @@ public sealed partial class PackageTests
 
             """;
 
-        // A library is claimed when a package the packages declare holds it, by its name or one it provides.
+        // A library is claimed when a package the packages declare holds it, by its name or one it provides. grep reads the
+        // whole list: one that left at the first match would end printf on a broken pipe, which pipefail counts, once the
+        // list is longer than one write, as rpm's is.
         private const string Claimed = """
             claimed() {
                 [ -n "$1" ] || return 1
-                for name in "$1" $(provides "$1"); do printf '%s\n' "$declared" | grep -qxF "$name" && return 0; done
+                for name in "$1" $(provides "$1"); do printf '%s\n' "$declared" | grep -xF "$name" >/dev/null && return 0; done
                 return 1
             }
             awk -f /work/asked.awk /tmp/loads.* | sort -u | while read -r file; do

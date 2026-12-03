@@ -48,6 +48,6 @@ public sealed class PillColorTests
     private static ThermiConfig Themed(ThermiConfig config, string theme)
     {
         var edit = new StyleFieldEdit(0, "pills", JsonSerializer.SerializeToElement(theme));
-        return Done(PageEdits.Of(edit, TestRecordings.Read(TestRecordings.Admin), Texts.English, () => new HashSet<int>())(config));
+        return Done(PageEdits.Of(edit, TestRecordings.Read(TestRecordings.Admin), Texts.English, () => new HashSet<int>(), HostOs.Windows)(config));
     }
 }

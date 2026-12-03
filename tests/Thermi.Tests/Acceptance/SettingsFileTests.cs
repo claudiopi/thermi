@@ -304,7 +304,9 @@ public sealed class SettingsFileTests
             _ => null,
         };
 
-        var result = edit is null ? StyleEdits.Import(config, 0, value) : PageEdits.Of(edit, Desktop, Texts.English, () => new HashSet<int>())(config);
+        var result = edit is null
+            ? StyleEdits.Import(config, 0, value)
+            : PageEdits.Of(edit, Desktop, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config);
 
         Assert.Equal(kept, string.Join(' ', Later(JsonNode.Parse(ThermiConfigJson.Write(Edited.Done(result))))));
     }

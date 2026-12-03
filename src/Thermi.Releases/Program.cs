@@ -19,6 +19,7 @@ internal static class Program
     private static readonly Option<string> Channel = new("--channel") { Description = "stable or beta.", DefaultValueFactory = _ => Manifest.Stable };
     private static readonly Option<int> Rollout = new("--rollout") { Description = "The percentage of PCs that take it.", DefaultValueFactory = _ => 100 };
     private static readonly Option<bool> Urgent = new("--urgent") { Description = "Switches without waiting for a quiet moment." };
+    private static readonly Option<DirectoryInfo?> Tap = new("--tap") { Description = "thermi's Homebrew tap, whose cask follows stable's Mac app." };
     private static readonly Option<DirectoryInfo?> Trust = new("--trust")
     {
         Description = "The folder with release.pub.pem and backup.pub.pem; else THERMI_UPDATES_RELEASE_PUB and THERMI_UPDATES_BACKUP_PUB.",
@@ -38,6 +39,7 @@ internal static class Program
         root.Subcommands.Add(Revoke());
         root.Subcommands.Add(Lever("unrevoke", "Clears the channel's revocation, once PCs run a build with the new release key.", Levers.Unrevoke));
         root.Subcommands.Add(Status());
+        root.Subcommands.Add(BuildCask());
         root.Subcommands.Add(Serve());
         return root;
     }
@@ -67,19 +69,27 @@ internal static class Program
         var zips = new Option<string[]>("--zip")
         {
             Description = "processor=path of each zip, x64 and arm64.",
-            Required = true,
             AllowMultipleArgumentsPerToken = true,
         };
+        var app = new Option<FileInfo?>("--app") { Description = $"The Mac's thermi.app, zipped with {ChannelFolder.MacZip}." };
         var msis = new Option<string[]>("--msi")
         {
             Description = "processor=path of each machine MSI, which a per-user install runs to install for everyone.",
             AllowMultipleArgumentsPerToken = true,
         };
         var baseUrl = new Option<string>("--base-url") { Description = "Where the folder is served, ending in /v1/.", Required = true };
-        var command = new Command("publish", "Puts a build on a channel.") { Folder, Trust, Key, Channel, version, zips, msis, baseUrl, Rollout, Urgent };
+        var command = new Command("publish", "Puts a build on a channel.")
+        {
+            Folder, Trust, Key, Tap, Channel, version, zips, msis, app, baseUrl, Rollout, Urgent,
+        };
         command.SetAction(parsed => Run(parsed, (channels, folder, now) =>
         {
             var release = ReleaseVersion.Parse(parsed.GetValue(version)) ?? throw new InvalidOperationException("--version is not a release version.");
+            if (parsed.GetValue(zips) is not { Length: > 0 } && parsed.GetValue(app) is null)
+            {
+                return new LeverResult(channels, "Give --zip, --app or both: a version offers something to install.");
+            }
+
             var served = new Uri(parsed.GetValue(baseUrl)!);
             Dictionary<string, Package> Added(string[]? files, bool msi)
             {
@@ -89,7 +99,8 @@ internal static class Program
                     StringComparer.Ordinal);
             }
 
-            var files = new VersionFiles(Added(parsed.GetValue(zips), msi: false), Added(parsed.GetValue(msis), msi: true));
+            var mac = parsed.GetValue(app) is { } zipped ? folder.AddMac(release, zipped.FullName, served) : null;
+            var files = new VersionFiles(Added(parsed.GetValue(zips), msi: false), Added(parsed.GetValue(msis), msi: true), mac);
             return Levers.Publish(channels, parsed.GetValue(Channel)!, release, files, parsed.GetValue(Rollout), parsed.GetValue(Urgent), now);
         }));
         return command;
@@ -99,7 +110,7 @@ internal static class Program
     {
         var from = new Option<string>("--from") { DefaultValueFactory = _ => Manifest.Beta };
         var to = new Option<string>("--to") { DefaultValueFactory = _ => Manifest.Stable };
-        var command = new Command("promote", "Takes one channel's version, files and all, to another.") { Folder, Trust, Key, from, to, Rollout, Urgent };
+        var command = new Command("promote", "Takes one channel's version, files and all, to another.") { Folder, Trust, Key, Tap, from, to, Rollout, Urgent };
         command.SetAction(parsed => Run(parsed, (channels, _, now) => Levers.Promote(
             channels, parsed.GetValue(from)!, parsed.GetValue(to)!, parsed.GetValue(Rollout), parsed.GetValue(Urgent) ? true : null, now)));
         return command;
@@ -111,7 +122,7 @@ internal static class Program
     {
         var backup = new Option<FileInfo>("--backup-key") { Description = "The backup key's private PEM.", Required = true };
         var release = new Option<FileInfo>("--release-key") { Description = "The revoked release key's public PEM.", Required = true };
-        var command = new Command("revoke", "Names the release key as revoked, signed with the backup key.") { Folder, Trust, Channel, backup, release };
+        var command = new Command("revoke", "Names the release key as revoked, signed with the backup key.") { Folder, Trust, Tap, Channel, backup, release };
         command.SetAction(parsed =>
         {
             using var signer = SigningKey(parsed.GetValue(backup));
@@ -131,7 +142,7 @@ internal static class Program
 
     private static Command Lever(string name, string description, Func<IReadOnlyDictionary<string, ChannelHistory>, string, DateTimeOffset, LeverResult> lever)
     {
-        var command = new Command(name, description) { Folder, Trust, Key, Channel };
+        var command = new Command(name, description) { Folder, Trust, Key, Tap, Channel };
         command.SetAction(parsed => Run(parsed, (channels, _, now) => lever(channels, parsed.GetValue(Channel)!, now)));
         return command;
     }
@@ -146,6 +157,26 @@ internal static class Program
                 Console.WriteLine(history.Current is { } current ? Describe(channel, current) : $"{channel}: nothing published");
             }
 
+            return 0;
+        });
+        return command;
+    }
+
+    // No channel offers the app of a build, which the CI installs as it packed it.
+    private static Command BuildCask()
+    {
+        var version = new Option<string>("--version") { Description = "The app's version.", Required = true };
+        var app = new Option<FileInfo>("--app") { Description = $"The Mac's thermi.app, zipped with {ChannelFolder.MacZip}.", Required = true };
+        var url = new Option<string>("--url") { Description = "Where the cask downloads that zip from.", Required = true };
+        var tap = new Option<DirectoryInfo>("--tap") { Description = "The tap whose Casks it writes into.", Required = true };
+        var command = new Command("cask", "Writes the cask of a build's app, which no channel offers.") { version, app, url, tap };
+        command.SetAction(parsed =>
+        {
+            var release = ReleaseVersion.Parse(parsed.GetValue(version)) ?? throw new InvalidOperationException("--version is not a release version.");
+            ChannelFolder.CheckMac(parsed.GetValue(app)!.FullName);
+            using var zip = File.OpenRead(parsed.GetValue(app)!.FullName);
+            var package = new Package(new Uri(parsed.GetValue(url)!), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip)));
+            Console.WriteLine(Cask.Write(parsed.GetValue(tap)!.FullName, release, package));
             return 0;
         });
         return command;
@@ -180,6 +211,11 @@ internal static class Program
         foreach (var manifest in folder.Write(before, result.Channels, key))
         {
             Console.WriteLine(Describe(manifest.Channel, manifest));
+        }
+
+        if (parsed.GetValue(Tap) is { } tap && Cask.Write(tap.FullName, result.Channels[Manifest.Stable]) is { } cask)
+        {
+            Console.WriteLine(cask);
         }
 
         return 0;

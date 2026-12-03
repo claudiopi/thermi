@@ -1,3 +1,4 @@
+using Thermi.App.Notifications;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 using Thermi.Linux.Agents;
@@ -50,7 +51,7 @@ public sealed partial class DesktopTests
         var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
         File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
         var squatter = await SquatAsync(session, cancel);
-        var failed = notices.NextAsync(ThermiNotices.OpenAgain, cancel);
+        var failed = notices.NextAsync(NoticeFlow.OpenAgain, cancel);
         var thermi = await desktop.StartFirstThermiAsync(["--trace"], cancel);
 
         // The CPU's temperature is critical with Notify me from thermi's first second on, and its notice comes once it stayed
@@ -68,7 +69,7 @@ public sealed partial class DesktopTests
         squatter.Kill();
         await squatter.WaitForExitAsync(cancel);
         var opened = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
-        await notices.ClickAsync(told, ThermiNotices.OpenAgain, cancel);
+        await notices.ClickAsync(told, NoticeFlow.OpenAgain, cancel);
         await opened;
         // The extension's asks the Shell again.
         var asked = notices.NextInstallAsync(cancel);
@@ -78,7 +79,7 @@ public sealed partial class DesktopTests
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: (int)NotifyMe.After.TotalSeconds + 1);
         await notices.SyncAsync(cancel);
 
-        Assert.All(["install-extension", "critical", ThermiNotices.OpenAgain], action => Assert.Equal(1, notices.Count(action)));
+        Assert.All(["install-extension", "critical", NoticeFlow.OpenAgain], action => Assert.Equal(1, notices.Count(action)));
         Assert.Equal("thermi", hot.App);
         Assert.True(hot.At - first.At > NotifyMe.After.TotalSeconds - 1, $"The critical notice came {hot.At - first.At} s after the first second.");
     }
@@ -94,12 +95,12 @@ public sealed partial class DesktopTests
         await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
         var thermi = await desktop.ShowThermiAsync([], cancel);
 
-        var hidden = notices.NextAsync(ThermiNotices.ShowIt, cancel);
+        var hidden = notices.NextAsync(NoticeFlow.ShowIt, cancel);
         await desktop.Input.PressAsync("Control_L+Shift_L+j", cancel);
         var shown = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
-        await notices.ClickAsync(await hidden, ThermiNotices.ShowIt, cancel);
+        await notices.ClickAsync(await hidden, NoticeFlow.ShowIt, cancel);
         await shown;
-        var through = notices.NextAsync(ThermiNotices.Undo, cancel);
+        var through = notices.NextAsync(NoticeFlow.Undo, cancel);
         var turnedOn = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await desktop.Input.PressAsync("Control_L+Shift_L+l", cancel);
         await turnedOn;

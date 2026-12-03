@@ -23,7 +23,8 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
-  <!-- The Linux tests' helpers in tests/Shared, and the one check of the contract's schemas, which Thermi.Tests holds. -->
+  <!-- What the Linux and macOS tests share, from tests/Shared, and the one check of the contract's schemas, which
+       Thermi.Tests holds. -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Thermi.Tests\Contract\SchemaCheck.cs" Link="Contract\SchemaCheck.cs" />

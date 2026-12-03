@@ -4,11 +4,12 @@ using Thermi.Core.Pipe;
 namespace Thermi.Sensors.Linux.Serving;
 
 /// <summary>
-/// The <c>thermi-sensors</c> socket: takes in each client, at most <see cref="SnapshotBroadcast.PerOwner"/> of one user by
-/// its peer's credentials (<see cref="PeerCredentials"/>), and hands it to <see cref="SnapshotBroadcast"/>, which writes it
-/// a snapshot per second and never reads from it. As systemd's service, it ends <see cref="Idle"/> after its last client
-/// left, and systemd starts it again on the next connection; in a terminal, it serves until stopped. If either loop fails,
-/// the whole server fails, so systemd restarts it.
+/// The <c>thermi-sensors</c> socket of Linux and macOS: takes in each client, at most <see cref="SnapshotBroadcast.PerOwner"/>
+/// of one user by its peer's credentials (<see cref="PeerCredentials"/>), and hands it to <see cref="SnapshotBroadcast"/>,
+/// which writes it a snapshot per second and never reads from it. As systemd's service or launchd's agent, it ends
+/// <see cref="Idle"/> after its last client left, and the one that holds its socket starts it again on the next
+/// connection; in a terminal, it serves until stopped. If either loop fails, the whole server fails, so it is restarted.
+/// The Mac's service links this file, as the two services share only Core, which needs no OS.
 /// </summary>
 internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast, TimeProvider time)
 {
@@ -37,13 +38,20 @@ internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast,
     }
 
     /// <summary>Serves until <paramref name="stop"/>, or with <paramref name="idles"/> until no client came for <see cref="Idle"/>.</summary>
-    public async Task RunAsync(bool idles, CancellationToken stop)
+    public Task RunAsync(bool idles, CancellationToken stop) => RunAsync(idles, () => false, stop);
+
+    /// <summary>
+    /// Serves as the other overload does, but counts no idle time while <paramref name="holding"/> says yes: a process
+    /// that stays up for work of its own answers its socket meanwhile, and once it lets go waits out the whole of
+    /// <see cref="Idle"/>, as after a client left.
+    /// </summary>
+    public async Task RunAsync(bool idles, Func<bool> holding, CancellationToken stop)
     {
         using var failed = CancellationTokenSource.CreateLinkedTokenSource(stop);
         List<Task> loops = [AcceptAsync(failed.Token), broadcast.RunAsync(failed.Token)];
         if (idles)
         {
-            loops.Add(IdleAsync(failed.Token));
+            loops.Add(IdleAsync(holding, failed.Token));
         }
 
         try
@@ -89,15 +97,21 @@ internal sealed class SocketServer(Socket listener, SnapshotBroadcast broadcast,
         }
     }
 
-    // Looks once a second, as the broadcast sees a client gone only when the next write to it fails; once none is left,
-    // waits out the rest of Idle from the moment the last one went.
-    private async Task IdleAsync(CancellationToken stop)
+    // Looks once a second, as the broadcast sees a client gone only when the next write to it fails, and a hold ends
+    // unannounced; once neither is left, waits out the rest of Idle from the moment the last one went.
+    private async Task IdleAsync(Func<bool> holding, CancellationToken stop)
     {
-        var started = time.GetTimestamp();
+        var since = time.GetTimestamp();
         while (true)
         {
+            var held = holding();
+            if (held)
+            {
+                since = time.GetTimestamp();
+            }
+
             var (clients, emptySince) = broadcast.Seats;
-            var left = clients == 0 ? Idle - time.GetElapsedTime(emptySince ?? started) : TimeSpan.FromSeconds(1);
+            var left = clients == 0 && !held ? Idle - time.GetElapsedTime(Math.Max(since, emptySince ?? since)) : TimeSpan.FromSeconds(1);
             if (left <= TimeSpan.Zero)
             {
                 return;

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.SettingsFile;
@@ -66,6 +67,10 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public event EventHandler<DesktopPickEventArgs>? Picked;
 
+    /// <summary>The answer every OS's host posts back to a call of the page on <paramref name="bridge"/>; a call that fails is logged.</summary>
+    public static Task<string> AnswerAsync(IWindowBridge bridge, string call, ILogger log) =>
+        BridgeCalls.AnswerAsync(bridge, call, log.PageCallFailed);
+
     /// <summary>
     /// A fresh snapshot, or with none an echo's end, on the window's thread: kept for the charts and the catalog, given to the finder, and the page
     /// told of new readings, or of a change when other sensors came, which may name items or crowd an overlay anew, or the
@@ -88,9 +93,10 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         }
     }
 
-    /// <summary>The monitors, the taskbars or a setting of the desktop changed: the page reads all again.</summary>
+    /// <summary>The monitors, the taskbars, a setting of the desktop or the overlay changed: the page and the overlay's hotkeys are read again.</summary>
     public void DesktopChanged()
     {
+        _watch.AskHotkeys();
         _lightTaskbar = _host.LightTaskbar();
         Tell();
     }
@@ -117,7 +123,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
         var snapshot = _sensors.Latest ?? new Snapshot([]);
         var (made, said) = edit is TypedEdit typed ? TypedNumbers.Read(_editor.Config, typed, _views.Format(_texts))
-            : new TypedAnswer(PageEdits.Of(edit, snapshot, _texts, _host.AltGrKeys), null);
+            : new TypedAnswer(PageEdits.Of(edit, snapshot, _texts, _host.AltGrKeys, _host.Desktop.Os), null);
         var result = made is null ? null : _editor.Edit(edit.GetType().Name, made);
         return Task.FromResult(result?.RefusalKey ?? said);
     }
@@ -312,6 +318,13 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         return installed;
     }
 
+    public async Task<FixAnswer> Fix(HostFix fix)
+    {
+        var done = await _host.Fix(fix);
+        Tell();
+        return done;
+    }
+
     public Task<bool> HotkeyHeld(string combination) => Task.FromResult(_host.HotkeyHeld(combination, _editor.Config.Hotkeys));
 
     public Task RestHotkeys(bool rest)
@@ -355,13 +368,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     private WindowStatus StatusNow()
     {
         var status = WindowFacts.Status(
-            _editor.Config,
-            _sensors.State,
-            _sensors.Latest,
-            _looks.AnySaved,
-            _watch.Hotkeys,
-            _editor.Problem,
-            _views.Format(_texts));
+            _editor.Config, _sensors.State, _sensors.Latest, _looks.AnySaved, _watch.Hotkeys, _editor.Problem, _views.Format(_texts));
         return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone });
     }
 
@@ -382,7 +389,9 @@ internal partial class PageBridge : IWindowBridge, IDisposable
             _texts = _host.Desktop.Words(Core.Translations.Texts.For(_editor.Config.Language, CultureInfo.CurrentUICulture));
         }
 
+        // The hotkeys are asked once the overlay took them again, not now.
         _watch.Edited();
-        DesktopChanged();
+        _lightTaskbar = _host.LightTaskbar();
+        Tell();
     }
 }

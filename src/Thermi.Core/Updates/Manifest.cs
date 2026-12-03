@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Thermi.Core.Updates;
 
-/// <summary>One processor's zip or MSI of a version: where it is, and the size and SHA-256 it must have.</summary>
+/// <summary>One processor's zip or MSI of a version, or the Mac's app: where it is, and the size and SHA-256 it must have.</summary>
 public sealed record Package(Uri Url, long Size, string Sha256)
 {
     /// <summary>
@@ -19,10 +19,13 @@ public sealed record Package(Uri Url, long Size, string Sha256)
             : null;
 }
 
-/// <summary>A version's files by processor: the zips an update unpacks, and the machine MSIs a per-user install runs.</summary>
-public sealed record VersionFiles(IReadOnlyDictionary<string, Package> Zips, IReadOnlyDictionary<string, Package> Msis)
+/// <summary>
+/// A version's files: by processor, the zips an update unpacks and the machine MSIs a per-user install runs; and the Mac's
+/// app, zipped.
+/// </summary>
+public sealed record VersionFiles(IReadOnlyDictionary<string, Package> Zips, IReadOnlyDictionary<string, Package> Msis, Package? Mac = null)
 {
-    public static VersionFiles Of(Manifest manifest) => new(manifest.Packages, manifest.Msis);
+    public static VersionFiles Of(Manifest manifest) => new(manifest.Packages, manifest.Msis, manifest.Mac);
 }
 
 /// <summary>
@@ -42,6 +45,9 @@ public sealed record Manifest
     public static readonly IReadOnlyList<string> Channels = [Stable, Beta];
 
     public static readonly IReadOnlyList<string> Processors = ["x64", "arm64"];
+
+    /// <summary>What a Mac asks a manifest for, in place of a processor of Windows': <see cref="Mac"/>.</summary>
+    public const string MacApp = "macos-arm64";
 
     /// <summary>How long a manifest counts after it is signed: the levers sign each channel again within it.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(45);
@@ -63,6 +69,14 @@ public sealed record Manifest
 
     /// <summary>Each processor's machine MSI of the version, which a per-user install runs to install for everyone.</summary>
     public IReadOnlyDictionary<string, Package> Msis { get; init; } = new Dictionary<string, Package>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The Mac's <c>thermi.app</c> of the version, zipped, for Apple silicon: apart from <see cref="Packages"/>, whose every
+    /// key a Windows service checks against its processors, so a manifest that offers the Mac too still opens on every PC.
+    /// </summary>
+    public Package? Mac { get; init; }
+
+    public Package? PackageFor(string processor) => processor == MacApp ? Mac : Packages.GetValueOrDefault(processor);
 
     public int Rollout { get; init; } = 100;
 
@@ -170,7 +184,8 @@ public static class ManifestEnvelope
         && manifest.Sequence > 0
         && manifest.Rollout is >= 0 and <= 100
         && Valid(manifest.Packages)
-        && Valid(manifest.Msis);
+        && Valid(manifest.Msis)
+        && (manifest.Mac is null || Valid(manifest.Mac));
 
     private static bool Valid(IReadOnlyDictionary<string, Package> packages) =>
         packages.All(package => Manifest.Processors.Contains(package.Key, StringComparer.Ordinal) && Valid(package.Value));

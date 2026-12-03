@@ -220,12 +220,58 @@ jobs:
       artifacts: msi-*
       out: signed-msi
 
+  # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
+  # (scripts/macos-app.ps1): its zip goes to the channel beside Windows' zips, for the levers, and a release's .dmg on its
+  # GitHub release. It names no channel, so no team, and never updates itself: a Mac's service swaps the app under the
+  # running overlay, which loads what it opens next from the new bundle until it can hand over at a quiet moment (spec
+  # 008's T31, docs/adr/0036-mac-updates-that-go-back.md). Once that ships, -UpdatesFrom and -UpdatesKeys turn it on.
+  macos:
+    needs: [ready, build]
+    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Xcode and the workload set pinned together, as .github/workflows/ci.yml's macOS tests say why.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -Output out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/macos-signing.ps1 -Remove
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: |
+            out/*.dmg
+            out/*.zip
+          if-no-files-found: error
+
   # The zips and MSIs get build provenance, the zips and the LGPL sources go up first, and only then the channel's next signed manifest.
   publish:
-    needs: [ready, build, zip, sign-msi]
+    needs: [ready, build, zip, macos, sign-msi]
     # A release only with its MSIs signed; a beta has none.
     if: >-
-      always() && needs.ready.outputs.ready == 'true' && needs.zip.result == 'success' &&
+      always() && needs.ready.outputs.ready == 'true' && needs.zip.result == 'success' && needs.macos.result == 'success' &&
       needs.sign-msi.result == (inputs.lever == 'release' && 'success' || 'skipped')
     environment: release
     runs-on: windows-latest
@@ -243,7 +289,7 @@ jobs:
           global-json-file: global.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{zip-*,signed-msi}'
+          pattern: '{zip-*,mac,signed-msi}'
           path: out
           merge-multiple: true
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -279,9 +325,11 @@ jobs:
           $msis = @('x64', 'arm64') | Where-Object { Test-Path "out/thermi-$env:VERSION-$_.msi" } | ForEach-Object { "$_=out/thermi-$env:VERSION-$_.msi" }
           $msi = if ($msis) { @('--msi') + $msis } else { @() }
           pwsh scripts/updates.ps1 publish --folder channels --channel $env:CHANNEL --version $env:VERSION `
-            --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip" --base-url $env:FROM --rollout $env:ROLLOUT @msi
+            --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip" --app "out/thermi-$env:VERSION-macos-arm64.zip" `
+            --base-url $env:FROM --rollout $env:ROLLOUT @msi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # The release with its MSIs and the LGPL sources before the manifest that offers it, so no PC runs a version with no release.
+      # The release with its MSIs, the Mac's .dmg and the LGPL sources before the manifest that offers it, so no PC runs a
+      # version with no release.
       - if: inputs.lever == 'release'
         shell: pwsh
         env:
@@ -289,7 +337,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           # Once made, a run again after a refused upload only puts its files back.
-          $files = @(Get-ChildItem out/*.msi, "channels/zips/$env:VERSION/*-source.tar.gz").FullName
+          $files = @(Get-ChildItem out/*.msi, out/*.dmg, "channels/zips/$env:VERSION/*-source.tar.gz").FullName
           gh release view "v$env:VERSION" 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) { gh release upload "v$env:VERSION" @files --clobber }
           else {

@@ -15,10 +15,11 @@ namespace Thermi.App.Logging;
 /// Windows, <c>~/.local/state/thermi</c> on Linux and <c>~/Library/Logs/thermi</c> on a Mac, where Console finds them:
 /// <c>thermi.log</c>, <c>thermi-window.log</c> and <c>thermi-agents.log</c>,
 /// which the agents' many short processes share. A process an administrator runs writes none there; Windows' services
-/// write theirs in a folder only administrators change, and Linux's to the journal
-/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). Each rolls at 1 MB into numbered files, the three
-/// newest kept, so a burst of errors never wipes what came before, and each but the agents' starts with what runs it.
-/// Information and up always; with <c>--trace</c>, the debug events too.
+/// write theirs through here too, in a folder only administrators change, and Linux's to the journal
+/// (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md). The Mac's service writes there only its updater's
+/// <c>thermi-sensors.log</c>, a file of its own. Each written here rolls at 1 MB into numbered files, the three newest kept,
+/// so a burst of errors never wipes what came before, and each but the agents' starts with what runs it. Information and
+/// up always; with <c>--trace</c>, the debug events too.
 /// Writing never throws: Serilog keeps a sink's failure to itself, and the overlay matters more than its log.
 /// </summary>
 internal static class ThermiLog
@@ -27,8 +28,9 @@ internal static class ThermiLog
 
     public const int Files = 3;
 
-    // Time from the injected clock, then its counter in seconds to the microsecond: the OS's performance counter, the
-    // same in every process, so the time from an input in the window to the overlay's paint reads from their lines.
+    // Time from the injected clock, then its counter in seconds to the microsecond: the OS's performance counter, or on a
+    // Mac the one that counts its sleep too, the same in every process that logs here, so the time from an input in the
+    // window to the overlay's paint reads from their lines.
     private const string Line =
         "{Time:yyyy-MM-dd HH:mm:ss.fff zzz} {Counter:l} {ProcessId} {Level:u3} {SourceContext:l}: {Message:lj}{NewLine}{Exception}";
 

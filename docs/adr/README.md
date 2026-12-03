@@ -4,7 +4,7 @@ One file per decision that is expensive to undo: architecture, drivers, admin ri
 
 Name: `NNNN-short-title.md`. Keep it to one screen, with these sections:
 
-- **Status**: Proposed, Accepted, or Superseded by NNNN.
+- **Status**: Proposed, Accepted, Rejected and why, or Superseded by NNNN.
 - **Context**: the problem, and what forces the decision.
 - **Decision**: what we do.
 - **Rejected**: the best alternative we did not take, and why.
