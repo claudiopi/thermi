@@ -224,8 +224,8 @@ internal static class Input
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     // One batch at a time, as a test does one thing at a time; the session ends its poster as it ends.
-    private static Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps) =>
-        AskAsync(session, string.Join('|', steps), "posted", cancel);
+    private static async Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps) =>
+        await AskAsync(session, string.Join('|', steps), "posted", cancel).ConfigureAwait(false);
 
     private static async Task<string> AskAsync(OwnSession session, string line, string answer, CancellationToken cancel)
     {
