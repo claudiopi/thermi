@@ -88,6 +88,20 @@ public sealed partial class AgentTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere));
     }
 
+    // A prompt's script that ended but left a program of its own holding its error output, read past the fix's bound, ends
+    // as a prompt left open does, which the fix answers as refused, never as a call that failed.
+    [Fact]
+    public async Task APromptWhoseOutputOutlivesItsBoundEndsAsLate()
+    {
+        var output = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var bound = new CancellationTokenSource();
+
+        var answer = CliLink.WithinAsync(() => Task.CompletedTask, () => output.Task.WaitAsync(bound.Token), () => 0, () => (CliLink.Late, "late"));
+        await bound.CancelAsync();
+
+        Assert.Equal((CliLink.Late, "late"), await answer);
+    }
+
     // What a program the fix runs answers in each row: a prompt left open, a prompt asked of the person where none is
     // due, or none where root must make the folder; else the program as the person, who stands in for root.
     private static async Task<(int Exit, string Said)> FixRanAsync(

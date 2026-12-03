@@ -71,6 +71,25 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
     // macOS's group of administrators, whose members may write /Applications.
     private const uint Admin = 80;
 
+    /// <summary>
+    /// What a program answered: its <paramref name="exit"/> once <paramref name="exited"/>, with what it <paramref name="said"/>
+    /// on its error output, read meanwhile, or <paramref name="late"/> where its bound ended either wait first.
+    /// </summary>
+    public static async Task<(int Exit, string Said)> WithinAsync(
+        Func<Task> exited, Func<Task<string>> said, Func<int> exit, Func<(int Exit, string Said)> late)
+    {
+        var reading = said();
+        try
+        {
+            await exited();
+            return (exit(), await reading);
+        }
+        catch (OperationCanceledException)
+        {
+            return late();
+        }
+    }
+
     /// <summary>Whether the app runs from where it will not stay: the mounted .dmg, or the copy Gatekeeper translocates.</summary>
     public static bool Passing(string? path) =>
         path is not null && (path.StartsWith("/Volumes/", StringComparison.Ordinal) || path.Contains("/AppTranslocation/", StringComparison.Ordinal));
