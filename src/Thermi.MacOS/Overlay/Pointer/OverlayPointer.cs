@@ -289,11 +289,10 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
             return;
         }
 
-        // The picture's pixels to points, as the drag carries a pill on the screen.
-        var on = _overlay.Places.Pressed(x, y).Scaled(painted.ToThermi);
+        var on = _overlay.Places.Pressed(x, y);
         _parts.Log.PressBegan(_index + 1, at.Cursor, at.Corner, on.Item ?? "its edge");
 
-        _press.Press(overlay, Drawn, Scale, screens.Screens, on, at.Corner, carried => new DragShow(_parts, carried switch
+        _press.Press(overlay, Drawn, Scale, screens.Screens, new PressedPixels(on, painted.ToThermi), at.Corner, carried => new DragShow(_parts, carried switch
         {
             null => null,
             var each => monitor => _overlay.Carried(each.Item, each.Alone, monitor),

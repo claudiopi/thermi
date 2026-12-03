@@ -17,19 +17,10 @@ public sealed record PaintedItem(string Id, PillBox Item, PillBox Value)
 }
 
 /// <summary>
-/// Where a press landed in an overlay's pixels, or in the screen's units once <see cref="Scaled"/>: the item under it, the
-/// pill it is drawn in, its own place, the part of it past its pill's label, and whether it is on that label.
+/// Where a press landed in an overlay's pixels: the item under it, the pill it is drawn in, its own place, the part of it
+/// past its pill's label, and whether it is on that label.
 /// </summary>
-public readonly record struct PressedOn(string? Item, PillBox Pill, PillBox Place, PillBox Alone, bool OnLabel)
-{
-    /// <summary>
-    /// The press with its boxes in the screen's units, <paramref name="perPixel"/> of them a pixel of the picture: a drag
-    /// carries a pill on the screen, where a Mac's Retina monitor shows a picture's two pixels in one point.
-    /// </summary>
-    public PressedOn Scaled(double perPixel) => this with { Pill = Times(Pill, perPixel), Place = Times(Place, perPixel), Alone = Times(Alone, perPixel) };
-
-    private static PillBox Times(PillBox box, double by) => new(box.Left * by, box.Top * by, box.Width * by, box.Height * by);
-}
+public readonly record struct PressedOn(string? Item, PillBox Pill, PillBox Place, PillBox Alone, bool OnLabel);
 
 /// <summary>What a point of an overlay's last paint is on, as the places its painter drew say, the overlay's edge being none.</summary>
 public static class PaintedPlaces
