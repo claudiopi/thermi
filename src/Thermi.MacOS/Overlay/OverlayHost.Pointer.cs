@@ -13,13 +13,17 @@ namespace Thermi.MacOS.Overlay;
 /// <summary>The host's part in the pointer on the overlays: where it is, a press that holds one, and where each overlay goes.</summary>
 internal sealed partial class OverlayHost
 {
+    // Where Pointer last read the pointer; a panel's own moves, which set the cursor alone, leave it behind.
+    private Position? _pointerHeard;
+
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
 
     // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there: a press that
     // comes before thermi heard the move reaches what is under the overlay.
     private void Pointer()
     {
-        _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
+        _pointerHeard = _screens.Thermi(NSEvent.CurrentMouseLocation);
+        _parts.Cursor = _pointerHeard;
         var overlays = Settings.Config.Overlays;
         var takes = false;
         for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
