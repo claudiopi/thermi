@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
+using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
@@ -76,6 +77,8 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         var top = spot.Side == MenuSide.Below ? spot.Anchor.Bottom : spot.Anchor.Top - height;
         var tips = overlays[overlay].Tips;
         tips.Quiet(Hush.Menu, quiet: true);
+        // Before AppKit's menu loop, which holds the main thread until the menu closes.
+        parts.Trace(TraceEvents.MenuOpens);
         try
         {
             _ = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);

@@ -298,7 +298,7 @@ public sealed partial class OverlayTests
         var grown = await SizedAsync(mac, thermi, value, () => Input.CommandWheelAsync(mac.Session, value.X, value.Y, 1, cancel), cancel);
         // Undo, the overlay's menu's first entry while it offers one, takes the resize back.
         var undone = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
-        await Input.MenuClickAsync(mac.Session, value.X, value.Y, control: false, cancel);
+        await mac.MenuClickAsync(thermi, value, cancel);
         await MenuReader.ChooseAsync(mac.Session, thermi.Id, 0, cancel);
         await undone;
         var back = await mac.ReadSettingsAsync(cancel);
@@ -308,7 +308,7 @@ public sealed partial class OverlayTests
         await faded;
         // Faded, it still takes a double-click on a value, which opens the window on it.
         var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
-        await Input.ClickAsync(mac.Session, onSecond.X, onSecond.Y, cancel, times: 2);
+        await mac.ClickAsync(thermi, onSecond, cancel, times: 2);
         await shown;
 
         var moved = first.Items.Count - joined.Overlays[0].Items.Count;
@@ -327,7 +327,7 @@ public sealed partial class OverlayTests
     {
         var lifted = Traced.NextAsync(thermi.Error, Traced.Lifted, cancel);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await Input.DragAsync(mac.Session, from, from, cancel, letGo: false);
+        await mac.DragAsync(thermi, from, from, cancel, letGo: false);
         await lifted;
         await Input.CarryAsync(mac.Session, from, to, cancel);
         await dropped;
@@ -343,7 +343,7 @@ public sealed partial class OverlayTests
         var lifted = Traced.NextAsync(thermi.Error, Traced.Lifted, cancel);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
         var key = front.Error.NextAsync(line => line.StartsWith("key ", StringComparison.Ordinal), cancel);
-        await Input.DragAsync(mac.Session, from, from, cancel, letGo: false);
+        await mac.DragAsync(thermi, from, from, cancel, letGo: false);
         await lifted;
         await Input.CarryAsync(mac.Session, from, to, cancel, letGo: false);
         await Input.KeyAsync(mac.Session, Input.Escape, cancel);
@@ -364,7 +364,7 @@ public sealed partial class OverlayTests
     // The pointer comes over the overlay first, which then takes it, as it takes only what is over what it draws.
     private static async Task<ThermiConfig> SizedAsync(TestMac mac, SessionProcess thermi, (int X, int Y) over, Func<Task> gesture, CancellationToken cancel)
     {
-        await Input.MoveAsync(mac.Session, over.X, over.Y, cancel);
+        await mac.PointAsync(thermi, over, cancel);
         var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await gesture();
         await applied;

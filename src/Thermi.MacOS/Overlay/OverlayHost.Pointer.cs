@@ -1,3 +1,4 @@
+using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
@@ -10,7 +11,8 @@ internal sealed partial class OverlayHost
 {
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
 
-    // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there.
+    // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there: a press that
+    // comes before thermi heard the move reaches what is under the overlay.
     private void Pointer()
     {
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
@@ -20,6 +22,8 @@ internal sealed partial class OverlayHost
             _overlays[at].Over(_parts.Cursor);
             _overlays[at].Fade(overlays[at]);
         }
+
+        _trace.Write(TraceEvents.Pointer);
     }
 
     // A press began or ended: every overlay's tooltips wait, as the pointer's moves reach them all.

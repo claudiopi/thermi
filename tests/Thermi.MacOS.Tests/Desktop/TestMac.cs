@@ -121,6 +121,41 @@ internal sealed class TestMac : IAsyncDisposable
     public static Task PaintedAsync(SessionProcess thermi, CancellationToken cancel) => Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
 
     /// <summary>
+    /// The pointer come to <paramref name="at"/>, once thermi heard it there: an overlay takes a press only over what it
+    /// draws where thermi last heard the pointer, so a press that comes before reaches what is under it.
+    /// </summary>
+    public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
+    {
+        var heard = Traced.NextAsync(thermi.Error, Traced.Pointer, cancel);
+        await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+        await heard.ConfigureAwait(false);
+    }
+
+    /// <summary>A drag, as <see cref="Input.DragAsync"/>'s, from where thermi heard the pointer come.</summary>
+    public async Task DragAsync(
+        SessionProcess thermi, (int X, int Y) from, (int X, int Y) to, CancellationToken cancel, bool letGo = true, long modifiers = 0)
+    {
+        await PointAsync(thermi, from, cancel).ConfigureAwait(false);
+        await Input.DragAsync(Session, from, to, cancel, letGo, modifiers).ConfigureAwait(false);
+    }
+
+    /// <summary>A click, or a double-click, as <see cref="Input.ClickAsync"/>'s, where thermi heard the pointer come.</summary>
+    public async Task ClickAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel, int times = 1)
+    {
+        await PointAsync(thermi, at, cancel).ConfigureAwait(false);
+        await Input.ClickAsync(Session, at.X, at.Y, cancel, times).ConfigureAwait(false);
+    }
+
+    /// <summary>A right-click on an overlay where thermi heard the pointer come, once its menu opens.</summary>
+    public async Task MenuClickAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
+    {
+        await PointAsync(thermi, at, cancel).ConfigureAwait(false);
+        var opens = Traced.NextAsync(thermi.Error, Traced.MenuOpens, cancel);
+        await Input.MenuClickAsync(Session, at.X, at.Y, control: false, cancel).ConfigureAwait(false);
+        await opens.ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// What <c>thermi preview</c> paints at <paramref name="scale"/> for <paramref name="snapshot"/>, or else for the one
     /// second the service serves, or for none, the service stopped. Where <see cref="Screen.Kept"/> names a folder, it goes
     /// there too, beside the screens.
