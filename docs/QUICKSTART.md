@@ -38,3 +38,5 @@ The settings window edits the same file, in a process of its own that closes wit
 ## How work gets done
 
 Every feature starts with a spec that a person approves (`docs/specs`). Its acceptance tests come first, then the code. An agent prunes the comments, `scripts/check.ps1` passes, another agent reviews, and a person tests it on real hardware before it merges. Why things are the way they are lives in `docs/adr`.
+
+The CI runs only the jobs a change can affect: `scripts/ci-plan.ps1`.
