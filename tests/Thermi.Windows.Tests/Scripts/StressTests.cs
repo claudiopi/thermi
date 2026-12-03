@@ -18,7 +18,7 @@ public sealed class StressTests : IDisposable
 
     // Three rounds, in the shapes the CI's logs have: a .NET test that failed in every round, in two jobs of the first; a
     // Python peer's traceback; Playwright's failures as the Linux page job prints them and as scripts/check.ps1 does on
-    // Windows; Vitest's; and a job that failed naming no test. Each test is one entry, its rounds counted once however many
+    // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is one entry, its rounds counted once however many
     // jobs it failed in, with the message that says what broke; the one of every round is broken. A message's backticks,
     // pipes and mentions, which come from programs outside the repo, keep their row of the summary whole and notify no one.
     [Fact]
@@ -44,13 +44,20 @@ public sealed class StressTests : IDisposable
             "2026-12-02T00:53:32.0662468Z     [webkit] › Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ────",
             "2026-12-02T00:53:32.0662932Z   196 passed (8.1m)",
         ]);
-        Save("3 Settings page", [
-            "FAIL web page tests",
-            "      1 failed",
-            "        [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
-            "  Run one test while you fix it: pwsh scripts/test.ps1 -Web <file>.spec.ts -g \"<title>\"",
+        await ShownAsync("3 Settings page", "FAIL web page tests", [
+            "  ✘  3 [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme (5.0s)",
+            "    Error Context: results/Quality-every-theme-edge/error-context.md",
+            "  1 failed",
+            "    [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
+            "  1 interrupted",
+            "    [edge] › Other.spec.ts:3:1 › TheOtherPage › stopped by another's failure ─────",
+            "  40 passed (1.2m)",
         ]);
-        Save("1 Settings page", ["FAIL web unit tests", "   FAIL  logic/edit.test.ts > undo > takes the last edit back"]);
+        await ShownAsync("1 Settings page", "FAIL web unit tests", [
+            " FAIL  logic/edit.test.ts > undo > takes the last edit back",
+            "AssertionError: expected 2 to be 1",
+            " Test Files  1 failed | 30 passed (31)",
+        ]);
         Save("2 Installers", ["FAIL web lint", "##[error]Process completed with exit code 1."]);
 
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
@@ -92,6 +99,19 @@ public sealed class StressTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    // What scripts/check.ps1 prints of a failed step's output, through its own Show-Errors, as the Windows page job does.
+    private async Task ShownAsync(string job, string step, string[] output)
+    {
+        var raw = Path.Combine(_folder, job + ".raw");
+        var log = Path.Combine(_folder, job + ".log");
+        await File.WriteAllLinesAsync(raw, output, TestContext.Current.CancellationToken);
+        var root = TestRecordings.RepoRoot();
+        var command = $"$root = '{root}'; . (Join-Path $root 'scripts' 'check-steps.ps1'); "
+            + $"@('{step}') + @(Show-Errors (Get-Content -Encoding utf8 '{raw}') 6>&1 | ForEach-Object {{ \"$_\" }}) | Set-Content -Encoding utf8 '{log}'";
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], TimeSpan.FromMinutes(2));
+        Assert.True(code == 0, said);
+    }
 
     private void Save(string job, string[] lines) => File.WriteAllLines(Path.Combine(_folder, job + ".log"), lines);
 }

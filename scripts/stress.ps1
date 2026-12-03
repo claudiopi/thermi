@@ -95,7 +95,7 @@ function Write-Report([object[]]$Flaky, [int]$Rounds) {
         $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
         $lines += $Flaky | ForEach-Object {
             $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
-            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join ', ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
+            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join '; ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
         }
     }
     $lines | ForEach-Object { Write-Host $_ }
@@ -109,7 +109,7 @@ if ($Logs) {
     }
     $flaky = Get-Flaky @($failures) $Rounds
     Write-Report $flaky $Rounds
-    ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8
+    if ($Out) { ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8 }
     exit $(if ($flaky) { 1 } else { 0 })
 }
 
@@ -142,7 +142,7 @@ if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
         $named = if ($test.Test.Length -gt 230) { $test.Test.Substring(0, 230) } else { $test.Test }
         $title = "$(if ($test.Every) { 'Broken' } else { 'Flaky' }): $named"
         $body = @(
-            "Failed in $($test.Rounds.Count) of $Rounds rounds ($($test.Rounds -join ', ')) of [the Stress run]($url), in $($test.Jobs -join ', ')."
+            "Failed in $($test.Rounds.Count) of $Rounds rounds ($($test.Rounds -join ', ')) of [the Stress run]($url), in $($test.Jobs -join '; ')."
             ''
             '```'
             $(if ($test.Message) { Format-Said $test.Message } else { 'See the round''s log.' })
@@ -150,7 +150,14 @@ if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
         ) -join "`n"
         # By the test alone: one that turns from flaky to broken, or back, keeps its issue.
         $issue = $open | Where-Object { ($_.title -replace '^(Flaky|Broken): ', '') -eq $named } | Select-Object -First 1
-        if ($issue) { Invoke-Gh issue comment $issue.number -R $Repo --body $body | Out-Null; continue }
+        if ($issue) {
+            if ($issue.title -ne $title) {
+                Invoke-Gh issue edit $issue.number -R $Repo --title $title | Out-Null
+                if ($test.Every) { $body += "`n`nIt failed in every round: main is broken, not flaky. Fix it first." }
+            }
+            Invoke-Gh issue comment $issue.number -R $Repo --body $body | Out-Null
+            continue
+        }
         $body += "`n`n" + $(if ($test.Every) {
                 'It failed in every round: main is broken, not flaky. Fix it first.'
             }
