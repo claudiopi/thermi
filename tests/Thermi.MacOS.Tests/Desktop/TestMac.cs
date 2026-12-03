@@ -141,7 +141,8 @@ internal sealed class TestMac : IAsyncDisposable
             catch (TimeoutException unheard)
             {
                 var front = await Screen.FrontAsync(Session, CancellationToken.None).ConfigureAwait(false);
-                throw new TimeoutException($"thermi, of pid {thermi.Id}, never heard the pointer come to {spot}, with the app of pid {front} in front.", unheard);
+                throw new TimeoutException(
+                    $"thermi, of pid {thermi.Id}, never heard the pointer come to {spot}, with the app of pid {front} in front.", unheard);
             }
         }
 
