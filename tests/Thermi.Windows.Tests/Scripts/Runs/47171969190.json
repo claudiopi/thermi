@@ -1,0 +1,204 @@
+{
+  "run_attempt": 1,
+  "jobs": [
+    {
+      "id": 144487462167,
+      "name": "🏷️ PR title",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run if ($env:TITLE -notmatch '^(feat|fix|perf|refactor|docs|test|build|ci|chore|revert)(\\([\\w-]+\\))?!?: \\S') {",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144487462676,
+      "name": "🧭 Plan",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run pwsh -NoProfile -File scripts/ci-plan.ps1",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144487636260,
+      "name": "CI gate",
+      "status": "completed",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run $needs = ConvertFrom-Json $env:NEEDS -AsHashtable",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 144487636431,
+      "name": "🎨 Settings page on Linux · WebKit + Chromium",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487636432,
+      "name": "🐧 Linux tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487636702,
+      "name": "🍎 macOS app · .dmg",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487636874,
+      "name": "🍎 macOS tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487637217,
+      "name": "🍎 Thermi.Tests on macOS",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487637471,
+      "name": "security",
+      "status": "completed",
+      "conclusion": "skipped",
+      "steps": []
+    },
+    {
+      "id": 144487637509,
+      "name": "🎨 Settings page · Playwright + axe",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487637715,
+      "name": "📦 Installers · x64 + Arm64",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487638095,
+      "name": "🐢 Windows tests, one at a time",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487638247,
+      "name": "🪟 Windows tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487638385,
+      "name": "🧱 Core · build, format, tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487638428,
+      "name": "🐧 Thermi.Tests on Linux",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    },
+    {
+      "id": 144487639488,
+      "name": "📊 Stats dashboard",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": []
+    }
+  ],
+  "annotations": {
+    "144487462167": [
+      {
+        "annotation_level": "failure",
+        "message": "Canceling since a higher priority waiting request for pr-131 exists"
+      }
+    ],
+    "144487462676": [
+      {
+        "annotation_level": "failure",
+        "message": "Canceling since a higher priority waiting request for pr-131 exists"
+      },
+      {
+        "annotation_level": "failure",
+        "message": "The operation was canceled."
+      }
+    ],
+    "144487636260": [
+      {
+        "annotation_level": "failure",
+        "message": "Process completed with exit code 1."
+      }
+    ],
+    "144487636431": [],
+    "144487636432": [],
+    "144487636702": [],
+    "144487636874": [],
+    "144487637217": [],
+    "144487637509": [],
+    "144487637715": [],
+    "144487638095": [],
+    "144487638247": [],
+    "144487638385": [],
+    "144487638428": [],
+    "144487639488": []
+  }
+}

@@ -10,7 +10,7 @@ namespace Thermi.Windows.Tests.Scripts;
 /// </summary>
 public sealed class CiPlanTests : IDisposable
 {
-    private const string Every = "core,windows,windows-alone,linux-core,linux,macos-core,macos,macos-app,web,web-linux,msi,security,stats";
+    private const string Every = "core,windows,windows-alone,linux-core,linux,macos,macos-app,web,web-linux,msi,security,stats";
 
     private static readonly string Plan = Path.Combine(TestRecordings.RepoRoot(), "scripts", "ci-plan.ps1");
 

@@ -1,0 +1,33 @@
+name: "🔁 Runner loss · a CI run GitHub found no runner for"
+
+# GitHub's Apple silicon runners are few, and a job that waits too long for one is cancelled with no step run, which
+# fails CI and main's badge though nothing of thermi's broke. When that alone failed a run's first attempt, its failed
+# jobs run again, once (scripts/runner-loss.ps1). A job that ran a step, a test's failure among them, leaves it red.
+on:
+  workflow_run:
+    workflows: ["✅ CI · PRs and pushes to main"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: 🔁 Rerun what found no runner
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      # The default branch's script, whatever the run checked.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: pwsh -NoProfile -File scripts/runner-loss.ps1 -Run $env:RUN_ID
