@@ -1,4 +1,4 @@
-name: "✅ CI · every PR and push"
+name: "✅ CI · PRs and pushes to main"
 
 # The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
 # request that changes docs or the page alone runs only the jobs that read them, a push to main whose tree a pull
@@ -46,7 +46,6 @@ jobs:
       scope: ${{ steps.plan.outputs.scope }}
       jobs: ${{ steps.plan.outputs.jobs }}
       source: ${{ steps.plan.outputs.source }}
-      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -875,8 +874,8 @@ jobs:
 
   # The run's dashboard, the only summary of a run that passes, as the other jobs write theirs only when they fail:
   # scripts/stats.ps1, from what each job measured, whichever failed, or from the pull request's run that stands for a
-  # push to main the plan skipped. On a push to main whose jobs, or whose standing run, measured everything, it also adds
-  # the run to the stats branch's history, which the README's badges read. Data a job left missing, or the plan skipped,
+  # push to main the plan skipped. On a push to main it also adds the run to the stats branch's history, which the README's
+  # badges read, what it did not measure carried from main's last. Data a job left missing, or the plan skipped,
   # shows as missing; a broken script fails it, and so the gate.
   stats:
     name: 📊 Stats dashboard
@@ -929,7 +928,7 @@ jobs:
           path: TestResults/stats/github.json
           overwrite: true
       - name: The stats branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.publish == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}

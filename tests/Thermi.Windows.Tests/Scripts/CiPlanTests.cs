@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Thermi.Windows.Tests.Processes;
 
 namespace Thermi.Windows.Tests.Scripts;
@@ -28,7 +29,7 @@ public sealed class CiPlanTests : IDisposable
     [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", "core,linux-core,web,security,stats")]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
     [InlineData("src/Thermi.Client/README.md", "all", Every)]
-    [InlineData("src/Thermi.Settings.Web/src/App.tsx;AGENTS.md", "page", Every)]
+    [InlineData("src/Thermi.Settings.Web/src/main.tsx;AGENTS.md", "page", Every)]
     [InlineData("", "all", Every)]
     public async Task APullRequestRunsTheJobsItsFilesCanAffect(string files, string scope, string jobs)
     {
@@ -77,6 +78,36 @@ public sealed class CiPlanTests : IDisposable
 
         Assert.True(code == 0, said);
         Assert.Contains($"scope={scope}", await File.ReadAllLinesAsync(output, TestContext.Current.CancellationToken));
+    }
+
+    // Every job of the CI but the plan, the pull request's title and the gate is one the plan names, and the dashboard and
+    // the gate wait for: one it never names would be skipped on every run, and the gate would let it.
+    [Fact]
+    public void EveryJobOfTheCiIsPlanned()
+    {
+        var ci = File.ReadAllText(Path.Combine(TestRecordings.RepoRoot(), ".github", "workflows", "ci.yml"));
+        var jobs = Matches(ci[ci.IndexOf("\njobs:", StringComparison.Ordinal)..], @"(?m)^  (?<name>[a-z-]+):\r?$");
+        var planned = Matches(File.ReadAllText(Plan), @"\$everyJob = @\((?<name>[^)]*)\)").Single()
+            .Split(',').Select(job => job.Trim(' ', '\''));
+
+        Assert.Equal(
+            Enumerable.Repeat(Listed(Every.Split(',')), 4),
+            [Listed(jobs), Listed(planned), Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
+    }
+
+    private static string[] Needs(string ci, string job)
+    {
+        return Matches(ci, $@"(?m)^  {job}:\r?\n(    .*\r?\n)*?    needs: \[(?<name>[^\]]*)\]")[0].Split(", ");
+    }
+
+    private static string Listed(IEnumerable<string> jobs)
+    {
+        return string.Join(',', jobs.Except(["plan", "pr-title", "ci-gate"]).Order(StringComparer.Ordinal));
+    }
+
+    private static List<string> Matches(string text, string pattern)
+    {
+        return [.. Regex.Matches(text, pattern, RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Select(match => match.Groups["name"].Value)];
     }
 
     // A gh of the test's own, first on the path: the pull request that merged HEAD, its head's last run, which ended as

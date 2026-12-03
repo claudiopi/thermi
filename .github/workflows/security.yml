@@ -1,6 +1,6 @@
 name: "🔐 Security · secrets and packages"
 
-# CI calls this on every PR and push, so the CI gate holds it; it also runs each day, as advisories come out long after a
+# CI calls this on every PR and push to main that no PR's run checked, so the CI gate holds it; it also runs each day, as advisories come out long after a
 # package was chosen.
 on:
   workflow_call:

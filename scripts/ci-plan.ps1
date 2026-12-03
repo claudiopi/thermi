@@ -71,6 +71,13 @@ function Get-CheckedRun([string]$Sha) {
     if ($checked.base -ne 'main' -or $checked.tree -ne $tree) {
         return Skip "$($last.html_url) checked tree $($checked.tree) on $($checked.base), and main holds $tree"
     }
+    # A run of docs or of the page alone checked only what they reach: the rest stands on main's commit before, whose own
+    # last run must have passed, or a break it had would look mended.
+    if ($checked.scope -ne 'all') {
+        $parent = git -C $root rev-parse "$Sha^"
+        $before = (Invoke-Gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$parent&event=push&per_page=1").workflow_runs | Select-Object -First 1
+        if ($before.conclusion -ne 'success') { return Skip "$($last.html_url) checked $($checked.scope) alone, and main's run before ended $($before.conclusion)" }
+    }
     Write-Host "$($last.html_url), #$($merged.number)'s, checked main's tree green ($($checked.scope)): nothing runs again."
     @{ Id = $last.id; Scope = $checked.scope }
 }
@@ -108,8 +115,6 @@ elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/m
 }
 
 $jobs = Get-Jobs $scope $pullRequest
-# A push to main adds its run to the stats branch when its own jobs, or the run that stands for it, measured everything.
-$publish = $env:GITHUB_EVENT_NAME -eq 'push' -and ($scope -eq 'all' -or $source.Scope -eq 'all')
 if (-not $Plan) { $Plan = Join-Path $root 'TestResults' 'plan' }
 New-Item -ItemType Directory -Force $Plan | Out-Null
 @{ scope = $scope; tree = "$(git -C $root rev-parse 'HEAD^{tree}')"; base = $env:GITHUB_BASE_REF } | ConvertTo-Json |
@@ -118,5 +123,4 @@ New-Item -ItemType Directory -Force $Plan | Out-Null
     "scope=$scope"
     "jobs=$(ConvertTo-Json -Compress @($jobs))"
     "source=$($source.Id)"
-    "publish=$("$publish".ToLowerInvariant())"
 ) | Add-Content $env:GITHUB_OUTPUT

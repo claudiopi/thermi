@@ -81,6 +81,13 @@ if ($Push) {
     $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$env:GH_TOKEN"))
     foreach ($attempt in 1..3) {
         Get-StatsBranch $branch
+        # A run of an earlier commit that ends after a later one's, as a long run after a short one another run stood for,
+        # leaves the later one the latest.
+        $last = if (Test-Path $history) { @((Get-Content $history -Raw | ConvertFrom-Json).entries)[-1].commit }
+        if ($last -and "$(Invoke-Gh api "repos/$repo/compare/$env:GITHUB_SHA...$last" --jq .status)" -eq 'ahead') {
+            Write-Host "The stats branch already holds $last, after $env:GITHUB_SHA: this run adds nothing."
+            exit 0
+        }
         pwsh -NoProfile -File (Join-Path $PSScriptRoot 'stats.ps1') -Results $Results -History $history -Out (Join-Path $Results 'pushed.md') -Publish $branch
         if ($LASTEXITCODE -ne 0) { exit 1 }
         git -C $branch add --all
