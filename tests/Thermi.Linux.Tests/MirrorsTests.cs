@@ -5,6 +5,7 @@ namespace Thermi.Linux.Tests;
 /// PC's own apt uses it is offered only those by plain http: GitHub's runners list Ubuntu's by https behind their cloud's,
 /// and one late answer from the cloud's made the image fetch from one it could not trust, failing a test.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class MirrorsTests
 {
     [Fact]

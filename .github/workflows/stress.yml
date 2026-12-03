@@ -53,6 +53,7 @@ jobs:
     permissions:
       contents: write
       actions: read
+      pull-requests: read
 
   report:
     name: 🎲 Flaky tests

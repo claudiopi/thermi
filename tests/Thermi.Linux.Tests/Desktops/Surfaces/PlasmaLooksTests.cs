@@ -6,6 +6,7 @@ namespace Thermi.Linux.Tests.Desktops.Surfaces;
 /// "Match taskbar" follows the colour KDE Plasma paints its panel in, as Windows' follows its taskbar's: the Plasma
 /// theme's own colours, or the colour scheme's for a theme that has none.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class PlasmaLooksTests
 {
     // Kubuntu 26.04's Plasma 6.6 as installed: the Breeze Light colour scheme, and Kubuntu's global theme, whose defaults

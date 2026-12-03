@@ -9,6 +9,7 @@ namespace Thermi.Linux.Tests.Desktops.Surfaces;
 /// manager's close;
 /// and overlays hidden and shown again, often.
 /// </summary>
+[Trait("Page", "None")]
 public sealed partial class SurfaceTests
 {
     // The most of thermi's seconds a change of the desktop takes to reach the overlay: it comes within a frame or two.

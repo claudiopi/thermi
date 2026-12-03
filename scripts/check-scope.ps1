@@ -1,7 +1,8 @@
 # Dot-sourced by scripts/check.ps1. Here, a check runs only what the change can affect: each half takes the files that
 # differ from the last tree this worktree checked green in that half, or else from where the branch left its base. What
 # a file can affect comes from the projects' references and from what Settings.Types writes; a file this does not know
-# runs everything. The CI never asks it: on GitHub every step runs, so nothing merges red.
+# runs everything. The CI plans its jobs coarser, in scripts/ci-plan.ps1, which takes the patterns below, and runs each one
+# whole.
 
 # What shapes every build or every step: a change to one runs the whole check.
 $wholeCheck = @(
@@ -9,9 +10,9 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install and notices scripts, and the MSIs' pictures
-# of the mark.
-$windowsReads = @('scripts/install.ps1', 'scripts/notices.ps1', 'src/Thermi.Installer/*.bmp')
+# Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, and the
+# MSIs' pictures of the mark.
+$windowsReads = @('scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp')
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
 # is, the levers' script, the script that packs what they install, the recorded trees they replay and the settings files
 # they read.
