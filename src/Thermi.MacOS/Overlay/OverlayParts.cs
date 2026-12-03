@@ -83,4 +83,7 @@ internal sealed record OverlayParts(Settings Settings, TimeProvider Time, Cultur
 
     /// <summary>Writes an event of --trace's, now that what made it is on the screen.</summary>
     public Action<string> Trace { get; init; } = _ => { };
+
+    /// <summary>Writes an event of --trace's, about what it names.</summary>
+    public Action<string, string> TraceAbout { get; init; } = (_, _) => { };
 }

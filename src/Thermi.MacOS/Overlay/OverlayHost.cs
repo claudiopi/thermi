@@ -70,6 +70,7 @@ internal sealed partial class OverlayHost : IDisposable
             Shown = Boxes,
             JoinAt = (onto, cursor, within) => onto < _overlays.Count ? _overlays[onto].JoinAt(cursor, within) : default,
             Trace = name => trace.Write(name),
+            TraceAbout = trace.Write,
             Holding = Held,
         };
         _bar = new ThermiBar(_parts, _overlays, feed, trace, _window) { Owed = ask };

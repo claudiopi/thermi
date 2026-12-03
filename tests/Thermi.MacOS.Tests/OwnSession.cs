@@ -187,7 +187,7 @@ internal sealed class OwnSession : IAsyncDisposable
                 process.Kill(entireProcessTree: true);
             }
 
-            await process.WaitForExitAsync().ConfigureAwait(false);
+            await process.WaitForExitAsync().WaitAsync(Bound.End, TimeProvider.System).ConfigureAwait(false);
             process.Dispose();
         }
 

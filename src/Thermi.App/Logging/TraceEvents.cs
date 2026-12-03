@@ -60,8 +60,14 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through.</summary>
     public const string Pointer = "pointer";
 
-    /// <summary>On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, opens.</summary>
+    /// <summary>
+    /// On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, tracks the pointer and the keys, about how many
+    /// entries it holds, separators counted out.
+    /// </summary>
     public const string MenuOpens = "menu-opens";
+
+    /// <summary>On a Mac, the menu open closed, about whether an entry was chosen: <c>chosen</c> or <c>none</c>.</summary>
+    public const string MenuClosed = "menu-closed";
 
     /// <summary>
     /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and

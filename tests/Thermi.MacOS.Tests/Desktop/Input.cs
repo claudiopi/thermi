@@ -17,6 +17,10 @@ internal static class Input
     public const int F12 = 111;
     public const int Space = 49;
 
+    /// <summary>↓'s and Return's, which move through a menu open and choose its entry.</summary>
+    public const int Down = 125;
+    public const int Return = 36;
+
     /// <summary>The keys of letters, as a Mac's US keyboard sends them, which the shortcuts and hotkeys take.</summary>
     public const int A = 0;
     public const int C = 8;
@@ -135,6 +139,10 @@ internal static class Input
     /// <summary>A key pressed and let go, with <paramref name="modifiers"/> held, as CGEventFlags has them.</summary>
     public static Task KeyAsync(OwnSession session, int code, CancellationToken cancel, long modifiers = 0) =>
         PostAsync(session, cancel, Invariant($"key {code} 1 {modifiers}"), Invariant($"key {code} 0 {modifiers}"));
+
+    /// <summary>Keys pressed and let go one after the other, with no modifier held.</summary>
+    public static Task KeysAsync(OwnSession session, IEnumerable<int> codes, CancellationToken cancel) =>
+        PostAsync(session, cancel, [.. codes.SelectMany(code => new[] { Invariant($"key {code} 1 0"), Invariant($"key {code} 0 0") })]);
 
     /// <summary>Notches of the wheel with ⌘ held, up for more.</summary>
     public static Task CommandWheelAsync(OwnSession session, int x, int y, int notches, CancellationToken cancel) =>

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
@@ -77,17 +78,12 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         var top = spot.Side == MenuSide.Below ? spot.Anchor.Bottom : spot.Anchor.Top - height;
         var tips = overlays[overlay].Tips;
         tips.Quiet(Hush.Menu, quiet: true);
+        var opened = parts.Time.GetTimestamp();
         try
         {
-            InFront(() =>
-            {
-                // Before AppKit's menu loop, which holds the main thread until the menu closes.
-                parts.Trace(TraceEvents.MenuOpens);
-                var opened = parts.Time.GetTimestamp();
-                var chosen = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);
-                var open = (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds;
-                parts.Log.MenuClosed(overlay + 1, open, chosen);
-            });
+            var chosen = Pop(parts, menu, each => each.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null));
+            var open = (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds;
+            parts.Log.MenuClosed(overlay + 1, open, chosen);
         }
         finally
         {
@@ -95,26 +91,38 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         }
     }
 
-    // thermi, an agent never in front, comes in front for its menu, as Windows' takes the foreground for its own: the menu of
-    // an app behind gets neither the keys nor a click away from it, and never closes. The app that was in front goes back
-    // there once it closed.
-    internal static void InFront(Action menu)
+    /// <summary>
+    /// Pops <paramref name="menu"/> up as <paramref name="popUp"/> does, with thermi in front, as Windows' takes the foreground
+    /// for its own: the menu of an app behind, as an agent always is, gets neither the keys nor a click away from it, and
+    /// never closes. The app that was in front goes back there once it closed. Whether an entry was chosen.
+    /// </summary>
+    internal static bool Pop(OverlayParts parts, NSMenu menu, Func<NSMenu, bool> popUp)
     {
         var front = NSWorkspace.SharedWorkspace.FrontmostApplication;
 #pragma warning disable CA1422 // macOS 14's activate() waits for the app in front to yield, which a click on an overlay never asks.
         NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
 #pragma warning restore CA1422
+        var entries = menu.Items.Count(item => !item.IsSeparatorItem).ToString(CultureInfo.InvariantCulture);
+        var center = NSNotificationCenter.DefaultCenter;
+        var tracking = center.AddObserver(NSMenu.DidBeginTrackingNotification, _ => parts.TraceAbout(TraceEvents.MenuOpens, entries), menu);
+        var chosen = false;
         try
         {
-            menu();
+            chosen = popUp(menu);
         }
         finally
         {
+            center.RemoveObserver(tracking);
+            tracking.Dispose();
             if (front is not null && front.ProcessIdentifier != Environment.ProcessId)
             {
                 _ = front.Activate(NSApplicationActivationOptions.Default);
             }
         }
+
+        // After the chosen entry's own post, so what it did is done once the menu says it closed.
+        parts.Post(() => parts.TraceAbout(TraceEvents.MenuClosed, chosen ? "chosen" : "none"));
+        return chosen;
     }
 
     public EditResult Settle(ThermiConfig before, ThermiConfig after) => parts.Settle(before, after);

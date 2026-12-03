@@ -146,13 +146,14 @@ internal sealed class TestMac : IAsyncDisposable
         await Input.ClickAsync(Session, at.X, at.Y, cancel, times).ConfigureAwait(false);
     }
 
-    /// <summary>A right-click on an overlay where thermi heard the pointer come, once its menu opens.</summary>
-    public async Task MenuClickAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
+    /// <summary>
+    /// A right-click, or a Control-click, on an overlay where thermi heard the pointer come, once its menu opens: how many
+    /// entries it holds.
+    /// </summary>
+    public async Task<int> MenuClickAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel, bool control = false)
     {
         await PointAsync(thermi, at, cancel).ConfigureAwait(false);
-        var opens = Traced.NextAsync(thermi.Error, Traced.MenuOpens, cancel);
-        await Input.MenuClickAsync(Session, at.X, at.Y, control: false, cancel).ConfigureAwait(false);
-        await opens.ConfigureAwait(false);
+        return await MenuReader.OpensAsync(thermi, () => Input.MenuClickAsync(Session, at.X, at.Y, control, cancel), cancel).ConfigureAwait(false);
     }
 
     /// <summary>
