@@ -89,24 +89,37 @@ public sealed partial class DesktopTests
         await OpenedAsync(thermi, () => session.RunAsync("gio", ["launch", launcher], cancel: cancel), cancel);
         var window = Assert.Single(await Accessible.WindowsAsync(session, cancel), shown => shown.Program == "thermi");
 
-        // A slider's change shows on the overlay within 300 ms of the slider moving, and undo takes it back. The change timed is
-        // warm, as a steady PC's are: the first of a window's process, undone untimed, decodes its first call, lays out the
-        // page's first edit and, under --trace alone, writes its first debug line, all cold, which takes past 300 ms on a busy
-        // runner. The cold one is timed by hand, in docs/RELEASES.md's "The window's speed on Linux".
+        // A slider's change shows on the overlay within 300 ms of the slider moving, before its write lands, which a busy disk
+        // holds longer, and undo takes it back. The change timed is warm, as a steady PC's are: the first of a window's process,
+        // undone untimed, decodes its first call, lays out the page's first edit and, under --trace alone, writes its first
+        // debug line, all cold, which takes past 300 ms on a busy runner. The cold one is timed by hand, in docs/RELEASES.md's
+        // "The window's speed on Linux".
         var shown = await desktop.ScreenshotAsync(cancel);
+        // A slide can make more than one edit, the last of which may paint after undo is pressed: each paint from the press on
+        // is looked at, until one shows the overlay as it was.
+        async Task UndoneAsync()
+        {
+            var since = TimeProvider.System.GetTimestamp() / (double)TimeProvider.System.TimestampFrequency;
+            await desktop.Input.PressAsync("Control_L+z", cancel);
+            do
+            {
+                var painted = await thermi.Error.FirstAsync(line => Traced.Of(line) is { Event: Traced.EditApplied } traced && traced.At > since, cancel);
+                since = Traced.Of(painted)!.At;
+            }
+            while (await Pictures.ChangedAsync(session, shown, await desktop.ScreenshotAsync(cancel), OnWindow, cancel) != 0);
+        }
+
         var first = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await Accessible.SlideAsync(desktop, 40, cancel);
         await first;
-        var reverted = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
-        await desktop.Input.PressAsync("Control_L+z", cancel);
-        await reverted;
+        await UndoneAsync();
+        // Shown as the window tells it, or read from the file first when the disk is quick and the overlay's loop busy.
+        var live = Traced.NextAsync(thermi.Error, Traced.EditShown, cancel);
         var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         var slid = await Accessible.SlideAsync(desktop, 40, cancel);
-        var took = (await applied).At - slid;
-        var undone = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
-        await desktop.Input.PressAsync("Control_L+z", cancel);
-        await undone;
-        var back = await desktop.ScreenshotAsync(cancel);
+        var took = (await await Task.WhenAny(live, applied)).At - slid;
+        await applied;
+        await UndoneAsync();
         // Closed as the desktop closes a window: Esc belongs to the page, which closes its menus and dialogs with it. WebKit's
         // own processes, the page's and the network's, are the window's too, and go with it.
         var processes = ProcessTree.Under(window.Process).Prepend(window.Process).Select(Process.GetProcessById).ToList();
@@ -124,7 +137,6 @@ public sealed partial class DesktopTests
         Assert.InRange(took, 0, 0.3);
         // The window writes on thermi's standard error: GTK warned of nothing its edits did, as of a theme set again each.
         Assert.DoesNotContain(thermi.Error.Text.Split('\n'), line => line.Contains("Gtk-WARNING", StringComparison.Ordinal));
-        Assert.Equal(0, await Pictures.ChangedAsync(session, shown, back, OnWindow, cancel));
         Assert.DoesNotContain(await Accessible.WindowsAsync(session, cancel), program => program.Process == window.Process);
     }
 
