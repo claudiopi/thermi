@@ -395,23 +395,20 @@ jobs:
           chmod 600 ~/.ssh/authorized_keys
           for _ in $(seq 20); do ssh-keyscan -t ed25519 localhost >> ~/.ssh/known_hosts 2>/dev/null && break; sleep 1; done
           ssh -o BatchMode=yes localhost true || { ssh -v -o BatchMode=yes localhost true; exit 1; }
-      # macOS asks once whether the runner's agent may reach the local network, in a dialog that takes the keys and the
-      # clicks the tests post: asked here on purpose, with a browse for Bonjour's services and a knock on the router, and
-      # answered before the tests.
+      # macOS asks once, partway through the tests, whether the runner's agent may reach the local network, in a dialog that
+      # takes the keys and the clicks the tests post: a watcher answers Don't Allow as it shows, all through the tests, and
+      # says when, which names what asked.
       - name: The local network's question
-        run: |
-          dns-sd -B _services._dns-sd._udp local. > /dev/null & browse=$!
-          gateway=$(route -n get default | awk '/gateway:/ { print $2 }')
-          if [ -n "$gateway" ]; then nc -z -G 2 "$gateway" 53 > /dev/null 2>&1 & fi
-          osascript -l JavaScript scripts/macos-local-network.js 20
-          kill "$browse" || true
+        run: nohup osascript -l JavaScript scripts/macos-local-network.js 3600 > "$RUNNER_TEMP/local-network.log" 2>&1 &
       # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS
-      # A dialog still on the screen says a test reached the local network past the answer above.
+      # When the watcher answered, and whether a dialog is still on the screen, past its answer.
       - name: No question of the local network
         if: always()
-        run: osascript -l JavaScript scripts/macos-local-network.js 0
+        run: |
+          cat "$RUNNER_TEMP/local-network.log" || true
+          osascript -l JavaScript scripts/macos-local-network.js 0
       # The page's tests in WebKit on a Mac, the engine its window shows the page in, as Linux's job runs them in WebKitGTK's.
       - name: The page in WebKit
         working-directory: src/Thermi.Settings.Web

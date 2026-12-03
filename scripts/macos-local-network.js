@@ -1,7 +1,7 @@
 // macOS asks once whether the CI runner's agent, whose processes the job's are, may reach the local network: a dialog in
 // the middle of the screen that takes the keyboard and every click on it, which the macOS tests' keys and presses then
-// miss. The job asks it on purpose before the tests and answers Don't Allow here, which macOS keeps for the agent; after
-// the tests, with no wait, it fails if the dialog is on the screen, which says a test reached the local network.
+// miss. This answers Don't Allow as it shows, which macOS keeps for the agent, and says when; with no wait, it fails if
+// the dialog is on the screen.
 //
 // osascript -l JavaScript scripts/macos-local-network.js <seconds to wait for the dialog>
 function run(argv) {
@@ -30,6 +30,7 @@ function run(argv) {
     if (button) {
       button.click();
       answered = true;
+      console.log(`${new Date().toISOString()} answered Don't Allow to the local network's question.`);
     } else if (answered) {
       break;
     }
