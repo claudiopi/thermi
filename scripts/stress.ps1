@@ -104,6 +104,7 @@ function Write-Report([object[]]$Flaky, [int]$Rounds) {
 }
 
 if ($Logs) {
+    if ($Issues -and -not $Repo) { throw 'Saved logs open issues only in the repository -Repo names.' }
     $failures = Get-ChildItem $Logs -Filter *.log | ForEach-Object {
         $round, $job = $_.BaseName -split ' ', 2
         Get-JobFailure ([int]$round) $job @(Get-Content $_.FullName)
