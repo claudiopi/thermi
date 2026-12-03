@@ -102,13 +102,15 @@ function Get-LinuxParts {
     $me = [int](& id -u)
     $mine = @($all | Where-Object { $_.Path -eq $Exe -and $_.User -eq $me })
     $sensors = Join-Path (Split-Path $Exe) 'thermi-sensors'
+    $service = [int](& systemctl show -p MainPID --value thermi-sensors.service)
     $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object ProcessId)
     [ordered]@{
         # The verbs that start no overlay, as the sign-in's, which only starts its unit, and show and hide, which ask it.
         Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview|cpu-load|sign-in|show|hide)(\s|$)' | ForEach-Object ProcessId)
         Window = $window
         WebKit = @(Get-Descendants $all $window)
-        Service = @($all | Where-Object Path -EQ $sensors | Where-Object Line -NotMatch '\s--' | ForEach-Object ProcessId)
+        # The one systemd runs: a test, or a person, may start the same file for a while.
+        Service = @($all | Where-Object { $_.Path -eq $sensors -and $_.ProcessId -eq $service } | ForEach-Object ProcessId)
         Agent = @($all | Where-Object { $_.Name -eq 'thermi-cli' -and $_.User -eq $me } | ForEach-Object ProcessId)
     }
 }
