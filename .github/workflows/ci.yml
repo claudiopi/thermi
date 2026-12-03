@@ -66,7 +66,8 @@ jobs:
           name: ci-plan
           path: TestResults/plan
 
-  # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with Core's coverage gate.
+  # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with its projects' coverage
+  # floors.
   # Each .NET job builds for itself: the build of thermi builds the settings window's page, which needs Node 22.12 or later.
   core:
     name: 🧱 Core · build, format, tests
@@ -420,8 +421,9 @@ jobs:
           name: stats-linux
           path: TestResults/stats
           if-no-files-found: ignore
-      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'.
-      - if: always() && !inputs.round
+      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-linux
@@ -519,8 +521,9 @@ jobs:
           name: stats-macos
           path: TestResults/stats
           if-no-files-found: ignore
-      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'.
-      - if: always() && !inputs.round
+      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-macos
@@ -925,7 +928,8 @@ jobs:
   # scripts/stats.ps1, from what each job measured, whichever failed, or from the pull request's run that stands for a
   # push to main the plan skipped. On a push to main it also adds the run to the stats branch's history, which the README's
   # badges read, what it did not measure carried from main's last. Data a job left missing, or the plan skipped,
-  # shows as missing; a broken script fails it, and so the gate.
+  # shows as missing. A broken script fails it, and so the gate, as a project under its coverage floor does, once the
+  # history has the run.
   stats:
     name: 📊 Stats dashboard
     if: ${{ !cancelled() && !inputs.round }}
@@ -941,6 +945,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit before, whose coverage floors this one's may not go under.
+          fetch-depth: 2
       # The run's own, or the standing run's, with what GitHub knew of that one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -982,6 +988,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1 -Push
+      # Last, so a red run still reaches the history and the badges.
+      - name: The coverage floors
+        run: pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/floors.md -Floors
 
   # The only required check on main (docs/RELEASES.md): jobs can change without touching branch protection. It passes
   # when the plan passed, each job it planned passed, and every other was skipped; one that failed or was cancelled fails it.

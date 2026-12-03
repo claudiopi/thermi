@@ -19,7 +19,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Logging` | The overlay's and the window's logs, and a child process that ends on a failure, which they log. |
 | `Reports` | What a report takes of Windows' own: the administrator's copy of the dumps, run in both PowerShells, the PC's log folder and the real Application log. |
 | `Processes` | `DesktopProcess`, which starts a process on the test's desktop, unelevated when asked: WebView2 in an elevated process, as on a GitHub runner, starts its browser on the user's desktop instead. |
-| `Scripts` | The repo's own scripts' rules, as the ratchet's on a raise of its baseline, on a git repository of the test's own, the notices' on packages of the test's own, the jobs the CI's plan runs for a pull request's files, and the runs it reruns for want of a runner, from runs GitHub answered for in `Runs`. |
+| `Scripts` | The repo's own scripts' rules, as the ratchet's on a raise of its baseline, on a git repository of the test's own, the notices' on packages of the test's own, the jobs the CI's plan runs for a pull request's files, the coverage floors the CI's dashboard holds, and the runs it reruns for want of a runner, from runs GitHub answered for in `Runs`. |
 | `Acceptance` | The tests a spec's acceptance steps name. |
 
 Entry points worth knowing:

@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     The one quality check: restore, format, Release build, the third-party notices, the test-count ratchet, tests, the
-    coverage gates of Thermi.Core and Thermi.Cli and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
+    coverage floors of Thermi.Tests' projects and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
     dead code and the page's tests with axe, its type check in its build.
     Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half and the page's side by side
     and the steps that need nothing of each other at once; -Full runs every step. The CI runs every step of this same
@@ -41,9 +41,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $results = Join-Path $root 'TestResults'
 $web = Join-Path $root 'src' 'Thermi.Settings.Web'
-# The least line and branch coverage of each project Thermi.Tests measures. thermi-cli's commands are mostly answered by
-# Core, so its own branches are what it adds: the console, the MCP session and the environment's answers.
-$coverageFloors = [ordered]@{ 'Thermi.Core' = 90; 'Thermi.Cli' = 85 }
 $appResults = Join-Path $results 'app'
 $everything = $Ci -or $Full
 $half = if ($Part -eq 'Web') { 'web' } else { 'dotnet' }
@@ -176,7 +173,7 @@ function Invoke-Unix($Scope) {
         Save-Stats 'packages' @{ files = @($packed | ForEach-Object { @{ name = $_.Name; megabytes = $_.Length / 1MB } }) }
     }
     # The OS's tests measure what they run of thermi's programs and Thermi.App in their own process, as the Windows tests
-    # do on Windows: shown, not gated. Each filter is one argument with its option: PowerShell off Windows expands a
+    # do on Windows, which the CI's dashboard holds to their floors. Each filter is one argument with its option: PowerShell off Windows expands a
     # program's argument that matches files, as [thermi]* matches tests and thermi.slnx.
     $coverage = @('--coverlet') + @($coverageMeasured[$os.Project].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', $os.Project)
@@ -230,9 +227,10 @@ function Invoke-Web {
         New-Step 'web dead code' ($npm + 'deadcode') -Explain { Write-Host '  Delete what nothing uses, or say in knip.jsonc why it stays.' }
     )
     Invoke-Together $steps
-    Show-WebCoverage
-    # Playwright with axe, against the built page in the Edge that Windows ships.
+    # Playwright with axe, against the built page in the Edge that Windows ships, which counts what the page runs.
+    $env:THERMI_WEB_COVERAGE = '1'
     Invoke-Step 'web page tests' { npm run test:e2e --prefix $web }
+    Show-WebCoverage
     if ($Mutation) {
         pwsh -NoProfile -File scripts/mutation.ps1 -Web
         if ($LASTEXITCODE -ne 0) { exit 1 }

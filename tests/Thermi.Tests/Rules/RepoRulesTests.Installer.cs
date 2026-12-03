@@ -118,4 +118,18 @@ public sealed partial class RepoRulesTests
 
     [GeneratedRegex(@"--crash-test|CrashTestCode|RaiseException\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CrashTestWay();
+
+    // The page is built with hidden source maps, which only its tests' coverage reads: every host takes the page's dist
+    // without them, the Windows and macOS ones embedded and Linux's copied beside thermi.
+    [Fact]
+    public void NoHostShipsThePagesSourceMaps()
+    {
+        var taken = PageFiles().Matches(Read("src", "SettingsPage.targets"));
+
+        Assert.Equal(2, taken.Count);
+        Assert.All(taken, file => Assert.Contains("Exclude=\"$(SettingsWeb)dist/**/*.map\"", file.Groups["rest"].Value, StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex("<SettingsWebFile Include=\"[^\"]*\"(?<rest>[^>]*)>", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PageFiles();
 }

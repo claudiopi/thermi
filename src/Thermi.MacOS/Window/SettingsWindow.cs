@@ -24,6 +24,7 @@ internal sealed partial class SettingsWindow : IDisposable
     private readonly ILogger _log;
     private readonly TraceEvents? _trace;
     private readonly Action _closed;
+    private readonly ThermiConfig _config;
 
     // AppKit and WebKit hold their delegates weakly.
     private readonly Events _events;
@@ -40,27 +41,22 @@ internal sealed partial class SettingsWindow : IDisposable
     // asked: the log, the trace and the item the window opens on, which the trace says once it shows.
     public SettingsWindow(PageBridge bridge, MacHost host, ThermiConfig config, (ILogger Log, TraceEvents? Trace, string? Item) asked, Action closed)
     {
-        (_bridge, _log, _trace, _closed) = (bridge, asked.Log, asked.Trace, closed);
+        (_bridge, _log, _trace, _closed, _config) = (bridge, asked.Log, asked.Trace, closed, config);
         _messages = new Messages(this);
         _app = new App(this);
         NSApplication.SharedApplication.Delegate = _app;
         _fronted = (true, asked.Item);
-        var screens = MacScreens.Read();
-        var place = FirstPlace(config, screens);
-        var (least, lowest) = WindowRoom.Minimum(place);
         // The page runs under the title bar, whose three buttons sit at the start of the page's title row.
         const NSWindowStyle Style = NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable
             | NSWindowStyle.FullSizeContentView;
-        var frame = screens.Cocoa(place.Left, place.Top, place.Width, place.Height);
-        _window = new NSWindow(frame, Style, NSBackingStore.Buffered, false)
+        _window = new NSWindow(CGRect.Empty, Style, NSBackingStore.Buffered, false)
         {
             Title = "thermi",
             TitleVisibility = NSWindowTitleVisibility.Hidden,
             TitlebarAppearsTransparent = true,
-            MinSize = new CGSize(least, lowest),
         };
         _window.ReleaseWhenClosed(false);
-        _window.SetFrame(frame, false);
+        Place();
         _events = new Events(this);
         _window.Delegate = _events;
         _navigation = new Navigation(this);
@@ -155,7 +151,19 @@ internal sealed partial class SettingsWindow : IDisposable
         }
 
         _loaded = true;
+        // Placed again as it first shows, in the visible frame then: as the window's app starts, the Dock takes its tile in
+        // and is a few points taller for a moment, which a place read then would keep.
+        Place();
         Front();
+    }
+
+    private void Place()
+    {
+        var screens = MacScreens.Read();
+        var place = FirstPlace(_config, screens);
+        var (least, lowest) = WindowRoom.Minimum(place);
+        _window.MinSize = new CGSize(least, lowest);
+        _window.SetFrame(screens.Cocoa(place.Left, place.Top, place.Width, place.Height), false);
     }
 
     // In front of the app the person was in, as a window they asked for comes; the trace says it once the window is key.

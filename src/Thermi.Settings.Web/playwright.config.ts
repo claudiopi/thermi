@@ -35,6 +35,8 @@ export default defineConfig({
   // On the loopback address itself, which "localhost" may resolve away from, to IPv6 alone, in a container.
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: engines,
+  globalSetup: './tests/coverageStart.ts',
+  globalTeardown: './tests/coverageEnd.ts',
   // The server waits for any other run to end before it takes the port, so Playwright waits for its line instead of the
   // port, as long as a whole other run may take.
   webServer: {
