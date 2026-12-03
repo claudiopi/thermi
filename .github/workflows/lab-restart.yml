@@ -1,7 +1,7 @@
 name: "Lab · thermi started again after Exit"
 
-# Temporary: runs the overlay's menu test, whose thermi started again after Exit heard no pointer in 2 runs of 11, eight
-# times in each of two rounds, to see which app is in front when it hears nothing. Removed before the branch leaves draft.
+# Temporary: runs the overlay's menu test, whose thermi started again under a pointer on the pill hears no move, eight
+# times with main's OverlayHost (before) and this branch's (after), side by side. Removed before the branch leaves draft.
 on:
   push:
     branches: [fix/mac-restart-pointer]
@@ -15,17 +15,21 @@ concurrency:
 
 jobs:
   restart:
-    name: Started again ${{ matrix.round }}
+    name: Started again ${{ matrix.code }}
     runs-on: macos-26
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        round: [1, 2]
+        code: [before, after]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: matrix.code == 'before'
+        run: |
+          git fetch -q --depth=1 origin main
+          git checkout FETCH_HEAD -- src/Thermi.MacOS/Overlay/OverlayHost.cs src/Thermi.MacOS/Overlay/OverlayHost.Pointer.cs
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -58,7 +62,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lab-restart-${{ matrix.round }}
+          name: lab-restart-${{ matrix.code }}
           path: |
             ${{ runner.temp }}/captures
             TestResults
