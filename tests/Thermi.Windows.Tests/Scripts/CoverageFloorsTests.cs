@@ -23,7 +23,8 @@ public sealed class CoverageFloorsTests : IDisposable
 
     // Core's lines and branches as the run measured them, none when it measured nothing of Core, which fails only a run of
     // every test; Core's floor, none when it has none; and whether the base's commit is there, whose floor is 90. A project
-    // with no floor fails twice: it has none, and the base's went away. The check's own run holds no app at all.
+    // with no floor fails twice: it has none, and the base's went away. The check's own run holds no app at all, and every
+    // project of Thermi.Tests, whose faults it counts every one of.
     [Theory]
     [InlineData("90", "90", false, true, 0)]
     [InlineData("89.9", "90", false, true, 1)]
@@ -44,10 +45,16 @@ public sealed class CoverageFloorsTests : IDisposable
             . '{{Coverage}}'
             $floors = $coverageFloors
             {{set}}
-            $run = @{ Coverage = @{ 'Thermi.Core' = @{ lines = {{lines}}; branches = {{lines}} } }{{(everyTestRan is null ? "" : "; App = @{}; Web = $null")}} }
+            $coverage = @{ 'Thermi.Core' = @{ lines = {{lines}}; branches = {{lines}} } }
+            $run = @{ Coverage = $coverage{{(everyTestRan is null ? "" : "; App = @{}; Web = $null")}} }
+            $mine = 'Thermi\.Core|No commit'
+            if ({{(everyTestRan is null ? "$true" : "$false")}}) {
+                foreach ($project in @($coverageMeasured['Thermi.Tests'].Values) -ne 'Thermi.Core') { $coverage[$project] = @{ lines = 100; branches = 100 } }
+                $mine = '.'
+            }
             $base = {{(baseThere ? "@{ 'Thermi.Tests' = @{ 'Thermi.Core' = 90 } }" : "$null")}}
             $complete = ${{(everyTestRan == true ? "true" : "false")}}
-            exit @(Get-FloorFaults $run $floors $base -Complete:$complete | Where-Object { $_ -match 'Thermi\.Core|No commit' }).Count
+            exit @(Get-FloorFaults $run $floors $base -Complete:$complete | Where-Object { $_ -match $mine }).Count
             """;
 
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", script], TimeSpan.FromMinutes(1));

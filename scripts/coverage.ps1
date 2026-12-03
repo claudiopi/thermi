@@ -76,9 +76,9 @@ function Get-Rate([hashtable]$Hits) {
 # null where the run measured nothing of it.
 function Get-CoverageRows($Run, $Floors = $coverageFloors) {
     foreach ($tests in $coverageMeasured.Keys) {
-        $floors = $Floors[$tests] ?? @{}
+        $section = $Floors[$tests] ?? @{}
         foreach ($assembly in $coverageMeasured[$tests].GetEnumerator()) {
-            $row = [pscustomobject]@{ Project = $assembly.Value; Tests = $tests; Lines = $null; Branches = $null; Floor = $floors[$assembly.Value] }
+            $row = [pscustomobject]@{ Project = $assembly.Value; Tests = $tests; Lines = $null; Branches = $null; Floor = $section[$assembly.Value] }
             if ($tests -eq 'Thermi.Tests') {
                 $row.Lines = $Run.Coverage.($assembly.Value).lines
                 $row.Branches = $Run.Coverage.($assembly.Value).branches
