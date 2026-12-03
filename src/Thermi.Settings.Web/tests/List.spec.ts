@@ -247,7 +247,9 @@ test.describe('TheCatalogAddsWithTheKeyboard', () => {
     await search.fill(text('LikelyName.Vrm'));
     await search.press('ArrowDown');
     await expect(options.first()).toHaveAccessibleName(startingWith(text('LikelyName.Vrm')));
-    // Typing waits for the box: WebKit can take the keys before the row's box has taken the focus.
+    // F2 waits for the row, as Down waits for the answer's rows before it moves there, and typing for the box: WebKit can
+    // take the keys before the focus has come.
+    await expect(options.first()).toBeFocused();
     const nameBox = catalog.getByRole('textbox');
     await page.keyboard.press('F2');
     await expect(nameBox).toBeFocused();
