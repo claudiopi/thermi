@@ -1,7 +1,8 @@
 name: "Lab · the overlay's click through"
 
-# Temporary: runs only A21's rows, two rounds side by side, to see what VoiceOver finds of thermi and whether the click
-# through holds once the pointer's move is heard. Removed before the branch leaves draft.
+# Temporary: runs only A21's rows, one round, to see what VoiceOver finds of thermi and whether the click
+# through holds once the pointer's move is heard; then samples the visible frame and the window's size. Removed before
+# the branch leaves draft.
 on:
   push:
     branches: [fix/mac-click-through]
@@ -21,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1, 2]
+        round: [1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +49,36 @@ jobs:
       - run: >
           dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/lab
           --filter-method "*TheOverlayShowsAboveEveryWindowOnMacOS"
+      # The visible frame and the Dock's windows as the Dock starts again, and the settings window's bounds as it opens, a
+      # few times: whether the window's height follows a visible frame that moves, or the window changes size once shown.
+      - name: The visible frame and the window's size
+        if: always()
+        run: |
+          cat > "$RUNNER_TEMP/sample.js" <<'EOF'
+          ObjC.import('Cocoa');
+          ObjC.import('CoreGraphics');
+          function run() {
+            const v = $.NSScreen.screens.objectAtIndex(0).visibleFrame;
+            const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0))) || [];
+            const of = (name, most) => all.filter(w => w.kCGWindowOwnerName === name && w.kCGWindowLayer < most)
+              .map(w => `${w.kCGWindowLayer}:${w.kCGWindowBounds.X},${w.kCGWindowBounds.Y},${w.kCGWindowBounds.Width}x${w.kCGWindowBounds.Height}`).join(' ');
+            return `visible ${v.origin.y} ${v.size.height} | dock ${of('Dock', 1000)} | thermi ${of('thermi', 20)}`;
+          }
+          EOF
+          sample() { echo "$(date +%T.%N | cut -c1-12) $(osascript -l JavaScript "$RUNNER_TEMP/sample.js")"; }
+          echo "== The Dock started again"
+          sample
+          killall Dock
+          for i in $(seq 60); do sample; sleep 0.2; done | uniq -f1
+          thermi=src/Thermi.MacOS/bin/Release/net10.0-macos/osx-arm64/thermi.app/Contents/MacOS/thermi
+          for round in 1 2 3 4; do
+            echo "== The window, opening $round"
+            "$thermi" settings --trace > "$RUNNER_TEMP/window-$round.log" 2>&1 &
+            for i in $(seq 40); do sample; sleep 0.1; done | uniq -f1
+            kill $! || true
+            wait $! || true
+            grep -E "window-shown|WindowShown" "$RUNNER_TEMP/window-$round.log" | head -3 || true
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
