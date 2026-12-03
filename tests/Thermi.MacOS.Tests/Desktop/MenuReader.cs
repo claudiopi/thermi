@@ -5,9 +5,8 @@ namespace Thermi.MacOS.Tests.Desktop;
 
 /// <summary>
 /// A menu thermi has open, as thermi tells it under <c>--trace</c>: how many entries it holds once it takes the keys, and
-/// whether an entry closed it. A person's keys choose an entry, ↓ to it and Return, and Esc closes it, sent to thermi itself:
-/// macOS routes keys to the app in front, which thermi is while its menu is open, though one in a few never came on the CI's
-/// runner. System Events finds none of the menus macOS 26 draws for an app.
+/// whether an entry closed it. A person's keys choose an entry, ↓ to it and Return, and Esc closes it, sent to thermi itself,
+/// which is in front while its menu is open, one at a time. System Events finds none of the menus macOS 26 draws for an app.
 /// </summary>
 internal static class MenuReader
 {
@@ -33,16 +32,20 @@ internal static class MenuReader
 
     /// <summary>
     /// Chooses the entry at <paramref name="index"/> of those the menu open lets be chosen, its headings counted out, as a
-    /// person's keys do: ↓ once for each up to it, and Return; once the menu closed with it. The first ↓ goes alone, and
-    /// the rest once thermi says it highlighted the first entry, which tells the menu takes the keys.
+    /// person's keys do: ↓ once for each up to it, and Return; once the menu closed with it. Each key goes once thermi says
+    /// the menu took the one before, as keys sent to a process at once fill its queue, which drops the rest.
     /// </summary>
     public static async Task ChooseAsync(OwnSession session, SessionProcess thermi, int index, CancellationToken cancel)
     {
-        var first = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, cancel);
-        await Input.KeysAsync(session, thermi.Id, [Input.Down], cancel).ConfigureAwait(false);
-        await first.ConfigureAwait(false);
+        for (var down = 0; down <= index; down++)
+        {
+            var highlighted = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, cancel);
+            await Input.KeyAsync(session, Input.Down, cancel, pid: thermi.Id).ConfigureAwait(false);
+            await highlighted.ConfigureAwait(false);
+        }
+
         var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
-        await Input.KeysAsync(session, thermi.Id, [.. Enumerable.Repeat(Input.Down, index), Input.Return], cancel).ConfigureAwait(false);
+        await Input.KeyAsync(session, Input.Return, cancel, pid: thermi.Id).ConfigureAwait(false);
         var how = (await closed.ConfigureAwait(false)).About;
         if (how != Chosen)
         {
@@ -54,7 +57,7 @@ internal static class MenuReader
     public static async Task<bool> EscapedAsync(OwnSession session, SessionProcess thermi, CancellationToken cancel)
     {
         var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
-        await Input.KeysAsync(session, thermi.Id, [Input.Escape], cancel).ConfigureAwait(false);
+        await Input.KeyAsync(session, Input.Escape, cancel, pid: thermi.Id).ConfigureAwait(false);
         return (await closed.ConfigureAwait(false)).About != Chosen;
     }
 

@@ -146,10 +146,6 @@ internal static class Input
     public static Task KeyAsync(OwnSession session, int code, CancellationToken cancel, long modifiers = 0, int pid = 0) =>
         PostAsync(session, cancel, Invariant($"to {pid}"), Invariant($"key {code} 1 {modifiers}"), Invariant($"key {code} 0 {modifiers}"));
 
-    /// <summary>Keys pressed and let go one after the other, with no modifier held, to the process <paramref name="pid"/>.</summary>
-    public static Task KeysAsync(OwnSession session, int pid, IEnumerable<int> codes, CancellationToken cancel) =>
-        PostAsync(session, cancel, [Invariant($"to {pid}"), .. codes.SelectMany(code => new[] { Invariant($"key {code} 1 0"), Invariant($"key {code} 0 0") })]);
-
     /// <summary>Notches of the wheel with ⌘ held, up for more.</summary>
     public static Task CommandWheelAsync(OwnSession session, int x, int y, int notches, CancellationToken cancel) =>
         PostAsync(session, cancel, Invariant($"wheel {x} {y} {notches} {Command}"));
