@@ -1602,7 +1602,7 @@
     },
     {
       "commit": "73c34dd",
-      "date": "2026-12-03T04:42:04.6865650Z",
+      "date": "2026-12-03T04:42:04.686565Z",
       "dotnet": 2016,
       "web": 280,
       "tests": 2296,
@@ -1618,6 +1618,26 @@
       "codeProduct": 61828.0,
       "codeTests": 39333.0,
       "code": 101161.0,
+      "passed": false
+    },
+    {
+      "commit": "284cc85",
+      "date": "2026-12-03T05:12:19.7849216Z",
+      "dotnet": 2016,
+      "web": 280,
+      "tests": 2296,
+      "coreLines": 96.28,
+      "coreBranches": 90.84,
+      "bugsCaught": null,
+      "doctor": 100,
+      "ciSeconds": 2107.0,
+      "msiX64": 46.87618541717529,
+      "debX64": 39.30801773071289,
+      "rpmX64": 40.452298164367676,
+      "aurX64": 38.295315742492676,
+      "codeProduct": 61840.0,
+      "codeTests": 39385.0,
+      "code": 101225.0,
       "passed": false
     }
   ]
