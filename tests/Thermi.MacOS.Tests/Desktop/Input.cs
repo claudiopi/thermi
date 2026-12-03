@@ -131,6 +131,13 @@ internal static class Input
     public static Task MoveAsync(OwnSession session, int x, int y, CancellationToken cancel) => PostAsync(session, cancel, Mouse(Moved, x, y));
 
     /// <summary>
+    /// The pointer come to <paramref name="x"/>, <paramref name="y"/> from beside it, as a person's comes along a path: a
+    /// move to where the pointer is already sends no event, which a program started since has never heard.
+    /// </summary>
+    public static Task ArriveAsync(OwnSession session, int x, int y, CancellationToken cancel) =>
+        PostAsync(session, cancel, Mouse(Moved, x - 1, y), Mouse(Moved, x, y));
+
+    /// <summary>
     /// A click of the left button, twice for a double-click, each counted as AppKit counts a person's, after the pointer came
     /// to it: a person's pointer moves there before it clicks, which tells an overlay to take the press.
     /// </summary>

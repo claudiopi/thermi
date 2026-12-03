@@ -133,7 +133,7 @@ internal sealed class TestMac : IAsyncDisposable
         if (heard is null || Spot(heard) != spot)
         {
             var next = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && Spot(pointer) == spot, cancel);
-            await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+            await Input.ArriveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
             heard = Traced.Of(await next.ConfigureAwait(false));
         }
 
