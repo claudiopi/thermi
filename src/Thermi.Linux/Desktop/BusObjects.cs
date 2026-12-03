@@ -78,9 +78,10 @@ internal interface IBusObject
 
     /// <summary>
     /// The answer to a method of <see cref="Interface"/>, called with its arguments' signature: a tuple, or null for none. An
-    /// argument the method cannot take throws <see cref="ArgumentException"/>, which the caller hears as invalid.
+    /// argument the method cannot take throws <see cref="ArgumentException"/>, which the caller hears as invalid. The caller is
+    /// its unique name on the bus, which the bus itself gives, so no program can claim another's.
     /// </summary>
-    GLib.Variant? Call(string method, GLib.Variant args);
+    GLib.Variant? Call(string method, GLib.Variant args, string caller);
 }
 
 /// <summary>
@@ -200,7 +201,7 @@ internal sealed class BusObjects : IDisposable
             (Properties, _, _) or (Introspectable, _, _) => throw new ArgumentException($"{into} has no {member}{shape} here.", nameof(call)),
             _ when into != served.Interface.Name => throw new ArgumentException($"No interface {into} is at {path}.", nameof(call)),
             _ => served.Interface.Methods.Any(method => method.Name == member && $"({method.In})" == shape)
-                ? served.Call(member, args)
+                ? served.Call(member, args, call.GetSender() ?? "")
                 : throw new ArgumentException($"{into} has no {member}{shape}.", nameof(call)),
         };
         var reply = call.NewMethodReply();

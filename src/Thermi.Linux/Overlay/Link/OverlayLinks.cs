@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.Overlay;
 using Thermi.Core.Look;
+using Thermi.Core.Messages;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Updates;
@@ -119,10 +120,14 @@ internal sealed partial class OverlayLinks : IDisposable
         _handOver?.Tick(_dragging(), _parts.Visibility.HideOverlays);
     }
 
-    /// <summary>A message of the settings window's, as <see cref="OverlayObject"/> took it; one that does not read is dropped.</summary>
-    public void Heard(string payload)
+    /// <summary>
+    /// A message of the settings window's, as <see cref="OverlayObject"/> took it from <paramref name="caller"/>; one that does
+    /// not read is dropped, and settings to show from any but the window's own process too, as any program of the person's
+    /// can call the overlay.
+    /// </summary>
+    public void Heard(string payload, string caller)
     {
-        if (WindowObject.Read(payload) is not { } message)
+        if (WindowObject.Read(payload) is not { } message || (message is Live && !_parts.Channel.IsWindow(caller)))
         {
             Dropped(_parts.Log);
             return;
