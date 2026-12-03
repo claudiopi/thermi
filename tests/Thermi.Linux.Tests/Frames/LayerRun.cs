@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Sensors;
 using Thermi.Core.Frames;
@@ -116,7 +117,8 @@ internal sealed class LayerRun : IAsyncDisposable
     /// <summary>
     /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
     /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
-    /// the service's namespaces where it is installed.
+    /// the service's namespaces where it is installed; it returns once the game has presented, so a test's window of
+    /// seconds holds no driver's start.
     /// </summary>
     public async Task<(SessionProcess Game, int Id)> PresentAsync(
         double rate, double seconds, CancellationToken cancel, IEnumerable<string>? options = null, IReadOnlyDictionary<string, string>? environment = null,
@@ -128,7 +130,44 @@ internal sealed class LayerRun : IAsyncDisposable
             ? await Session.StartAsync(args[0], args[1..], environment ?? Game(), cancel).ConfigureAwait(false)
             : await Session.StartAsync(through[0], [.. through.Skip(1), .. args], environment ?? Game(), cancel).ConfigureAwait(false);
         var said = await game.ReadyAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            await game.Out.FirstAsync(line => line == "presenting", "presenting", cancel).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ended)
+        {
+            throw new InvalidOperationException($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
+        }
+
         return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Waits for the service's slots to first tell a rate <paramref name="told"/> picks: by then its process's layer is
+    /// connected and sending, and the second it took its seat in has passed, as the tally tells a rate only after seconds
+    /// of presents.
+    /// </summary>
+    public async Task FirstRateAsync(Func<FrameRate, bool> told, CancellationToken cancel, [CallerArgumentExpression(nameof(told))] string what = "")
+    {
+        var from = TimeProvider.System.GetTimestamp();
+        IReadOnlyList<FrameRate> last = [];
+        while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
+        {
+            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read)
+            {
+                last = read;
+                if (read.Any(told))
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+
+        var lastTold = string.Join(", ", last.Select(rate => $"{rate.Process} at {rate.Fps}"));
+        throw (Service ?? throw new InvalidOperationException("No service runs to tell a rate.")).Error.Late(
+            $"told no rate matching {what} in {Bound.Line.TotalSeconds:0} s, its last: {lastTold}");
     }
 
     /// <summary>
