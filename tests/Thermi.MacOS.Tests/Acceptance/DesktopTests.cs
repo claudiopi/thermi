@@ -77,6 +77,8 @@ public sealed partial class DesktopTests
         // The service stopped, as the person may stop it, in both pictures: the window offers to start it again, which needs
         // no prompt, and the row's look alone tells them apart.
         await Launchd.StopServiceAsync(mac.Session, cancel);
+        // Scroll bars that fade once the page shows would differ from one picture to the next: always shown, they hold still.
+        await mac.PreferAsync("write", "NSGlobalDomain", ["AppleShowScrollBars", "Always"], cancel);
         await AppearanceAsync(mac, Look.Light, cancel);
         var startIt = Texts.English.Of(WindowText.StartIt);
         var (plain, _) = await OpenWindowAsync(mac, startIt, cancel);
@@ -218,7 +220,11 @@ public sealed partial class DesktopTests
         const string Access = "com.apple.universalaccess";
         (string Verb, string Domain, string[] Setting)[] settings = row switch
         {
-            Look.Dark or Look.ThemeChosen => [("write", Global, ["AppleInterfaceStyle", "Dark"])],
+            // A Mac whose appearance follows the time of day, as the CI's runner's may, ignores the style written alone.
+            Look.Dark or Look.ThemeChosen =>
+            [
+                ("write", Global, ["AppleInterfaceStyleSwitchesAutomatically", "-bool", "false"]), ("write", Global, ["AppleInterfaceStyle", "Dark"]),
+            ],
             Look.OtherAccent => [("delete", Global, ["AppleInterfaceStyle"]), ("write", Global, ["AppleAccentColor", "-int", "5"])],
             Look.IncreaseContrast => [("delete", Global, ["AppleInterfaceStyle"]), ("write", Access, ["increaseContrast", "-bool", "true"])],
             Look.Light =>
