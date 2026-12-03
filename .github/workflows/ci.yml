@@ -310,6 +310,63 @@ jobs:
           path: ~/container-packages/fedora-latest
           key: container-rpms-
           restore-keys: container-rpms-
+      # The distributions' images the containers boot from, each a constant of tests/Thermi.Linux.Tests/Container.cs, read
+      # from there, kept as their packages are: a test pulls none the runner already holds, so once main kept them, whether
+      # Docker Hub answers reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept.
+      # Only main saves, before the tests, under a name of the images' ids, when they changed or a kept file would not load,
+      # and only when it holds them all, so a cache that lacks one never outlives the next whole set; one the save fails
+      # leaves the last cache as it was.
+      - id: container-images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-images
+          key: container-images-
+          restore-keys: container-images-
+      - id: container-images-held
+        env:
+          RESTORED: ${{ steps.container-images.outputs.cache-matched-key }}
+        run: |
+          images=$(grep -oP 'public const string \w+ = "\K[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+(?=")' tests/Thermi.Linux.Tests/Container.cs | paste -sd ' ')
+          [ -n "$images" ] || { echo "::error::tests/Thermi.Linux.Tests/Container.cs names no image as a constant."; exit 1; }
+          echo "CONTAINER_IMAGES=$images" >> "$GITHUB_ENV"
+          broken=""
+          for file in ~/container-images/*.tar; do
+            if [ -e "$file" ] && ! docker load --quiet --input "$file"; then
+              echo "::warning::$file would not load; its image is pulled instead."
+              broken="-$GITHUB_RUN_ID"
+            fi
+          done
+          rm -rf ~/container-images
+          missing=""
+          for image in $images; do
+            if ! docker pull --quiet "$image"; then
+              docker image inspect "$image" > /dev/null 2>&1 && kept="the kept one stays" || kept="none is kept, so its tests pull it"
+              echo "::warning::Docker Hub refused $image: $kept."
+            fi
+            docker image inspect "$image" > /dev/null 2>&1 || missing="$missing $image"
+          done
+          ids=$(for image in $images; do docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true; done)
+          base="container-images-$(echo "$ids" | sha256sum | cut -c1-16)"
+          echo "key=$base$broken" >> "$GITHUB_OUTPUT"
+          # A name the last save gave these images, the run's number after it or not, is theirs: no need to save them again.
+          [ -z "$missing" ] && { [ -n "$broken" ] || [ "${RESTORED#"$base"}" = "$RESTORED" ]; } && echo "save=true" >> "$GITHUB_OUTPUT" || true
+      - id: container-images-saved
+        if: github.ref == 'refs/heads/main' && steps.container-images-held.outputs.save == 'true'
+        run: |
+          mkdir ~/container-images
+          for image in $CONTAINER_IMAGES; do
+            if ! docker save --output ~/container-images/"${image//[:\/]/-}".tar "$image"; then
+              echo "::warning::$image could not be saved; the last kept images stay."
+              rm -rf ~/container-images
+              exit 0
+            fi
+          done
+          echo "saved=true" >> "$GITHUB_OUTPUT"
+      - if: steps.container-images-saved.outputs.saved == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/container-images
+          key: ${{ steps.container-images-held.outputs.key }}
       - run: |
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux \
