@@ -128,8 +128,17 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
             return;
         }
 
+        var moved = _dragged is not null && _press.Drag is { Moves: true };
         _press.Cancel();
         Let();
+        // An overlay dragged goes back from under the pointer, and a compositor that tells it only on a surface tells no leave of
+        // the one pressed, which goes: the pointer is taken to have left, until its next move on an overlay.
+        if (moved && !_parts.Surfaces.PointerAnywhere)
+        {
+            _parts.Cursor = null;
+            Left();
+        }
+
         _parts.Dropped(false);
     }
 

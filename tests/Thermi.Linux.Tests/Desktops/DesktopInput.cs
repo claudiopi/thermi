@@ -40,7 +40,7 @@ internal sealed partial class DesktopInput(DesktopKind kind, OwnSession session,
 
     /// <summary>
     /// As <see cref="HoldAndDropAsync"/>, with <paramref name="there"/> run once the pointer reached <paramref name="to"/>,
-    /// still pressed, as a person presses Esc before letting go.
+    /// still pressed, as a person presses Esc before letting go, and <paramref name="midway"/> once it reached halfway.
     /// </summary>
     public async Task HoldAsync(
         (int X, int Y) from,
@@ -48,12 +48,14 @@ internal sealed partial class DesktopInput(DesktopKind kind, OwnSession session,
         Func<CancellationToken, Task> held,
         Func<CancellationToken, Task> there,
         CancellationToken cancel,
-        int button = 1)
+        int button = 1,
+        Func<CancellationToken, Task>? midway = null)
     {
         await MoveAsync(from.X, from.Y, cancel).ConfigureAwait(false);
         await ButtonAsync(button, pressed: true, cancel).ConfigureAwait(false);
         await held(cancel).ConfigureAwait(false);
         await MoveAsync((from.X + to.X) / 2, (from.Y + to.Y) / 2, cancel).ConfigureAwait(false);
+        await (midway?.Invoke(cancel) ?? Task.CompletedTask).ConfigureAwait(false);
         await MoveAsync(to.X, to.Y, cancel).ConfigureAwait(false);
         await there(cancel).ConfigureAwait(false);
         await ButtonAsync(button, pressed: false, cancel).ConfigureAwait(false);
