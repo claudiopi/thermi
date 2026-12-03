@@ -34,10 +34,10 @@ public sealed partial class OverlayTests
 
     [Theory(Timeout = Bound.Test)]
     [InlineData(Shown.Retina)]
-    [InlineData(Shown.NotRetina, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.OtherAppFocused, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.FullScreen, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
-    [InlineData(Shown.SensorsStopped, Skip = "On GitHub's runner, the click through the overlay's empty part reaches no window; cause not found")]
+    [InlineData(Shown.NotRetina)]
+    [InlineData(Shown.OtherAppFocused)]
+    [InlineData(Shown.FullScreen)]
+    [InlineData(Shown.SensorsStopped)]
     [InlineData(Shown.HiddenInFullScreen)]
     [InlineData(Shown.OnlyInFullScreen)]
     public async Task TheOverlayShowsAboveEveryWindowOnMacOS(Shown row)
@@ -84,14 +84,15 @@ public sealed partial class OverlayTests
         await ClicksThroughAsync(mac, window, thermi, picture, at, main.Scale, cancel);
     }
 
-    // Where it draws nothing, the click is the window's, which keeps the focus; and thermi is an agent app.
+    // Where it draws nothing, the click is the window's, which keeps the focus; and thermi is an agent app. The pointer comes
+    // there first, as a person's does: an earlier row may have left it on a pill, which the overlay then takes.
     private static async Task ClicksThroughAsync(
         TestMac mac, SessionProcess window, SessionProcess thermi, Picture picture, Position at, double scale, CancellationToken cancel)
     {
         // Off the resize corner, which takes the pointer though nothing is drawn there.
         var (x, y) = picture.Nothing((int)Math.Ceiling(OverlayPress.CornerSize * scale));
         var clicked = window.Error.NextAsync(line => line == "click", cancel);
-        await Input.ClickAsync(mac.Session, at.X + (int)(x / scale), at.Y + (int)(y / scale), cancel);
+        await mac.ClickAsync(thermi, (at.X + (int)(x / scale), at.Y + (int)(y / scale)), cancel);
         await clicked;
         Assert.Equal(window.Id, await Screen.FrontAsync(mac.Session, cancel));
         Assert.Equal("UIElement", await Screen.AppKindAsync(mac.Session, thermi.Id, cancel));
@@ -107,7 +108,8 @@ public sealed partial class OverlayTests
         await tip;
         var levels = (await Screen.WindowsAsync(mac.Session, thermi.Id, cancel)).Select(shown => shown.Level);
         Assert.All(levels, level => Assert.InRange(level, Screen.DockLevel + 1, Screen.PopUpMenuLevel - 1));
-        Assert.All(await Screen.AccessibleRolesAsync(mac.Session, thermi.Id, cancel), role => Assert.Contains(role, (string[])["AXMenuBar", "AXMenu"]));
+        var found = await Screen.AccessibleAsync(mac.Session, thermi.Id, cancel);
+        Assert.True(found.All(each => each.Split(' ')[0] is "AXMenuBar" or "AXMenu"), $"VoiceOver stops at thermi's {string.Join("; ", found)}.");
     }
 
     // The window server fades a window in as it first shows, which it says it shows from the start: what lies under the
