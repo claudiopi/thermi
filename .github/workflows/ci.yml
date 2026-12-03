@@ -308,8 +308,9 @@ jobs:
         run: |
           mkdir ~/container-images
           for image in $CONTAINER_IMAGES; do
-            if ! docker save --output ~/container-images/"${image//:/-}".tar "$image"; then
+            if ! docker save --output ~/container-images/"${image//[:\/]/-}".tar "$image"; then
               echo "::warning::$image could not be saved; the last kept images stay."
+              rm -rf ~/container-images
               exit 0
             fi
           done
