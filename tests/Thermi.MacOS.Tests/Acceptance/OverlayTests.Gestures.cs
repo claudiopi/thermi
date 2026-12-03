@@ -36,14 +36,9 @@ public sealed partial class OverlayTests
         CriticalCpu,
     }
 
-    // In about half the CI's rounds, the press under the window above reaches no app: the overlay logs no press, the window
-    // above no click, and the overlay's watch of the presses other apps take hears none, while the moves after it come.
-    private const string PressLost = "The window server hands a press under another app's window that takes no pointer to no app, "
-        + "now and then, on the CI.";
-
     [Theory(Timeout = Bound.Test)]
     [InlineData(Gesture.TakenByMissionControl)]
-    [InlineData(Gesture.UnderAWindowAbove, Skip = PressLost)]
+    [InlineData(Gesture.UnderAWindowAbove)]
     [InlineData(Gesture.ResizeCorner)]
     [InlineData(Gesture.OptionHeld)]
     [InlineData(Gesture.ClickThrough)]
@@ -75,6 +70,8 @@ public sealed partial class OverlayTests
     // from its app, as the Dock opens it for ⌃↑.
     private static async Task TakenAwayAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
     {
+        var dock = await Screen.DockAsync(mac.Session, cancel);
+        var resting = await Screen.WindowsAsync(mac.Session, dock, cancel);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
         await mac.DragAsync(thermi, pill, (pill.X + 300, pill.Y + 200), cancel, letGo: false);
         await mac.Session.RunAsync("open", ["-a", "Mission Control"], cancel: cancel);
@@ -84,13 +81,12 @@ public sealed partial class OverlayTests
         }
         finally
         {
-            // Mission Control left open would take the next test's every click.
-            await Input.KeyAsync(mac.Session, Input.Escape, CancellationToken.None);
+            // Mission Control is the Dock's, which takes the keys; left open, it would take the next test's first press.
+            await Input.KeyAsync(mac.Session, Input.Escape, CancellationToken.None, pid: dock);
             await Input.LetGoAsync(mac.Session, pill.X + 300, pill.Y + 200, CancellationToken.None);
         }
 
-        // Two of thermi's seconds, as Mission Control slides away before the next test presses anything.
-        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        await Screen.DockRestsAsync(mac.Session, thermi, dock, resting, cancel);
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
     }
 
