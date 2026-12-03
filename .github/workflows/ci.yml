@@ -276,13 +276,15 @@ jobs:
           restore-keys: container-images-
       - id: container-images-held
         run: |
-          images=$(grep -oP 'public const string \w+ = "\K[a-z0-9.-]+:[^"]+' tests/Thermi.Linux.Tests/Container.cs | paste -sd ' ')
+          images=$(grep -oP 'public const string \w+ = "\K[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+(?=")' tests/Thermi.Linux.Tests/Container.cs | paste -sd ' ')
+          [ -n "$images" ] || { echo "::error::tests/Thermi.Linux.Tests/Container.cs names no image as a constant."; exit 1; }
           echo "CONTAINER_IMAGES=$images" >> "$GITHUB_ENV"
           for file in ~/container-images/*.tar; do
             if [ -e "$file" ]; then
               docker load --quiet --input "$file" || echo "::warning::$file would not load; its image is pulled instead."
             fi
           done
+          rm -rf ~/container-images
           for image in $images; do
             if ! docker pull --quiet "$image"; then
               docker image inspect "$image" > /dev/null 2>&1 && kept="the kept one stays" || kept="none is kept, so its tests pull it"
