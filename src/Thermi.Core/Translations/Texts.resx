@@ -2719,7 +2719,7 @@
     <value>Ask the person to sign out and in again. Do not restart GNOME Shell yourself. The sensors still read.</value>
   </data>
   <data name="AgentText.ServiceMissingFixMac" xml:space="preserve">
-    <value>Ask the person to install thermi from https://github.com/claudiopi/thermi/releases or with its Homebrew cask, and to open it once, which registers its sensor service with no prompt.</value>
+    <value>Ask the person to install thermi from the .dmg at https://github.com/claudiopi/thermi/releases, or again from there if it is installed, and to open it once, which registers its sensor service with no prompt.</value>
   </data>
   <data name="AgentText.ServiceStoppedCauseMac" xml:space="preserve">
     <value>thermi&apos;s sensor service is installed, but launchd does not serve it: thermi is off under Allow in the Background in Login Items, or its agent was taken out of launchd.</value>
