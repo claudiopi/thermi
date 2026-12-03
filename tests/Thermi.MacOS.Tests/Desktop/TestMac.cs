@@ -121,18 +121,15 @@ internal sealed class TestMac : IAsyncDisposable
     public static Task PaintedAsync(SessionProcess thermi, CancellationToken cancel) => Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
 
     /// <summary>
-    /// The pointer come to <paramref name="at"/>, once thermi heard it there twice: an overlay takes a press only over what it
-    /// draws where thermi last heard the pointer, and the window server takes the overlay's word from the next move.
+    /// The pointer come to <paramref name="at"/>, once thermi heard it there: an overlay takes a press only over what it
+    /// draws where thermi last heard the pointer, so a press that comes before reaches what is under it.
     /// </summary>
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
-        for (var move = 0; move < 2; move++)
-        {
-            var heard = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && pointer.About == spot, cancel);
-            await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
-            await heard.ConfigureAwait(false);
-        }
+        var heard = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && pointer.About == spot, cancel);
+        await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+        await heard.ConfigureAwait(false);
     }
 
     /// <summary>A drag, as <see cref="Input.DragAsync"/>'s, from where thermi heard the pointer come.</summary>
