@@ -223,15 +223,15 @@ jobs:
       - run: |
           sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud bubblewrap \
             gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
-      # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
-      # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
-      # lists any more is dropped first.
+      # Saved as soon as the packages are in, so a run of main whose tests fail or time out still saves them; only main
+      # saves (below, at the containers' caches). The name is what the folder holds, so a package the mirror updated since
+      # is saved once and then comes from the cache too. What no index lists any more is dropped first.
       - id: apt-save
         run: |
           sudo apt-get autoclean
           rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
           echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
+      - if: github.ref == 'refs/heads/main' && steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -261,7 +261,10 @@ jobs:
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
       # Each saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was
-      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old.
+      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old. Only main
+      # saves, this cache and the runner's apt one: a pull request restores its own merge ref's cache before main's, so one it
+      # saved early would hold it back from main's newer one, and the copies of every branch would push main's out of the
+      # repository's 10 GB.
       - id: container-keys
         if: always()
         run: |
@@ -274,12 +277,12 @@ jobs:
             kept=$(find ~/container-packages -name "*.$kind" -printf '%P\n' | sort | sha256sum | cut -c1-16)
             echo "${kind}s=container-${kind}s-$kept" >> "$GITHUB_OUTPUT"
           done
-      - if: always() && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONTAINER_DEBS }}
           key: ${{ steps.container-keys.outputs.debs }}
-      - if: always() && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/container-packages/fedora-latest
