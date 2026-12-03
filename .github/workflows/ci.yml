@@ -159,8 +159,9 @@ jobs:
         ~/container-packages/*
         !**/container-packages/fedora-latest
     steps:
-      # The hour's end, which the test platform reads: 7 minutes before it, a run still going dumps its processes and
-      # writes the tests still running (scripts/check.ps1), and the job has the time left to print and upload them.
+      # A deadline 2 minutes before the job's hour ends, which the test platform reads: 5 minutes before it, a run still
+      # going dumps its processes and writes the tests still running (scripts/check.ps1), and the job has the time left to
+      # print and upload them; in its last minute, the platform starts no new test.
       - run: |
           echo "TESTINGPLATFORM_DEADLINE=$(date -u -d '+58 minutes' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           echo "TESTINGPLATFORM_DEADLINE_DUMP_MARGIN=300" >> "$GITHUB_ENV"
@@ -265,6 +266,19 @@ jobs:
       - run: |
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
+      # before the caches are saved, as after the deadline's dump the job has only minutes left.
+      - if: failure() || cancelled()
+        run: find TestResults/app -name 'Thermi.Linux.Tests_*_hang.log' -exec sh -c 'echo "Still running in $1:"; cat "$1"' sh {} \;
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: |
+            TestResults/app/**/*.dmp
+            TestResults/app/**/*_hang.log
+          retention-days: 7
+          if-no-files-found: ignore
       # Each saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was
       # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old.
       - id: container-keys
@@ -309,18 +323,6 @@ jobs:
         with:
           name: scenes-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
           path: TestResults/scenes
-          if-no-files-found: ignore
-      # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week.
-      - if: failure() || cancelled()
-        run: find TestResults/app -name 'Thermi.Linux.Tests_*_hang.log' -exec sh -c 'echo "Still running in $1:"; cat "$1"' sh {} \;
-      - if: failure() || cancelled()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: hang-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
-          path: |
-            TestResults/app/**/*.dmp
-            TestResults/app/**/*_hang.log
-          retention-days: 7
           if-no-files-found: ignore
 
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
