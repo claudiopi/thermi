@@ -29,17 +29,20 @@ function Invoke-Gh {
     $said | ConvertFrom-Json -AsHashtable
 }
 
-# The run's attempt and event, the newest CI run of its branch, its first attempt's jobs, and the annotations of each that
-# failed, as the API answers them.
+# The run's attempt and event, a pull request's newest CI run of its branch, its first attempt's jobs, and the annotations
+# of each that failed, as the API answers them.
 function Read-Run([string]$Repo, [string]$Id) {
     $run = Invoke-Gh api "repos/$Repo/actions/runs/$Id"
-    $newest = (Invoke-Gh api "repos/$Repo/actions/workflows/$($run.workflow_id)/runs?branch=$([uri]::EscapeDataString($run.head_branch))&event=$($run.event)&per_page=1").workflow_runs
+    $newest = @(if ($run.event -eq 'pull_request' -and $run.head_branch) {
+        $branch = [uri]::EscapeDataString($run.head_branch)
+        (Invoke-Gh api "repos/$Repo/actions/workflows/$($run.workflow_id)/runs?branch=$branch&event=pull_request&per_page=1").workflow_runs
+    })
     $jobs = @((Invoke-Gh api "repos/$Repo/actions/runs/$Id/attempts/1/jobs?per_page=100").jobs)
     $annotations = @{}
     foreach ($job in $jobs | Where-Object { $_.conclusion -notin 'success', 'skipped' }) {
         $annotations["$($job.id)"] = @(Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations")
     }
-    @{ id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest[0].id; jobs = $jobs; annotations = $annotations }
+    @{ id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest.Count ? $newest[0].id : $run.id; jobs = $jobs; annotations = $annotations }
 }
 
 # The names of the jobs the first attempt lost for want of a runner, or none when any other job failed: one that ran a
