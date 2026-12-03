@@ -242,8 +242,9 @@ function Get-ImageHolder([string]$Device, [string]$Mounted) {
 }
 
 # hdiutil detach unmounts the volume, then ejects its disk, which fails with "Resource busy" while a process still has the
-# disk open, the volume by then gone: so the disk is detached by its device, never its mount point, again once what held
-# it lets go, and what still holds it is named.
+# disk open, the volume by then gone. macOS's storagekitd, which looks over each disk that comes or changes, holds the raw
+# disk for a second or two now and then, as the CI's runner showed. So the disk is detached by its device, never its mount
+# point, again once what held it lets go, and what still holds it is named.
 function Dismount-Image([string]$Device, [string]$Mounted) {
     $held = @()
     foreach ($try in 1..3) {
