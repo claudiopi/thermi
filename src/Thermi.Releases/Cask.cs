@@ -24,7 +24,7 @@ internal static class Cask
 
           auto_updates true
           depends_on arch: :arm64
-          depends_on macos: ">= :sequoia"
+          depends_on macos: :sequoia
 
 
         """ + Install;
@@ -35,7 +35,7 @@ internal static class Cask
           binary "#{appdir}/thermi.app/Contents/MacOS/thermi-cli"
 
           postflight do
-            system_command! "#{appdir}/thermi.app/Contents/MacOS/thermi", args: ["register"]
+            system_command "#{appdir}/thermi.app/Contents/MacOS/thermi", args: ["register"], must_succeed: true
           end
 
           uninstall_preflight do

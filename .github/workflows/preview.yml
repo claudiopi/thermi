@@ -3,11 +3,12 @@ name: "🧪 Preview · a GitHub release of every package"
 # A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, with updates off,
 # signed on Living when a tag's run has thermi's certificate (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md),
 # the Linux packages of both processors, packed with a key of the run's own and no repository, so nothing updates them,
-# and the Mac's .dmg, signed ad hoc until thermi has a Developer ID. A tag v<version>-preview<...> releases its commit; a
-# run by hand releases its branch's head as Directory.Build.props' version with -preview.<run>, or with dry_run only
-# writes the notes to the run's summary. A tag v<major>.<minor>.<patch> makes the same files GitHub's latest release
-# instead, for Windows and Linux alone while the Mac is still to come, each also under a name with no version,
-# which /releases/latest/download/<name> links to.
+# and the Mac's .dmg and the same app zipped, signed with thermi's Developer ID and notarized, or ad hoc in a preview where
+# the repository's secrets do not reach the run. A tag v<version>-preview<...> releases its commit; a run by hand releases
+# its branch's head as Directory.Build.props' version with -preview.<run>, or with dry_run only writes the notes to the
+# run's summary. A tag v<major>.<minor>.<patch> makes the same files GitHub's latest release instead, for Windows, Linux
+# and macOS, the Mac's notarized or the run fails, each also under a name with no version, which
+# /releases/latest/download/<name> links to.
 on:
   push:
     tags: ['v*-preview*', 'v[0-9]+.[0-9]+.[0-9]+']
@@ -197,12 +198,15 @@ jobs:
             out/*.tar.gz
           if-no-files-found: error
 
+  # Signed with thermi's Developer ID and notarized, from the repository's secrets (docs/RELEASES.md); a preview without
+  # them goes out signed ad hoc and says so, and a release refuses to.
   macos:
     name: 🍎 macOS app · Apple silicon
     needs: version
-    if: needs.version.outputs.stable != 'true'
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
+    outputs:
+      signed: ${{ steps.pack.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,16 +217,34 @@ jobs:
       # Xcode and the workload set pinned together, as .github/workflows/ci.yml's macOS tests say why.
       - run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - run: dotnet workload install macos --version 10.0.401
-      - shell: pwsh
+      - id: pack
+        shell: pwsh
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          STABLE: ${{ needs.version.outputs.stable }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out
+          $signed = [bool]$env:MACOS_CERT_P12
+          if (-not $signed -and $env:STABLE -eq 'true') { '::error::A release''s Mac app goes out notarized: the repository has no MACOS_CERT_P12.'; exit 1 }
+          if (-not $signed) { '::notice::The Mac''s app goes out signed ad hoc: the repository has no MACOS_CERT_P12.' }
+          "signed=$signed".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out @(if ($signed) { '-DeveloperId' })
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/macos-signing.ps1 -Remove
+      # The .dmg a person opens, and the same app zipped, as the updater takes it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-macos
-          path: out/*.dmg
+          path: |
+            out/*.dmg
+            out/*.zip
           if-no-files-found: error
 
   notes:
@@ -230,8 +252,7 @@ jobs:
     needs: [version, msi, sign-msi, linux, macos]
     if: >-
       ${{ !cancelled() && needs.msi.result == 'success' && needs.linux.result == 'success'
-      && (needs.sign-msi.result == 'success' || needs.sign-msi.result == 'skipped')
-      && (needs.macos.result == 'success' || needs.version.outputs.stable == 'true') }}
+      && (needs.sign-msi.result == 'success' || needs.sign-msi.result == 'skipped') && needs.macos.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -250,9 +271,10 @@ jobs:
           REPO: ${{ github.repository }}
           STABLE: ${{ needs.version.outputs.stable }}
           SIGNED: ${{ needs.version.outputs.signed }}
+          MAC_SIGNED: ${{ needs.macos.outputs.signed }}
         run: |
           $stable = $env:STABLE -eq 'true'
-          $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' })
+          $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' }) + @(if ($env:MAC_SIGNED -eq 'true') { '-MacSigned' })
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           @("## $($stable ? '🚀' : '🧪') thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -264,7 +286,7 @@ jobs:
           if-no-files-found: error
 
   # The only job that writes: the release, and on a run by hand its tag, which starts no workflow as the run's token
-  # makes it. It names notes' result, as a release's skipped macOS job would skip it otherwise.
+  # makes it. It names notes' result, as a job skipped before it, as the Windows signing, would skip it otherwise.
   publish:
     name: 🚀 Release
     needs: [version, notes]

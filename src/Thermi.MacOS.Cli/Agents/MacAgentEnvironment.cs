@@ -16,10 +16,10 @@ namespace Thermi.MacOS.Cli.Agents;
 
 /// <summary>
 /// What an agent's command reaches on a Mac: the sensors from the person's service's socket, the service installed when its
-/// agent's plist is in the person's LaunchAgents, Open at login as the overlay's agent and launchd say it, and the load
-/// of a <c>thermi-cli cpu-load</c>. Only the running overlay tells the monitors it places its overlays on, in what it
-/// writes for agents (<see cref="OverlayState"/>); with none running, the monitors are none, with why. A Mac reads no game's frames. It
-/// loads no AppKit, so it answers over SSH, where no one signed in graphically.
+/// agent's plist is in the person's LaunchAgents, Open at login as the overlay's agent and launchd say it, the load of a
+/// <c>thermi-cli cpu-load</c>, and a login over SSH, which only reads. Only the running overlay tells the monitors it places
+/// its overlays on, in what it writes for agents (<see cref="OverlayState"/>); with none running, the monitors are none,
+/// with why. A Mac reads no game's frames. It loads no AppKit, so it answers over SSH, where no one signed in graphically.
 /// </summary>
 internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
 {
@@ -49,6 +49,15 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
 
     // Root writes into the person's folders would leave files the person cannot change, so as root it only reads.
     public bool Raised() => User.Id == 0;
+
+    // sshd names its client in either variable, which an MCP client's own environment, a switch to root or env -u drop; the
+    // Security framework's session of the login, which sshd marks remote, none of them leave. Screen Sharing's is the person's
+    // own session at the screen, as Windows' Remote Desktop is, and may write: a policy, not a wall, as the same user may
+    // edit their own file anyway.
+    public bool Remote() =>
+        Environment.GetEnvironmentVariable("SSH_CONNECTION") is { Length: > 0 }
+        || Environment.GetEnvironmentVariable("SSH_CLIENT") is { Length: > 0 }
+        || Login.Remote();
 
     public bool RunsInstalled() => false;
 

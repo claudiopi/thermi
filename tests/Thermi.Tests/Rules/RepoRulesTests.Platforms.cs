@@ -145,6 +145,8 @@ public sealed partial class RepoRulesTests
             "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
             + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
         ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
+        ["/System/Library/Frameworks/Security.framework/Security"] =
+            "SessionGetInfo's session of the caller, which tells thermi-cli, plain .NET with no bindings, a login over SSH",
         ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
         ["/usr/lib/libSystem.B.dylib"] =
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
