@@ -43,7 +43,7 @@ public sealed partial class PackageTests
         var info = await PlistAsync(session, Path.Combine(app, "Contents", "Info.plist"), cancel);
         try
         {
-            await TheTeamSignedAsync(session, app, team!, cancel);
+            await TheTeamSignedAsync(session, app, team, cancel);
         }
         finally
         {
@@ -76,9 +76,7 @@ public sealed partial class PackageTests
 
         // codesign writes what it says of a signature on stderr: the hardened runtime is its flag "runtime".
         Assert.Contains("(runtime)", flags.Error, StringComparison.Ordinal);
-        Assert.Contains($"TeamIdentifier={team}
-", flags.Error.ReplaceLineEndings("
-"), StringComparison.Ordinal);
+        Assert.Contains($"TeamIdentifier={team}", flags.Error.ReplaceLineEndings().Split(Environment.NewLine));
         Assert.Equal(Entitlements, entitlements.AsObject().Select(pair => pair.Key).Order(StringComparer.Ordinal));
         Assert.Equal(0, stapled.Exit);
         Assert.Equal(0, runs.Exit);
