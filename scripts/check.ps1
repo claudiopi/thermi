@@ -176,13 +176,17 @@ function Invoke-Unix($Scope) {
     # program's argument that matches files, as [thermi]* matches tests and thermi.slnx.
     $coverage = @('--coverlet') + @($coverageMeasured[$os.Project].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', $os.Project)
+    # On Linux, a run in which no test started or ended for 25 minutes hangs, as each test ends within Bound.Test; so does one still
+    # going near the CI job's end (ci.yml). It then writes the tests still running and a dump of the test host beside the
+    # results, and ends, so the job, which loses its log when it runs out of time, says which.
+    $hang = if ($IsLinux) { '--hangdump', '--hangdump-timeout', '25m', '--hangdump-type', 'Mini' } else { @() }
     Invoke-Together @(foreach ($project in $projects) {
             if ($project -eq 'tests/Thermi.Tests') {
                 New-Step "tests on $($os.Name)" 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results
             }
             elseif ($project -like 'tests/*') {
                 New-Step "$($os.Name) tests" (@('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
-                    @('--') + $coverage)
+                    @('--') + $coverage + $hang)
             }
         })
 }
