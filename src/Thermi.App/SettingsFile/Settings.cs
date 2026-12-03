@@ -124,7 +124,7 @@ internal sealed partial class Settings : IAsyncDisposable
         }
 
         // Told before the write, which a busy disk can hold for longer than a person waits to see a slider's change.
-        Edited?.Invoke(this, shown);
+        Edited?.Invoke(this, new LiveEventArgs(shown));
         _syncs.Post(true);
     }
 

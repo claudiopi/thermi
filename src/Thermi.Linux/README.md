@@ -55,6 +55,7 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `shown` | Every overlay not hidden is on screen as painted: once at start, even with none, as soon as they show the service's first second or that it is stopped; and each time they come back after `hidden`. |
 | `hidden` | Hide overlays took them off the screen. |
 | `edit-applied` | One change of the settings is saved and on screen, wherever it came from. |
+| `edit-shown` | An edit of the settings window's is on screen, before its write lands, which `edit-applied` then says. |
 | `dropped` | A drag ended, let go or taken back with Esc, and what it left is saved and on screen. |
 | `hotkey-refused <role>` | The desktop refused a hotkey, held by another program, by its field's name in the settings, as `nextStyle`. |
 | `hotkeys-refused` | The desktop gave none of the hotkeys: it has no way to give them, or the person said no. Said once, in place of a `hotkey-refused` for each. |

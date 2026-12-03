@@ -24,7 +24,7 @@ internal sealed partial class Settings
     /// Raised in the window as each edit of its own shows, before its write, and on any thread once its edits up to a time
     /// landed in the file or failed to.
     /// </summary>
-    public event EventHandler<Live>? Edited;
+    public event EventHandler<LiveEventArgs>? Edited;
 
     /// <summary>Raised in the overlay once what the window said it shows changed what the overlay shows.</summary>
     public event EventHandler? LiveChanged;
@@ -37,10 +37,16 @@ internal sealed partial class Settings
     /// </summary>
     public void ShowLive(Live live)
     {
-        var config = live.Settings is null ? null : ThermiConfigJson.Read(live.Settings);
-        if (config is { Problem: not null })
+        ThermiConfig? config = null;
+        if (live.Settings is { } text)
         {
-            return;
+            var (read, problem) = ThermiConfigJson.Read(text);
+            if (problem is not null)
+            {
+                return;
+            }
+
+            config = read;
         }
 
         lock (_lock)
@@ -54,9 +60,9 @@ internal sealed partial class Settings
             _landed = config is null;
         }
 
-        if (config is { } shown)
+        if (config is not null)
         {
-            Layer(shown.Config);
+            Layer(config);
         }
         else
         {
@@ -106,7 +112,7 @@ internal sealed partial class Settings
         if (edited > _settled)
         {
             _settled = edited;
-            Edited?.Invoke(this, new Live(edited, null));
+            Edited?.Invoke(this, new LiveEventArgs(new Live(edited, null)));
         }
     }
 

@@ -18,7 +18,6 @@ internal sealed record EditNote(Refusal? Refused, string? Problem, bool Skipped)
 /// </summary>
 internal sealed class WindowEditor
 {
-    private readonly Settings _settings;
     private readonly Action<Action> _onTurn;
     private readonly ILogger _log;
     private readonly UndoHistory _history;
@@ -31,7 +30,7 @@ internal sealed class WindowEditor
     /// <param name="time">The clock by which repeated changes of one field within a second are one step.</param>
     public WindowEditor(Settings settings, Action<Action> onTurn, ILogger log, TimeProvider time)
     {
-        _settings = settings;
+        Settings = settings;
         _onTurn = onTurn;
         _log = log;
         _history = new UndoHistory(time);
@@ -50,10 +49,10 @@ internal sealed class WindowEditor
     public EditNote? Note { get; private set; }
 
     /// <summary>Why the settings file cannot be used, or null when it can; while it cannot, nothing changes.</summary>
-    public ConfigProblem? Problem => _settings.Problem;
+    public ConfigProblem? Problem => Settings.Problem;
 
     /// <summary>The settings it edits, whose edits the overlay is told as they show.</summary>
-    public Settings Settings => _settings;
+    public Settings Settings { get; }
 
     public bool CanUndo => Problem is null && _history.CanUndo;
 
@@ -137,7 +136,7 @@ internal sealed class WindowEditor
 
         _log.Input("tips seen");
         Config = Config with { TipsSeen = true };
-        _settings.Edit(config => config with { TipsSeen = true });
+        Settings.Edit(config => config with { TipsSeen = true });
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -145,7 +144,7 @@ internal sealed class WindowEditor
     public void Restore()
     {
         _log.Input("restore");
-        _settings.Restore();
+        Settings.Restore();
     }
 
     /// <summary>From here to <see cref="EndGesture"/>, as a drag from press to release, the edits are one undo step.</summary>
@@ -186,7 +185,7 @@ internal sealed class WindowEditor
         }
     }
 
-    public void Detach() => _settings.Changed -= SettingsChanged;
+    public void Detach() => Settings.Changed -= SettingsChanged;
 
     private UndoResult? Step(string input, UndoResult? result)
     {
@@ -214,7 +213,7 @@ internal sealed class WindowEditor
         }
 
         Config = config;
-        _settings.Edit(change);
+        Settings.Edit(change);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -229,7 +228,7 @@ internal sealed class WindowEditor
             return;
         }
 
-        Config = _settings.Config;
+        Config = Settings.Config;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

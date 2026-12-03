@@ -110,8 +110,10 @@ internal sealed class WindowEnd : IDisposable
     private void Tell() => _edited.Post(_shown ? _editing : new Edited(null, null, null));
 
     // On the window's thread as it edits, and on the write's as it lands: the overlay orders them by when they were made.
-    private void Edit(object? sender, Live live)
+    private void Edit(object? sender, LiveEventArgs edit)
     {
+        var live = edit.Live;
+
         lock (_lock)
         {
             if (live.Settings is null && live.Revision < _told)
