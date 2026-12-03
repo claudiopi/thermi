@@ -96,7 +96,13 @@ internal sealed class PoppedMenu : IDisposable
             return;
         }
 
-        Place();
+        // A key that comes before the menu's window shows is lost, so the menu says it opened once it is on the screen.
+        if (!Place())
+        {
+            DispatchQueue.MainQueue.DispatchAsync(Placed);
+            return;
+        }
+
         if (NSApplication.SharedApplication.Active)
         {
             Ready();
@@ -109,13 +115,13 @@ internal sealed class PoppedMenu : IDisposable
     }
 
     // macOS 26 puts a menu's first entry where it was asked, not its top, which then covers the pill above it.
-    private void Place()
+    private bool Place()
     {
         var menus = NSApplication.SharedApplication.DangerousWindows
             .Where((NSWindow window) => window.IsVisible && (long)window.Level == (long)NSWindowLevel.PopUpMenu);
         if (_top is not { } top || menus.FirstOrDefault() is not { } shown)
         {
-            return;
+            return false;
         }
 
         var frame = shown.Frame;
@@ -123,6 +129,8 @@ internal sealed class PoppedMenu : IDisposable
         {
             shown.SetFrameOrigin(new CGPoint(frame.X, top.Y - frame.Height));
         }
+
+        return true;
     }
 
     private void Ready()
