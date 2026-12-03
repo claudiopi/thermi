@@ -18,6 +18,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | Sleep and wake, the watchdog, App Nap (T19) | built; waits for a person's sleep and wake |
 | How thermi ends, Open at login kept, Login Items (T20) | built; waits for a person's logout and Login Items |
 | The overlay and window's link (T21) | done |
+| Mirror, a copy on each monitor (spec 014) | missing: a Mac offers no Mirror, and shows a file's mirrored overlay on its own monitor alone |
 | The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | built; the page's tests pass in WebKit; opened and used with the overlay running, checked by the owner's hand on 02/12/2026; its ⌘ shortcuts wait for a person's keyboard |
 | Add to PATH, the window's fix that links `thermi-cli` as root (ADR 0037) | checked by the owner's hand with an administrator's password on 02/12/2026 |
 | thermi's menu bar icon and the items' icons, with their menus (T25) | built; waits for a person's pointer |
