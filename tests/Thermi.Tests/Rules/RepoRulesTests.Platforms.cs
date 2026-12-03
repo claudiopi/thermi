@@ -77,7 +77,8 @@ public sealed partial class RepoRulesTests
     {
         ["libnvidia-ml.so.1"] = "NVML, NVIDIA's driver library, has no introspection data, and loads only where the driver is installed",
         ["libgtk4-layer-shell.so.0"] = "gtk4-layer-shell's few calls, which GirCore does not ship",
-        ["libc"] = "dlopen alone, to load gtk4-layer-shell before GTK, which .NET's NativeLibrary cannot load for every library after",
+        ["libc"] = "dlopen, to load gtk4-layer-shell before GTK, which .NET's NativeLibrary cannot load for every library after; "
+            + "and mallopt, to cap malloc's arenas in an overlay no unit started, as no API of .NET's does",
         ["libX11.so.6"] = "Xlib's few calls for an overlay's window on X11, which has no introspection data",
         ["libgtk-4.so.1"] = "GDK's X11 calls, gdk_x11_*, which GTK's introspection data leaves out",
         ["libXext.so.6"] = "X11's input shape of an overlay's window, which GDK 4 does not set from its input region",
@@ -333,11 +334,11 @@ public sealed partial class RepoRulesTests
     private static partial Regex WindowsApi();
 
     // GirCore's namespaces, the kernel's files, a Unix socket and its peer's credentials, the platform's attribute, systemd's
-    // command and the variables it hands a service, and the libraries that only Linux has.
+    // command and the variables it hands a service, the libraries that only Linux has, and glibc's malloc options.
     [GeneratedRegex(
         @"\b(Gtk|Gdk|Gio|GLib|Cairo|Pango|PangoCairo|WebKit)(\.|\s*;)|""/(sys|proc)/|\bUnixDomainSocketEndPoint\b|\bSO_PEERCRED\b"
             + @"|\bSupportedOSPlatform\(""linux""|""(systemctl|LISTEN_FDS|LISTEN_PID|NOTIFY_SOCKET)"""
-            + @"|\b(?i:nvml)\w*|\blibnvidia-ml\b|\bgtk4-layer-shell\b|\bgtk_layer_\w+",
+            + @"|\b(?i:nvml)\w*|\blibnvidia-ml\b|\bgtk4-layer-shell\b|\bgtk_layer_\w+|""mallopt""",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxApi();

@@ -22,7 +22,8 @@ public sealed class SoakTests : IDisposable
     // Each run samples the overlay and the service once a minute for 210 minutes, private memory scattered by half a
     // megabyte, as a GC's does. A leak of 1.5 MB an hour fails, as does one that starts late; the service's warm-up after a
     // restart by hand, a GPUs' process replaced every 10 minutes and an elevated service that ended with its fix do not;
-    // a run that watched nothing fails.
+    // a run that watched nothing fails, as does an overlay that holds flat past its 48 MB on Windows, and a service past its
+    // 72 MB on Linux, which Windows' 80 would pass; only Linux reads Pss.
     // Rows: each a way a run reads as flat or growing that the verdict must tell apart.
     [Theory]
     [InlineData("flat", false)]
@@ -32,7 +33,9 @@ public sealed class SoakTests : IDisposable
     [InlineData("a GPUs' process replaced every 10 minutes", false)]
     [InlineData("an elevated service that ended", false)]
     [InlineData("nothing watched", true)]
-    public async Task ARunFailsOnlyWhenSomethingGrows(string run, bool fails)
+    [InlineData("an overlay flat over its budget", true)]
+    [InlineData("a Linux service flat over its budget", true)]
+    public async Task ARunFailsOnlyWhenSomethingGrowsOrHoldsPastItsBudget(string run, bool fails)
     {
         var csv = Path.Combine(_folder, "run.csv");
         await File.WriteAllTextAsync(csv, Samples(run), TestContext.Current.CancellationToken);
@@ -46,41 +49,52 @@ public sealed class SoakTests : IDisposable
 
     private static string Samples(string run)
     {
-        var csv = new StringBuilder("\"Time\",\"Minute\",\"Part\",\"Processes\",\"PrivateMB\",\"Handles\",\"Threads\",\"Ids\"\n");
+        var csv = new StringBuilder("\"Time\",\"Minute\",\"Part\",\"Processes\",\"PrivateMB\",\"PssMB\",\"Handles\",\"Threads\",\"Ids\"\n");
         if (run == "nothing watched")
         {
             return csv.ToString();
         }
 
+        var linux = run == "a Linux service flat over its budget";
         for (var minute = 0; minute <= Minutes; minute++)
         {
             // A GC's sawtooth, the same for every run.
             var scatter = 0.5 * Math.Sin(minute * 1.7);
-            var leak = run switch
-            {
-                "leaking 1.5 MB an hour" => 1.5 * minute / 60,
-                "leaking from its last hour" => Math.Max(0, minute - (Minutes - 60)) * 0.1,
-                _ => 0,
-            };
-            Row(csv, minute, "Overlay", 40 + leak + scatter, "100");
-            var restarted = run == "the service restarted, warming up after" && minute >= 80;
-            // The new process grows by 10 MB over its first 40 minutes, then holds.
-            var service = restarted ? 20 + (Math.Min(minute - 80, 40) * 0.25) : 30;
-            Row(csv, minute, "Service", service + scatter, restarted ? "300" : "200");
+            Row(csv, minute, "Overlay", Overlay(run, minute) + scatter, "100", linux);
+            var (service, ids) = Service(run, minute);
+            Row(csv, minute, "Service", service + scatter, ids, linux);
             if (run == "a GPUs' process replaced every 10 minutes")
             {
-                Row(csv, minute, "GPU process", 10 + (minute % 10 * 0.1) + scatter, $"{400 + (minute / 10)}");
+                Row(csv, minute, "GPU process", 10 + (minute % 10 * 0.1) + scatter, $"{400 + (minute / 10)}", linux);
             }
 
             if (run == "an elevated service that ended" && minute is >= 5 and < 8)
             {
-                Row(csv, minute, "Elevated", 15 + scatter, "500");
+                Row(csv, minute, "Elevated", 15 + scatter, "500", linux);
             }
         }
 
         return csv.ToString();
     }
 
-    private static void Row(StringBuilder csv, int minute, string part, double privateMb, string ids) =>
-        csv.Append(CultureInfo.InvariantCulture, $"\"2026-12-02T00:00:00Z\",\"{minute}\",\"{part}\",\"1\",\"{privateMb:0.00}\",\"300\",\"20\",\"{ids}\"\n");
+    private static double Overlay(string run, int minute) => run switch
+    {
+        "leaking 1.5 MB an hour" => 40 + (1.5 * minute / 60),
+        "leaking from its last hour" => 40 + (Math.Max(0, minute - (Minutes - 60)) * 0.1),
+        "an overlay flat over its budget" => 52,
+        _ => 40,
+    };
+
+    // The service's private memory and its process: after a restart by hand, a new one that grows by 10 MB over its first
+    // 40 minutes, then holds.
+    private static (double PrivateMb, string Ids) Service(string run, int minute) => run switch
+    {
+        "the service restarted, warming up after" when minute >= 80 => (20 + (Math.Min(minute - 80, 40) * 0.25), "300"),
+        "a Linux service flat over its budget" => (76, "200"),
+        _ => (30, "200"),
+    };
+
+    private static void Row(StringBuilder csv, int minute, string part, double privateMb, string ids, bool linux) =>
+        csv.Append(CultureInfo.InvariantCulture,
+            $"\"2026-12-02T00:00:00Z\",\"{minute}\",\"{part}\",\"1\",\"{privateMb:0.00}\",\"{(linux ? privateMb * 1.2 : 0):0.00}\",\"300\",\"20\",\"{ids}\"\n");
 }

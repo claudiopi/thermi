@@ -27,6 +27,9 @@ RestartForceExitStatus=75
 WatchdogSec=30
 NotifyAccess=main
 Slice=app.slice
+# glibc gives each new thread's allocations an arena of their own, up to eight a core, which keep what they freed: as .NET
+# starts and ends pool threads, a 24-core PC's process held 18 MB in them within an hour. Two hold the same for a little.
+Environment=MALLOC_ARENA_MAX=2
 
 [Install]
 WantedBy=graphical-session.target
