@@ -116,7 +116,7 @@ internal sealed partial class OverlayHost : IDisposable
         Monitors();
         // A click on a pill before any move takes it.
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
-        using var pointer = new PointerWatch(() => Post(Pointer));
+        using var pointer = new PointerWatch(() => Post(Pointer), at => Post(() => PressedElsewhere(at)));
         using var ticks = _parts.Time.CreateTimer(_ => Post(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var notices = _parts.Notices = new MacNotices(_parts);
         app.Run();

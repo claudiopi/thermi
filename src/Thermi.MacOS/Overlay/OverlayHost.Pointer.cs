@@ -1,8 +1,11 @@
+using System.Globalization;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.Core.Editing;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
+using Thermi.MacOS.Desktop;
+using Thermi.MacOS.Logging;
 
 namespace Thermi.MacOS.Overlay;
 
@@ -24,6 +27,23 @@ internal sealed partial class OverlayHost
         }
 
         _trace.Write(TraceEvents.Pointer);
+    }
+
+    // A press another app took over an overlay's box, as it does between the pills: whether the overlay let it through, and
+    // what the window server had at the pointer, for a log that says why a press missed the overlay.
+    private void PressedElsewhere(CGPoint at)
+    {
+        var cursor = _screens.Thermi(at);
+        var over = _overlays.FindIndex(overlay => overlay.Box is { } box && box.Contains(cursor));
+        if (over < 0)
+        {
+            return;
+        }
+
+        var through = NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[over].Window)?.IgnoresMouseEvents ?? true;
+        var windows = WindowServer.Windows().Where(window => window.Bounds.Contains(cursor))
+            .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.Owner}"));
+        _parts.Log.PressedElsewhere(over + 1, through, string.Join(", ", windows));
     }
 
     // A press began or ended: every overlay's tooltips wait, as the pointer's moves reach them all.
