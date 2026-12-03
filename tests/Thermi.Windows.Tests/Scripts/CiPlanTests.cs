@@ -29,7 +29,7 @@ public sealed class CiPlanTests : IDisposable
     [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", "core,linux-core,web,security,stats")]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
     [InlineData("src/Thermi.Client/README.md", "all", Every)]
-    [InlineData("src/Thermi.Settings.Web/src/App.tsx;AGENTS.md", "page", Every)]
+    [InlineData("src/Thermi.Settings.Web/src/main.tsx;AGENTS.md", "page", Every)]
     [InlineData("", "all", Every)]
     public async Task APullRequestRunsTheJobsItsFilesCanAffect(string files, string scope, string jobs)
     {
