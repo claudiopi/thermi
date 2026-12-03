@@ -140,11 +140,7 @@ internal sealed class OverlayHost : IDisposable
         // The window's live edits and the file's reads paint together at most 10 times a second, as spec 002 asks of an edit.
         using var changes = new Throttle<bool>(Settings.Interval, _ => Post(Repaint), _parts.Time);
         Settings.Changed += (_, _) => Post(() => SettingsChanged(changes));
-        Settings.LiveChanged += (_, _) => Post(() =>
-        {
-            _liveOwed = true;
-            changes.Post(true);
-        });
+        Settings.LiveChanged += (_, _) => Post(() => SettingsChanged(changes, live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         _surfaces.Start();
@@ -235,13 +231,15 @@ internal sealed class OverlayHost : IDisposable
         Repaint(second: true);
     }
 
-    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit.
-    private void SettingsChanged(Throttle<bool> changes)
+    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit. Live,
+    // the window's edit before it lands, which comes only once the file was read and leaves a drop to its save.
+    private void SettingsChanged(Throttle<bool> changes, bool live = false)
     {
-        _editOwed |= _loaded && !_droppedOnSave;
+        _liveOwed |= live;
+        _editOwed |= !live && _loaded && !_droppedOnSave;
         _loaded = true;
-        _droppedOwed |= _droppedOnSave;
-        _droppedOnSave = false;
+        _droppedOwed |= !live && _droppedOnSave;
+        _droppedOnSave &= live;
         changes.Post(true);
     }
 
