@@ -84,6 +84,7 @@ internal sealed partial class OverlayHost : IDisposable
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
         };
         _settings.Changed += SettingsChanged;
+        _settings.LiveChanged += LiveChanged;
         _watcher = settings.Watch(log);
     }
 
@@ -151,6 +152,7 @@ internal sealed partial class OverlayHost : IDisposable
     public void Dispose()
     {
         _settings.Changed -= SettingsChanged;
+        _settings.LiveChanged -= LiveChanged;
         _watcher?.Dispose();
         _paints.Dispose();
         _cpu.Dispose();
@@ -316,6 +318,9 @@ internal sealed partial class OverlayHost : IDisposable
         Post(SettingsArrived);
         RequestPaint();
     }
+
+    // What the settings window shows before its write lands changes what shows, never the hotkeys, which wait for the file.
+    private void LiveChanged(object? sender, EventArgs e) => RequestPaint();
 
     private void Post(uint message) => _ = !Hwnd.IsNull && PInvoke.PostMessage(Hwnd, message, 0, 0);
 

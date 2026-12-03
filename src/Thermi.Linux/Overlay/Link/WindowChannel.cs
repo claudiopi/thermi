@@ -68,6 +68,9 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     public bool WindowOpen() => _owner.GetNameOwner() is not null;
 
+    /// <summary>Whether <paramref name="caller"/>, a unique name on the bus, is the running window's, which owns its id.</summary>
+    public bool IsWindow(string caller) => _owner.GetNameOwner() is { } owner && owner == caller;
+
     // A message the window may come in front for carries the desktop's token, which a person's click lets it take.
     public bool Send(WindowMessage message, bool front)
     {

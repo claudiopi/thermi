@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.Core;
 using Thermi.Core.Editing;
+using Thermi.Core.Messages;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 
@@ -13,7 +14,7 @@ namespace Thermi.App.SettingsFile;
 /// good settings stay on screen and the file is never written: it holds the user's edits. A drag of any overlay made
 /// meanwhile, or one that could not be written yet, stays on screen and is written once the file takes it; a click is never written.
 /// </summary>
-internal sealed class Settings : IAsyncDisposable
+internal sealed partial class Settings : IAsyncDisposable
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
 
@@ -24,6 +25,7 @@ internal sealed class Settings : IAsyncDisposable
     public static readonly TimeSpan Recheck = TimeSpan.FromSeconds(1);
 
     private readonly ConfigStore _store;
+    private readonly TimeProvider _time;
     private readonly ILogger _log;
     private readonly Throttle<bool> _syncs;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -47,6 +49,7 @@ internal sealed class Settings : IAsyncDisposable
     public Settings(ConfigStore store, TimeProvider time, ILogger log)
     {
         _store = store;
+        _time = time;
         _log = log;
         _syncs = new Throttle<bool>(Interval, ignored => _ = SyncGuardedAsync(), time);
         _later = time.CreateTimer(_ => Again(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -96,7 +99,7 @@ internal sealed class Settings : IAsyncDisposable
 
             after = dropped.Config;
             _pending.Drop(first.Id, after.Overlays[overlay].Position!);
-            _state = new State(_pending.Over(_read), Problem);
+            _state = new State(_pending.Over(Under()), Problem);
             _unannounced = true;
         }
 
@@ -110,13 +113,18 @@ internal sealed class Settings : IAsyncDisposable
     /// </summary>
     public void Edit(Func<ThermiConfig, ThermiConfig> edit)
     {
+        Live shown;
         lock (_lock)
         {
             _pending.Add(edit);
-            _state = new State(_pending.Over(_read), Problem);
+            _state = new State(_pending.Over(Under()), Problem);
             _unannounced = true;
+            _edited = _time.GetTimestamp();
+            shown = new Live(_edited, ThermiConfigJson.Write(_state.Config));
         }
 
+        // Told before the write, which a busy disk can hold for longer than a person waits to see a slider's change.
+        Edited?.Invoke(this, shown);
         _syncs.Post(true);
     }
 
@@ -144,10 +152,11 @@ internal sealed class Settings : IAsyncDisposable
         TimeSpan? again = null;
         try
         {
-            var waiting = Waiting();
+            var (waiting, edited) = Waiting();
             again = Restoring() is { } good ? await RestoreAsync(good).ConfigureAwait(false)
                 : waiting.Any ? await SaveAsync(waiting).ConfigureAwait(false)
                 : await LoadAsync().ConfigureAwait(false);
+            Settled(edited);
         }
         finally
         {
@@ -200,11 +209,12 @@ internal sealed class Settings : IAsyncDisposable
         }
     }
 
-    private PendingWrites.Waiting Waiting()
+    // What waits, with when the last edit of it was made.
+    private (PendingWrites.Waiting Waiting, long Edited) Waiting()
     {
         lock (_lock)
         {
-            return _pending.Now();
+            return (_pending.Now(), _edited);
         }
     }
 
@@ -238,7 +248,7 @@ internal sealed class Settings : IAsyncDisposable
             return Recheck;
         }
 
-        if (read.Outside || !Loaded || Problem is not null)
+        if (read.Outside || !Loaded || Problem is not null || Landing())
         {
             Show(null, read.Config);
         }
@@ -285,7 +295,7 @@ internal sealed class Settings : IAsyncDisposable
 
         _failures = 0;
         Show(null, write.Config);
-        return Waiting().Any ? TimeSpan.Zero : null;
+        return Waiting().Waiting.Any ? TimeSpan.Zero : null;
     }
 
     // A write the OS refuses, as on a read-only file or a folder without access, may never land: the first failure is
@@ -322,7 +332,8 @@ internal sealed class Settings : IAsyncDisposable
             changed = read is not null || _unannounced || !Loaded || Problem != problem;
             _unannounced = false;
             _read = read ?? _read;
-            _state = new State(_pending.Over(_read), problem);
+            CaughtUp(read);
+            _state = new State(_pending.Over(Under()), problem);
         }
 
         if (changed)

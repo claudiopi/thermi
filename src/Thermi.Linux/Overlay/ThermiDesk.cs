@@ -56,7 +56,7 @@ internal sealed class ThermiDesk : IDisposable
         }
 #pragma warning restore CA2000
         var hotkeys = Hotkeys;
-        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), payload => Heard(payload), (token, ask) => Launch(token, ask), () => Game());
+        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), (payload, caller) => Heard(payload, caller), (token, ask) => Launch(token, ask), () => Game());
         _objects.Serve(ShellLink.Name, OverlayObject.Path, new OverlayObject(answers));
         var told = new NoticeHost(parts.Settings, parts.Visibility, parts.Culture, parts.RequestPaint)
         {
@@ -76,7 +76,7 @@ internal sealed class ThermiDesk : IDisposable
     public Func<OverlayState> State { get; init; } = () => new OverlayState(false, []);
 
     /// <summary>A message of the settings window's, as <see cref="OverlayObject"/> takes it.</summary>
-    public Action<string> Heard { get; init; } = _ => { };
+    public Action<string, string> Heard { get; init; } = (_, _) => { };
 
     /// <summary>The game the overlay picked, which <see cref="OverlayObject"/> answers its other programs.</summary>
     public Func<int?> Game { get; init; } = () => null;

@@ -71,7 +71,7 @@ internal sealed class OverlayHost : IDisposable
         var arrival = new ExtensionArrival(_link, _notices, () => TextsOf(settings.Config), log, Post, trace, welcomes);
         _surfaces = SurfacesOf(kind, arrival, time, log);
         _start = start;
-        _channel = ChannelOf(bus, log, trace);
+        _channel = new WindowChannel(bus, log) { Activation = _surfaces.ActivationAsync, Post = Post, Traced = trace.On, Time = trace.Time };
         _parts = new OverlayParts(settings, _link, _surfaces, time, CultureInfo.CurrentCulture, log)
         {
             Channel = _channel,
@@ -109,13 +109,6 @@ internal sealed class OverlayHost : IDisposable
         _ => new ShellSurfaces(_link, arrival),
     };
 
-    private WindowChannel ChannelOf(Gio.DBusConnection bus, ILogger log, TraceEvents trace) => new(bus, log)
-    {
-        Activation = _surfaces.ActivationAsync,
-        Post = Post,
-        Traced = trace.On,
-        Time = trace.Time,
-    };
 
     private Settings Settings => _parts.Settings;
 
@@ -144,6 +137,7 @@ internal sealed class OverlayHost : IDisposable
         _links.Start(_start.FirstStart);
         _feed.Received += (_, _) => Post(Record);
         Settings.Changed += (_, _) => Post(SettingsChanged);
+        Settings.LiveChanged += (_, _) => Post(() => Repaint(second: false, live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         _surfaces.Start();
@@ -258,8 +252,8 @@ internal sealed class OverlayHost : IDisposable
 
     private void Repaint() => Repaint(second: false);
 
-    // A second is one of the service's taken, or one late without any, which --trace counts.
-    private void Repaint(bool second)
+    // A second is one of the service's taken, or one late without any, which --trace counts; live, the window's edit unwritten.
+    private void Repaint(bool second, bool live = false)
     {
         if (!Settings.Loaded)
         {
@@ -296,7 +290,7 @@ internal sealed class OverlayHost : IDisposable
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
         sent.Add(_desk.Hotkeys.Update(config));
-        Announce(sent, second, said);
+        Announce(sent, second, said, live);
         Watch(scene.Config, shown);
     }
 
@@ -316,7 +310,7 @@ internal sealed class OverlayHost : IDisposable
         _ => _trace.Write(name), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
     // Each event --trace owes, once the Shell shows what the paint sent.
-    private void Announce(List<Task> sent, bool second, bool said)
+    private void Announce(List<Task> sent, bool second, bool said, bool live)
     {
         var hiding = _parts.Visibility.HideOverlays;
         // At start, shown once they show the service's first second or that it stopped, as read before the paint with the state it painted.
@@ -325,6 +319,7 @@ internal sealed class OverlayHost : IDisposable
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
             .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
+            .. live ? [TraceEvents.EditShown] : Array.Empty<string>(),
             .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),

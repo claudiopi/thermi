@@ -68,6 +68,12 @@ public sealed record Gesture(GestureKind Kind, string Before, string After) : Wi
 public sealed record Raise(int Overlay, string? ItemId) : WindowMessage;
 
 /// <summary>
+/// The settings file's text as the window shows it after its own edit, before its write lands, at <paramref name="Revision"/>
+/// on the monotonic clock both share; or, with no text, that its edits up to then landed or failed, so the file is what shows.
+/// </summary>
+public sealed record Live(long Revision, string? Settings) : WindowMessage;
+
+/// <summary>
 /// Encodes and decodes every message's payload, a version byte first and under a size cap; a payload that fails decodes
 /// to null. Each kind has the name its message is registered by, so the receiver tells the kinds apart before it decodes.
 /// </summary>
@@ -88,11 +94,12 @@ public static class WindowMessages
         Edited => "thermi-edited",
         Gesture => "thermi-gesture",
         Raise => "thermi-raise",
+        Live => "thermi-live",
         _ => throw new ArgumentException("Not a message thermi sends.", nameof(message)),
     };
 
     /// <summary>Every name a message is registered by.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["thermi-history", "thermi-select", "thermi-edited", "thermi-gesture", "thermi-raise"];
+    public static IReadOnlyList<string> Names { get; } = ["thermi-history", "thermi-select", "thermi-edited", "thermi-gesture", "thermi-raise", "thermi-live"];
 
     public static byte[] Encode(WindowMessage message)
     {
@@ -132,6 +139,10 @@ public static class WindowMessages
                 writer.Int(raise.Overlay);
                 writer.Text(raise.ItemId);
                 break;
+            case Live live:
+                writer.Long(live.Revision);
+                writer.Text(live.Settings);
+                break;
             default:
                 break;
         }
@@ -166,6 +177,7 @@ public static class WindowMessages
         Edited => 3,
         Gesture => 4,
         Raise => 5,
+        Live => 6,
         _ => throw new ArgumentException("Not a message thermi sends.", nameof(message)),
     };
 
@@ -177,6 +189,7 @@ public static class WindowMessages
         3 => new Edited(reader.Int() is var overlay and >= 0 ? overlay : null, reader.Text(), reader.Text()),
         4 => new Gesture(reader.Enum<GestureKind>(), reader.Text() ?? throw new InvalidDataException(), reader.Text() ?? throw new InvalidDataException()),
         5 => new Raise(reader.Int(), reader.Text()),
+        6 => new Live(reader.Long(), reader.Text()),
         _ => null,
     };
 

@@ -1,5 +1,7 @@
 using Thermi.App.Link;
+using Thermi.App.SettingsFile;
 using Thermi.App.Window;
+using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Sensors;
@@ -92,13 +94,7 @@ public sealed class WindowLinkTests : IDisposable
         _folder.Write(ThermiConfigJson.Write(new ThermiConfig { Overlays = [new OverlayConfig(), new OverlayConfig()] }));
         await using var settings = await _folder.LoadedAsync();
         var sent = new List<WindowEdited>();
-        using var link = new WindowEnd(
-            new ChartHistory(_folder.Clock),
-            new WindowEditor(settings, action => action(), _folder.Log, _folder.Clock),
-            _ => { },
-            () => { },
-            _folder.Clock,
-            sent.Add);
+        using var link = LinkOf(settings, message => sent.AddRange(message is WindowEdited edited ? [edited] : []));
 
         link.Editing(1, Metrics.CpuLoad.Id, null);
         foreach (var shown in new[] { false, true })
@@ -109,6 +105,69 @@ public sealed class WindowLinkTests : IDisposable
 
         Assert.Equal([new WindowEdited(2, Metrics.CpuLoad.Id, null), new WindowEdited(null, null, null), new WindowEdited(2, Metrics.CpuLoad.Id, null)], sent);
     }
+
+    // A slider's change shows on the overlay as the window tells it, before its write lands, which a busy disk holds longer
+    // than a person waits; a read of the file that holds it, the window saying its writes landed or failed, or its closing
+    // hands the overlay back to the file. What the window said before what it last said, settings it cannot read, and a
+    // read of the file from before the edit change nothing.
+    [Fact]
+    public async Task TheWindowsEditShowsOnTheOverlayBeforeItsWriteLands()
+    {
+        var before = new ThermiConfig { Overlays = [new OverlayConfig()] };
+        await using var overlay = await _folder.LoadedAsync(before);
+        await using var window = await _folder.LoadedAsync();
+        var channel = new Channel { Running = true };
+        var end = new OverlayEnd(channel, overlay, new ItemHistory(_folder.Clock), () => { });
+        var told = new List<Live>();
+        using var link = LinkOf(window, message => told.AddRange(message is Live live ? [live] : []));
+        string Sized(double size) => ThermiConfigJson.Write(OverlayEdits.SetSize(before, 0, size).Config);
+        string Shows() => ThermiConfigJson.Write(overlay.Config);
+        async Task<Live> EditedAsync(double size)
+        {
+            _folder.Clock.Advance(TimeSpan.FromSeconds(1));
+            window.Edit(config => OverlayEdits.SetSize(config, 0, size).Config);
+            var edit = told[^1];
+            await _folder.StepWhileAsync(window.SyncAsync());
+            _folder.Clock.Advance(TimeSpan.FromSeconds(1));
+            return edit;
+        }
+
+        var first = await EditedAsync(2);
+        _ = end.Heard(first);
+        var live = Shows();
+        _folder.Write(ThermiConfigJson.Write(before));
+        await _folder.Settled(overlay.SyncAsync);
+        _ = end.Heard(first with { Revision = first.Revision - 1, Settings = ThermiConfigJson.Write(before) });
+        _ = end.Heard(first with { Revision = first.Revision + 1, Settings = "{" });
+        var unmoved = Shows();
+        _ = end.Heard(told[^1]);
+        await _folder.Settled(overlay.SyncAsync);
+        var settled = Shows();
+
+        var second = await EditedAsync(3);
+        _ = end.Heard(second);
+        await _folder.Settled(overlay.SyncAsync);
+        _folder.Write(Sized(1));
+        await _folder.Settled(overlay.SyncAsync);
+        var landed = Shows();
+        var third = await EditedAsync(4);
+        _ = end.Heard(third with { Revision = long.MaxValue });
+        channel.Running = false;
+        end.LookForWindow();
+
+        string[] shown = [live, unmoved, settled, landed, Shows()];
+        Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(1)], shown);
+        long[] landedAt = [first.Revision, second.Revision, third.Revision];
+        Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
+    }
+
+    private WindowEnd LinkOf(Settings settings, Action<WindowMessage> send) => new(
+        new ChartHistory(_folder.Clock),
+        new WindowEditor(settings, action => action(), _folder.Log, _folder.Clock),
+        _ => { },
+        () => { },
+        _folder.Clock,
+        send);
 
     // A window that runs or not, and takes what is sent while it runs.
     private sealed class Channel : IWindowChannel

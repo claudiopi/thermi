@@ -52,6 +52,9 @@ internal sealed class WindowEditor
     /// <summary>Why the settings file cannot be used, or null when it can; while it cannot, nothing changes.</summary>
     public ConfigProblem? Problem => _settings.Problem;
 
+    /// <summary>The settings it edits, whose edits the overlay is told as they show.</summary>
+    public Settings Settings => _settings;
+
     public bool CanUndo => Problem is null && _history.CanUndo;
 
     public bool CanRedo => Problem is null && _history.CanRedo;
