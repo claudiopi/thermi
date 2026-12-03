@@ -28,7 +28,8 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
     // sh's script root runs, with a shell's line ends whatever the checkout's; its arguments are the app's thermi-cli, the
     // folder to link it in, that folder's owner and the person. Each folder is read through no link, from it up to /: the
     // cli's may be root's or the person's, and none another may write but a root folder of the admin group, as
-    // /Applications; the link's are its owner's alone, so nobody can swap one between the check and ln.
+    // /Applications; the link's are its owner's alone, so nobody can swap one between the check and ln. Those missing, as
+    // /usr/local itself on a new Mac with no Homebrew, are made one at a time below the nearest that is there, each checked.
     private static readonly string Guard = """
         ok() {
           [ ! -L "$1" ] && s=$(/usr/bin/stat -f '%u %g %Lp' -- "$1") || return 1
@@ -49,19 +50,45 @@ internal sealed class CliLink(string folder, int owner, int person, CliLink.Run 
           echo "$p may be changed by others than root and its owner" >&2
           return 1
         }
+        made() {
+          if [ -e "$(/usr/bin/dirname -- "$1")" ] || [ -L "$(/usr/bin/dirname -- "$1")" ]; then
+            a=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$1")" && pwd -P) && up "$a" "$2" none || return 1
+          else
+            made "$(/usr/bin/dirname -- "$1")" "$2" || return 1
+          fi
+          a=$a/$(/usr/bin/basename -- "$1")
+          [ -d "$a" ] || /bin/mkdir -m 755 -- "$a" || return 1
+          ok "$a" "$2" none || { echo "$a is not a folder of its owner's alone" >&2; return 1; }
+        }
         d=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$1")" && pwd -P) && cli=$d/$(/usr/bin/basename -- "$1") || exit 3
         up "$cli" "$4" admin || exit 3
-        a=$(CDPATH= cd -P -- "$(/usr/bin/dirname -- "$2")" && pwd -P) && up "$a" "$3" none || exit 4
-        b=$a/$(/usr/bin/basename -- "$2")
-        [ -d "$b" ] || /bin/mkdir -m 755 -- "$b" || exit 4
-        ok "$b" "$3" none || { echo "$b is not a folder of its owner's alone" >&2; exit 4; }
-        l=$b/thermi-cli
+        made "$2" "$3" || exit 4
+        l=$a/thermi-cli
         [ -L "$l" ] || [ ! -e "$l" ] || { echo "$l is a file of its own, which thermi does not replace" >&2; exit 5; }
         /bin/ln -sfh -- "$cli" "$l"
         """.ReplaceLineEndings("\n");
 
     // macOS's group of administrators, whose members may write /Applications.
     private const uint Admin = 80;
+
+    /// <summary>
+    /// What a program answered: its <paramref name="exit"/> once <paramref name="exited"/>, with what it <paramref name="said"/>
+    /// on its error output, read meanwhile, or <paramref name="late"/> where its bound ended either wait first.
+    /// </summary>
+    public static async Task<(int Exit, string Said)> WithinAsync(
+        Func<Task> exited, Func<Task<string>> said, Func<int> exit, Func<(int Exit, string Said)> late)
+    {
+        var reading = said();
+        try
+        {
+            await exited();
+            return (exit(), await reading);
+        }
+        catch (OperationCanceledException)
+        {
+            return late();
+        }
+    }
 
     /// <summary>Whether the app runs from where it will not stay: the mounted .dmg, or the copy Gatekeeper translocates.</summary>
     public static bool Passing(string? path) =>

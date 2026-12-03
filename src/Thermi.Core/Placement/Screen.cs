@@ -43,4 +43,11 @@ public sealed record Screen(string Id, bool Primary, PixelRect Bounds, PixelRect
     public PixelRect? Centre { get; init; }
 
     public PixelRect? End { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Taskbar"/> is the Mac's menu bar, which the front app's menus and the status items fill: an overlay
+    /// dropped by it, or between it and a top corner's mark, stays where it was let go, as the person put it by a bar that
+    /// takes none. A taskbar or a panel without room keeps spec 002's rules.
+    /// </summary>
+    public bool MenuBar { get; init; }
 }

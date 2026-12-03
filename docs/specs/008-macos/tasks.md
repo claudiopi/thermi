@@ -10,14 +10,15 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | --- | --- |
 | Sensors: SMC, HID, IOReport, with no root | done |
 | `thermi-cli` and MCP | done; `preview` paints none, as on Linux |
-| Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; a drop just below the menu bar checked by the owner's hand on 02/12/2026; not yet seen at Retina or on two monitors |
-| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | drags of pills into and out of overlays checked by the owner's hand on 02/12/2026; Esc, ⌘ and the wheel, and Fade wait for a person's pointer |
+| Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; a drop just below the menu bar, and an overlay's picture and frame changing together at its corner as it resizes (481046a4), checked by the owner's hand at Retina on 02/12/2026, which no test pins; not yet seen on two monitors |
+| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | drags of pills into and out of overlays checked by the owner's hand on 02/12/2026, and a drop painted before the carried pill hides (95af917e), which rests on that hand test and A8's drag; Esc, ⌘ and the wheel, and Fade wait for a person's pointer |
 | A double-click opens the settings window | built; waits for a person's pointer |
 | The overlay's menu, Copy as image, Undo (T17) | built; waits for a person's pointer |
 | Tooltips and Busiest now (T18) | built; waits for a person's pointer |
 | Sleep and wake, the watchdog, App Nap (T19) | built; waits for a person's sleep and wake |
 | How thermi ends, Open at login kept, Login Items (T20) | built; waits for a person's logout and Login Items |
 | The overlay and window's link (T21) | done |
+| Mirror, a copy on each monitor (spec 014) | missing: a Mac offers no Mirror, and shows a file's mirrored overlay on its own monitor alone |
 | The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | built; the page's tests pass in WebKit; opened and used with the overlay running, checked by the owner's hand on 02/12/2026; its ⌘ shortcuts wait for a person's keyboard |
 | Add to PATH, the window's fix that links `thermi-cli` as root (ADR 0037) | checked by the owner's hand with an administrator's password on 02/12/2026 |
 | thermi's menu bar icon and the items' icons, with their menus (T25) | built; waits for a person's pointer |
@@ -74,7 +75,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 ## B6. Menu bar, hotkeys and notices
 
 - [ ] T25. thermi's icon and the items' tray icons as menu bar items, with their menus: the template icon, its VoiceOver name, a click that shows hidden overlays, Control-F8, and an item's click opening its overlay's menu; one host for thermi's menu and an overlay's; and `thermi show`, `thermi hide` and the app opened again, which go to the overlay that runs (A35). (R19) Its clicks and menus wait for a person's check with real input.
-- [ ] T26. The hotkeys through Carbon's hot keys, and Core's rules of the Mac's combinations. (R20) The window's answer of which hotkeys thermi holds, and their rest while its field takes keys, are left: the window asks the overlay for neither over the link yet.
+- [ ] T26. The hotkeys through Carbon's hot keys, and Core's rules of the Mac's combinations. (R20) The window hears which hotkeys the overlay holds, and has them rest while its field takes keys, over their link (ca382d12); A16's step for the rest runs on the CI's session alone.
 - [ ] T27. The notices through UserNotifications, spec 002's and the window's failure among them: a click running the first button, a notice going with its subject, Notify me waiting out full screen, and notifications declined. (R21)
 
 ## B7. Packing and updates

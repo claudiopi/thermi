@@ -33,7 +33,7 @@ internal sealed partial class OverlayLink : IDisposable
         _connect = time.CreateTimer(_ => Connect(), null, Timeout.InfiniteTimeSpan, Again);
     }
 
-    /// <summary>The overlay started running or ended, on AppKit's thread.</summary>
+    /// <summary>The overlay started running or ended, or told which hotkeys it could not take, on AppKit's thread.</summary>
     public Action Changed { get; set; } = () => { };
 
     /// <summary>A message of the overlay's, and whether the window may come in front for it, on AppKit's thread.</summary>
@@ -119,11 +119,10 @@ internal sealed partial class OverlayLink : IDisposable
             }
             else if (frame.Status is { } status)
             {
+                // Each status is a change: the overlay came, or took its hotkeys again, which the window then asks for.
                 _trace?.Write(TraceEvents.HotkeyStatus, status.ToString(CultureInfo.InvariantCulture));
-                if (Interlocked.Exchange(ref _hotkeys, status) is null)
-                {
-                    _post(Changed);
-                }
+                Volatile.Write(ref _hotkeys, status);
+                _post(Changed);
             }
         }
 

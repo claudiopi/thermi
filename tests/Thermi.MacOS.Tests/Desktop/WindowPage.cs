@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Thermi.MacOS.Tests.Desktop;
 
 /// <summary>
@@ -15,6 +17,39 @@ internal static class WindowPage
           button.actions.byName('AXPress').perform();
         }
         """;
+
+    // The middle of the first button of the app of a pid's front window whose name starts with the one given, in the screen's
+    // points, looked at every tenth of a second until the page shows it, as a click of the page's draws it a moment later.
+    private const string Find = """
+        function run([pid, name, tries]) {
+          const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
+          for (let left = Number(tries); left > 0; left--) {
+            const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && String(each.name()).startsWith(name));
+            if (button !== undefined) {
+              const [[x, y], [width, height]] = [button.position(), button.size()];
+              return `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
+            }
+            delay(0.1);
+          }
+          throw new Error('No button ' + name);
+        }
+        """;
+
+    /// <summary>
+    /// Where the button whose name starts with <paramref name="name"/> shows in the window of <paramref name="pid"/>, for a
+    /// person's click, which also takes the focus, as pressing it through the accessibility does not.
+    /// </summary>
+    public static async Task<(int X, int Y)> CenterAsync(OwnSession session, int pid, string name, CancellationToken cancel)
+    {
+        var script = Path.Combine(session.Temporary, "find.js");
+        await File.WriteAllTextAsync(script, Find, cancel).ConfigureAwait(false);
+        var found = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}", name, $"{Bound.LineSeconds}0"], cancel: cancel)
+            .ConfigureAwait(false);
+        var at = found.Out.Trim().Split(' ');
+        return found.Exit == 0 && at.Length == 2
+            ? (int.Parse(at[0], CultureInfo.InvariantCulture), int.Parse(at[1], CultureInfo.InvariantCulture))
+            : throw new InvalidOperationException($"The page shows no button {name}: {found.Error}");
+    }
 
     /// <summary>Presses the button named <paramref name="name"/> in the window of <paramref name="pid"/>.</summary>
     public static async Task PressAsync(OwnSession session, int pid, string name, CancellationToken cancel)

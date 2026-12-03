@@ -56,7 +56,23 @@ public sealed class BridgeTests
         };
 
         Assert.Equal(answer, answer.Contains("\"error\":\"*\"", StringComparison.Ordinal) ? AnyError(answered) : answered);
-        Assert.Equal(answer.Contains("\"error\":", StringComparison.Ordinal) ? 1 : 0, log.Entries.Count(entry => entry.Level == LogLevel.Error));
+        Assert.Equal(answer.Contains("\"error\":", StringComparison.Ordinal) ? 1 : 0, log.Entries.Count(entry => entry.Level >= LogLevel.Warning));
+    }
+
+    // A call the bridge or the host refuses, as one whose look is gone, is a warning in thermi's log, and one the host did
+    // not expect an error; either says its method and id, never its arguments, which may hold an imported look's text,
+    // and which a report's zip would carry off.
+    [Fact]
+    public async Task AFailedCallIsLoggedByItsKindWithoutItsArguments()
+    {
+        var bridge = DispatchProxy.Create<IWindowBridge, CannedBridge>();
+        var log = new ListLogger();
+
+        await PageBridge.AnswerAsync(bridge, """{"id":"a:1","method":"deleteLook","args":["secret look"]}""", log);
+        await PageBridge.AnswerAsync(bridge, """{"id":"a:2","method":"copy","args":["secret text"]}""", log);
+
+        Assert.Equal([LogLevel.Warning, LogLevel.Error], log.Entries.Select(entry => entry.Level));
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("secret", StringComparison.Ordinal));
     }
 
     // Every type a call takes or answers, and every event's value, is one the bridge's JSON knows: one it lacks fails each
@@ -173,6 +189,7 @@ public sealed class BridgeTests
             nameof(IWindowBridge.Undo) => Task.FromException<Undone?>(new InvalidOperationException("Boom")),
             nameof(IWindowBridge.Chart) => throw new ArgumentException("Boom", nameof(args)),
             nameof(IWindowBridge.DeleteLook) => throw new KeyNotFoundException("Boom"),
+            nameof(IWindowBridge.Copy) => Task.FromException<bool>(new IOException("Boom")),
             nameof(IWindowBridge.Fix) => Task.FromResult(args![0] is HostFix.AddCliToPath ? FixAnswer.Refused : FixAnswer.Done),
             _ => Task.CompletedTask,
         };

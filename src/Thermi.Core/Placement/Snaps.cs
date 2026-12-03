@@ -189,8 +189,8 @@ public static class Snaps
     /// <summary>
     /// Where an overlay dragged to <paramref name="at"/> drops. With its middle on a horizontal taskbar, onto that taskbar,
     /// wherever along it; else onto the nearest mark within <see cref="Reach"/> at its monitor's scale, counting a top
-    /// corner's as reaching up to the work area's top, but below a top bar that holds no overlay, as the Mac's menu bar;
-    /// else, with its edge facing a taskbar within that reach of it, onto that taskbar, but a top bar that holds none; or
+    /// corner's as reaching up to the work area's top, but below a menu bar (<see cref="Screen.MenuBar"/>); else, with its
+    /// edge facing a taskbar within that reach of it, onto that taskbar, but a menu bar; or
     /// null, for a free drop. On a taskbar it goes to a mark of that taskbar within reach along it, or stays where it was
     /// dropped along it. <paramref name="magnets"/> off, as with Alt held, no mark and no reach pulls it.
     /// </summary>
@@ -221,7 +221,7 @@ public static class Snaps
                 .OrderBy(mark => mark.Distance)
                 .Select(mark => mark.Snap)
                 .FirstOrDefault()
-            ?? (bars.FirstOrDefault(each => InBand(box, each.Bar, each.Screen) && !Roomless(each.Screen)) is { Screen: { } near }
+            ?? (bars.FirstOrDefault(each => InBand(box, each.Bar, each.Screen) && !each.Screen.MenuBar) is { Screen: { } near }
                 ? Onto(near, at, width, height, magnets)
                 : null);
     }
@@ -272,12 +272,12 @@ public static class Snaps
     }
 
     // A top corner's mark sits below a maximized window's caption buttons, so a drop between it and the work area's top,
-    // toward the corner itself, counts as on it; below a top bar that holds no overlay, as the Mac's menu bar, the person
-    // put it by the bar, which takes none, so it stays where it was let go.
+    // toward the corner itself, counts as on it; below a menu bar, which takes none, the person put it by the bar, so it
+    // stays where it was let go.
     private static int Distance((SnapConfig Snap, Position At) mark, Position at, Screen screen)
     {
         var above = mark.Snap.Spot is SnapSpot.TopLeft or SnapSpot.TopRight && at.Y < mark.At.Y && at.Y >= mark.At.Y - Scaled(BelowTop, screen);
-        return above && Roomless(screen) ? int.MaxValue : Math.Max(Math.Abs(mark.At.X - at.X), above ? 0 : Math.Abs(mark.At.Y - at.Y));
+        return above && screen.MenuBar ? int.MaxValue : Math.Max(Math.Abs(mark.At.X - at.X), above ? 0 : Math.Abs(mark.At.Y - at.Y));
     }
 
     /// <summary>
@@ -343,8 +343,6 @@ public static class Snaps
     // A bar at the top whose parts leave rooms for overlays; the Mac's menu bar, all one part, holds none.
     private static bool Cornered(Screen screen) =>
         TaskbarOf(screen) is { } bar && bar.Bottom <= Clear(screen).Top && BarParts.Any(screen) && BarParts.Fits(screen, bar, 1);
-
-    private static bool Roomless(Screen screen) => TaskbarOf(screen) is { } bar && bar.Bottom <= Clear(screen).Top && !BarParts.Fits(screen, bar, 1);
 
     /// <summary>
     /// Where a free overlay at <paramref name="free"/> shows, whole and off any taskbar: inside the work area of the monitor

@@ -10,6 +10,13 @@ using Thermi.Core.Settings;
 
 namespace Thermi.App.Gestures;
 
+/// <summary>
+/// A press as the overlay's picture tells it, in its pixels, and how many of the screen's units each of them is: one on
+/// Windows, a half on a Mac's Retina monitor, which shows two of the picture's pixels in a point, and thermi's over the
+/// monitor's on a Linux desktop of mixed scales.
+/// </summary>
+internal readonly record struct PressedPixels(PressedOn On, double PerPixel);
+
 /// <summary>What a press on an overlay reaches of its OS and of the other overlays, which each host gives its own way.</summary>
 internal interface IPressHost
 {
@@ -102,16 +109,19 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
     /// <summary>
     /// A press on <paramref name="overlay"/> at <paramref name="at"/>, drawn <paramref name="size"/> big at
     /// <paramref name="scale"/>: on its corner, its edge, or the item it is on, in its pill and its own place, on its pill's
-    /// label or not, <paramref name="on"/> in the screen's units, as the overlay's size and corner. On a pill it starts the
-    /// wait for the hold that lifts the pill, or the item alone as Core's <see cref="DesktopGestures.Grip"/> says;
-    /// <paramref name="show"/> shows what the drag carries.
+    /// label or not, as <paramref name="pressed"/>'s picture tells. On a pill it starts the wait for the hold that lifts the
+    /// pill, or the item alone as Core's <see cref="DesktopGestures.Grip"/> says; <paramref name="show"/> shows what the
+    /// drag carries.
     /// </summary>
-    public void Press(OverlayConfig overlay, Size size, float scale, IReadOnlyList<Screen> screens, PressedOn on, Position at, Func<Carried?, IDragShow> show)
+    public void Press(
+        OverlayConfig overlay, Size size, float scale, IReadOnlyList<Screen> screens, PressedPixels pressed, Position at, Func<Carried?, IDragShow> show)
     {
         Let();
+        var (on, by) = (pressed.On, pressed.PerPixel);
         var carried = DesktopGestures.Grip(settings.Config, on.Item, on.OnLabel);
         var held = InCorner(overlay, size, scale, at, host.Cursor()) ? Held.Corner : carried is null ? Held.Edge : Held.Pill;
-        var (box, gap) = carried is { Alone: true } ? (Rect(on.Place), Rect(on.Alone)) : (Rect(on.Pill), Rect(on.Pill));
+        // The picture's pixels to the screen's units, as the drag carries what it lifts on the screen, by the overlay's corner.
+        var (box, gap) = carried is { Alone: true } ? (Rect(on.Place, by), Rect(on.Alone, by)) : (Rect(on.Pill, by), Rect(on.Pill, by));
         var start = new DragStart(held, carried, box, gap, at, size, scale);
         Drag = new DesktopDrag(index, settings, start, screens, show(carried), host.Settle) { Copy = host.Pressed.Shows is { Copy: true } copy ? copy : null };
         _pressed = host.Time.GetTimestamp();
@@ -312,5 +322,6 @@ internal sealed class OverlayPress(int index, Settings settings, IPressHost host
         return x >= size.Width - side && y >= size.Height - side && x < size.Width && y < size.Height;
     }
 
-    private static RectangleF Rect(PillBox box) => new((float)box.Left, (float)box.Top, (float)box.Width, (float)box.Height);
+    private static RectangleF Rect(PillBox box, double by) =>
+        new((float)(box.Left * by), (float)(box.Top * by), (float)(box.Width * by), (float)(box.Height * by));
 }

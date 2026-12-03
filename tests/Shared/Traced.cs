@@ -56,6 +56,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>On a Mac, the settings window heard which hotkeys the overlay could not take, about its status as a number.</summary>
     public const string HotkeyStatus = "hotkey-status";
 
+    /// <summary>On a Mac, the overlay let its hotkeys rest while a hotkey's row records, about <c>on</c>, or took them again, about <c>off</c>.</summary>
+    public const string HotkeysRest = "hotkeys-rest";
+
     /// <summary>
     /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through: an overlay takes a press
     /// only over what it draws, so a press before this line reaches what is under it.

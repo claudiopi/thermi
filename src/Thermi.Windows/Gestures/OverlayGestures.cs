@@ -81,12 +81,15 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
     /// <summary>A press on <paramref name="overlay"/> at <paramref name="at"/>, on the item it is on, or its edge or corner.</summary>
     public void Press(OverlayConfig overlay, PaintedOverlay painted, IReadOnlyList<Screen> screens, PressedOn on, Position at) =>
-        _press.Press(overlay, painted.Size, painted.Scale, screens, on, at, carried => new WindowDragShow(_hwnd, painted.Scale, carried switch
-        {
-            { Alone: true } alone => () => ItemPicture(alone.Item, painted),
-            { } pill => () => PillPicture(pill.Item, painted),
-            _ => null,
-        }));
+        _press.Press(overlay, painted.Size, painted.Scale, screens, new PressedPixels(on, 1), at, carried => new WindowDragShow(
+            _hwnd,
+            painted.Scale,
+            carried switch
+            {
+                { Alone: true } alone => () => ItemPicture(alone.Item, painted),
+                { } pill => () => PillPicture(pill.Item, painted),
+                _ => null,
+            }));
 
     /// <summary>The hold's timer woke the overlay: the pill lifts once the clock says the press held long enough, or it waits on.</summary>
     public void Hold() => _press.Hold();

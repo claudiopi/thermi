@@ -121,6 +121,7 @@ internal static class OverlayState
         {
             Taskbar = Rect("taskbar"),
             Start = Rect("taskbarStart"),
+            MenuBar = true,
         };
     }
 }

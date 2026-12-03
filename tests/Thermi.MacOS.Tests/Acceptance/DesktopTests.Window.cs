@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Thermi.Core.Messages;
 using Thermi.Core.Settings;
@@ -215,6 +216,37 @@ public sealed partial class DesktopTests
         Assert.False(other.IsCompleted, "The window showed another item for a program not thermi's.");
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
         Assert.Equal(new[] { thermi.Id, window }.Order(), await ThermisAsync(mac, cancel));
+    }
+
+    // While a hotkey's row of the open window records, the overlay's hotkeys rest, and the window still shows the one another
+    // program holds: the first status it hears after the row started recording is the one Esc's take gives. The row records
+    // again and the window closes, which takes them again too, as one that dies while recording asks nothing: Ctrl+Alt+F9
+    // then shows the overlay it hid. The status and the rests and takes the overlay said.
+    private static async Task<(long Status, string[] Rests)> RestsWhileARowRecordsAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel)
+    {
+        var window = int.Parse(await LooksAsync(mac, $"pgrep -P {thermi.Id} -x thermi", cancel), CultureInfo.InvariantCulture);
+        await Input.KeyAsync(mac.Session, Input.Comma, cancel, Input.Command);
+        var (cardX, cardY) = await WindowPage.CenterAsync(mac.Session, window, Texts.English.Of(WindowText.HotkeysField), cancel);
+        await Input.ClickAsync(mac.Session, cardX, cardY, cancel);
+        var (rowX, rowY) = await WindowPage.CenterAsync(mac.Session, window, Texts.English.Of(WindowText.HotkeyToggle), cancel);
+        var told = Traced.NextAsync(thermi.Error, Traced.HotkeyStatus, cancel);
+        var rests = new List<string>();
+        async Task SaidAsync(Func<Task> act)
+        {
+            var said = Traced.NextAsync(thermi.Error, Traced.HotkeysRest, cancel);
+            await act();
+            rests.Add((await said).About);
+        }
+
+        await SaidAsync(() => Input.ClickAsync(mac.Session, rowX, rowY, cancel));
+        await SaidAsync(() => Input.KeyAsync(mac.Session, Input.Escape, cancel));
+        var status = long.Parse((await told).About, CultureInfo.InvariantCulture);
+        await SaidAsync(() => Input.ClickAsync(mac.Session, rowX, rowY, cancel));
+        await SaidAsync(() => Input.KeyAsync(mac.Session, Input.W, cancel, Input.Command));
+        var shown = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
+        await Input.KeyAsync(mac.Session, Input.F9, cancel, Input.ControlOption);
+        await shown;
+        return (status, [.. rests]);
     }
 
     private static byte[] Framed(byte kind, byte[] payload)

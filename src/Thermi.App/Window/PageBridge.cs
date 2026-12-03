@@ -69,7 +69,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     /// <summary>The answer every OS's host posts back to a call of the page on <paramref name="bridge"/>; a call that fails is logged.</summary>
     public static Task<string> AnswerAsync(IWindowBridge bridge, string call, ILogger log) =>
-        BridgeCalls.AnswerAsync(bridge, call, error => log.PageCallFailed(call, error));
+        BridgeCalls.AnswerAsync(bridge, call, log.PageCallFailed);
 
     /// <summary>
     /// A fresh snapshot, or with none an echo's end, on the window's thread: kept for the charts and the catalog, given to the finder, and the page
@@ -93,9 +93,10 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         }
     }
 
-    /// <summary>The monitors, the taskbars or a setting of the desktop changed: the page reads all again.</summary>
+    /// <summary>The monitors, the taskbars, a setting of the desktop or the overlay changed: the page and the overlay's hotkeys are read again.</summary>
     public void DesktopChanged()
     {
+        _watch.AskHotkeys();
         _lightTaskbar = _host.LightTaskbar();
         Tell();
     }
@@ -388,7 +389,9 @@ internal partial class PageBridge : IWindowBridge, IDisposable
             _texts = _host.Desktop.Words(Core.Translations.Texts.For(_editor.Config.Language, CultureInfo.CurrentUICulture));
         }
 
+        // The hotkeys are asked once the overlay took them again, not now.
         _watch.Edited();
-        DesktopChanged();
+        _lightTaskbar = _host.LightTaskbar();
+        Tell();
     }
 }

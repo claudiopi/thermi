@@ -99,24 +99,6 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 }
 
 /// <summary>
-/// What the menus show besides the settings: the hide flag, the file's and the service's state, the last desktop gesture's age,
-/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
-/// </summary>
-public sealed record MenuState(
-    bool HideOverlays,
-    bool FileBroken,
-    ServiceState Service,
-    TimeSpan? SinceGesture,
-    IReadOnlyList<StyleConfig> SavedLooks,
-    bool UpdateReady)
-{
-    public IReadOnlyList<Screen> Screens { get; init; } = [];
-
-    /// <summary>Whether the host can put an overlay's picture on the clipboard, which its menu offers only then.</summary>
-    public bool CanCopy { get; init; } = true;
-}
-
-/// <summary>
 /// thermi's menu and each overlay's, as data in their order, so both are built in one place. thermi's default entry is the
 /// way back for hidden overlays when there is one, else "Settings…", which is an overlay's too, unless it opens on a pill,
 /// whose "Edit" opens the window on its item.
@@ -276,7 +258,8 @@ public static class Menus
         }
 
         rows.Add(new MenuRow(MenuEntry.Lock, shown.Locked));
-        rows.AddRange(state.Screens.Count > 1 || shown.Mirror is not null ? [new MenuRow(MenuEntry.Mirror, shown.Mirror is not null)] : []);
+        var mirrors = state.CanMirror && (state.Screens.Count > 1 || shown.Mirror is not null);
+        rows.AddRange(mirrors ? [new MenuRow(MenuEntry.Mirror, shown.Mirror is not null)] : []);
         return rows;
     }
 
