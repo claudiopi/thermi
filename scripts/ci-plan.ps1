@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
     What a CI run must check, which its first job asks: on a pull request, the jobs its change can affect; on a push to
-    main, nothing when the pull request it merged was checked green on the same tree; everything else runs everything.
+    main, nothing when the pull request it merged was checked green on the same tree, all of it or on main's green run
+    before; everything else runs everything.
     Writes the scope, the jobs that run and the run whose results stand for this one to $GITHUB_OUTPUT, and the scope, the
     tree checked and its base to TestResults/plan/plan.json, for a later push to main to read. -Changed, a file of the
     changed paths, one a line, writes a pull request's plan as JSON to -Out, and asks GitHub nothing.
@@ -54,8 +55,9 @@ function Get-Jobs([string]$Scope, [bool]$PullRequest) {
 }
 
 # The pull request run that stands for this push to main: the last run on the head of the pull request it merged, green,
-# which checked, as its plan wrote, GitHub's merge into main of the very tree main now holds. $null when anything says
-# otherwise or GitHub cannot tell, and then everything runs.
+# which checked, as its plan wrote, GitHub's merge into main of the very tree main now holds; a run that checked less than
+# everything stands only on main's green run before. $null when anything says otherwise or GitHub cannot tell, and then
+# everything runs.
 function Get-CheckedRun([string]$Sha) {
     $repo = $env:GITHUB_REPOSITORY
     $merged = Invoke-Gh api "repos/$repo/commits/$Sha/pulls" | Where-Object merge_commit_sha -eq $Sha | Select-Object -First 1

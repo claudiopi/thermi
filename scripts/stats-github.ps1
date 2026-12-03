@@ -4,7 +4,7 @@
     The CI's side of the dashboard, which the 📊 Stats dashboard job runs once the other jobs handed it what they measured:
     what GitHub knows of the run, its jobs' times and results, the open bugs and update PRs, the last Bug hunt's results
     and main's history, saved beside the rest under TestResults/stats. -Push adds this run to the `stats` branch's
-    history and badges, on a push to main alone.
+    history and badges, on a push to main alone, unless the branch already holds a later commit of main's.
     What GitHub cannot answer is left out, and the dashboard shows it as missing; GH_TOKEN reads, and with -Push writes.
 #>
 param(
@@ -20,11 +20,12 @@ $repo = $env:GITHUB_REPOSITORY
 $history = Join-Path $Results 'stats-history.json'
 New-Item -ItemType Directory -Force $stats | Out-Null
 
-# A call whose failure leaves its part of the dashboard missing, never the job failed.
+# A call whose failure leaves what it would have told unknown, never the job failed: a part of the dashboard missing, or
+# a run published that a later commit's already had.
 function Invoke-Gh {
     $output = gh @args 2>&1
     if ($LASTEXITCODE -eq 0) { return $output }
-    Write-Host "::warning::gh $($args[0..1] -join ' ') failed, so the dashboard shows its part as missing: $output"
+    Write-Host "::warning::gh $($args[0..1] -join ' ') failed, so what it would tell stays unknown: $output"
 }
 
 # The stats branch's tip into a folder, or an empty folder when the branch is not there yet; its stats.json as the history.

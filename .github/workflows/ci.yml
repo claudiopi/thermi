@@ -2,7 +2,8 @@ name: "✅ CI · PRs and pushes to main"
 
 # The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
 # request that changes docs or the page alone runs only the jobs that read them, a push to main whose tree a pull
-# request's run already checked green runs nothing again, and anything else, a Stress round among them, runs every job.
+# request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
+# anything else, a Stress round among them, runs every job.
 # The one required check, CI gate, passes only when each job the plan ran passed and every other was skipped.
 on:
   pull_request:
@@ -50,7 +51,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # A pull request's run checks out GitHub's merge of it into its base, whose two parents tell what it changes.
+          # A pull request's run checks out GitHub's merge of it into its base, whose two parents tell what it changes; a
+          # push to main, its commit and the one before, whose run a narrowed pull request's run stands on.
           fetch-depth: 2
       - id: plan
         env:
