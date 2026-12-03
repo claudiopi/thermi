@@ -109,6 +109,58 @@ The overlay, the settings window and thermi-cli.
 | System.CommandLine | MIT | https://github.com/dotnet/dotnet |
 | System.Diagnostics.DiagnosticSource | MIT | https://github.com/dotnet/dotnet |
 
+## thermi-sensors on macOS
+
+The sensor service, inside thermi.app.
+
+| Library | License | Source |
+| --- | --- | --- |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
+| System.CommandLine | MIT | https://github.com/dotnet/dotnet |
+
+## thermi on macOS
+
+thermi.app: the overlay, the menu bar's items and the settings window.
+
+| Library | License | Source |
+| --- | --- | --- |
+| Microsoft.Extensions.AI.Abstractions | MIT | https://github.com/dotnet/extensions |
+| Microsoft.Extensions.DependencyInjection | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.DependencyInjection.Abstractions | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Logging | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Logging.Abstractions | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Options | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
+| Microsoft.macOS 26.5, .NET for macOS, self-contained | MIT | https://github.com/dotnet/macios |
+| ModelContextProtocol.Core | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
+| Serilog | Apache-2.0 | https://github.com/serilog/serilog |
+| Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
+| Serilog.Sinks.File | Apache-2.0 | https://github.com/serilog/serilog-sinks-file |
+| System.CommandLine | MIT | https://github.com/dotnet/dotnet |
+| System.Diagnostics.DiagnosticSource | MIT | https://github.com/dotnet/dotnet |
+
+## thermi-cli on macOS
+
+The agents' command line, inside thermi.app.
+
+| Library | License | Source |
+| --- | --- | --- |
+| Microsoft.Extensions.AI.Abstractions | MIT | https://github.com/dotnet/extensions |
+| Microsoft.Extensions.DependencyInjection | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.DependencyInjection.Abstractions | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Logging | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Logging.Abstractions | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Options | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
+| Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
+| ModelContextProtocol.Core | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
+| Serilog | Apache-2.0 | https://github.com/serilog/serilog |
+| Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
+| Serilog.Sinks.File | Apache-2.0 | https://github.com/serilog/serilog-sinks-file |
+| System.CommandLine | MIT | https://github.com/dotnet/dotnet |
+| System.Diagnostics.DiagnosticSource | MIT | https://github.com/dotnet/dotnet |
+
 ## The MSIs
 
 The custom actions each MSI carries and runs while it installs, and the pages it shows.
@@ -120,7 +172,7 @@ The custom actions each MSI carries and runs while it installs, and the pages it
 
 ## The settings window's page
 
-Built into thermi.exe, and beside thermi on Linux; only what the page imports ends up in it.
+Built into thermi.exe and thermi.app, and beside thermi on Linux; only what the page imports ends up in it.
 
 | Library | License | Source |
 | --- | --- | --- |
@@ -218,7 +270,7 @@ Built into thermi.exe, and beside thermi on Linux; only what the page imports en
 
 What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as https://github.com/dotnet/dotnet/blob/v10.0.14/src/runtime/THIRD-PARTY-NOTICES.TXT, and Windows Forms' in https://github.com/dotnet/dotnet/blob/v10.0.14/src/winforms/THIRD-PARTY-NOTICES.TXT.
 
-thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries GirCore binds come from the distribution, as the packages' dependencies.
+thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries GirCore binds come from the distribution, as the packages' dependencies; on macOS, the frameworks .NET for macOS binds come with macOS.
 
 ## License texts
 
@@ -1011,7 +1063,7 @@ That's all there is to it!
 
 ### MIT, text 1 of 16
 
-@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained; Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
+@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained; Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained; Microsoft.macOS 26.5, .NET for macOS, self-contained; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
 
 ````text
 Copyright (c) .NET Foundation and Contributors

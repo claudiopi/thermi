@@ -235,7 +235,7 @@ public sealed partial class DesktopTests
     private static async Task<string?> TheyHideAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
     {
         var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
-        await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
+        await mac.MenuClickAsync(thermi, pill, cancel);
         var rows = Menus.OfOverlay(ThermiConfig.New, 0, Running, OverlayConfig.First.Items[0].Id).ToList();
         await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.HideOverlays), cancel);
         await hidden;

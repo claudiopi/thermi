@@ -464,8 +464,10 @@ jobs:
           }
       # The cask as Homebrew installs it, from a tap of the job's own: the app in Applications, thermi-cli linked onto the
       # PATH and thermi register run; a reinstall, which unregisters and registers again, keeps Open at login off as the
-      # person left it; and the uninstall takes both agents out. Signed ad hoc, the app runs only unquarantined, until a
-      # notarized one passes Gatekeeper as it is.
+      # person left it; and the uninstall takes both agents out. Homebrew quarantines every cask's download, which Gatekeeper
+      # refuses for an app signed ad hoc until a person approves it: the download is marked approved, as that person's
+      # would be, and Homebrew keeps a mark already there for the install and the reinstall, until a notarized app passes
+      # Gatekeeper as it is.
       - name: Install thermi with its cask
         shell: pwsh
         env:
@@ -476,7 +478,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $casks = New-Item -ItemType Directory -Force (Join-Path "$(brew --repository thermi/ci)".Trim() 'Casks')
           Copy-Item artifacts/macos/tap/Casks/thermi.rb $casks
-          brew install --cask --no-quarantine thermi/ci/thermi
+          brew fetch --cask thermi/ci/thermi
+          if ($LASTEXITCODE -ne 0) { '::error::brew fetch --cask failed.'; exit 1 }
+          $download = "$(brew --cache --cask thermi/ci/thermi)".Trim()
+          $flags, $rest = "$(xattr -p com.apple.quarantine $download)".Trim() -split ';', 2
+          # Bit 0x40 of the quarantine's flags is the person's approval, which Homebrew carries to the app it installs.
+          xattr -w com.apple.quarantine ('{0:x4};{1}' -f ([Convert]::ToInt32($flags, 16) -bor 0x40), $rest) $download
+          if ($LASTEXITCODE -ne 0) { "::error::Homebrew's download '$download' could not be marked approved."; exit 1 }
+          brew install --cask thermi/ci/thermi
           if ($LASTEXITCODE -ne 0) { '::error::brew install --cask failed.'; exit 1 }
           $cli = (Get-Command thermi-cli -ErrorAction SilentlyContinue).Source
           $linked = if ($cli) { "$((Get-Item $cli).ResolvedTarget)" } else { '' }
@@ -490,7 +499,7 @@ jobs:
             Start-Sleep -Milliseconds 500
           }
           & thermi-cli start-with-windows off
-          brew reinstall --cask --no-quarantine thermi/ci/thermi
+          brew reinstall --cask thermi/ci/thermi
           $reinstalled = $LASTEXITCODE
           $kept = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
           brew uninstall --cask thermi/ci/thermi
