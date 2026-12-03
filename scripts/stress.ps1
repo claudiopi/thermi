@@ -99,12 +99,16 @@ if ($Logs) {
 }
 
 if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWithOwner }
+$auth = @{ Authorization = "Bearer $(if ($env:GH_TOKEN) { $env:GH_TOKEN } else { Invoke-Gh auth token })" }
 $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
 $jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
 $Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
 $failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
-    $log = @(gh api "repos/$Repo/actions/jobs/$($job.id)/logs" 2>$null)
-    if ($LASTEXITCODE -ne 0) { $log = $null }
+    # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
+    $log = try {
+        (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs" -Headers $auth).Content -split "`n"
+    }
+    catch { $null }
     Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
 }
 $flaky = Get-Flaky @($failures) $Rounds
