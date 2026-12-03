@@ -15,20 +15,19 @@ public sealed class ContainerTests
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
         var cache = Directory.CreateDirectory(Path.Combine(session.Home, "cache")).FullName;
-        var kept = Container.Fedora.Replace(':', '-');
-        if (Container.PackageCache is { } shared && Directory.Exists(Path.Combine(shared, kept)))
+        // The folder the containers mount is the session's user's, which then deletes it with the home, as it does what
+        // the containers' root leaves in it.
+        var kept = Directory.CreateDirectory(Path.Combine(cache, Container.KeptFolder(Container.Fedora))).FullName;
+        if (Container.PackageCache is { } shared && Directory.Exists(Path.Combine(shared, Container.KeptFolder(Container.Fedora))))
         {
-            Copy(Path.Combine(shared, kept), Path.Combine(cache, kept));
+            Copy(Path.Combine(shared, Container.KeptFolder(Container.Fedora)), kept);
         }
 
-        await using var first = await Container.BootAsync(session, Container.Fedora, session.Home, cache, cancel);
-
-        // dnf from the cache alone, its indexes and packages, in a container cut off every network.
-        var script = $"{Container.KeepsRpms.ReplaceLineEndings("\n")}\n/usr/local/sbin/thermi-dnf-in && /usr/bin/dnf --cacheonly install -y systemd";
-        var offline = await session.RunAsync(
-            "docker",
-            ["run", "--rm", "--network", "none", .. Container.Kept(Container.Fedora, cache), Container.Fedora, "bash", "-euo", "pipefail", "-c", script],
-            cancel: cancel);
+        // dnf from the cache alone, its indexes and packages, once the container is cut off every network: systemd, which its
+        // boot installed, laid down again from the package the boot kept.
+        await using var pc = await Container.BootAsync(session, Container.Fedora, session.Home, cache, cancel);
+        await pc.OfflineAsync(cancel);
+        var offline = await pc.RunAsync("/usr/local/sbin/thermi-dnf-in && /usr/bin/dnf --cacheonly reinstall -y systemd", cancel);
 
         Assert.True(offline.Exit == 0, $"dnf, with no network, from what the first container kept: {offline.Out}{offline.Error}");
     }
