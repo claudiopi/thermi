@@ -126,7 +126,7 @@ internal sealed class TestMac : IAsyncDisposable
     /// </summary>
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
-        var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Y}");
+        var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
         var heard = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && pointer.About == spot, cancel);
         await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
         await heard.ConfigureAwait(false);
