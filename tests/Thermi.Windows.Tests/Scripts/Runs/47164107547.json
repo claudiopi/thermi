@@ -1,5 +1,8 @@
 {
+  "id": 47164107547,
   "run_attempt": 1,
+  "event": "pull_request",
+  "newest": 47164107547,
   "jobs": [
     {
       "id": 144460115275,

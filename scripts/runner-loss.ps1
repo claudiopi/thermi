@@ -29,14 +29,17 @@ function Invoke-Gh {
     $said | ConvertFrom-Json -AsHashtable
 }
 
-# The run's attempt, its first attempt's jobs, and the annotations of each that failed, as the API answers them.
+# The run's attempt and event, the newest CI run of its branch, its first attempt's jobs, and the annotations of each that
+# failed, as the API answers them.
 function Read-Run([string]$Repo, [string]$Id) {
+    $run = Invoke-Gh api "repos/$Repo/actions/runs/$Id"
+    $newest = (Invoke-Gh api "repos/$Repo/actions/workflows/$($run.workflow_id)/runs?branch=$([uri]::EscapeDataString($run.head_branch))&event=$($run.event)&per_page=1").workflow_runs
     $jobs = @((Invoke-Gh api "repos/$Repo/actions/runs/$Id/attempts/1/jobs?per_page=100").jobs)
     $annotations = @{}
     foreach ($job in $jobs | Where-Object { $_.conclusion -notin 'success', 'skipped' }) {
         $annotations["$($job.id)"] = @(Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations")
     }
-    @{ run_attempt = (Invoke-Gh api "repos/$Repo/actions/runs/$Id").run_attempt; jobs = $jobs; annotations = $annotations }
+    @{ id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest[0].id; jobs = $jobs; annotations = $annotations }
 }
 
 # The names of the jobs the first attempt lost for want of a runner, or none when any other job failed: one that ran a
@@ -61,8 +64,10 @@ if ($Explain) {
     }
     exit 0
 }
-if (-not $jobs -or $read.run_attempt -ne 1) {
-    Write-Host 'Nothing to rerun: a job failed that had a runner, none was lost, or the run was rerun already.'
+# A pull request's runs share one concurrency group, so its older run's rerun would cancel the newer, which checks its head.
+$superseded = $read.event -eq 'pull_request' -and $read.newest -ne $read.id
+if (-not $jobs -or $read.run_attempt -ne 1 -or $superseded) {
+    Write-Host 'Nothing to rerun: a job failed that had a runner, none was lost, the run was rerun already, or a newer one stands.'
     exit 0
 }
 if ($summary) {

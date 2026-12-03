@@ -990,7 +990,7 @@ jobs:
     if: ${{ always() && !inputs.round }}
     needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     permissions:
       contents: read
       actions: read
@@ -999,12 +999,15 @@ jobs:
       # A later attempt says which jobs its first found no runner for, as .github/workflows/runner-loss.yml reruns them;
       # what it cannot tell never fails the gate.
       - if: github.run_attempt > 1
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: scripts
       - if: github.run_attempt > 1
         continue-on-error: true
+        timeout-minutes: 1
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
