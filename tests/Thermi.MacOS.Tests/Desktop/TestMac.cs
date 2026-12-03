@@ -134,7 +134,15 @@ internal sealed class TestMac : IAsyncDisposable
         {
             var next = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && Spot(pointer) == spot, cancel);
             await Input.ArriveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
-            heard = Traced.Of(await next.ConfigureAwait(false));
+            try
+            {
+                heard = Traced.Of(await next.ConfigureAwait(false));
+            }
+            catch (TimeoutException unheard)
+            {
+                var front = await Screen.FrontAsync(Session, CancellationToken.None).ConfigureAwait(false);
+                throw new TimeoutException($"thermi, of pid {thermi.Id}, never heard the pointer come to {spot}, with the app of pid {front} in front.", unheard);
+            }
         }
 
         if (heard!.About.EndsWith(" takes", StringComparison.Ordinal))
