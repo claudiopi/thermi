@@ -31,13 +31,14 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     private readonly Action<Action> _post;
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _told = new();
+    private readonly WindowHeld<LinkConnection> _window;
     private Socket? _listener;
-    private LinkConnection? _window;
     private long _hotkeys = Core.Hotkeys.Status(null, Core.HotkeyFailures.None);
 
     public WindowChannel(ILogger log, TimeProvider time, bool traced, Action<Action> post)
     {
         (_log, _time, _traced, _post) = (log, time, traced, post);
+        _window = new WindowHeld<LinkConnection>(() => _post(() => Rest(false)));
     }
 
     /// <summary>The window connected or left, on AppKit's thread.</summary>
@@ -57,7 +58,8 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     /// <summary>
     /// The window's ask that the hotkeys rest while a hotkey's row records, so its keys reach the window, or are taken
-    /// again, on AppKit's thread; a window that leaves takes them again, as one that dies while recording never asks.
+    /// again, on AppKit's thread; a window that leaves or another takes the place of takes them again, as one that dies while
+    /// recording never asks.
     /// </summary>
     public Action<bool> Rest { get; set; } = _ => { };
 
@@ -77,10 +79,10 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         _ = LinkSockets.AcceptAsync(_listener, ServeAsync, () => Refused(_log), _stop.Token);
     }
 
-    public bool WindowOpen() => Volatile.Read(ref _window) is not null;
+    public bool WindowOpen() => _window.Window is not null;
 
     public bool Send(WindowMessage message, bool front) =>
-        Volatile.Read(ref _window) is { } window && window.Write(new LinkFrame(LinkKind.Message, front, WindowMessages.Encode(message)));
+        _window.Window is { } window && window.Write(new LinkFrame(LinkKind.Message, front, WindowMessages.Encode(message)));
 
     /// <summary>
     /// Which hotkeys the overlay could not take, as <see cref="Core.Hotkeys.Status"/> says it, told to the open window and to
@@ -91,7 +93,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         lock (_told)
         {
             _hotkeys = status;
-            Volatile.Read(ref _window)?.Write(LinkFrame.Hotkeys(status));
+            _window.Window?.Write(LinkFrame.Hotkeys(status));
         }
     }
 
@@ -114,7 +116,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     {
         _stop.Cancel();
         _listener?.Dispose();
-        Volatile.Read(ref _window)?.Dispose();
+        _window.Window?.Dispose();
         _stop.Dispose();
     }
 
@@ -152,9 +154,8 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
                 isWindow = Serve(connection, frame, isWindow);
             }
 
-            if (isWindow && Interlocked.CompareExchange(ref _window, null, connection) == connection)
+            if (isWindow && _window.Left(connection))
             {
-                _post(() => Rest(false));
                 _post(Changed);
             }
         }
@@ -199,7 +200,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     {
         lock (_told)
         {
-            Interlocked.Exchange(ref _window, window)?.Dispose();
+            _window.Hello(window)?.Dispose();
             window.Write(LinkFrame.Hotkeys(_hotkeys));
         }
 

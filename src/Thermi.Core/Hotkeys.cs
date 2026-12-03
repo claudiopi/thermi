@@ -249,6 +249,9 @@ public static class Hotkeys
         return hash;
     }
 
+    /// <summary>The bit of <see cref="HotkeyFailures"/> that says the hotkey of <paramref name="role"/> failed.</summary>
+    public static HotkeyFailures FailureOf(HotkeyRole role) => (HotkeyFailures)(1 << (int)role);
+
     /// <summary>The overlay's answer: the hash of the hotkeys it tried in the upper 32 bits, and which failed in the low five.</summary>
     public static long Status(HotkeysConfig? tried, HotkeyFailures failed) => ((long)Hash(tried) << 32) | ((long)failed & FailureBits);
 

@@ -95,7 +95,7 @@ internal sealed class HotkeyRegistry(HWND hwnd) : IDisposable
         {
             if (!Take(IdOf(role), Hotkeys.Of(hotkeys, role)))
             {
-                _failed |= (HotkeyFailures)(1 << (int)role);
+                _failed |= Hotkeys.FailureOf(role);
             }
         }
     }
