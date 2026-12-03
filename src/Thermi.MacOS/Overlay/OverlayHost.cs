@@ -111,6 +111,7 @@ internal sealed partial class OverlayHost : IDisposable
         Listen();
         _feed.Received += (_, _) => Post(Record);
         Settings.Changed += (_, _) => Post(SettingsChanged);
+        Settings.LiveChanged += (_, _) => Post(Repaint); // What the settings window shows before its write lands.
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         Monitors();
