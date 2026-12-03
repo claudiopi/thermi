@@ -36,20 +36,20 @@ public sealed class StressTests : IDisposable
             "2026-12-02T20:47:22.9409300Z ##[error]Process completed with exit code 1.",
         ]);
         Save("3 Settings page on Linux", [
-            "2026-12-02T00:53:32.0660655Z     Error Context: test-results/Linux-every-extension-off-webkit/error-context.md",
+            "2026-12-02T00:53:32.0660655Z     Error Context: results/Linux-every-extension-off-webkit/error-context.md",
             "2026-12-02T00:53:32.0661144Z ",
             "2026-12-02T00:53:32.0661219Z   2 failed",
-            "2026-12-02T00:53:32.0661741Z     [chromium] › tests/Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ──",
-            "2026-12-02T00:53:32.0662468Z     [webkit] › tests/Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ────",
+            "2026-12-02T00:53:32.0661741Z     [chromium] › Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ──",
+            "2026-12-02T00:53:32.0662468Z     [webkit] › Linux.spec.ts:82:5 › TheWindowFollowsTheLinuxDesktop › every extension off ────",
             "2026-12-02T00:53:32.0662932Z   196 passed (8.1m)",
         ]);
         Save("3 Settings page", [
             "FAIL web page tests",
             "      1 failed",
-            "        [edge] › tests/Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
-            "  Run one test while you fix it: pwsh scripts/test.ps1 -Web tests/<file>.spec.ts -g \"<title>\"",
+            "        [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
+            "  Run one test while you fix it: pwsh scripts/test.ps1 -Web <file>.spec.ts -g \"<title>\"",
         ]);
-        Save("1 Settings page", ["FAIL web unit tests", "   FAIL  src/logic/edit.test.ts > undo > takes the last edit back"]);
+        Save("1 Settings page", ["FAIL web unit tests", "   FAIL  logic/edit.test.ts > undo > takes the last edit back"]);
         Save("2 Installers", ["FAIL web lint", "##[error]Process completed with exit code 1."]);
 
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
@@ -74,10 +74,10 @@ public sealed class StressTests : IDisposable
                 ("Thermi.Linux.Tests.Frames.FramesTests.TheFramesSocketTakesOnlyWellFormedFrames(client: Crowd)", "2", false,
                     "BrokenPipeError: [Errno 32] Broken pipe"),
                 ("Thermi.Tests.CoreTests.TheReadingHolds", "1,2,3", true, "Assert.Equal() Failure: Values differ"),
-                ("[chromium] tests/Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
-                ("[edge] tests/Quality.spec.ts › TheWindowFits › every theme", "3", false, ""),
-                ("[webkit] tests/Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
-                ("src/logic/edit.test.ts > undo > takes the last edit back", "1", false, ""),
+                ("[chromium] Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
+                ("[edge] Quality.spec.ts › TheWindowFits › every theme", "3", false, ""),
+                ("[webkit] Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
+                ("logic/edit.test.ts > undo > takes the last edit back", "1", false, ""),
             ],
             found);
     }
