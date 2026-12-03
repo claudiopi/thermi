@@ -13,6 +13,9 @@ public sealed class FramesTests
 {
     private const double Rate = 60;
 
+    // Instances and devices made and gone before the first present: on a PC's lavapipe, about the recording's 10 s.
+    private const string SlowStart = "1400";
+
     public enum Beside
     {
         /// <summary>As the package installs it: the service's own name, and the file beside the library saying whom to trust.</summary>
@@ -196,7 +199,8 @@ public sealed class FramesTests
         var recording = await session.StartAsync(Built.Program("thermi-sensors"), ["--frames", file, "--seconds", "10"], layer.Game(), cancel);
         // A recorder slow to start would miss the layer's first try, and the 2 s to its next.
         await layer.ListenedAsync(recording, cancel);
-        var (game, process) = await layer.PresentAsync(Rate, 5, cancel);
+        // A driver as slow to start as a loaded runner's, which looks at its devices for seconds before it presents.
+        var (game, process) = await layer.PresentAsync(Rate, 5, cancel, ["headless", "instances", SlowStart]);
         var (presents, _, _, _) = await LayerRun.EndOfAsync(game, cancel);
         await recording.ToEndAsync(cancel);
 
