@@ -26,7 +26,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |
-| `tests/Shared` | What the Linux tests link in: a running program's lines, thermi's traced events, the SDK's reader and the bounds of a wait. |
+| `tests/Shared` | What the Linux tests link in: a running program's lines, thermi's traced events, the SDK's reader, the bounds of a wait and what the run's tests hold in common. |
 | `src/Thermi.Settings.Web/tests` | The page's Playwright tests, with axe. |
 | `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md` | What thermi is, as a story, and how it is built, with the real names. |
 | `docs/agents` | The contract `thermi-cli` answers AI agents and other programs, with its JSON Schemas. |
