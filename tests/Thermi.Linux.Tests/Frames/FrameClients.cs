@@ -33,8 +33,8 @@ internal static class FrameClients
         """;
 
     /// <summary>
-    /// The clients of <see cref="FramesTests.Client"/>, by name: each says its process id, waits for the game's layer to
-    /// connect, then does what its row says and tells, on its last line, whether the service dropped it.
+    /// The clients of <see cref="FramesTests.Client"/>, by name, started once the service tells the game's rate: each says
+    /// its process id, then does what its row says and tells, on its last line, whether the service dropped it.
     /// </summary>
     public const string Clients = """
         import os, socket, struct, sys, time
@@ -44,6 +44,15 @@ internal static class FrameClients
             client = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
             client.connect('\0' + name)
             return client
+
+        # The service may drop a connection at any time before a send, as it refuses a seat or its process ends: a send
+        # to it fails, which says so as the connection's end does.
+        def sent(client, data):
+            try:
+                client.send(data)
+                return True
+            except (BrokenPipeError, ConnectionResetError):
+                return False
 
         def now():
             return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
@@ -62,45 +71,42 @@ internal static class FrameClients
                 return True
 
         print(f'pid {os.getpid()}', flush=True)
-        time.sleep(2)
         if mode == 'Garbage':
-            client, silent = connect(), connect()
-            client.send(b'hello')
-            said = 'dropped' if dropped(client) else 'kept'
-            print(said, 'dropped' if dropped(silent, 8) else 'kept')
+            client, silent, since = connect(), connect(), time.monotonic()
+            said = 'dropped' if not sent(client, b'hello') or dropped(client) else 'kept'
+            gone, held = dropped(silent, 8), time.monotonic() - since
+            # Dropped for its silence, the service's 5 s, and not refused a seat as it came.
+            print(said, 'kept' if not gone else 'dropped' if held >= 4 else f'dropped after {held:.1f} s')
         elif mode == 'Ahead':
             client = connect()
-            client.send(message([now() + 10_000_000_000]))
-            print('dropped' if dropped(client) else 'kept')
+            print('dropped' if not sent(client, message([now() + 10_000_000_000])) or dropped(client) else 'kept')
         elif mode == 'Flood':
             client = connect()
             client.setblocking(False)
-            end = time.monotonic() + 8
-            while time.monotonic() < end:
+            end, kept = time.monotonic() + 8, True
+            while kept and time.monotonic() < end:
                 try:
-                    client.send(message([now()] * 512))
+                    kept = sent(client, message([now()] * 512))
                 except BlockingIOError:
                     time.sleep(0.001)
-            print('flooded')
+            print('flooded' if kept else 'dropped')
         elif mode == 'Crowd':
-            # Past the second in which the game's own layer took one of the user's seats.
-            time.sleep(1.5)
             crowd = [connect() for _ in range(10)]
-            for client in crowd:
-                client.send(message([now()]))
-            print(f'kept {sum(1 for client in crowd if not dropped(client, 1))}')
+            # The service refuses a seat past the second's as it takes the connection in, before the client sends.
+            time.sleep(0.5)
+            print(f'kept {sum(1 for client in crowd if sent(client, message([now()])) and not dropped(client, 1))}')
         elif mode == 'Passed':
-            client = connect()
+            client, parent = connect(), os.getpid()
             if os.fork() > 0:
                 os._exit(0)
-            time.sleep(1.5)
-            # The service may drop it as its process ends, before it sends.
-            try:
-                client.send(message([now()]))
-            except OSError:
-                print('dropped', flush=True)
-                sys.exit(0)
-            print('dropped' if dropped(client) else 'kept', flush=True)
+            # A pidfd tells its process gone only once it is reaped, as its id then leaves /proc.
+            end = time.monotonic() + 10
+            while os.path.exists(f'/proc/{parent}') and time.monotonic() < end:
+                time.sleep(0.05)
+            if os.path.exists(f'/proc/{parent}'):
+                print(f'parent {parent} not reaped in 10 s', flush=True)
+            else:
+                print('dropped' if not sent(client, message([now()])) or dropped(client) else 'kept', flush=True)
         """;
 
     /// <summary>What each client says as it ends, as the requirement has the service answer it.</summary>

@@ -13,7 +13,8 @@ namespace Thermi.Sensors.Linux.Frames;
 /// time ahead of the clock, or nothing for <see cref="Silence"/>, is dropped. At most <see cref="MaxClients"/> are held,
 /// <see cref="PerOwner"/> of one user, and <see cref="NewPerSecond"/> of one user taken in a second; after each it refuses,
 /// it waits <see cref="Refused"/>, so a loop of connections costs the service little. The sensors' read only asks it how
-/// far behind its connections are (<see cref="Behind"/>), which moves a second's close back a second at most.
+/// far behind its connections are (<see cref="Behind"/>), which moves a second's close back a second at most; a second
+/// that would close shorter than <see cref="FrameTally.Shortest"/> waits for the next read.
 /// </summary>
 internal sealed class FramesSocket(Socket listener, TimeProvider time, Action<Present> add)
 {
