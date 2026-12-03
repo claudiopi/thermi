@@ -181,9 +181,19 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
     // A Mac reads its sensors with no driver.
     public Task<DriverInstall> InstallDriver() => Task.FromResult(DriverInstall.NotInstalled);
 
-    // The service's agent, which launchd starts again in the person's background session with no prompt.
-    public async Task<bool> StartService() =>
-        (await Launchctl.RunAsync(["kickstart", $"{Launchctl.UserDomain}/{LaunchAgents.ServiceLabel}"], CancellationToken.None)).Exit == 0;
+    // The service's agent, which launchd starts again in the person's background session with no prompt. A stop with
+    // launchctl bootout takes it out of launchd, where kickstart finds no service: its plist loads it again first.
+    public async Task<bool> StartService()
+    {
+        var service = $"{Launchctl.UserDomain}/{LaunchAgents.ServiceLabel}";
+        string[] load = ["bootstrap", Launchctl.UserDomain, LaunchAgents.PlistOf(LaunchAgents.ServiceLabel)];
+        if (!await Launchctl.HoldsAsync(service, CancellationToken.None) && (await Launchctl.RunAsync(load, CancellationToken.None)).Exit != 0)
+        {
+            return false;
+        }
+
+        return (await Launchctl.RunAsync(["kickstart", service], CancellationToken.None)).Exit == 0;
+    }
 
     public Task<bool> InstallExtension() => Task.FromResult(false);
 
