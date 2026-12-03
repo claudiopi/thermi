@@ -62,7 +62,8 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>
     /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through: an overlay takes a press
     /// only over what it draws, so a press before this line reaches what is under it. About where it is, in points from the
-    /// main monitor's top left: x,y.
+    /// main monitor's top left: x,y, then <c>takes</c> where an overlay takes it, which the window server does a moment
+    /// later: until then a press there still reaches what is under the overlay.
     /// </summary>
     public const string Pointer = "pointer";
 
@@ -108,6 +109,6 @@ internal sealed partial record Traced(double At, string Event, string About)
         ? new Traced(double.Parse(match.Groups["at"].Value, CultureInfo.InvariantCulture), match.Groups["event"].Value, match.Groups["about"].Value)
         : null;
 
-    [GeneratedRegex(@"^(?<at>\d+\.\d+) (?<event>[a-z]+(-[a-z]+)*)( (?<about>\S+))?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^(?<at>\d+\.\d+) (?<event>[a-z]+(-[a-z]+)*)( (?<about>\S.*))?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Line();
 }

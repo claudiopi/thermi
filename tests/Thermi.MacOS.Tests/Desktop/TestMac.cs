@@ -121,15 +121,26 @@ internal sealed class TestMac : IAsyncDisposable
     public static Task PaintedAsync(SessionProcess thermi, CancellationToken cancel) => Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
 
     /// <summary>
-    /// The pointer come to <paramref name="at"/>, once thermi heard it there: an overlay takes a press only over what it
-    /// draws where thermi last heard the pointer, so a press that comes before reaches what is under it.
+    /// The pointer come to <paramref name="at"/>, once thermi heard it there and, where an overlay takes it, once the window
+    /// server does too: an overlay takes a press only over what it draws where thermi last heard the pointer, and the window
+    /// server gives a press to what is under it until it took the overlay's word, a moment after.
     /// </summary>
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
-        var heard = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && pointer.About == spot, cancel);
-        await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
-        await heard.ConfigureAwait(false);
+        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there.
+        var heard = thermi.Error.Text.Split('\n').Select(Traced.Of).LastOrDefault(line => line?.Event == Traced.Pointer);
+        if (heard is null || Spot(heard) != spot)
+        {
+            var next = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && Spot(pointer) == spot, cancel);
+            await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+            heard = Traced.Of(await next.ConfigureAwait(false));
+        }
+
+        if (heard!.About.EndsWith(" takes", StringComparison.Ordinal))
+        {
+            await TakenAsync(thermi, at, cancel).ConfigureAwait(false);
+        }
     }
 
     /// <summary>A drag, as <see cref="Input.DragAsync"/>'s, from where thermi heard the pointer come.</summary>
@@ -328,6 +339,24 @@ internal sealed class TestMac : IAsyncDisposable
         return moved.Out.Trim().Split(' ') is ["0", var was]
             ? was
             : throw new InvalidOperationException($"The monitors did not move: {moved.Out}{moved.Error}");
+    }
+
+    private static string Spot(Traced pointer) => pointer.About.Split(' ')[0];
+
+    // Looked at as the pointer came and then each of thermi's seconds, for a line's bound.
+    private async Task TakenAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
+    {
+        var hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+        for (var second = 0; second < Bound.Line.TotalSeconds && hit.Pid != thermi.Id; second++)
+        {
+            await PaintedAsync(thermi, cancel).ConfigureAwait(false);
+            hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
+        }
+
+        if (hit.Pid != thermi.Id)
+        {
+            throw new TimeoutException($"The window server gives a press at {at.X},{at.Y} to the process {hit.Said}, where thermi's {thermi.Id} takes it.");
+        }
     }
 }
 

@@ -229,15 +229,18 @@ public sealed partial class OverlayTests
         Assert.Skip("launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
     }
 
-    // Hide overlays from the overlay's menu hides it, and thermi show, which goes to the overlay that runs, shows it again.
+    // Hide overlays from the overlay's menu hides it, and thermi show, which goes to the overlay that runs, shows it again;
+    // each picture with the pointer off the overlay, whose value's tooltip would show in one and not in another.
     private static async Task<(Picture Before, Picture Hidden, Picture Back)> HiddenAndShownAsync(
         TestMac mac, SessionProcess thermi, (int X, int Y) pill, List<MenuRow> entries, CancellationToken cancel)
     {
         var around = (pill.X - 8, pill.Y - 8, 200, 40);
+        await mac.PointAsync(thermi, (pill.X, pill.Y + 200), cancel);
         var before = await Screen.CaptureAsync(mac.Session, around, cancel);
         var gone = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
         await ChooseAsync(mac, thermi, pill, entries, MenuEntry.HideOverlays, cancel);
         await gone;
+        await mac.PointAsync(thermi, (pill.X, pill.Y + 200), cancel);
         var hidden = await Screen.CaptureAsync(mac.Session, around, cancel);
         var shown = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
         await mac.Session.RunAsync(Built.Thermi, ["show"], cancel: cancel);
@@ -368,13 +371,6 @@ public sealed partial class OverlayTests
         await gesture();
         await applied;
         return await mac.ReadSettingsAsync(cancel);
-    }
-
-    private static async Task ChooseAsync(
-        TestMac mac, SessionProcess thermi, (int X, int Y) pill, List<MenuRow> entries, MenuEntry entry, CancellationToken cancel)
-    {
-        await mac.MenuClickAsync(thermi, pill, cancel);
-        await MenuReader.ChooseAsync(mac.Session, thermi, entries, entry, cancel);
     }
 
     // Another app's window above that takes no pointer, as a notification or a cursor highlighter: a drag under it lands.

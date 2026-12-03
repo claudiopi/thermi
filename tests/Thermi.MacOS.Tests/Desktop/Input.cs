@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Thermi.MacOS.Tests.Desktop;
 
 /// <summary>
 /// The pointer and the keyboard as a person moves them, in points from the top left of the main monitor: each step a
 /// CoreGraphics event posted where the HID system posts its own, from osascript's JavaScript, which only a session made
-/// for tests runs. Each call ends once its events are posted.
+/// for tests runs. Each call ends once its events are posted, by one osascript that lives as long as the session: the
+/// window server drops, now and then, the events of a process that ended right after it posted them.
 /// </summary>
 internal static class Input
 {
@@ -56,17 +58,20 @@ internal static class Input
         }
         """;
 
-    // Posts the events its arguments name, each "kind x y clicks flags": a mouse event of CGEventType's number at a point,
-    // which counts its clicks as a double-click's second press and release say 2, with CGEventFlags' modifiers; "key code
-    // down flags", a key pressed or let go; "wheel x y lines flags", the wheel's notches; "wait ms", a pause; "to pid", the process
-    // the ones after go to, where the window server would route them by the app in front. Each comes from the HID system's
-    // own state, as a person's do, and the button is pressed down while it holds.
+    // Posts the events each line of its input names, split by |, and says "posted" once it did: each "kind x y clicks flags",
+    // a mouse event of CGEventType's number at a point, which counts its clicks as a double-click's second press and release
+    // say 2, with CGEventFlags' modifiers; "key code down flags", a key pressed or let go; "wheel x y lines flags", the
+    // wheel's notches; "wait ms", a pause; "to pid", the process the ones after go to, where the window server would route
+    // them by the app in front. Each comes from the HID system's own state, as a person's do, and the button is pressed down
+    // while it holds. A line "hit x y" posts nothing and says "hit pid", the process whose window a press there would reach.
+    // It ends with its input.
     private const string Post = """
+        ObjC.import('AppKit');
         ObjC.import('CoreGraphics');
-        function run(argv) {
+        function post(steps) {
           const source = $.CGEventSourceCreate(1);
           let to = 0;
-          for (const step of argv) {
+          for (const step of steps) {
             const [kind, ...n] = step.split(' ');
             if (kind === 'wait') { delay(Number(n[0]) / 1000); continue; }
             if (kind === 'to') { to = Number(n[0]); continue; }
@@ -81,6 +86,33 @@ internal static class Input
             if (kind === 'wheel') { $.CGEventSetLocation(event, point); }
             $.CGEventSetFlags(event, Number(n[n.length - 1]));
             if (to > 0) { $.CGEventPostToPid(to, event); } else { $.CGEventPost(0, event); }
+          }
+        }
+        function hit(x, y) {
+          const height = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
+          const number = Number($.NSWindow.windowNumberAtPointBelowWindowWithWindowNumber({ x: x, y: height - y }, 0));
+          const listed = number > 0 ? ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(8, number))) || [] : [];
+          return `${listed.length > 0 ? listed[0].kCGWindowOwnerPID : 0} window ${number} of a screen ${height} high`;
+        }
+        function run() {
+          $.NSApplication.sharedApplication;
+          const input = $.NSFileHandle.fileHandleWithStandardInput;
+          let pending = '';
+          for (;;) {
+            const data = input.availableData;
+            if (data.length === 0) { return; }
+            pending += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+            for (let end = pending.indexOf('\n'); end >= 0; end = pending.indexOf('\n')) {
+              const line = pending.slice(0, end);
+              pending = pending.slice(end + 1);
+              if (line.startsWith('hit ')) {
+                const [, x, y] = line.split(' ');
+                console.log(`hit ${hit(Number(x), Number(y))}`);
+              } else {
+                post(line.split('|'));
+                console.log('posted');
+              }
+            }
           }
         }
         """;
@@ -178,22 +210,40 @@ internal static class Input
         return [.. steps, .. letGo ? [Mouse(LeftUp, to.X, to.Y, modifiers)] : Array.Empty<string>()];
     }
 
+    /// <summary>
+    /// The process whose window a press at <paramref name="x"/>, <paramref name="y"/> would reach now, or 0 for none, and
+    /// what the window server said of it.
+    /// </summary>
+    public static async Task<(int Pid, string Said)> HitAsync(OwnSession session, int x, int y, CancellationToken cancel)
+    {
+        var said = (await AskAsync(session, Invariant($"hit {x} {y}"), "hit ", cancel).ConfigureAwait(false))["hit ".Length..];
+        return (int.Parse(said.Split(' ')[0], CultureInfo.InvariantCulture), said);
+    }
+
+    // Each session's poster.
+    private static readonly ConditionalWeakTable<OwnSession, SessionProcess> Posters = new();
+
     private static string Mouse(int kind, int x, int y, long flags = 0, int clicks = 1) => Invariant($"{kind} {x} {y} {clicks} {flags}");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
-    private static async Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps)
+    // One batch at a time, as a test does one thing at a time; the session ends its poster as it ends.
+    private static async Task PostAsync(OwnSession session, CancellationToken cancel, params string[] steps) =>
+        await AskAsync(session, string.Join('|', steps), "posted", cancel).ConfigureAwait(false);
+
+    private static async Task<string> AskAsync(OwnSession session, string line, string answer, CancellationToken cancel)
+    {
+        var poster = Posters.GetValue(session, Poster);
+        var said = poster.Error.NextAsync(each => each.StartsWith(answer, StringComparison.Ordinal), cancel);
+        await poster.Input.WriteLineAsync(line.AsMemory(), cancel).ConfigureAwait(false);
+        await poster.Input.FlushAsync(cancel).ConfigureAwait(false);
+        return await said.ConfigureAwait(false);
+    }
+
+    private static SessionProcess Poster(OwnSession session)
     {
         var script = Path.Combine(session.Temporary, "input.js");
-        if (!File.Exists(script))
-        {
-            await File.WriteAllTextAsync(script, Post, cancel).ConfigureAwait(false);
-        }
-
-        var posted = await session.RunAsync("osascript", ["-l", "JavaScript", script, .. steps], cancel: cancel).ConfigureAwait(false);
-        if (posted.Exit != 0)
-        {
-            throw new InvalidOperationException($"osascript posted no input: {posted.Error}");
-        }
+        File.WriteAllText(script, Post);
+        return session.Start("osascript", ["-l", "JavaScript", script]);
     }
 }

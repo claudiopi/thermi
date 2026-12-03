@@ -69,7 +69,8 @@ internal sealed class PressWatch(OverlayParts parts, IReadOnlyList<DesktopOverla
         var at = parts.Screens().Thermi(NSEvent.CurrentMouseLocation);
         var pointer = new PixelRect(at.X, at.Y, at.X + 1, at.Y + 1);
         var above = WindowServer.Windows(held.Window).Where(window => window.Owner != Environment.ProcessId && window.Bounds.Contains(pointer)).ToList();
-        var said = string.Join(", ", above.Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.Owner}")));
+        var said = string.Join(
+            ", ", above.Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.OwnerName} ({window.Owner})")));
         if (said != _above)
         {
             parts.Log.WindowsAbove(said);

@@ -55,6 +55,9 @@ internal static partial class MacLog
         Message = "A press over overlay {Overlay} went to another app, the overlay letting it through: {Through}; at the pointer, front to back: {Windows}")]
     public static partial void PressedElsewhere(this ILogger logger, int overlay, bool through, string windows);
 
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The menu bar's item {Name} drew again, made now: {Fresh}")]
+    public static partial void MenuBarItemDrawn(this ILogger logger, string name, bool fresh);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "What the overlay tells agents could not be written to {Path}")]
     public static partial void StateNotWritten(this ILogger logger, string path, Exception error);
 

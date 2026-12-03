@@ -21,13 +21,16 @@ internal sealed partial class OverlayHost
     {
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
         var overlays = Settings.Config.Overlays;
+        var takes = false;
         for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
         {
             _overlays[at].Over(_parts.Cursor);
             _overlays[at].Fade(overlays[at]);
+            takes |= _trace.On && NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[at].Window) is { IgnoresMouseEvents: false };
         }
 
-        _trace.Write(TraceEvents.Pointer, _parts.Cursor is { } cursor ? string.Create(CultureInfo.InvariantCulture, $"{cursor.X},{cursor.Y}") : null);
+        var about = _parts.Cursor is { } cursor ? string.Create(CultureInfo.InvariantCulture, $"{cursor.X},{cursor.Y}{(takes ? " takes" : "")}") : null;
+        _trace.Write(TraceEvents.Pointer, about);
     }
 
     // A press another app took over an overlay's box, as it does between the pills: whether the overlay let it through, and
@@ -43,7 +46,7 @@ internal sealed partial class OverlayHost
 
         var through = NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[over].Window)?.IgnoresMouseEvents ?? true;
         var windows = WindowServer.Windows().Where(window => window.Bounds.Contains(cursor))
-            .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.Owner}"));
+            .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.OwnerName} ({window.Owner})"));
         var said = string.Join(", ", windows);
         _parts.Log.PressedElsewhere(over + 1, through, said);
     }
