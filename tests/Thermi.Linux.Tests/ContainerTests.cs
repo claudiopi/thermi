@@ -32,6 +32,38 @@ public sealed class ContainerTests
         Assert.True(offline.Exit == 0, $"dnf, with no network, from what the first container kept: {offline.Out}{offline.Error}");
     }
 
+    // Two boots of a distribution no image of the PC held: the second shares the first's pull, and the image goes only when
+    // the last of their containers ended, as a container whose image went cannot be committed.
+    [Fact]
+    public async Task ADistributionsImageThisRunPulledGoesWhenItsLastContainerEnded()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var pull = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (pullsMade, removals) = (0, 0);
+        Task<bool> Pulls(CancellationToken taking)
+        {
+            pullsMade++;
+            return pull.Task.WaitAsync(taking);
+        }
+
+        Task Removes()
+        {
+            removals++;
+            return Task.CompletedTask;
+        }
+
+        var first = holds.HoldAsync(Container.Fedora, Pulls, cancel);
+        var second = holds.HoldAsync(Container.Fedora, Pulls, cancel);
+        pull.SetResult(true);
+        await Task.WhenAll(first, second);
+        await holds.LetGoAsync(Container.Fedora, Removes);
+        var whileOneRuns = removals;
+        await holds.LetGoAsync(Container.Fedora, Removes);
+
+        Assert.Equal((1, 0, 1), (pullsMade, whileOneRuns, removals));
+    }
+
     // Each file with its time, by which dnf tells an index too old; a half moved file, which a name of a dot marks, stays.
     private static void Copy(string from, string to)
     {

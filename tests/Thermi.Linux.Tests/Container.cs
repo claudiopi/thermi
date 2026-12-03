@@ -5,10 +5,17 @@ namespace Thermi.Linux.Tests;
 /// other users, systemd, installing a package. The packages the build packed are in it, read only, at <see cref="Packages"/>,
 /// and a folder of the test's at <see cref="Work"/>; with THERMI_PACKAGE_CACHE set, a Debian, Ubuntu or Fedora container
 /// keeps its package tool's downloads in that folder of the PC's too. Ending it removes it, the image it booted from, and the distribution's image
-/// when the test pulled it.
+/// when the run pulled it and no other of its containers uses it.
 /// </summary>
 internal sealed class Container(OwnSession session, string id, IReadOnlyList<string> images) : IAsyncDisposable
 {
+    // The distributions' images, which the run's tests share: one removed under another test's container leaves that
+    // container's commit without the image's content.
+    private static readonly Holds Distributions = new();
+
+    // The distribution's image this container holds, booted from what it committed.
+    private string? _held;
+
     public const string Packages = "/packages";
 
     public const string Work = "/work";
@@ -172,7 +179,8 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         // An image of the test's own, which no other run shares, and which goes with the container, as does the
         // distribution's when the test pulled it; they go too when the boot fails.
         var booting = $"thermi-tests/{image.Replace(':', '-')}-systemd:{Guid.NewGuid():N}";
-        string[] owned = [booting, .. await PulledAsync(session, image, cancel).ConfigureAwait(false)];
+        string[] owned = [booting];
+        await Distributions.HoldAsync(image, taking => PulledAsync(session, image, taking), cancel).ConfigureAwait(false);
         try
         {
             await using (var plain = await RunAsync(session, image, work, Kept(image, cache), Idle, [], cancel).ConfigureAwait(false))
@@ -188,11 +196,14 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
                 await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
             }
 
-            return await BootedAsync(session, booting, work, Kept(image, cache), owned, cancel).ConfigureAwait(false);
+            var booted = await BootedAsync(session, booting, work, Kept(image, cache), owned, cancel).ConfigureAwait(false);
+            booted._held = image;
+            return booted;
         }
         catch
         {
             await RemoveAsync(session, owned).ConfigureAwait(false);
+            await Distributions.LetGoAsync(image, () => RemoveAsync(session, [image])).ConfigureAwait(false);
             throw;
         }
     }
@@ -238,6 +249,10 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     {
         await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
         await RemoveAsync(session, images).ConfigureAwait(false);
+        if (_held is { } held)
+        {
+            await Distributions.LetGoAsync(held, () => RemoveAsync(session, [held])).ConfigureAwait(false);
+        }
     }
 
     // systemd runs in a container with a cgroup namespace of its own and /run in memory. Docker mounts that namespace's
@@ -272,17 +287,17 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         return booted;
     }
 
-    // The distribution's image, when the PC holds none yet: the test pulls it, and removes it after.
-    private static async Task<string[]> PulledAsync(OwnSession session, string image, CancellationToken cancel)
+    // The distribution's image, when the PC holds none yet: the run pulls it, and removes it after.
+    private static async Task<bool> PulledAsync(OwnSession session, string image, CancellationToken cancel)
     {
         var held = await session.RunAsync("docker", ["image", "inspect", image], cancel: cancel).ConfigureAwait(false);
         if (held.Exit == 0)
         {
-            return [];
+            return false;
         }
 
         var pulled = await session.RunAsync("docker", ["pull", "--quiet", image], cancel: cancel).ConfigureAwait(false);
-        return pulled.Exit == 0 ? [image] : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
+        return pulled.Exit == 0 ? true : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
     }
 
     // An image another run's container still uses stays: docker refuses to remove it, and that run removes it after.
