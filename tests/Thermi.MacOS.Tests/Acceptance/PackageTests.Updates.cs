@@ -209,7 +209,7 @@ public sealed partial class PackageTests
         return zipped;
     }
 
-    [Fact(Skip = "Waiting for its code", Timeout = Bound.Test)]
+    [Fact(Skip = "Waiting for the hand-over at the quiet moment (T31)", Timeout = Bound.Test)]
     public async Task TheOverlayHandsOverAfterAnUpdateOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;

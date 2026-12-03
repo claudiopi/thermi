@@ -1,6 +1,6 @@
 # 008-macos: Tasks
 
-**Status**: approved; 19 of 33 tasks; the rest built but T29 and T31, each waiting on a person's hand test or the CI. Paused on 29/11/2026 until the drags worked with a real pointer; on 02/12/2026 the owner's hand test on his Mac passed the rows it names below, and the README says thermi runs on macOS.
+**Status**: approved; 20 of 33 tasks; the rest built but T31 and T29's tap, each waiting on a person's hand test or the CI. The Mac's app is signed with thermi's Developer ID and notarized in the CI, the preview and the release workflow. Paused on 29/11/2026 until the drags worked with a real pointer; on 02/12/2026 the owner's hand test on his Mac passed the rows it names below, and the README says thermi runs on macOS.
 
 ## Parity with Windows, on 29/11/2026 and the hand test of 02/12/2026
 
@@ -26,10 +26,10 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | The icon's Show overlays, Hide overlays and Settings, and a reopen (spec 002's R215 to R217) | built; waits for a person's pointer |
 | Spec 009's first place, from the menu bar's items | missing: the Mac answers unknown |
 | The app's icon, the `.dmg`'s window and the name "thermi" | in progress |
-| The `.dmg` signed ad hoc | done; Gatekeeper blocks it until it is signed |
-| Signing and notarizing with the Developer ID (T29) | missing: waits on the owner's certificate |
+| The `.dmg` signed with the Developer ID and notarized, its window and its icons | done; the CI checks the background, the window and both icons, and captures them |
+| Signing and notarizing with the Developer ID (T29) | done in the CI, the preview and the release workflow; the tap's update missing |
 | The Homebrew cask (T28) | built, with its `binary` stanza, as the person; installed by the CI's job |
-| The updater, the hand-over and the levers (T30 to T32) | the updater and the levers built, waiting on T29's team; the hand-over missing |
+| The updater, the hand-over and the levers (T30 to T32) | the updater and the levers built, named as `ThermiUpdatesTeam` by the release build; the hand-over missing |
 | The release checks on the owner's Mac, with real input, Retina and two monitors (T33) | missing |
 
 ## B1. The ground
@@ -79,8 +79,8 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 
 ## B7. Packing and updates
 
-- [ ] T28. The app bundle, signed with the hardened runtime, the `.dmg` and the Homebrew cask, built and opened in the CI. (R1, R16) The `.dmg`, signed ad hoc, is built, opened and started in the CI by `scripts/macos-app.ps1` and ships in the preview; the cask, written by `scripts/updates.ps1 cask`, is installed, reinstalled with Open at login off, which stays off as `thermi unregister` keeps it beside the settings, and uninstalled in the CI, its download marked approved as a person's would be. The hardened runtime with the Developer ID remains. Untested until then: that `com.apple.security.cs.allow-jit` alone lets .NET's runtime and the two single-file helpers run under the hardened runtime, and that the helpers get it.
-- [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4) thermi's tap does not exist yet, which is the owner's call, so the README offers the `.dmg` alone until it does.
+- [x] T28. The app bundle, signed with the hardened runtime, the `.dmg` and the Homebrew cask, built and opened in the CI. (R1, R16) The `.dmg`, signed with the Developer ID, the hardened runtime and `com.apple.security.cs.allow-jit` alone, is built, opened and each program started from it in the CI by `scripts/macos-app.ps1`; the cask, written by `scripts/updates.ps1 cask`, is installed quarantined, reinstalled with Open at login off, which stays off as `thermi unregister` keeps it beside the settings, and uninstalled.
+- [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4) The signing and notarizing are built, as `docs/RELEASES.md` says, and proven by the CI's `.dmg` job, which Gatekeeper accepts. thermi's tap does not exist yet, which is the owner's call, so the README offers the `.dmg` alone until it does.
 - [ ] T30. The service's updater: the manifest's Mac app, the code signature's team ID and notarization, the swap and going back. (R3) Built as `docs/adr/0036-mac-updates-that-go-back.md` says, with Windows' watchdog and probation; a build signed ad hoc refuses every app with why. A37 and A39 run now: the probe, and the swap, the way back and the probation on apps of the test's own. A18 runs once T29 names the team in the release build as `ThermiUpdatesTeam`, staples the ticket and packs the rows' apps, and once T31 gives About its line for an app the person cannot write.
 - [ ] T31. The hand-over to a new version at the quiet moment, from every window of thermi's, one opened from the Finder too, which `thermi unregister` also ends; and About's check and Restart to update. (R1, R3) The service swaps the app as soon as a version passes and records it as `Installed` in `update/state.json`; an overlay still running from the bundle swapped away must hand over before .NET loads an assembly it had not yet.
 - [x] T32. The levers on the Mac's app. (R4)

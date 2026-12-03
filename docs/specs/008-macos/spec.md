@@ -105,7 +105,7 @@ thermi runs on Macs with Apple silicon, all of it but FPS: a service reads the s
 | `src/Thermi.Settings.Web` | The page, unchanged but for macOS's texts and fixes, and ⌘ in place of Ctrl in its shortcuts where the host is the Mac's; its Playwright tests already run on WebKit. |
 | `tests/Thermi.Tests` | Mac recordings and their snapshots, from a Mac mini M4 on macOS 26, from a virtual machine of the CI's, which has no SMC, and a MacBook Air M1's made from the mini's. |
 | `Thermi.MacOS.Tests` | The reader from recordings, the socket and the agents' plists, the CLI on macOS, and the window and the overlay in a session made for tests, read back through the screen's capture: on the CI's macOS runner, or a test Mac's user of its own; anywhere else they skip, so no test touches the person's desktop, and on the CI they fail instead, so a job never passes on skips. The rows that need a Retina monitor or a second one, which the CI's runner lacks, skip there and pass on the test Mac (T33). |
-| `.github/workflows/ci.yml` | A macOS job, required by `CI gate`: Core's tests and the macOS tests, the page on WebKit, and the app built, signed ad hoc, packed and opened. |
+| `.github/workflows/ci.yml` | A macOS job, required by `CI gate`: Core's tests and the macOS tests, the page on WebKit, and the app built, signed with the Developer ID and notarized where the secrets reach the run, else ad hoc, packed and opened. |
 | `docs/RELEASES.md` | The macOS checks, run on the test Mac, a Mac mini M4 on macOS 26, signed in as a user of its own for tests. |
 
 Logs go to `~/Library/Logs/thermi`. The settings file is the same file, under `~/Library/Application Support/thermi`, under the same lock.
