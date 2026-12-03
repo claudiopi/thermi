@@ -10,6 +10,7 @@ namespace Thermi.MacOS.Tests.Acceptance;
 /// <c>thermi-sensors</c> on macOS (<c>docs/specs/008-macos/spec.md</c>, R5 to R8): what it reads from recordings of what
 /// a Mac's IOKit answered, what its recordings hold, its socket, and the agents <c>thermi register</c> loads.
 /// </summary>
+[Trait("Page", "None")]
 public sealed partial class ServiceTests
 {
     public enum Mac

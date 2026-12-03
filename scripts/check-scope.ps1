@@ -1,7 +1,7 @@
 # Dot-sourced by scripts/check.ps1. Here, a check runs only what the change can affect: each half takes the files that
 # differ from the last tree this worktree checked green in that half, or else from where the branch left its base. What
 # a file can affect comes from the projects' references and from what Settings.Types writes; a file this does not know
-# runs everything. The CI never asks it: on GitHub every step runs, so nothing merges red.
+# runs everything. The CI never asks it: it plans its jobs, coarser, in scripts/ci-plan.ps1, and runs each one whole.
 
 # What shapes every build or every step: a change to one runs the whole check.
 $wholeCheck = @(

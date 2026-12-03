@@ -6,6 +6,7 @@ namespace Thermi.Linux.Tests.Acceptance;
 /// thermi's packages and their updates (<c>docs/specs/006-linux/spec.md</c>, R1, R25 and R26), in clean containers of each
 /// distribution, from the packages one build packed, in <see cref="Built.Packages"/>.
 /// </summary>
+[Trait("Page", "None")]
 public sealed partial class PackageTests
 {
     // What each package puts on the PC, as spec.md lists it: the sensors' service, its units and rule, and thermi-cli on

@@ -6,6 +6,7 @@ namespace Thermi.Linux.Tests;
 /// it changed since and the packages the cache lacks; and the distributions' images, which the run's containers share, go
 /// only when the last of them ended.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class ContainerTests
 {
     // In a folder of the test's own, which no other test's container writes to meanwhile, holding first what the CI's cache

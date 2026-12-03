@@ -6,7 +6,8 @@
     dead code and the page's tests with axe, its type check in its build.
     Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half and the page's side by side
     and the steps that need nothing of each other at once; -Full runs every step. The CI runs every step of this same
-    script, each part in a job of its own, so nothing merges red.
+    script, each part in a job of its own, the parts a pull request's change can affect (scripts/ci-plan.ps1), so nothing
+    merges red.
     On Linux it builds and runs Thermi.Tests and the Linux tests, and on a Mac Thermi.Tests and the macOS tests.
     Prints one line per step; on failure, only the errors and how to fix them.
 #>
@@ -26,6 +27,9 @@ param(
     [string]$Part = 'All',
     # Every step, as the CI runs them, whatever the change.
     [switch]$Full,
+    # On Linux and a Mac, the OS's tests but those marked [Trait("Page", "None")], which show no settings window: what a
+    # change to the page alone can break there, as the CI runs it for a pull request that changes nothing else.
+    [switch]$PageTests,
     # Where the change is measured from while this worktree has no green check of its own.
     [string]$Base = 'main',
     # Given by a check of both halves to the page's half it starts: whether the .NET build just built the page.
@@ -180,13 +184,14 @@ function Invoke-Unix($Scope) {
     # going near the CI job's end (ci.yml). It then writes the tests still running and a dump of the test host beside the
     # results, and ends, so the job, which loses its log when it runs out of time, says which.
     $hang = if ($IsLinux -or $IsMacOS) { '--hangdump', '--hangdump-timeout', '25m', '--hangdump-type', 'Mini' } else { @() }
+    $shown = if ($PageTests) { '--filter-not-trait', 'Page=None' } else { @() }
     Invoke-Together @(foreach ($project in $projects) {
             if ($project -eq 'tests/Thermi.Tests') {
                 New-Step "tests on $($os.Name)" 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results
             }
             elseif ($project -like 'tests/*') {
                 New-Step "$($os.Name) tests" (@('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
-                    @('--') + $coverage + $hang)
+                    @('--') + $coverage + $hang + $shown)
             }
         })
 }

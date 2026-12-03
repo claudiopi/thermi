@@ -92,17 +92,31 @@ if ($Push) {
     exit 1
 }
 
-$needs = $env:NEEDS | ConvertFrom-Json -AsHashtable
-$outcomes = @{}
-foreach ($job in $needs.Keys) { $outcomes[$job] = $needs[$job].result }
-$timed = Get-Jobs
+# A push to main the plan skipped stands on the pull request's run that checked its tree: what GitHub knew of that run,
+# which its own dashboard saved, under this commit.
+$given = Join-Path $stats 'github.json'
+$standing = if ($env:SOURCE_RUN -and (Test-Path $given)) { Get-Content $given -Raw | ConvertFrom-Json -AsHashtable }
+if ($standing) {
+    $outcomes = $standing.results
+    $timed = @{ Jobs = $standing.jobs; Wall = $standing.wallSeconds }
+    $runUrl = $standing.runUrl
+}
+else {
+    $needs = $env:NEEDS | ConvertFrom-Json -AsHashtable
+    $outcomes = @{}
+    foreach ($job in $needs.Keys) { $outcomes[$job] = $needs[$job].result }
+    $timed = Get-Jobs
+    $runUrl = "$env:GITHUB_SERVER_URL/$repo/actions/runs/$env:GITHUB_RUN_ID"
+}
 Get-StatsBranch (Join-Path ([IO.Path]::GetTempPath()) 'stats-branch')
 @{
     commit = "$env:HEAD_SHA".Substring(0, 7)
-    runUrl = "$env:GITHUB_SERVER_URL/$repo/actions/runs/$env:GITHUB_RUN_ID"
+    runUrl = $runUrl
     jobs = $timed.Jobs
     wallSeconds = $timed.Wall
     results = $outcomes
+    # What the run's plan ran (scripts/ci-plan.ps1): all, docs, page, or none when another run stands for it.
+    plan = $env:PLAN
     passed = -not ($outcomes.Values | Where-Object { $_ -notin 'success', 'skipped' })
     openBugs = Get-Count 'is:issue is:open label:bug'
     updates = Get-Count 'is:pr is:open author:app/renovate'

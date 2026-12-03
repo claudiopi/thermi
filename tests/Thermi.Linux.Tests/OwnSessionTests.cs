@@ -6,6 +6,7 @@ namespace Thermi.Linux.Tests;
 /// What every Linux test stands on: a process it starts sees the session's environment alone, talks to the session's own
 /// bus, and ends with the session, which leaves nothing behind.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class OwnSessionTests
 {
     [Fact(Timeout = Bound.Test)]

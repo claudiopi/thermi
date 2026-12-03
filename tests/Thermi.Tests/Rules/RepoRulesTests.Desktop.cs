@@ -172,6 +172,39 @@ public sealed partial class RepoRulesTests
         }).OfType<string>();
     }
 
+    // A pull request that changes the settings window's page alone runs, on Linux and macOS, every test but those marked to
+    // show no page (scripts/check.ps1 -PageTests): so a class marked so has no file that starts the window, chooses Settings in a
+    // menu or reads the window's page, nor its mark any other spelling, which the filter would miss.
+    [Fact]
+    public void ATestMarkedToShowNoPageShowsNoWindow()
+    {
+        const string NoPage = "[Trait(\"Page\", \"None\")]";
+        var tests = FilesUnder(Path.Combine(Root, "tests"))
+            .Where(file => file.EndsWith(".cs", StringComparison.Ordinal) && !Path.GetFileName(file).StartsWith("RepoRulesTests", StringComparison.Ordinal))
+            .Select(file => (Path: Relative(file), Text: File.ReadAllText(file)))
+            .Select(file => (file.Path, file.Text, Class: (file.Path.Split(Path.DirectorySeparatorChar)[1], TestClass().Match(file.Text).Groups["name"].Value)))
+            .ToList();
+        var marked = tests.Where(file => file.Text.Contains(NoPage, StringComparison.Ordinal)).Select(file => file.Class).ToHashSet();
+
+        AssertNone(tests
+            .Where(file => marked.Contains(file.Class) && ShowsWindow().IsMatch(file.Text))
+            .Select(file => $"{file.Path} is of a class marked {NoPage} and shows the settings window, which the page's pull requests must run")
+            .Concat(tests.Where(file => PageTrait().Count(file.Text) != file.Text.Split(NoPage).Length - 1)
+                .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageTests filters on")));
+    }
+
+    // What starts the settings window, or reads it: thermi's settings command, the menus' Settings, the Mac's page reader.
+    [GeneratedRegex(@"""settings""|MenuEntry\.Settings|\bWindowPage\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ShowsWindow();
+
+    // A trait on the page, however spelled.
+    [GeneratedRegex(@"Trait\(\s*""Page""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PageTrait();
+
+    // The first class a test file declares, the one its tests are in.
+    [GeneratedRegex(@"(?m)^public (sealed |static )?(partial )?class (?<name>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TestClass();
+
     // A test's attribute, the rows and comments under it, and its async method's name.
     [GeneratedRegex(
         @"\[(Fact|Theory)(?<args>\([^)\r\n]*\))?\][^\r\n]*\r?\n(\s*(\[|//)[^\r\n]*\r?\n)*\s*public async Task (?<name>\w+)",
