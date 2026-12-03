@@ -10,7 +10,8 @@
     pwsh scripts/stress.ps1 -Run 46963885851
 .EXAMPLE
     pwsh scripts/stress.ps1 -Logs <folder> -Rounds 3 -Out <file>
-    Judges saved logs instead of a run's, each named "<round> <job>.log", and writes what it found as JSON.
+    Judges saved logs instead of a run's, each named "<round> <job>.log", and writes what it found as JSON: what its test
+    replays, with a gh of its own for -Issues.
 #>
 param(
     [long]$Run,
@@ -107,33 +108,30 @@ if ($Logs) {
         $round, $job = $_.BaseName -split ' ', 2
         Get-JobFailure ([int]$round) $job @(Get-Content $_.FullName)
     }
-    $flaky = Get-Flaky @($failures) $Rounds
-    Write-Report $flaky $Rounds
-    if ($Out) { ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8 }
-    exit $(if ($flaky) { 1 } else { 0 })
 }
-
-if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWithOwner }
-$auth = @{ Authorization = "Bearer $(if ($env:GH_TOKEN) { $env:GH_TOKEN } else { Invoke-Gh auth token })" }
-$pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
-$jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
-if (-not $jobs) { throw "Run $Run has no round's job: is it a Stress run?" }
-$Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
-$failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
-    # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
-    $log = try {
-        (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs" -Headers $auth).Content -split "`n"
+else {
+    if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWithOwner }
+    $auth = @{ Authorization = "Bearer $(if ($env:GH_TOKEN) { $env:GH_TOKEN } else { Invoke-Gh auth token })" }
+    $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
+    $jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
+    if (-not $jobs) { throw "Run $Run has no round's job: is it a Stress run?" }
+    $Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
+    $failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
+        # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
+        $log = try {
+            (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs" -Headers $auth).Content -split "`n"
+        }
+        catch {
+            Write-Warning "The log of job $($job.id) could not be read: $($_.Exception.Response.StatusCode ?? $_.Exception.Message)"
+            $null
+        }
+        Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
     }
-    catch {
-        Write-Warning "The log of job $($job.id) could not be read: $($_.Exception.Response.StatusCode ?? $_.Exception.Message)"
-        $null
-    }
-    Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
 }
 $flaky = Get-Flaky @($failures) $Rounds
-
-$url = "https://github.com/$Repo/actions/runs/$Run"
 Write-Report $flaky $Rounds
+if ($Out) { ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8 }
+$url = "https://github.com/$Repo/actions/runs/$Run"
 
 if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
     Invoke-Gh label create flaky -R $Repo --color B60205 --description 'Failed in a round of the nightly Stress run' --force | Out-Null

@@ -21,7 +21,8 @@ public sealed class StressTests : IDisposable
     // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is
     // one entry, its rounds counted once however many jobs it failed in, with the message that says what broke; the one of
     // every round is broken. A message's backticks, pipes and mentions, which come from programs outside the repo, keep
-    // their row of the summary whole and notify no one.
+    // their row of the summary whole and notify no one. Each test opens an issue, but one already open, whose title turns
+    // from flaky to broken and which is told so.
     [Fact]
     public async Task EachFailedTestIsOneEntryWithItsRounds()
     {
@@ -64,11 +65,16 @@ public sealed class StressTests : IDisposable
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
         var json = Path.Combine(_folder, "found.json");
         var summary = Path.Combine(_folder, "summary.md");
+        var calls = FakeGh();
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json],
+            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json, "-Issues", "-Repo", "owner/thermi"],
             TimeSpan.FromMinutes(2),
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["GITHUB_STEP_SUMMARY"] = summary });
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["GITHUB_STEP_SUMMARY"] = summary,
+                ["PATH"] = Path.GetDirectoryName(calls) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+            });
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
         var found = written.RootElement.EnumerateArray()
@@ -97,6 +103,12 @@ public sealed class StressTests : IDisposable
             .Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
         var cells = row.Where((each, at) => each == '|' && (at == 0 || row[at - 1] != '\\')).Count();
         Assert.Equal((5, 4, false), (cells, row.Count(each => each == '`'), row.Contains("@thermi", StringComparison.Ordinal)));
+        var made = (await File.ReadAllTextAsync(calls, TestContext.Current.CancellationToken)).Split("\n---").Select(call => call.Trim()).ToList();
+        Assert.Equal(
+            (true, true, 6),
+            (made.Contains("issue edit 7 -R owner/thermi --title Broken: Thermi.Tests.CoreTests.TheReadingHolds"),
+                made.Any(call => call.StartsWith("issue comment 7 ", StringComparison.Ordinal) && call.Contains("main is broken", StringComparison.Ordinal)),
+                made.Count(call => call.StartsWith("issue create ", StringComparison.Ordinal))));
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -112,6 +124,19 @@ public sealed class StressTests : IDisposable
             + $"@('{step}') + @(Show-Errors (Get-Content -Encoding utf8 '{raw}') 6>&1 | ForEach-Object {{ \"$_\" }}) | Set-Content -Encoding utf8 '{log}'";
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], TimeSpan.FromMinutes(2));
         Assert.True(code == 0, said);
+    }
+
+    // A gh of the test's own, first on the path, which writes down each call, knows one issue, open as flaky, and succeeds.
+    private string FakeGh()
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
+        var calls = Path.Combine(bin, "calls.txt");
+        File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
+            Add-Content -LiteralPath '{{calls}}' -Value (($args -join ' ') + "`n---") -Encoding utf8
+            if ($args[0] -eq 'issue' -and $args[1] -eq 'list') { '[{"number":7,"title":"Flaky: Thermi.Tests.CoreTests.TheReadingHolds"}]' }
+            exit 0
+            """);
+        return calls;
     }
 
     private void Save(string job, string[] lines) => File.WriteAllLines(Path.Combine(_folder, job + ".log"), lines);
