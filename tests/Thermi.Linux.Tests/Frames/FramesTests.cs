@@ -100,13 +100,12 @@ public sealed class FramesTests
             environment["THERMI_FRAMES_DISABLE"] = "1";
         }
 
-        // Unpaced long enough to fill the socket's queue where nothing reads it.
-        var seconds = meets == Meets.StoppedReading ? 25 : 8;
+        var seconds = SecondsOf(meets);
         var (game, process) = await layer.PresentAsync(Rate, seconds, cancel, OptionsOf(meets), environment, ProgramOf(meets, layer), ThroughOf(meets, other));
         var counts = serves && meets != Meets.DroppedMidGame;
         if (meets == Meets.DroppedMidGame)
         {
-            await layer.FirstRateAsync(process, cancel);
+            await layer.FirstRateAsync(rate => rate.Process == process, cancel);
             layer.Service!.Kill();
         }
 
@@ -149,7 +148,7 @@ public sealed class FramesTests
         await using var layer = await LayerRun.StartAsync(session, cancel);
         var (game, process) = await layer.PresentAsync(Rate, 16, cancel);
         // The clients take their seats past the second the game's layer took one of the user's in.
-        await layer.FirstRateAsync(process, cancel);
+        await layer.FirstRateAsync(rate => rate.Process == process, cancel);
         var running = await session.StartAsync("python3", ["-c", FrameClients.Clients, layer.Socket, client.ToString()], cancel: cancel);
         var flooder = int.Parse((await running.ReadyAsync(cancel))["pid ".Length..], System.Globalization.CultureInfo.InvariantCulture);
         var rates = await layer.RatesOfAsync(told => told == process || told == flooder, 12, cancel);
@@ -162,7 +161,10 @@ public sealed class FramesTests
         // One message of the layer's batch every 50 ms at most, and one more in a second that ends on a message, as one
         // closed while the flood waits unread does. A rate is a second's frames over its length, which a late read of the
         // service's shortens: 20 + 1 / length messages a second, at most twice the pace's 20 while it lasts a pace.
-        Assert.All(rates.Where(rate => rate.Process == flooder), rate => Assert.InRange(rate.Fps, 0, 2 * 20 * 512));
+        var flooded = rates.Where(rate => rate.Process == flooder).Select(rate => rate.Fps).Order().ToList();
+        Assert.All(flooded, fps => Assert.InRange(fps, 0, 2 * 20 * 512));
+        // The pace itself, which one short second cannot lift: half the run's seconds keep to one message every 50 ms.
+        Assert.True(flooded.Count == 0 || flooded[flooded.Count / 2] <= 21 * 512, $"The flooder's rates: {string.Join(", ", flooded)}");
         Assert.True(layer.ReadsFrames);
     }
 
@@ -207,6 +209,10 @@ public sealed class FramesTests
 
         return other;
     }
+
+    // Unpaced long enough to fill the socket's queue where nothing reads it, or for the service to die mid-game once it
+    // tells the game's rate, which a slow runner tells late.
+    private static double SecondsOf(Meets meets) => meets == Meets.StoppedReading ? 25 : meets == Meets.DroppedMidGame ? 16 : 8;
 
     // Rows: a copy of the presenter where the layer stays out, in thermi's own folder or named as a compositor.
     private static string? ProgramOf(Meets meets, LayerRun layer) =>

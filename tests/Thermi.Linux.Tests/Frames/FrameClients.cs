@@ -104,8 +104,9 @@ internal static class FrameClients
             while os.path.exists(f'/proc/{parent}') and time.monotonic() < end:
                 time.sleep(0.05)
             if os.path.exists(f'/proc/{parent}'):
-                sys.exit(f'The parent, {parent}, was not reaped in 10 s.')
-            print('dropped' if not sent(client, message([now()])) or dropped(client) else 'kept', flush=True)
+                print(f'parent {parent} not reaped in 10 s', flush=True)
+            else:
+                print('dropped' if not sent(client, message([now()])) or dropped(client) else 'kept', flush=True)
         """;
 
     /// <summary>What each client says as it ends, as the requirement has the service answer it.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Sensors;
 using Thermi.Core.Frames;
@@ -129,20 +130,29 @@ internal sealed class LayerRun : IAsyncDisposable
             ? await Session.StartAsync(args[0], args[1..], environment ?? Game(), cancel).ConfigureAwait(false)
             : await Session.StartAsync(through[0], [.. through.Skip(1), .. args], environment ?? Game(), cancel).ConfigureAwait(false);
         var said = await game.ReadyAsync(cancel).ConfigureAwait(false);
-        await game.Out.FirstAsync(line => line == "presenting", "presenting", cancel).ConfigureAwait(false);
+        try
+        {
+            await game.Out.FirstAsync(line => line == "presenting", "presenting", cancel).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ended)
+        {
+            throw new InvalidOperationException($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
+        }
+
         return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
     }
 
     /// <summary>
-    /// Waits for the service's slots to first tell a rate for <paramref name="process"/>: by then its layer is connected and
-    /// sending, and the second it took its seat in has passed, as the tally tells a rate only after seconds of presents.
+    /// Waits for the service's slots to first tell a rate <paramref name="told"/> picks: by then its process's layer is
+    /// connected and sending, and the second it took its seat in has passed, as the tally tells a rate only after seconds
+    /// of presents.
     /// </summary>
-    public async Task FirstRateAsync(int process, CancellationToken cancel)
+    public async Task FirstRateAsync(Func<FrameRate, bool> told, CancellationToken cancel, [CallerArgumentExpression(nameof(told))] string what = "")
     {
         var from = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
         {
-            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read && read.Any(rate => rate.Process == process))
+            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read && read.Any(told))
             {
                 return;
             }
@@ -151,7 +161,7 @@ internal sealed class LayerRun : IAsyncDisposable
         }
 
         throw (Service ?? throw new InvalidOperationException("No service runs to tell a rate.")).Error.Late(
-            $"told no rate for process {process} in {Bound.Line.TotalSeconds:0} s");
+            $"told no rate matching {what} in {Bound.Line.TotalSeconds:0} s");
     }
 
     /// <summary>
