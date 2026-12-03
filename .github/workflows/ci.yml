@@ -437,32 +437,10 @@ jobs:
           path: TestResults/scenes
           if-no-files-found: ignore
 
-  # Thermi.Tests on macOS, on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths,
-  # cultures and files its own way, on a file system that ignores case.
-  macos-core:
-    name: 🍎 Thermi.Tests on macOS
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-core')
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore
-      # What the job measured, for the 📊 Stats dashboard.
-      - if: always() && !inputs.round
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: stats-macos-core
-          path: TestResults/stats
-          if-no-files-found: ignore
-
   # The tests that need macOS, and the build of thermi.app with .NET for macOS, which needs Xcode. The runner is a session
   # made for tests: a user of its own, whose screen and launchd no person uses, as THERMI_TEST_SESSION tells the tests.
+  # Thermi.Tests runs here too, last, rather than in a job of its own: GitHub's Apple silicon runners are few, and a job
+  # that waits too long for one is cancelled.
   macos:
     name: 🍎 macOS tests
     needs: plan
@@ -550,6 +528,18 @@ jobs:
         with:
           name: coverage-macos
           path: TestResults/app/*.json
+          if-no-files-found: ignore
+      # Thermi.Tests on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths, cultures
+      # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
+      # kept, as the check starts from an empty TestResults.
+      - name: Thermi.Tests on macOS
+        if: ${{ !cancelled() }}
+        run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore
+      - if: ${{ !cancelled() && !inputs.round }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-macos-core
+          path: TestResults/stats
           if-no-files-found: ignore
 
   # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed with thermi's Developer ID and
@@ -943,7 +933,7 @@ jobs:
   stats:
     name: 📊 Stats dashboard
     if: ${{ !cancelled() && !inputs.round }}
-    needs: [plan, core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1007,10 +997,30 @@ jobs:
   ci-gate:
     name: CI gate
     if: ${{ always() && !inputs.round }}
-    needs: [plan, core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
+      # A later attempt says which jobs its first found no runner for, as .github/workflows/runner-loss.yml reruns them;
+      # what it cannot tell never fails the gate.
+      - if: github.run_attempt > 1
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - if: github.run_attempt > 1
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File scripts/runner-loss.ps1 -Run ${{ github.run_id }} -Explain
       # When it fails, its own table of each job's result, as the dashboard may be the job that failed.
       - shell: pwsh
         env:
