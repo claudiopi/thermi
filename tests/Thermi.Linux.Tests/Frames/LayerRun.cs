@@ -150,18 +150,24 @@ internal sealed class LayerRun : IAsyncDisposable
     public async Task FirstRateAsync(Func<FrameRate, bool> told, CancellationToken cancel, [CallerArgumentExpression(nameof(told))] string what = "")
     {
         var from = TimeProvider.System.GetTimestamp();
+        IReadOnlyList<FrameRate> last = [];
         while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
         {
-            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read && read.Any(told))
+            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read)
             {
-                return;
+                last = read;
+                if (read.Any(told))
+                {
+                    return;
+                }
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, cancel).ConfigureAwait(false);
         }
 
+        var lastTold = string.Join(", ", last.Select(rate => $"{rate.Process} at {rate.Fps}"));
         throw (Service ?? throw new InvalidOperationException("No service runs to tell a rate.")).Error.Late(
-            $"told no rate matching {what} in {Bound.Line.TotalSeconds:0} s");
+            $"told no rate matching {what} in {Bound.Line.TotalSeconds:0} s, its last: {lastTold}");
     }
 
     /// <summary>

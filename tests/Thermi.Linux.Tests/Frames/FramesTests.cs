@@ -163,7 +163,8 @@ public sealed class FramesTests
         // service's shortens: 20 + 1 / length messages a second, at most twice the pace's 20 while it lasts a pace.
         var flooded = rates.Where(rate => rate.Process == flooder).Select(rate => rate.Fps).Order().ToList();
         Assert.All(flooded, fps => Assert.InRange(fps, 0, 2 * 20 * 512));
-        // The pace itself, which one short second cannot lift: half the run's seconds keep to one message every 50 ms.
+        // The pace itself, which one short second cannot lift: a pace faster than 50 ms lifts every second of the flood, the
+        // median's among them, though about a third of the samples are the 0 told for a while after the flood ends.
         Assert.True(flooded.Count == 0 || flooded[flooded.Count / 2] <= 21 * 512, $"The flooder's rates: {string.Join(", ", flooded)}");
         Assert.True(layer.ReadsFrames);
     }
