@@ -50,6 +50,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         {
             Screens = parts.Screens().Screens,
             CanCopy = shown is { } on ? overlays[on].Painted is not null : overlays.Any(each => each.Painted is not null),
+            CanMirror = false,
         };
         var rows = shown is { } at ? Menus.OfOverlay(place.Config, at, state, item, fromTray) : Menus.Thermis(place.Config, state);
         return Built(rows, place, shown, submenu: false);
