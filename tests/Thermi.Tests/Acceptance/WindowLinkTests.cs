@@ -176,8 +176,8 @@ public sealed class WindowLinkTests : IDisposable
         {
             window.Edit(config => OverlayEdits.SetSize(config, 0, 2.5).Config);
             await _folder.StepWhileAsync(window.SyncAsync());
-            // Past the link's throttle, short of the write's next try.
-            _folder.Clock.Advance(TimeSpan.FromMilliseconds(50));
+            // Past the link's throttle: the write's next try, at once again, says nothing either.
+            _folder.Clock.Advance(Settings.Interval);
             landings.Add(told.Count(each => each.Settings is null));
             for (var tries = 0; tries < 4; tries++)
             {

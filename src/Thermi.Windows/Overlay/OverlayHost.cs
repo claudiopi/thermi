@@ -319,8 +319,7 @@ internal sealed partial class OverlayHost : IDisposable
         RequestPaint();
     }
 
-    // What the settings window shows before its write lands is only painted: the hotkeys are taken again at the settings'
-    // next change, not at each step of a drag, which would fight other programs for their keys.
+    // What the settings window shows before its write lands is painted through the same throttle as the file's changes.
     private void LiveChanged(object? sender, EventArgs e) => RequestPaint();
 
     private void Post(uint message) => _ = !Hwnd.IsNull && PInvoke.PostMessage(Hwnd, message, 0, 0);

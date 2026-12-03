@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
+using Thermi.Core;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
@@ -55,6 +56,7 @@ internal sealed class OverlayHost : IDisposable
     private bool _wasHidden;
     private bool _loaded;
     private bool _editOwed;
+    private bool _liveOwed;
     private bool _droppedOwed;
     private bool _droppedOnSave;
     private bool _watching;
@@ -135,8 +137,14 @@ internal sealed class OverlayHost : IDisposable
         _surfaces.Chosen += (overlay, row) => Safe(() => _menu.Chosen(overlay, row), Log.ChoiceFailed);
         _links.Start(_start.FirstStart);
         _feed.Received += (_, _) => Post(Record);
-        Settings.Changed += (_, _) => Post(SettingsChanged);
-        Settings.LiveChanged += (_, _) => Post(() => Repaint(second: false, live: true));
+        // The window's live edits and the file's reads paint together at most 10 times a second, as spec 002 asks of an edit.
+        using var changes = new Throttle<bool>(Settings.Interval, _ => Post(Repaint), _parts.Time);
+        Settings.Changed += (_, _) => Post(() => SettingsChanged(changes));
+        Settings.LiveChanged += (_, _) => Post(() =>
+        {
+            _liveOwed = true;
+            changes.Post(true);
+        });
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         _surfaces.Start();
@@ -228,13 +236,13 @@ internal sealed class OverlayHost : IDisposable
     }
 
     // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit.
-    private void SettingsChanged()
+    private void SettingsChanged(Throttle<bool> changes)
     {
         _editOwed |= _loaded && !_droppedOnSave;
         _loaded = true;
         _droppedOwed |= _droppedOnSave;
         _droppedOnSave = false;
-        Repaint();
+        changes.Post(true);
     }
 
     private void Dropped(bool written)
@@ -251,8 +259,8 @@ internal sealed class OverlayHost : IDisposable
 
     private void Repaint() => Repaint(second: false);
 
-    // A second is one of the service's taken, or one late without any, which --trace counts; live, the window's edit unwritten.
-    private void Repaint(bool second, bool live = false)
+    // A second is one of the service's taken, or one late without any, which --trace counts.
+    private void Repaint(bool second)
     {
         if (!Settings.Loaded)
         {
@@ -288,14 +296,8 @@ internal sealed class OverlayHost : IDisposable
         var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).Concat(dropped).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
-        // As on Windows, what the window shows before its write lands is only painted: the hotkeys are taken at the next paint
-        // of the settings, not at each step of a drag, which would fight other programs for their keys.
-        if (!live)
-        {
-            sent.Add(_desk.Hotkeys.Update(config));
-        }
-
-        Announce(sent, second, said, live);
+        sent.Add(_desk.Hotkeys.Update(config));
+        Announce(sent, second, said);
         Watch(scene.Config, shown);
     }
 
@@ -315,7 +317,7 @@ internal sealed class OverlayHost : IDisposable
         _ => _trace.Write(name), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
     // Each event --trace owes, once the Shell shows what the paint sent.
-    private void Announce(List<Task> sent, bool second, bool said, bool live)
+    private void Announce(List<Task> sent, bool second, bool said)
     {
         var hiding = _parts.Visibility.HideOverlays;
         // At start, shown once they show the service's first second or that it stopped, as read before the paint with the state it painted.
@@ -324,12 +326,12 @@ internal sealed class OverlayHost : IDisposable
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
             .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
-            .. live ? [TraceEvents.EditShown] : Array.Empty<string>(),
+            .. _liveOwed ? [TraceEvents.EditShown] : Array.Empty<string>(),
             .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),
         ];
-        (_editOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, _shownOwed && !shown && !hiding, hiding);
+        (_editOwed, _liveOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, false, _shownOwed && !shown && !hiding, hiding);
         if (owed.Count > 0)
         {
             _ = Task.WhenAll(sent).ContinueWith(
