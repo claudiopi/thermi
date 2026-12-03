@@ -4,44 +4,100 @@ using Thermi.Windows.Tests.Processes;
 namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
-/// What scripts/ci-plan.ps1 runs of the CI for a pull request's changed files, run by PowerShell 7: a false skip lets a
-/// break merge, so a file it does not know runs everything.
+/// What scripts/ci-plan.ps1 runs of the CI, run by PowerShell 7: for a pull request's changed files, and for a push to
+/// main, against a gh of the test's own. A false skip lets a break merge, so whatever it cannot tell runs everything.
 /// </summary>
 public sealed class CiPlanTests : IDisposable
 {
-    private readonly string _changed = Path.Combine(AppContext.BaseDirectory, "ci-plan", Guid.NewGuid().ToString("N") + ".txt");
+    private const string Every = "core,windows,windows-alone,linux-core,linux,macos-core,macos,macos-app,web,web-linux,msi,security,stats";
+
+    private static readonly string Plan = Path.Combine(TestRecordings.RepoRoot(), "scripts", "ci-plan.ps1");
+
+    private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "ci-plan", Guid.NewGuid().ToString("N"));
 
     public CiPlanTests()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_changed)!);
+        Directory.CreateDirectory(_folder);
     }
 
-    public void Dispose()
-    {
-        File.Delete(_changed);
-        File.Delete(Path.ChangeExtension(_changed, ".json"));
-    }
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    // Docs anywhere but src/, specs too, whose budgets Core's and the page's jobs count; the notices, which their own check
-    // reads, and a project's README, which a package may carry; the page with docs; the CI itself; and nothing git could tell.
+    // Docs anywhere but src/, specs and agents' briefs too; the notices, which their own check reads, and a project's
+    // README, which a package may carry; the page with docs, whose jobs are all; and nothing git could tell.
     [Theory]
-    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs")]
-    [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all")]
-    [InlineData("src/Thermi.Client/README.md", "all")]
-    [InlineData("src/Thermi.Settings.Web/src/App.tsx;AGENTS.md", "page")]
-    [InlineData(".github/workflows/ci.yml;docs/RELEASES.md", "all")]
-    [InlineData("", "all")]
-    public async Task APullRequestRunsTheJobsItsFilesCanAffect(string files, string scope)
+    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", "core,linux-core,web,security,stats")]
+    [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
+    [InlineData("src/Thermi.Client/README.md", "all", Every)]
+    [InlineData("src/Thermi.Settings.Web/src/App.tsx;AGENTS.md", "page", Every)]
+    [InlineData("", "all", Every)]
+    public async Task APullRequestRunsTheJobsItsFilesCanAffect(string files, string scope, string jobs)
     {
-        await File.WriteAllLinesAsync(_changed, files.Split(';'), TestContext.Current.CancellationToken);
-        var plan = Path.Combine(TestRecordings.RepoRoot(), "scripts", "ci-plan.ps1");
+        var changed = Path.Combine(_folder, "changed.txt");
+        var json = Path.Combine(_folder, "plan.json");
+        await File.WriteAllLinesAsync(changed, files.Split(';'), TestContext.Current.CancellationToken);
 
-        var json = Path.ChangeExtension(_changed, ".json");
         var (code, said) = await DesktopProcess.RunAsync(
-            "pwsh", ["-NoProfile", "-NonInteractive", "-File", plan, "-Changed", _changed, "-Out", json], TimeSpan.FromMinutes(2));
+            "pwsh", ["-NoProfile", "-NonInteractive", "-File", Plan, "-Changed", changed, "-Out", json], TimeSpan.FromMinutes(2));
 
         Assert.True(code == 0, said);
         using var planned = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
-        Assert.Equal(scope, planned.RootElement.GetProperty("scope").GetString());
+        Assert.Equal(
+            (scope, jobs + ",pr-title"),
+            (planned.RootElement.GetProperty("scope").GetString(),
+                string.Join(',', planned.RootElement.GetProperty("jobs").EnumerateArray().Select(job => job.GetString()))));
+    }
+
+    // A push to main runs nothing only when the last run on its pull request's head passed, and its plan says it checked
+    // main's very tree, merged into main: a red last run, another tree or another base runs everything.
+    [Theory]
+    [InlineData("success", true, "main", "none")]
+    [InlineData("failure", true, "main", "all")]
+    [InlineData("success", false, "main", "all")]
+    [InlineData("success", true, "release", "all")]
+    public async Task APushToMainRunsNothingOnlyOnATreeAGreenRunChecked(string last, bool sameTree, string onBase, string scope)
+    {
+        var output = Path.Combine(_folder, "output.txt");
+        await File.WriteAllTextAsync(output, "", TestContext.Current.CancellationToken);
+        var bin = FakeGh(last, sameTree, onBase);
+
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", Plan, "-Plan", Path.Combine(_folder, "plan")],
+            TimeSpan.FromMinutes(2),
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["GITHUB_EVENT_NAME"] = "push",
+                ["GITHUB_REF"] = "refs/heads/main",
+                ["GITHUB_SHA"] = "HEAD",
+                ["GITHUB_REPOSITORY"] = "owner/thermi",
+                ["GITHUB_OUTPUT"] = output,
+                ["GH_TOKEN"] = "no token: the real gh, were it found first, is refused",
+                ["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+            });
+
+        Assert.True(code == 0, said);
+        Assert.Contains($"scope={scope}", await File.ReadAllLinesAsync(output, TestContext.Current.CancellationToken));
+    }
+
+    // A gh of the test's own, first on the path: the pull request that merged HEAD, its head's last run, which ended as
+    // <paramref name="last"/>, and that run's plan, of main's tree or another, on <paramref name="onBase"/>.
+    private string FakeGh(string last, bool sameTree, string onBase)
+    {
+        var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
+        var tree = sameTree ? $"$(git -C '{TestRecordings.RepoRoot()}' rev-parse 'HEAD^{{tree}}')" : "0000000000000000000000000000000000000000";
+        File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
+            $given = $args
+            switch -Wildcard ("$($given[0]) $($given[1])") {
+                'api repos/*/pulls' { '[{ "number": 7, "merge_commit_sha": "HEAD", "head": { "sha": "abc" } }]' }
+                'api repos/*/runs?*' { '{ "workflow_runs": [{ "id": 9, "conclusion": "{{last}}", "html_url": "run 9" }] }' }
+                'run download' {
+                    $into = $given[[array]::IndexOf($given, '-D') + 1]
+                    New-Item -ItemType Directory -Force $into | Out-Null
+                    @{ scope = 'all'; tree = "{{tree}}"; base = '{{onBase}}' } | ConvertTo-Json | Set-Content (Join-Path $into 'plan.json')
+                }
+            }
+            exit 0
+            """);
+        return bin;
     }
 }
