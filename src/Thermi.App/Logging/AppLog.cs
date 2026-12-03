@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.Core.Bridge;
 
 namespace Thermi.App.Logging;
 
@@ -47,8 +48,25 @@ internal static partial class AppLog
     [LoggerMessage(Level = LogLevel.Information, Message = "thermi {Version} on {Os}, {Architecture}, {Rights}")]
     public static partial void Started(this ILogger logger, string version, string os, string architecture, string rights);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The window's page called {Call}, which failed")]
-    public static partial void PageCallFailed(this ILogger logger, string call, Exception error);
+    /// <summary>A call of the window's page that failed: a refusal as a warning, and what the host did not expect as an error.</summary>
+    public static void PageCallFailed(this ILogger logger, FailedCall failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        if (failed.Refused)
+        {
+            PageCallRefused(logger, failed.Method, failed.Id, failed.Error);
+        }
+        else
+        {
+            PageCallBroke(logger, failed.Method, failed.Id, failed.Error);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The window's page called {Method}, call {Id}, which was refused")]
+    private static partial void PageCallRefused(ILogger logger, string? method, string? id, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The window's page called {Method}, call {Id}, which failed")]
+    private static partial void PageCallBroke(ILogger logger, string? method, string? id, Exception error);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The window's page threw: {Error}")]
     public static partial void PageThrew(this ILogger logger, string error);
