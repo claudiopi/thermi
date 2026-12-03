@@ -169,13 +169,16 @@ function Invoke-Linux($Scope) {
     # program's argument that matches files, as [thermi]* matches tests and thermi.slnx.
     $linuxCoverage = @('--coverlet') + @($coverageMeasured['Thermi.Linux.Tests'].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', 'Thermi.Linux.Tests')
+    # A run still going after 40 minutes, well within the CI job's hour, hangs: it names the tests still running, saves a
+    # dump beside the results and ends, so the job's log, which a job that runs out of time loses, says which.
+    $linuxHang = '--hangdump', '--hangdump-timeout', '40m', '--hangdump-type', 'Mini'
     Invoke-Together @(foreach ($project in $projects) {
             if ($project -eq 'tests/Thermi.Tests') {
                 New-Step 'tests on Linux' 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results
             }
             else {
                 New-Step 'Linux tests' (@('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults, '--') +
-                    $linuxCoverage)
+                    $linuxCoverage + $linuxHang)
             }
         })
 }

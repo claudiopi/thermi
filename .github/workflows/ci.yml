@@ -305,6 +305,15 @@ jobs:
           name: scenes-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
           path: TestResults/scenes
           if-no-files-found: ignore
+      # What a hung run left, its dump and the test platform's own record of it (scripts/check.ps1), on a Stress round too.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: |
+            TestResults/app/**/*.dmp
+            TestResults/app/**/*.log
+          if-no-files-found: ignore
 
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
   # and the page's tests with axe in the Edge that Windows ships, so no browser is downloaded.
