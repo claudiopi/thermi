@@ -173,7 +173,7 @@ public sealed partial class RepoRulesTests
     }
 
     // A pull request that changes the settings window's page alone runs, on Linux and macOS, every test but those marked to
-    // show no page (scripts/check.ps1 -PageTests): so a class marked so has no file that starts the window, chooses Settings in a
+    // show no page (scripts/check.ps1 -PageOnly): so a class marked so has no file that starts the window, chooses Settings in a
     // menu or reads the window's page, nor its mark any other spelling, which the filter would miss.
     [Fact]
     public void ATestMarkedToShowNoPageShowsNoWindow()
@@ -190,7 +190,7 @@ public sealed partial class RepoRulesTests
             .Where(file => marked.Contains(file.Class) && ShowsWindow().IsMatch(file.Text))
             .Select(file => $"{file.Path} is of a class marked {NoPage} and shows the settings window, which the page's pull requests must run")
             .Concat(tests.Where(file => PageTrait().Count(file.Text) != file.Text.Split(NoPage).Length - 1)
-                .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageTests filters on")));
+                .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageOnly filters on")));
     }
 
     // What starts the settings window, or reads it: thermi's settings command, the menus' Settings, the Mac's page reader.

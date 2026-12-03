@@ -312,7 +312,7 @@ jobs:
       - run: |
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux \
-            ${{ needs.plan.outputs.scope == 'page' && '-PageTests' || '' }}
+            ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
       # before the caches are saved, as after the deadline's dump the job has only minutes left.
       - if: failure() || cancelled()
@@ -453,7 +453,7 @@ jobs:
         run: nohup osascript -l JavaScript scripts/macos-local-network.js 3600 > "$RUNNER_TEMP/local-network.log" 2>&1 &
       # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
-      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageTests' || '' }}
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # When the watcher answered, and whether a dialog is still on the screen, past its answer.
       - name: No question of the local network
         if: always()
