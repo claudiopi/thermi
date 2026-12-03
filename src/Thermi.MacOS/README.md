@@ -1,6 +1,6 @@
 # Thermi.MacOS
 
-`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys.
+`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It shows no FPS, as macOS lets no program count another's frames, and a mirrored overlay no copies on the other monitors yet (`docs/specs/014-mirror/spec.md`).
 
 | Folder | What lives there |
 | --- | --- |

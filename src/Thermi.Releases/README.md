@@ -1,6 +1,6 @@
 # Thermi.Releases
 
-`thermi-releases`, the owner's levers on Windows' update channels (`docs/adr/0008-updates.md`), which `scripts/updates.ps1` runs. The same levers on Linux's repositories are `scripts/repository.ps1`'s, which `scripts/updates.ps1 --repository` runs instead. Each lever writes the channel's next signed manifest into a folder laid out as the server is. Core decides every lever (`src/Thermi.Core/Updates/Levers.cs`); this only reads and writes files. Nothing of it ships, and 0.9's builds read no channel.
+`thermi-releases`, the owner's levers on the update channels of Windows' zips and the Mac's app (`docs/adr/0008-updates.md`, `docs/adr/0036-mac-updates-that-go-back.md`), which `scripts/updates.ps1` runs. The same levers on Linux's repositories are `scripts/repository.ps1`'s, which `scripts/updates.ps1 --repository` runs instead. Each lever writes the channel's next signed manifest into a folder laid out as the server is. Core decides every lever (`src/Thermi.Core/Updates/Levers.cs`); this only reads and writes files. Nothing of it ships, and 0.9's builds read no channel.
 
 | Lever | Does |
 | --- | --- |
@@ -16,7 +16,7 @@
 | `cask` | Writes the cask of a build's own app, which no channel offers, as the CI installs what it packed. |
 | `serve` | Answers a channels folder over HTTP on this PC, for a test build. |
 
-Given `--tap <folder>`, each lever also writes thermi's Homebrew cask into that tap's `Casks`, for the Mac's app the stable channel then offers.
+Given `--tap <folder>`, each lever also writes thermi's Homebrew cask into that tap's `Casks`, for the Mac's app the stable channel then offers; thermi's tap itself does not exist yet.
 
 | File | What it is |
 | --- | --- |
