@@ -5,8 +5,6 @@ name: "🎲 Stress · nightly"
 # in any round opens an issue labeled flaky, or adds the night's failures to the one open. On demand it runs any branch,
 # as many rounds as asked, and only writes its summary: the hunt before a fix, and the proof after it.
 on:
-  push:
-    branches: [chore/no-flaky]
   schedule:
     - cron: '0 8 * * *'
   workflow_dispatch:
@@ -33,7 +31,7 @@ jobs:
     steps:
       - id: rounds
         env:
-          ROUNDS: ${{ inputs.rounds || (github.event_name == 'push' && 20) || 10 }}
+          ROUNDS: ${{ inputs.rounds || 10 }}
         run: echo "rounds=$(seq -s, 1 "$ROUNDS" | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
 
   # Three rounds at a time, so a pull request's CI still finds runners while the night's stress runs.
