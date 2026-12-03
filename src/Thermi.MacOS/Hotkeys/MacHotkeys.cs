@@ -35,7 +35,8 @@ internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace, 
 
     /// <summary>
     /// Lets every hotkey go while a hotkey's row of the window records, as Carbon would take its keys from the window, and
-    /// takes them again after; the settings they change meanwhile are taken then.
+    /// takes them again after; the settings they change meanwhile are taken then. Resting, it tells nothing new, so the
+    /// window still shows which another program holds while a row records.
     /// </summary>
     public void Rest(bool rest)
     {
@@ -45,9 +46,15 @@ internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace, 
         }
 
         _resting = rest;
-        if (_taken)
+        if (rest)
+        {
+            Let();
+            trace.Write(TraceEvents.HotkeysRest, "on");
+        }
+        else if (_taken)
         {
             Take(_tried);
+            trace.Write(TraceEvents.HotkeysRest, "off");
         }
     }
 

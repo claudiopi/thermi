@@ -57,6 +57,9 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>On a Mac, the settings window heard which hotkeys the overlay could not take, about its status as a number.</summary>
     public const string HotkeyStatus = "hotkey-status";
 
+    /// <summary>On a Mac, the overlay let its hotkeys rest while a hotkey's row records, about <c>on</c>, or took them again, about <c>off</c>.</summary>
+    public const string HotkeysRest = "hotkeys-rest";
+
     /// <summary>
     /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and
     /// each time the fix changes after.

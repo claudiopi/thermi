@@ -16,6 +16,7 @@ internal static class Input
     public const int F11 = 103;
     public const int F12 = 111;
     public const int Space = 49;
+    public const int Comma = 43;
 
     /// <summary>The keys of letters, as a Mac's US keyboard sends them, which the shortcuts and hotkeys take.</summary>
     public const int A = 0;

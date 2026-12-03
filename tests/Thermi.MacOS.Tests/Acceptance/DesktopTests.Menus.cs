@@ -87,9 +87,12 @@ public sealed partial class DesktopTests
         var told = Traced.NextAsync(thermi.Error, Traced.HotkeyStatus, cancel);
         await mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel);
         var status = long.Parse((await told).About, CultureInfo.InvariantCulture);
+        var (recorded, rests) = await RestsWhileARowRecordsAsync(mac, thermi, cancel);
 
         Assert.Equal("clickThrough", refused.About);
         Assert.Equal(HotkeyFailures.ClickThrough, Hotkeys.Trusted(status, hotkeys));
+        Assert.Equal(HotkeyFailures.ClickThrough, Hotkeys.Trusted(recorded, hotkeys));
+        Assert.Equal(["on", "off", "on", "off"], rests);
         Assert.NotEqual(before.Overlays[0].Style, after.Overlays[0].Style);
         Assert.NotEqual(0, reset);
         Assert.NotEqual(0, gone.Differing(shown));
