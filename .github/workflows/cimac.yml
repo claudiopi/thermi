@@ -48,6 +48,7 @@ jobs:
           dotnet build src/Thermi.MacOS -c Release --no-restore
       - name: Session tests, with thermi's processes every 5 s
         run: |
+          defaults read -g 2>/dev/null | grep -i -E "interface|scroll|accent" || true
           mkdir -p "$RUNNER_TEMP/captures"
           (while :; do date -u +%T; ps -axo pid,ppid,etime,command | grep -i '[t]hermi' | cut -c1-220; sleep 5; done) > "$RUNNER_TEMP/captures/ps.txt" 2>&1 &
           dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/cimac \
