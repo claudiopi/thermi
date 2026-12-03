@@ -28,7 +28,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |
 | `Install` | The install folder's layout, the driver's version, the start at sign-in, the user's own sensor host, installing for everyone. |
-| `Updates` | Manifests, versions, the schedule, when a switch passes or rolls back, the owner's levers, and the channel a Linux PC's repository file names. |
+| `Updates` | Manifests, versions, the schedule, when a switch passes or rolls back, the owner's levers, the Mac's app a channel offers, and the channel a Linux PC's repository file names. |
 | `Messages` | The messages between the overlay and the window. |
 
 Entry points worth knowing:

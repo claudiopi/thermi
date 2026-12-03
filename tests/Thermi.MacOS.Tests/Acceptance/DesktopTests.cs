@@ -103,7 +103,7 @@ public sealed partial class DesktopTests
         [
             async () =>
             {
-                await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
+                await mac.MenuClickAsync(thermi, pill, cancel);
                 await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.Settings), cancel);
             },
             async () =>
@@ -111,7 +111,7 @@ public sealed partial class DesktopTests
                 await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
                 await MenuReader.ChooseAsync(mac.Session, thermi.Id, thermis.FindIndex(row => row.Entry == MenuEntry.Settings), cancel);
             },
-            () => Input.ClickAsync(mac.Session, pill.X, pill.Y, cancel, times: 2),
+            () => mac.ClickAsync(thermi, pill, cancel, times: 2),
             () => mac.Session.RunAsync(Built.Thermi, ["settings"], cancel: cancel),
             () => mac.Session.RunAsync("open", [Built.App], cancel: cancel),
         ];

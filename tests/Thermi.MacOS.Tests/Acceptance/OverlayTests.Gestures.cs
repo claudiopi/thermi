@@ -176,14 +176,15 @@ public sealed partial class OverlayTests
         {
             var state = new MenuState(false, false, ServiceState.Running, null, [], false);
             var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
-            await ChooseAsync(mac, thermi.Id, pill, entries, MenuEntry.CopyImage, cancel);
+            await mac.MenuClickAsync(thermi, pill, cancel);
+            await MenuReader.ChooseAsync(mac.Session, thermi.Id, entries.FindIndex(each => each.Entry == MenuEntry.CopyImage), cancel);
             var copied = await Screen.ClipboardPictureAsync(mac.Session, cancel);
             Assert.NotNull(copied);
             Assert.Equal(0, copied.Differing(picture));
             return;
         }
 
-        await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
+        await mac.MenuClickAsync(thermi, pill, cancel);
         // The screen with the menu, kept for a person to see beside the overlay where Screen.Kept names a folder.
         await Screen.CaptureAsync(mac.Session, (main.Visible.X, main.Visible.Y, main.Visible.Width, main.Visible.Height), cancel);
         var menu = await MenuReader.BoundsAsync(mac.Session, thermi.Id, cancel);
@@ -332,7 +333,7 @@ public sealed partial class OverlayTests
         var before = ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel));
         var at = (X: main.Visible.X + 300, Y: main.Visible.Y + 300);
         var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
-        await Input.DragAsync(mac.Session, (at.X + 8, at.Y + 8), (at.X + 8, main.Frame.Y + 4), cancel);
+        await mac.DragAsync(thermi, (at.X + 8, at.Y + 8), (at.X + 8, main.Frame.Y + 4), cancel);
         await dropped;
 
         Assert.Equal(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));

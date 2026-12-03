@@ -5,7 +5,7 @@ What the overlay and the settings window decide beyond Core that needs a package
 | Folder | What lives there |
 | --- | --- |
 | `SettingsFile` | `config.json` read and written under its mutex, the settings a host holds over it, the edits that wait to be written, and watching the file. |
-| `Sensors` | The client of the sensor service every OS's overlay, window and `thermi-cli` share: it connects, trusts or refuses who serves, reads the snapshots' lines, from Windows' pipe or Linux's socket, and connects again when they stop. Each OS says how it connects. And the game the overlay picks among the apps that present, from what each desktop tells of their windows. |
+| `Sensors` | The client of the sensor service every OS's overlay, window and `thermi-cli` share: it connects, trusts or refuses who serves, reads the snapshots' lines, from Windows' pipe, Linux's socket or the Mac's, and connects again when they stop. Each OS says how it connects. And the game the overlay picks among the apps that present, from what each desktop tells of their windows. |
 | `Finder` | The fan finder's run, the window's and an agent's alike, and the CPU load it asks for, in a process of its own. |
 | `Ping` | The ping's reader: one echo a second to the settings' host while an item reads it, and none otherwise. |
 | `Gestures` | A desktop gesture on any overlay, which a surface only feeds the pointer and draws: a press that lifts, drags and resizes, the drag's drop or its snaps, a menu's rows as the settings and the overlays have them now, a row's choice, Separate, and the last gesture's undo; and what a hotkey, a tray icon's press and a notice's button do on every OS. |
