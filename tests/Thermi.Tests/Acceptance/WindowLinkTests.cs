@@ -120,8 +120,16 @@ public sealed class WindowLinkTests : IDisposable
         var end = new OverlayEnd(channel, overlay, new ItemHistory(_folder.Clock), () => { });
         var told = new List<Live>();
         using var link = LinkOf(window, message => told.AddRange(message is Live live ? [live] : []));
-        string Sized(double size) => ThermiConfigJson.Write(OverlayEdits.SetSize(before, 0, size).Config);
-        string Shows() => ThermiConfigJson.Write(overlay.Config);
+        string Sized(double size)
+        {
+            return ThermiConfigJson.Write(OverlayEdits.SetSize(before, 0, size).Config);
+        }
+
+        string Shows()
+        {
+            return ThermiConfigJson.Write(overlay.Config);
+        }
+
         async Task<Live> EditedAsync(double size)
         {
             _folder.Clock.Advance(TimeSpan.FromSeconds(1));
