@@ -279,8 +279,8 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it a home where the Vulkan loader
-    /// finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
+    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it folders where the Vulkan
+    /// loader finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
     /// </summary>
     public async Task ServeAsync(CancellationToken cancel, bool layerless = false)
     {
@@ -288,8 +288,11 @@ internal sealed class LayerRun : IAsyncDisposable
         var environment = new Dictionary<string, string> { ["THERMI_FRAMES_SOCKET"] = Socket };
         if (layerless)
         {
+            // The shared folders too, or a PC with thermi installed would show the service its own package's layer. Only
+            // /etc/vulkan, which the loader always reads, stays the PC's: thermi's packages never install there.
             var bare = Directory.CreateDirectory(Path.Combine(Session.Home, "layerless")).FullName;
             (environment["XDG_DATA_HOME"], environment["XDG_CONFIG_HOME"]) = (bare, bare);
+            (environment["XDG_DATA_DIRS"], environment["XDG_CONFIG_DIRS"]) = (bare, bare);
         }
 
         Service = Installed
