@@ -53,7 +53,9 @@ internal sealed class Holds
 
             // Set as the entry goes, under the same lock, so a hold that comes next takes only after it.
             _held.Remove(name);
-            var going = GoAsync(held.Taken, drop);
+#pragma warning disable VSTHRD103 // A take that ended, as every holder waits for it before it lets go: its result blocks nothing.
+            var going = held.Taken.IsCompletedSuccessfully && held.Taken.Result ? drop() : Task.CompletedTask;
+#pragma warning restore VSTHRD103
             _going[name] = going;
             return going;
         }
@@ -64,19 +66,7 @@ internal sealed class Holds
 #pragma warning disable VSTHRD003 // The last let-go's removal, begun under the lock, on no UI's thread: this only waits for its end.
         await Task.WhenAny(going).ConfigureAwait(false);
 #pragma warning restore VSTHRD003
-        // Off the lock, which a take that is ready to run would otherwise hold while it runs.
-        return await Task.Run(take).ConfigureAwait(false);
+        return await take().ConfigureAwait(false);
     }
 
-    // After the take, which a holder that gave up waiting may leave running: what it made goes too.
-    private static async Task GoAsync(Task<bool> taken, Func<Task> drop)
-    {
-#pragma warning disable VSTHRD003 // The first hold's take, begun under the lock, on no UI's thread: this only waits for its end.
-        await Task.WhenAny(taken).ConfigureAwait(false);
-#pragma warning restore VSTHRD003
-        if (taken.IsCompletedSuccessfully && taken.Result)
-        {
-            await drop().ConfigureAwait(false);
-        }
-    }
 }
