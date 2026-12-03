@@ -55,14 +55,15 @@ public sealed class TaskbarDropTests
 
     // Plasma's panel at the top of a monitor of its own, no Mac's menu bar though it holds no overlay either: the top corners'
     // marks lie at 54 + 64 = 118.
-    private static readonly Screen PlasmaTop = new("plasma-top", true, new PixelRect(0, 0, 1638, 800), new PixelRect(0, 54, 1638, 800), 1)
-    {
-        Taskbar = new PixelRect(0, 0, 1638, 54),
-        Tray = new PixelRect(1247, 0, 1630, 54),
-        Start = new PixelRect(8, 0, 54, 54),
-        Centre = new PixelRect(58, 0, 1238, 54),
-        End = new PixelRect(1247, 0, 1630, 54),
-    };
+    private static readonly Screen PlasmaTop =
+        new("plasma-top", true, new PixelRect(0, 0, 1638, 800), new PixelRect(0, 54, 1638, 800), 1)
+        {
+            Taskbar = new PixelRect(0, 0, 1638, 54),
+            Tray = new PixelRect(1247, 0, 1630, 54),
+            Start = new PixelRect(8, 0, 54, 54),
+            Centre = new PixelRect(58, 0, 1238, 54),
+            End = new PixelRect(1247, 0, 1630, 54),
+        };
 
     // The QA PC with a 96 px taskbar, on which an overlay shows at its size up to 250 %, so a row's widths are what its size asks for.
     private static readonly Screen Tall = Pc with
@@ -74,7 +75,7 @@ public sealed class TaskbarDropTests
 
     // An overlay 550 × 38 dragged and dropped with its top-left corner at `drop`, with Alt held, or vertical, when it says
     // so. Where it lands: its snap and where it shows, or "free" where it is kept.
-    [Theory] // Rows: a mark's or an edge's reach at 96 and 97 px, each corner and taskbar, Alt on and off it, the top bar's, Plasma's, the menu bar's, Plasma's at the top
+    [Theory] // Rows: a mark's or an edge's reach at 96 and 97 px, each corner and taskbar, Alt on and off it, the top bar's, Plasma's two, the menu bar's
     // On the taskbar, anywhere along it, over the app buttons too, kept whole on it.
     [InlineData("300,1420", "Taskbar 300,1397")]
     // Its marks pull within 96 px along it, and no farther.
