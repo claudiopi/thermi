@@ -127,6 +127,13 @@ internal sealed class TestMac : IAsyncDisposable
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
+        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there.
+        var last = thermi.Error.Text.Split('\n').Select(Traced.Of).LastOrDefault(line => line?.Event == Traced.Pointer);
+        if (last?.About == spot)
+        {
+            return;
+        }
+
         var heard = thermi.Error.NextAsync(line => Traced.Of(line) is { Event: Traced.Pointer } pointer && pointer.About == spot, cancel);
         await Input.MoveAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
         await heard.ConfigureAwait(false);
