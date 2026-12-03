@@ -32,15 +32,18 @@ jobs:
       - id: rounds
         env:
           ROUNDS: ${{ inputs.rounds || 10 }}
-        run: echo "rounds=$(seq -s, 1 "$ROUNDS" | sed 's/.*/[&]/')" >> "$GITHUB_OUTPUT"
+        # From 1 to 50: a matrix holds no more than 256 jobs, seven a round.
+        run: |
+          rounds=$(( ROUNDS < 1 ? 1 : ROUNDS > 50 ? 50 : ROUNDS ))
+          echo "rounds=[$(seq -s, 1 "$rounds")]" >> "$GITHUB_OUTPUT"
 
-  # Three rounds at a time, so a pull request's CI still finds runners while the night's stress runs.
+  # Two rounds at a time, fourteen jobs, under the twenty a free account runs at once: a pull request's CI still finds runners.
   rounds:
     name: Round ${{ matrix.round }}
     needs: plan
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         round: ${{ fromJSON(needs.plan.outputs.rounds) }}
     uses: ./.github/workflows/ci.yml
