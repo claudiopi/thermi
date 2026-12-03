@@ -11,10 +11,11 @@ internal sealed class Holds
     private readonly Dictionary<string, Task> _going = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Holds <paramref name="name"/>, which <paramref name="take"/> takes, true when it made it: once for every holder, so on
-    /// no test's token, which ends only that test's wait.
+    /// Holds <paramref name="name"/>, which <paramref name="take"/> takes, true when it made it, once for every holder: on no
+    /// test's token, which ends only that test's wait. A holder that gives up waits for the take to end, as it may run in what
+    /// the holder ends after, and lets go as <see cref="LetGoAsync"/> does, with <paramref name="drop"/>.
     /// </summary>
-    public async Task HoldAsync(string name, Func<Task<bool>> take, CancellationToken cancel)
+    public async Task HoldAsync(string name, Func<Task<bool>> take, Func<Task> drop, CancellationToken cancel)
     {
         Task<bool> taken;
         lock (_lock)
@@ -30,7 +31,10 @@ internal sealed class Holds
         }
         catch
         {
-            await LetGoAsync(name, () => Task.CompletedTask).ConfigureAwait(false);
+#pragma warning disable VSTHRD003 // The take this hold shares, begun under the lock, on no UI's thread: this only waits for its end.
+            await Task.WhenAny(taken).ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+            await LetGoAsync(name, drop).ConfigureAwait(false);
             throw;
         }
     }
@@ -60,7 +64,8 @@ internal sealed class Holds
 #pragma warning disable VSTHRD003 // The last let-go's removal, begun under the lock, on no UI's thread: this only waits for its end.
         await Task.WhenAny(going).ConfigureAwait(false);
 #pragma warning restore VSTHRD003
-        return await take().ConfigureAwait(false);
+        // Off the lock, which a take that is ready to run would otherwise hold while it runs.
+        return await Task.Run(take).ConfigureAwait(false);
     }
 
     // After the take, which a holder that gave up waiting may leave running: what it made goes too.

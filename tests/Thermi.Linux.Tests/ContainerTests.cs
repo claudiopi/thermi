@@ -45,8 +45,8 @@ public sealed class ContainerTests
         var pulls = new Counted(() => pull.Task.WaitAsync(cancel));
         var removals = new Counted(() => Task.FromResult(true));
 
-        var first = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
-        var second = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        var first = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
+        var second = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
         pull.SetResult(pulled);
         await Task.WhenAll(first, second);
         await holds.LetGoAsync(Container.Fedora, removals.Async);
@@ -64,15 +64,35 @@ public sealed class ContainerTests
         var holds = new Holds();
         var removal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var pulls = new Counted(() => Task.FromResult(true));
-        await holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        var removals = new Counted(() => removal.Task.WaitAsync(cancel));
+        await holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
 
-        var going = holds.LetGoAsync(Container.Fedora, () => removal.Task.WaitAsync(cancel));
-        var again = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        var going = holds.LetGoAsync(Container.Fedora, removals.Async);
+        var again = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, cancel);
         var beforeItWent = pulls.Times;
         removal.SetResult(true);
         await Task.WhenAll(going, again);
 
         Assert.Equal((1, 2), (beforeItWent, pulls.Times));
+    }
+
+    // A boot that gives up while the image is pulled still removes what the run pulled once the pull ended.
+    [Fact(Timeout = Bound.Test)]
+    public async Task ADistributionsImageABootGaveUpOnGoesOnceItsPullEnded()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var pull = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pulls = new Counted(() => pull.Task.WaitAsync(cancel));
+        var removals = new Counted(() => Task.FromResult(true));
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+
+        var holding = holds.HoldAsync(Container.Fedora, pulls.Async, removals.Async, giveUp.Token);
+        await giveUp.CancelAsync();
+        pull.SetResult(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => holding.WaitAsync(cancel));
+
+        Assert.Equal(1, removals.Times);
     }
 
     // Each file with its time, by which dnf tells an index too old; a half moved file, which a name of a dot marks, stays.

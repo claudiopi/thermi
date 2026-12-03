@@ -180,7 +180,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         // the distribution's goes when the run pulled it and the last of its containers ended.
         var booting = $"thermi-tests/{image.Replace(':', '-')}-systemd:{Guid.NewGuid():N}";
         string[] owned = [booting];
-        await Distributions.HoldAsync(image, () => PulledAsync(session, image), cancel).ConfigureAwait(false);
+        await Distributions.HoldAsync(image, () => PulledAsync(session, image), () => RemoveAsync(session, [image]), cancel).ConfigureAwait(false);
         try
         {
             await using (var plain = await RunAsync(session, image, work, Kept(image, cache), Idle, [], cancel).ConfigureAwait(false))
