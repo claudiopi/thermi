@@ -894,6 +894,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit before, whose coverage floors this one's may not go under.
+          fetch-depth: 2
       # The run's own, or the standing run's, with what GitHub knew of that one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -917,12 +919,14 @@ jobs:
           SOURCE_RUN: ${{ needs.plan.outputs.source }}
           PLAN: ${{ needs.plan.outputs.scope }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1
-      - name: The dashboard
+      # Fails under a coverage floor, once the dashboard that shows why is in the summary.
+      - name: The dashboard and the coverage floors
         shell: pwsh
         run: |
-          pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/dashboard.md
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Content TestResults/dashboard.md -Raw | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/dashboard.md -Floors
+          $code = $LASTEXITCODE
+          if (Test-Path TestResults/dashboard.md) { Get-Content TestResults/dashboard.md -Raw | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+          exit $code
       # What GitHub knew of this run, for a push to main that this run stands for.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

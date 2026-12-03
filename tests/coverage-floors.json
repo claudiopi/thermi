@@ -1,0 +1,7 @@
+{
+  "Thermi.Tests": { "Thermi.Core": 90, "Thermi.Cli": 88, "Thermi.Client": 37, "Thermi.Releases": 14 },
+  "Thermi.Windows.Tests": { "Thermi.Windows": 59, "Thermi.Sensors.Windows": 62, "Thermi.App": 57, "Thermi.Trust": 65 },
+  "Thermi.Linux.Tests": { "Thermi.Linux": 49, "Thermi.Sensors.Linux": 52, "Thermi.App": 30 },
+  "Thermi.MacOS.Tests": { "Thermi.MacOS.Cli": 52, "Thermi.Sensors.MacOS": 39 },
+  "Settings page": { "Thermi.Settings.Web": 0 }
+}

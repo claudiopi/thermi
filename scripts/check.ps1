@@ -41,9 +41,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $results = Join-Path $root 'TestResults'
 $web = Join-Path $root 'src' 'Thermi.Settings.Web'
-# The least line and branch coverage of each project Thermi.Tests measures. thermi-cli's commands are mostly answered by
-# Core, so its own branches are what it adds: the console, the MCP session and the environment's answers.
-$coverageFloors = [ordered]@{ 'Thermi.Core' = 90; 'Thermi.Cli' = 85 }
 $appResults = Join-Path $results 'app'
 $everything = $Ci -or $Full
 $half = if ($Part -eq 'Web') { 'web' } else { 'dotnet' }
