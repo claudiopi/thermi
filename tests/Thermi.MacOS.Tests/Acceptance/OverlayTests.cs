@@ -202,31 +202,30 @@ public sealed partial class OverlayTests
         var state = new MenuState(false, false, ServiceState.Running, null, [], false);
         var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
 
-        // A right-click and a Control-click open AppKit's own menu, with Core's entries, which the accessibility lists; Esc
-        // closes it.
-        await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
-        var opened = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
-        await Input.KeyAsync(mac.Session, Input.Escape, cancel);
-        await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: true, cancel);
-        var controlOpened = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
-        await Input.KeyAsync(mac.Session, Input.Escape, cancel);
-        var closed = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel);
+        // A right-click and a Control-click open AppKit's own menu, with Core's entries; Esc closes it.
+        var opened = await mac.MenuClickAsync(thermi, pill, cancel);
+        var escaped = await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
+        var controlOpened = await mac.MenuClickAsync(thermi, pill, cancel, control: true);
+        var closed = await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
         var (locked, unlocked) = await LockedAndUndoneAsync(mac, thermi, pill, (entries, state), cancel);
         var (before, hidden, back) = await HiddenAndShownAsync(mac, thermi, pill, entries, cancel);
-        var monitor = await MonitorOpensAsync(mac, thermi.Id, pill, entries, cancel);
         // Exit thermi ends it with 0, which launchd's agent, started again after a crash alone, leaves ended.
-        await ChooseAsync(mac, thermi.Id, pill, entries, MenuEntry.Exit, cancel);
+        await ChooseAsync(mac, thermi, pill, entries, MenuEntry.Exit, cancel);
         await thermi.WaitForExitAsync(cancel);
+        var exited = thermi.ExitCode;
+        // Last, as Activity Monitor comes in front as it starts and as it quits, which a menu then open would miss its keys to.
+        thermi = await mac.ShowThermiAsync([], cancel);
+        var monitor = await MonitorOpensAsync(mac, thermi, pill, entries, cancel);
 
-        Assert.Equal(entries.Count, opened.Count);
+        Assert.Equal(entries.Count, opened);
         Assert.Equal(opened, controlOpened);
-        Assert.Empty(closed);
+        Assert.True(escaped && closed, "Esc did not close the overlay's menu with nothing chosen.");
         Assert.True(locked, "Lock, from the overlay's menu, wrote no lock.");
         Assert.True(unlocked, "Undo, from the overlay's menu, did not take Lock back.");
         Assert.NotEqual(0, hidden.Differing(before));
         Assert.Equal(0, back.Differing(before));
         Assert.True(monitor, "Activity Monitor did not open.");
-        Assert.Equal(0, thermi.ExitCode);
+        Assert.Equal(0, exited);
         Assert.Skip("launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
     }
 
@@ -237,7 +236,7 @@ public sealed partial class OverlayTests
         var around = (pill.X - 8, pill.Y - 8, 200, 40);
         var before = await Screen.CaptureAsync(mac.Session, around, cancel);
         var gone = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
-        await ChooseAsync(mac, thermi.Id, pill, entries, MenuEntry.HideOverlays, cancel);
+        await ChooseAsync(mac, thermi, pill, entries, MenuEntry.HideOverlays, cancel);
         await gone;
         var hidden = await Screen.CaptureAsync(mac.Session, around, cancel);
         var shown = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
@@ -248,9 +247,9 @@ public sealed partial class OverlayTests
     }
 
     // Task Manager, from the overlay's menu, opens Activity Monitor.
-    private static async Task<bool> MonitorOpensAsync(TestMac mac, int pid, (int X, int Y) pill, List<MenuRow> entries, CancellationToken cancel)
+    private static async Task<bool> MonitorOpensAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, List<MenuRow> entries, CancellationToken cancel)
     {
-        await ChooseAsync(mac, pid, pill, entries, MenuEntry.TaskManager, cancel);
+        await ChooseAsync(mac, thermi, pill, entries, MenuEntry.TaskManager, cancel);
         var monitor = await Screen.RunsAsync(mac.Session, "com.apple.ActivityMonitor", cancel);
         // Activity Monitor is no process of the session's, which leaves it running as it ends.
         await mac.Session.RunAsync("killall", ["Activity Monitor"], cancel: cancel);
@@ -263,18 +262,18 @@ public sealed partial class OverlayTests
         TestMac mac, SessionProcess thermi, (int X, int Y) pill, (List<MenuRow> Rows, MenuState State) menu, CancellationToken cancel)
     {
         var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
-        await ChooseAsync(mac, thermi.Id, pill, menu.Rows, MenuEntry.Lock, cancel);
+        await ChooseAsync(mac, thermi, pill, menu.Rows, MenuEntry.Lock, cancel);
         await applied;
         var locked = (await mac.ReadSettingsAsync(cancel)).Overlays[0].Locked;
         var config = ThermiConfig.New with { Overlays = [OverlayConfig.First with { Locked = true }] };
         var offered = Menus.OfOverlay(config, 0, menu.State with { SinceGesture = TimeSpan.Zero }, OverlayConfig.First.Items[0].Id).ToList();
         applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
-        await ChooseAsync(mac, thermi.Id, pill, offered, MenuEntry.UndoGesture, cancel);
+        await ChooseAsync(mac, thermi, pill, offered, MenuEntry.UndoGesture, cancel);
         await applied;
         return (locked, !(await mac.ReadSettingsAsync(cancel)).Overlays[0].Locked);
     }
 
-    [Fact(Skip = "It times out on the CI with no known cause, as the drags fail on a real Mac: spec 008's T16", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task DesktopGesturesWorkOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -299,7 +298,7 @@ public sealed partial class OverlayTests
         // Undo, the overlay's menu's first entry while it offers one, takes the resize back.
         var undone = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await mac.MenuClickAsync(thermi, value, cancel);
-        await MenuReader.ChooseAsync(mac.Session, thermi.Id, 0, cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, 0, cancel);
         await undone;
         var back = await mac.ReadSettingsAsync(cancel);
         // Near the pointer the second overlay fades.
@@ -371,9 +370,31 @@ public sealed partial class OverlayTests
         return await mac.ReadSettingsAsync(cancel);
     }
 
-    private static async Task ChooseAsync(TestMac mac, int pid, (int X, int Y) pill, List<MenuRow> entries, MenuEntry entry, CancellationToken cancel)
+    private static async Task ChooseAsync(
+        TestMac mac, SessionProcess thermi, (int X, int Y) pill, List<MenuRow> entries, MenuEntry entry, CancellationToken cancel)
     {
-        await Input.MenuClickAsync(mac.Session, pill.X, pill.Y, control: false, cancel);
-        await MenuReader.ChooseAsync(mac.Session, pid, entries.FindIndex(row => row.Entry == entry), cancel);
+        await mac.MenuClickAsync(thermi, pill, cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, entries, entry, cancel);
+    }
+
+    // Another app's window above that takes no pointer, as a notification or a cursor highlighter: a drag under it lands.
+    private static async Task LandsUnderAWindowAsync(TestMac mac, SessionProcess thermi, (int X, int Y) pill, string before, CancellationToken cancel)
+    {
+        var above = await Screen.ShowWindowAsync(mac.Session, (pill.X - 100, pill.Y - 100, 600, 400), fullScreen: false, cancel, Screen.ScreenSaverLevel);
+        // Its app comes in front as it shows: one of thermi's seconds passes before the pointer comes, as a person's would.
+        await TestMac.PaintedAsync(thermi, cancel);
+        var to = (X: pill.X + 200, Y: pill.Y + 100);
+        var dropped = Traced.NextAsync(thermi.Error, Traced.Dropped, cancel);
+        using var unasked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var clicked = above.Error.NextAsync(line => line == "click", unasked.Token);
+        await mac.DragAsync(thermi, pill, to, cancel, letGo: false);
+        // Held for two of thermi's seconds, through many of the press watch's looks, a tenth of a second apart.
+        await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 2);
+        Assert.False(clicked.IsCompleted, "The window above, which lets the pointer through, took the press.");
+        await unasked.CancelAsync();
+        await Input.LetGoAsync(mac.Session, to.X, to.Y, cancel);
+        await dropped;
+
+        Assert.NotEqual(before, ThermiConfigJson.Write(await mac.ReadSettingsAsync(cancel)));
     }
 }

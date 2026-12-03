@@ -37,9 +37,8 @@ public sealed partial class DesktopTests
         await mac.Session.RunAsync("thermi-cli", ["edit", Hot], cancel: cancel);
         await TestMac.PaintedAsync(thermi, cancel);
         var hot = await MenuBarAsync(mac, thermi, cancel);
-        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
-        var menu = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
-        await Input.KeyAsync(mac.Session, Input.Escape, cancel);
+        var menu = await MenuReader.OpensAsync(thermi, () => MenuBarItems.ClickAsync(mac.Session, thermi, cancel), cancel);
+        await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
         thermi.Kill();
         await thermi.WaitForExitAsync(cancel);
         thermi = await mac.ShowThermiAsync([], cancel);
@@ -50,7 +49,7 @@ public sealed partial class DesktopTests
         Assert.NotEqual(0, calm[1].Differing(hot[1]));
         Assert.Equal(hot.Count, back.Count);
         Assert.All(hot.Zip(back), pair => Assert.Equal(0, pair.First.Differing(pair.Second)));
-        Assert.Equal(Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [], false)).Count, menu.Count);
+        Assert.Equal(Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [], false)).Count, menu);
     }
 
     [Fact(Timeout = Bound.Test)]
@@ -240,7 +239,7 @@ public sealed partial class DesktopTests
         var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
         await mac.MenuClickAsync(thermi, pill, cancel);
         var rows = Menus.OfOverlay(ThermiConfig.New, 0, Running, OverlayConfig.First.Items[0].Id).ToList();
-        await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.HideOverlays), cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, rows, MenuEntry.HideOverlays, cancel);
         await hidden;
         return Traced.Shown;
     }
@@ -333,13 +332,21 @@ public sealed partial class DesktopTests
                 // Hidden from thermi's own menu, the overlays come back at a click on its icon, which opens no menu then.
                 var back = Traced.NextAsync(thermi.Error, Traced.Shown, cancel);
                 await HideFromThermisMenuAsync(mac, thermi, config, cancel);
-                await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
-                await back;
-                Assert.Empty(await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel));
+                using (var unasked = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+                {
+                    var menu = Traced.NextAsync(thermi.Error, Traced.MenuOpens, unasked.Token);
+                    await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
+                    await back;
+                    // A menu would open before thermi's next second, as a click is handled at once.
+                    await TestMac.PaintedAsync(thermi, cancel);
+                    Assert.False(menu.IsCompleted, "A click on thermi's icon opened its menu with the overlays hidden.");
+                    await unasked.CancelAsync();
+                }
                 break;
             case Icon.NoneHidden:
-                await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
-                Assert.Equal(Menus.Thermis(config, Running).Count, (await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true)).Count);
+                var opened = await MenuReader.OpensAsync(thermi, () => MenuBarItems.ClickAsync(mac.Session, thermi, cancel), cancel);
+                await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
+                Assert.Equal(Menus.Thermis(config, Running).Count, opened);
                 break;
             case Icon.IncreaseContrast:
                 // One color, which macOS tints for the menu bar, though the value is critical.
@@ -359,9 +366,8 @@ public sealed partial class DesktopTests
     private static async Task HideFromThermisMenuAsync(TestMac mac, SessionProcess thermi, ThermiConfig config, CancellationToken cancel)
     {
         var hidden = Traced.NextAsync(thermi.Error, Traced.Hidden, cancel);
-        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel);
-        var rows = Menus.Thermis(config, Running).ToList();
-        await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(row => row.Entry == MenuEntry.HideOverlays), cancel);
+        await MenuReader.OpensAsync(thermi, () => MenuBarItems.ClickAsync(mac.Session, thermi, cancel), cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, Menus.Thermis(config, Running), MenuEntry.HideOverlays, cancel);
         await hidden;
     }
 
@@ -369,12 +375,11 @@ public sealed partial class DesktopTests
     private static async Task EditsTheItemAsync(TestMac mac, SessionProcess thermi, ThermiConfig config, CancellationToken cancel)
     {
         var rows = Menus.OfOverlay(config, 0, Running, Metrics.CpuTemperature.Id, fromTray: true).ToList();
-        await MenuBarItems.ClickAsync(mac.Session, thermi, cancel, item: 1);
-        var opened = await MenuReader.EntriesAsync(mac.Session, thermi.Id, cancel, opening: true);
+        var opened = await MenuReader.OpensAsync(thermi, () => MenuBarItems.ClickAsync(mac.Session, thermi, cancel, item: 1), cancel);
         var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
-        await MenuReader.ChooseAsync(mac.Session, thermi.Id, rows.FindIndex(each => each.Entry == MenuEntry.EditItem), cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, rows, MenuEntry.EditItem, cancel);
 
-        Assert.Equal(rows.Count, opened.Count);
+        Assert.Equal(rows.Count, opened);
         Assert.Equal(Metrics.CpuTemperature.Id, (await shown).About);
     }
 }

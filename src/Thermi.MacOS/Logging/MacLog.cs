@@ -35,6 +35,9 @@ internal static partial class MacLog
     [LoggerMessage(Level = LogLevel.Information, Message = "A press of overlay {Overlay} ended, {How}, after {Drags} drag events, the pointer at {Cursor}")]
     public static partial void PressEnded(this ILogger logger, int overlay, string how, int drags, Position cursor);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The menu of overlay {Overlay} closed {Milliseconds} ms after it opened, an entry chosen: {Chosen}")]
+    public static partial void MenuClosed(this ILogger logger, int overlay, long milliseconds, bool chosen);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "AppKit cancelled a press of overlay {Overlay}: the drag goes back")]
     public static partial void PressCancelled(this ILogger logger, int overlay);
 
@@ -43,6 +46,14 @@ internal static partial class MacLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "While a press holds, the windows above the overlay at the pointer are {Windows}")]
     public static partial void WindowsAbove(this ILogger logger, string windows);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi left the front while its menu was open, for {App}, which then has its keys")]
+    public static partial void MenuLostFront(this ILogger logger, string app);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "A press over overlay {Overlay} went to another app, the overlay letting it through: {Through}; at the pointer, front to back: {Windows}")]
+    public static partial void PressedElsewhere(this ILogger logger, int overlay, bool through, string windows);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "What the overlay tells agents could not be written to {Path}")]
     public static partial void StateNotWritten(this ILogger logger, string path, Exception error);

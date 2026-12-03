@@ -9,8 +9,10 @@ internal sealed class PointerWatch : IDisposable
 {
     private readonly NSObject _elsewhere;
     private readonly NSObject _here;
+    private readonly NSObject _pressed;
 
-    public PointerWatch(Action moved)
+    /// <summary>Tells <paramref name="moved"/> of each move, and <paramref name="pressed"/> of a press another app took, where it was.</summary>
+    public PointerWatch(Action moved, Action<CGPoint> pressed)
     {
         const NSEventMask Moves = NSEventMask.MouseMoved | NSEventMask.LeftMouseDragged | NSEventMask.RightMouseDragged;
         _elsewhere = NSEvent.AddGlobalMonitorForEventsMatchingMask(Moves, _ => moved());
@@ -19,13 +21,16 @@ internal sealed class PointerWatch : IDisposable
             moved();
             return pointer;
         });
+        _pressed = NSEvent.AddGlobalMonitorForEventsMatchingMask(NSEventMask.LeftMouseDown, press => pressed(press.LocationInWindow));
     }
 
     public void Dispose()
     {
         NSEvent.RemoveMonitor(_elsewhere);
         NSEvent.RemoveMonitor(_here);
+        NSEvent.RemoveMonitor(_pressed);
         _elsewhere.Dispose();
         _here.Dispose();
+        _pressed.Dispose();
     }
 }
