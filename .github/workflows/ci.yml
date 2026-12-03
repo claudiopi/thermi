@@ -532,6 +532,17 @@ jobs:
           if ($status.service -ne 'running') { "::error::After the cask's install, status said $($status | ConvertTo-Json -Compress)."; exit 1 }
           if ($reinstalled -ne 0 -or $kept -ne 'false') { "::error::The reinstall exited with $reinstalled and left Open at login '$kept'."; exit 1 }
           if ($removed -ne 0 -or $left) { "::error::The uninstall exited with $removed and left the agents $($left -join ', ')."; exit 1 }
+      # A11 on the app this job packed and signed with the Developer ID, in this runner's session made for tests, after the
+      # cask's install above has taken its agents out again.
+      - name: The packed app's acceptance step
+        if: steps.pack.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          THERMI_TEST_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          $env:THERMI_TEST_SESSION = "$(id -un)".Trim()
+          pwsh -NoProfile -File scripts/test.ps1 --project tests/Thermi.MacOS.Tests --filter-method '*TheAppIsPackedAsItSays'
+          exit $LASTEXITCODE
       # What a person sees, to look at with no Mac at hand: the .dmg in the Finder, beside the same file served over HTTP
       # and fetched back, as a browser fetches a release's, which shows whether its icon outlives a download; its window
       # once opened, and thermi.app's Get Info; thermi.app in the Finder and in the Dock, with its settings window open; and
