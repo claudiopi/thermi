@@ -58,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ROUND: ${{ inputs.round }}
         run: pwsh -NoProfile -File scripts/ci-plan.ps1
-      # The scope, which a later push to main reads of the run that stands for it.
+      # The scope, the tree checked and its base, which a later push to main reads of the run that stands for it.
       - if: ${{ !inputs.round }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

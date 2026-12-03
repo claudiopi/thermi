@@ -3,13 +3,15 @@
 .SYNOPSIS
     What a CI run must check, which its first job asks: on a pull request, the jobs its change can affect; on a push to
     main, nothing when the pull request it merged was checked green on the same tree; everything else runs everything.
-    Writes the scope, the jobs that run and the run whose results stand for this one to $GITHUB_OUTPUT, and the scope to
-    TestResults/plan/scope.txt for a later push to main to read. -Changed, a file of the changed paths, one a line, writes
-    a pull request's plan as JSON to -Out, and asks GitHub nothing.
+    Writes the scope, the jobs that run and the run whose results stand for this one to $GITHUB_OUTPUT, and the scope, the
+    tree checked and its base to TestResults/plan/plan.json, for a later push to main to read. -Changed, a file of the
+    changed paths, one a line, writes a pull request's plan as JSON to -Out, and asks GitHub nothing.
 #>
 param(
     [string]$Changed,
-    [string]$Out
+    [string]$Out,
+    # Where the plan's own record goes, which the job uploads.
+    [string]$Plan
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,13 +20,12 @@ $root = Split-Path $PSScriptRoot -Parent
 
 # Every job of ci.yml the plan can skip; pr-title runs on pull requests alone, as it checks their title.
 $everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos-core', 'macos', 'macos-app', 'web', 'web-linux', 'msi', 'security', 'stats')
-# Docs are read by the repo rules alone, which Core's job runs, as it runs the test count, which reads each spec's
-# budget; the page's job counts its half too.
-$docsJobs = @('core', 'web', 'security', 'stats')
-# The page runs in every OS's settings window: each OS's tests run, on Linux and macOS but those marked to show no page
-# (scripts/check.ps1 -PageOnly). Thermi.Tests alone on Linux and macOS, the installers and the .dmg build nothing the page
-# changes but what Core's job builds too.
-$pageJobs = @('core', 'windows', 'windows-alone', 'linux', 'macos', 'web', 'web-linux', 'security', 'stats')
+# Docs are read by the repo rules, which Thermi.Tests runs on Windows and on Linux, whose file system alone tells a cited
+# path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
+$docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')
+# The page runs in every OS's settings window, in the installers and the .dmg a person tries, and Thermi.Tests replays its
+# oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly).
+$pageJobs = $everyJob
 
 # What a pull request's file needs: docs, the page, or everything. Markdown outside src/ is read by the repo rules alone,
 # but the notices, which their own check reads; a project's README may be packed, as the SDK's is.
@@ -52,32 +53,34 @@ function Get-Jobs([string]$Scope, [bool]$PullRequest) {
     @($jobs) + @(if ($PullRequest) { 'pr-title' })
 }
 
-# The green pull request run that checked the tree this push to main holds: the pull request it merged, whose head has
-# the same tree, as a squash of a branch up to date with main does. Its run checked GitHub's merge of that head into
-# main, the same tree when the head held all of main, as it did when the squash changed nothing. $null when GitHub
-# cannot tell, and then everything runs.
+# The pull request run that stands for this push to main: the last run on the head of the pull request it merged, green,
+# which checked, as its plan wrote, GitHub's merge into main of the very tree main now holds. $null when anything says
+# otherwise or GitHub cannot tell, and then everything runs.
 function Get-CheckedRun([string]$Sha) {
     $repo = $env:GITHUB_REPOSITORY
-    $merged = gh api "repos/$repo/commits/$Sha/pulls" | ConvertFrom-Json | Where-Object merge_commit_sha -eq $Sha | Select-Object -First 1
-    if ($LASTEXITCODE -ne 0 -or -not $merged) { return }
-    $headTree = gh api "repos/$repo/git/commits/$($merged.head.sha)" --jq .tree.sha
-    $tree = git rev-parse "$Sha^{tree}"
-    if ($LASTEXITCODE -ne 0 -or $headTree -ne $tree) {
-        Write-Host "#$($merged.number)'s head holds tree $headTree, main $($tree): everything runs."
-        return
+    $merged = Invoke-Gh api "repos/$repo/commits/$Sha/pulls" | Where-Object merge_commit_sha -eq $Sha | Select-Object -First 1
+    if (-not $merged) { return Skip "no pull request merged $Sha" }
+    $last = (Invoke-Gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$($merged.head.sha)&event=pull_request&per_page=1").workflow_runs |
+        Select-Object -First 1
+    if ($last.conclusion -ne 'success') { return Skip "#$($merged.number)'s last run on its head ended $($last.conclusion)" }
+    $into = Join-Path ([IO.Path]::GetTempPath()) "plan-$($last.id)"
+    Remove-Item $into -Recurse -Force -ErrorAction Ignore
+    gh run download $last.id -R $repo -n ci-plan -D $into 2>$null
+    $checked = if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $into 'plan.json'))) { Get-Content (Join-Path $into 'plan.json') -Raw | ConvertFrom-Json }
+    $tree = git -C $root rev-parse "$Sha^{tree}"
+    if ($checked.base -ne 'main' -or $checked.tree -ne $tree) {
+        return Skip "$($last.html_url) checked tree $($checked.tree) on $($checked.base), and main holds $tree"
     }
-    $run = gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$($merged.head.sha)&event=pull_request&status=success&per_page=1" `
-        --jq '.workflow_runs[0] | {id, html_url}' | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0 -or -not $run) {
-        Write-Host "#$($merged.number) has no green run on its head: everything runs."
-        return
-    }
-    # Its plan's scope, which tells whether its dashboard measured everything, for the stats branch.
-    $into = Join-Path ([IO.Path]::GetTempPath()) "plan-$($run.id)"
-    gh run download $run.id -R $repo -n ci-plan -D $into 2>$null
-    $scope = if ($LASTEXITCODE -eq 0) { (Get-Content (Join-Path $into 'scope.txt') -Raw).Trim() }
-    Write-Host "#$($merged.number)'s head holds main's tree, checked green by $($run.html_url) ($scope): nothing runs again."
-    @{ Id = $run.id; Scope = $scope }
+    Write-Host "$($last.html_url), #$($merged.number)'s, checked main's tree green ($($checked.scope)): nothing runs again."
+    @{ Id = $last.id; Scope = $checked.scope }
+}
+
+function Skip([string]$Why) { Write-Host "$($Why): everything runs." }
+
+# A call to GitHub whose answer is JSON; one that fails answers nothing, and everything runs.
+function Invoke-Gh {
+    $said = gh @args
+    if ($LASTEXITCODE -eq 0) { $said | ConvertFrom-Json }
 }
 
 if ($Changed) {
@@ -107,9 +110,10 @@ elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/m
 $jobs = Get-Jobs $scope $pullRequest
 # A push to main adds its run to the stats branch when its own jobs, or the run that stands for it, measured everything.
 $publish = $env:GITHUB_EVENT_NAME -eq 'push' -and ($scope -eq 'all' -or $source.Scope -eq 'all')
-$plan = Join-Path $root 'TestResults' 'plan'
-New-Item -ItemType Directory -Force $plan | Out-Null
-Set-Content (Join-Path $plan 'scope.txt') $scope -NoNewline
+if (-not $Plan) { $Plan = Join-Path $root 'TestResults' 'plan' }
+New-Item -ItemType Directory -Force $Plan | Out-Null
+@{ scope = $scope; tree = "$(git -C $root rev-parse 'HEAD^{tree}')"; base = $env:GITHUB_BASE_REF } | ConvertTo-Json |
+    Set-Content (Join-Path $Plan 'plan.json')
 @(
     "scope=$scope"
     "jobs=$(ConvertTo-Json -Compress @($jobs))"

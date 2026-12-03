@@ -173,8 +173,8 @@ public sealed partial class RepoRulesTests
     }
 
     // A pull request that changes the settings window's page alone runs, on Linux and macOS, every test but those marked to
-    // show no page (scripts/check.ps1 -PageOnly): so a class marked so has no file that starts the window, chooses Settings in a
-    // menu or reads the window's page, nor its mark any other spelling, which the filter would miss.
+    // show no page (scripts/check.ps1 -PageOnly): so a class marked so has no file that starts the window or waits for it,
+    // nor its mark any other spelling, which the filter would miss.
     [Fact]
     public void ATestMarkedToShowNoPageShowsNoWindow()
     {
@@ -193,8 +193,10 @@ public sealed partial class RepoRulesTests
                 .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageOnly filters on")));
     }
 
-    // What starts the settings window, or reads it: thermi's settings command, the menus' Settings, the Mac's page reader.
-    [GeneratedRegex(@"""settings""|MenuEntry\.Settings|\bWindowPage\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    // What starts the settings window, or waits for it: thermi's settings command, the menus' Settings, the Mac's page
+    // reader, the window's traced line, and the Mac's app opened again, which opens it. A helper of another class that opens
+    // it, the review sees.
+    [GeneratedRegex(@"""settings""|MenuEntry\.Settings|\bWindowPage\b|\bWindowShown\b|\bBuilt\.App\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ShowsWindow();
 
     // A trait on the page, however spelled.
