@@ -61,8 +61,9 @@ static int socket_named;
 static int seccomp_seen;
 
 // The batch, its connection and its clocks, taken by one present at a time: one that finds another holding them counts
-// nothing rather than wait.
+// itself in missed rather than wait, which the holder stores before it lets go.
 static pthread_mutex_t batch_gate = PTHREAD_MUTEX_INITIALIZER;
+static atomic_int missed;
 static struct message batch;
 static int connection = -1;
 static int64_t last_send;
@@ -172,6 +173,7 @@ static void forked(void) {
     }
     connection = -1;
     batch.count = 0;
+    atomic_store(&missed, 0);
     pthread_mutex_init(&batch_gate, NULL);
 }
 
@@ -246,23 +248,40 @@ static void send_batch(int64_t now) {
     batch.count = 0;
 }
 
+static void store(int64_t now) {
+    if (now - second_start >= SECOND_NS) {
+        // A second that ended long ago, as a burst before an hour of rest, says nothing of now.
+        steady = second_frames >= STEADY_FRAMES && now - second_start < 2 * SECOND_NS;
+        second_start = now;
+        second_frames = 0;
+    }
+    second_frames++;
+    batch.times[batch.count++] = (uint64_t)now;
+    if (batch.count == BATCH || now - last_send >= SEND_EVERY_NS) {
+        send_batch(now);
+    }
+}
+
+// The presents that found the gate held came while this thread held it, so they take its time. One that misses after the
+// exchange waits for the next to take the gate; a send that turned counting off, as a sandbox's filter does, drops them.
+static void store_missed(int64_t now) {
+    for (int left = atomic_exchange(&missed, 0); left > 0 && atomic_load_explicit(&counting, memory_order_relaxed); left--) {
+        store(now);
+    }
+}
+
 void frames_count(void) {
-    if (!atomic_load_explicit(&counting, memory_order_relaxed) || pthread_mutex_trylock(&batch_gate) != 0) {
+    if (!atomic_load_explicit(&counting, memory_order_relaxed)) {
+        return;
+    }
+    if (pthread_mutex_trylock(&batch_gate) != 0) {
+        atomic_fetch_add_explicit(&missed, 1, memory_order_relaxed);
         return;
     }
     int64_t now = now_ns();
     if (now >= 0) {
-        if (now - second_start >= SECOND_NS) {
-            // A second that ended long ago, as a burst before an hour of rest, says nothing of now.
-            steady = second_frames >= STEADY_FRAMES && now - second_start < 2 * SECOND_NS;
-            second_start = now;
-            second_frames = 0;
-        }
-        second_frames++;
-        batch.times[batch.count++] = (uint64_t)now;
-        if (batch.count == BATCH || now - last_send >= SEND_EVERY_NS) {
-            send_batch(now);
-        }
+        store_missed(now);
+        store(now);
     }
     pthread_mutex_unlock(&batch_gate);
 }
@@ -273,8 +292,11 @@ void frames_flush(void) {
         return;
     }
     int64_t now = now_ns();
-    if (now >= 0 && batch.count > 0) {
-        send_batch(now);
+    if (now >= 0) {
+        store_missed(now);
+        if (batch.count > 0) {
+            send_batch(now);
+        }
     }
     pthread_mutex_unlock(&batch_gate);
 }
