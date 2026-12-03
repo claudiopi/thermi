@@ -100,7 +100,10 @@ internal sealed class HotkeyRegistry(HWND hwnd) : IDisposable
         }
     }
 
-    /// <summary>Lets every hotkey go while a hotkey's row records, so its keys reach the window, and takes them again after.</summary>
+    /// <summary>
+    /// Lets every hotkey go while a hotkey's row records, so its keys reach the window, and takes them again after. Resting,
+    /// it keeps the failures it found, so the window still shows which another app holds while a row records, as on a Mac.
+    /// </summary>
     public void Rest(bool rest)
     {
         if (rest == _resting)
@@ -109,6 +112,12 @@ internal sealed class HotkeyRegistry(HWND hwnd) : IDisposable
         }
 
         _resting = rest;
+        if (rest)
+        {
+            Unregister();
+            return;
+        }
+
         Register(_tried);
     }
 
