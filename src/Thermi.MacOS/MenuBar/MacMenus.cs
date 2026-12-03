@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
-using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
