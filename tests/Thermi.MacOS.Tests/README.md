@@ -2,7 +2,7 @@
 
 The tests that need macOS: `src/Thermi.Sensors.MacOS` on recordings of what a Mac's IOKit answered, its socket and the person's LaunchAgents, `thermi-cli` from zsh, bash and SSH, and `src/Thermi.MacOS`'s overlay, menu bar items and window on the Mac's own screen. Core's behavior is tested in `tests/Thermi.Tests`; these check what macOS itself does to thermi.
 
-Spec 008's acceptance steps whose code is still to come, as the menu bar items, the notices and the updates, are skipped with "Waiting for its code".
+A step of spec 008 that cannot pass yet is skipped with why: "Waiting for its code" for the two whose code is still to come, the task it waits on for the rest, as the Developer ID's signed apps or the drags that time out on the CI.
 
 Run them on a Mac with `pwsh scripts/check.ps1 -Part MacOS`, in a session made for tests (below), or some with `pwsh scripts/test.ps1 --project tests/Thermi.MacOS.Tests --filter-method "*Name*"`.
 
