@@ -90,11 +90,11 @@ public sealed partial class AgentTests
 
     // A prompt's script that ended but left a program of its own holding its error output, read past the fix's bound, ends
     // as a prompt left open does, which the fix answers as refused, never as a call that failed.
-    [Fact]
+    [Fact(Timeout = Bound.Test)]
     public async Task APromptWhoseOutputOutlivesItsBoundEndsAsLate()
     {
         var output = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var bound = new CancellationTokenSource();
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         var answer = CliLink.WithinAsync(() => Task.CompletedTask, () => output.Task.WaitAsync(bound.Token), () => 0, () => (CliLink.Late, "late"));
         await bound.CancelAsync();
