@@ -41,7 +41,7 @@ internal static class MenuReader
         {
             var highlighted = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, cancel);
             await Input.KeyAsync(session, Input.Down, cancel, pid: thermi.Id).ConfigureAwait(false);
-            await highlighted.ConfigureAwait(false);
+            await TakenAsync(session, highlighted, "↓").ConfigureAwait(false);
         }
 
         var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
@@ -69,5 +69,20 @@ internal static class MenuReader
         return menus.Count == 1
             ? new Area(menus[0].Bounds.X, menus[0].Bounds.Y, menus[0].Bounds.Width, menus[0].Bounds.Height)
             : throw new InvalidOperationException($"thermi has {menus.Count} menus on the screen, of its windows {string.Join(", ", windows)}.");
+    }
+
+    // A key the menu never took fails with the screen kept and the app in front named, which tell what took it instead.
+    private static async Task TakenAsync(OwnSession session, Task taken, string key)
+    {
+        try
+        {
+            await taken.ConfigureAwait(false);
+        }
+        catch (TimeoutException lost)
+        {
+            _ = await Screen.CaptureAsync(session, (0, 0, 1, 1), CancellationToken.None).ConfigureAwait(false);
+            var front = await Screen.FrontAsync(session, CancellationToken.None).ConfigureAwait(false);
+            throw new TimeoutException($"thermi's menu took no {key}, with the app of pid {front} in front.", lost);
+        }
     }
 }
