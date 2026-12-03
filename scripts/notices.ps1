@@ -1,8 +1,8 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows
-    and on Linux, in the MSIs and in the settings window's page, the .NET runtime each program carries, and what a
+    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows,
+    Linux and macOS, in the MSIs and in the settings window's page, the .NET runtime each program carries, and what a
     package carries inside its DLLs, with its license, its source, and its license's text with every copyright line it
     carries. -Check only compares, as scripts/check.ps1 runs it, so a package added, removed or updated updates the
     notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the page's
@@ -26,6 +26,9 @@ $programs = [ordered]@{
     'Thermi.Windows' = 'thermi on Windows', 'The overlay, the settings window and thermi-cli.'
     'Thermi.Sensors.Linux' = 'thermi-sensors on Linux', 'The sensor service.'
     'Thermi.Linux' = 'thermi on Linux', 'The overlay, the settings window and thermi-cli.'
+    'Thermi.Sensors.MacOS' = 'thermi-sensors on macOS', 'The sensor service, inside thermi.app.'
+    'Thermi.MacOS' = 'thermi on macOS', 'thermi.app: the overlay, the menu bar''s items and the settings window.'
+    'Thermi.MacOS.Cli' = 'thermi-cli on macOS', 'The agents'' command line, inside thermi.app.'
     'Thermi.Installer' = 'The MSIs', 'The custom actions each MSI carries and runs while it installs, and the pages it shows.'
 }
 # The owner's levers on the update channels, and the build's writer of the page's types, which run on no user's PC.
@@ -121,8 +124,10 @@ function Assert-Programs {
     }
 }
 
-# Analyzers and code generators, referenced with PrivateAssets="all", run in the build and ship nothing.
+# Analyzers and code generators, referenced with PrivateAssets="all", run in the build and ship nothing; nor does the
+# trimmer the SDK references itself for a program it trims, as .NET for macOS's app.
 function Get-BuildOnly([string]$Folder) {
+    'Microsoft.NET.ILLink.Tasks'
     foreach ($file in @(Join-Path $root 'Directory.Build.props') + @(Get-ChildItem $Folder -Filter *.csproj | ForEach-Object FullName)) {
         ([xml](Get-Content $file -Raw)).SelectNodes('//PackageReference[@PrivateAssets="all"]') | ForEach-Object Include
     }
@@ -196,7 +201,7 @@ function Get-EmbeddedRows([string]$Package, [string]$Folder) {
     $embedded[$Package].Rows
 }
 
-# Each program is published self-contained (scripts/publish.ps1, scripts/linux-packages.ps1), so it carries the runtime
+# Each program is published self-contained (scripts/publish.ps1, scripts/linux-packages.ps1, scripts/macos-app.ps1), so it carries the runtime
 # of the SDK global.json pins, and Windows Forms' with it where it uses them.
 function Get-RuntimeRows([string]$Project) {
     $file = Get-ChildItem (Join-Path $root 'src' $Project) -Filter *.csproj -ErrorAction Ignore | Select-Object -First 1
@@ -208,6 +213,16 @@ function Get-RuntimeRows([string]$Project) {
         [pscustomobject]@{
             Name = $framework; Version = $runtime; License = 'MIT'; Source = "https://github.com/dotnet/dotnet/tree/v$runtime"
             Licenses = @(); Notices = @(); Note = 'the .NET runtime, self-contained'; Copyright = '.NET Foundation and Contributors'
+        }
+    }
+    # An app of .NET for macOS carries its bindings, from the workload, of the macOS its lock file's target names. Read
+    # from the lock file, as the workload is on a Mac alone.
+    $targets = (Get-Content (Join-Path $file.DirectoryName 'packages.lock.json') -Raw | ConvertFrom-Json -AsHashtable).dependencies.Keys
+    $macOS = @($targets | Where-Object { $_ -match '^net[\d.]+-macos([\d.]+)$' } | ForEach-Object { $Matches[1] })
+    if ($macOS) {
+        [pscustomobject]@{
+            Name = 'Microsoft.macOS'; Version = $macOS[0]; License = 'MIT'; Source = 'https://github.com/dotnet/macios'
+            Licenses = @(); Notices = @(); Note = '.NET for macOS, self-contained'; Copyright = '.NET Foundation and Contributors'
         }
     }
 }
@@ -371,7 +386,8 @@ $text = @(
     'thermi is MIT licensed. It ships these libraries unmodified; their sources are at the links below, and their licenses at the end.'
     ''
     foreach ($table in $tables) { Format-Table $table.Title $table.Lead $table.Rows }
-    Format-Table 'The settings window''s page' 'Built into thermi.exe, and beside thermi on Linux; only what the page imports ends up in it.' $page
+    Format-Table 'The settings window''s page' (
+        'Built into thermi.exe and thermi.app, and beside thermi on Linux; only what the page imports ends up in it.') $page
     ('What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as ' +
         "https://github.com/dotnet/dotnet/blob/v$runtime/src/runtime/THIRD-PARTY-NOTICES.TXT, and Windows Forms' in " +
         "https://github.com/dotnet/dotnet/blob/v$runtime/src/winforms/THIRD-PARTY-NOTICES.TXT.")
@@ -379,7 +395,8 @@ $text = @(
     ('thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release ' +
         'when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), ' +
         'and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries ' +
-        'GirCore binds come from the distribution, as the packages'' dependencies.')
+        'GirCore binds come from the distribution, as the packages'' dependencies; on macOS, the frameworks .NET for macOS ' +
+        'binds come with macOS.')
     ''
     Format-Texts @(Get-Sorted $shipped.Keys | ForEach-Object { $shipped[$_] })
 ) -join "`r`n"
