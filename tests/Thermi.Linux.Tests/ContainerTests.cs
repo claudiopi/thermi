@@ -17,10 +17,10 @@ public sealed class ContainerTests
         var cache = Directory.CreateDirectory(Path.Combine(session.Home, "cache")).FullName;
         // The folder the containers mount is the session's user's, which then deletes it with the home, as it does what
         // the containers' root leaves in it.
-        var kept = Directory.CreateDirectory(Path.Combine(cache, Container.Fedora.Replace(':', '-'))).FullName;
-        if (Container.PackageCache is { } shared && Directory.Exists(Path.Combine(shared, Path.GetFileName(kept))))
+        var kept = Directory.CreateDirectory(Path.Combine(cache, Container.KeptFolder(Container.Fedora))).FullName;
+        if (Container.PackageCache is { } shared && Directory.Exists(Path.Combine(shared, Container.KeptFolder(Container.Fedora))))
         {
-            Copy(Path.Combine(shared, Path.GetFileName(kept)), kept);
+            Copy(Path.Combine(shared, Container.KeptFolder(Container.Fedora)), kept);
         }
 
         // dnf from the cache alone, its indexes and packages, once the container is cut off every network: systemd, which its

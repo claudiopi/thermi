@@ -311,8 +311,11 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// the folder.
     /// </summary>
     private static string[] Kept(string distribution, string? cache) => cache is not null && KeptAt(distribution) is { } kept
-        ? ["--volume", $"{Path.Combine(cache, distribution.Replace(':', '-'))}:{kept}"]
+        ? ["--volume", $"{Path.Combine(cache, KeptFolder(distribution))}:{kept}"]
         : [];
+
+    /// <summary>The name of the folder of <paramref name="distribution"/>'s kept downloads, in a cache.</summary>
+    internal static string KeptFolder(string distribution) => distribution.Replace(':', '-');
 
     private static async Task<Container> RunAsync(
         OwnSession session, string image, string work, string[] options, string[] command, IReadOnlyList<string> images, CancellationToken cancel)
