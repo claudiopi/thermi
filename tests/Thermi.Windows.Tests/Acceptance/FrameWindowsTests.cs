@@ -28,6 +28,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
     private readonly List<Task<int>> _runs = [];
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
+    private int _traced;
 
     public FrameWindowsTests()
     {
@@ -89,20 +90,24 @@ public sealed class FrameWindowsTests : IAsyncDisposable
         {
             Machine = LogPc.Nowhere,
             PipeName = _pipeName,
-            Trace = () => new OwnPresents(_clock),
+            Trace = () => new OwnPresents(_clock, () => Interlocked.Increment(ref _traced)),
         };
         var run = Task.Run(() => sensors::Thermi.Sensors.Windows.Program.RunAsync(args, environment, _stop.Token), CancellationToken.None);
         _runs.Add(run);
         return run;
     }
 
-    // A second at a time until it ends; the real clock only bounds a run that hangs.
+    // A second at a time until it ends; the real clock only bounds a run that hangs, and then says where it was.
     private void Tick(Task<int> run) =>
-        Assert.True(SpinWait.SpinUntil(() =>
-        {
-            _clock.Advance(TimeSpan.FromSeconds(1));
-            return run.IsCompleted;
-        }, Patience));
+        Assert.True(
+            SpinWait.SpinUntil(() =>
+            {
+                _clock.Advance(TimeSpan.FromSeconds(1));
+                return run.IsCompleted;
+            }, Patience),
+            $"The run had not ended after {Patience.TotalSeconds} s: {run.Status}, the clock at {_clock.GetUtcNow():O}, " +
+            $"{Volatile.Read(ref _traced)} seconds of presents traced, {ThreadPool.ThreadCount} threads in the pool and " +
+            $"{ThreadPool.PendingWorkItemCount} items waiting for one; it wrote \"{_out}\" and \"{_error}\".");
 
     /// <summary>
     /// The fake clock, which also tells when the host last began to read its sensors, and so keeps a step from running out
@@ -131,7 +136,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
     // Each second, as the clock moves, 15 presents of this test's process in the last 0.4 s, which the service has not
     // closed yet, so it counts as presenting from the third second it closes, and one of the compositor's, which neither
     // the recording nor the slots hold.
-    private sealed class OwnPresents(FakeTimeProvider clock) : IPresentTrace
+    private sealed class OwnPresents(FakeTimeProvider clock, Action traced) : IPresentTrace
     {
         private ITimer? _timer;
 
@@ -160,6 +165,8 @@ public sealed class FrameWindowsTests : IAsyncDisposable
                     sink(new TracedPresent(compositor.Id, now - 200, PresentSource.Kernel));
                 }
             }
+
+            traced();
         }
     }
 }
