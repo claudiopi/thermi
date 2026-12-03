@@ -90,7 +90,7 @@
       "covers": ["R18"],
       "description": "Given a session made for tests (a table of light, dark, another accent, Increase contrast, a theme Settings chose), when the window opens, the service stops and the person takes its fix, then the page follows the Mac's appearance, accent and contrast as on Windows, the service serves again with no prompt, and the start at login reads Open at login.",
       "check": "TheWindowFollowsTheMac",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A14",
@@ -104,14 +104,14 @@
       "covers": ["R19"],
       "description": "Given a session made for tests, when items' tray icons are shown and thermi restarts, then thermi's icon and each item show in the menu bar with their values, colors and menus, and are back after the restart.",
       "check": "MenuBarItemsShowOnMacOS",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A16",
       "covers": ["R20"],
       "description": "Given a session made for tests and another program holding one combination, when the four hotkeys are set and pressed, then each does what it does on Windows, with no permission asked, and the held one is refused, which the settings window hears from the overlay.",
       "check": "HotkeysWorkOnMacOS",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A17",
@@ -188,7 +188,7 @@
       "covers": ["R30", "R18"],
       "description": "Given a session made for tests with the overlay (a table of the window's first opening, the window in the Dock, a text field, the window in front of an overlay it is not editing, no overlay running), when the window opens, then it takes 90 % of the visible frame of the first overlay's monitor; it shows in the Dock and the app switcher while open, and ⌘Q closes it alone, leaving the overlay; ⌘A, ⌘C and ⌘V copy and paste a field's text; it sits above the overlay it is not editing; and with no overlay it starts the overlay's agent with no prompt.",
       "check": "TheWindowIsAMacWindow",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A28",
