@@ -1,9 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { unitCoverage } from './tests/coverage';
 
 // Monocart's options ride on Vitest's coverage options, which do not declare them: spread in, as no literal may name them.
-const monocart = { coverageReportOptions: unitCoverage };
+// Only Vitest loads them, so a build of the page never loads monocart.
+const monocart = process.env['VITEST'] ? { coverageReportOptions: (await import('./tests/coverage')).unitCoverage } : {};
 
 // Relative asset paths, so the page works from whatever virtual host the window serves it on.
 export default defineConfig({

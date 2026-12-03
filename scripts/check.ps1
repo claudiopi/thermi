@@ -173,7 +173,7 @@ function Invoke-Unix($Scope) {
         Save-Stats 'packages' @{ files = @($packed | ForEach-Object { @{ name = $_.Name; megabytes = $_.Length / 1MB } }) }
     }
     # The OS's tests measure what they run of thermi's programs and Thermi.App in their own process, as the Windows tests
-    # do on Windows: shown, not gated. Each filter is one argument with its option: PowerShell off Windows expands a
+    # do on Windows, which the CI's dashboard holds to their floors. Each filter is one argument with its option: PowerShell off Windows expands a
     # program's argument that matches files, as [thermi]* matches tests and thermi.slnx.
     $coverage = @('--coverlet') + @($coverageMeasured[$os.Project].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', $os.Project)

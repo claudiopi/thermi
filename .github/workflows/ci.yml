@@ -363,8 +363,9 @@ jobs:
           name: stats-linux
           path: TestResults/stats
           if-no-files-found: ignore
-      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'.
-      - if: always() && !inputs.round
+      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-linux
@@ -484,8 +485,9 @@ jobs:
           name: stats-macos
           path: TestResults/stats
           if-no-files-found: ignore
-      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'.
-      - if: always() && !inputs.round
+      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-macos

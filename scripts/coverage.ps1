@@ -23,8 +23,12 @@ $coverageUnmeasured = [ordered]@{
     'Thermi.Settings.Types' = 'not measured: it runs in the build; the page type-checks what it writes, and ContractTests read its schemas'
 }
 
+# The reports a run that ran every test leaves of the app, by the start of their names: the Windows tests' three jobs'
+# and each other OS's.
+$coverageParts = 'Thermi.Windows.Tests.rest.', 'Thermi.Windows.Tests.alone.', 'Thermi.Windows.Tests.load.', 'Thermi.Linux.Tests.', 'Thermi.MacOS.Tests.'
+
 # The least share of lines and of branches each project keeps, by the tests that measure it: what each ran when its floor
-# was set, a point under for the desktop tests and the page's, whose windows run a little more or less on each runner. A
+# was set, two points under for the desktop tests and the page's, whose windows run a little more or less on each runner. A
 # floor only goes up, which the CI's dashboard checks against the base's (scripts/stats.ps1 -Floors).
 $coverageFloors = Get-Content (Join-Path $PSScriptRoot '..' 'tests' 'coverage-floors.json') -Raw | ConvertFrom-Json -AsHashtable
 
@@ -52,7 +56,7 @@ function Read-AppCoverage([string]$Folder, [string[]]$Projects) {
 # same line run on two OSes, or in two jobs, counts once.
 function Add-Hits($Into, $Files) {
     foreach ($file in $Files.GetEnumerator()) {
-        $path = $file.Key -replace '\\', '/' -replace '^.*?/src/', 'src/'
+        $path = $file.Key -replace '\\', '/' -replace '^.*[/](?=src[/]Thermi[.])', ''
         foreach ($method in $file.Value.Values.ForEach({ $_.GetEnumerator() })) {
             foreach ($line in $method.Value.Lines.GetEnumerator()) {
                 $key = "$path|$($line.Key)"
@@ -84,7 +88,7 @@ function Get-CoverageRows($Run, $Floors = $coverageFloors) {
                 $row.Lines = $Run.Coverage.($assembly.Value).lines
                 $row.Branches = $Run.Coverage.($assembly.Value).branches
             }
-            elseif ($Run.App[$tests][$assembly.Key]) {
+            elseif ($Run.App[$tests] -and $Run.App[$tests][$assembly.Key]) {
                 $row.Lines = Get-Rate $Run.App[$tests][$assembly.Key].Lines
                 $row.Branches = Get-Rate $Run.App[$tests][$assembly.Key].Branches
             }
@@ -98,11 +102,13 @@ function Get-CoverageRows($Run, $Floors = $coverageFloors) {
 }
 
 # The share of every line the tests measure that they ran, each line once: Thermi.Tests' projects as its report counted
-# them, the app's as every OS's tests ran it, the same line on two OSes once, and the page's. Null unless all ran.
+# them, the app's as every OS's tests ran it, the same line on two OSes once, and the page's. Null unless every part and
+# every job's report of the app is there.
 function Get-TotalCoverage($Run) {
     $parts = @($coverageMeasured['Thermi.Tests'].Values | ForEach-Object { $Run.Coverage.$_ }) + @($Run.Web)
     $apps = @($coverageMeasured.Keys) -ne 'Thermi.Tests'
-    if (@($parts | Where-Object { -not $_.linesTotal }).Count -or @($apps | Where-Object { -not $Run.App[$_].Count }).Count) { return }
+    $reports = @($coverageParts | Where-Object { $part = $_; $Run.AppReports | Where-Object { $_.StartsWith($part) } })
+    if (@($parts | Where-Object { -not $_.linesTotal }).Count -or $reports.Count -lt $coverageParts.Count) { return }
     $lines = @{}
     foreach ($tests in $apps) {
         foreach ($module in $coverageMeasured[$tests].Keys) {
@@ -113,18 +119,21 @@ function Get-TotalCoverage($Run) {
     100 * $covered / ($lines.Count + ($parts | Measure-Object linesTotal -Sum).Sum)
 }
 
-# What fails the CI's coverage gate: a project measured under its floor, a project with no floor, and a floor lower than
-# the base's.
-function Get-FloorFaults($Run, $Floors, $Base) {
+# What fails the CI's coverage gate: a project measured under its floor, lines and branches, or lines alone where the
+# branches are not counted; a project with no floor; one that a run of every test measured nothing of, when -Complete;
+# and a floor lower than the base's, whose commit there must be.
+function Get-FloorFaults($Run, $Floors, $Base, [switch]$Complete) {
     foreach ($row in Get-CoverageRows $Run $Floors) {
         $by = "$($row.Project), as $($row.Tests) measures it,"
-        if ($null -eq $row.Floor) { "$by has no floor in tests/coverage-floors.json: set it to what it measures now."; continue }
-        if ($null -ne $row.Lines -and [Math]::Min($row.Lines, $row.Branches) -lt $row.Floor) {
-            '{0} runs {1:n1} % of its lines and {2:n1} % of its branches, under its floor of {3} %: add behavior tests for the new code.' -f
-                $by, $row.Lines, $row.Branches, $row.Floor
+        $least = @($row.Lines, $row.Branches) -ne $null | Measure-Object -Minimum
+        if ($null -eq $row.Floor) { "$by has no floor in tests/coverage-floors.json: set it to what it measures now." }
+        elseif ($null -eq $row.Lines) { if ($Complete) { "$by measured nothing, though every test ran: see its job's log." } }
+        elseif ($least.Minimum -lt $row.Floor) {
+            '{0} runs {1:n1} % of its lines and {2} of its branches, under its floor of {3} %: add behavior tests for the new code.' -f
+                $by, $row.Lines, $(if ($null -eq $row.Branches) { 'an uncounted share' } else { '{0:n1} %' -f $row.Branches }), $row.Floor
         }
     }
-    if (-not $Base) { return }
+    if ($null -eq $Base) { return 'No commit before this one to hold its floors to: fetch it (fetch-depth: 2).' }
     foreach ($tests in @($Base.Keys)) {
         foreach ($project in @($Base[$tests].Keys)) {
             $floor = $Floors[$tests][$project]

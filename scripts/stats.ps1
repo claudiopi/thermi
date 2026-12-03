@@ -229,6 +229,7 @@ function Write-Trend {
     '| --- | --- | --: |'
     $metrics = @(
         ,@('Test cases', 'tests', { Format-Count $args[0] })
+        ,@('Coverage', 'coverage', { Format-Percent $args[0] })
         ,@('Core coverage', 'coreLines', { Format-Percent $args[0] })
         ,@('Bugs caught', 'bugsCaught', { Format-Percent $args[0] -Decimals 0 })
         ,@('React Doctor', 'doctor', { "$($args[0] ?? '–')" })
@@ -316,9 +317,12 @@ $markdown = @(
 
 if ($Out) { Set-Content $Out $markdown -Encoding utf8 } else { $markdown }
 
-# The base's floors: the commit before, which on a pull request is GitHub's merge's base.
-$base = if ($Floors) { git -C $root show 'HEAD^1:tests/coverage-floors.json' 2>$null | Out-String | ConvertFrom-Json -AsHashtable -ErrorAction Ignore }
-$faults = if ($Floors) { @(Get-FloorFaults $run $coverageFloors $base) }
+# The base's floors: the commit before, which on a pull request is GitHub's merge's base, none when it has no floors yet.
+# Every project is measured when the results came from a run of every test.
+$base = if ($Floors -and (git -C $root rev-parse --verify --quiet 'HEAD^1' 2>$null)) {
+    (git -C $root show 'HEAD^1:tests/coverage-floors.json' 2>$null | Out-String | ConvertFrom-Json -AsHashtable -ErrorAction Ignore) ?? @{}
+}
+$faults = if ($Floors) { @(Get-FloorFaults $run $coverageFloors $base -Complete:($github.checked -eq 'all')) }
 if ($faults) {
     Write-Host 'FAIL coverage floors'
     $faults | ForEach-Object { Write-Host "  $_" }
@@ -335,7 +339,7 @@ if ($Publish) {
     $caught = "$(Format-Percent $latest.bugsCaught -Decimals 0) caught"
     $badges = @{
         ci = @{ label = 'CI'; message = $(if ($passing) { 'passing' } else { 'failing' }); color = $(if ($passing) { 'brightgreen' } else { 'red' }) }
-        coverage = @{ label = 'coverage'; message = (Format-Percent $latest.coreLines -Decimals 0); color = (Get-BadgeColor $latest.coreLines 90 80) }
+        coverage = @{ label = 'Core coverage'; message = (Format-Percent $latest.coreLines -Decimals 0); color = (Get-BadgeColor $latest.coreLines 90 80) }
         bughunt = @{ label = 'Bug hunt'; message = $caught; color = (Get-BadgeColor $latest.bugsCaught 78 70) }
         tests = @{ label = 'tests'; message = (Format-Count $latest.tests); color = 'blue' }
         'react-doctor' = @{ label = 'React Doctor'; message = "$($latest.doctor ?? '–')"; color = (Get-BadgeColor $latest.doctor 100 90) }

@@ -182,7 +182,8 @@ function Assert-Coverage {
     exit 1
 }
 
-# Shown, not gated: what the tests' windows run depends on the PC's monitors, DPI and theme, and a little on timing.
+# Shown here, and held to its floors by the CI's dashboard, which merges every job's: what the tests' windows run depends
+# on the PC's monitors, DPI and theme, and a little on timing.
 # Each test project's runs must hold what it runs, so one that measured nothing never hides behind the other's.
 # -Partial shows what one CI job's runs measured, which need not hold it all, as the tests that run alone run in a job of
 # their own.
@@ -208,16 +209,15 @@ function Show-AppCoverage([switch]$Partial) {
     Add-SummaryRow "app coverage$of" 'info' 0 $shown
 }
 
-# Shown, not gated: the share of the page's code its unit tests and its page tests run, merged from what V8 counted in
-# both, as the page's tests/coverage.ts writes it.
+# The share of the page's lines its unit tests and its page tests run, merged from what V8 counted in both, as the page's
+# tests/coverage.ts writes it, which the CI's dashboard holds to its floor. Its branches are not merged: the two counts
+# see the same code's branches apart, in the source and in the build.
 function Show-WebCoverage {
     $summary = Join-Path $results 'coverage-web' 'all' 'coverage-summary.json'
     if (-not (Test-Path $summary)) { return }
     $total = (Get-Content $summary -Raw | ConvertFrom-Json).total
-    Save-Stats 'coverage-web' @{
-        lines = $total.lines.pct; branches = $total.branches.pct; linesTotal = $total.lines.total; linesCovered = $total.lines.covered
-    }
-    $shown = 'Thermi.Settings.Web lines {0:n0} %, branches {1:n0} %' -f $total.lines.pct, $total.branches.pct
+    Save-Stats 'coverage-web' @{ lines = $total.lines.pct; linesTotal = $total.lines.total; linesCovered = $total.lines.covered }
+    $shown = 'Thermi.Settings.Web lines {0:n0} %' -f $total.lines.pct
     Write-Host "info web coverage: $shown"
     Add-SummaryRow 'web coverage' 'info' 0 $shown
 }
