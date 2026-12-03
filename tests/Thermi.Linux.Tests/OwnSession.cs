@@ -304,7 +304,12 @@ internal sealed class OwnSession : IAsyncDisposable
 
     private static void Openable(DirectoryInfo folder)
     {
-        folder.UnixFileMode |= OwnerOnly;
+        // Only one that needs it: a folder another user made, which the session may open, refuses a chmod even to its own mode.
+        if ((folder.UnixFileMode & OwnerOnly) != OwnerOnly)
+        {
+            folder.UnixFileMode |= OwnerOnly;
+        }
+
         foreach (var inner in folder.EnumerateDirectories().Where(inner => !inner.Attributes.HasFlag(FileAttributes.ReparsePoint)))
         {
             Openable(inner);
