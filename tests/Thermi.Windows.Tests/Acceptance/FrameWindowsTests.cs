@@ -61,7 +61,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
         var file = Path.Combine(_folder, "frames.jsonl");
 
         var recording = Run(["--frames", file, "--seconds", "1"]);
-        Tick(recording);
+        Tick(recording, file);
         var exit = await recording;
         var recorded = await File.ReadAllLinesAsync(file, TestContext.Current.CancellationToken);
 
@@ -98,7 +98,7 @@ public sealed class FrameWindowsTests : IAsyncDisposable
     }
 
     // A second at a time until it ends; the real clock only bounds a run that hangs, and then says where it was.
-    private void Tick(Task<int> run) =>
+    private void Tick(Task<int> run, string file) =>
         Assert.True(
             SpinWait.SpinUntil(() =>
             {
@@ -107,7 +107,8 @@ public sealed class FrameWindowsTests : IAsyncDisposable
             }, Patience),
             $"The run had not ended after {Patience.TotalSeconds} s: {run.Status}, the clock at {_clock.GetUtcNow():O}, " +
             $"{Volatile.Read(ref _traced)} seconds of presents traced, {ThreadPool.ThreadCount} threads in the pool and " +
-            $"{ThreadPool.PendingWorkItemCount} items waiting for one; it wrote \"{_out}\" and \"{_error}\".");
+            $"{ThreadPool.PendingWorkItemCount} items waiting for one, and {(new FileInfo(file) is { Exists: true } written ? written.Length : -1)} bytes " +
+            "recorded, none until its first second has ended.");
 
     /// <summary>
     /// The fake clock, which also tells when the host last began to read its sensors, and so keeps a step from running out
