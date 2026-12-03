@@ -86,7 +86,7 @@ public sealed partial class DesktopTests
     }
 
     // The main monitor's visible frame once two reads in a row agree, bounded: as an app starts, the Dock takes its tile in
-    // and is a few points taller for a moment.
+    // and is a few points taller for a moment, which a read made earlier in the test may have caught.
     private static async Task<Area> RestingAsync(TestMac mac, CancellationToken cancel)
     {
         var before = (await mac.MonitorsAsync(cancel))[0].Visible;
@@ -101,7 +101,7 @@ public sealed partial class DesktopTests
             before = now;
         }
 
-        return before;
+        throw new TimeoutException($"The visible frame never rested: {before} last.");
     }
 
     // The first time, 90 % of the visible frame, up to 1500 × 900, centered on it, as spec 002's R116 says.

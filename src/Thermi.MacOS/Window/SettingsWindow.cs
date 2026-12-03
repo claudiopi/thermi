@@ -49,7 +49,7 @@ internal sealed partial class SettingsWindow : IDisposable
         // The page runs under the title bar, whose three buttons sit at the start of the page's title row.
         const NSWindowStyle Style = NSWindowStyle.Titled | NSWindowStyle.Closable | NSWindowStyle.Miniaturizable | NSWindowStyle.Resizable
             | NSWindowStyle.FullSizeContentView;
-        _window = new NSWindow(new CGRect(0, 0, 1280, 800), Style, NSBackingStore.Buffered, false)
+        _window = new NSWindow(CGRect.Empty, Style, NSBackingStore.Buffered, false)
         {
             Title = "thermi",
             TitleVisibility = NSWindowTitleVisibility.Hidden,
