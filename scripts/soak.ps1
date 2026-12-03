@@ -1,7 +1,8 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-Watches thermi's processes for hours and fails when one of them grows: the check that thermi leaks nothing before a release.
+Watches thermi's processes for hours and fails when one of them grows, or holds more than its budget: the check that thermi
+leaks nothing before a release.
 
 .DESCRIPTION
 thermi runs all day, so a leak of 20 kB a minute is most of a gigabyte in a month: a run of 60 s, as measure.ps1's,
@@ -24,9 +25,10 @@ The verdict, which -Judge gives again on a CSV already written: after -WarmUp mi
 flat. A least squares line over the last -Fit minutes may grow, over those minutes, no more than the counter's noise:
 2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, 2 % of its mean, or three standard errors of
 the line when more; and the median of the last 30 minutes may pass that of the 30 before by no more than that, or
-three standard deviations of the samples around the line. A part started again once or twice, as the service restarted
+three standard deviations of the samples around the line; and the overlay's, the service's and the GPUs' process's
+private memory, that last half hour, must stay within its budget. A part started again once or twice, as the service restarted
 by hand, is judged from -WarmUp minutes after its last start; the overlay or the service started more often, or gone
-before the end, may have crashed of a leak, and fails. Exits 1 when one grows, or when the overlay, the service or
+before the end, may have crashed of a leak, and fails. Exits 1 when one grows or holds past its budget, or when the overlay, the service or
 with -Window the window was not watched long enough, or their memory could not be read.
 #>
 param(
@@ -53,6 +55,13 @@ $share = 0.02
 # How many standard errors, or deviations, a change must pass to be more than the samples' scatter.
 $sure = 3
 $recent = 30
+# Private megabytes each part may hold once settled: on Windows measure.ps1's for each process; on Linux what the overlay
+# and the service held after 100 minutes on a 24-core PC, 84 and 65 MB, with a margin. Linux counts more as private than Windows: the JIT's
+# code twice, as W^X maps it, and the libraries' pages it relocated.
+$budgets = @{
+    Windows = @{ Overlay = 48; Service = 80; 'GPU process' = 48 }
+    Linux = @{ Overlay = 92; Service = 72 }
+}
 
 if ($IsWindows) {
     Add-Type -Namespace ThermiSoak -Name Native -MemberDefinition (
@@ -80,18 +89,29 @@ function Get-WindowsParts {
 function Get-LinuxParts {
     $all = Get-ChildItem /proc -Directory | Where-Object Name -Match '^\d+$' | ForEach-Object {
         $status = Get-Content "/proc/$($_.Name)/status" -Raw -ErrorAction SilentlyContinue
-        if ($status -notmatch '(?m)^Name:\s+(\S+)[\s\S]*^PPid:\s+(\d+)') { return }
-        $line = (Get-Content "/proc/$($_.Name)/cmdline" -Raw -ErrorAction SilentlyContinue) -replace "`0", ' '
-        [pscustomobject]@{ ProcessId = [int]$_.Name; ParentProcessId = [int]$Matches[2]; Name = $Matches[1]; Line = "$line" }
+        if ($status -notmatch '(?m)^Name:\s+(\S+)[\s\S]*^PPid:\s+(\d+)[\s\S]*^Uid:\s+(\d+)') { return }
+        $arguments = "$(Get-Content "/proc/$($_.Name)/cmdline" -Raw -ErrorAction SilentlyContinue)" -split "`0"
+        # What runs: the file itself where this user may read it, else the path it was started by.
+        $path = (Get-Item "/proc/$($_.Name)/exe" -ErrorAction SilentlyContinue).LinkTarget ?? $arguments[0]
+        [pscustomobject]@{
+            ProcessId = [int]$_.Name; ParentProcessId = [int]$Matches[2]; Name = $Matches[1]; Line = $arguments -join ' '; User = [int]$Matches[3]; Path = $path
+        }
     }
-    $mine = @($all | Where-Object { $_.Name -eq 'thermi' })
+    # This person's thermi of -Exe alone: another signed-in account's overlay is another overlay, and a build's under test
+    # another program.
+    $me = [int](& id -u)
+    $mine = @($all | Where-Object { $_.Path -eq $Exe -and $_.User -eq $me })
+    $sensors = Join-Path (Split-Path $Exe) 'thermi-sensors'
+    $service = [int](& systemctl show -p MainPID --value thermi-sensors.service)
     $window = @($mine | Where-Object Line -Match '\ssettings(\s|$)' | ForEach-Object ProcessId)
     [ordered]@{
-        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview|cpu-load)(\s|$)' | ForEach-Object ProcessId)
+        # The verbs that start no overlay, as the sign-in's, which only starts its unit, and show and hide, which ask it.
+        Overlay = @($mine | Where-Object Line -NotMatch '\s(settings|preview|cpu-load|sign-in|show|hide)(\s|$)' | ForEach-Object ProcessId)
         Window = $window
         WebKit = @(Get-Descendants $all $window)
-        Service = @($all | Where-Object Name -EQ 'thermi-sensors' | Where-Object Line -NotMatch '\s--' | ForEach-Object ProcessId)
-        Agent = @($all | Where-Object Name -EQ 'thermi-cli' | ForEach-Object ProcessId)
+        # The one systemd runs: a test, or a person, may start the same file for a while.
+        Service = @($all | Where-Object { $_.Path -eq $sensors -and $_.ProcessId -eq $service } | ForEach-Object ProcessId)
+        Agent = @($all | Where-Object { $_.Name -eq 'thermi-cli' -and $_.User -eq $me } | ForEach-Object ProcessId)
     }
 }
 
@@ -219,13 +239,15 @@ function Get-Middle([double[]]$Values) {
     $sorted[[Math]::Ceiling(0.5 * $sorted.Count) - 1]
 }
 
-# Each part's each counter, flat or growing. The overlay and the service, and with -Window the window, must have run
+# Each part's each counter, flat or growing, and its private memory within its budget. The overlay and the service, and with -Window the window, must have run
 # long enough to be judged, or nothing was watched; another part seen too little, as the elevated service, which ends
 # with its fix, or an agent's command, is only said to be.
 function Get-Verdict([string]$Csv) {
     $rows = @(Import-Csv $Csv | Where-Object { [int]$_.Processes -gt 0 })
     $last = ($rows | ForEach-Object { [double]$_.Minute } | Measure-Object -Maximum).Maximum
     $groups = @($rows | Group-Object Part)
+    # The system the run watched: only Linux reads Pss.
+    $system = if ($rows | Where-Object { $_.PssMB -and [double]$_.PssMB -gt 0 }) { 'Linux' } else { 'Windows' }
     $required = @('Overlay', 'Service') + @(if ($Window) { 'Window' })
     $required | Where-Object { $groups.Name -notcontains $_ } | ForEach-Object { [pscustomobject]@{ Part = $_; Counter = '-'; Verdict = 'missing' } }
     foreach ($group in $groups) {
@@ -261,11 +283,12 @@ function Get-Verdict([string]$Csv) {
             $now = & $middle ($last - $recent) $last
             $before = & $middle ($last - 2 * $recent) ($last - $recent)
             $flat = $growth -le $noise -and ($null -eq $before -or $now -le $before + $spread)
+            $budget = if ($counter -eq 'PrivateMB') { $budgets[$system][$group.Name] }
             [pscustomobject]@{
                 Part = $group.Name; Counter = $counter; AtWarmUp = [Math]::Round([double]$settled[0].$counter, 1)
                 AtEnd = [Math]::Round([double]$settled[-1].$counter, 1); PerHour = [Math]::Round($growth / $span * 60, 2)
                 Growth = [Math]::Round($growth, 2); Noise = [Math]::Round($noise, 2); HalfHourNow = $now; HalfHourBefore = $before
-                Verdict = if ($flat) { 'flat' } else { 'GROWS' }
+                Verdict = if ($budget -and $now -gt $budget) { "over its $budget MB" } elseif ($flat) { 'flat' } else { 'GROWS' }
             }
         }
     }

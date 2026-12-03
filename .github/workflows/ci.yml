@@ -159,6 +159,12 @@ jobs:
         ~/container-packages/*
         !**/container-packages/fedora-latest
     steps:
+      # A deadline 2 minutes before the job's hour ends, which the test platform reads: 5 minutes before it, a run still
+      # going dumps the test host and writes the tests still running (scripts/check.ps1), and the job has the time left to
+      # print and upload them; in its last minute, the platform starts no new test.
+      - run: |
+          echo "TESTINGPLATFORM_DEADLINE=$(date -u -d '+58 minutes' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          echo "TESTINGPLATFORM_DEADLINE_DUMP_MARGIN=300" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -223,15 +229,15 @@ jobs:
       - run: |
           sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud bubblewrap \
             gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
-      # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
-      # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
-      # lists any more is dropped first.
+      # Saved as soon as the packages are in, so a run of main whose tests fail or time out still saves them; only main
+      # saves (below, at the containers' caches). The name is what the folder holds, so a package the mirror updated since
+      # is saved once and then comes from the cache too. What no index lists any more is dropped first.
       - id: apt-save
         run: |
           sudo apt-get autoclean
           rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
           echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
+      - if: github.ref == 'refs/heads/main' && steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -260,8 +266,26 @@ jobs:
       - run: |
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+      # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
+      # before the caches are saved, as after the deadline's dump the job has only minutes left.
+      - if: failure() || cancelled()
+        run: |
+          [ -d TestResults/app ] || exit 0
+          find TestResults/app -name 'Thermi.Linux.Tests_*_hang.log' -exec sh -c 'echo "Still running in $1:"; cat "$1"' sh {} \;
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: |
+            TestResults/app/**/*.dmp
+            TestResults/app/**/*_hang.log
+          retention-days: 7
+          if-no-files-found: ignore
       # Each saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was
-      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old.
+      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old. Only main
+      # saves, this cache and the runner's apt one: a pull request restores its own merge ref's cache before main's, so one it
+      # saved early would hold it back from main's newer one, and the copies of every branch would push main's out of the
+      # repository's 10 GB.
       - id: container-keys
         if: always()
         run: |
@@ -274,12 +298,12 @@ jobs:
             kept=$(find ~/container-packages -name "*.$kind" -printf '%P\n' | sort | sha256sum | cut -c1-16)
             echo "${kind}s=container-${kind}s-$kept" >> "$GITHUB_OUTPUT"
           done
-      - if: always() && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONTAINER_DEBS }}
           key: ${{ steps.container-keys.outputs.debs }}
-      - if: always() && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/container-packages/fedora-latest
