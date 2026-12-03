@@ -15,7 +15,6 @@ import {
   text,
   welcomed,
   windowWith,
-  type WindowStatus,
 } from './fakeBridge';
 
 // Spec 009's welcome and tips: the window as thermi's first start opens it, and its presets offered again.
@@ -128,17 +127,10 @@ test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName 
   await expect(home).toBeFocused();
   expect((await settingsOf(page)).tipsSeen).toBe(true);
 
-  // Opened later, as any start after the first, on macOS's host, which its status names, with reduced motion.
-  const later = await windowWith(context, fakeState());
+  // Opened later, as any start after the first, on macOS's host from its first status, as ⌘, is the Mac's alone, with
+  // reduced motion.
+  const later = await windowWith(context, fakeState({ os: 'macos' }));
   await later.emulateMedia({ reducedMotion: 'reduce' });
-  await later.evaluate(() => {
-    const bridge = window.thermi;
-    if (bridge !== undefined) {
-      const status = bridge.status;
-      bridge.status = async () => ({ ...(await status()), os: 'macos' as WindowStatus['os'] });
-      window.thermiFake?.set({});
-    }
-  });
   await expect(later.getByRole('dialog')).toHaveCount(0);
   await later.keyboard.press('Meta+Comma');
   await later.getByRole('main').getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false }).click();
