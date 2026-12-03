@@ -109,6 +109,6 @@ internal sealed partial record Traced(double At, string Event, string About)
         ? new Traced(double.Parse(match.Groups["at"].Value, CultureInfo.InvariantCulture), match.Groups["event"].Value, match.Groups["about"].Value)
         : null;
 
-    [GeneratedRegex(@"^(?<at>\d+\.\d+) (?<event>[a-z]+(-[a-z]+)*)( (?<about>\S+))?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"^(?<at>\d+\.\d+) (?<event>[a-z]+(-[a-z]+)*)( (?<about>\S.*))?$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Line();
 }
