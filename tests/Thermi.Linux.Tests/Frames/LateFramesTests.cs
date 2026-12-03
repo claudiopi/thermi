@@ -41,9 +41,9 @@ public sealed class LateFramesTests
         }
 
         // The second message waits in the socket while the connection's pace holds the first's reader.
-        await SendAsync(layer, origin, 102_950, 103_500, cancel);
+        await SendAsync(layer, origin, 102_950, 103_400, cancel);
         await time.ReadAsync(++read, cancel);
-        await SendAsync(layer, origin, 103_500, 103_950, cancel);
+        await SendAsync(layer, origin, 103_400, 103_950, cancel);
         List<double> rates = [RateOf(frames)];
         time.Advance(TimeSpan.FromSeconds(1));
         // The pace let go reads the second message, and holds the third.

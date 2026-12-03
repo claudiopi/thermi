@@ -1,5 +1,6 @@
 using System.Globalization;
 using Thermi.Core.Frames;
+using Thermi.Sensors.Linux.Frames;
 
 namespace Thermi.Linux.Tests.Frames;
 
@@ -158,11 +159,12 @@ public sealed class FramesTests
         Assert.True(clients.Exit == 0, clients.Error);
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
         Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
-        // One message of the layer's batch every 50 ms at most, and one more in a second that ends on a message, as one
-        // closed while the flood waits unread does. A rate is a second's frames over its length, which a late read of the
-        // service's shortens: 20 + 1 / length messages a second, at most twice the pace's 20 while it lasts a pace.
+        // One message of the layer's batch every 50 ms at most. A second counts what the pace read since the last closed, and
+        // what it read in the lag before, one more message each, whose times may fall in either; over its length, half a
+        // second at least however late the service reads or however the flood bunches its times.
         var flooded = rates.Where(rate => rate.Process == flooder).Select(rate => rate.Fps).Order().ToList();
-        Assert.All(flooded, fps => Assert.InRange(fps, 0, 2 * 20 * 512));
+        var paced = (1000 + LayerFrames.Lag.TotalMilliseconds) / FramesSocket.Pace.TotalMilliseconds;
+        Assert.All(flooded, fps => Assert.InRange(fps, 0, (paced + 2) * 512 / (FrameTally.Shortest / 1000)));
         // The pace itself, which one short second cannot lift: a pace faster than 50 ms lifts every second of the flood, the
         // median's among them, though about a third of the samples are the 0 told for a while after the flood ends.
         Assert.True(flooded.Count == 0 || flooded[flooded.Count / 2] <= 21 * 512, $"The flooder's rates: {string.Join(", ", flooded)}");
