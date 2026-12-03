@@ -23,11 +23,13 @@ internal static class MenuReader
             const status = items.find(each => each.menus.length > 0);
             return status === undefined ? null : status.menus[0];
           };
+          const began = Date.now();
           let menu = open();
-          for (let look = 1; menu === null && look < Number(looks); look++) { delay(0.1); menu = open(); }
+          let look = 1;
+          for (; menu === null && look < Number(looks); look++) { delay(0.1); menu = open(); }
           if (menu === null) {
             const roles = app.uiElements().map(each => { try { return each.role(); } catch (e) { return '?'; } });
-            return `none: in front ${app.frontmost()}, elements ${roles.join(',')}`;
+            return `none: ${look} looks in ${Date.now() - began} ms, in front ${app.frontmost()}, elements ${roles.join(',')}`;
           }
           if (choose === 'bounds') { return [...menu.position(), ...menu.size()].join(' '); }
           const items = menu.menuItems();
