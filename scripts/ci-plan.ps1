@@ -76,7 +76,9 @@ function Get-CheckedRun([string]$Sha) {
     if ($checked.scope -ne 'all') {
         $parent = git -C $root rev-parse "$Sha^"
         $before = (Invoke-Gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$parent&event=push&per_page=1").workflow_runs | Select-Object -First 1
-        if ($before.conclusion -ne 'success') { return Skip "$($last.html_url) checked $($checked.scope) alone, and main's run before ended $($before.conclusion)" }
+        if ($before.conclusion -ne 'success') {
+            return Skip "$($last.html_url) checked $($checked.scope) alone, and main's run before ended $($before.conclusion)"
+        }
     }
     Write-Host "$($last.html_url), #$($merged.number)'s, checked main's tree green ($($checked.scope)): nothing runs again."
     @{ Id = $last.id; Scope = $checked.scope }
