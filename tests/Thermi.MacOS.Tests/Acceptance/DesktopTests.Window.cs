@@ -75,7 +75,7 @@ public sealed partial class DesktopTests
         var window = await WindowAsync(mac, thermi, cancel);
         Func<Task> check = row switch
         {
-            MacWindow.FirstOpening => async () => FillsNinetyPercent((await Screen.WindowsAsync(mac.Session, window, cancel))[0].Bounds, main),
+            MacWindow.FirstOpening => () => FillsNinetyPercentAsync(mac, window, cancel),
             MacWindow.InTheDock => () => QuitsTheWindowAloneAsync(mac, thermi, window, cancel),
             MacWindow.TextField => () => EditsTextAsAMacDoesAsync(mac, cancel),
             MacWindow.AboveTheOverlays => () => SitsAboveTheOthersAsync(mac, (edited.Position, middle), cancel),
@@ -85,9 +85,30 @@ public sealed partial class DesktopTests
         await check();
     }
 
-    // The first time, 90 % of the visible frame, up to 1500 × 900, centered on it, as spec 002's R116 says.
-    private static void FillsNinetyPercent((int X, int Y, int Width, int Height) bounds, Area frame)
+    // The main monitor's visible frame once two reads in a row agree, bounded: as an app starts, the Dock takes its tile in
+    // and is a few points taller for a moment.
+    private static async Task<Area> RestingAsync(TestMac mac, CancellationToken cancel)
     {
+        var before = (await mac.MonitorsAsync(cancel))[0].Visible;
+        for (var reads = 0; reads < 10; reads++)
+        {
+            var now = (await mac.MonitorsAsync(cancel))[0].Visible;
+            if (now == before)
+            {
+                return now;
+            }
+
+            before = now;
+        }
+
+        return before;
+    }
+
+    // The first time, 90 % of the visible frame, up to 1500 × 900, centered on it, as spec 002's R116 says.
+    private static async Task FillsNinetyPercentAsync(TestMac mac, int window, CancellationToken cancel)
+    {
+        var (_, bounds) = (await Screen.WindowsAsync(mac.Session, window, cancel))[0];
+        var frame = await RestingAsync(mac, cancel);
         var (width, height) = (Math.Min(frame.Width * 0.9, 1500), Math.Min(frame.Height * 0.9, 900));
         Assert.InRange(bounds.Width, width - 2, width + 2);
         Assert.InRange(bounds.Height, height - 2, height + 2);
