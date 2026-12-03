@@ -160,28 +160,42 @@ internal sealed class LayerRun : IAsyncDisposable
     /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
     /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
     /// the service's namespaces where it is installed; it returns once the game has presented, so a test's window of
-    /// seconds holds no driver's start.
+    /// seconds holds no driver's start. A game given the option <c>held</c> returns set up, and presents only once
+    /// <see cref="GoAsync"/> lets it, for a window the test starts in between.
     /// </summary>
     public async Task<(SessionProcess Game, int Id)> PresentAsync(
         double rate, double seconds, CancellationToken cancel, IEnumerable<string>? options = null, IReadOnlyDictionary<string, string>? environment = null,
         string? program = null, IReadOnlyList<string>? through = null)
     {
         string[] args = [program ?? Built.Program("presenter"), Invariant(rate), Invariant(seconds), .. options ?? []];
+        var held = args.Contains("held", StringComparer.Ordinal);
         through ??= Installed && Service is not null ? Into(Service.Id) : null;
         var game = through is null
             ? await Session.StartAsync(args[0], args[1..], environment ?? Game(), cancel).ConfigureAwait(false)
             : await Session.StartAsync(through[0], [.. through.Skip(1), .. args], environment ?? Game(), cancel).ConfigureAwait(false);
         var said = await game.ReadyAsync(cancel).ConfigureAwait(false);
+        await SaidAsync(game, held ? "set up" : "presenting", cancel).ConfigureAwait(false);
+        return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Lets a game <see cref="PresentAsync"/> started held present, and returns once it has.</summary>
+    public static async Task GoAsync(SessionProcess game, CancellationToken cancel)
+    {
+        await game.Input.WriteLineAsync().ConfigureAwait(false);
+        await game.Input.FlushAsync(cancel).ConfigureAwait(false);
+        await SaidAsync(game, "presenting", cancel).ConfigureAwait(false);
+    }
+
+    private static async Task SaidAsync(SessionProcess game, string line, CancellationToken cancel)
+    {
         try
         {
-            await game.Out.FirstAsync(line => line == "presenting", "presenting", cancel).ConfigureAwait(false);
+            await game.Out.FirstAsync(said => said == line, line, cancel).ConfigureAwait(false);
         }
         catch (InvalidOperationException ended)
         {
             throw new InvalidOperationException($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
         }
-
-        return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
     }
 
     /// <summary>

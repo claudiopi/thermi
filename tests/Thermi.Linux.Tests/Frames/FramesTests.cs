@@ -195,12 +195,14 @@ public sealed class FramesTests
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
         await using var layer = await LayerRun.StartAsync(session, cancel, serve: false);
+        // A driver as slow to start as a loaded runner's, which looks at its devices for seconds before it presents: the game
+        // is set up before the recording's window of seconds starts, which then holds every present.
+        var (game, process) = await layer.PresentAsync(Rate, 5, cancel, ["headless", "instances", SlowStart, "held"]);
         var file = Path.Combine(session.Home, "frames.jsonl");
         var recording = await session.StartAsync(Built.Program("thermi-sensors"), ["--frames", file, "--seconds", "10"], layer.Game(), cancel);
         // A recorder slow to start would miss the layer's first try, and the 2 s to its next.
         await layer.ListenedAsync(recording, cancel);
-        // A driver as slow to start as a loaded runner's, which looks at its devices for seconds before it presents.
-        var (game, process) = await layer.PresentAsync(Rate, 5, cancel, ["headless", "instances", SlowStart]);
+        await LayerRun.GoAsync(game, cancel);
         var (presents, _, _, _) = await LayerRun.EndOfAsync(game, cancel);
         await recording.ToEndAsync(cancel);
 
