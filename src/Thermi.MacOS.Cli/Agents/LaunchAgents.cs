@@ -91,7 +91,14 @@ internal static class LaunchAgents
         File.WriteAllBytes(KeptOffPath, []);
     }
 
-    public static void ForgetKeptOff() => File.Delete(KeptOffPath);
+    // A home thermi never ran in has no settings folder yet, where File.Delete throws rather than finding nothing to delete.
+    public static void ForgetKeptOff()
+    {
+        if (File.Exists(KeptOffPath))
+        {
+            File.Delete(KeptOffPath);
+        }
+    }
 
     /// <summary>
     /// Whether both agents read as this app writes them, with Open at login as it is: a person who moved the app, or opened
