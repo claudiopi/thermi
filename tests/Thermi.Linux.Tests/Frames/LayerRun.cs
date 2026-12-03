@@ -116,7 +116,9 @@ internal sealed class LayerRun : IAsyncDisposable
         }
 
         var children = File.ReadAllText($"/proc/{process}/task/{process}/children").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return int.Parse(children[0], CultureInfo.InvariantCulture);
+        return children is [var child, ..]
+            ? int.Parse(child, CultureInfo.InvariantCulture)
+            : throw new InvalidOperationException($"bubblewrap {process} runs no program, whose namespaces a game would join.");
     }
 
     /// <summary>The environment a game starts with: the session's software driver, and the layer told the test's socket unless installed.</summary>
