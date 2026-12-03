@@ -34,8 +34,9 @@ internal sealed partial class Settings : IAsyncDisposable
     private readonly ITimer _later;
     private State? _state;
 
-    // What the file held at the last read or write that found it good: what is shown is always this, then the drags and
-    // edits that wait, so a read that finds the file broken never applies them twice.
+    // What the file held at the last read or write that found it good: what is shown is this, or what the settings window
+    // shows before its write lands, then the drags and edits that wait, so a read that finds the file broken never
+    // applies them twice.
     private ThermiConfig _read = new();
     private int _failures;
 
@@ -113,18 +114,25 @@ internal sealed partial class Settings : IAsyncDisposable
     /// </summary>
     public void Edit(Func<ThermiConfig, ThermiConfig> edit)
     {
-        Live shown;
+        LiveEventArgs? shown = null;
         lock (_lock)
         {
             _pending.Add(edit);
             _state = new State(_pending.Over(Under()), Problem);
             _unannounced = true;
             _edited = _time.GetTimestamp();
-            shown = new Live(_edited, ThermiConfigJson.Write(_state.Config));
+            if (Shown is not null)
+            {
+                shown = new LiveEventArgs(new Live(_edited, ThermiConfigJson.Write(_state.Config)));
+            }
         }
 
         // Told before the write, which a busy disk can hold for longer than a person waits to see a slider's change.
-        Edited?.Invoke(this, new LiveEventArgs(shown));
+        if (shown is not null)
+        {
+            Shown?.Invoke(this, shown);
+        }
+
         _syncs.Post(true);
     }
 
@@ -156,7 +164,11 @@ internal sealed partial class Settings : IAsyncDisposable
             again = Restoring() is { } good ? await RestoreAsync(good).ConfigureAwait(false)
                 : waiting.Any ? await SaveAsync(waiting).ConfigureAwait(false)
                 : await LoadAsync().ConfigureAwait(false);
-            Settled(edited);
+            // A write tried again at once may land in a moment; one that waits may never, as a read-only file's.
+            if (again != TimeSpan.Zero)
+            {
+                Settled(edited);
+            }
         }
         finally
         {
@@ -317,8 +329,9 @@ internal sealed partial class Settings : IAsyncDisposable
         return _failures > QuickTries ? Backoff : TimeSpan.Zero;
     }
 
-    // A drag or an edit still waiting to be written stays on screen over what the file held when it was last good. What
-    // was just written is forgotten in the same step, so a drag or an edit meanwhile never shows the settings without it.
+    // A drag or an edit still waiting to be written stays on screen over what the file held when it was last good, or what
+    // the settings window shows before its write lands. What was just written is forgotten in the same step, so a drag or
+    // an edit meanwhile never shows the settings without it.
     private void Show(ConfigProblem? problem, ThermiConfig? read = null, PendingWrites.Waiting? written = null)
     {
         bool changed;
@@ -327,6 +340,7 @@ internal sealed partial class Settings : IAsyncDisposable
             if (written is not null)
             {
                 _pending.Written(written);
+                Wrote();
             }
 
             changed = read is not null || _unannounced || !Loaded || Problem != problem;

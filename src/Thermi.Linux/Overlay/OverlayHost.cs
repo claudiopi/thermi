@@ -109,7 +109,6 @@ internal sealed class OverlayHost : IDisposable
         _ => new ShellSurfaces(_link, arrival),
     };
 
-
     private Settings Settings => _parts.Settings;
 
     private ILogger Log => _parts.Log;
@@ -289,7 +288,12 @@ internal sealed class OverlayHost : IDisposable
         var sent = _overlays.Select((overlay, at) => shown[at] == OverlayShown.Shown ? overlay.Show(scene, Boxes()) : overlay.Hide()).Concat(dropped).ToList();
         var primary = _screens.Monitors.FirstOrDefault(monitor => monitor.Primary) ?? _screens.Monitors[0];
         sent.Add(_desk.Tray.Refresh(config, scene.Input, primary.Scale));
-        sent.Add(_desk.Hotkeys.Update(config));
+        // As on Windows, the hotkeys wait for the file: a key taken from another program is no edit to show before it lands.
+        if (!live)
+        {
+            sent.Add(_desk.Hotkeys.Update(config));
+        }
+
         Announce(sent, second, said, live);
         Watch(scene.Config, shown);
     }

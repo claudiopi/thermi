@@ -108,8 +108,9 @@ public sealed class WindowLinkTests : IDisposable
 
     // A slider's change shows on the overlay as the window tells it, before its write lands, which a busy disk holds longer
     // than a person waits; a read of the file that holds it, the window saying its writes landed or failed, or its closing
-    // hands the overlay back to the file. What the window said before what it last said, settings it cannot read, and a
-    // read of the file from before the edit change nothing.
+    // hands the overlay back to the file. What the window said before what it last said or again after its write landed,
+    // a time yet to come, settings it cannot read, and a read of the file from before the edit change nothing; a write
+    // tried again at once says nothing yet.
     [Fact]
     public async Task TheWindowsEditShowsOnTheOverlayBeforeItsWriteLands()
     {
@@ -150,6 +151,8 @@ public sealed class WindowLinkTests : IDisposable
         var unmoved = Shows();
         _ = end.Heard(told[^1]);
         await _folder.Settled(overlay.SyncAsync);
+        _ = end.Heard(first);
+        _ = end.Heard(first with { Revision = long.MaxValue });
         var settled = Shows();
 
         var second = await EditedAsync(3);
@@ -159,14 +162,28 @@ public sealed class WindowLinkTests : IDisposable
         await _folder.Settled(overlay.SyncAsync);
         var landed = Shows();
         var third = await EditedAsync(4);
-        _ = end.Heard(third with { Revision = long.MaxValue });
+        _ = end.Heard(third);
         channel.Running = false;
         end.LookForWindow();
+        var closed = Shows();
 
-        string[] shown = [live, unmoved, settled, landed, Shows()];
+        // A write tried again at once says nothing, so the overlay never flicks back to the file; one that gives up says so.
+        var landings = new List<int>();
+        using (AgentSettingsTests.Unwritable(_folder.File))
+        {
+            window.Edit(config => OverlayEdits.SetSize(config, 0, 5).Config);
+            for (var tries = 0; tries < 4; tries++)
+            {
+                await _folder.StepWhileAsync(window.SyncAsync());
+                landings.Add(told.Count(each => each.Settings is null));
+            }
+        }
+
+        string[] shown = [live, unmoved, settled, landed, closed];
         Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(1)], shown);
-        long[] landedAt = [first.Revision, second.Revision, third.Revision];
+        long[] landedAt = [first.Revision, second.Revision, third.Revision, told[^1].Revision];
         Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
+        Assert.Equal([3, 3, 3, 4], landings);
     }
 
     private WindowEnd LinkOf(Settings settings, Action<WindowMessage> send) => new(

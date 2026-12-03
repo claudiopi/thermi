@@ -101,10 +101,11 @@ public sealed partial class DesktopTests
         var reverted = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await desktop.Input.PressAsync("Control_L+z", cancel);
         await reverted;
+        // Shown as the window tells it, or read from the file first when the disk is quick and the overlay's loop busy.
         var live = Traced.NextAsync(thermi.Error, Traced.EditShown, cancel);
         var applied = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         var slid = await Accessible.SlideAsync(desktop, 40, cancel);
-        var took = (await live).At - slid;
+        var took = (await await Task.WhenAny(live, applied)).At - slid;
         await applied;
         var undone = Traced.NextAsync(thermi.Error, Traced.EditApplied, cancel);
         await desktop.Input.PressAsync("Control_L+z", cancel);

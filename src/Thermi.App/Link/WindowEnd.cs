@@ -34,8 +34,10 @@ internal sealed class WindowEnd : IDisposable
     private Edited _editing = new(null, null, null);
     private bool _shown = true;
 
-    // When the last edit told was made: a write that landed before it says nothing the overlay needs.
+    // When the last edit told was made, and up to when its edits were told landed: a write that landed before the last edit
+    // says nothing the overlay needs, and an edit told after its own write landed would hold the overlay on it.
     private long _told = long.MinValue;
+    private long _landed = long.MinValue;
 
     /// <param name="chart">Where the overlay's ten minutes go.</param>
     /// <param name="editor">Whose history takes each desktop gesture, and whose settings' edits the overlay shows.</param>
@@ -54,7 +56,7 @@ internal sealed class WindowEnd : IDisposable
         (_chart, _editor, _picked, _changed, _settings) = (chart, editor, picked, changed, editor.Settings);
         _edited = new Throttle<Edited>(EditedEvery, send, time);
         _live = new Throttle<Live>(LiveEvery, send, time);
-        _settings.Edited += Edit;
+        _settings.Shown += Show;
     }
 
     /// <summary>A message from the overlay or a second thermi, on the window's thread.</summary>
@@ -102,28 +104,27 @@ internal sealed class WindowEnd : IDisposable
 
     public void Dispose()
     {
-        _settings.Edited -= Edit;
+        _settings.Shown -= Show;
         _edited.Dispose();
         _live.Dispose();
     }
 
     private void Tell() => _edited.Post(_shown ? _editing : new Edited(null, null, null));
 
-    // On the window's thread as it edits, and on the write's as it lands: the overlay orders them by when they were made.
-    private void Edit(object? sender, LiveEventArgs edit)
+    // On the window's thread as it edits, and on the write's as it lands: the overlay orders them by when they were made,
+    // and the throttle keeps the last posted, so each is posted in the order checked.
+    private void Show(object? sender, LiveEventArgs shown)
     {
-        var live = edit.Live;
-
+        var live = shown.Live;
         lock (_lock)
         {
-            if (live.Settings is null && live.Revision < _told)
+            if (live.Settings is null ? live.Revision < _told : live.Revision <= _landed)
             {
                 return;
             }
 
-            _told = live.Settings is null ? _told : live.Revision;
+            (_told, _landed) = live.Settings is null ? (_told, live.Revision) : (live.Revision, _landed);
+            _live.Post(live);
         }
-
-        _live.Post(live);
     }
 }

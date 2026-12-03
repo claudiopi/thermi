@@ -15,16 +15,18 @@ internal sealed partial class Settings
     private long _edited;
     private long _settled;
 
-    // The overlay's: what the window shows before its write lands, when it last said so, and whether it said it landed.
+    // The overlay's: what the window shows before its write lands, when it last said so, and up to when it said its edits
+    // landed, with whether what it showed still waits on a read of the file for that.
     private ThermiConfig? _live;
     private long _liveAt = long.MinValue;
+    private long _landedAt = long.MinValue;
     private bool _landed;
 
     /// <summary>
-    /// Raised in the window as each edit of its own shows, before its write, and on any thread once its edits up to a time
-    /// landed in the file or failed to.
+    /// Raised as each edit of this process's shows, before its write, and on any thread once its edits up to a time landed
+    /// in the file or failed to: what the settings window tells the overlay.
     /// </summary>
-    public event EventHandler<LiveEventArgs>? Edited;
+    public event EventHandler<LiveEventArgs>? Shown;
 
     /// <summary>Raised in the overlay once what the window said it shows changed what the overlay shows.</summary>
     public event EventHandler? LiveChanged;
@@ -32,8 +34,9 @@ internal sealed partial class Settings
     /// <summary>
     /// What the settings window says it shows, shown at once under the overlay's own drags and edits until a read of the
     /// file finds it; or that its edits landed or failed, which reads the file, shown alone from that read on, so the
-    /// overlay never shows what it read before the write meanwhile. What the window said before what it last said is
-    /// late, and unreadable settings are none of its, so both change nothing.
+    /// overlay never shows what it read before the write meanwhile. What the window said before what it last said, or
+    /// not after it said its edits landed, is late; a time yet to come, which the clock both share has not reached, and
+    /// unreadable settings are none of the window's: none changes anything.
     /// </summary>
     public void ShowLive(Live live)
     {
@@ -51,12 +54,13 @@ internal sealed partial class Settings
 
         lock (_lock)
         {
-            if (live.Revision < _liveAt)
+            if (live.Revision < _liveAt || live.Revision > _time.GetTimestamp() || (config is not null && live.Revision <= _landedAt))
             {
                 return;
             }
 
             _liveAt = live.Revision;
+            _landedAt = config is null ? live.Revision : _landedAt;
             _landed = config is null;
         }
 
@@ -75,17 +79,26 @@ internal sealed partial class Settings
     {
         lock (_lock)
         {
-            (_liveAt, _landed) = (long.MinValue, false);
+            (_liveAt, _landedAt, _landed) = (long.MinValue, long.MinValue, false);
+            if (_live is null || _state is not { } before)
+            {
+                _live = null;
+                return;
+            }
+
+            _live = null;
+            _state = before with { Config = _pending.Over(Under()) };
         }
 
-        Layer(null);
+        // As a read of the file does: what shows is the file's.
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     // What the overlay's own drags and edits show over: what the window shows before its write lands, or the file.
     private ThermiConfig Under() => _live ?? _read;
 
-    // A change of what the window shows, or none, raises LiveChanged only when what the overlay shows changed.
-    private void Layer(ThermiConfig? live)
+    // What the window shows, raising LiveChanged only when it changed what the overlay shows.
+    private void Layer(ThermiConfig live)
     {
         bool changed;
         lock (_lock)
@@ -112,7 +125,7 @@ internal sealed partial class Settings
         if (edited > _settled)
         {
             _settled = edited;
-            Edited?.Invoke(this, new LiveEventArgs(new Live(edited, null)));
+            Shown?.Invoke(this, new LiveEventArgs(new Live(edited, null)));
         }
     }
 
@@ -134,4 +147,8 @@ internal sealed partial class Settings
             (_live, _landed) = (null, false);
         }
     }
+
+    // A write of the overlay's own landed, which what the window showed lacks: the file shows from then, with the drags and
+    // edits just written, and the window's edit again with its next word or its write. Under the lock.
+    private void Wrote() => (_live, _landed) = (null, false);
 }
