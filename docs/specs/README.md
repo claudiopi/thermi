@@ -12,7 +12,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [002. The settings window](002-settings-window/spec.md) | `done` | Shipped. |
 | [003. AI agents](003-agents/spec.md) | `done` | Shipped: `thermi-cli` and its MCP server. |
 | [004. Updates](004-updates/spec.md) | `done` | Built and tested, but off in 0.9: its builds name no update channel, so they never update themselves (`docs/RELEASES.md`). The installer may turn the checks off, and About back on. Signing on Living with Certum's certificate is built and waits for the certificate (ADR 0035). |
-| [005. FPS and voltages](005-fps/spec.md) | `approved` | Shipped, FPS on Windows alone, as spec 007's FPS on Linux is in progress; Only while playing and the marked apps (R16 to R21) in progress. |
+| [005. FPS and voltages](005-fps/spec.md) | `approved` | Shipped, FPS on Windows alone, as spec 007's FPS on Linux is in progress and macOS reads none (spec 008's R23); Only while playing and the marked apps (R16 to R21) in progress. |
 | [006. Linux](006-linux/spec.md) | `approved` | In progress: every acceptance step passes and Linux ships in 0.9; the last task, the Linux release checks on the test machines and the physical PC, is open. Its apt and dnf repositories and the AUR are built but not turned on. |
 | [007. FPS on Linux](007-fps-linux/spec.md) | `approved` | In progress: FPS read on Linux by a Vulkan layer of thermi's that tells the service each present (ADR 0032), for the game in front on GNOME, KDE Plasma 6, Sway and X11. Hyprland's game in front and the release checks "FPS on Linux" and "Costs at rest on Linux" on the physical PC are open. |
 | [008. macOS](008-macos/spec.md) | `approved` | In progress: the sensors, `thermi-cli`, the overlay, its drags and the settings window run on a Mac, checked by the owner's hand on 02/12/2026; the rows still waiting for a person, the updates' hand-over and the release checks are open (`008-macos/tasks.md`). |
@@ -20,7 +20,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [010. Crash reports](010-crash-reports/spec.md) | `approved` | Built and every acceptance step passes: the services' own logs, a last line and small dumps on a crash, and `thermi-cli report`; waiting for the release check "A crash report". |
 | [011. The GPUs' own process](011-gpu-process/spec.md) | `done` | Shipped in 0.9.2: the GPUs read in a child of the host, so a fault or a driver update blanks only them (ADR 0027). |
 | [013. The CPU's own process](013-cpu-process/spec.md) | `draft` | Approved, to turn `approved` with its acceptance tests once ADR 0029 lands: the CPU read in a child of the host beside the GPUs', so a starved or stuck CPU read blanks only the CPU (ADR 0030). |
-| [014. The mirror](014-mirror/spec.md) | `done` | Built and tested: one overlay shown on many monitors, on Windows and Linux, chosen in the window or turned on from the overlay's menu (ADR 0033). |
+| [014. The mirror](014-mirror/spec.md) | `done` | Built and tested: one overlay shown on many monitors, on Windows and Linux, chosen in the window or turned on from the overlay's menu (ADR 0033). A Mac shows no copies yet. |
 
 ## The folder
 
