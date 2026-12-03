@@ -231,7 +231,7 @@ jobs:
           sudo apt-get autoclean
           rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
           echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
+      - if: github.ref == 'refs/heads/main' && steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -261,7 +261,10 @@ jobs:
           mkdir -p ~/container-packages && touch ~/container-packages.before
           THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
       # Each saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was
-      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old.
+      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old. Only main
+      # saves, this cache and the runner's apt one: a pull request restores its own branch's cache before main's, so one it
+      # saved early would hold it to what it had then, and the copies of every branch would push main's out of the
+      # repository's 10 GB.
       - id: container-keys
         if: always()
         run: |
@@ -274,12 +277,12 @@ jobs:
             kept=$(find ~/container-packages -name "*.$kind" -printf '%P\n' | sort | sha256sum | cut -c1-16)
             echo "${kind}s=container-${kind}s-$kept" >> "$GITHUB_OUTPUT"
           done
-      - if: always() && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONTAINER_DEBS }}
           key: ${{ steps.container-keys.outputs.debs }}
-      - if: always() && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
+      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/container-packages/fedora-latest
