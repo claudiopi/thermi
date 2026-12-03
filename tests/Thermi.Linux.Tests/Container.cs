@@ -78,20 +78,20 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     // dnf keeps what it downloads, its repositories' indexes and packages, so a container that a mirror answers slowly, or
     // not at all, still installs what another took before; a folder per release, as fedora:latest moves on, and a newer
-    // release's run drops an older's. Each run of dnf takes first what the folder holds and it lacks, a package linked and an
-    // index copied, and leaves there after what it has and the folder lacks, or holds otherwise: never thermi's own
-    // repository's, nor the caches dnf makes of each index and of what the container has installed. A copy keeps its file's
-    // time, by which dnf tells an index too old to trust without asking its mirror again, and one dated ahead is never
-    // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
-    // installs none whose signature it does not check. What the container's root leaves there anyone may delete, as the PC's
-    // user, who owns the folder, does after. A file is moved in whole, as containers side by side share the
-    // folder, and a move a killed container left half done goes after a while; a package only after dnf ended well, as one
-    // it gave up on may lie half downloaded under its name. A kept file goes back only when newer than the folder's, and a
-    // link to a package the folder dropped goes before dnf runs, which would download through it in place: one the folder
-    // drops while dnf runs, rarely, may be. Once a container read its indexes, the folder drops the
-    // packages they no longer name, and of each repository the container read, the index files it no longer has. Within
-    // the hours dnf trusts a kept index, a package it names that the folder lacks comes from a mirror, which may have
-    // dropped it since: rarely, as the folder holds what the tests installed last.
+    // release's run drops an older's.
+    // - In: each run of dnf first takes what the folder holds and it lacks, a package linked and an index copied, never one
+    //   dated ahead, and drops a link to a package the folder dropped, which dnf would download through in place.
+    // - Out: after, it leaves there what it has and the folder lacks or holds older, never thermi's own repository's nor
+    //   the caches dnf makes of each index and of what is installed; a package only when dnf ended well, as one it gave up
+    //   on may lie half downloaded under its name. Each file is moved in whole, as containers side by side share the
+    //   folder; a move a killed container left half done goes after a while.
+    // - Pruned: once a container read its indexes, the packages they no longer name, and of each repository it read, the
+    //   index files it no longer has.
+    // A copy keeps its file's time, by which dnf tells an index too old to trust without asking its mirror again; until
+    // then a package it names that the folder lacks comes from a mirror, which may have dropped it, rarely, as the folder
+    // holds what the tests installed last. What the containers' root leaves there anyone may change or delete, as a test
+    // that keeps the folder in its session's home, which only the session's user may enter, does after: safe, as dnf
+    // checks each package's signature, so a kept file installs nothing Fedora did not sign.
     private const string KeepsRpms = """
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
