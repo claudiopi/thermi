@@ -46,8 +46,7 @@ internal sealed class PictureWindow : IDisposable
         Window.SetResizable(false);
         Window.SetTitle("thermi");
         _area.SetDrawFunc(Draw);
-        // The window takes the pointer itself: GTK shows a press's pointer as the widget it pressed asks, the window here,
-        // whose Cursor the shape is.
+        // The window takes the pointer itself: GTK shows a press's pointer as the widget pressed asks, here the window's Cursor.
         _area.SetCanTarget(false);
         Window.SetChild(_area);
         _pointer = new PicturePointer(id, Window, () => Origin, leaveLoses, _handlers);
@@ -63,9 +62,12 @@ internal sealed class PictureWindow : IDisposable
     /// <summary>Where the window's corner is on the stage, in logical pixels, from which its pointer is told.</summary>
     public (double X, double Y) Origin { get; set; }
 
-    // As a layer surface's margins, the corner moves with the next frame: the pointer is told from there once the compositor
-    // took it, so a drag counts no move before it happened. A window's first corner is its own at once: a pointer resting
-    // where it comes enters it before its first frame, and its press, which Wayland tells no point, is where it entered.
+    /// <summary>Where the window's corner goes, as last moved, which <see cref="Origin"/> becomes once the compositor took it.</summary>
+    public (double X, double Y) Corner => _moved ?? Origin;
+
+    // As a layer surface's margins, the corner moves with the next frame, which a pointer resting on it is told from once shown;
+    // the compositor may tell it from there sooner, so a window a press holds never moves (LayerSurfaces). A first corner is its
+    // own at once: a pointer resting where it comes enters it before its first frame, and its press, told no point, is where it entered.
     public void MoveTo((double X, double Y) origin)
     {
         (_moved, Origin) = _waiting.Count > 0 && _placed ? (origin, Origin) : (((double X, double Y)?)null, origin);
@@ -274,8 +276,7 @@ internal sealed class PictureWindow : IDisposable
             }
         });
         _unmenu = Unmenu;
-        // GTK shows a menu's separators only in an idle of its own, while a menu shown before it keeps the height it had
-        // without them, its foot cut off: the menu is measured and shown once that idle ran.
+        // GTK shows a menu's separators only in an idle of its own, which a menu shown before misses, its foot cut off.
         GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
         {
             if (open)

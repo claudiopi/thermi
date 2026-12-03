@@ -183,8 +183,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         _overlay.Send(new HistoryAsked());
     }
 
-    /// <summary>What the page edits, selects and points at, told to the running overlay, which marks it.</summary>
-    public void Tell(Edited edited) => _overlay.Send(edited);
+    /// <summary>What the page edits, selects and points at, which the running overlay marks, and the settings it shows.</summary>
+    public void Tell(WindowMessage message) => _overlay.Send(message);
 
     public void ExitThermi()
     {

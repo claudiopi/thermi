@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
+using Thermi.Core;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Pipe;
@@ -55,6 +56,7 @@ internal sealed class OverlayHost : IDisposable
     private bool _wasHidden;
     private bool _loaded;
     private bool _editOwed;
+    private bool _liveOwed;
     private bool _droppedOwed;
     private bool _droppedOnSave;
     private bool _watching;
@@ -71,7 +73,7 @@ internal sealed class OverlayHost : IDisposable
         var arrival = new ExtensionArrival(_link, _notices, () => TextsOf(settings.Config), log, Post, trace, welcomes);
         _surfaces = SurfacesOf(kind, arrival, time, log);
         _start = start;
-        _channel = ChannelOf(bus, log, trace);
+        _channel = new WindowChannel(bus, log) { Activation = _surfaces.ActivationAsync, Post = Post, Traced = trace.On, Time = trace.Time };
         _parts = new OverlayParts(settings, _link, _surfaces, time, CultureInfo.CurrentCulture, log)
         {
             Channel = _channel,
@@ -109,14 +111,6 @@ internal sealed class OverlayHost : IDisposable
         _ => new ShellSurfaces(_link, arrival),
     };
 
-    private WindowChannel ChannelOf(Gio.DBusConnection bus, ILogger log, TraceEvents trace) => new(bus, log)
-    {
-        Activation = _surfaces.ActivationAsync,
-        Post = Post,
-        Traced = trace.On,
-        Time = trace.Time,
-    };
-
     private Settings Settings => _parts.Settings;
 
     private ILogger Log => _parts.Log;
@@ -143,7 +137,10 @@ internal sealed class OverlayHost : IDisposable
         _surfaces.Chosen += (overlay, row) => Safe(() => _menu.Chosen(overlay, row), Log.ChoiceFailed);
         _links.Start(_start.FirstStart);
         _feed.Received += (_, _) => Post(Record);
-        Settings.Changed += (_, _) => Post(SettingsChanged);
+        // The window's live edits and the file's reads paint together at most 10 times a second, as spec 002 asks of an edit.
+        using var changes = new Throttle<bool>(Settings.Interval, _ => Post(Repaint), _parts.Time);
+        Settings.Changed += (_, _) => Post(() => SettingsChanged(changes));
+        Settings.LiveChanged += (_, _) => Post(() => SettingsChanged(changes, live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         _surfaces.Start();
@@ -234,14 +231,16 @@ internal sealed class OverlayHost : IDisposable
         Repaint(second: true);
     }
 
-    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit.
-    private void SettingsChanged()
+    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit. Live,
+    // the window's edit before it lands, which comes only once the file was read and leaves a drop to its save.
+    private void SettingsChanged(Throttle<bool> changes, bool live = false)
     {
-        _editOwed |= _loaded && !_droppedOnSave;
+        _liveOwed |= live;
+        _editOwed |= !live && _loaded && !_droppedOnSave;
         _loaded = true;
-        _droppedOwed |= _droppedOnSave;
-        _droppedOnSave = false;
-        Repaint();
+        _droppedOwed |= !live && _droppedOnSave;
+        _droppedOnSave &= live;
+        changes.Post(true);
     }
 
     private void Dropped(bool written)
@@ -325,11 +324,12 @@ internal sealed class OverlayHost : IDisposable
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
             .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
+            .. _liveOwed ? [TraceEvents.EditShown] : Array.Empty<string>(),
             .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),
         ];
-        (_editOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, _shownOwed && !shown && !hiding, hiding);
+        (_editOwed, _liveOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, false, _shownOwed && !shown && !hiding, hiding);
         if (owed.Count > 0)
         {
             _ = Task.WhenAll(sent).ContinueWith(

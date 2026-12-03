@@ -121,7 +121,7 @@ sequenceDiagram
 
 ## The other flows
 
-**An edit in the settings window, and its undo.** The page decides nothing: C# checks every edit with Core's rules, keeps it for undo, and writes the file the overlay watches. `PageBridge` answers the same on every OS, and asks an `IWindowHost` for what only the OS does: `WindowsHost` behind WebView2, `LinuxHost` behind WebKitGTK, in whose `SettingsWindow` the page is served from the install's `web` folder, and `MacHost` behind WKWebView, whose `SettingsWindow` serves it from its own resources.
+**An edit in the settings window, and its undo.** The page decides nothing: C# checks every edit with Core's rules, keeps it for undo, tells the overlay what it now shows before the write lands, which a busy disk can hold for longer than a person waits (`docs/adr/0038-the-windows-edits-show-before-they-land.md`), and writes the file the overlay watches, which stays the truth. `PageBridge` answers the same on every OS, and asks an `IWindowHost` for what only the OS does: `WindowsHost` behind WebView2, `LinuxHost` behind WebKitGTK, in whose `SettingsWindow` the page is served from the install's `web` folder, and `MacHost` behind WKWebView, whose `SettingsWindow` serves it from its own resources.
 
 ```mermaid
 sequenceDiagram
@@ -131,6 +131,7 @@ sequenceDiagram
     participant Editor as WindowEditor
     participant Undo as UndoHistory
     participant Settings as Settings
+    participant End as WindowEnd
     participant Store as ConfigStore
     participant Overlay as OverlayHost
     Page->>Bridge: window.thermi.Edit(PageEdit)
@@ -140,6 +141,8 @@ sequenceDiagram
     Editor->>Editor: change(Config): an EditResult, or a Refusal
     Editor->>Undo: Record(before, after)
     Editor->>Settings: Edit(ConfigEdits.Replay of the change)
+    Settings-->>End: Shown, before the write
+    End->>Overlay: thermi-live, which Settings.ShowLive shows at once
     Settings->>Store: WriteAsync, under the file's mutex
     Overlay->>Overlay: SettingsWatcher sees config.json change, then Repaint
     Page->>Bridge: Undo()
