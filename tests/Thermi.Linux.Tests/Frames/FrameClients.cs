@@ -86,6 +86,8 @@ internal static class FrameClients
             # Past the second in which the game's own layer took one of the user's seats.
             time.sleep(1.5)
             crowd = [connect() for _ in range(10)]
+            # The service refuses a seat past the second's as it takes the connection in, before the client sends.
+            time.sleep(0.5)
             for client in crowd:
                 client.send(message([now()]))
             print(f'kept {sum(1 for client in crowd if not dropped(client, 1))}')
