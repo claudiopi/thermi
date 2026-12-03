@@ -44,3 +44,4 @@ Every version in `package.json` is exact, `package-lock.json` is committed, and 
 | `doctor` | react-doctor, failing on any warning. |
 | `deadcode` | knip: files, exports and packages nothing uses. |
 | `mutation` | StrykerJS on the page's pure logic; fails under 78 %. `scripts/check.ps1 -Mutation` then lists the cases that hold nothing of their own (`scripts/redundant.ps1`). |
+
