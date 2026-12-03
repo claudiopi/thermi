@@ -81,9 +81,10 @@ public sealed partial class OverlayTests
         }
         finally
         {
-            // Mission Control is the Dock's, which takes the keys; left open, it would take the next test's first press.
-            await Input.KeyAsync(mac.Session, Input.Escape, CancellationToken.None, pid: dock);
+            // Left open, Mission Control would take the next test's first press, and Esc, with a press held into it, now and
+            // then leaves it open: its app, which opened it, closes it.
             await Input.LetGoAsync(mac.Session, pill.X + 300, pill.Y + 200, CancellationToken.None);
+            await mac.Session.RunAsync("open", ["-a", "Mission Control"], cancel: CancellationToken.None);
         }
 
         await Screen.DockRestsAsync(mac.Session, thermi, dock, resting, cancel);

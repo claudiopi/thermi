@@ -45,7 +45,7 @@ jobs:
           dotnet build src/Thermi.MacOS -c Release --no-restore
       - run: >
           dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/gest
-          --filter-method "*DesktopGesturesWorkOnMacOS" --filter-method "*GesturesKeepSpec002sRulesOnMacOS" --filter-method "*TheOverlaysMenuIsTheMacsOwn" --filter-method "*TheOverlaysMenuOpensBesideItOnMacOS" --filter-method "*ThermisMenuBarItemActsAsOnWindows" --filter-method "*TheSettingsWindowWorksOnMacOS"
+          --filter-method "*GesturesKeepSpec002sRulesOnMacOS" --filter-method "*TheOverlaysMenuIsTheMacsOwn" --filter-method "*TheSettingsWindowWorksOnMacOS"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

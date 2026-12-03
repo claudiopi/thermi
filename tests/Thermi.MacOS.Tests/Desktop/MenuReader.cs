@@ -33,12 +33,16 @@ internal static class MenuReader
 
     /// <summary>
     /// Chooses the entry at <paramref name="index"/> of those the menu open lets be chosen, its headings counted out, as a
-    /// person's keys do: ↓ once for each up to it, and Return; once the menu closed with it.
+    /// person's keys do: ↓ once for each up to it, and Return; once the menu closed with it. The first ↓ goes alone, and
+    /// the rest once thermi says it highlighted the first entry, which tells the menu takes the keys.
     /// </summary>
     public static async Task ChooseAsync(OwnSession session, SessionProcess thermi, int index, CancellationToken cancel)
     {
+        var first = Traced.NextAsync(thermi.Error, Traced.MenuHighlights, cancel);
+        await Input.KeysAsync(session, thermi.Id, [Input.Down], cancel).ConfigureAwait(false);
+        await first.ConfigureAwait(false);
         var closed = Traced.NextAsync(thermi.Error, Traced.MenuClosed, cancel);
-        await Input.KeysAsync(session, thermi.Id, [.. Enumerable.Repeat(Input.Down, index + 1), Input.Return], cancel).ConfigureAwait(false);
+        await Input.KeysAsync(session, thermi.Id, [.. Enumerable.Repeat(Input.Down, index), Input.Return], cancel).ConfigureAwait(false);
         var how = (await closed.ConfigureAwait(false)).About;
         if (how != Chosen)
         {

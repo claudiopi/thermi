@@ -17,6 +17,7 @@ internal sealed class PoppedMenu : IDisposable
     private readonly NSMenu _menu;
     private readonly CGPoint? _top;
     private readonly NSObject _tracking;
+    private readonly Highlights _highlights;
     private NSObject? _active;
     private NSObject? _resigned;
     private bool _told;
@@ -26,6 +27,8 @@ internal sealed class PoppedMenu : IDisposable
     {
         (_parts, _menu, _top) = (parts, menu, top);
         _tracking = NSNotificationCenter.DefaultCenter.AddObserver(NSMenu.DidBeginTrackingNotification, _ => Tracking(), menu);
+        _highlights = new Highlights(parts);
+        menu.Delegate = _highlights;
     }
 
     /// <summary>
@@ -62,6 +65,8 @@ internal sealed class PoppedMenu : IDisposable
         _closed = true;
         NSNotificationCenter.DefaultCenter.RemoveObserver(_tracking);
         _tracking.Dispose();
+        _menu.Delegate = null!;
+        _highlights.Dispose();
         Stop(_active);
         Stop(_resigned);
         _active?.Dispose();
@@ -152,5 +157,21 @@ internal sealed class PoppedMenu : IDisposable
         var front = NSWorkspace.SharedWorkspace.FrontmostApplication;
         var app = front is null ? "no app" : string.Create(CultureInfo.InvariantCulture, $"{front.LocalizedName} ({front.ProcessIdentifier})");
         _parts.Log.MenuLostFront(app);
+    }
+
+    // Each entry a key or the pointer highlights, which tells a key reached the menu.
+    private sealed class Highlights(OverlayParts parts) : NSMenuDelegate
+    {
+        public override void MenuWillHighlightItem(NSMenu menu, NSMenuItem item)
+        {
+            // AppKit tells of the highlight leaving every entry with no item.
+            if (item is null)
+            {
+                return;
+            }
+
+            var at = menu.Items.Where(each => !each.IsSeparatorItem).ToList().IndexOf(item);
+            parts.TraceAbout(TraceEvents.MenuHighlights, at.ToString(CultureInfo.InvariantCulture));
+        }
     }
 }

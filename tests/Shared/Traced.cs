@@ -72,6 +72,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// <summary>On a Mac, the menu open closed, about whether an entry was chosen: <c>chosen</c> or <c>none</c>.</summary>
     public const string MenuClosed = "menu-closed";
 
+    /// <summary>On a Mac, an entry of the menu open is highlighted, about its place among the entries, separators counted out, from 0.</summary>
+    public const string MenuHighlights = "menu-highlights";
+
     /// <summary>
     /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and
     /// each time the fix changes after.
