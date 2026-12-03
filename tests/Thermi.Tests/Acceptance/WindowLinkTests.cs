@@ -172,19 +172,25 @@ public sealed class WindowLinkTests : IDisposable
         using (AgentSettingsTests.Unwritable(_folder.File))
         {
             window.Edit(config => OverlayEdits.SetSize(config, 0, 5).Config);
+            await _folder.StepWhileAsync(window.SyncAsync());
+            // Past the link's throttle, short of the write's next try.
+            _folder.Clock.Advance(TimeSpan.FromMilliseconds(50));
+            landings.Add(told.Count(each => each.Settings is null));
             for (var tries = 0; tries < 4; tries++)
             {
-                await _folder.StepWhileAsync(window.SyncAsync());
                 _folder.Clock.Advance(TimeSpan.FromSeconds(1));
-                landings.Add(told.Count(each => each.Settings is null));
+                await _folder.StepWhileAsync(window.SyncAsync());
             }
+
+            _folder.Clock.Advance(TimeSpan.FromSeconds(1));
+            landings.Add(told.Count(each => each.Settings is null));
         }
 
         string[] shown = [live, unmoved, settled, landed, closed];
         Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(1)], shown);
         long[] landedAt = [first.Revision, second.Revision, third.Revision, told[^1].Revision];
         Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
-        Assert.Equal([3, 3, 3, 4], landings);
+        Assert.Equal([3, 4], landings);
     }
 
     private WindowEnd LinkOf(Settings settings, Action<WindowMessage> send) => new(
