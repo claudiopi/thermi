@@ -152,11 +152,12 @@ public sealed partial class DesktopTests
     private static async Task<int> WindowAsync(TestMac mac, SessionProcess thermi, CancellationToken cancel) =>
         Assert.Single(await ThermisAsync(mac, cancel), pid => pid != thermi.Id);
 
-    // ⌘W closes the window in front, whose process ends.
+    // ⌘W closes the window in front, whose process ends. The keys go to its process, as the window server, routing them by
+    // the app in front, lost one now and then with the window in front.
     private static async Task ClosedAsync(TestMac mac, int window, CancellationToken cancel)
     {
         using var process = Process.GetProcessById(window);
-        await Input.KeyAsync(mac.Session, Input.W, cancel, Input.Command);
+        await Input.KeyAsync(mac.Session, Input.W, cancel, Input.Command, window);
         await process.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
     }
 

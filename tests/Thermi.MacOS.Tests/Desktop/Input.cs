@@ -139,9 +139,12 @@ internal static class Input
     /// <summary>The left button let go where the pointer is, at the end of a drag <see cref="DragAsync"/> held.</summary>
     public static Task LetGoAsync(OwnSession session, int x, int y, CancellationToken cancel) => PostAsync(session, cancel, Mouse(LeftUp, x, y));
 
-    /// <summary>A key pressed and let go, with <paramref name="modifiers"/> held, as CGEventFlags has them.</summary>
-    public static Task KeyAsync(OwnSession session, int code, CancellationToken cancel, long modifiers = 0) =>
-        PostAsync(session, cancel, Invariant($"key {code} 1 {modifiers}"), Invariant($"key {code} 0 {modifiers}"));
+    /// <summary>
+    /// A key pressed and let go, with <paramref name="modifiers"/> held, as CGEventFlags has them, to the app in front, or to
+    /// the process <paramref name="pid"/>.
+    /// </summary>
+    public static Task KeyAsync(OwnSession session, int code, CancellationToken cancel, long modifiers = 0, int pid = 0) =>
+        PostAsync(session, cancel, Invariant($"to {pid}"), Invariant($"key {code} 1 {modifiers}"), Invariant($"key {code} 0 {modifiers}"));
 
     /// <summary>Keys pressed and let go one after the other, with no modifier held, to the process <paramref name="pid"/>.</summary>
     public static Task KeysAsync(OwnSession session, int pid, IEnumerable<int> codes, CancellationToken cancel) =>
