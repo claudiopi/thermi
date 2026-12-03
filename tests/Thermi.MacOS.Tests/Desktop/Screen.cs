@@ -64,11 +64,18 @@ internal static class Screen
     /// <summary>The screen saver's level, where a cursor highlighter or a keystroke overlay draws above everything.</summary>
     public const int ScreenSaverLevel = 1000;
 
-    // The roles of what VoiceOver finds of the app of a pid, through the accessibility of System Events: its windows, and its
-    // menu bar and menus, one line each.
+    // What VoiceOver finds of the app of a pid, through the accessibility of System Events: its windows, and its menu bar and
+    // menus, one line each, its role and then what VoiceOver would read of it, if anything.
     private const string Accessible = """
         function run([pid]) {
-          return Application('System Events').processes.whose({ unixId: Number(pid) })[0].uiElements().map(each => each.role()).join('\n');
+          const read = each => {
+            for (const what of [() => each.value(), () => each.title(), () => each.description()]) {
+              try { const said = what(); if (said) { return String(said); } } catch (e) { }
+            }
+            return '';
+          };
+          const found = Application('System Events').processes.whose({ unixId: Number(pid) })[0].uiElements();
+          return found.map(each => `${each.role()} ${read(each)}`.trim()).join('\n');
         }
         """;
 
@@ -97,8 +104,11 @@ internal static class Screen
             .Select(n => (n[0], (n[1], n[2], n[3], n[4])))];
     }
 
-    /// <summary>The roles of what VoiceOver finds of the app of <paramref name="pid"/>, as a person moves through the screen with it.</summary>
-    public static async Task<string[]> AccessibleRolesAsync(OwnSession session, int pid, CancellationToken cancel)
+    /// <summary>
+    /// What VoiceOver finds of the app of <paramref name="pid"/>, as a person moves through the screen with it: each its role,
+    /// as <c>AXMenuBar</c>, then what VoiceOver reads of it.
+    /// </summary>
+    public static async Task<string[]> AccessibleAsync(OwnSession session, int pid, CancellationToken cancel)
     {
         var script = Path.Combine(session.Temporary, "accessible.js");
         await File.WriteAllTextAsync(script, Accessible, cancel).ConfigureAwait(false);

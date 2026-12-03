@@ -121,14 +121,15 @@ internal sealed class TestMac : IAsyncDisposable
     public static Task PaintedAsync(SessionProcess thermi, CancellationToken cancel) => Traced.NextAsync(thermi.Error, Traced.Paint, cancel);
 
     /// <summary>
-    /// The pointer come to <paramref name="at"/>, once thermi heard it there and, where an overlay takes it, once the window
-    /// server does too: an overlay takes a press only over what it draws where thermi last heard the pointer, and the window
-    /// server gives a press to what is under it until it took the overlay's word, a moment after.
+    /// The pointer come to <paramref name="at"/>, once thermi heard it there and the window server took the overlay's word:
+    /// an overlay takes a press only over what it draws where thermi last heard the pointer, and the window server gives a
+    /// press where the last one went until it took that word, a moment after, whether the overlay takes it or lets it through.
     /// </summary>
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
-        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there.
+        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there, and its line
+        // says whether an overlay takes it as it was then, before what a test since moved or hid under the still pointer.
         var heard = thermi.Error.Text.Split('\n').Select(Traced.Of).LastOrDefault(line => line?.Event == Traced.Pointer);
         if (heard is null || Spot(heard) != spot)
         {
@@ -146,10 +147,7 @@ internal sealed class TestMac : IAsyncDisposable
             }
         }
 
-        if (heard!.About.EndsWith(" takes", StringComparison.Ordinal))
-        {
-            await TakenAsync(thermi, at, cancel).ConfigureAwait(false);
-        }
+        await TakenAsync(thermi, at, heard!.About.EndsWith(" takes", StringComparison.Ordinal), cancel).ConfigureAwait(false);
     }
 
     /// <summary>A drag, as <see cref="Input.DragAsync"/>'s, from where thermi heard the pointer come.</summary>
@@ -352,19 +350,26 @@ internal sealed class TestMac : IAsyncDisposable
 
     private static string Spot(Traced pointer) => pointer.About.Split(' ')[0];
 
-    // Looked at as the pointer came and then each of thermi's seconds, for a line's bound.
-    private async Task TakenAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
+    // Whether the window server gives a press there to thermi as thermi says, looked at as the pointer came and then each of
+    // thermi's seconds, for a line's bound.
+    private async Task TakenAsync(SessionProcess thermi, (int X, int Y) at, bool takes, CancellationToken cancel)
     {
         var hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
-        for (var second = 0; second < Bound.Line.TotalSeconds && hit.Pid != thermi.Id; second++)
+        bool Agrees()
+        {
+            return hit.Pid == thermi.Id == takes;
+        }
+
+        for (var second = 0; second < Bound.Line.TotalSeconds && !Agrees(); second++)
         {
             await PaintedAsync(thermi, cancel).ConfigureAwait(false);
             hit = await Input.HitAsync(Session, at.X, at.Y, cancel).ConfigureAwait(false);
         }
 
-        if (hit.Pid != thermi.Id)
+        if (!Agrees())
         {
-            throw new TimeoutException($"The window server gives a press at {at.X},{at.Y} to the process {hit.Said}, where thermi's {thermi.Id} takes it.");
+            var said = takes ? "takes it" : "lets it through";
+            throw new TimeoutException($"The window server gives a press at {at.X},{at.Y} to the process {hit.Said}, where thermi's {thermi.Id} {said}.");
         }
     }
 }
