@@ -52,12 +52,13 @@ public sealed class StressTests : IDisposable
             "  1 failed",
             "    [edge] › Quality.spec.ts:10:5 › TheWindowFits › every theme ──────",
             "  1 interrupted",
-            "    [edge] › Other.spec.ts:3:1 › TheOtherPage › stopped by another's failure ─────",
+            "    [edge] › Other.spec.ts:3:1 › TheOtherPage › shows an error once ─────",
             "  40 passed (1.2m)",
         ]);
         await ShownAsync("1 Settings page", "FAIL web unit tests", [
             " FAIL  logic/edit.test.ts > undo > takes the last edit back",
             "AssertionError: expected 2 to be 1",
+            "Vitest caught 1 unhandled error during the test run.",
             " Test Files  1 failed | 30 passed (31)",
         ]);
         Save("2 Installers", ["FAIL web lint", "##[error]Process completed with exit code 1."]);
@@ -65,7 +66,7 @@ public sealed class StressTests : IDisposable
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
         var json = Path.Combine(_folder, "found.json");
         var summary = Path.Combine(_folder, "summary.md");
-        var calls = FakeGh();
+        var issues = FakeGh();
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
             ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json, "-Issues", "-Repo", "owner/thermi"],
@@ -73,7 +74,8 @@ public sealed class StressTests : IDisposable
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["GITHUB_STEP_SUMMARY"] = summary,
-                ["PATH"] = Path.GetDirectoryName(calls) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
+                ["GH_TOKEN"] = "no token: the real gh, were it found first, is refused",
+                ["PATH"] = Path.GetDirectoryName(issues) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
             });
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
@@ -103,12 +105,13 @@ public sealed class StressTests : IDisposable
             .Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
         var cells = row.Where((each, at) => each == '|' && (at == 0 || row[at - 1] != '\\')).Count();
         Assert.Equal((5, 4, false), (cells, row.Count(each => each == '`'), row.Contains("@thermi", StringComparison.Ordinal)));
-        var made = (await File.ReadAllTextAsync(calls, TestContext.Current.CancellationToken)).Split("\n---").Select(call => call.Trim()).ToList();
+        using var filed = JsonDocument.Parse(await File.ReadAllTextAsync(issues, TestContext.Current.CancellationToken));
+        var titles = filed.RootElement.EnumerateArray().Select(issue => issue.GetProperty("title").GetString()).Order(StringComparer.Ordinal);
+        var told = filed.RootElement[0].GetProperty("comments").EnumerateArray().Any(
+            comment => comment.GetString()!.Contains("main is broken", StringComparison.Ordinal));
         Assert.Equal(
-            (true, true, 6),
-            (made.Contains("issue edit 7 -R owner/thermi --title Broken: Thermi.Tests.CoreTests.TheReadingHolds"),
-                made.Any(call => call.StartsWith("issue comment 7 ", StringComparison.Ordinal) && call.Contains("main is broken", StringComparison.Ordinal)),
-                made.Count(call => call.StartsWith("issue create ", StringComparison.Ordinal))));
+            [.. found.Select(each => $"{(each.Every ? "Broken" : "Flaky")}: {each.Test}").Order(StringComparer.Ordinal), "told"],
+            [.. titles, told ? "told" : "untold"]);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -126,17 +129,26 @@ public sealed class StressTests : IDisposable
         Assert.True(code == 0, said);
     }
 
-    // A gh of the test's own, first on the path, which writes down each call, knows one issue, open as flaky, and succeeds.
+    // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky.
     private string FakeGh()
     {
         var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
-        var calls = Path.Combine(bin, "calls.txt");
+        var issues = Path.Combine(bin, "issues.json");
+        File.WriteAllText(issues, """[{ "number": 7, "title": "Flaky: Thermi.Tests.CoreTests.TheReadingHolds", "comments": [] }]""");
         File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
-            Add-Content -LiteralPath '{{calls}}' -Value (($args -join ' ') + "`n---") -Encoding utf8
-            if ($args[0] -eq 'issue' -and $args[1] -eq 'list') { '[{"number":7,"title":"Flaky: Thermi.Tests.CoreTests.TheReadingHolds"}]' }
+            $given = $args
+            function Option([string]$name) { $given[[array]::IndexOf($given, $name) + 1] }
+            $issues = @(Get-Content '{{issues}}' -Raw | ConvertFrom-Json)
+            switch ("$($given[0]) $($given[1])") {
+                'issue list' { $issues | Select-Object number, title | ConvertTo-Json -AsArray }
+                'issue edit' { ($issues | Where-Object number -eq ([int]$given[2])).title = Option '--title' }
+                'issue comment' { ($issues | Where-Object number -eq ([int]$given[2])).comments += Option '--body' }
+                'issue create' { $issues += [pscustomobject]@{ number = 8 + $issues.Count; title = Option '--title'; comments = @(Option '--body') } }
+            }
+            $issues | ConvertTo-Json -AsArray -Depth 4 | Set-Content '{{issues}}' -Encoding utf8
             exit 0
             """);
-        return calls;
+        return issues;
     }
 
     private void Save(string job, string[] lines) => File.WriteAllLines(Path.Combine(_folder, job + ".log"), lines);

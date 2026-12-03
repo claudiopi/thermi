@@ -91,6 +91,7 @@ function Show-Errors([string[]]$Output) {
         if ($line -match '^\s+\d+ failed$') { $playwright = $true; $line; continue }
         if ($playwright -and $line -match '^\s+\[[\w-]+\] › \S') { $line; continue }
         $playwright = $false
+        if ($line -match '^\s+\[[\w-]+\] › \S') { continue }
         # Vitest's with the line after, which says what broke.
         if ($line -match '^\s*FAIL\s+\S+ > ') { $vitest = $true; $line; continue }
         if ($vitest -and $line.Trim()) { $vitest = $false; $line; continue }
