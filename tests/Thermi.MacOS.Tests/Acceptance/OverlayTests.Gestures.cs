@@ -380,4 +380,11 @@ public sealed partial class OverlayTests
 
     private static bool Inside((int X, int Y, int Width, int Height) bounds, Area frame) =>
         bounds.X >= frame.X && bounds.Y >= frame.Y && bounds.X + bounds.Width <= frame.X + frame.Width && bounds.Y + bounds.Height <= frame.Y + frame.Height;
+
+    private static async Task ChooseAsync(
+        TestMac mac, SessionProcess thermi, (int X, int Y) pill, List<MenuRow> entries, MenuEntry entry, CancellationToken cancel)
+    {
+        await mac.MenuClickAsync(thermi, pill, cancel);
+        await MenuReader.ChooseAsync(mac.Session, thermi, entries, entry, cancel);
+    }
 }

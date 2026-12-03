@@ -3,6 +3,7 @@ using Thermi.App.Gestures;
 using Thermi.Core.Look;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
+using Thermi.MacOS.Logging;
 using Thermi.MacOS.Overlay;
 using Thermi.MacOS.Painting;
 
@@ -83,6 +84,7 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
 
     private void Show(TrayIcon icon)
     {
+        var fresh = !_items.ContainsKey(icon.Id);
         if (!_items.TryGetValue(icon.Id, out var item))
         {
             item = NSStatusBar.SystemStatusBar.CreateStatusItem(Variable);
@@ -100,6 +102,8 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
         {
             return;
         }
+
+        parts.Log.MenuBarItemDrawn(icon.Name, fresh);
 
         // The button keeps what it shows, so what is made here goes once it is handed over.
         if (icon.Mark is { } mark)
