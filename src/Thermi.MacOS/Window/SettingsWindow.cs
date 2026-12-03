@@ -157,7 +157,6 @@ internal sealed partial class SettingsWindow : IDisposable
         Front();
     }
 
-    // Spec 002's first place, in the visible frame as it is now, and the least the window may shrink to there.
     private void Place()
     {
         var screens = MacScreens.Read();
