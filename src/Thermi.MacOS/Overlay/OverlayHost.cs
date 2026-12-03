@@ -235,6 +235,12 @@ internal sealed partial class OverlayHost : IDisposable
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
+        // A move the pointer's watch was never told of is heard at the next second, or the overlay would let a press through.
+        if (_screens.Thermi(NSEvent.CurrentMouseLocation) != _parts.Cursor)
+        {
+            Pointer();
+        }
+
         var look = MacLook.Now();
         var screens = MacScreens.Read();
         var moved = !screens.Screens.SequenceEqual(_screens.Screens);

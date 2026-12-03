@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Thermi.App.Gestures;
+using Thermi.App.Logging;
 using Thermi.Core.Look;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -174,7 +175,9 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
 
         _menu?.Dispose();
         _menu = menus.Menu(itemId is null ? null : TrayScene.OverlayOf(parts.Settings.Config, itemId), itemId, fromTray: true);
-        _ = _menu.PopUpMenu(null, new CGPoint(0, button.Bounds.Height + Gap), button);
+        var menu = _menu;
+        parts.Trace(TraceEvents.MenuOpens);
+        MacMenus.InFront(() => _ = menu.PopUpMenu(null, new CGPoint(0, button.Bounds.Height + Gap), button));
     }
 
     // The mark at the menu bar's scale, as a template that macOS tints for the menu bar where it is one color.

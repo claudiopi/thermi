@@ -62,7 +62,7 @@ internal sealed partial record Traced(double At, string Event, string About)
     /// </summary>
     public const string Pointer = "pointer";
 
-    /// <summary>On a Mac, an overlay's menu opens at the pointer, as AppKit's menu loop starts.</summary>
+    /// <summary>On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, opens, as AppKit's menu loop starts.</summary>
     public const string MenuOpens = "menu-opens";
 
     /// <summary>

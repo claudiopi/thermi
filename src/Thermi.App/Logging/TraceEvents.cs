@@ -60,7 +60,7 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through.</summary>
     public const string Pointer = "pointer";
 
-    /// <summary>On a Mac, an overlay's menu opens at the pointer.</summary>
+    /// <summary>On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, opens.</summary>
     public const string MenuOpens = "menu-opens";
 
     /// <summary>

@@ -77,18 +77,43 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         var top = spot.Side == MenuSide.Below ? spot.Anchor.Bottom : spot.Anchor.Top - height;
         var tips = overlays[overlay].Tips;
         tips.Quiet(Hush.Menu, quiet: true);
-        // Before AppKit's menu loop, which holds the main thread until the menu closes.
-        parts.Trace(TraceEvents.MenuOpens);
-        var opened = parts.Time.GetTimestamp();
         try
         {
-            var chosen = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);
-            var open = (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds;
-            parts.Log.MenuClosed(overlay + 1, open, chosen);
+            InFront(() =>
+            {
+                // Before AppKit's menu loop, which holds the main thread until the menu closes.
+                parts.Trace(TraceEvents.MenuOpens);
+                var opened = parts.Time.GetTimestamp();
+                var chosen = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);
+                var open = (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds;
+                parts.Log.MenuClosed(overlay + 1, open, chosen);
+            });
         }
         finally
         {
             tips.Quiet(Hush.Menu, quiet: false);
+        }
+    }
+
+    // thermi, an agent never in front, comes in front for its menu, as Windows' takes the foreground for its own: the menu of
+    // an app behind gets neither the keys nor a click away from it, and never closes. The app that was in front goes back
+    // there once it closed.
+    internal static void InFront(Action menu)
+    {
+        var front = NSWorkspace.SharedWorkspace.FrontmostApplication;
+#pragma warning disable CA1422 // macOS 14's activate() waits for the app in front to yield, which a click on an overlay never asks.
+        NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
+#pragma warning restore CA1422
+        try
+        {
+            menu();
+        }
+        finally
+        {
+            if (front is not null && front.ProcessIdentifier != Environment.ProcessId)
+            {
+                _ = front.Activate(NSApplicationActivationOptions.Default);
+            }
         }
     }
 
