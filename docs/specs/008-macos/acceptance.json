@@ -146,7 +146,7 @@
       "covers": ["R24", "R11"],
       "description": "Given a session made for tests and the Dock at the bottom, when thermi runs (a table of an overlay snapped to the taskbar, one dropped onto the menu bar, a menu bar that starts hiding itself, one hidden before thermi starts, an overlay larger than its visible frame), then the one snapped to the taskbar shows just below the menu bar at its offset; the drop onto the menu bar is refused and the overlay shows where it was; with the menu bar hiding, thermi-cli's monitors follow it within a second and the overlay never sits in its band, even one thermi never saw shown; and the large one shows smaller, whole inside the visible frame.",
       "check": "TheMenuBarTakesTheTaskbarsPlaceOnMacOS",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A22",
@@ -209,7 +209,7 @@
       "covers": ["R10", "R18", "R24"],
       "description": "Given a session made for tests with the overlay on Match menu bar (a table of dark, Increase contrast, another accent with the window open), when the Mac's appearance changes from light, then within a second the overlay draws otherwise than in light: dark pills for the dark menu bar, the system's colors for Increase contrast, and the selected value's mark in the Mac's accent.",
       "check": "TheOverlayFollowsTheMacsLook",
-      "passes": true
+      "passes": false
     },
     {
       "id": "A31",
