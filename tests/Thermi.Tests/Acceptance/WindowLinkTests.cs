@@ -175,6 +175,7 @@ public sealed class WindowLinkTests : IDisposable
             for (var tries = 0; tries < 4; tries++)
             {
                 await _folder.StepWhileAsync(window.SyncAsync());
+                _folder.Clock.Advance(TimeSpan.FromSeconds(1));
                 landings.Add(told.Count(each => each.Settings is null));
             }
         }
