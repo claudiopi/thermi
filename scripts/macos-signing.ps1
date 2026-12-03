@@ -61,7 +61,9 @@ function Import-DeveloperId([hashtable]$Secrets) {
     $found = (security find-identity -v -p codesigning $SigningKeychain) -join "`n"
     $team = [regex]::Escape($Secrets.APPLE_TEAM_ID)
     $identities = @([regex]::Matches($found, "\b([0-9A-F]{40}) `"Developer ID Application: [^`"]+ \($team\)`""))
-    if ($identities.Count -ne 1) { throw "MACOS_CERT_P12 holds $($identities.Count) valid Developer ID Application identities of team $($Secrets.APPLE_TEAM_ID), not 1." }
+    if ($identities.Count -ne 1) {
+        throw "MACOS_CERT_P12 holds $($identities.Count) valid Developer ID Application identities of team $($Secrets.APPLE_TEAM_ID), not 1."
+    }
     Write-Expiry ((security find-certificate -c 'Developer ID Application' -p $SigningKeychain | openssl x509 -noout -enddate) -join '')
     $key = Join-Path $SigningFolder 'notary.p8'
     [IO.File]::WriteAllText($key, $Secrets.APPLE_API_KEY_P8)
