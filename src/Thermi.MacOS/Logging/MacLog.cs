@@ -35,6 +35,9 @@ internal static partial class MacLog
     [LoggerMessage(Level = LogLevel.Information, Message = "A press of overlay {Overlay} ended, {How}, after {Drags} drag events, the pointer at {Cursor}")]
     public static partial void PressEnded(this ILogger logger, int overlay, string how, int drags, Position cursor);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The menu of overlay {Overlay} closed {Milliseconds} ms after it opened, an entry chosen: {Chosen}")]
+    public static partial void MenuClosed(this ILogger logger, int overlay, long milliseconds, bool chosen);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "AppKit cancelled a press of overlay {Overlay}: the drag goes back")]
     public static partial void PressCancelled(this ILogger logger, int overlay);
 

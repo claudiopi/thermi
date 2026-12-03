@@ -79,9 +79,11 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         tips.Quiet(Hush.Menu, quiet: true);
         // Before AppKit's menu loop, which holds the main thread until the menu closes.
         parts.Trace(TraceEvents.MenuOpens);
+        var opened = parts.Time.GetTimestamp();
         try
         {
-            _ = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);
+            var chosen = menu.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null);
+            parts.Log.MenuClosed(overlay + 1, (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds, chosen);
         }
         finally
         {
