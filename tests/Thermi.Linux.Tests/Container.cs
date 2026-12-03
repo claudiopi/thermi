@@ -84,9 +84,11 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // time, by which dnf tells an index too old to trust without asking its mirror again, and one dated ahead is never
     // taken. dnf trusts a kept index until then as it would its own, which only ever names packages Fedora signed: it
     // installs none whose signature it does not check. A file is moved in whole, as containers side by side share the
-    // folder, and a move a killed container left half done goes after a while. Once a container read its indexes, the
-    // folder drops the packages they no longer name, and of each repository the container read, the index files it no
-    // longer has.
+    // folder, and a move a killed container left half done goes after a while; a package only after dnf ended well, as one
+    // it gave up on may lie half downloaded under its name. Once a container read its indexes, the folder drops the
+    // packages they no longer name, and of each repository the container read, the index files it no longer has. Within
+    // the hours dnf trusts a kept index, a package it names that the folder lacks comes from a mirror, which may have
+    // dropped it since: rarely, as the folder holds what the tests installed last.
     internal const string KeepsRpms = """
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
@@ -116,6 +118,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         [ -d "$to" ] && cd /var/cache/libdnf5 || exit 0
         find . -type f ! -path './thermi-*' ! -path './@*' ! -name '.*' ! -name '*.solv*' | while read -r file; do
             kept="$to/$file"
+            case $file in *.rpm) [ "$1" = 0 ] || continue ;; esac
             [ -e "$kept" ] && [ ! "$file" -nt "$kept" ] && [ ! "$file" -ot "$kept" ] && continue
             mkdir -p "${kept%/*}" && part=$(mktemp -p "${kept%/*}" ".${file##*/}.part.XXXXXX") \
                 && cp --preserve=timestamps "$file" "$part" && chmod 644 "$part" && mv "$part" "$kept"
@@ -140,7 +143,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         /usr/local/sbin/thermi-dnf-in
         /usr/bin/dnf "$@"
         code=$?
-        /usr/local/sbin/thermi-dnf-out
+        /usr/local/sbin/thermi-dnf-out "$code"
         exit $code
         EOF
         chmod +x /usr/local/sbin/thermi-dnf-in /usr/local/sbin/thermi-dnf-out /usr/local/bin/dnf
