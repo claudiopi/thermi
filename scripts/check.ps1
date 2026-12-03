@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     The one quality check: restore, format, Release build, the third-party notices, the test-count ratchet, tests, the
-    coverage gates of Thermi.Core and Thermi.Cli and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
+    coverage floors of Thermi.Tests' projects and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
     dead code and the page's tests with axe, its type check in its build.
     Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half and the page's side by side
     and the steps that need nothing of each other at once; -Full runs every step. The CI runs every step of this same

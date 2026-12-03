@@ -53,7 +53,7 @@ function Get-Entry {
         tests = if ($dotnet -and $web) { $dotnet.cases + $web.cases }
         coreLines = $run.Coverage.'Thermi.Core'.lines
         coreBranches = $run.Coverage.'Thermi.Core'.branches
-        coverage = Get-TotalCoverage $run
+        coverage = Get-TotalCoverage $run -Complete:($github.checked -eq 'all')
         bugsCaught = if ($caught + $missed) { 100 * $caught / ($caught + $missed) } else { $before.bugsCaught }
         doctor = (Get-DoctorScore $run).Score
         ciSeconds = if ($github) { $github.wallSeconds } else { @($run.Steps | ForEach-Object { $_.seconds } | Sort-Object)[-1] }

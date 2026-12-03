@@ -19,7 +19,6 @@ function Read-Run([string]$Results) {
     @{
         Coverage = Read-Json (Join-Path $stats 'coverage.json')
         App = $app
-        AppReports = @(Get-ChildItem (Join-Path $Results 'app') -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object Name)
         Web = Read-Json (Join-Path $stats 'coverage-web.json')
         Tests = $tests
         Steps = @(Get-ChildItem $stats -Filter 'steps-*.json' -ErrorAction SilentlyContinue | ForEach-Object { Read-Json $_.FullName })

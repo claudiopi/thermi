@@ -158,22 +158,18 @@ function Assert-Coverage {
     $packages = if ($report) { ([xml](Get-Content $report.FullName)).coverage.packages.package }
     $shown = @()
     $measured = [ordered]@{}
-    $low = foreach ($assembly in $coverageMeasured['Thermi.Tests'].GetEnumerator()) {
+    foreach ($assembly in $coverageMeasured['Thermi.Tests'].GetEnumerator()) {
         $name = $assembly.Value
-        $floor = $coverageFloors['Thermi.Tests'][$name]
         $package = $packages | Where-Object name -eq $assembly.Key
         $rates = if ($package) { [double]$package.'line-rate', [double]$package.'branch-rate' } else { 0, 0 }
         $lines = @($package.classes.class.lines.line | Group-Object { "$($_.ParentNode.ParentNode.filename)|$($_.number)" })
         $measured[$name] = @{
-            lines = 100 * $rates[0]; branches = 100 * $rates[1]; floor = $floor
+            lines = 100 * $rates[0]; branches = 100 * $rates[1]
             linesTotal = $lines.Count; linesCovered = @($lines | Where-Object { $_.Group.hits -gt 0 }).Count
         }
-        $shown += '{0}: lines {1:n0} %, branches {2:n0} %, floor {3} %' -f $name, ($rates[0] * 100), ($rates[1] * 100), $floor
-        if ([Math]::Min($rates[0], $rates[1]) * 100 -lt $floor) {
-            '  {0} coverage: lines {1:p0}, branches {2:p0}. Its floor is {3} % (tests/coverage-floors.json): add behavior tests for the new code.' -f
-                $name, $rates[0], $rates[1], $floor
-        }
+        $shown += '{0}: lines {1:n0} %, branches {2:n0} %, floor {3} %' -f $name, ($rates[0] * 100), ($rates[1] * 100), $coverageFloors['Thermi.Tests'][$name]
     }
+    $low = @(Get-FloorFaults @{ Coverage = $measured } $coverageFloors @{}) | ForEach-Object { "  $_" }
     Add-SummaryRow 'coverage' $(if ($low) { 'fail' } else { 'ok' }) 0 $shown
     Save-Stats 'coverage' $measured
     if (-not $low) { return }
