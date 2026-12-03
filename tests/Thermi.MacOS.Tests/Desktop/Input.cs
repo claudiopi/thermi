@@ -57,15 +57,18 @@ internal static class Input
 
     // Posts the events its arguments name, each "kind x y clicks flags": a mouse event of CGEventType's number at a point,
     // which counts its clicks as a double-click's second press and release say 2, with CGEventFlags' modifiers; "key code
-    // down flags", a key pressed or let go; "wheel x y lines flags", the wheel's notches; "wait ms", a pause. Each comes from
-    // the HID system's own state, as a person's do, and the button is pressed down while it holds.
+    // down flags", a key pressed or let go; "wheel x y lines flags", the wheel's notches; "wait ms", a pause; "to pid", the process
+    // the ones after go to, where the window server would route them by the app in front. Each comes from the HID system's
+    // own state, as a person's do, and the button is pressed down while it holds.
     private const string Post = """
         ObjC.import('CoreGraphics');
         function run(argv) {
           const source = $.CGEventSourceCreate(1);
+          let to = 0;
           for (const step of argv) {
             const [kind, ...n] = step.split(' ');
             if (kind === 'wait') { delay(Number(n[0]) / 1000); continue; }
+            if (kind === 'to') { to = Number(n[0]); continue; }
             const point = $.CGPointMake(Number(n[0]), Number(n[1]));
             const event = kind === 'key' ? $.CGEventCreateKeyboardEvent(source, Number(n[0]), n[1] === '1')
               : kind === 'wheel' ? $.CGEventCreateScrollWheelEvent(source, 1, 1, Number(n[2]))
@@ -76,7 +79,7 @@ internal static class Input
             }
             if (kind === 'wheel') { $.CGEventSetLocation(event, point); }
             $.CGEventSetFlags(event, Number(n[n.length - 1]));
-            $.CGEventPost(0, event);
+            if (to > 0) { $.CGEventPostToPid(to, event); } else { $.CGEventPost(0, event); }
           }
         }
         """;
@@ -140,9 +143,9 @@ internal static class Input
     public static Task KeyAsync(OwnSession session, int code, CancellationToken cancel, long modifiers = 0) =>
         PostAsync(session, cancel, Invariant($"key {code} 1 {modifiers}"), Invariant($"key {code} 0 {modifiers}"));
 
-    /// <summary>Keys pressed and let go one after the other, with no modifier held.</summary>
-    public static Task KeysAsync(OwnSession session, IEnumerable<int> codes, CancellationToken cancel) =>
-        PostAsync(session, cancel, [.. codes.SelectMany(code => new[] { Invariant($"key {code} 1 0"), Invariant($"key {code} 0 0") })]);
+    /// <summary>Keys pressed and let go one after the other, with no modifier held, to the process <paramref name="pid"/>.</summary>
+    public static Task KeysAsync(OwnSession session, int pid, IEnumerable<int> codes, CancellationToken cancel) =>
+        PostAsync(session, cancel, [Invariant($"to {pid}"), .. codes.SelectMany(code => new[] { Invariant($"key {code} 1 0"), Invariant($"key {code} 0 0") })]);
 
     /// <summary>Notches of the wheel with ⌘ held, up for more.</summary>
     public static Task CommandWheelAsync(OwnSession session, int x, int y, int notches, CancellationToken cancel) =>
