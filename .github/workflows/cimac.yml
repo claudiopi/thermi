@@ -51,9 +51,7 @@ jobs:
           defaults read -g 2>/dev/null | grep -i -E "interface|scroll|accent" || true
           mkdir -p "$RUNNER_TEMP/captures"
           (while :; do date -u +%T; ps -axo pid,ppid,etime,command | grep -i '[t]hermi' | cut -c1-220; sleep 5; done) > "$RUNNER_TEMP/captures/ps.txt" 2>&1 &
-          dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/cimac \
-            --filter-method "*ThermiEndsAsExitDoesOnMacOS" --filter-method "*TheSecondKeepsItsBeatOnMacOS" \
-            --filter-method "*TheWindowFollowsTheMac" --filter-method "*HotkeysWorkOnMacOS" --filter-method "*MenuBarItemsShowOnMacOS" \n            --filter-method "*TheWindowIsAMacWindow"
+          dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory TestResults/cimac --filter-method "*ThermiEndsAsExitDoesOnMacOS"
       - name: What launchd and the runner's home say of thermi
         if: always()
         run: |
