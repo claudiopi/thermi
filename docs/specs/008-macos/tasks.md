@@ -1,8 +1,8 @@
 # 008-macos: Tasks
 
-**Status**: approved; 19 of 33 tasks; the rest built but T29 and T31, each waiting on a person's hand test or the CI. Paused on 29/11/2026: 0.9.0 ships Windows and Linux, and the Mac says "coming soon" until every row below is done, checked with a real pointer on the owner's Mac, and signed with thermi's Developer ID.
+**Status**: approved; 19 of 33 tasks; the rest built but T29 and T31, each waiting on a person's hand test or the CI. Paused on 29/11/2026 until the drags worked with a real pointer; on 02/12/2026 the owner's hand test on his Mac passed the rows it names below, and the README says thermi runs on macOS.
 
-## Parity with Windows, on 29/11/2026
+## Parity with Windows, on 29/11/2026 and the hand test of 02/12/2026
 
 The first preview on a real Mac showed the overlay's drags doing nothing with a real pointer, though the CI's posted events passed them. So each row of input counts as done only once a person tried it by hand.
 
@@ -10,15 +10,16 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | --- | --- |
 | Sensors: SMC, HID, IOReport, with no root | done |
 | `thermi-cli` and MCP | done; `preview` paints none, as on Linux |
-| Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; not yet seen at Retina or on two monitors |
-| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | each press logged, drags paced as a person's in the tests; waits for a person's pointer |
+| Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; a drop just below the menu bar checked by the owner's hand on 02/12/2026; not yet seen at Retina or on two monitors |
+| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | drags of pills into and out of overlays checked by the owner's hand on 02/12/2026; Esc, ⌘ and the wheel, and Fade wait for a person's pointer |
 | A double-click opens the settings window | built; waits for a person's pointer |
 | The overlay's menu, Copy as image, Undo (T17) | built; waits for a person's pointer |
 | Tooltips and Busiest now (T18) | built; waits for a person's pointer |
 | Sleep and wake, the watchdog, App Nap (T19) | built; waits for a person's sleep and wake |
 | How thermi ends, Open at login kept, Login Items (T20) | built; waits for a person's logout and Login Items |
 | The overlay and window's link (T21) | done |
-| The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | built; the page's tests pass in WebKit; waits for a person's keyboard |
+| The settings window in WebKit, appearance, accent, ⌘ shortcuts, traffic lights (T22 to T24) | built; the page's tests pass in WebKit; opened and used with the overlay running, checked by the owner's hand on 02/12/2026; its ⌘ shortcuts wait for a person's keyboard |
+| Add to PATH, the window's fix that links `thermi-cli` as root (ADR 0037) | checked by the owner's hand with an administrator's password on 02/12/2026 |
 | thermi's menu bar icon and the items' icons, with their menus (T25) | built; waits for a person's pointer |
 | Hotkeys (T26) | built; waits for a person's keyboard |
 | Notices (T27) | built; waits for a session with Notification Center |
@@ -57,7 +58,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 - [x] T13. The `NSPanel` per overlay: its level, above the Dock and below menus, Spaces, full screen and Only in full screen, clicks through, no focus, and no element VoiceOver stops at. (R9)
 - [x] T14. Dragging and snaps to the visible frame, the Dock's moves, monitors known by vendor, model and serial, and monitor changes; and `thermi-cli`'s monitors as the running overlay places its overlays, A9's row of the overlay on a Retina monitor. (R11, R22)
 - [x] T15. The menu bar as a taskbar with no room: a snap below it, a drop on it refused, the band it keeps hiding, and "Match menu bar". (R24)
-- [x] T16. The desktop gestures, ⌘ and the wheel, a pinch, and Fade near the pointer; spec 002's drag distance, ⌥, a drag taken by the system ending as Esc, the resize corner, click-through and the cursors. (R13) The drags do nothing on the owner's Mac with a real pointer, and A8's and A22's tests time out on the CI with no known cause: both are skipped until the drags' fix, which runs them again.
+- [x] T16. The desktop gestures, ⌘ and the wheel, a pinch, and Fade near the pointer; spec 002's drag distance, ⌥, a drag taken by the system ending as Esc, the resize corner, click-through and the cursors. (R13) The drags did nothing on the owner's Mac with a real pointer until their fix; on 02/12/2026 he dragged pills into and out of overlays by hand there. A8's and A22's tests still time out on the CI with no known cause, and stay skipped until a fix runs them again.
 - [ ] T17. The menu, beside the overlay, with Copy as image and Open Activity Monitor, and its Undo of a gesture, which A8 skips until then; and the overlay's agent: Open at login, its restart and Exit thermi. (R12, R14)
 - [ ] T18. The values' tooltips, a still pointer under an overlay shown again, and Busiest now: the pointer seeded from `NSEvent`'s place at start, so a click on a pill before any move takes it. (R25) Busiest now names nothing on the GPU: a Mac tells each process's GPU use only in its accelerator's statistics in IOKit, which thermi does not read yet.
 - [ ] T19. Sleep and wake, the main loop's watchdog, and the second's beat: App Nap and timer coalescing held off, the tick's, the press watch's and the look's timers on the thread pool among them, with every overlay hidden too, and the service's agent not taken for background work. (R14, R26, R29) A3's row of the person's `thermi-cli` read no line in its first 5 s once on the CI, as launchd started the service, a background agent, with no log to tell why; with the service run as apps run it passes again on the test Mac. A26's two rows show thermi, so they run with a person at the test Mac or on the CI.
@@ -79,7 +80,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 ## B7. Packing and updates
 
 - [ ] T28. The app bundle, signed with the hardened runtime, the `.dmg` and the Homebrew cask, built and opened in the CI. (R1, R16) The `.dmg`, signed ad hoc, is built, opened and started in the CI by `scripts/macos-app.ps1` and ships in the preview; the cask, written by `scripts/updates.ps1 cask`, is installed, reinstalled with Open at login off, which stays off as `thermi unregister` keeps it beside the settings, and uninstalled in the CI, unquarantined. The hardened runtime with the Developer ID remains. Untested until then: that `com.apple.security.cs.allow-jit` alone lets .NET's runtime and the two single-file helpers run under the hardened runtime, and that the helpers get it.
-- [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4)
+- [ ] T29. The release workflow's signing and notarizing with the owner's Developer ID, and the tap's update. (R1, R4) thermi's tap does not exist yet, which is the owner's call, so the README offers the `.dmg` alone until it does.
 - [ ] T30. The service's updater: the manifest's Mac app, the code signature's team ID and notarization, the swap and going back. (R3) Built as `docs/adr/0036-mac-updates-that-go-back.md` says, with Windows' watchdog and probation; a build signed ad hoc refuses every app with why. A37 and A39 run now: the probe, and the swap, the way back and the probation on apps of the test's own. A18 runs once T29 names the team in the release build as `ThermiUpdatesTeam`, staples the ticket and packs the rows' apps, and once T31 gives About its line for an app the person cannot write.
 - [ ] T31. The hand-over to a new version at the quiet moment, from every window of thermi's, one opened from the Finder too, which `thermi unregister` also ends; and About's check and Restart to update. (R1, R3) The service swaps the app as soon as a version passes and records it as `Installed` in `update/state.json`; an overlay still running from the bundle swapped away must hand over before .NET loads an assembly it had not yet.
 - [x] T32. The levers on the Mac's app. (R4)
