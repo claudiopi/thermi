@@ -11,7 +11,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | Sensors: SMC, HID, IOReport, with no root | done |
 | `thermi-cli` and MCP | done; `preview` paints none, as on Linux |
 | Overlay painting, placement, snaps, the menu bar as taskbar, full screen, Spaces | done on the CI; a drop just below the menu bar, and an overlay's picture and frame changing together at its corner as it resizes (481046a4), checked by the owner's hand at Retina on 02/12/2026, which no test pins; not yet seen on two monitors |
-| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | drags of pills into and out of overlays checked by the owner's hand on 02/12/2026; Esc, ⌘ and the wheel, and Fade wait for a person's pointer |
+| Overlay gestures: drag, join, split, move, Esc, ⌘ and the wheel, Fade | drags of pills into and out of overlays checked by the owner's hand on 02/12/2026, and a drop painted before the carried pill hides (95af917e), which rests on that hand test and A8's drag; Esc, ⌘ and the wheel, and Fade wait for a person's pointer |
 | A double-click opens the settings window | built; waits for a person's pointer |
 | The overlay's menu, Copy as image, Undo (T17) | built; waits for a person's pointer |
 | Tooltips and Busiest now (T18) | built; waits for a person's pointer |
