@@ -40,7 +40,7 @@ Every version in `package.json` is exact, `package-lock.json` is committed, and 
 | `lint` | ESLint, no warning allowed. |
 | `typecheck` | Type-checks the page and its tests. |
 | `test:unit` | Vitest, the `*.test.ts` files beside the logic. |
-| `test:e2e` | Playwright, against the last build, on port 4173 or `THERMI_WEB_PORT`. |
+| `test:e2e` | Playwright, against the last build, on port 4173 or `THERMI_WEB_PORT`. With `THERMI_WEB_COVERAGE=1`, as the check runs it, Edge and Chromium count what the page runs, merged with `test:unit -- --coverage`'s count (`tests/coverage.ts`). |
 | `doctor` | react-doctor, failing on any warning. |
 | `deadcode` | knip: files, exports and packages nothing uses. |
 | `mutation` | StrykerJS on the page's pure logic; fails under 78 %. `scripts/check.ps1 -Mutation` then lists the cases that hold nothing of their own (`scripts/redundant.ps1`). |

@@ -151,28 +151,25 @@ function New-WindowsStep([string]$Name, [string]$Namespace, $Split, [string]$Run
             '--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', "Thermi.Windows.Tests.$Run") + $filters + $Options)
 }
 
-# Each project Thermi.Tests measures, from the report its run just wrote, against its floor if it has one, as the
-# dashboard shows them by project.
+# Each project Thermi.Tests measures, from the report its run just wrote, against its floor, as the dashboard shows them
+# by project, with its lines counted for the dashboard's total.
 function Assert-Coverage {
     $report = Get-ChildItem $results -Filter '*.cobertura.*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
     $packages = if ($report) { ([xml](Get-Content $report.FullName)).coverage.packages.package }
     $shown = @()
     $measured = [ordered]@{}
-    $low = foreach ($assembly in $coverageMeasured['Thermi.Tests'].GetEnumerator()) {
+    foreach ($assembly in $coverageMeasured['Thermi.Tests'].GetEnumerator()) {
         $name = $assembly.Value
         $package = $packages | Where-Object name -eq $assembly.Key
         $rates = if ($package) { [double]$package.'line-rate', [double]$package.'branch-rate' } else { 0, 0 }
-        $measured[$name] = @{ lines = 100 * $rates[0]; branches = 100 * $rates[1]; floor = $coverageFloors[$name] }
-        if (-not $coverageFloors[$name]) {
-            $shown += '{0}: lines {1:n0} %, branches {2:n0} %, shown' -f $name, ($rates[0] * 100), ($rates[1] * 100)
-            continue
+        $lines = @($package.classes.class.lines.line | Group-Object { "$($_.ParentNode.ParentNode.filename)|$($_.number)" })
+        $measured[$name] = @{
+            lines = 100 * $rates[0]; branches = 100 * $rates[1]
+            linesTotal = $lines.Count; linesCovered = @($lines | Where-Object { $_.Group.hits -gt 0 }).Count
         }
-        $shown += '{0}: lines {1:n0} %, branches {2:n0} %, floor {3} %' -f $name, ($rates[0] * 100), ($rates[1] * 100), $coverageFloors[$name]
-        if ([Math]::Min($rates[0], $rates[1]) * 100 -lt $coverageFloors[$name]) {
-            '  {0} coverage: lines {1:p0}, branches {2:p0}. Its gate is {3} %: add behavior tests for the new code.' -f
-                $name, $rates[0], $rates[1], $coverageFloors[$name]
-        }
+        $shown += '{0}: lines {1:n0} %, branches {2:n0} %, floor {3} %' -f $name, ($rates[0] * 100), ($rates[1] * 100), $coverageFloors['Thermi.Tests'][$name]
     }
+    $low = @(Get-FloorFaults @{ Coverage = $measured } $coverageFloors @{}) | ForEach-Object { "  $_" }
     Add-SummaryRow 'coverage' $(if ($low) { 'fail' } else { 'ok' }) 0 $shown
     Save-Stats 'coverage' $measured
     if (-not $low) { return }
@@ -181,7 +178,8 @@ function Assert-Coverage {
     exit 1
 }
 
-# Shown, not gated: what the tests' windows run depends on the PC's monitors, DPI and theme, and a little on timing.
+# Shown here, and held to its floors by the CI's dashboard, which merges every job's: what the tests' windows run depends
+# on the PC's monitors, DPI and theme, and a little on timing.
 # Each test project's runs must hold what it runs, so one that measured nothing never hides behind the other's.
 # -Partial shows what one CI job's runs measured, which need not hold it all, as the tests that run alone run in a job of
 # their own.
@@ -207,14 +205,15 @@ function Show-AppCoverage([switch]$Partial) {
     Add-SummaryRow "app coverage$of" 'info' 0 $shown
 }
 
-# Shown, not gated: the share of the page's code its unit tests run, from the summary Vitest wrote. Its components run in
-# the page's tests, in a browser, which measure nothing.
+# The share of the page's lines its unit tests and its page tests run, merged from what V8 counted in both, as the page's
+# tests/coverage.ts writes it, which the CI's dashboard holds to its floor. Its branches are not merged: the two counts
+# see the same code's branches apart, in the source and in the build.
 function Show-WebCoverage {
-    $summary = Join-Path $results 'coverage-web' 'coverage-summary.json'
+    $summary = Join-Path $results 'coverage-web' 'all' 'coverage-summary.json'
     if (-not (Test-Path $summary)) { return }
     $total = (Get-Content $summary -Raw | ConvertFrom-Json).total
-    Save-Stats 'coverage-web' @{ lines = $total.lines.pct; branches = $total.branches.pct }
-    $shown = 'Thermi.Settings.Web lines {0:n0} %, branches {1:n0} %' -f $total.lines.pct, $total.branches.pct
+    Save-Stats 'coverage-web' @{ lines = $total.lines.pct; linesTotal = $total.lines.total; linesCovered = $total.lines.covered }
+    $shown = 'Thermi.Settings.Web lines {0:n0} %' -f $total.lines.pct
     Write-Host "info web coverage: $shown"
     Add-SummaryRow 'web coverage' 'info' 0 $shown
 }
