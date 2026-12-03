@@ -94,7 +94,7 @@ internal sealed class TipShow(OverlayParts parts, DesktopOverlay overlay) : ITip
         }
 
         // Never an element VoiceOver stops at, as the panel is none: the tooltip says what the overlay's value does. A text
-        // field answers VoiceOver through its cell too, which AppKit lists among the app's own once the panel is none.
+        // field answers VoiceOver through its cell too, which still reads its text with the label none.
         label.AccessibilityElement = false;
         label.AccessibilityHidden = true;
         if (label.Cell is { } cell)

@@ -128,7 +128,8 @@ internal sealed class TestMac : IAsyncDisposable
     public async Task PointAsync(SessionProcess thermi, (int X, int Y) at, CancellationToken cancel)
     {
         var spot = string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}");
-        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there.
+        // Where thermi last heard it, a move sends no event, as the pointer is there already: thermi heard it there, and its line
+        // says whether an overlay takes it as it was then, before what a test since moved or hid under the still pointer.
         var heard = thermi.Error.Text.Split('\n').Select(Traced.Of).LastOrDefault(line => line?.Event == Traced.Pointer);
         if (heard is null || Spot(heard) != spot)
         {
