@@ -279,7 +279,7 @@
       "covers": ["R22"],
       "description": "Given a recorded Mac feed served on the socket and sshd's variables in thermi-cli's environment, when status runs, an edit runs and an MCP session reads status and edits, then every read answers as at the Mac and validates against its schema, and every edit is refused with exit 1, or as a tool error, with the key of the refusal of a login from elsewhere, never as a stopped service, writing nothing.",
       "check": "TheCliOnlyReadsOverSsh",
-      "passes": false
+      "passes": true
     }
   ]
 }
