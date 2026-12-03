@@ -401,6 +401,7 @@ jobs:
       # Signed with thermi's Developer ID and notarized where the repository's secrets reach the run, so a pull request
       # proves it; ad hoc where none do, as from a fork. The script takes them out of its environment before it builds.
       - name: Pack thermi.app
+        id: pack
         shell: pwsh
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
@@ -411,6 +412,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           $signing = @(if ($env:MACOS_CERT_P12) { '-DeveloperId' } else { '::notice::The Mac''s app is signed ad hoc: no MACOS_CERT_P12 reaches this run.' | Write-Host })
+          "signed=$([bool]$env:MACOS_CERT_P12)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
           pwsh -NoProfile -File scripts/macos-app.ps1 -Output artifacts/macos @signing
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
@@ -438,6 +440,7 @@ jobs:
             if (-not (Test-Path "$mounted/$part")) { "::error::The .dmg has no $part."; exit 1 }
           }
           if ("$(GetFileInfo -aC $mounted)".Trim() -ne '1') { '::error::The .dmg''s volume is not marked to show its icon.'; exit 1 }
+          if ("$(GetFileInfo -aC "artifacts/macos/thermi-$version-macos-arm64.dmg")".Trim() -ne '1') { '::error::The .dmg file has no icon of its own.'; exit 1 }
           # Opened from the .dmg, as a person may before dragging it out, thermi runs the overlay itself and registers no
           # agent, which would start nothing once the .dmg is ejected.
           $agent = "$HOME/Library/LaunchAgents/io.github.claudiopi.thermi.plist"
@@ -487,9 +490,10 @@ jobs:
           }
       # The cask as Homebrew installs it, from a tap of the job's own: the app in Applications, thermi-cli linked onto the
       # PATH and thermi register run; a reinstall, which unregisters and registers again, keeps Open at login off as the
-      # person left it; and the uninstall takes both agents out. Unquarantined, as a run the secrets do not reach signs the
-      # app ad hoc, which Gatekeeper refuses.
+      # person left it; and the uninstall takes both agents out. Quarantined, as Homebrew leaves what it downloads, so only
+      # a notarized app passes Gatekeeper: a run the secrets do not reach signs ad hoc, and installs no cask.
       - name: Install thermi with its cask
+        if: steps.pack.outputs.signed == 'true'
         shell: pwsh
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -499,7 +503,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $casks = New-Item -ItemType Directory -Force (Join-Path "$(brew --repository thermi/ci)".Trim() 'Casks')
           Copy-Item artifacts/macos/tap/Casks/thermi.rb $casks
-          brew install --cask --no-quarantine thermi/ci/thermi
+          brew install --cask thermi/ci/thermi
           if ($LASTEXITCODE -ne 0) { '::error::brew install --cask failed.'; exit 1 }
           $cli = (Get-Command thermi-cli -ErrorAction SilentlyContinue).Source
           $linked = if ($cli) { "$((Get-Item $cli).ResolvedTarget)" } else { '' }
@@ -513,7 +517,7 @@ jobs:
             Start-Sleep -Milliseconds 500
           }
           & thermi-cli start-with-windows off
-          brew reinstall --cask --no-quarantine thermi/ci/thermi
+          brew reinstall --cask thermi/ci/thermi
           $reinstalled = $LASTEXITCODE
           $kept = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
           brew uninstall --cask thermi/ci/thermi
@@ -528,25 +532,60 @@ jobs:
           if ($status.service -ne 'running') { "::error::After the cask's install, status said $($status | ConvertTo-Json -Compress)."; exit 1 }
           if ($reinstalled -ne 0 -or $kept -ne 'false') { "::error::The reinstall exited with $reinstalled and left Open at login '$kept'."; exit 1 }
           if ($removed -ne 0 -or $left) { "::error::The uninstall exited with $removed and left the agents $($left -join ', ')."; exit 1 }
-      # The .dmg's window as Finder opens it and thermi.app's Get Info, for a person to see the look with no Mac at hand. A
-      # picture alone, which a slow Finder may miss: the step before checks the .dmg itself, so this one fails nothing.
-      - name: Capture the .dmg's window
+      # What a person sees, to look at with no Mac at hand: the .dmg in the Finder, beside the same file served over HTTP
+      # and fetched back, as a browser fetches a release's, which shows whether its icon outlives a download; its window
+      # once opened, and thermi.app's Get Info; thermi.app in the Finder and in the Dock, with its settings window open; and
+      # the frames of its icon. Pictures alone, which a slow Finder may miss: the steps before check the .dmg itself, so
+      # this one fails nothing.
+      - name: Capture the .dmg and thermi.app
+        if: always() && steps.pack.outcome == 'success'
         continue-on-error: true
         shell: pwsh
         run: |
           $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
-          New-Item -ItemType Directory -Force artifacts/dmg-captures | Out-Null
-          $attached = hdiutil attach -readonly "artifacts/macos/thermi-$version-macos-arm64.dmg"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $out = (New-Item -ItemType Directory -Force artifacts/dmg-captures).FullName
+          $dmg = (Resolve-Path "artifacts/macos/thermi-$version-macos-arm64.dmg").Path
+          function Show-Big([string]$Folder) {
+            open $Folder
+            Start-Sleep -Seconds 3
+            osascript -e 'tell application "Finder" to set current view of front window to icon view' `
+              -e 'tell application "Finder" to set icon size of icon view options of front window to 128' | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          function Close-Finder { osascript -e 'tell application "Finder" to close every window' | Out-Null }
+          $downloads = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'Downloads')
+          ditto $dmg (Join-Path $downloads 'built.dmg')
+          $server = Start-Process python3 -ArgumentList '-m', 'http.server', '8731', '--bind', '127.0.0.1', '--directory', (Split-Path $dmg) -PassThru
+          Start-Sleep -Seconds 2
+          curl -sSf -o (Join-Path $downloads 'downloaded.dmg') "http://127.0.0.1:8731/$(Split-Path $dmg -Leaf)"
+          Stop-Process $server
+          $said = foreach ($file in 'built.dmg', 'downloaded.dmg') { "$file`: $((xattr (Join-Path $downloads $file)) -join ', ')" }
+          $said | Set-Content "$out/dmg-attributes.txt"
+          $said
+          Show-Big $downloads
+          screencapture -x "$out/dmg-file.png"
+          Close-Finder
+          $attached = hdiutil attach -readonly -noautoopen $dmg
           $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
           open $mounted
           Start-Sleep -Seconds 5
-          screencapture -x artifacts/dmg-captures/dmg-window.png
+          screencapture -x "$out/dmg-window.png"
           osascript -e "tell application `"Finder`" to open information window of (POSIX file `"$mounted/thermi.app`" as alias)"
           Start-Sleep -Seconds 3
-          screencapture -x artifacts/dmg-captures/get-info.png
-          osascript -e 'tell application "Finder" to close every window'
+          screencapture -x "$out/get-info.png"
+          Close-Finder
           hdiutil detach $mounted
+          $app = Join-Path $env:RUNNER_TEMP 'Applications' 'thermi.app'
+          Show-Big (Split-Path $app)
+          $window = Start-Process "$app/Contents/MacOS/thermi" -ArgumentList 'settings' -PassThru
+          Start-Sleep -Seconds 10
+          screencapture -x "$out/app-and-dock.png"
+          Stop-Process $window
+          Close-Finder
+          iconutil -c iconset -o "$out/thermi.iconset" "$app/Contents/Resources/thermi.icns"
+          $frames = Get-ChildItem "$out/thermi.iconset" | ForEach-Object { "$($_.Name): $("$(sips -g pixelWidth $_.FullName)" -replace '.*pixelWidth: ', '') px" }
+          $frames | Set-Content "$out/icon-frames.txt"
+          $frames
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

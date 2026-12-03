@@ -247,6 +247,22 @@ function New-Image([string]$Dmg) {
     if ($Identity -ne '-') { Invoke-Native "Signing $Dmg" { codesign --force --sign $Identity --timestamp $Dmg } }
 }
 
+# The .dmg file shows thermi's icon in the Finder of the Mac that built it, from a resource fork, which a signature and a
+# ticket inside the image leave alone. A download carries the file's bytes alone, so a browser's copy shows the generic
+# disk image's icon, as every app's .dmg does; the volume shows thermi's once opened.
+$fileIcon = @'
+function run(argv) {
+    ObjC.import('AppKit');
+    const image = $.NSImage.alloc.initWithContentsOfFile(argv[0]);
+    return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, argv[1], 0);
+}
+'@
+
+function Set-FileIcon([string]$Path) {
+    $said = "$(osascript -l JavaScript -e $fileIcon (Join-Path $root 'src' 'Thermi.MacOS' 'thermi.icns') $Path)".Trim()
+    if ($LASTEXITCODE -ne 0 -or $said -ne 'true') { throw "The Finder could not give $Path thermi's icon: $said." }
+}
+
 # What .NET's runtime needs under the hardened runtime: its JIT writes code into memory it maps.
 $entitlements = Join-Path $stage 'thermi.entitlements'
 [IO.File]::WriteAllText($entitlements, @'
@@ -289,6 +305,7 @@ try {
         Invoke-Staple $dmg
         Test-Gatekeeper $app $dmg
     }
+    Set-FileIcon $dmg
 }
 finally { if ($DeveloperId) { Remove-DeveloperId } }
 New-Zip (Join-Path $Output "thermi-$Version-macos-arm64.zip")
