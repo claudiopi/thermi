@@ -174,11 +174,11 @@ public sealed class FramesTests
         Assert.True(clients.Exit == 0, clients.Error);
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
         Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
-        // One message of the layer's batch every 50 ms at most. A second counts what the pace read since the last closed, and
-        // what it read in the lag before, one more message each, whose times may fall in either; over its length, half a
-        // second at least however late the service reads or however the flood bunches its times.
+        // One message of the layer's batch every 50 ms at most. A second counts what the pace read since the last closed, which
+        // a connection behind may have moved back by MostHeld, and what it read in the lag before, one more message each,
+        // whose times may fall in either; over its length, half a second at least however late the service reads.
         var flooded = rates.Where(rate => rate.Process == flooder).Select(rate => rate.Fps).Order().ToList();
-        var paced = (1000 + LayerFrames.Lag.TotalMilliseconds) / FramesSocket.Pace.TotalMilliseconds;
+        var paced = (1000 + LayerFrames.MostHeld.TotalMilliseconds + LayerFrames.Lag.TotalMilliseconds) / FramesSocket.Pace.TotalMilliseconds;
         Assert.All(flooded, fps => Assert.InRange(fps, 0, (paced + 2) * 512 / (FrameTally.Shortest / 1000)));
         // The pace itself, which one short second cannot lift: a pace faster than 50 ms lifts every second of the flood, the
         // median's among them, though about a third of the samples are the 0 told for a while after the flood ends.

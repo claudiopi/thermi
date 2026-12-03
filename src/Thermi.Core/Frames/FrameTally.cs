@@ -130,7 +130,6 @@ public sealed class FrameTally
     private readonly Dictionary<int, Track> _tracks = [];
     private double? _closed;
 
-    // Only the reading's thread closes seconds, so the last told needs no lock.
     private IReadOnlyList<FrameRate> _told = [];
 
     public void Add(Present present)
@@ -160,12 +159,11 @@ public sealed class FrameTally
     /// </summary>
     public IReadOnlyList<FrameRate> Close(double at)
     {
-        if (Tally(at) is { } slots)
+        IReadOnlyList<FrameRate>? told = Tally(at) is { } slots ? [.. slots.Select(slot => WithLows(slot.Rate, slot.Waits))] : null;
+        lock (_gate)
         {
-            _told = [.. slots.Select(slot => WithLows(slot.Rate, slot.Waits))];
+            return _told = told ?? _told;
         }
-
-        return _told;
     }
 
     // The lows are sorted out of the lock, so the trace's thread waits only while each slot's waits are copied.
