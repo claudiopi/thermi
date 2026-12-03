@@ -51,6 +51,11 @@ public sealed class FramesTests
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
+        if (beside == Beside.Installed && await LayerRun.RefusedApartAsync(session, cancel))
+        {
+            return;
+        }
+
         await using var layer = await LayerRun.StartAsync(session, cancel, installed: beside == Beside.Installed);
         var environment = layer.Game();
         if (beside == Beside.MangoHud)
@@ -86,6 +91,16 @@ public sealed class FramesTests
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
+        if (meets is Meets.Squatter or Meets.UserNamespace && await LayerRun.RefusedApartAsync(session, cancel))
+        {
+            return;
+        }
+
+        await HoldsNoGameBackAsync(session, meets, cancel);
+    }
+
+    private static async Task HoldsNoGameBackAsync(OwnSession session, Meets meets, CancellationToken cancel)
+    {
         var serves = meets is not (Meets.NoService or Meets.StoppedReading or Meets.Squatter);
         await using var layer = await LayerRun.StartAsync(session, cancel, serve: serves);
         var environment = layer.Game();
@@ -232,7 +247,7 @@ public sealed class FramesTests
     private static string[] OptionsOf(Meets meets) => Options.GetValueOrDefault(meets, []);
 
     private static string[]? ThroughOf(Meets meets, SessionProcess? other) =>
-        meets == Meets.UserNamespace ? ["unshare", "--user", "--map-current-user"]
+        meets == Meets.UserNamespace ? [.. LayerRun.Contained(), "--"]
             : meets == Meets.Squatter ? LayerRun.Into(other!.Id)
             : null;
 
