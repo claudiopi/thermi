@@ -158,6 +158,10 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
         foreach (var sensor in device.Sensors)
         {
+            // The library keeps a day of each sensor's values unless told not to, which nothing of thermi's reads, and holds
+            // them in arrays that double as they fill: tens of megabytes by the end of the day. A rescan's new sensors keep
+            // none either, as each is collected.
+            sensor.ValuesTimeWindow = TimeSpan.Zero;
             var speed = sensor.SensorType == SensorType.Throughput;
             var raw = new RawSensor(
                 sensor.Identifier.ToString(),
