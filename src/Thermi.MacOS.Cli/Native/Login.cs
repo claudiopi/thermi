@@ -5,8 +5,8 @@ namespace Thermi.MacOS.Cli.Native;
 /// <summary>
 /// The login this process runs in, by the Security framework's <c>SessionGetInfo</c>, which .NET's bindings leave out and
 /// <c>thermi-cli</c> has none of: sshd opens a session of its own for each login, marked remote and with no access to the
-/// window server, and every process the login starts stays in it, whatever its environment, and as root after a
-/// <c>sudo</c>. The person's own session, at the screen or through Screen Sharing, has the window server.
+/// window server, and every process the login starts stays in it, whatever its environment, and after a switch
+/// to root. The person's own session, at the screen or through Screen Sharing, has the window server.
 /// </summary>
 internal static partial class Login
 {
