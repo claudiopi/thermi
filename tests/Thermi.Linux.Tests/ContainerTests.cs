@@ -32,36 +32,47 @@ public sealed class ContainerTests
         Assert.True(offline.Exit == 0, $"dnf, with no network, from what the first container kept: {offline.Out}{offline.Error}");
     }
 
-    // Two boots of a distribution no image of the PC held: the second shares the first's pull, and the image goes only when
-    // the last of their containers ended, as a container whose image went cannot be committed.
-    [Fact]
-    public async Task ADistributionsImageThisRunPulledGoesWhenItsLastContainerEnded()
+    // Two boots of a distribution share one pull, and when the last of their containers ended, the image goes if the run
+    // pulled it, never one the PC held: a container whose image went cannot be committed.
+    [Theory(Timeout = Bound.Test)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task ADistributionsImageGoesWhenTheLastContainerEndedIfTheRunPulledIt(bool pulled, int removed)
     {
         var cancel = TestContext.Current.CancellationToken;
         var holds = new Holds();
         var pull = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var (pullsMade, removals) = (0, 0);
-        Task<bool> Pulls(CancellationToken taking)
-        {
-            pullsMade++;
-            return pull.Task.WaitAsync(taking);
-        }
+        var pulls = new Counted(() => pull.Task.WaitAsync(cancel));
+        var removals = new Counted(() => Task.FromResult(true));
 
-        Task Removes()
-        {
-            removals++;
-            return Task.CompletedTask;
-        }
-
-        var first = holds.HoldAsync(Container.Fedora, Pulls, cancel);
-        var second = holds.HoldAsync(Container.Fedora, Pulls, cancel);
-        pull.SetResult(true);
+        var first = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        var second = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        pull.SetResult(pulled);
         await Task.WhenAll(first, second);
-        await holds.LetGoAsync(Container.Fedora, Removes);
-        var whileOneRuns = removals;
-        await holds.LetGoAsync(Container.Fedora, Removes);
+        await holds.LetGoAsync(Container.Fedora, removals.Async);
+        var whileOneRuns = removals.Times;
+        await holds.LetGoAsync(Container.Fedora, removals.Async);
 
-        Assert.Equal((1, 0, 1), (pullsMade, whileOneRuns, removals));
+        Assert.Equal((1, 0, removed), (pulls.Times, whileOneRuns, removals.Times));
+    }
+
+    // A boot while the last container's image goes pulls it again only once it went, or it would find it there and lose it.
+    [Fact(Timeout = Bound.Test)]
+    public async Task ADistributionsImageHeldWhileItGoesIsPulledAgainAfter()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var holds = new Holds();
+        var removal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pulls = new Counted(() => Task.FromResult(true));
+        await holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+
+        var going = holds.LetGoAsync(Container.Fedora, () => removal.Task.WaitAsync(cancel));
+        var again = holds.HoldAsync(Container.Fedora, pulls.Async, cancel);
+        var beforeItWent = pulls.Times;
+        removal.SetResult(true);
+        await Task.WhenAll(going, again);
+
+        Assert.Equal((1, 2), (beforeItWent, pulls.Times));
     }
 
     // Each file with its time, by which dnf tells an index too old; a half moved file, which a name of a dot marks, stays.
@@ -79,6 +90,17 @@ public sealed class ContainerTests
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
             File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(file));
+        }
+    }
+
+    private sealed class Counted(Func<Task<bool>> done)
+    {
+        public int Times { get; private set; }
+
+        public Task<bool> Async()
+        {
+            Times++;
+            return done();
         }
     }
 }

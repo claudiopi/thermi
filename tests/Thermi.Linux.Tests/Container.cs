@@ -176,11 +176,11 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// </summary>
     public static async Task<Container> BootAsync(OwnSession session, string image, string work, string? cache, CancellationToken cancel)
     {
-        // An image of the test's own, which no other run shares, and which goes with the container, as does the
-        // distribution's when the test pulled it; they go too when the boot fails.
+        // An image of the test's own, which no other run shares, and which goes with the container, or when the boot fails;
+        // the distribution's goes when the run pulled it and the last of its containers ended.
         var booting = $"thermi-tests/{image.Replace(':', '-')}-systemd:{Guid.NewGuid():N}";
         string[] owned = [booting];
-        await Distributions.HoldAsync(image, taking => PulledAsync(session, image, taking), cancel).ConfigureAwait(false);
+        await Distributions.HoldAsync(image, () => PulledAsync(session, image), cancel).ConfigureAwait(false);
         try
         {
             await using (var plain = await RunAsync(session, image, work, Kept(image, cache), Idle, [], cancel).ConfigureAwait(false))
@@ -202,8 +202,15 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         }
         catch
         {
-            await RemoveAsync(session, owned).ConfigureAwait(false);
-            await Distributions.LetGoAsync(image, () => RemoveAsync(session, [image])).ConfigureAwait(false);
+            try
+            {
+                await RemoveAsync(session, owned).ConfigureAwait(false);
+            }
+            finally
+            {
+                await Distributions.LetGoAsync(image, () => RemoveAsync(session, [image])).ConfigureAwait(false);
+            }
+
             throw;
         }
     }
@@ -247,11 +254,19 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     public async ValueTask DisposeAsync()
     {
-        await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
-        await RemoveAsync(session, images).ConfigureAwait(false);
-        if (_held is { } held)
+        var held = _held;
+        _held = null;
+        try
         {
-            await Distributions.LetGoAsync(held, () => RemoveAsync(session, [held])).ConfigureAwait(false);
+            await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
+            await RemoveAsync(session, images).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (held is not null)
+            {
+                await Distributions.LetGoAsync(held, () => RemoveAsync(session, [held])).ConfigureAwait(false);
+            }
         }
     }
 
@@ -288,15 +303,15 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     }
 
     // The distribution's image, when the PC holds none yet: the run pulls it, and removes it after.
-    private static async Task<bool> PulledAsync(OwnSession session, string image, CancellationToken cancel)
+    private static async Task<bool> PulledAsync(OwnSession session, string image)
     {
-        var held = await session.RunAsync("docker", ["image", "inspect", image], cancel: cancel).ConfigureAwait(false);
+        var held = await session.RunAsync("docker", ["image", "inspect", image]).ConfigureAwait(false);
         if (held.Exit == 0)
         {
             return false;
         }
 
-        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image], cancel: cancel).ConfigureAwait(false);
+        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image]).ConfigureAwait(false);
         return pulled.Exit == 0 ? true : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
     }
 
