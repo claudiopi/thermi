@@ -71,6 +71,13 @@ internal static class MenuReader
     {
         var said = Traced.NextAsync(thermi.Error, taken, cancel);
         await Input.KeyAsync(session, key, cancel, pid: thermi.Id).ConfigureAwait(false);
+        // What is on the screen as a key goes untaken, which a window of the system's that shows a while may explain.
+        var late = Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, cancel);
+        if (await Task.WhenAny(said, late).ConfigureAwait(false) == late)
+        {
+            _ = await Screen.CaptureAsync(session, (0, 0, 1, 1), cancel).ConfigureAwait(false);
+        }
+
         try
         {
             return await said.ConfigureAwait(false);

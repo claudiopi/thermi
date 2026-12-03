@@ -6,9 +6,9 @@ namespace Thermi.MacOS.Desktop;
 
 /// <summary>
 /// A window on the screen as the window server lists it: its number, its process, its level and its bounds, in points from
-/// the main monitor's top left.
+/// the main monitor's top left, and its process's name.
 /// </summary>
-internal readonly record struct ListedWindow(long Number, int Owner, int Level, PixelRect Bounds);
+internal readonly record struct ListedWindow(long Number, int Owner, int Level, PixelRect Bounds, string OwnerName = "");
 
 /// <summary>
 /// What only CoreGraphics' C functions tell, which .NET's bindings leave out: the windows on the screen, with no permission
@@ -91,7 +91,8 @@ internal static partial class WindowServer
             (long)Number(window, "kCGWindowNumber"),
             (int)Number(window, "kCGWindowOwnerPID"),
             (int)Number(window, "kCGWindowLayer"),
-            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + Number(bounds, "Width")), (int)Math.Round(y + Number(bounds, "Height"))));
+            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + Number(bounds, "Width")), (int)Math.Round(y + Number(bounds, "Height"))),
+            window["kCGWindowOwnerName"]?.ToString() ?? "");
     }
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]

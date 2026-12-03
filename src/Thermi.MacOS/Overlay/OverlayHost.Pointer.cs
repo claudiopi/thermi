@@ -43,7 +43,7 @@ internal sealed partial class OverlayHost
 
         var through = NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[over].Window)?.IgnoresMouseEvents ?? true;
         var windows = WindowServer.Windows().Where(window => window.Bounds.Contains(cursor))
-            .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.Owner}"));
+            .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.OwnerName} ({window.Owner})"));
         var said = string.Join(", ", windows);
         _parts.Log.PressedElsewhere(over + 1, through, said);
     }
