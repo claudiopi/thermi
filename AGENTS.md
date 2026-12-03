@@ -1,6 +1,6 @@
 # thermi
 
-A light, always-on-top hardware monitor for Windows and Linux: CPU, GPU, RAM, fans, voltages and the FPS of the game in front, on Linux of the games that draw through Vulkan, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
+A light, always-on-top hardware monitor for Windows, Linux and macOS: CPU, GPU, RAM, fans, voltages and, on Windows and Linux, the FPS of the game in front, on Linux of the games that draw through Vulkan, in a small overlay you place anywhere on screen. AI agents read it and configure it through a CLI and MCP.
 
 This is the one guide for people and AI agents alike. Keep it short. New here? Read `docs/QUICKSTART.md`, then `docs/ARCHITECTURE.md`.
 
@@ -23,9 +23,9 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Linux` | `thermi` and `thermi-cli` on Linux, as the person: the overlay painted by Cairo and Pango on each desktop's surface, the settings window in WebKitGTK, the game in front from each desktop that tells it, and the agents' environment. |
 | `src/Thermi.Frames.Layer` | thermi's Vulkan layer, in C: loaded into every program that uses Vulkan, it tells the sensor service each present, for the game's FPS; `THERMI_FRAMES_DISABLE=1` keeps it out. |
 | `src/Thermi.Gnome` | The GNOME Shell extension, in JavaScript: shows on GNOME what `thermi` paints, above every window and the top bar, and tells it the apps' windows, for the game in front. |
-| `src/Thermi.Sensors.MacOS` | `thermi-sensors` on macOS, not released yet: the service that reads the SMC, the HID sensors and IOReport as the person, a LaunchAgent started by its socket, and the one that updates `thermi.app`. `net10.0`. |
-| `src/Thermi.MacOS` | `thermi` on macOS, as the person, not released yet: the overlay's AppKit panels, the menu bar's items and the settings window in WebKit. `net10.0-macos`, built on a Mac alone; elsewhere a project of nothing. |
-| `src/Thermi.MacOS.Cli` | `thermi-cli` on macOS, not released yet: `Thermi.Cli`'s commands over the Mac's environment. `net10.0`. |
+| `src/Thermi.Sensors.MacOS` | `thermi-sensors` on macOS: the service that reads the SMC, the HID sensors and IOReport as the person, a LaunchAgent started by its socket, and the one that updates `thermi.app`. `net10.0`. |
+| `src/Thermi.MacOS` | `thermi` on macOS, as the person: the overlay's AppKit panels, the menu bar's items and the settings window in WebKit. `net10.0-macos`, built on a Mac alone; elsewhere a project of nothing. |
+| `src/Thermi.MacOS.Cli` | `thermi-cli` on macOS: `Thermi.Cli`'s commands over the Mac's environment. `net10.0`. |
 | `tests/Thermi.Tests` | Behavior tests, recorded sensor data in `Recordings`, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | Tests that need Windows, like the sensor pipe and the window's side of the bridge. |
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |

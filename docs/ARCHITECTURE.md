@@ -4,9 +4,9 @@
 
 *thermi's layers, each box with the project that holds it: readings flow up, edits flow down, and only the sensor service may read as admin.*
 
-thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows and on Linux. The macOS code is in the repo too, built and tested by the CI, but not released yet.
+thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows, on Linux and on macOS.
 
-`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0037-macos-second-round.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux does instead.
+`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0037-macos-second-round.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux and the Mac do instead.
 
 New here? Read [QUICKSTART.md](QUICKSTART.md) first. The reasons behind each choice are in `docs/adr`.
 
@@ -47,7 +47,7 @@ flowchart LR
         lgame -->|"abstract socket @thermi-frames"| lsens
     end
 
-    subgraph mac["macOS, not released"]
+    subgraph mac["macOS"]
         direction TB
         msens["thermi-sensors<br/>LaunchAgent, as you"]
         mover["thermi<br/>the overlay, LaunchAgent, as you"]
@@ -64,7 +64,7 @@ flowchart LR
     agent --> mcli
 ```
 
-| | Windows | Linux | macOS, not released |
+| | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | **Sensors** | `thermi-sensors`, a service as SYSTEM, the only program with admin rights, with the GPUs read in a child of its own; in a per-user install `thermi-sensors --user`, as you, on a pipe of yours | `thermi-sensors`, a system service as the user `thermi`, started by its socket; nothing of thermi's runs as root | `thermi-sensors`, your LaunchAgent, started by its socket; no root |
 | **Readings** | Named pipe `thermi-sensors`, one way, one JSON line a second | Unix socket `/run/thermi/sensors.sock`, the same lines | Unix socket `~/Library/Application Support/thermi/sensors.sock`, the same lines |
@@ -226,9 +226,9 @@ sequenceDiagram
 | `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases.exe`, the owner | Signs the update channels' manifests. |
 | `src/Thermi.Installer` | the MSIs | The machine's and the per-user installer, built with WiX. |
-| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket; not released | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008); every four hours it checks for updates, and swaps in a new `thermi.app` that passes. |
-| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent; not released | The overlay's AppKit panels, the menu bar's items and the settings window in WebKit, on .NET for macOS, which builds only on a Mac (spec 008). |
-| `src/Thermi.MacOS.Cli` | `thermi-cli`, as you, on macOS; not released | `thermi-cli` on the Mac, a project apart from `thermi` so it never loads AppKit and answers over SSH: the service's socket, the settings in `~/Library/Application Support/thermi`, and Open at login as the overlay's LaunchAgent and launchd say it (spec 008). |
+| `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008); every four hours it checks for updates, and swaps in a new `thermi.app` that passes. |
+| `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent | The overlay's AppKit panels, the menu bar's items and the settings window in WebKit, on .NET for macOS, which builds only on a Mac (spec 008). |
+| `src/Thermi.MacOS.Cli` | `thermi-cli`, as you, on macOS | `thermi-cli` on the Mac, a project apart from `thermi` so it never loads AppKit and answers over SSH: the service's socket, the settings in `~/Library/Application Support/thermi`, and Open at login as the overlay's LaunchAgent and launchd say it (spec 008). |
 | `tests/Thermi.Tests` | the test runner | Behavior from recordings, file formats, the agents' commands and MCP server, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | the test runner | Real pipes, the service, the painter, the settings file and the window. |
 | `tests/Thermi.MacOS.Tests` | the test runner, on macOS | The service on recordings of a Mac and its socket, launchd's agents, `thermi-cli` from zsh, bash and SSH, and thermi on the screen of a session made for tests. |
