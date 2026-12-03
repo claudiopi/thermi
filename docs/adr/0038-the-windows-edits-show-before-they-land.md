@@ -8,7 +8,7 @@ Spec 002 has a slider's change show on the overlay within 300 ms. The settings w
 
 ## Decision
 
-- **The window tells the overlay what it shows.** Each edit of the window's own, undo and redo too, is sent to the overlay as it shows, before its write begins: a new kind, `thermi-live`, carrying the settings file's text as the window shows it and the time of the edit on the monotonic clock both processes share. Core's `Live` is the message, App's `WindowEnd` sends it through Core's throttle at most once every 30 ms, the last always out.
+- **The window tells the overlay what it shows.** Each edit of the window's own, undo and redo too, is sent to the overlay as it shows, before its write begins: a new kind, `thermi-live`, carrying the settings file's text as the window shows it and the time of the edit on the monotonic clock both processes share. Core's `Live` is the message, App's `WindowEnd` sends it through Core's throttle at most 10 times a second, as often as the overlay paints a change of the settings, the last always out.
 - **The file stays the truth.** Once a write lands, or fails, as on a read-only file, the window sends `thermi-live` with the time of the last edit it held and no text. The overlay then reads the file and shows it alone.
 - **The overlay layers it.** `Settings` shows what the window said under the overlay's own drags and edits, until a read of the file holds the same text, or the read after the window said its write landed or failed, or the window closes. What arrives older than what the window last said, or with settings after the window said its edits up to then landed, is late and changes nothing. So do settings that do not read, a time the clock both share has yet to reach, and on Linux any sent by a process other than the window, which owns its id on the bus. On Windows a message names its sender's hidden window, which only filters strays: any program of the person's desktop could send one, and show on the overlay settings it chose until the window closes or edits again, as it could by writing the file.
 - **`edit-shown`** is the trace of an edit on screen before it lands, beside `edit-applied`, which still means saved and on screen.
@@ -20,10 +20,10 @@ Spec 002 has a slider's change show on the overlay within 300 ms. The settings w
 
 ## Consequences
 
-- A slider dragged moves the overlay at up to 33 paints a second, as the window shows it, whatever the disk is doing.
+- A slider dragged moves the overlay at up to 10 paints a second, as the window shows it, whatever the disk is doing.
 - The overlay may show an edit that never lands, as on a read-only file, until the window says so, once its quick tries failed, and then shows the file. A write the store tries again at once says nothing, so the overlay never flicks back to the file meanwhile.
 - A drag or hotkey of the overlay's own that is written while the window's edit waits shows the file from then, with it. A window still dragging a slider then may show its own settings without it for a moment, until the window reads the file again.
-- The window sends the whole file's text, a few KB, at most 33 times a second while a slider moves, well under the 1 MB cap.
+- The window sends the whole file's text, a few KB, at most 10 times a second while a slider moves, well under the 1 MB cap.
 - Each OS's host adds the kind to what it carries: its name is in `WindowMessages.Names`.
 
 ## What it replaces in earlier ADRs

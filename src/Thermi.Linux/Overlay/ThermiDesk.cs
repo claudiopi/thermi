@@ -56,7 +56,8 @@ internal sealed class ThermiDesk : IDisposable
         }
 #pragma warning restore CA2000
         var hotkeys = Hotkeys;
-        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), (payload, caller) => Heard(payload, caller), (token, ask) => Launch(token, ask), () => Game());
+        var answers = new OverlayAnswers(
+            () => hotkeys.Status, () => State(), (payload, caller) => Heard(payload, caller), (token, ask) => Launch(token, ask), () => Game());
         _objects.Serve(ShellLink.Name, OverlayObject.Path, new OverlayObject(answers));
         var told = new NoticeHost(parts.Settings, parts.Visibility, parts.Culture, parts.RequestPaint)
         {

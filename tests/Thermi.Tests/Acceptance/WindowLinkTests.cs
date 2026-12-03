@@ -107,8 +107,8 @@ public sealed class WindowLinkTests : IDisposable
     }
 
     // A slider's change shows on the overlay as the window tells it, before its write lands, which a busy disk holds longer
-    // than a person waits; a read of the file that holds it, the window saying its writes landed or failed, or its closing
-    // hands the overlay back to the file. What the window said before what it last said or again after its write landed,
+    // than a person waits; a read of the file that holds it, the window saying its writes landed or failed, a write of the
+    // overlay's own, or the window's closing hands the overlay back to the file. What the window said before what it last said or again after its write landed,
     // a time yet to come, settings it cannot read, and a read of the file from before the edit change nothing; a write
     // tried again at once says nothing yet.
     [Fact]
@@ -163,6 +163,9 @@ public sealed class WindowLinkTests : IDisposable
         var landed = Shows();
         var third = await EditedAsync(4);
         _ = end.Heard(third);
+        overlay.Edit(config => OverlayEdits.SetSize(config, 0, 9).Config);
+        await _folder.Settled(overlay.SyncAsync);
+        var own = Shows();
         channel.Running = false;
         end.LookForWindow();
         var closed = Shows();
@@ -186,8 +189,8 @@ public sealed class WindowLinkTests : IDisposable
             landings.Add(told.Count(each => each.Settings is null));
         }
 
-        string[] shown = [live, unmoved, settled, landed, closed];
-        Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(1)], shown);
+        string[] shown = [live, unmoved, settled, landed, own, closed];
+        Assert.Equal([Sized(2), Sized(2), ThermiConfigJson.Write(before), Sized(1), Sized(9), Sized(9)], shown);
         long[] landedAt = [first.Revision, second.Revision, third.Revision, told[^1].Revision];
         Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
         Assert.Equal([3, 4], landings);

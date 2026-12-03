@@ -253,6 +253,8 @@ internal sealed partial class Settings : IAsyncDisposable
     // A file that cannot be used is read again a while later, so it recovers on its own once fixed or unlocked.
     private async Task<TimeSpan?> LoadAsync()
     {
+        // Known before the read: one that began before the window's write landed holds the file from before it.
+        var landing = Landing();
         var read = await _store.ReadAsync().ConfigureAwait(false);
         if (read.Problem is not null)
         {
@@ -260,7 +262,7 @@ internal sealed partial class Settings : IAsyncDisposable
             return Recheck;
         }
 
-        if (read.Outside || !Loaded || Problem is not null || Landing())
+        if (read.Outside || !Loaded || Problem is not null || landing)
         {
             Show(null, read.Config);
         }

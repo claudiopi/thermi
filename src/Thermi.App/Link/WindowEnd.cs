@@ -18,8 +18,9 @@ internal sealed class WindowEnd : IDisposable
 {
     private static readonly TimeSpan EditedEvery = TimeSpan.FromMilliseconds(100);
 
-    // About a frame of the overlay's at 30 a second: a slider dragged shows as it moves, never one paint per pixel.
-    private static readonly TimeSpan LiveEvery = TimeSpan.FromMilliseconds(30);
+    // As often as the overlay paints a change of the settings, which spec 002 holds to 10 a second: a slider dragged
+    // shows as it moves, never one paint per pixel.
+    private static readonly TimeSpan LiveEvery = Settings.Interval;
 
     private readonly ChartHistory _chart;
     private readonly WindowEditor _editor;
