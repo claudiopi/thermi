@@ -53,11 +53,13 @@ jobs:
           failed=0
           for run in 1 2 3 4 5; do
             echo "== First opening, run $run"
+            export THERMI_TEST_CAPTURES="$RUNNER_TEMP/captures/first-$run"
             dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory "TestResults/first-$run" \
               --filter-method "*TheWindowIsAMacWindow" || failed=$((failed + 1))
           done
           for run in 1 2; do
             echo "== Looks, run $run"
+            export THERMI_TEST_CAPTURES="$RUNNER_TEMP/captures/looks-$run"
             dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory "TestResults/looks-$run" \
               --filter-method "*TheWindowFollowsTheMac" || failed=$((failed + 1))
           done
