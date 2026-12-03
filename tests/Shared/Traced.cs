@@ -63,8 +63,8 @@ internal sealed partial record Traced(double At, string Event, string About)
     public const string Pointer = "pointer";
 
     /// <summary>
-    /// On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, tracks the pointer and the keys, about how many
-    /// entries it holds, separators counted out.
+    /// On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, is in place with thermi in front, so the keys
+    /// reach it, about how many entries it holds, separators counted out.
     /// </summary>
     public const string MenuOpens = "menu-opens";
 

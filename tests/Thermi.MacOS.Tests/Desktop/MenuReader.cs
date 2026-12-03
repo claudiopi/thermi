@@ -4,27 +4,16 @@ using Thermi.Core.Tray;
 namespace Thermi.MacOS.Tests.Desktop;
 
 /// <summary>
-/// A menu thermi has open, as thermi tells it under <c>--trace</c>: how many entries it holds once AppKit tracks it, and
+/// A menu thermi has open, as thermi tells it under <c>--trace</c>: how many entries it holds once it takes the keys, and
 /// whether an entry closed it. A person's keys choose an entry, ↓ to it and Return, and Esc closes it, as thermi is in front
 /// while its menu is open; System Events finds none of the menus macOS 26 draws for an app.
 /// </summary>
 internal static class MenuReader
 {
-    // Lists the windows at a level of the window server's, whichever app's, front to back, each its bounds in points from
-    // the top left: the list says that much of every window with no permission.
-    private const string Listed = """
-        ObjC.import('CoreGraphics');
-        function run([level]) {
-          return ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
-            .filter(window => window.kCGWindowLayer === Number(level))
-            .map(({ kCGWindowBounds: b }) => [b.X, b.Y, b.Width, b.Height].join(' ')).join('\n');
-        }
-        """;
-
     // What thermi says of a menu an entry closed.
     private const string Chosen = "chosen";
 
-    /// <summary>The menu <paramref name="click"/> opens, once AppKit tracks it: how many entries it holds, separators counted out.</summary>
+    /// <summary>The menu <paramref name="click"/> opens, once it takes the keys: how many entries it holds, separators counted out.</summary>
     public static async Task<int> OpensAsync(SessionProcess thermi, Func<Task> click, CancellationToken cancel)
     {
         var opens = Traced.NextAsync(thermi.Error, Traced.MenuOpens, cancel);
@@ -64,14 +53,13 @@ internal static class MenuReader
         return (await closed.ConfigureAwait(false)).About != Chosen;
     }
 
-    /// <summary>Where the menu open is on the screen, in points from the main monitor's top left: the window at the menus' level.</summary>
-    public static async Task<Area> BoundsAsync(OwnSession session, CancellationToken cancel)
+    /// <summary>Where the menu thermi has open is on the screen, in points from the main monitor's top left: its window at the menus' level.</summary>
+    public static async Task<Area> BoundsAsync(OwnSession session, SessionProcess thermi, CancellationToken cancel)
     {
-        var script = Path.Combine(session.Temporary, "menus.js");
-        await File.WriteAllTextAsync(script, Listed, cancel).ConfigureAwait(false);
-        var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{Screen.PopUpMenuLevel}"], cancel: cancel).ConfigureAwait(false);
-        var n = told.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Split(' ')
-            .Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray() ?? [];
-        return n.Length == 4 ? new Area(n[0], n[1], n[2], n[3]) : throw new InvalidOperationException($"No menu is on the screen: {told.Error}");
+        var windows = await Screen.WindowsAsync(session, thermi.Id, cancel).ConfigureAwait(false);
+        var menus = windows.Where(window => window.Level == Screen.PopUpMenuLevel).ToList();
+        return menus.Count == 1
+            ? new Area(menus[0].Bounds.X, menus[0].Bounds.Y, menus[0].Bounds.Width, menus[0].Bounds.Height)
+            : throw new InvalidOperationException($"thermi has {menus.Count} menus on the screen, of its windows {string.Join(", ", windows)}.");
     }
 }

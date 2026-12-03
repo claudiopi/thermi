@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
@@ -81,7 +80,8 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         var opened = parts.Time.GetTimestamp();
         try
         {
-            var chosen = Pop(parts, menu, each => each.PopUpMenu(null, new CGPoint(spot.Anchor.Left, screens.Top - top), null));
+            var at = new CGPoint(spot.Anchor.Left, screens.Top - top);
+            var chosen = PoppedMenu.Pop(parts, menu, each => each.PopUpMenu(null, at, null), at);
             var open = (long)parts.Time.GetElapsedTime(opened).TotalMilliseconds;
             parts.Log.MenuClosed(overlay + 1, open, chosen);
         }
@@ -89,40 +89,6 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         {
             tips.Quiet(Hush.Menu, quiet: false);
         }
-    }
-
-    /// <summary>
-    /// Pops <paramref name="menu"/> up as <paramref name="popUp"/> does, with thermi in front, as Windows' takes the foreground
-    /// for its own: the menu of an app behind, as an agent always is, gets neither the keys nor a click away from it, and
-    /// never closes. The app that was in front goes back there once it closed. Whether an entry was chosen.
-    /// </summary>
-    internal static bool Pop(OverlayParts parts, NSMenu menu, Func<NSMenu, bool> popUp)
-    {
-        var front = NSWorkspace.SharedWorkspace.FrontmostApplication;
-#pragma warning disable CA1422 // macOS 14's activate() waits for the app in front to yield, which a click on an overlay never asks.
-        NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
-#pragma warning restore CA1422
-        var entries = menu.Items.Count(item => !item.IsSeparatorItem).ToString(CultureInfo.InvariantCulture);
-        var center = NSNotificationCenter.DefaultCenter;
-        var tracking = center.AddObserver(NSMenu.DidBeginTrackingNotification, _ => parts.TraceAbout(TraceEvents.MenuOpens, entries), menu);
-        var chosen = false;
-        try
-        {
-            chosen = popUp(menu);
-        }
-        finally
-        {
-            center.RemoveObserver(tracking);
-            tracking.Dispose();
-            if (front is not null && front.ProcessIdentifier != Environment.ProcessId)
-            {
-                _ = front.Activate(NSApplicationActivationOptions.Default);
-            }
-        }
-
-        // After the chosen entry's own post, so what it did is done once the menu says it closed.
-        parts.Post(() => parts.TraceAbout(TraceEvents.MenuClosed, chosen ? "chosen" : "none"));
-        return chosen;
     }
 
     public EditResult Settle(ThermiConfig before, ThermiConfig after) => parts.Settle(before, after);

@@ -114,7 +114,13 @@ internal static class Screen
         var (script, file) = (Path.Combine(session.Temporary, "clipboard.js"), Path.Combine(session.Temporary, $"clipboard-{Guid.NewGuid():N}.png"));
         await File.WriteAllTextAsync(script, Clipboard, cancel).ConfigureAwait(false);
         var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, file], cancel: cancel).ConfigureAwait(false);
-        return told.Out.Trim() == "written" ? await Picture.ReadAsync(session, file, cancel).ConfigureAwait(false) : null;
+        if (told.Out.Trim() != "written")
+        {
+            return null;
+        }
+
+        Keep(file, "clipboard");
+        return await Picture.ReadAsync(session, file, cancel).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -187,12 +187,11 @@ public sealed partial class OverlayTests
         await mac.MenuClickAsync(thermi, pill, cancel);
         // The screen with the menu, kept for a person to see beside the overlay where Screen.Kept names a folder.
         await Screen.CaptureAsync(mac.Session, (main.Visible.X, main.Visible.Y, main.Visible.Width, main.Visible.Height), cancel);
-        var menu = await MenuReader.BoundsAsync(mac.Session, cancel);
+        var menu = await MenuReader.BoundsAsync(mac.Session, thermi, cancel);
         await MenuReader.EscapedAsync(mac.Session, thermi, cancel);
 
         // Below the overlay where there is room, above it at the bottom of the monitor; over none of its pills either way.
-        Assert.Equal(row == Menu.AtTheTop, menu.Y >= shown.Y + shown.Height);
-        Assert.Equal(row == Menu.AtTheBottom, menu.Y + menu.Height <= shown.Y);
+        Assert.True(row == Menu.AtTheTop ? menu.Y >= shown.Y + shown.Height : menu.Y + menu.Height <= shown.Y, $"The menu at {menu} is not beside the overlay at {shown}.");
     }
 
     [Theory(Timeout = Bound.Test)]
