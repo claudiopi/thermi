@@ -144,8 +144,9 @@ public sealed partial class DesktopTests
     private static async Task StartsTheOverlayAsync(TestMac mac, CancellationToken cancel)
     {
         await mac.Session.RunAsync(Built.Thermi, ["register", "--open-at-login", "off"], cancel: cancel);
-        var (_, window) = await OpenWindowAsync(mac, cancel);
-        await WindowPage.PressAsync(mac.Session, window, Texts.English.Of(UiText.StartOverlay), cancel);
+        var startOverlay = Texts.English.Of(UiText.StartOverlay);
+        var (_, window) = await OpenWindowAsync(mac, startOverlay, cancel);
+        await WindowPage.PressAsync(mac.Session, window, startOverlay, cancel);
 
         Assert.NotEqual(0, await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel));
     }

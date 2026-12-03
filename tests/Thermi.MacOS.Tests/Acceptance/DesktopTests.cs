@@ -78,10 +78,11 @@ public sealed partial class DesktopTests
         // no prompt, and the row's look alone tells them apart.
         await Launchd.StopServiceAsync(mac.Session, cancel);
         await AppearanceAsync(mac, Look.Light, cancel);
-        var (plain, _) = await OpenWindowAsync(mac, cancel);
+        var startIt = Texts.English.Of(WindowText.StartIt);
+        var (plain, _) = await OpenWindowAsync(mac, startIt, cancel);
         await AppearanceAsync(mac, row, cancel);
-        var (page, window) = await OpenWindowAsync(mac, cancel);
-        await WindowPage.PressAsync(mac.Session, window, Texts.English.Of(WindowText.StartIt), cancel);
+        var (page, window) = await OpenWindowAsync(mac, startIt, cancel);
+        await WindowPage.PressAsync(mac.Session, window, startIt, cancel);
         var status = JsonNode.Parse((await mac.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
 
         // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws.
@@ -117,12 +118,15 @@ public sealed partial class DesktopTests
         ];
     }
 
-    // The window, opened by thermi settings as a person's shell does, and what it shows once shown; one open before ends.
-    private static async Task<(Picture Page, int Pid)> OpenWindowAsync(TestMac mac, CancellationToken cancel)
+    // The window, opened by thermi settings as a person's shell does, and what it shows once its page shows the button
+    // it is told of: it comes to the front before its page draws, blank and a few points taller. One open
+    // before ends.
+    private static async Task<(Picture Page, int Pid)> OpenWindowAsync(TestMac mac, string shows, CancellationToken cancel)
     {
         await mac.Session.RunAsync("pkill", ["-f", $"{Built.Thermi} settings"], cancel: cancel);
         var window = mac.Session.Start(Built.Thermi, ["settings", "--trace"]);
         await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
+        await WindowPage.CenterAsync(mac.Session, window.Id, shows, cancel);
         var (_, bounds) = (await Screen.WindowsAsync(mac.Session, window.Id, cancel))[0];
         return (await Screen.CaptureAsync(mac.Session, bounds, cancel), window.Id);
     }
