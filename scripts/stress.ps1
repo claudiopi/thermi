@@ -88,12 +88,27 @@ function Format-Said([string]$Said) { ($Said -replace '`', "'" -replace '@', "@`
 
 function Format-Cell([string]$Said) { (Format-Said $Said) -replace '\|', '\|' }
 
+# The run's summary: a row a test, in the job's summary on GitHub.
+function Write-Report([object[]]$Flaky, [int]$Rounds) {
+    $lines = @("### 🎲 $($Flaky.Count) failed in $Rounds rounds of every test job", '')
+    if ($Flaky) {
+        $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
+        $lines += $Flaky | ForEach-Object {
+            $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
+            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join ', ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
+        }
+    }
+    $lines | ForEach-Object { Write-Host $_ }
+    if ($env:GITHUB_STEP_SUMMARY) { $lines + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+}
+
 if ($Logs) {
     $failures = Get-ChildItem $Logs -Filter *.log | ForEach-Object {
         $round, $job = $_.BaseName -split ' ', 2
-        Get-JobFailure ([int]$round) $job (Get-Content $_.FullName)
+        Get-JobFailure ([int]$round) $job @(Get-Content $_.FullName)
     }
     $flaky = Get-Flaky @($failures) $Rounds
+    Write-Report $flaky $Rounds
     ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8
     exit $(if ($flaky) { 1 } else { 0 })
 }
@@ -102,28 +117,23 @@ if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWit
 $auth = @{ Authorization = "Bearer $(if ($env:GH_TOKEN) { $env:GH_TOKEN } else { Invoke-Gh auth token })" }
 $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
 $jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
+if (-not $jobs) { throw "Run $Run has no round's job: is it a Stress run?" }
 $Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
 $failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
     # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
     $log = try {
         (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs" -Headers $auth).Content -split "`n"
     }
-    catch { $null }
+    catch {
+        Write-Warning "The log of job $($job.id) could not be read: $($_.Exception.Response.StatusCode ?? $_.Exception.Message)"
+        $null
+    }
     Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
 }
 $flaky = Get-Flaky @($failures) $Rounds
 
 $url = "https://github.com/$Repo/actions/runs/$Run"
-$lines = @("### 🎲 $($flaky.Count) failed in $Rounds rounds of every test job", '')
-if ($flaky) {
-    $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
-    $lines += $flaky | ForEach-Object {
-        $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
-        "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join ', ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
-    }
-}
-$lines | ForEach-Object { Write-Host $_ }
-if ($env:GITHUB_STEP_SUMMARY) { $lines + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+Write-Report $flaky $Rounds
 
 if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
     Invoke-Gh label create flaky -R $Repo --color B60205 --description 'Failed in a round of the nightly Stress run' --force | Out-Null

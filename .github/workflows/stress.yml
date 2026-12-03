@@ -37,7 +37,7 @@ jobs:
           rounds=$(( ROUNDS < 1 ? 1 : ROUNDS > 50 ? 50 : ROUNDS ))
           echo "rounds=[$(seq -s, 1 "$rounds")]" >> "$GITHUB_OUTPUT"
 
-  # Two rounds at a time, fourteen jobs, under the twenty a free account runs at once: a pull request's CI still finds runners.
+  # Two rounds at a time, fourteen jobs of the twenty a free account runs at once, so a pull request's CI waits less.
   rounds:
     name: Round ${{ matrix.round }}
     needs: plan

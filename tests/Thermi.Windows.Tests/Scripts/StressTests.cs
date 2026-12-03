@@ -19,11 +19,12 @@ public sealed class StressTests : IDisposable
     // Three rounds, in the shapes the CI's logs have: a .NET test that failed in every round, in two jobs of the first; a
     // Python peer's traceback; Playwright's failures as the Linux page job prints them and as scripts/check.ps1 does on
     // Windows; Vitest's; and a job that failed naming no test. Each test is one entry, its rounds counted once however many
-    // jobs it failed in, with the message that says what broke; the one of every round is broken.
+    // jobs it failed in, with the message that says what broke; the one of every round is broken. A message's backticks,
+    // pipes and mentions, which come from programs outside the repo, keep their row of the summary whole and notify no one.
     [Fact]
     public async Task EachFailedTestIsOneEntryWithItsRounds()
     {
-        string[] core = ["  failed Thermi.Tests.CoreTests.TheReadingHolds (128ms)", "    Assert.Equal() Failure: Values differ"];
+        string[] core = ["  failed Thermi.Tests.CoreTests.TheReadingHolds (128ms)", "    Assert.Equal() Failure: `a|b` from @thermi"];
         Save("1 Core", ["FAIL tests and coverage", .. core]);
         Save("1 Thermi.Tests on Linux", ["FAIL tests on Linux", .. core]);
         Save("2 Core", ["FAIL tests and coverage", .. core]);
@@ -54,8 +55,12 @@ public sealed class StressTests : IDisposable
 
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
         var json = Path.Combine(_folder, "found.json");
+        var summary = Path.Combine(_folder, "summary.md");
         var (code, said) = await DesktopProcess.RunAsync(
-            "pwsh", ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json], TimeSpan.FromMinutes(2));
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json],
+            TimeSpan.FromMinutes(2),
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["GITHUB_STEP_SUMMARY"] = summary });
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
         var found = written.RootElement.EnumerateArray()
@@ -73,13 +78,17 @@ public sealed class StressTests : IDisposable
                 ("Installers (no test named)", "2", false, "FAIL web lint"),
                 ("Thermi.Linux.Tests.Frames.FramesTests.TheFramesSocketTakesOnlyWellFormedFrames(client: Crowd)", "2", false,
                     "BrokenPipeError: [Errno 32] Broken pipe"),
-                ("Thermi.Tests.CoreTests.TheReadingHolds", "1,2,3", true, "Assert.Equal() Failure: Values differ"),
+                ("Thermi.Tests.CoreTests.TheReadingHolds", "1,2,3", true, "Assert.Equal() Failure: `a|b` from @thermi"),
                 ("[chromium] Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
                 ("[edge] Quality.spec.ts › TheWindowFits › every theme", "3", false, ""),
                 ("[webkit] Linux.spec.ts › TheWindowFollowsTheLinuxDesktop › every extension off", "3", false, ""),
                 ("logic/edit.test.ts > undo > takes the last edit back", "1", false, ""),
             ],
             found);
+        var row = (await File.ReadAllLinesAsync(summary, TestContext.Current.CancellationToken))
+            .Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
+        var cells = row.Where((each, at) => each == '|' && (at == 0 || row[at - 1] != '\\')).Count();
+        Assert.Equal((5, 4, false), (cells, row.Count(each => each == '`'), row.Contains("@thermi", StringComparison.Ordinal)));
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
