@@ -20,6 +20,11 @@ internal static class Launchctl
 
     public static async Task<bool> HoldsAsync(string target, CancellationToken cancel) => (await RunAsync(["print", target], cancel)).Exit == 0;
 
+    /// <summary>Whether launchd runs a process for <paramref name="target"/> now, as <c>launchctl print</c> says its pid.</summary>
+    public static async Task<bool> RunsAsync(string target, CancellationToken cancel) =>
+        await RunAsync(["print", target], cancel) is (0, var printed)
+        && printed.Split('\n').Any(line => line.TrimStart().StartsWith("pid = ", StringComparison.Ordinal));
+
     /// <summary>Its exit code, and what it said on both streams together.</summary>
     public static async Task<(int Exit, string Said)> RunAsync(IEnumerable<string> args, CancellationToken cancel)
     {
