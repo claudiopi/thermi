@@ -58,7 +58,8 @@ internal sealed partial record Traced(double At, string Event, string About)
 
     /// <summary>
     /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through: an overlay takes a press
-    /// only over what it draws, so a press before this line reaches what is under it.
+    /// only over what it draws, so a press before this line reaches what is under it. About where it is, in points from the
+    /// main monitor's top left: x y.
     /// </summary>
     public const string Pointer = "pointer";
 

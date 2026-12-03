@@ -27,7 +27,7 @@ internal sealed partial class OverlayHost
             _overlays[at].Fade(overlays[at]);
         }
 
-        _trace.Write(TraceEvents.Pointer);
+        _trace.Write(TraceEvents.Pointer, _parts.Cursor is { } cursor ? string.Create(CultureInfo.InvariantCulture, $"{cursor.X} {cursor.Y}") : null);
     }
 
     // A press another app took over an overlay's box, as it does between the pills: whether the overlay let it through, and
