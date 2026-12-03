@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
+using Thermi.App.Notifications;
 using Thermi.Core.Pipe;
 using Thermi.Core.Translations;
 using Thermi.Linux.Desktop;

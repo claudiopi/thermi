@@ -192,4 +192,15 @@ public enum OverlayPageText
 
     /// <summary>What Narrator hears of text typed in a slider's box that is no number, from the slider's name and what it holds.</summary>
     TypedNotANumber,
+
+    /// <summary>The Mac's words for the taskbar's texts, where an overlay snapped to it shows below the menu bar, which has no room.</summary>
+    MenuBarHint,
+
+    MatchMenuBar,
+
+    SizeBelowMenuBar,
+
+    NoRoomOnMenuBar,
+
+    BelowMenuBar,
 }

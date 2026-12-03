@@ -133,7 +133,6 @@ public sealed partial class RepoRulesTests
     public void DocsOnlyCitePathsThatExist()
     {
         var broken = RepoFiles([".md"])
-            .Where(doc => !CodeOutOfTheRepo.Keys.Any(spec => Relative(doc).StartsWith(Path.Combine("docs", "specs", spec), StringComparison.Ordinal)))
             .SelectMany(doc => CitedPath().Matches(File.ReadAllText(doc))
                 .Select(match => match.Groups["path"].Value)
                 .Where(cited => !Exists(Root, cited) && !Exists(Path.GetDirectoryName(doc)!, cited))

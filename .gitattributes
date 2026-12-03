@@ -4,6 +4,8 @@
 *.png binary
 *.bmp binary
 *.ico binary
+*.icns binary
+*.tiff binary
 *.gif binary
 *.jpg binary
 *.exe binary

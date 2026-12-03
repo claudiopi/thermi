@@ -177,7 +177,7 @@ public sealed class PingTests
             $$"""{"kind":"thermi","field":"pingHost","value":{{value}}}""",
             TestRecordings.Read(TestRecordings.Admin),
             Texts.English,
-            () => new HashSet<int>())(before);
+            () => new HashSet<int>(), HostOs.Windows)(before);
 
         if (kept == "refused")
         {

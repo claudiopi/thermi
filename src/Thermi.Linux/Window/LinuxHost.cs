@@ -82,8 +82,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             HostDesktop.BarOf(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), _gnome),
             Window?.IsMaximized() ?? false);
 
-    // Linux's packages install the sensors for everyone, and starting them asks through polkit's own prompt.
-    public bool ForEveryone => true;
+    // Linux's packages install the sensors for everyone already.
+    public bool ForEveryone => false;
 
     // GTK's loop turns on while systemctl answers, and GLib's context brings the answer back to it.
     public async Task<bool> StartsAtSignIn() => _signIn ??= await _signInUnit.OnAsync(CancellationToken.None);

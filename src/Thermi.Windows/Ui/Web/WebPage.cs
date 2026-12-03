@@ -1,6 +1,6 @@
 using System.Drawing;
 using Microsoft.Extensions.Logging;
-using Thermi.App.Logging;
+using Thermi.App.Window;
 using Microsoft.Web.WebView2.Core;
 using Thermi.Core.Bridge;
 using Thermi.Windows.Logging;
@@ -265,19 +265,7 @@ internal sealed class WebPage(IWindowBridge bridge, ILogger log, TimeProvider ti
 
     private async Task AnswerAsync(string call)
     {
-        string answer;
-        try
-        {
-            answer = await BridgeCalls.AnswerAsync(bridge, call);
-        }
-#pragma warning disable CA1031 // Logged, and the page's promise rejected: a fault in one call never takes the window down.
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            log.PageCallFailed(call, ex);
-            answer = BridgeCalls.Failed(call, ex.Message);
-        }
-
+        var answer = await PageBridge.AnswerAsync(bridge, call, log);
         Controller?.CoreWebView2.PostWebMessageAsJson(answer);
     }
 

@@ -10,6 +10,8 @@ public static class ZipEntries
 
     private const uint TypeUnit = 1u << 28;
 
+    private const string AppTop = "thermi.app/";
+
     /// <summary>
     /// The full path the entry <paramref name="name"/>, with <paramref name="externalAttributes"/>, lands at inside
     /// <paramref name="folder"/>; null for a rooted path, one naming a drive or a stream, one that climbs out, or a link.
@@ -18,4 +20,21 @@ public static class ZipEntries
         Path.IsPathRooted(name) || name.Contains(':', StringComparison.Ordinal) || unchecked((uint)externalAttributes) / TypeUnit == LinkType
             ? null
             : InstallLayout.Within(Path.Combine(folder, name), folder);
+
+    /// <summary>
+    /// Where the entry <paramref name="name"/> of a Mac's zip lands in <paramref name="app"/>, the <c>thermi.app</c> it
+    /// holds; null as <see cref="Target"/> says, and for an entry beside the app, a name with a backslash, which some
+    /// unpackers take for a separator, or an AppleDouble file of <c>ditto</c>'s, as <c>._Info.plist</c>, which no app's
+    /// seal holds.
+    /// </summary>
+    public static string? AppTarget(string app, string name, int externalAttributes)
+    {
+        if (!name.StartsWith(AppTop, StringComparison.Ordinal) || name.Contains('\\', StringComparison.Ordinal)
+            || name.Split('/').Any(part => part.StartsWith("._", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        return name.Length == AppTop.Length ? app : Target(app, name[AppTop.Length..], externalAttributes);
+    }
 }

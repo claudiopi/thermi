@@ -102,10 +102,15 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     maximized: false,
     moves: 0,
     closes: 0,
-    bar: 'taskbar',
+    // A Mac's host says its menu bar, as no other does.
+    bar: change.os === 'macos' ? 'menu-bar' : 'taskbar',
     extension: null,
     extensionAnswer: 'accepted',
     signOuts: 0,
+    cliOnPath: true,
+    cliAnswer: 'done',
+    notices: 'allowed',
+    noticeSettings: 0,
     ...change,
   };
 }

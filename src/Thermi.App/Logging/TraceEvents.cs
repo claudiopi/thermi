@@ -42,11 +42,44 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>An overlay with Fade near the pointer shows at its faded look.</summary>
     public const string Faded = "faded";
 
+    /// <summary>A value's tooltip is on screen.</summary>
+    public const string TipShown = "tip-shown";
+
+    /// <summary>The value's tooltip on screen went.</summary>
+    public const string TipGone = "tip-gone";
+
+    /// <summary>What is busiest on the CPU was read, while a value is critical, about the program's name, or about none.</summary>
+    public const string Busiest = "busiest";
+
     /// <summary>The game whose frames FPS shows changed, about its process id, or about nothing as none is.</summary>
     public const string Game = "game";
 
     /// <summary>The settings window showed or came to the front, about the item it shows, or about nothing.</summary>
     public const string WindowShown = "window-shown";
+
+    /// <summary>On a Mac, the settings window heard which hotkeys the overlay could not take, about its status as a number.</summary>
+    public const string HotkeyStatus = "hotkey-status";
+
+    /// <summary>
+    /// On a Mac, thermi heard the pointer move, and each overlay takes it there or lets it through, about where it is: x,y,
+    /// then <c>takes</c> where an overlay takes it, which the window server does a moment later.
+    /// </summary>
+    public const string Pointer = "pointer";
+
+    /// <summary>
+    /// On a Mac, an overlay's menu, or one of thermi's items' in the menu bar, is in place with thermi in front, so the keys
+    /// reach it, about how many entries it holds, separators counted out.
+    /// </summary>
+    public const string MenuOpens = "menu-opens";
+
+    /// <summary>On a Mac, the overlay let its hotkeys rest while a hotkey's row records, about <c>on</c>, or took them again, about <c>off</c>.</summary>
+    public const string HotkeysRest = "hotkeys-rest";
+
+    /// <summary>On a Mac, the menu open closed, about whether an entry was chosen: <c>chosen</c> or <c>none</c>.</summary>
+    public const string MenuClosed = "menu-closed";
+
+    /// <summary>On a Mac, an entry of the menu open is highlighted, about its place among the entries, separators counted out, from 0.</summary>
+    public const string MenuHighlights = "menu-highlights";
 
     /// <summary>
     /// The GNOME Shell extension's fix the settings window offers, about its name, or about none: as it first shows, and

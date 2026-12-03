@@ -16,10 +16,10 @@ public sealed class NoticesTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "Directory.Build.props"), "<Project />");
     }
 
-    // The program's packages ship with the runtime it is published with, and one for another system does not ship. A
-    // program no list names, a package with no license file and no copyright, and a resource of its DLLs no entry reads
-    // each fail the script until a person reads them.
-    // Rows: each refusal, then the case a person answered it, then each system a package is for.
+    // The program's packages ship with the runtime it is published with, an app of .NET for macOS with its bindings too,
+    // and a package for another system does not ship. A program no list names, a package with no license file and no
+    // copyright, and a resource of its DLLs no entry reads each fail the script until a person reads them.
+    // Rows: each refusal, then the case a person answered it, then each system a package is for, then an app for macOS.
     [Theory]
     [InlineData("a program no list names", null)]
     [InlineData("a program the list names", "Microsoft.NETCore.App")]
@@ -29,6 +29,7 @@ public sealed class NoticesTests : IDisposable
     [InlineData("a resource an entry reads", "Inside")]
     [InlineData("a package for another system", "Fake")]
     [InlineData("a package for the program's system", "runtime.win-x64.Native")]
+    [InlineData("a program for macOS", "Microsoft.macOS")]
     public async Task TheNoticesReadWhatShipsAndRefuseWhatNoPersonRead(string made, string? read)
     {
         Make(made);
@@ -64,14 +65,21 @@ public sealed class NoticesTests : IDisposable
     // files do; a resource's case gives Fake a real DLL, which carries the PCI and USB ID databases.
     private void Make(string made)
     {
-        var system = made == "a package for another system" ? "linux-x64" : "win-x64";
+        var system = made switch
+        {
+            "a package for another system" => "linux-x64",
+            "a program for macOS" => "osx-arm64",
+            _ => "win-x64",
+        };
+        var target = made == "a program for macOS" ? "net10.0-macos26.5" : "net10.0";
         const string program = "App";
         File.WriteAllText(
             Path.Combine(_folder, "src", program, $"{program}.csproj"),
             $"<Project><PropertyGroup><OutputType>Exe</OutputType><RuntimeIdentifiers>{system}</RuntimeIdentifiers></PropertyGroup></Project>");
         File.WriteAllText(
             Path.Combine(_folder, "src", "App", "packages.lock.json"),
-            """{ "dependencies": { "net10.0": { "Fake": { "type": "Direct", "resolved": "1.0.0", "dependencies": { "runtime.native.Native": "1.0.0" } }, """
+            $$"""{ "dependencies": { "{{target}}": """
+            + """{ "Fake": { "type": "Direct", "resolved": "1.0.0", "dependencies": { "runtime.native.Native": "1.0.0" } }, """
             + """ "runtime.native.Native": { "type": "Transitive", "resolved": "1.0.0", "dependencies": { "runtime.win-x64.Native": "1.0.0" } }, """
             + """ "runtime.win-x64.Native": { "type": "Transitive", "resolved": "1.0.0" } } } }""");
         Package("Fake", copyright: made != "a package with no license file and no copyright" && made != "a package whose copyright the list gives");

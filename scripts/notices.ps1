@@ -1,8 +1,8 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows
-    and on Linux, in the MSIs and in the settings window's page, the .NET runtime each program carries, and what a
+    Writes THIRD-PARTY-NOTICES.md from the lock files: every package that ships in thermi-sensors and thermi, on Windows,
+    Linux and macOS, in the MSIs and in the settings window's page, the .NET runtime each program carries, and what a
     package carries inside its DLLs, with its license, its source, and its license's text with every copyright line it
     carries. -Check only compares, as scripts/check.ps1 runs it, so a package added, removed or updated updates the
     notices in the same change. It reads the license files of the NuGet packages a restore downloaded and of the page's
@@ -26,6 +26,9 @@ $programs = [ordered]@{
     'Thermi.Windows' = 'thermi on Windows', 'The overlay, the settings window and thermi-cli.'
     'Thermi.Sensors.Linux' = 'thermi-sensors on Linux', 'The sensor service.'
     'Thermi.Linux' = 'thermi on Linux', 'The overlay, the settings window and thermi-cli.'
+    'Thermi.Sensors.MacOS' = 'thermi-sensors on macOS', 'The sensor service, inside thermi.app.'
+    'Thermi.MacOS' = 'thermi on macOS', 'thermi.app: the overlay, the menu bar''s items and the settings window.'
+    'Thermi.MacOS.Cli' = 'thermi-cli on macOS', 'The agents'' command line, inside thermi.app.'
     'Thermi.Installer' = 'The MSIs', 'The custom actions each MSI carries and runs while it installs, and the pages it shows.'
 }
 # The owner's levers on the update channels, and the build's writer of the page's types, which run on no user's PC.
@@ -121,8 +124,10 @@ function Assert-Programs {
     }
 }
 
-# Analyzers and code generators, referenced with PrivateAssets="all", run in the build and ship nothing.
+# Analyzers and code generators, referenced with PrivateAssets="all", run in the build and ship nothing; nor does the
+# trimmer the SDK references itself for a program it trims, as .NET for macOS's app.
 function Get-BuildOnly([string]$Folder) {
+    'Microsoft.NET.ILLink.Tasks'
     foreach ($file in @(Join-Path $root 'Directory.Build.props') + @(Get-ChildItem $Folder -Filter *.csproj | ForEach-Object FullName)) {
         ([xml](Get-Content $file -Raw)).SelectNodes('//PackageReference[@PrivateAssets="all"]') | ForEach-Object Include
     }
@@ -196,7 +201,7 @@ function Get-EmbeddedRows([string]$Package, [string]$Folder) {
     $embedded[$Package].Rows
 }
 
-# Each program is published self-contained (scripts/publish.ps1, scripts/linux-packages.ps1), so it carries the runtime
+# Each program is published self-contained (scripts/publish.ps1, scripts/linux-packages.ps1, scripts/macos-app.ps1), so it carries the runtime
 # of the SDK global.json pins, and Windows Forms' with it where it uses them.
 function Get-RuntimeRows([string]$Project) {
     $file = Get-ChildItem (Join-Path $root 'src' $Project) -Filter *.csproj -ErrorAction Ignore | Select-Object -First 1
@@ -208,6 +213,16 @@ function Get-RuntimeRows([string]$Project) {
         [pscustomobject]@{
             Name = $framework; Version = $runtime; License = 'MIT'; Source = "https://github.com/dotnet/dotnet/tree/v$runtime"
             Licenses = @(); Notices = @(); Note = 'the .NET runtime, self-contained'; Copyright = '.NET Foundation and Contributors'
+        }
+    }
+    # An app of .NET for macOS carries its bindings, from the workload, of the macOS its lock file's target names. Read
+    # from the lock file, as the workload is on a Mac alone.
+    $targets = (Get-Content (Join-Path $file.DirectoryName 'packages.lock.json') -Raw | ConvertFrom-Json -AsHashtable).dependencies.Keys
+    $macOS = @($targets | Where-Object { $_ -match '^net[\d.]+-macos([\d.]+)$' } | ForEach-Object { $Matches[1] })
+    if ($macOS) {
+        [pscustomobject]@{
+            Name = 'Microsoft.macOS'; Version = $macOS[0]; License = 'MIT'; Source = 'https://github.com/dotnet/macios'
+            Licenses = @(); Notices = @(); Note = '.NET for macOS, self-contained'; Copyright = '.NET Foundation and Contributors'
         }
     }
 }
@@ -248,109 +263,7 @@ function Get-NpmRows {
     }
 }
 
-# A library that ships within another, or that no package names, is named with its version and what it is.
-function Get-Label($Row) {
-    if (-not $Row.Note) { return $Row.Name }
-    "$($Row.Name)$(if ($Row.Version) { " $($Row.Version)" }), $($Row.Note)"
-}
-
-function Format-Table([string]$Title, [string]$Lead, $Rows) {
-    "## $Title"
-    ''
-    $Lead
-    ''
-    '| Library | License | Source |'
-    '| --- | --- | --- |'
-    # A library installed in two versions shows its last one's license and source.
-    $byLibrary = @{}
-    foreach ($row in $Rows) { $byLibrary["$($row.Name) $($row.Version)"] = $row }
-    $byName = @{}
-    foreach ($library in Get-Sorted $byLibrary.Keys) { $byName[$byLibrary[$library].Name] = $byLibrary[$library] }
-    foreach ($name in Get-Sorted $byName.Keys) { "| $(Get-Label $byName[$name]) | $($byName[$name].License) | $($byName[$name].Source) |" }
-    ''
-}
-
-function Get-Sorted($Items) {
-    $sorted = [Collections.Generic.List[string]]::new([string[]]@($Items))
-    $sorted.Sort([StringComparer]::Ordinal)
-    $sorted
-}
-
-# A license text's lines, without the trailing spaces, the runs of blank lines, the blank lines at either end, nor a
-# line that only names the library, as Fluent's licenses each begin.
-function Read-Text([string]$Path, [string]$Name) {
-    $lines = (Get-Content $Path -Raw) -replace "`r", '' -split "`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_.Trim() -ne $Name }
-    (($lines -join "`n") -replace "`n{3,}", "`n`n").Trim("`n") -split "`n"
-}
-
-# Each license text once, keyed by its words without its copyright lines; each copyright line once, where it was said.
-function Add-Text($Texts, [string]$Kind, [string[]]$Lines, [string]$Library, [string[]]$Copyrights) {
-    # A notice's copyright lines each belong to the part they head, so a notice stays as it was written.
-    $isCopyright = { param($line) $Kind -ne 'NOTICE' -and $line -match $copyrightLine -and $line -notmatch $ofLicense }
-    $own = @($Lines | Where-Object { & $isCopyright $_ } | ForEach-Object Trim)
-    $body = @($Lines | Where-Object { -not (& $isCopyright $_) })
-    $body = ((($body -join "`n") -replace "`n{3,}", "`n`n").Trim("`n"))
-    $key = "$Kind|$(($body -replace '\s+', ' ').Trim())"
-    if (-not $Texts.ContainsKey($key)) {
-        $Texts[$key] = [pscustomobject]@{
-            Kind = $Kind; Body = $body
-            Libraries = [Collections.Generic.HashSet[string]]::new(); Copyrights = [Collections.Generic.HashSet[string]]::new()
-        }
-    }
-    [void]$Texts[$key].Libraries.Add($Library)
-    $given = @($Copyrights | Where-Object { $_ } | ForEach-Object { if ($_ -match $copyrightLine) { $_ } else { "Copyright (c) $_" } })
-    foreach ($line in $own + $given) { [void]$Texts[$key].Copyrights.Add(($line -replace '\s+', ' ').Trim()) }
-}
-
-function Get-Texts($Rows) {
-    $texts = @{}
-    foreach ($row in $Rows) {
-        $library = $row.Name
-        # A library under a choice of licenses shows the text of the one thermi takes.
-        $kind = $row.Text ?? $row.License
-        if ($row.Licenses.Count) {
-            foreach ($file in $row.Licenses) { Add-Text $texts $kind (Read-Text $file $row.Name) (Get-Label $row) @() }
-        }
-        else {
-            $template = Join-Path $templates "$kind.txt"
-            if (-not (Test-Path $template)) { throw "$library holds no license file, and scripts/licenses has no $kind.txt: add SPDX's text of it." }
-            $label = if ($row.Note) { Get-Label $row } else { "$library, whose package holds no license file" }
-            Add-Text $texts $kind (Read-Text $template $row.Name) $label @($row.Copyright)
-        }
-        foreach ($file in $row.Notices) { Add-Text $texts 'NOTICE' (Read-Text $file $row.Name) $library @() }
-    }
-    $texts.Values
-}
-
-function Format-Texts($Rows) {
-    '## License texts'
-    ''
-    ('Each text once, after the libraries under it and every copyright line they carry. A library whose package holds ' +
-        'no license file has SPDX''s text of the license its package names, with the copyright its package states, or its author, ' +
-        'or else the license in its source. So does a library inside another, with the copyright its source states.')
-    ''
-    $byKind = @{}
-    foreach ($text in Get-Texts $Rows) {
-        if (-not $byKind.ContainsKey($text.Kind)) { $byKind[$text.Kind] = @{} }
-        $byKind[$text.Kind][@(Get-Sorted $text.Libraries)[0]] = $text
-    }
-    foreach ($kind in Get-Sorted $byKind.Keys) {
-        $all = @(Get-Sorted $byKind[$kind].Keys | ForEach-Object { $byKind[$kind][$_] })
-        for ($i = 0; $i -lt $all.Count; $i++) {
-            $text = $all[$i]
-            "### $kind$(if ($all.Count -gt 1) { ", text $($i + 1) of $($all.Count)" })"
-            ''
-            (Get-Sorted $text.Libraries) -join '; '
-            ''
-            '````text'
-            Get-Sorted $text.Copyrights
-            if ($text.Copyrights.Count) { '' }
-            $text.Body -split "`n"
-            '````'
-            ''
-        }
-    }
-}
+. (Join-Path $PSScriptRoot 'notices-text.ps1')
 
 Assert-Programs
 $runtime = Get-RuntimeVersion
@@ -371,7 +284,8 @@ $text = @(
     'thermi is MIT licensed. It ships these libraries unmodified; their sources are at the links below, and their licenses at the end.'
     ''
     foreach ($table in $tables) { Format-Table $table.Title $table.Lead $table.Rows }
-    Format-Table 'The settings window''s page' 'Built into thermi.exe, and beside thermi on Linux; only what the page imports ends up in it.' $page
+    Format-Table 'The settings window''s page' (
+        'Built into thermi.exe and thermi.app, and beside thermi on Linux; only what the page imports ends up in it.') $page
     ('What the .NET runtime includes from others is listed in the THIRD-PARTY-NOTICES.TXT its package carries, as ' +
         "https://github.com/dotnet/dotnet/blob/v$runtime/src/runtime/THIRD-PARTY-NOTICES.TXT, and Windows Forms' in " +
         "https://github.com/dotnet/dotnet/blob/v$runtime/src/winforms/THIRD-PARTY-NOTICES.TXT.")
@@ -379,7 +293,8 @@ $text = @(
     ('thermi does not ship the PawnIO driver that LibreHardwareMonitor uses, nor the WebView2 runtime: the driver comes from its own release ' +
         'when the installer or the window installs it (`docs/adr/0022-the-installer-brings-the-driver.md`), ' +
         'and the runtime with Windows or from Microsoft (`scripts/install.ps1`). On Linux, GTK, WebKitGTK and the other libraries ' +
-        'GirCore binds come from the distribution, as the packages'' dependencies.')
+        'GirCore binds come from the distribution, as the packages'' dependencies; on macOS, the frameworks .NET for macOS ' +
+        'binds come with macOS.')
     ''
     Format-Texts @(Get-Sorted $shipped.Keys | ForEach-Object { $shipped[$_] })
 ) -join "`r`n"

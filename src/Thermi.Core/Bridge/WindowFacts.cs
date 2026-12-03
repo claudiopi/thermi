@@ -40,6 +40,13 @@ public sealed record WindowStatus(
     /// <summary>The OS the window shows on, whose words its start at sign-in takes.</summary>
     public HostOs Os { get; init; }
 
+    /// <summary>
+    /// Whether starting the stopped sensor service asks Windows for administrator rights, which its button's shield says:
+    /// a per-user install starts the user's own host with no prompt, and a Mac's launchd starts the person's own agent with
+    /// none. Linux's polkit asks in its own words, with no shield of Windows'.
+    /// </summary>
+    public bool StartElevates => Os == HostOs.Windows && !ForEveryone;
+
     /// <summary>The desktop's accent as <c>#rrggbb</c>, which the page's accent takes, or null for the page's own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? Accent { get; init; }
@@ -60,6 +67,12 @@ public sealed record WindowStatus(
     /// <summary>The caption buttons the page draws, as <see cref="HostDesktop.Caption"/> says, or null where the OS draws them.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public WindowCaption? Caption { get; init; }
+
+    /// <summary>Whether a shell finds <c>thermi-cli</c>: off the PATH, a Mac's window offers <see cref="HostFix.AddCliToPath"/>.</summary>
+    public bool CliOnPath { get; init; } = true;
+
+    /// <summary>Whether thermi may show its notifications: declined, a Mac's window offers <see cref="HostFix.TurnNoticesOn"/>.</summary>
+    public NoticeState Notices { get; init; }
 }
 
 /// <summary>The steps Undo and Redo would take, worded as "Critical 84 → 85 °C", or null when there is none.</summary>
@@ -132,7 +145,7 @@ public static class WindowFacts
         var refused = failures.HasFlag(HotkeyFailures.DesktopRefused);
         bool Failed(HotkeyRole role)
         {
-            return refused ? Core.Hotkeys.Of(config.Hotkeys, role) is not null : failures.HasFlag((HotkeyFailures)(1 << (int)role));
+            return refused ? Core.Hotkeys.Of(config.Hotkeys, role) is not null : failures.HasFlag(Core.Hotkeys.FailureOf(role));
         }
 
         return new WindowStatus(
