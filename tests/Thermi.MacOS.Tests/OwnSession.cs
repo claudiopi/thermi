@@ -177,6 +177,8 @@ internal sealed class OwnSession : IAsyncDisposable
             var (gui, user) = await DomainsAsync(CancellationToken.None).ConfigureAwait(false);
             foreach (var plist in Directory.EnumerateFiles(agents, "*.plist"))
             {
+                await KeepLaunchdsViewAsync(Path.GetFileNameWithoutExtension(plist), gui, user).ConfigureAwait(false);
+
                 // An agent is in one domain or the other; launchctl refuses the one it is not in, and that is all.
                 await RunAsync("launchctl", ["bootout", gui, plist]).ConfigureAwait(false);
                 await RunAsync("launchctl", ["bootout", user, plist]).ConfigureAwait(false);
@@ -189,6 +191,20 @@ internal sealed class OwnSession : IAsyncDisposable
         }
 
         _folder.Delete(recursive: true);
+    }
+
+    // What launchd says of an agent of the session's, its runs and last exit among it, for a person to see where the CI
+    // keeps captures: in one domain or the other.
+    private async Task KeepLaunchdsViewAsync(string label, string gui, string user)
+    {
+        foreach (var domain in new[] { gui, user })
+        {
+            var printed = await RunAsync("launchctl", ["print", $"{domain}/{label}"]).ConfigureAwait(false);
+            if (printed.Exit == 0)
+            {
+                Desktop.Screen.KeepText($"launchd-{label}", printed.Out);
+            }
+        }
     }
 
     // Each process the session started ends, the last started first, and lets go of what it held.

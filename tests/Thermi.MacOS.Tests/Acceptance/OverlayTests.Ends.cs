@@ -121,11 +121,14 @@ public sealed partial class OverlayTests
     {
         await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
         var overlay = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
+        // Opened at once, while the overlay may still be starting, as a person double-clicks the app at login: the window
+        // comes all the same. Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth
+        // of a second, for a line's bound, for the window the overlay starts as the app asks it to.
         await mac.Session.RunAsync("open", [Built.App], cancel: cancel);
-        // Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth of a second, for a line's
-        // bound, for the window the overlay starts as the app asks it to.
         string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do pgrep -P {overlay} -x thermi && exit 0; sleep 0.1; done; exit 1"];
-        var window = int.Parse((await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel)).Out.Trim(), CultureInfo.InvariantCulture);
+        var started = await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel);
+        Assert.True(started.Exit == 0, $"The overlay of launchd's agent, {overlay}, started no window in {Bound.Line.TotalSeconds:0} s.");
+        var window = int.Parse(started.Out.Trim(), CultureInfo.InvariantCulture);
         using var running = Process.GetProcessById(window);
         await mac.Session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
 
@@ -231,33 +234,12 @@ public sealed partial class OverlayTests
 
     // The service's agent as thermi register writes it, its priority and session among it, but the build's service, which the
     // build's app does not hold as the .dmg's does, on the session's socket and replaying a recording, so its second is the
-    // recording's on any Mac.
+    // recording's on any Mac: written whole, as plutil's -replace of an array's entry inserts one before it.
     private static async Task ServeAsRegisteredAsync(TestMac mac, string recording, CancellationToken cancel)
     {
         var session = mac.Session;
         await session.RunAsync(Built.Thermi, ["register", "--open-at-login", "off"], cancel: cancel);
-        var (_, user) = await session.DomainsAsync(cancel);
-        await session.RunAsync("launchctl", ["bootout", $"{user}/{Launchd.ServiceLabel}"], cancel: cancel);
-        var plist = Path.Combine(session.Home, "Library", "LaunchAgents", $"{Launchd.ServiceLabel}.plist");
-        string[][] changes =
-        [
-            ["-replace", "Sockets.Listener.SockPathName", "-string", session.Socket],
-            ["-replace", "ProgramArguments.0", "-string", Built.Program("thermi-sensors")],
-            ["-insert", "ProgramArguments.1", "-string", "--replay"],
-            ["-insert", "ProgramArguments.2", "-string", Built.Recording(recording)],
-        ];
-        foreach (var change in changes)
-        {
-            await session.RunAsync("plutil", [.. change, plist], cancel: cancel);
-        }
-
-        if (session.Variables.TryGetValue("DOTNET_ROOT", out var dotnet))
-        {
-            await session.RunAsync("plutil", ["-insert", "EnvironmentVariables", "-dictionary", plist], cancel: cancel);
-            await session.RunAsync("plutil", ["-insert", "EnvironmentVariables.DOTNET_ROOT", "-string", dotnet, plist], cancel: cancel);
-        }
-
-        var loaded = await session.RunAsync("launchctl", ["bootstrap", user, plist], cancel: cancel);
-        Assert.True(loaded.Exit == 0, $"launchd did not load the service as thermi register writes it: {loaded.Error}");
+        await Launchd.StopServiceAsync(session, cancel);
+        await Launchd.LoadServiceAsync(session, recording, cancel);
     }
 }

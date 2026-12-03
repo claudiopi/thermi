@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.MacOS.Cli.Agents;
+using Thermi.MacOS.Link;
 using Thermi.MacOS.Logging;
 using Thermi.MacOS.Window;
 
@@ -19,6 +20,11 @@ internal static class FirstStart
 {
     // launchd's job name: an agent's label, or "application." and the bundle id for an app Launch Services opened.
     private const string LaunchdJob = "XPC_SERVICE_NAME";
+
+    // How long an overlay launchd runs may take to listen on its link, as one that starts at login with the Mac busy.
+    private static readonly TimeSpan Starting = TimeSpan.FromSeconds(30);
+
+    private static readonly TimeSpan Retry = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     /// Whether Launch Services opened thermi's app; a shell's <c>thermi</c>, as the tests' and <c>--trace</c> runs, runs the
@@ -49,6 +55,12 @@ internal static class FirstStart
             string said;
             try
             {
+                if (await HandedToStartingAsync(time, cancel))
+                {
+                    log.HandedToStarting();
+                    return 0;
+                }
+
                 await RegisterWhereNeededAsync(log, time, cancel);
                 int started;
                 (started, said) = await Launchctl.RunAsync(["kickstart", $"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}"], cancel);
@@ -66,6 +78,28 @@ internal static class FirstStart
             log.RunsAlone(why);
             return await RunAloneAsync(cancel);
         });
+    }
+
+    // The person's open, for the window, to an overlay launchd runs that does not listen on its link yet, as one starting: Launch
+    // Services opens this copy where that one has not told it it runs, which would reopen it, and the open waits for it.
+    private static async Task<bool> HandedToStartingAsync(TimeProvider time, CancellationToken cancel)
+    {
+        if (!await Launchctl.RunsAsync($"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}", cancel))
+        {
+            return false;
+        }
+
+        for (var waited = TimeSpan.Zero; waited < Starting; waited += Retry)
+        {
+            if (LinkSockets.Hand(LinkSockets.OverlayPath, []))
+            {
+                return true;
+            }
+
+            await Task.Delay(Retry, time, cancel);
+        }
+
+        return false;
     }
 
     // launchd holds an agent for each plist at login, but not after a bootout by hand or a load it refused.

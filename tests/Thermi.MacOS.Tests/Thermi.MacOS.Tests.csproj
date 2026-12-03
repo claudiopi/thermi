@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" />
+    <!-- A run that hangs names the tests still running, with a dump, before the CI's job runs out (scripts/check.ps1). -->
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

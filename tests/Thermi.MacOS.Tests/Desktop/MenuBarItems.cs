@@ -28,12 +28,16 @@ internal static class MenuBarItems
         }
         """;
 
-    /// <summary>Each of thermi's items' area, in points from the main monitor's top left, thermi's icon first, once <paramref name="least"/> show.</summary>
+    /// <summary>
+    /// Each of thermi's items' area, in points from the main monitor's top left, thermi's icon first, once <paramref name="least"/>
+    /// show and stay where they were a second of thermi's before: the menu bar takes an item in at a smaller size first.
+    /// </summary>
     public static async Task<IReadOnlyList<(int X, int Y, int Width, int Height)>> AreasAsync(
         OwnSession session, SessionProcess thermi, CancellationToken cancel, int least = 1)
     {
         var script = Path.Combine(session.Temporary, "menubar.js");
         await File.WriteAllTextAsync(script, Listed, cancel).ConfigureAwait(false);
+        List<(int X, int Y, int Width, int Height)> before = [];
         for (var second = 0; second < Seconds; second++)
         {
             var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{thermi.Id}"], cancel: cancel).ConfigureAwait(false);
@@ -43,11 +47,12 @@ internal static class MenuBarItems
                     .Select(line => line.Split(' ').Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray())
                     .Select(n => (n[0], n[1], n[2], n[3])),
             ];
-            if (areas.Count >= least)
+            if (areas.Count >= least && areas.SequenceEqual(before))
             {
                 return areas;
             }
 
+            before = areas;
             await Traced.NextAsync(thermi.Error, Traced.Paint, cancel).ConfigureAwait(false);
         }
 

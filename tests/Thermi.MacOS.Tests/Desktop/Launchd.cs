@@ -74,6 +74,12 @@ internal static class Launchd
             entries.Add(new XElement("key", "EnvironmentVariables"), new XElement("dict", new XElement("key", "DOTNET_ROOT"), new XElement("string", dotnet)));
         }
 
+        // What it says on stderr reaches no one but the folder kept for a person to see, where one is.
+        if (Screen.KeptPath("thermi-sensors-stderr") is { } stderr)
+        {
+            entries.Add(new XElement("key", "StandardErrorPath"), new XElement("string", stderr));
+        }
+
         await using (var file = File.Create(plist))
         {
             await agent.SaveAsync(file, SaveOptions.None, cancel).ConfigureAwait(false);

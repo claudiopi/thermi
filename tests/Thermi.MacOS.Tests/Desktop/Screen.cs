@@ -178,6 +178,21 @@ internal static class Screen
         }
     }
 
+    /// <summary>
+    /// A text of a program's own, <paramref name="what"/>, where <see cref="Kept"/> names a folder: launchd's view of an agent
+    /// as a session ends, or what an agent wrote on stderr, which nothing else reads.
+    /// </summary>
+    public static void KeepText(string what, string text)
+    {
+        if (KeptAs(what, ".txt") is { } kept)
+        {
+            File.WriteAllText(kept, text);
+        }
+    }
+
+    /// <summary>A path for an agent's stderr in the folder <see cref="Kept"/> names, or null where it names none.</summary>
+    public static string? KeptPath(string what) => KeptAs(what, ".txt");
+
     // The next file of the folder Kept names, named for the test and what it holds, or null where it names none.
     private static string? KeptAs(string what, string extension = ".png")
     {

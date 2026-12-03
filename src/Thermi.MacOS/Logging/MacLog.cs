@@ -67,6 +67,9 @@ internal static partial class MacLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "launchd starts no overlay's agent ({Said}): the overlay runs as a program of its own")]
     public static partial void RunsAlone(this ILogger logger, string said);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The app opened while the overlay's agent was starting: its open went to it once it listened")]
+    public static partial void HandedToStarting(this ILogger logger);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The app runs from {Program}, which will not stay: it registers no agents there")]
     public static partial void NotInstalled(this ILogger logger, string program);
 }
