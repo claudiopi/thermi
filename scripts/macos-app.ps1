@@ -266,9 +266,9 @@ function Set-FileIcon([string]$Path) {
     if ($LASTEXITCODE -ne 0 -or $said -ne 'true') { throw "The Finder could not give $Path thermi's icon: $said." }
 }
 
-# What .NET's runtime needs under the hardened runtime: its JIT writes code into memory it maps.
-$entitlements = Join-Path $stage 'thermi.entitlements'
-[IO.File]::WriteAllText($entitlements, @'
+# What .NET's runtime needs under the hardened runtime: its JIT writes code into memory it maps. With LF alone, as the
+# checkout gives this script CRLF and the kernel's reader of entitlements refuses a CR.
+$jit = @'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -277,7 +277,9 @@ $entitlements = Join-Path $stage 'thermi.entitlements'
 	<true/>
 </dict>
 </plist>
-'@)
+'@
+$entitlements = Join-Path $stage 'thermi.entitlements'
+[IO.File]::WriteAllText($entitlements, ($jit -replace "`r", ''))
 
 # The app zipped as an update and the cask carry it, with ditto, which keeps its modes and leaves out the resource forks
 # and extended attributes a zip would hold as files of their own, inside the sealed bundle. Beside it, a tap of the
