@@ -220,9 +220,11 @@ jobs:
       artifacts: msi-*
       out: signed-msi
 
-  # The Mac's app of the same version, built pointed at the channel and taking only apps of thermi's Developer ID team,
-  # signed with that Developer ID and notarized from the repository's secrets (scripts/macos-app.ps1): its zip goes to the
-  # channel beside Windows' zips, and a release's .dmg on its GitHub release.
+  # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
+  # (scripts/macos-app.ps1): its zip goes to the channel beside Windows' zips, for the levers, and a release's .dmg on its
+  # GitHub release. It names no channel, so no team, and never updates itself: a Mac's service swaps the app under the
+  # running overlay, which loads what it opens next from the new bundle until it can hand over at a quiet moment (spec
+  # 008's T31, docs/adr/0036-mac-updates-that-go-back.md). Once that ships, -UpdatesFrom and -UpdatesKeys turn it on.
   macos:
     needs: [ready, build]
     if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
@@ -244,9 +246,6 @@ jobs:
       - shell: pwsh
         env:
           VERSION: ${{ needs.build.outputs.version }}
-          FROM: ${{ vars.THERMI_UPDATES_FROM }}
-          RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
-          BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -254,10 +253,7 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          $keys = New-Item (Join-Path $env:RUNNER_TEMP keys) -ItemType Directory -Force
-          Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
-          Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -UpdatesFrom $env:FROM -UpdatesKeys $keys -Output out
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh
