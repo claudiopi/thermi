@@ -37,6 +37,8 @@ internal static class LinuxFixes
         || await RunAsync(UserUnit.Systemctl, ["--user", "--quiet", "is-active", Fallback])
         || await RunAsync(SystemdRun, [
             "--user", "--collect", "--quiet", $"--unit={Fallback}", "--slice=app.slice", .. Restarts.Select(property => $"--property={property}"),
+            // thermi.service's malloc arenas, which hold what the overlay keeps to its budget.
+            "--setenv=MALLOC_ARENA_MAX=2",
             .. Shown.Where(name => Environment.GetEnvironmentVariable(name) is not null).Select(name => $"--setenv={name}"),
             thermi]);
 
