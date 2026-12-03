@@ -29,7 +29,7 @@ param(
     [switch]$Full,
     # On Linux and a Mac, the OS's tests but those marked [Trait("Page", "None")], which show no settings window: what a
     # change to the page alone can break there, as the CI runs it for a pull request that changes nothing else.
-    [switch]$PageTests,
+    [switch]$PageOnly,
     # Where the change is measured from while this worktree has no green check of its own.
     [string]$Base = 'main',
     # Given by a check of both halves to the page's half it starts: whether the .NET build just built the page.
@@ -184,7 +184,7 @@ function Invoke-Unix($Scope) {
     # going near the CI job's end (ci.yml). It then writes the tests still running and a dump of the test host beside the
     # results, and ends, so the job, which loses its log when it runs out of time, says which.
     $hang = if ($IsLinux -or $IsMacOS) { '--hangdump', '--hangdump-timeout', '25m', '--hangdump-type', 'Mini' } else { @() }
-    $shown = if ($PageTests) { '--filter-not-trait', 'Page=None' } else { @() }
+    $shown = if ($PageOnly) { '--filter-not-trait', 'Page=None' } else { @() }
     Invoke-Together @(foreach ($project in $projects) {
             if ($project -eq 'tests/Thermi.Tests') {
                 New-Step "tests on $($os.Name)" 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results

@@ -22,7 +22,7 @@ $everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos-
 # budget; the page's job counts its half too.
 $docsJobs = @('core', 'web', 'security', 'stats')
 # The page runs in every OS's settings window: each OS's tests run, on Linux and macOS but those marked to show no page
-# (scripts/check.ps1 -PageTests). Thermi.Tests alone on Linux and macOS, the installers and the .dmg build nothing the page
+# (scripts/check.ps1 -PageOnly). Thermi.Tests alone on Linux and macOS, the installers and the .dmg build nothing the page
 # changes but what Core's job builds too.
 $pageJobs = @('core', 'windows', 'windows-alone', 'linux', 'macos', 'web', 'web-linux', 'security', 'stats')
 
