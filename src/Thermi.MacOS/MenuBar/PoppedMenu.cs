@@ -90,7 +90,8 @@ internal sealed class PoppedMenu : IDisposable
     // macOS 26 puts a menu's first entry where it was asked, not its top, which then covers the pill above it.
     private void Place()
     {
-        var menus = NSApplication.SharedApplication.DangerousWindows.Where(window => window.IsVisible && window.Level == NSWindowLevel.PopUpMenu);
+        var menus = NSApplication.SharedApplication.DangerousWindows
+            .Where((NSWindow window) => window.IsVisible && (long)window.Level == (long)NSWindowLevel.PopUpMenu);
         if (_top is not { } top || menus.FirstOrDefault() is not { } shown)
         {
             return;
