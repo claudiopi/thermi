@@ -110,7 +110,8 @@ public sealed class FrameWindowsTests : IAsyncDisposable
         return run;
     }
 
-    // A second at a time until it ends; the real clock only bounds a run that hangs, and then says where it was.
+    // A second at a time until it ends; the real clock only bounds a run that hangs, and then says where it was. The trace's
+    // seconds after its first run here, as the clock moves, so one that hangs holds this thread too, and no bound comes.
     private void Tick(Task<int> run, string file) =>
         Assert.True(
             SpinWait.SpinUntil(() =>
@@ -121,8 +122,10 @@ public sealed class FrameWindowsTests : IAsyncDisposable
             $"The run had not ended after {Patience.TotalSeconds} s: {Volatile.Read(ref _entered)} runs begun, {Volatile.Read(ref _traces)} " +
             $"traces made, {_clock.Timers} timers made (the trace's, then the recording's tick), {Volatile.Read(ref _begun)} seconds of " +
             $"presents begun and {Volatile.Read(ref _ended)} sent, the clock at {_clock.GetUtcNow():O}, {ThreadPool.ThreadCount} threads in the pool and " +
-            $"{ThreadPool.PendingWorkItemCount} items waiting for one, and {(new FileInfo(file) is { Exists: true } written ? written.Length : -1)} bytes " +
-            "recorded, none until its first second has ended.");
+            $"{ThreadPool.PendingWorkItemCount} items waiting for one, and " +
+            (new FileInfo(file) is { Exists: true } written
+                ? $"{written.Length} bytes recorded, none until its first second has ended."
+                : "no recording yet."));
 
     /// <summary>
     /// The fake clock, which also tells when the host last began to read its sensors, and so keeps a step from running out
