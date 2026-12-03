@@ -222,6 +222,17 @@ public sealed partial class AgentTests
     {
         var (program, args) = Command(session, row, "thermi-cli mcp");
         var mcp = session.Start(program, args);
+        await HelloAsync(mcp, cancel);
+        var status = await CallAsync(mcp, 2, "status", new JsonObject(), cancel);
+
+        Assert.NotEqual(true, (bool?)status["isError"]);
+        Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], JsonNode.Parse((string)status["content"]![0]!["text"]!)));
+        Assert.Equal(0, (await mcp.ToEndAsync(cancel)).Exit);
+    }
+
+    // The client says who it is, as each must before it calls a tool.
+    private static async Task HelloAsync(SessionProcess mcp, CancellationToken cancel)
+    {
         var hello = new JsonObject
         {
             ["protocolVersion"] = "2025-06-18",
@@ -231,13 +242,13 @@ public sealed partial class AgentTests
         await SendAsync(mcp, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "initialize", ["params"] = hello });
         await AnswerAsync(mcp, 1, cancel);
         await SendAsync(mcp, new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/initialized" });
-        var call = new JsonObject { ["name"] = "status", ["arguments"] = new JsonObject() };
-        await SendAsync(mcp, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 2, ["method"] = "tools/call", ["params"] = call });
-        var status = await AnswerAsync(mcp, 2, cancel);
+    }
 
-        Assert.NotEqual(true, (bool?)status["isError"]);
-        Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["status"], JsonNode.Parse((string)status["content"]![0]!["text"]!)));
-        Assert.Equal(0, (await mcp.ToEndAsync(cancel)).Exit);
+    private static async Task<JsonNode> CallAsync(SessionProcess mcp, int id, string tool, JsonObject arguments, CancellationToken cancel)
+    {
+        var call = new JsonObject { ["name"] = tool, ["arguments"] = arguments };
+        await SendAsync(mcp, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "tools/call", ["params"] = call });
+        return await AnswerAsync(mcp, id, cancel);
     }
 
     private static async Task SendAsync(SessionProcess mcp, JsonObject message)
