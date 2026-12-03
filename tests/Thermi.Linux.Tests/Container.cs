@@ -92,7 +92,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     // packages they no longer name, and of each repository the container read, the index files it no longer has. Within
     // the hours dnf trusts a kept index, a package it names that the folder lacks comes from a mirror, which may have
     // dropped it since: rarely, as the folder holds what the tests installed last.
-    internal const string KeepsRpms = """
+    private const string KeepsRpms = """
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         cat > /usr/local/sbin/thermi-dnf-in <<'EOF'
         #!/bin/sh
@@ -310,7 +310,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
     /// in a folder of the distribution's own, as two releases' packages of one name differ; --volume, as the first run makes
     /// the folder.
     /// </summary>
-    internal static string[] Kept(string distribution, string? cache) => cache is not null && KeptAt(distribution) is { } kept
+    private static string[] Kept(string distribution, string? cache) => cache is not null && KeptAt(distribution) is { } kept
         ? ["--volume", $"{Path.Combine(cache, distribution.Replace(':', '-'))}:{kept}"]
         : [];
 
