@@ -84,30 +84,32 @@ public sealed partial class OverlayTests
         await ClicksThroughAsync(mac, window, thermi, picture, at, main.Scale, cancel);
     }
 
-    // Where it draws nothing, the click is the window's, which keeps the focus; and thermi is an agent app. The pointer comes
-    // there first, as a person's does: an earlier row may have left it on a pill, which the overlay then takes.
+    // Where it draws nothing, the click is the window's, which keeps the focus, the pointer come first; thermi is an agent app.
     private static async Task ClicksThroughAsync(
         TestMac mac, SessionProcess window, SessionProcess thermi, Picture picture, Position at, double scale, CancellationToken cancel)
     {
         // Off the resize corner, which takes the pointer though nothing is drawn there.
         var (x, y) = picture.Nothing((int)Math.Ceiling(OverlayPress.CornerSize * scale));
+        var empty = (X: at.X + (int)(x / scale), Y: at.Y + (int)(y / scale));
         var clicked = window.Error.NextAsync(line => line == "click", cancel);
-        await mac.ClickAsync(thermi, (at.X + (int)(x / scale), at.Y + (int)(y / scale)), cancel);
+        await mac.ClickAsync(thermi, empty, cancel);
         await clicked;
         Assert.Equal(window.Id, await Screen.FrontAsync(mac.Session, cancel));
         Assert.Equal("UIElement", await Screen.AppKindAsync(mac.Session, thermi.Id, cancel));
-        await StaysOutOfTheWayAsync(mac, thermi, at, cancel);
+        await StaysOutOfTheWayAsync(mac, thermi, (at, empty), cancel);
     }
 
-    // Above the Dock and below every menu, Spotlight's and Notification Center's among them; and no window VoiceOver stops at,
-    // a value's tooltip's neither, but thermi's menu bar and menus.
-    private static async Task StaysOutOfTheWayAsync(TestMac mac, SessionProcess thermi, Position at, CancellationToken cancel)
+    // Above the Dock and below every menu, a value's tooltip too; once it went, no window VoiceOver stops at but menu bar and menus.
+    private static async Task StaysOutOfTheWayAsync(TestMac mac, SessionProcess thermi, (Position Overlay, (int X, int Y) Empty) at, CancellationToken cancel)
     {
         var tip = Traced.NextAsync(thermi.Error, Traced.TipShown, cancel);
-        await Input.MoveAsync(mac.Session, at.X + 8, at.Y + 8, cancel);
+        await Input.MoveAsync(mac.Session, at.Overlay.X + 8, at.Overlay.Y + 8, cancel);
         await tip;
         var levels = (await Screen.WindowsAsync(mac.Session, thermi.Id, cancel)).Select(shown => shown.Level);
         Assert.All(levels, level => Assert.InRange(level, Screen.DockLevel + 1, Screen.PopUpMenuLevel - 1));
+        var gone = Traced.NextAsync(thermi.Error, Traced.TipGone, cancel);
+        await Input.MoveAsync(mac.Session, at.Empty.X, at.Empty.Y, cancel);
+        await gone;
         var found = await Screen.AccessibleAsync(mac.Session, thermi.Id, cancel);
         Assert.True(found.All(each => each.Split(' ')[0] is "AXMenuBar" or "AXMenu"), $"VoiceOver stops at thermi's {string.Join("; ", found)}.");
     }

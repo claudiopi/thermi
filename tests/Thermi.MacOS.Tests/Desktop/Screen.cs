@@ -69,7 +69,7 @@ internal static class Screen
     private const string Accessible = """
         function run([pid]) {
           const read = each => {
-            for (const what of [() => each.description(), () => each.value(), () => each.title()]) {
+            for (const what of [() => each.value(), () => each.title(), () => each.description()]) {
               try { const said = what(); if (said) { return String(said); } } catch (e) { }
             }
             return '';
