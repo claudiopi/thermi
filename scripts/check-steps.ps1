@@ -81,9 +81,15 @@ function Write-Step([string]$Name, [int]$Code, [string[]]$Output, [double]$Secon
 # The same error repeated on many lines of a file is shown once, with a count.
 function Show-Errors([string[]]$Output) {
     $inFailure = $false
+    $vitest = $false
     # The test platform colors its lines, on the CI too: matched without the colors, or a failure hides among the skipped.
     $errors = foreach ($line in $Output -replace '\x1b\[[0-9;]*m', '') {
         if ($line -match '^failed ') { $inFailure = $true; $line; continue }
+        # Playwright's and Vitest's names of the tests that failed, which the Stress run's report reads (scripts/stress.ps1).
+        if ($line -match '^\s+\d+ failed$|^\s+\[[\w-]+\] › \S') { $line; continue }
+        # Vitest's with the line after, which says what broke.
+        if ($line -match '^\s*FAIL\s+\S+ > ') { $vitest = $true; $line; continue }
+        if ($vitest -and $line.Trim()) { $vitest = $false; $line; continue }
         if ($line -notmatch '^\s') { $inFailure = $false }
         if (($inFailure -and $line -match '^\s{2}\S' -and $line -notmatch '^\s+from ') -or $line -match ' error ') { $line }
     }
