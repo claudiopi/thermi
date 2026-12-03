@@ -8,6 +8,7 @@ using Thermi.Sensors.Linux.Frames;
 namespace Thermi.Linux.Tests.Frames;
 
 /// <summary>The service's seconds of frames when it reads the layer's messages late, as on a loaded PC.</summary>
+[Trait("Page", "None")]
 public sealed class LateFramesTests
 {
     // The tests' own process, which no layer is installed beside: the service's checks of the PC are FramesTests'.

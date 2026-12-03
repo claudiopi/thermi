@@ -308,10 +308,16 @@ function Write-Doctor {
 
 $compared = if ($before) { "compared with the previous ``main`` (``$($before.commit)``)" } else { 'no earlier `main` to compare with yet' }
 $where = if ($github.runUrl) { "[run]($($github.runUrl))" } else { 'this PC' }
+# What the run's plan skipped, which leaves those jobs' parts missing; a run another stands for shows that one's.
+$planned = switch ($github.plan) {
+    'docs' { ' · docs alone changed, so only the jobs that read them ran' }
+    'page' { ' · the page alone changed, so only the jobs that show it ran' }
+    'none' { " · the same tree its pull request's run checked green, whose results these are" }
+}
 $markdown = @(
     '# 🌡️ thermi · CI dashboard'
     ''
-    "> commit ``$commit`` · $where · $compared"
+    "> commit ``$commit`` · $where · $compared$planned"
     ''
     '## 🎯 At a glance'
     ''

@@ -9,6 +9,7 @@ namespace Thermi.Linux.Tests.Desktops.Surfaces;
 /// panels' zones leave a surface kept off them, and where it moves popups the monitor's size. Hyprland keeps every popup
 /// 4 px inside its monitor, whatever its panels keep, which is no panel: only the zones say how much room there is.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class LayerProbeTests
 {
     // Hyprland 0.57.2 on Arch, two 1280 by 800 monitors, as a copy of the probe printed it there (2026-11-28): it keeps 61 px

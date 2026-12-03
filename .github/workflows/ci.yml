@@ -1,7 +1,10 @@
-name: "✅ CI · every PR and push"
+name: "✅ CI · PRs and pushes to main"
 
-# Every step of scripts/check.ps1 on every PR and push to main, split in jobs that run side by side; the one required
-# check, CI gate, needs them all, so nothing merges red. A check on a PC runs only what a change can affect; this never.
+# The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
+# request that changes docs or the page alone runs only the jobs that read them, a push to main whose tree a pull
+# request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
+# anything else, a Stress round among them, runs every job.
+# The one required check, CI gate, passes only when each job the plan ran passed and every other was skipped.
 on:
   pull_request:
     # "edited" re-checks the title after it changes.
@@ -29,10 +32,46 @@ env:
   TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
 
 jobs:
+  # What this run must check, which every other job waits for: the jobs a pull request's change can affect, or none on a
+  # push to main whose tree its pull request's run checked green, whose results then stand for this run's.
+  plan:
+    name: 🧭 Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The green run of the pull request a push merged, and its plan.
+      actions: read
+      pull-requests: read
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      source: ${{ steps.plan.outputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request's run checks out GitHub's merge of it into its base, whose two parents tell what it changes; a
+          # push to main, its commit and the one before, whose run a narrowed pull request's run stands on.
+          fetch-depth: 2
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ inputs.round }}
+        run: pwsh -NoProfile -File scripts/ci-plan.ps1
+      # The scope, the tree checked and its base, which a later push to main reads of the run that stands for it.
+      - if: ${{ !inputs.round }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-plan
+          path: TestResults/plan
+
   # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with Core's coverage gate.
   # Each .NET job builds for itself: the build of thermi builds the settings window's page, which needs Node 22.12 or later.
   core:
     name: 🧱 Core · build, format, tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'core')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -61,6 +100,8 @@ jobs:
   # The Windows tests that run in parallel.
   windows:
     name: 🪟 Windows tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -95,6 +136,8 @@ jobs:
   # LeakTests' ten thousand rounds, then FullLoadTests, which loads the CPU.
   windows-alone:
     name: 🐢 Windows tests, one at a time
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows-alone')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -129,6 +172,8 @@ jobs:
   # paths, cultures and files its own way.
   linux-core:
     name: 🐧 Thermi.Tests on Linux
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux-core')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -151,6 +196,8 @@ jobs:
   # packages installed and updated in containers of each distribution, which take the most of its time.
   linux:
     name: 🐧 Linux tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -265,7 +312,8 @@ jobs:
           restore-keys: container-rpms-
       - run: |
           mkdir -p ~/container-packages && touch ~/container-packages.before
-          THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+          THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux \
+            ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
       # before the caches are saved, as after the deadline's dump the job has only minutes left.
       - if: failure() || cancelled()
@@ -334,6 +382,8 @@ jobs:
   # cultures and files its own way, on a file system that ignores case.
   macos-core:
     name: 🍎 Thermi.Tests on macOS
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-core')
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -356,6 +406,8 @@ jobs:
   # made for tests: a user of its own, whose screen and launchd no person uses, as THERMI_TEST_SESSION tells the tests.
   macos:
     name: 🍎 macOS tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos')
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -402,7 +454,7 @@ jobs:
         run: nohup osascript -l JavaScript scripts/macos-local-network.js 3600 > "$RUNNER_TEMP/local-network.log" 2>&1 &
       # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
-      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # When the watcher answered, and whether a dialog is still on the screen, past its answer.
       - name: No question of the local network
         if: always()
@@ -446,7 +498,8 @@ jobs:
   # whose failures it never waits on.
   macos-app:
     name: 🍎 macOS app · .dmg
-    if: ${{ !inputs.round }}
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'macos-app') }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -681,6 +734,8 @@ jobs:
   # and the page's tests with axe in the Edge that Windows ships, so no browser is downloaded.
   web:
     name: 🎨 Settings page · Playwright + axe
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -709,6 +764,8 @@ jobs:
   # image, whose browsers and the libraries they need match the version the page pins.
   web-linux:
     name: 🎨 Settings page on Linux · WebKit + Chromium
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -732,7 +789,8 @@ jobs:
   # not at a release: each carries the custom actions' DLL of its own processor.
   msi:
     name: 📦 Installers · x64 + Arm64
-    if: ${{ !inputs.round }}
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'msi') }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -812,17 +870,19 @@ jobs:
 
   # Secrets in the history and known vulnerable packages; it also runs each day on its own.
   security:
-    if: ${{ !inputs.round }}
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'security') }}
     uses: ./.github/workflows/security.yml
 
   # The run's dashboard, the only summary of a run that passes, as the other jobs write theirs only when they fail:
-  # scripts/stats.ps1, from what each job measured, whichever failed. On a push to main it also adds the run to the stats
-  # branch's history, which the README's badges read. Data a job left missing shows as missing; a broken script fails
-  # it, and so the gate.
+  # scripts/stats.ps1, from what each job measured, whichever failed, or from the pull request's run that stands for a
+  # push to main the plan skipped. On a push to main it also adds the run to the stats branch's history, which the README's
+  # badges read, what it did not measure carried from main's last. Data a job left missing, or the plan skipped,
+  # shows as missing; a broken script fails it, and so the gate.
   stats:
     name: 📊 Stats dashboard
     if: ${{ !cancelled() && !inputs.round }}
-    needs: [core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -834,21 +894,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The run's own, or the standing run's, with what GitHub knew of that one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stats-*
           path: TestResults/stats
           merge-multiple: true
+          run-id: ${{ needs.plan.outputs.source }}
+          github-token: ${{ needs.plan.outputs.source && github.token || '' }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-*
           path: TestResults/app
           merge-multiple: true
+          run-id: ${{ needs.plan.outputs.source }}
+          github-token: ${{ needs.plan.outputs.source && github.token || '' }}
       - name: What GitHub knows of the run
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_RUN: ${{ needs.plan.outputs.source }}
+          PLAN: ${{ needs.plan.outputs.scope }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1
       - name: The dashboard
         shell: pwsh
@@ -856,6 +923,12 @@ jobs:
           pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/dashboard.md
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-Content TestResults/dashboard.md -Raw | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+      # What GitHub knew of this run, for a push to main that this run stands for.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-github
+          path: TestResults/stats/github.json
+          overwrite: true
       - name: The stats branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -863,28 +936,32 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1 -Push
 
-  # The only required check on main (docs/RELEASES.md): jobs can change without touching branch protection, and one that
-  # failed, was cancelled or was skipped fails it.
+  # The only required check on main (docs/RELEASES.md): jobs can change without touching branch protection. It passes
+  # when the plan passed, each job it planned passed, and every other was skipped; one that failed or was cancelled fails it.
   ci-gate:
     name: CI gate
     if: ${{ always() && !inputs.round }}
-    needs: [core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos-core, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # Only when it fails, its own table of each job's result, as the dashboard may be the job that failed.
-      - if: >-
-          needs.core.result != 'success' || needs.windows.result != 'success' || needs.windows-alone.result != 'success' ||
-          needs.linux-core.result != 'success' || needs.linux.result != 'success' || needs.macos-core.result != 'success' ||
-          needs.macos.result != 'success' || needs.macos-app.result != 'success' || needs.web.result != 'success' ||
-          needs.web-linux.result != 'success' ||
-          needs.msi.result != 'success' || needs.security.result != 'success' || needs.stats.result != 'success' ||
-          (github.event_name == 'pull_request' && needs.pr-title.result != 'success')
-        shell: pwsh
+      # When it fails, its own table of each job's result, as the dashboard may be the job that failed.
+      - shell: pwsh
         env:
           NEEDS: ${{ toJSON(needs) }}
+          PLANNED: ${{ needs.plan.outputs.jobs }}
         run: |
+          $needs = ConvertFrom-Json $env:NEEDS -AsHashtable
+          $planned = @(if ($env:PLANNED) { ConvertFrom-Json $env:PLANNED })
+          $wrong = @($needs.Keys | Where-Object {
+              $result = $needs[$_].result
+              if ($_ -eq 'plan' -or $_ -in $planned) { $result -ne 'success' } else { $result -notin 'success', 'skipped' }
+            })
+          if (-not $wrong) { exit 0 }
           $icons = @{ success = '✅'; failure = '❌'; cancelled = '🚫'; skipped = '⏭️' }
-          $rows = (ConvertFrom-Json $env:NEEDS).PSObject.Properties | ForEach-Object { "| $($icons[$_.Value.result]) | $($_.Name) | $($_.Value.result) |" }
-          @('### ❌ CI gate', '', '| | Job | Result |', '| :-: | --- | --- |') + $rows + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          $rows = $needs.Keys | Sort-Object | ForEach-Object {
+            $planning = if ($_ -eq 'plan' -or $_ -in $planned) { 'planned' } else { 'skipped by the plan' }
+            "| $($icons[$needs[$_].result]) | $_ | $($needs[$_].result) | $planning |"
+          }
+          @('### ❌ CI gate', '', '| | Job | Result | Plan |', '| :-: | --- | --- | --- |') + $rows + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
           exit 1

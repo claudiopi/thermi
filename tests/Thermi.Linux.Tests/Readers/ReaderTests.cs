@@ -15,6 +15,7 @@ namespace Thermi.Linux.Tests.Readers;
 /// same hardware; a sleeping card is read as missing, and NVML, whose open handles keep a card awake, is held only while
 /// the card is.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class ReaderTests
 {
     public enum Made

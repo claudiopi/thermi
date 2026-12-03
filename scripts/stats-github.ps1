@@ -4,7 +4,7 @@
     The CI's side of the dashboard, which the 📊 Stats dashboard job runs once the other jobs handed it what they measured:
     what GitHub knows of the run, its jobs' times and results, the open bugs and update PRs, the last Bug hunt's results
     and main's history, saved beside the rest under TestResults/stats. -Push adds this run to the `stats` branch's
-    history and badges, on a push to main alone.
+    history and badges, on a push to main alone, unless the branch already holds a later commit of main's.
     What GitHub cannot answer is left out, and the dashboard shows it as missing; GH_TOKEN reads, and with -Push writes.
 #>
 param(
@@ -20,11 +20,12 @@ $repo = $env:GITHUB_REPOSITORY
 $history = Join-Path $Results 'stats-history.json'
 New-Item -ItemType Directory -Force $stats | Out-Null
 
-# A call whose failure leaves its part of the dashboard missing, never the job failed.
+# A call whose failure leaves what it would have told unknown, never the job failed: a part of the dashboard missing, or
+# a run published that a later commit's already had.
 function Invoke-Gh {
     $output = gh @args 2>&1
     if ($LASTEXITCODE -eq 0) { return $output }
-    Write-Host "::warning::gh $($args[0..1] -join ' ') failed, so the dashboard shows its part as missing: $output"
+    Write-Host "::warning::gh $($args[0..1] -join ' ') failed, so what it would tell stays unknown: $output"
 }
 
 # The stats branch's tip into a folder, or an empty folder when the branch is not there yet; its stats.json as the history.
@@ -81,6 +82,13 @@ if ($Push) {
     $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$env:GH_TOKEN"))
     foreach ($attempt in 1..3) {
         Get-StatsBranch $branch
+        # A run of an earlier commit that ends after a later one's, as a long run after a short one another run stood for,
+        # leaves the later one the latest.
+        $last = if (Test-Path $history) { @((Get-Content $history -Raw | ConvertFrom-Json).entries)[-1].commit }
+        if ($last -and "$(Invoke-Gh api "repos/$repo/compare/$env:GITHUB_SHA...$last" --jq .status)" -eq 'ahead') {
+            Write-Host "The stats branch already holds $last, after $env:GITHUB_SHA: this run adds nothing."
+            exit 0
+        }
         pwsh -NoProfile -File (Join-Path $PSScriptRoot 'stats.ps1') -Results $Results -History $history -Out (Join-Path $Results 'pushed.md') -Publish $branch
         if ($LASTEXITCODE -ne 0) { exit 1 }
         git -C $branch add --all
@@ -92,17 +100,31 @@ if ($Push) {
     exit 1
 }
 
-$needs = $env:NEEDS | ConvertFrom-Json -AsHashtable
-$outcomes = @{}
-foreach ($job in $needs.Keys) { $outcomes[$job] = $needs[$job].result }
-$timed = Get-Jobs
+# A push to main the plan skipped stands on the pull request's run that checked its tree: what GitHub knew of that run,
+# which its own dashboard saved, under this commit.
+$given = Join-Path $stats 'github.json'
+$standing = if ($env:SOURCE_RUN -and (Test-Path $given)) { Get-Content $given -Raw | ConvertFrom-Json -AsHashtable }
+if ($standing) {
+    $outcomes = $standing.results
+    $timed = @{ Jobs = $standing.jobs; Wall = $standing.wallSeconds }
+    $runUrl = $standing.runUrl
+}
+else {
+    $needs = $env:NEEDS | ConvertFrom-Json -AsHashtable
+    $outcomes = @{}
+    foreach ($job in $needs.Keys) { $outcomes[$job] = $needs[$job].result }
+    $timed = Get-Jobs
+    $runUrl = "$env:GITHUB_SERVER_URL/$repo/actions/runs/$env:GITHUB_RUN_ID"
+}
 Get-StatsBranch (Join-Path ([IO.Path]::GetTempPath()) 'stats-branch')
 @{
     commit = "$env:HEAD_SHA".Substring(0, 7)
-    runUrl = "$env:GITHUB_SERVER_URL/$repo/actions/runs/$env:GITHUB_RUN_ID"
+    runUrl = $runUrl
     jobs = $timed.Jobs
     wallSeconds = $timed.Wall
     results = $outcomes
+    # What the run's plan ran (scripts/ci-plan.ps1): all, docs, page, or none when another run stands for it.
+    plan = $env:PLAN
     passed = -not ($outcomes.Values | Where-Object { $_ -notin 'success', 'skipped' })
     openBugs = Get-Count 'is:issue is:open label:bug'
     updates = Get-Count 'is:pr is:open author:app/renovate'
