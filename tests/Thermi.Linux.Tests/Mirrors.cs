@@ -6,7 +6,7 @@ namespace Thermi.Linux.Tests;
 /// Where a container's package tool fetches from, and for how long, so that one mirror the PC cannot reach fails no test:
 /// apt would find none of the packages it asks for. Ubuntu's images fetch from the first that answers of the mirrors this
 /// PC's own apt uses, which on a CI runner its cloud keeps near, and Ubuntu's own; Debian's from its CDN or a mirror of its
-/// own. Both by plain http, even a mirror the PC reaches by https, as a fresh image has no certificates to check a mirror's
+/// own. Both by plain http, of the PC's only those it names so, as a fresh image has no certificates to check a mirror's
 /// by. Arch's list gets a mirror of another network, and Fedora's metalink already names many: pacman and dnf skip one that
 /// fails. Each tool gives a connection seconds and a file a few tries, never more than a package's install may take.
 /// </summary>
@@ -74,17 +74,18 @@ internal static partial class Mirrors
             : [uri]));
     }
 
-    /// <summary>The mirrors of Ubuntu's archive <paramref name="lines"/> name, each by plain http.</summary>
+    /// <summary>The mirrors of Ubuntu's archive <paramref name="lines"/> name by plain http.</summary>
     internal static IEnumerable<string> Archives(IEnumerable<string> lines) => lines
         .Select(line => ArchiveMirror().Match(line))
         .Where(match => match.Success)
-        .Select(match => $"http://{match.Groups["host"].Value}/ubuntu/");
+        .Select(match => $"{match.Value.TrimEnd('/')}/");
 
     [GeneratedRegex(@"(?:^URIs:|^deb(?:\s+\[[^\]]*\])?)\s+(?<uri>\S+)",
         RegexOptions.Multiline | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Source();
 
-    // A mirror of the archive by http or https on the default port, whose host the image reaches by http, as the probe does.
-    [GeneratedRegex(@"^https?://(?<host>[^/\s:'""]+)/ubuntu/?(?=\s|$)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    // A mirror of the archive by plain http on the default port, as the probe reaches it: one the PC names by https may
+    // answer http with a redirect to it.
+    [GeneratedRegex(@"^http://[^/\s:'""]+/ubuntu/?(?=\s|$)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ArchiveMirror();
 }
