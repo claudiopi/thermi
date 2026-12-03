@@ -51,6 +51,9 @@ export function installFakeWindow(): void {
       problem: state.problem === null ? null : say('ConfigProblemText.AtLine', '12', 'a comma is missing after "size": 1'),
       lightTaskbar: false,
       forEveryone: false,
+      startElevates: os === 'windows',
+      cliOnPath: state.cliOnPath,
+      notices: state.notices,
     };
   };
 

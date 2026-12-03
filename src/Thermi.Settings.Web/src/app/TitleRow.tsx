@@ -29,14 +29,15 @@ export interface TitleRowProps {
 /**
  * The title row's content: the mark, the list's button while it folds, Undo, Redo and "…". Windows draws the caption
  * buttons at its end and takes the rest of the row as caption, so it drags and snaps the window; where the OS draws
- * none, the page draws them and the row asks the window to move.
+ * none, the page draws them and the row asks the window to move, as it does on a Mac, whose title bar draws its buttons
+ * over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
   const { mark, caption, narrow, listOpen, onShowList, steps, onUndo, onRedo, canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
   const t = useText();
   const row = useCaptionRow(caption);
   return (
-    <header className="t-title" {...row}>
+    <header className={caption !== null && !caption.buttons ? 't-title t-lights' : 't-title'} {...row}>
       {narrow && (
         <span className="t-tool">
           <Tooltip text={t('UiText.ShowList')} names>
@@ -67,7 +68,7 @@ function TitleRowDrawn(props: TitleRowProps) {
           ]}
         />
       </span>
-      {caption !== null && <CaptionButtons caption={caption} />}
+      {caption?.buttons === true && <CaptionButtons caption={caption} />}
     </header>
   );
 }

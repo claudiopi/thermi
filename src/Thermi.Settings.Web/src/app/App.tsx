@@ -21,6 +21,7 @@ import { AppName } from './AppName';
 import { TitleRow } from './TitleRow';
 import { useDesktop } from './useDesktop';
 import { useInputKind } from './useInputKind';
+import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import './app.css';
@@ -234,11 +235,12 @@ function Window({ data }: { data: WindowData }) {
         focusTo('nav');
       }
     },
-  });
+  }, data.status.os === 'macos');
 
   const width = narrow ? 'narrow' : 'wide';
   return (
     <NewsProvider value={news.api}>
+    <OnMac value={data.status.os === 'macos'}>
     <div className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}`} onDragOver={dragOver} onDrop={drop}>
       <TitleRow
         mark={data.view.mark}
@@ -306,6 +308,7 @@ function Window({ data }: { data: WindowData }) {
       )}
       {news.toast}
     </div>
+    </OnMac>
     </NewsProvider>
   );
 }

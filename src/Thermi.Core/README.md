@@ -2,7 +2,7 @@
 
 Everything thermi decides without an OS. Which sensor is the CPU temperature, how a value reads, what the overlay shows and where, whether an edit is allowed and how it is undone, what an agent gets back: all of it lives here, as plain data, so it is tested from recordings of real PCs without any hardware.
 
-It depends on nothing, Windows included: its target framework is `net10.0`, and `RepoRulesTests` keeps it that way. Code that needs a Windows API goes in `src/Thermi.Windows` or `src/Thermi.Sensors.Windows`, and code that needs Linux's in `src/Thermi.Linux` or `src/Thermi.Sensors.Linux`. It keeps 90 % line and branch coverage (`scripts/check.ps1`) and, with `src/Thermi.Cli`, a mutation score of at least 78 % (`scripts/mutation.ps1`), and takes time only from an injected `TimeProvider`.
+It depends on nothing, Windows included: its target framework is `net10.0`, and `RepoRulesTests` keeps it that way. Code that needs a Windows API goes in `src/Thermi.Windows` or `src/Thermi.Sensors.Windows`, code that needs Linux's in `src/Thermi.Linux` or `src/Thermi.Sensors.Linux`, and the Mac's in the `MacOS` projects. It keeps 90 % line and branch coverage (`scripts/check.ps1`) and, with `src/Thermi.Cli`, a mutation score of at least 78 % (`scripts/mutation.ps1`), and takes time only from an injected `TimeProvider`.
 
 | Folder | What lives there |
 | --- | --- |
@@ -28,7 +28,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |
 | `Install` | The install folder's layout, the driver's version, the start at sign-in, the user's own sensor host, installing for everyone. |
-| `Updates` | Manifests, versions, the schedule, when a switch passes or rolls back, the owner's levers, and the channel a Linux PC's repository file names. |
+| `Updates` | Manifests, versions, the schedule, when a switch passes or rolls back, the owner's levers, the Mac's app a channel offers, and the channel a Linux PC's repository file names. |
 | `Messages` | The messages between the overlay and the window. |
 
 Entry points worth knowing:

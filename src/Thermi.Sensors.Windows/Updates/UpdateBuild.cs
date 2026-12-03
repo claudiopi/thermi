@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
 
@@ -19,20 +18,18 @@ internal sealed record UpdateBuild(Uri? From, byte[]? Release, byte[] Backup, IR
     /// <summary>The version an install lays down, as a folder of its own; null for a build of none an update keeps.</summary>
     public ReleaseVersion? Released { get; private init; }
 
-    public string? ReleaseKeyHash => Release is null ? null : Convert.ToHexStringLower(SHA256.HashData(Release));
+    public string? ReleaseKeyHash => UpdateCheck.KeyHash(Release);
 
     public static UpdateBuild Of(Assembly assembly)
     {
-        var metadata = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Where(attribute => attribute.Value is { Length: > 0 })
-            .ToDictionary(attribute => attribute.Key, attribute => attribute.Value!, StringComparer.Ordinal);
+        var metadata = UpdateCheck.Metadata(assembly);
         // A build of no release version, as 1.0.0-dev, names no folder an update could keep, so it never updates itself.
         var released = ReleaseVersion.Parse(BuildVersion.Of(assembly));
         var version = released ?? new ReleaseVersion(0, 0, 0);
         var processor = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-        var from = metadata.TryGetValue("ThermiUpdatesFrom", out var address) && Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri : null;
-        var release = Key(metadata, "ThermiUpdatesKey");
-        var backup = Key(metadata, "ThermiUpdatesBackupKey");
+        var from = UpdateCheck.From(metadata);
+        var release = UpdateCheck.Key(metadata, "ThermiUpdatesKey");
+        var backup = UpdateCheck.Key(metadata, "ThermiUpdatesBackupKey");
         var signers = SignersOf(metadata);
         var updates = UpdatePolicy.Updates(metadata.GetValueOrDefault("ThermiUpdatesFrom"), metadata.GetValueOrDefault("ThermiUpdatesSigners"));
         return released is null || from is null || release is null || backup is null || !updates
@@ -43,21 +40,8 @@ internal sealed record UpdateBuild(Uri? From, byte[]? Release, byte[] Backup, IR
     private static string[]? SignersOf(Dictionary<string, string> metadata) =>
         metadata.TryGetValue("ThermiUpdatesSigners", out var signers) ? UpdatePolicy.Signers(signers) : null;
 
-    public Uri ManifestOf(string channel) => new(From!, $"{channel}.json");
+    public Uri ManifestOf(string channel) => UpdateCheck.ManifestOf(From!, channel);
 
     /// <summary>A manifest's envelope opened with this build's keys, the release key left out once a manifest revoked it.</summary>
-    public ManifestRead Open(byte[] envelope, UpdateState state) =>
-        ManifestEnvelope.Open(envelope, ReleaseKeyHash == state.RevokedKey ? null : Release, Backup);
-
-    private static byte[]? Key(Dictionary<string, string> metadata, string name)
-    {
-        try
-        {
-            return metadata.TryGetValue(name, out var key) ? Convert.FromBase64String(key) : null;
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-    }
+    public ManifestRead Open(byte[] envelope, UpdateState state) => UpdateCheck.Open(envelope, state, Release, ReleaseKeyHash, Backup);
 }

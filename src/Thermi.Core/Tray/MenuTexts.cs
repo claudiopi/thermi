@@ -1,3 +1,4 @@
+using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -12,6 +13,27 @@ public sealed record MenuPlace(ThermiConfig Config, Texts Texts, IFormatProvider
 
     /// <summary>The last snapshot read, which names an item the file leaves nameless.</summary>
     public Snapshot? Known { get; init; }
+}
+
+/// <summary>
+/// What the menus show besides the settings: the hide flag, the file's and the service's state, the last desktop gesture's age,
+/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
+/// </summary>
+public sealed record MenuState(
+    bool HideOverlays,
+    bool FileBroken,
+    ServiceState Service,
+    TimeSpan? SinceGesture,
+    IReadOnlyList<StyleConfig> SavedLooks,
+    bool UpdateReady)
+{
+    public IReadOnlyList<Screen> Screens { get; init; } = [];
+
+    /// <summary>Whether the host can put an overlay's picture on the clipboard, which its menu offers only then.</summary>
+    public bool CanCopy { get; init; } = true;
+
+    /// <summary>Whether the host shows a mirrored overlay's copies, which its menu offers Mirror only then: a Mac shows none.</summary>
+    public bool CanMirror { get; init; } = true;
 }
 
 /// <summary>What each row of <see cref="Menus"/> reads, as every OS's menus show it.</summary>

@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Thermi.Core.Updates;
+using Windows.Win32.Networking.NetworkListManager;
 
 namespace Thermi.Sensors.Windows.Updates;
 
@@ -12,11 +14,14 @@ namespace Thermi.Sensors.Windows.Updates;
 internal sealed record UpdateHost(
     Func<(object? Updates, object? Channel, object? Installed)> PolicyValues, Func<bool> Metered, Action<ProcessStartInfo> Start)
 {
+    private const uint Costly = (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_FIXED | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_VARIABLE
+        | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_OVERDATALIMIT | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_ROAMING;
+
     /// <summary>The service's: the install's choice is the machine's.</summary>
-    public static UpdateHost Windows { get; } = new(() => ReadPolicy(Registry.LocalMachine), Network.Metered, StartProcess);
+    public static UpdateHost Windows { get; } = new(() => ReadPolicy(Registry.LocalMachine), MeteredNetwork, StartProcess);
 
     /// <summary>A per-user install's host's: the install's choice is the user's own, as its MSI wrote it.</summary>
-    public static UpdateHost User { get; } = new(() => ReadPolicy(Registry.CurrentUser), Network.Metered, StartProcess);
+    public static UpdateHost User { get; } = new(() => ReadPolicy(Registry.CurrentUser), MeteredNetwork, StartProcess);
 
     public UpdatePolicy Policy(UpdateBuild build)
     {
@@ -29,6 +34,22 @@ internal sealed record UpdateHost(
         using var policy = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
         using var install = hive.OpenSubKey(UpdatePolicy.InstallKey);
         return (policy?.GetValue(UpdatePolicy.UpdatesValue), policy?.GetValue(UpdatePolicy.ChannelValue), install?.GetValue(UpdatePolicy.UpdatesValue));
+    }
+
+    // Whether Windows counts the network as metered, as a phone's hotspot or a capped plan, where only an urgent version downloads.
+    private static unsafe bool MeteredNetwork()
+    {
+        try
+        {
+            var costs = (INetworkCostManager)new NetworkListManager();
+            costs.GetCost(out var cost, null);
+            return (cost & Costly) != 0;
+        }
+        catch (COMException)
+        {
+            // Without the answer, the network is treated as one that is not: a check is a few hundred bytes either way.
+            return false;
+        }
     }
 
     private static void StartProcess(ProcessStartInfo start) => Process.Start(start)?.Dispose();

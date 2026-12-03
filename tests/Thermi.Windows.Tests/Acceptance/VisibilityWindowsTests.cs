@@ -128,25 +128,29 @@ public sealed class VisibilityWindowsTests : IDisposable
         Assert.Equal(HotkeyFailures.None, trusted);
     }
 
-    // The other app holds the hide hotkey on a thread of its own, as a process of its own would.
+    // The other app holds the hide hotkey on a thread of its own, as a process of its own would. While a row records and
+    // the hotkeys rest, the refusal stays, as on a Mac, so the window still shows which another app holds.
     [Fact]
     public async Task TheHideHotkeyIsCheckedEvenWithEveryOverlayHidden()
     {
         _folder.Write(ThermiConfigJson.Write(new ThermiConfig { Overlays = [new OverlayConfig { Hidden = true }], Hotkeys = Second }));
         var settings = await _folder.LoadedAsync();
-        HotkeyFailures? refused = null;
+        HotkeyFailures? refused = null, resting = null;
 
         TestWindows.OnOwnDesktop(() =>
         {
+            using var window = MutexHolder.Holding(_windowMutex);
             using var other = HotkeyHolder.Holding(Hotkeys.Parse(Second.Toggle)!.Value);
             Assert.True(other.Held);
             using var host = Host(settings);
             host.Start();
             HostRun.Pump(host);
             refused = Hotkeys.Trusted(OverlayHost.AskHotkeyStatus()!.Value, Second);
+            HotkeyRegistry.AskToRest(true);
+            resting = Hotkeys.Trusted(OverlayHost.AskHotkeyStatus()!.Value, Second);
         });
 
-        Assert.Equal(HotkeyFailures.Toggle, refused);
+        Assert.Equal((HotkeyFailures.Toggle, HotkeyFailures.Toggle), (refused, resting));
     }
 
     // While a hotkey's row records, the overlay lets its hotkeys go, so Windows gives the keys to the window; it takes them

@@ -21,9 +21,11 @@ public sealed class ThermiClient
     // Where Linux's packages put thermi-cli.
     internal const string LinuxInstall = "/usr/bin";
 
-    // Where a Mac's installs link thermi-cli: Homebrew's cask on Apple silicon, and the window's fix for an app from the .dmg.
-    internal const string HomebrewInstall = "/opt/homebrew/bin";
-    internal const string LinkedInstall = "/usr/local/bin";
+    /// <summary>Where Homebrew's cask links <c>thermi-cli</c> on a Mac with Apple silicon, which the SDK looks in.</summary>
+    public const string HomebrewInstall = "/opt/homebrew/bin";
+
+    /// <summary>Where thermi's settings window links <c>thermi-cli</c> on a Mac, for an app from the .dmg, which the SDK looks in.</summary>
+    public const string LinkedInstall = "/usr/local/bin";
 
     private readonly Func<string?> _find;
     private readonly ICli _cli;

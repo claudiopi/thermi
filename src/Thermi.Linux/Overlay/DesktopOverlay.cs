@@ -247,18 +247,14 @@ internal sealed class DesktopOverlay : IDisposable
             return;
         }
 
-        var settings = _parts.Settings;
-        var ids = DesktopGestures.PillItems(settings.Config, pill);
-        var drop = DesktopGestures.Separate(
-            settings.Config, Shown.Overlay, pill, shown, Measured(each => ids.Contains(each.Id)), Measured(each => !ids.Contains(each.Id)), screens.Screens);
-        if (DropWrite.Write(settings, Shown.Overlay, drop, _parts.Settle, move: null, _parts.Gestures, OverlayText.UndoSeparate))
+        if (DropWrite.Separate(_parts.Settings, (Shown.Overlay, pill), shown, Measured, screens.Screens, _parts.Settle, _parts.Gestures))
         {
             _parts.RequestPaint();
         }
 
-        (int Width, int Height) Measured(Func<OverlayItem, bool> keep)
+        (int Width, int Height) Measured(Func<string, bool> keep)
         {
-            var (width, height) = _painter.Measure([.. painted.Items.Where(keep)], painted.Look, painted.Scale);
+            var (width, height) = _painter.Measure([.. painted.Items.Where(each => keep(each.Id))], painted.Look, painted.Scale);
             return ((int)Math.Round(width * painted.ToThermi), (int)Math.Round(height * painted.ToThermi));
         }
     }
@@ -363,7 +359,7 @@ internal sealed class DesktopOverlay : IDisposable
     // The open window's marks on the values it edits, the gap a lifted pill leaves, and where a drop onto this overlay joins it.
     private void Mark(Picture picture, OverlayLook look, double scale, (IReadOnlyList<OverlayItem> Items, WindowMarks Window) marks)
     {
-        if (Painted is null)
+        if (Painted is not { } painted)
         {
             return;
         }
@@ -371,7 +367,7 @@ internal sealed class DesktopOverlay : IDisposable
         EditBars.Draw(picture, Places, marks.Items, (marks.Window.Selected, marks.Window.Pointed), _parts.Look.Accent, scale);
         if (Pointer.Drag is { Lifted: true } drag)
         {
-            DropMarks.Gap(picture, new PillBox(drag.Gap.X, drag.Gap.Y, drag.Gap.Width, drag.Gap.Height), scale);
+            DropMarks.Gap(picture, drag.Gap, 1 / painted.ToThermi, scale);
         }
 
         var preview = _parts.Preview;

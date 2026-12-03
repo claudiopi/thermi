@@ -5,7 +5,8 @@ the source of each LGPL library inside (scripts/lgpl-sources.ps1), SHA256SUMS ov
 of each system's files and the command that installs them.
 
 .PARAMETER Folder
-The MSIs, the .deb and .rpm packages and the tarballs, as the workflow's jobs built them.
+The MSIs, the .deb and .rpm packages, the tarballs, and the Mac's .dmg with its app zipped, as the workflow's jobs built
+them.
 
 .PARAMETER Tag
 The release's tag, v<version>.
@@ -25,6 +26,9 @@ A release rather than a preview: each file also under its name with no version, 
 
 .PARAMETER Signed
 The Windows files were signed on Living (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md).
+
+.PARAMETER MacSigned
+The Mac's app was signed with thermi's Developer ID and notarized (scripts/macos-app.ps1).
 #>
 param(
     [Parameter(Mandatory)][string]$Folder,
@@ -33,7 +37,8 @@ param(
     [Parameter(Mandatory)][string]$Repository,
     [Parameter(Mandatory)][string]$Notes,
     [switch]$Stable,
-    [switch]$Signed
+    [switch]$Signed,
+    [switch]$MacSigned
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +46,8 @@ $version = $Tag.Substring(1)
 
 # apt and dnf sort a preview's "~" before the release, but GitHub renames an asset with one, so the files take the tag's "-".
 Get-ChildItem $Folder -File | Where-Object { $_.Name.Contains('~') } | ForEach-Object { Rename-Item $_.FullName $_.Name.Replace('~', '-') }
-$files = @(Get-ChildItem $Folder -File | Where-Object { $_.Name -match '\.(msi|deb|rpm|tar\.gz)$' } | Sort-Object Name)
+$files = @(Get-ChildItem $Folder -File | Where-Object { $_.Name -match '\.(msi|deb|rpm|tar\.gz|dmg|zip)$' } | Sort-Object Name)
+if ($Stable -and -not $MacSigned) { throw 'A release''s Mac app goes out notarized: give -MacSigned.' }
 
 function Find-File([string]$Pattern) {
     $found = @($files | Where-Object { $_.Name -match $Pattern })
@@ -62,6 +68,8 @@ $debArm = @{ thermi = Find-File '^thermi_.*_arm64\.deb$' }
 $rpm = @{ sensors = Find-File '^thermi-sensors-.*\.x86_64\.rpm$'; thermi = Find-File '^thermi-[0-9].*\.x86_64\.rpm$' }
 $rpmArm = @{ thermi = Find-File '^thermi-[0-9].*\.aarch64\.rpm$' }
 $tarball = @{ x64 = Find-File '-linux-x64\.tar\.gz$'; arm64 = Find-File '-linux-arm64\.tar\.gz$' }
+$dmg = Find-File '-macos-arm64\.dmg$'
+[void](Find-File '-macos-arm64\.zip$')
 
 # The version and an rpm's release number out of each name: thermi-1.2.3-x64.msi, thermi_1.2.3_amd64.deb and
 # thermi-1.2.3-1.x86_64.rpm are thermi-x64.msi, thermi_amd64.deb and thermi.x86_64.rpm.
@@ -98,9 +106,26 @@ $lines = @(
     "| 🎩 Fedora | $(Get-Link $rpm.thermi 'x86_64') · $(Get-Link $rpmArm.thermi 'aarch64') | " +
     "Open ``$($rpm.thermi)``, or ``sudo dnf install ./$($rpm.thermi)``. For a box with no screen, ``$($rpm.sensors)`` alone. |"
     "| 🏔️ Arch | $(Get-Link $tarball.x64 'x86_64') · $(Get-Link $tarball.arm64 'aarch64') | Below: the AUR's ``thermi-bin`` takes signed releases only. |"
+    if ($MacSigned) {
+        # Opened from the .dmg itself, thermi registers nothing to start at login.
+        "| 🍎 macOS 15+, Apple silicon | $(Get-Link $dmg 'arm64') | Open the ``.dmg``, drag thermi to Applications, " +
+        'and open thermi from Applications, not from the `.dmg` window. |'
+    }
+    else {
+        # Gatekeeper opens a downloaded app signed ad hoc only once the person allows it: taking the download's quarantine
+        # off is one command, where macOS 15's settings take a refused open, an administrator's password and a second open.
+        # Only before the first open: once Gatekeeper has refused the app, macOS keeps the bundle from changes, and holds its
+        # next starts while the refusal's dialog is open. Opened from the .dmg itself, thermi registers nothing to start at
+        # login.
+        "| 🍎 macOS 15+, Apple silicon | $(Get-Link $dmg 'arm64') | Open the ``.dmg``, drag thermi to Applications and, " +
+        'before you first open it, run `xattr -dr com.apple.quarantine /Applications/thermi.app` in Terminal, as it is unsigned for now. ' +
+        'Then open thermi from Applications, not from the `.dmg` window. If macOS already refused it, choose ' +
+        '**System Settings → Privacy & Security → Open Anyway**, or close its dialog, delete thermi and drag it to Applications again. |'
+    }
     ''
     'On Arm64, take the same files with `arm64` or `aarch64` in their names. ' +
-    'Check a download against `SHA256SUMS` with `sha256sum -c SHA256SUMS --ignore-missing`.'
+    'Check a download against `SHA256SUMS` with `sha256sum -c SHA256SUMS --ignore-missing`, ' +
+    'on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.'
     ''
     "What thermi connects to, and how its releases are to be signed: the [code signing policy](https://github.com/$Repository#code-signing-policy)."
     ''

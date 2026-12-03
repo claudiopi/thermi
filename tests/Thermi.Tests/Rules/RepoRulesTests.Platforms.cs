@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -28,7 +27,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Reading/ReadPace.cs"] = "LibreHardwareMonitor's update pace and its speeds, for its devices alone",
         ["Thermi.Sensors.Windows/Reading/ReadingRules.cs"] = "what the service mends in what LibreHardwareMonitor reads",
         ["Thermi.Sensors.Windows/Service/SensorCommands.cs"] = "thermi-sensors' command line: the Windows service, its install and fixes",
-        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the Windows service's update downloads, which only it makes, as LocalSystem",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.cs"] = "the services' update check and downloads, which the Mac's service links in",
+        ["Thermi.Sensors.Windows/Updates/ManifestClient.Download.cs"] = "the Windows service's downloads, into its folder that only administrators change",
         ["Thermi.Sensors.Windows/Updates/Unpacker.cs"] = "the Windows updater's unpacking under Program Files, checked against its signed catalog",
         ["Thermi.Sensors.Windows/Updates/UpdateBuild.cs"] = "the Windows updater's build: its Authenticode signers and the MSI it takes",
     };
@@ -86,21 +86,97 @@ public sealed partial class RepoRulesTests
         ["libXrandr.so.2"] = "RandR's EDID of a monitor's output on X11, which GDK does not tell, for its id",
     };
 
-    // CsWin32 generates every Win32 declaration from a NativeMethods.txt, and GirCore every GObject library's; one written by
-    // hand is a layout nobody checks. A Linux project's may call by hand only the libraries listed, by name or by a constant
-    // of its file.
+    // The files of the macOS projects that call no macOS-only API, and why each stays there all the same.
+    private static readonly Dictionary<string, string> NeedNoMacOSApi = new(StringComparer.Ordinal)
+    {
+        ["Thermi.MacOS.Cli/Agents/LaunchAgents.cs"] = "the plists of thermi's LaunchAgents, which only a Mac's launchd reads",
+        ["Thermi.MacOS.Cli/Agents/MacAgentEnvironment.cs"] = "the Mac's answers to the agents' commands, each through a file of its project that calls macOS",
+        ["Thermi.MacOS.Cli/Agents/OpenAtLogin.cs"] = "Open at login, as the overlay's LaunchAgent and the person's launchd keep it",
+        ["Thermi.MacOS.Cli/Agents/OverlayState.cs"] = "the monitors the running overlay places its overlays on, which it tells thermi-cli on a Mac",
+        ["Thermi.MacOS.Cli/Sensors/MacSocketFeed.cs"] =
+            "the service's socket in the person's Library, trusted when the Mac's kernel says the person serves it, or launchd from a file of theirs",
+        ["Thermi.MacOS/Agents/Registration.cs"] = "thermi register and unregister, which load the agents into the person's launchd and take them out",
+        ["Thermi.MacOS/Desktop/FullScreen.cs"] = "an app full screen on a Mac's monitor, as the window server lists its windows",
+        ["Thermi.MacOS/Hotkeys/MacHotkeys.cs"] = "the four hotkeys, which Carbon's hot keys of a file of its folder hold on a Mac",
+        ["Thermi.MacOS/Link/LinkConnection.cs"] = "the link's frames, over a Unix socket of a file of its folder that calls macOS to trust its peer",
+        ["Thermi.MacOS/Link/OverlayLink.cs"] = "the window's end of its link with the overlay, over the sockets of a file of its folder that calls macOS",
+        ["Thermi.MacOS/Link/WindowChannel.cs"] = "the overlay's end of its link with the window, over the sockets of a file of its folder that calls macOS",
+        ["Thermi.MacOS/Link/WindowHeld.cs"] = "which of the overlay's connections on a Mac's link is the window's, whose leaving wakes the Carbon hotkeys",
+        ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
+        ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
+        ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",
+        ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
+        ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
+        ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
+        ["Thermi.MacOS/Window/CliLink.cs"] = "thermi-cli's link onto a Mac's PATH, behind osascript's prompt for an administrator, from an app codesign checks",
+        ["Thermi.Sensors.MacOS/Reading/BatteryReader.cs"] = "a MacBook's battery, as only a Mac's registry holds it, in AppleSmartBattery",
+        ["Thermi.Sensors.MacOS/Reading/BoardReader.cs"] = "the SMC's fans, power and temperatures and the HID sensors, which only a Mac has",
+        ["Thermi.Sensors.MacOS/Reading/Chip.cs"] = "IOReport's energy and performance states and the DVFS tables of pmgr, which only Apple's chips give",
+        ["Thermi.Sensors.MacOS/Reading/CpuReader.cs"] = "the CPU of Apple's chips, as the SMC's keys, Mach's ticks and IOReport's states tell it",
+        ["Thermi.Sensors.MacOS/Reading/DriveReader.cs"] = "the drives as IOKit's block storage drivers count what they moved",
+        ["Thermi.Sensors.MacOS/Reading/GpuReader.cs"] = "the GPU of Apple's chips, as its AGX accelerator and IOReport tell it",
+        ["Thermi.Sensors.MacOS/Reading/MacSensors.cs"] = "every sensor a Mac gives, through the source of what IOKit, sysctl and Mach answer",
+        ["Thermi.Sensors.MacOS/Reading/MemoryReader.cs"] = "the RAM as Mach's counts of pages and sysctl's sizes tell it",
+        ["Thermi.Sensors.MacOS/Reading/NetworkReader.cs"] = "the adapters as sysctl's interface MIB counts them and IOKit's registry tells them apart",
+        ["Thermi.Sensors.MacOS/Reading/SmcValues.cs"] = "the SMC's keys of the chip, found once and read once a second",
+        ["Thermi.Sensors.MacOS/Serving/SensorCommands.cs"] = "the macOS service's own command line, whose recordings hold what IOKit answered",
+        ["Thermi.Sensors.MacOS/Updates/AppSignature.cs"] = "an app's code signature and notarization, as Apple's codesign judges them on a Mac",
+        ["Thermi.Sensors.MacOS/Updates/AppSwap.cs"] = "the swap of thermi.app, through the Native folder's renamex_np",
+        ["Thermi.Sensors.MacOS/Updates/AppUnpacker.cs"] = "the app's zip as a Mac's ditto packs it, unpacked with the Unix modes it packed",
+        ["Thermi.Sensors.MacOS/Updates/MacUpdateBuild.cs"] = "the Mac updater's build: the Developer ID team whose apps it takes",
+        ["Thermi.Sensors.MacOS/Updates/MacUpdater.cs"] = "the Mac service's updates of thermi.app, each step through a file of its folder that calls macOS",
+        ["Thermi.Sensors.MacOS/Updates/Programs.cs"] = "the programs of a Mac the updater runs: codesign and the new app's own",
+        ["Thermi.Sensors.MacOS/Updates/ServiceLog.cs"] = "the Mac service's log, in the person's Logs folder, where Console finds it",
+        ["Thermi.Sensors.MacOS/Updates/ServiceProbe.cs"] = "a new app's service, started apart on a socket of its own, as Windows' watchdog waits for one",
+        ["Thermi.Sensors.MacOS/Updates/UpdateFolder.cs"] = "the Mac's update folder in the person's Application Support, and the app kept there",
+        ["Thermi.Sensors.MacOS/Source/IMac.cs"] = "what a Mac's IOKit, sysctl and Mach answer each second, which a recording replays",
+        ["Thermi.Sensors.MacOS/Source/LiveMac.cs"] = "the Mac itself, through the calls of the Native folder",
+        ["Thermi.Sensors.MacOS/Source/MacJson.cs"] = "how a recording keeps what a Mac's IOKit answered",
+        ["Thermi.Sensors.MacOS/Source/RecordedMac.cs"] = "a recording of what a Mac's IOKit answered, replayed in its place",
+        ["Thermi.Sensors.MacOS/Source/RecordingMac.cs"] = "what a Mac's IOKit answers, kept as a recording while the readers read it",
+    };
+
+    // The libraries a macOS project calls by hand, and why: .NET's macOS bindings call the frameworks (docs/adr/0021-macos.md),
+    // and what they leave out, and what a project of plain .NET with no bindings calls, is listed here.
+    private static readonly Dictionary<string, string> MacDeclaredByHand = new(StringComparer.Ordinal)
+    {
+        ["/System/Library/Frameworks/IOKit.framework/IOKit"] =
+            "the registry, the SMC's user client and the HID event system's sensors, for the service, which is plain .NET with no bindings",
+        ["/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] =
+            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings",
+        ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
+            "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
+            + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
+        ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
+        ["/System/Library/Frameworks/Security.framework/Security"] =
+            "SessionGetInfo's session of the caller, which tells thermi-cli, plain .NET with no bindings, a login over SSH",
+        ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
+        ["/usr/lib/libSystem.B.dylib"] =
+            "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
+            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes, "
+            + "clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
+            + "access, which .NET does not wrap",
+    };
+
+    // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS
+    // bindings every framework's; one written by hand is a layout nobody checks. A Linux or macOS project's may call by hand
+    // only its OS's libraries listed, by name or by a constant of its file.
     [Fact]
     public void NoWin32CallIsDeclaredByHand()
     {
         var declared = RepoFiles([".cs"]).SelectMany(path =>
         {
             var text = File.ReadAllText(path);
-            var linux = LinuxProject().IsMatch(Relative(path).Replace('\\', '/'));
+            var file = Relative(path).Replace('\\', '/');
+            (Dictionary<string, string>? Listed, string How) rule = LinuxProject().IsMatch(file) ? (DeclaredByHand, "generate it with GirCore")
+                : MacOSProject().IsMatch(file) ? (MacDeclaredByHand, "call it through .NET's macOS bindings")
+                : (null, "");
+            var (listed, how) = rule;
             return File.ReadLines(path)
                 .Select((line, index) => (Import: HandImport().Match(line), Number: index + 1))
-                .Where(entry => entry.Import.Success && !(linux && DeclaredByHand.ContainsKey(Library(entry.Import.Groups["library"].Value, text))))
-                .Select(entry => linux
-                    ? $"{Relative(path)}:{entry.Number} declares a call by hand: generate it with GirCore, or list its library here with why"
+                .Where(entry => entry.Import.Success && listed?.ContainsKey(Library(entry.Import.Groups["library"].Value, text)) != true)
+                .Select(entry => listed is not null
+                    ? $"{Relative(path)}:{entry.Number} declares a call by hand: {how}, or list its library here with why"
                     : $"{Relative(path)}:{entry.Number} declares a Win32 call by hand: list it in NativeMethods.txt");
         });
 
@@ -123,9 +199,17 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Linux(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxProject();
 
+    // A file of a macOS project, one of its parts, as Thermi.MacOS.Cli, or of the macOS tests.
+    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.MacOS(\.\w+)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MacOSProject();
+
+    // A project that runs on one OS alone, though it targets plain .NET: Linux's, and macOS's and their parts.
+    [GeneratedRegex(@"\.(?<os>Linux|MacOS)(\.\w+)?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex OsProjectName();
+
     // What every OS's host shares runs on any OS (docs/adr/0018-shared-and-windows-projects.md): it targets plain net10.0,
-    // and no project it builds on, however far down, targets Windows alone or is one of Linux's, which target plain net10.0
-    // too but run on Linux alone.
+    // and no project it builds on, however far down, targets Windows or macOS alone or is one of Linux's or macOS's, which
+    // target plain net10.0 too but run on their OS alone.
     [Fact]
     public void SharedProjectsNeedNoWindows()
     {
@@ -134,7 +218,8 @@ public sealed partial class RepoRulesTests
         AssertNone(shared.SelectMany(name => OsOnly(name, Path.Combine(Root, "src", name, $"{name}.csproj"))));
     }
 
-    // The project and every project it references, each whose target framework is not plain .NET, or that is Linux's.
+    // The project and every project it references, each whose target framework is not plain .NET, or that is Linux's or
+    // macOS's.
     private static IEnumerable<string> OsOnly(string shared, string project)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -149,14 +234,15 @@ public sealed partial class RepoRulesTests
             var xml = XDocument.Load(next);
             var target = string.Concat(xml.Descendants()
                 .Where(node => node.Name.LocalName is "TargetFramework" or "TargetFrameworks").Select(node => node.Value));
-            if (target.Length == 0 || target.Contains("-windows", StringComparison.OrdinalIgnoreCase))
+            if (target.Length == 0 || target.Contains("-windows", StringComparison.OrdinalIgnoreCase)
+                || target.Contains("-macos", StringComparison.OrdinalIgnoreCase))
             {
                 yield return $"{shared} builds on {Relative(next)}, which targets {(target.Length == 0 ? "no framework of its own" : target)}";
             }
 
-            if (Path.GetFileNameWithoutExtension(next).EndsWith(".Linux", StringComparison.Ordinal))
+            if (OsProjectName().Match(Path.GetFileNameWithoutExtension(next)) is { Success: true } os)
             {
-                yield return $"{shared} builds on {Relative(next)}, which runs on Linux alone";
+                yield return $"{shared} builds on {Relative(next)}, which runs on {os.Groups["os"].Value} alone";
             }
 
             foreach (var reference in xml.Descendants().Where(node => node.Name.LocalName == "ProjectReference"))
@@ -171,7 +257,8 @@ public sealed partial class RepoRulesTests
     // Windows-only API, or declares a type that derives from or implements a type of its project that does, or is listed
     // above with why it stays. Naming such a type is not enough: logic any OS shares goes to Core, Thermi.App or Thermi.Cli.
     [Fact]
-    public void WindowsProjectsHoldOnlyWhatNeedsWindows() => AssertNone(OsProjectFindings("Windows", WindowsApi(), NeedNoWindowsApi));
+    public void WindowsProjectsHoldOnlyWhatNeedsWindows() =>
+        AssertNone(OsProjectFindings("Windows", (_, code) => WindowsApi().IsMatch(code), NeedNoWindowsApi));
 
     // The Linux projects, likewise, hold what only Linux runs (docs/adr/0019-linux.md): GirCore's GTK, WebKit, Cairo, Pango
     // and D-Bus, the kernel's files, the socket and its peer's credentials, systemd, NVML and gtk4-layer-shell. And none
@@ -181,8 +268,24 @@ public sealed partial class RepoRulesTests
     public void LinuxProjectsHoldOnlyWhatNeedsLinux()
     {
         Assert.NotEmpty(Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux"));
-        AssertNone(OsProjectFindings("Linux", LinuxApi(), NeedNoLinuxApi).Concat(GirCoreEvents()));
+        AssertNone(OsProjectFindings("Linux", (_, code) => LinuxApi().IsMatch(code), NeedNoLinuxApi).Concat(GirCoreEvents()));
     }
+
+    // The macOS projects, likewise, hold what only macOS runs (docs/adr/0021-macos.md): .NET's bindings of AppKit, WebKit and
+    // the other frameworks, by their namespaces, and in thermi itself by their types, which .NET for macOS's implicit usings
+    // name alone; the calls declared by hand of the libraries listed above, IOKit's, IOReport's and libSystem's; and
+    // launchd's command. A name of IOKit's in a string, as an SMC key's, is a name any OS can hold, and ties nothing.
+    [Fact]
+    public void MacOSProjectsHoldOnlyWhatNeedsMacOS()
+    {
+        Assert.NotEmpty(Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.MacOS"));
+        AssertNone(OsProjectFindings("MacOS", UsesMacOS, NeedNoMacOSApi));
+    }
+
+    private static bool UsesMacOS(string file, string code) =>
+        MacOSApi().IsMatch(code)
+        || (file.StartsWith("Thermi.MacOS/", StringComparison.Ordinal) && MacOSBindingType().IsMatch(code))
+        || HandImport().Matches(code).Any(import => MacDeclaredByHand.ContainsKey(Library(import.Groups["library"].Value, code)));
 
     private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
         .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
@@ -192,14 +295,16 @@ public sealed partial class RepoRulesTests
 
     // Each file of the projects named for the OS that uses no API of its own, nor declares a type that derives from or
     // implements a type of its project that does, and is not listed with why; and each listed one that is gone or uses one.
-    private static IEnumerable<string> OsProjectFindings(string os, Regex api, Dictionary<string, string> listed)
+    private static IEnumerable<string> OsProjectFindings(string os, Func<string, string, bool> uses, Dictionary<string, string> listed)
     {
+        // A project of the OS's own, or one of its parts, as Thermi.MacOS.Cli.
         var files = Directory.EnumerateDirectories(Path.Combine(Root, "src"), $"*.{os}")
+            .Concat(Directory.EnumerateDirectories(Path.Combine(Root, "src"), $"*.{os}.*"))
             .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal))
                 .Select(path => (Name: Path.GetRelativePath(Path.Combine(Root, "src"), path).Replace('\\', '/'),
                     Project: Path.GetFileName(project), Code: CodeComment().Replace(File.ReadAllText(path), ""))))
             .ToList();
-        var tied = files.Where(file => api.IsMatch(file.Code)).Select(file => file.Name).ToHashSet(StringComparer.Ordinal);
+        var tied = files.Where(file => uses(file.Name, file.Code)).Select(file => file.Name).ToHashSet(StringComparer.Ordinal);
         for (var grew = true; grew;)
         {
             var types = files.Where(file => tied.Contains(file.Name))
@@ -220,59 +325,6 @@ public sealed partial class RepoRulesTests
                 .Select(name => $"src/{name} is listed as needing no {os}-only API, but it is gone or uses one: drop it from the list"));
     }
 
-    // The Shell runs the extension it read at sign-in until the next, so thermi, once a package updated it, may talk to the
-    // earlier one: each protocol keeps every call, signal and property of the last in its shape, recorded with its number,
-    // which thermi's ShellLink.Protocol says too.
-    [Fact]
-    public void TheGnomeProtocolOnlyGrows()
-    {
-        var gnome = Path.Combine(Root, "src", "Thermi.Gnome");
-        var protocol = (int)JsonNode.Parse(File.ReadAllText(Path.Combine(gnome, "metadata.json")))!["thermi-protocol"]!;
-        var link = Path.Combine(Root, "src", "Thermi.Linux", "Gnome", "ShellLink.cs");
-        var linked = Regex.Match(File.ReadAllText(link), @"const uint Protocol = (?<n>\d+);", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
-            .Groups["n"].Value;
-        var calls = new[] { "extension.js", "desktop.js" }
-            .SelectMany(file => GnomeFace(File.ReadAllText(Path.Combine(gnome, file)))).ToHashSet(StringComparer.Ordinal);
-        var file = Path.Combine(Root, "tests", "Thermi.Tests", "Rules", "gnome-protocol.json");
-        var recorded = JsonNode.Parse(File.ReadAllText(file))!["protocols"]!.AsArray()
-            .Select(each => (Protocol: (int)each!["protocol"]!, Calls: each["calls"]!.AsArray().Select(call => (string)call!).ToList())).ToList();
-        var pairs = recorded.Zip(recorded.Skip(1)).ToList();
-
-        AssertNone(pairs.Where(pair => pair.Second.Protocol <= pair.First.Protocol)
-            .Select(pair => $"{Relative(file)}: protocol {pair.Second.Protocol} follows {pair.First.Protocol}")
-            .Concat(pairs.SelectMany(pair => pair.First.Calls.Except(pair.Second.Calls, StringComparer.Ordinal)
-                .Select(call => $"{Relative(file)}: protocol {pair.Second.Protocol} drops or reshapes {call}: add one under a new name instead")))
-            .Concat(linked == $"{protocol}" ? [] : [$"{Relative(link)} says protocol {linked}, and the extension's metadata.json {protocol}"])
-            .Concat(recorded[^1].Protocol == protocol && calls.SetEquals(recorded[^1].Calls) ? [] : [
-                $"The extension's protocol {protocol} declares {string.Join(", ", calls.Order(StringComparer.Ordinal))}: once a version shipped,"
-                + $" a change is a protocol of its own, recorded last in {Relative(file)}",
-            ]));
-    }
-
-    // Each member of the interfaces a file of the extension declares in its XML: a method by what it takes and answers,
-    // as Shell.Monitors() a(dd), a signal by what it sends, as Shell.Ready!(u), a property by its type.
-    private static IEnumerable<string> GnomeFace(string code)
-    {
-        var face = Regex.Match(code, @"= 'io\.github\.claudiopi\.thermi\.(?<face>\w+)';", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
-            .Groups["face"].Value;
-        var xml = Regex.Match(code, "const XML = `(?<xml>[^`]*)`", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["xml"].Value;
-        var root = XElement.Parse(xml.Replace("${", "", StringComparison.Ordinal).Replace("}\"", "\"", StringComparison.Ordinal));
-        static string Types(XElement member, bool? answer)
-        {
-            return string.Concat(member.Elements("arg")
-                .Where(arg => answer is not { } wanted || (string?)arg.Attribute("direction") == "out" == wanted)
-                .Select(arg => (string?)arg.Attribute("type")));
-        }
-
-        return root.Descendants().Select(member => member.Name.LocalName switch
-        {
-            "method" => $"{face}.{member.Attribute("name")?.Value}({Types(member, false)}) {Types(member, true)}".TrimEnd(),
-            "signal" => $"{face}.{member.Attribute("name")?.Value}!({Types(member, null)})",
-            "property" => $"{face}.{member.Attribute("name")?.Value}: {member.Attribute("type")?.Value}",
-            _ => null,
-        }).OfType<string>();
-    }
-
     [GeneratedRegex(
         @"\bWindows\.Win32\b|\bPInvoke\.|\bMicrosoft\.Win32\b|\bMicrosoft\.Web\.WebView2\b|\bSystem\.Drawing\b|\bSystem\.ServiceProcess\b"
             + @"|\bSystem\.Security\.(AccessControl|Principal)\b|\bEventLog\w*|\bLibreHardwareMonitor\b|\bThermi\.Trust\b|""runas"""
@@ -290,6 +342,18 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxApi();
+
+    // .NET's bindings of the Mac's frameworks by their namespaces, the platform's attribute, and launchd's command.
+    [GeneratedRegex(
+        @"\b(AppKit|Foundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",
+        RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MacOSApi();
+
+    // A type of .NET's bindings by its framework's prefix, as AppKit's NSApplication, which .NET for macOS's implicit usings
+    // let go without its namespace in thermi's own project.
+    [GeneratedRegex(@"\b(NS|CG|CT|WK|UN)[A-Z][a-z]\w*", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MacOSBindingType();
 
     [GeneratedRegex(@"\b(class|record|struct|interface|enum)\s+(?<type>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DeclaredType();

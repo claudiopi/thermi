@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { CatalogView, SensorKind } from '../bridge/bridge.g';
 import { bridge, type WindowData } from '../bridge/useWindow';
 import { Button, Chips, Dropdown, Icon, Panel, SearchField, ToggleChip } from '../kit';
+import { useCommandHeld } from '../app/onMac';
 import { overlayName } from '../list/rows';
 import { useText, type TextKey } from '../texts/Texts';
 import { CatalogRows } from './CatalogRows';
@@ -108,6 +109,7 @@ function useSaidCount(typed: string, view: CatalogView | null, announce: (text: 
 
 function CatalogBody({ data, ask, onClose, onAdd, announce }: CatalogProps & { ask: CatalogAsk }) {
   const t = useText();
+  const commandHeld = useCommandHeld();
   const countId = useId();
   const search = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -166,7 +168,7 @@ function CatalogBody({ data, ask, onClose, onAdd, announce }: CatalogProps & { a
     }
   };
   const handleSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
-    const key = event.key === 'Enter' && event.ctrlKey ? 'Control+Enter' : event.key;
+    const key = event.key === 'Enter' && commandHeld(event) ? 'Control+Enter' : event.key;
     const { act, waiting: left } = searchKey(key, typed, { fresh, first: first !== undefined }, waiting.current);
     waiting.current = left;
     if (act !== null) {

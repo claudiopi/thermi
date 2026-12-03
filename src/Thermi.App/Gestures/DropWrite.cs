@@ -57,4 +57,24 @@ internal static class DropWrite
         undo?.Add(drop.Kind, before, after, named);
         return true;
     }
+
+    /// <summary>
+    /// "Separate" from the overlay's menu: <paramref name="asked"/>'s pill made an overlay of its own beside the overlay
+    /// <paramref name="shown"/>, its items and the rest each the size <paramref name="measured"/> gives them on the screen,
+    /// written and offered for undo; true when the settings took it.
+    /// </summary>
+    public static bool Separate(
+        Settings settings,
+        (int Overlay, string Pill) asked,
+        PixelRect shown,
+        Func<Func<string, bool>, (int Width, int Height)> measured,
+        IReadOnlyList<Screen> screens,
+        Func<ThermiConfig, ThermiConfig, EditResult> settle,
+        GestureUndo? undo)
+    {
+        var ids = DesktopGestures.PillItems(settings.Config, asked.Pill);
+        var drop = DesktopGestures.Separate(
+            settings.Config, asked.Overlay, asked.Pill, shown, measured(ids.Contains), measured(id => !ids.Contains(id)), screens);
+        return Write(settings, asked.Overlay, drop, settle, move: null, undo, OverlayText.UndoSeparate);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Drawing;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 
@@ -15,14 +16,18 @@ internal static class DropMarks
     private const double GapLine = 140 / 255.0;
     private static readonly Rgb Gray = new(128, 128, 128);
 
-    /// <summary>Clears the pill at <paramref name="pill"/> and leaves an empty slot of its size.</summary>
-    public static void Gap(Picture picture, PillBox pill, double scale)
+    /// <summary>
+    /// Clears the pill at <paramref name="gap"/>, in thermi's pixels, <paramref name="perPixel"/> of the picture's each, and
+    /// leaves an empty slot of its size.
+    /// </summary>
+    public static void Gap(Picture picture, RectangleF gap, double perPixel, double scale)
     {
-        if (pill.Width <= 0 || pill.Height <= 0)
+        if (gap.Width <= 0 || gap.Height <= 0)
         {
             return;
         }
 
+        var pill = new PillBox(gap.X * perPixel, gap.Y * perPixel, gap.Width * perPixel, gap.Height * perPixel);
         using var cr = new Cairo.Context(picture.Surface);
         cr.Operator = Cairo.Operator.Clear;
         cr.Rectangle(pill.Left - 1, pill.Top - 1, pill.Width + 2, pill.Height + 2);

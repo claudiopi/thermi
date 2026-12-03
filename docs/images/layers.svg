@@ -45,11 +45,12 @@
     <text class="proj" x="60" y="340" fill="#79c0ff">Thermi.Windows</text><text class="desc" x="194" y="340">Win32, GDI+</text>
     <text class="proj" x="60" y="364" fill="#79c0ff">Thermi.Linux</text><text class="desc" x="176" y="364">Cairo, layer shell, X11</text>
     <text class="proj" x="60" y="388" fill="#79c0ff">Thermi.Gnome</text><text class="desc" x="176" y="388">Shell extension (D-Bus)</text>
+    <text class="proj" x="60" y="412" fill="#79c0ff">Thermi.MacOS</text><text class="desc" x="176" y="412">AppKit, menu bar</text>
 
     <rect x="400" y="284" width="340" height="142" rx="12" fill="#14243a" stroke="#2f81f7"/>
     <text class="box-title" x="420" y="314">Settings window</text>
     <text class="proj" x="420" y="340" fill="#79c0ff">Thermi.Settings.Web</text><text class="desc" x="584" y="340">React + Fluent</text>
-    <text class="desc" x="420" y="364">in WebView2 · WebKitGTK</text>
+    <text class="desc" x="420" y="364">in WebView2 · WebKitGTK · WKWebView</text>
     <text class="proj" x="420" y="388" fill="#79c0ff">Thermi.Settings.Types</text>
     <text class="desc" x="420" y="410">writes its TypeScript from Core</text>
 
@@ -74,7 +75,7 @@
   <text class="proj" x="60" y="624" fill="#f2cc60" font-size="15">Thermi.Core</text>
   <text class="desc" x="190" y="624">which sensor is which · how a value reads and colors · what the overlay shows and where</text>
   <text class="desc" x="60" y="650">settings and their undo · the agents' rules · FPS and its lows · versions of updates</text>
-  <text class="desc" x="60" y="674">tested from recordings of real PCs, Windows and Linux</text>
+  <text class="desc" x="60" y="674">tested from recordings of real PCs: Windows, Linux and macOS</text>
 
   <!-- arrow: readings up -->
   <line x1="1146" y1="760" x2="1146" y2="290" stroke="#8b98a9" stroke-width="2" marker-end="url(#up)"/>
@@ -84,27 +85,36 @@
   <rect x="24" y="712" width="1100" height="150" rx="16" fill="none" stroke="#f85149" stroke-dasharray="6 5" opacity="0.55"/>
   <text class="lane-label" x="40" y="738" fill="#ff7b72">thermi-sensors · THE ONLY ONE THAT MAY READ AS ADMIN</text>
   <g>
-    <rect x="40" y="750" width="520" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
+    <rect x="40" y="750" width="340" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
     <text class="proj" x="60" y="780" fill="#ffa198">Thermi.Sensors.Windows</text>
     <text class="desc" x="60" y="804">LibreHardwareMonitor, FPS by ETW</text>
     <text class="desc" x="60" y="828">a SYSTEM service, or as you per user</text>
 
-    <rect x="580" y="750" width="520" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
-    <text class="proj" x="600" y="780" fill="#ffa198">Thermi.Sensors.Linux</text>
-    <text class="desc" x="600" y="804">hwmon, /proc, NVML</text>
-    <text class="desc" x="600" y="828">systemd, its own user, no capability</text>
+    <rect x="400" y="750" width="340" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
+    <text class="proj" x="420" y="780" fill="#ffa198">Thermi.Sensors.Linux</text>
+    <text class="desc" x="420" y="804">hwmon, /proc, NVML</text>
+    <text class="desc" x="420" y="828">systemd, its own user, no capability</text>
+
+    <rect x="760" y="750" width="340" height="96" rx="12" fill="#2d1719" stroke="#f85149"/>
+    <text class="proj" x="780" y="780" fill="#ffa198">Thermi.Sensors.MacOS</text>
+    <text class="desc" x="780" y="804">IOKit, SMC, IOReport, no root</text>
+    <text class="desc" x="780" y="828">a LaunchAgent, as you</text>
   </g>
 
   <!-- Lane 6: OS -->
   <text class="lane-label" x="40" y="890">THE OS AND THE HARDWARE</text>
   <g>
-    <rect x="40" y="902" width="520" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
+    <rect x="40" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
     <text class="box-title" x="60" y="930">Windows 10 and 11</text>
     <text class="desc" x="60" y="954">PawnIO driver, ETW, Win32</text>
 
-    <rect x="580" y="902" width="520" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
-    <text class="box-title" x="600" y="930">Linux</text>
-    <text class="desc" x="600" y="954">kernel drivers, Wayland, X11, D-Bus</text>
+    <rect x="400" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text class="box-title" x="420" y="930">Linux</text>
+    <text class="desc" x="420" y="954">kernel drivers, Wayland, X11, D-Bus</text>
+
+    <rect x="760" y="902" width="340" height="66" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text class="box-title" x="780" y="930">macOS 15 and later</text>
+    <text class="desc" x="780" y="954">Apple silicon, launchd, AppKit</text>
   </g>
   <text class="desc" x="40" y="1000">CPU · GPU · RAM · drives · fans · the game's frames</text>
 

@@ -9,6 +9,12 @@ namespace Thermi.Core.Placement;
 /// <summary>A desktop gesture's outcome: its kind, which names its undo, and its edit, refused as any edit can be.</summary>
 public sealed record DesktopDrop(GestureKind Kind, EditResult Result);
 
+/// <summary>A press on an overlay: where the cursor went down, and where the overlay's top-left corner was then.</summary>
+public sealed record Press(Position Cursor, Position Overlay);
+
+/// <summary>How far, in pixels on each axis, the cursor may move before a press is a drag: the system's drag distance.</summary>
+public readonly record struct DragDistance(int Width, int Height);
+
 /// <summary>What a held press takes: the pill of <see cref="Item"/>, or, <see cref="Alone"/>, that item off its pill.</summary>
 public sealed record Carried(string Item, bool Alone = false);
 

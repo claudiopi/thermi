@@ -126,6 +126,62 @@ public sealed class OverlayTipsTests
         Assert.Equal(TimeSpan.FromMilliseconds(60_600), clock.Running);
     }
 
+    // Where the OS has no counters of it, a critical CPU value's tooltip names the busiest program over the 2 s between two
+    // reads, every process of its name counted together; one that started or ended between them counts for nothing, a
+    // program that used under 1 % of every core is none, and reads with no time between them make no rate.
+    [Fact]
+    public void TheBusiestProgramCountsEveryProcessOfItsName()
+    {
+        var spent = 2.0 * Environment.ProcessorCount;
+        IReadOnlyList<BusiestNow.ProcessTime> listed =
+            [new(1, "thermi", default), new(2, "chrome", default), new(3, "chrome", default), new(4, "make", default)];
+        using var busiest = new BusiestNow(_time, () => listed);
+
+        var first = busiest.Read();
+        Pass(2000);
+        listed = [Used(1, "thermi", 0.3), Used(2, "chrome", 0.2), Used(3, "chrome", 0.2), Used(5, "ld", 0.9)];
+        var loaded = busiest.Read();
+        Pass(2000);
+        listed = [Used(1, "thermi", 0.304), Used(2, "chrome", 0.204), Used(3, "chrome", 0.204)];
+        var idle = busiest.Read();
+        var still = busiest.Read();
+
+        Assert.Null(first);
+        Assert.Null(still);
+        Assert.Equal("chrome", loaded?.Cpu?.Name);
+        Assert.Equal(40, loaded?.Cpu?.Share ?? 0, 6);
+        Assert.Null(loaded?.Gpu);
+        Assert.NotNull(idle);
+        Assert.Null(idle.Cpu);
+
+        // A process's CPU time so far, as a share of 2 s of every core.
+        BusiestNow.ProcessTime Used(int id, string name, double share)
+        {
+            return new(id, name, TimeSpan.FromSeconds(share * spent));
+        }
+    }
+
+    // The host's loop stops the sampler without waiting on a read, whose reader goes only as that read ends, even when it
+    // fails.
+    [Fact]
+    public async Task TheSamplerLetsItsReaderGoOnceItsReadEnds()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using var go = new ManualResetEventSlim();
+        using var reader = new Blocking(go);
+        using var sampler = new BusiestSampler(() => reader);
+
+        sampler.Sample(wanted: true);
+        await reader.Reading.Task.WaitAsync(TimeSpan.FromSeconds(10), cancel);
+        sampler.Sample(wanted: false);
+        var whileReading = reader.Disposed.Task.IsCompleted;
+        go.Set();
+        await reader.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(10), cancel);
+
+        Assert.False(whileReading);
+        Assert.Null(sampler.Now);
+    }
+
     private static TrayInput Input(string recording) =>
         new(TestRecordings.Read(recording), ServiceState.Running, English, Texts.English, LightTaskbar: false, "") { Os = HostOs.Windows };
 
@@ -143,6 +199,23 @@ public sealed class OverlayTipsTests
     }
 
     private void Pass(int milliseconds) => _time.Advance(TimeSpan.FromMilliseconds(milliseconds));
+
+    // A reader whose read waits for the test, then fails.
+    private sealed class Blocking(ManualResetEventSlim go) : IBusiestReader
+    {
+        public TaskCompletionSource Reading { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Disposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Busiest? Read()
+        {
+            Reading.SetResult();
+            go.Wait(TimeSpan.FromSeconds(10));
+            throw new InvalidOperationException("The OS's counters went away.");
+        }
+
+        public void Dispose() => Disposed.TrySetResult();
+    }
 
     // A desktop that draws each tooltip it is given, and runs what its timers post at once.
     private sealed class Tips(FakeTimeProvider time) : ITipsHost

@@ -17,4 +17,7 @@ public enum PlaceText
 
     /// <summary>A desktop with no bar's words for the taskbar's spot.</summary>
     AtBottomEdge,
+
+    /// <summary>The Mac's words for the taskbar's spot, which is below its menu bar.</summary>
+    BelowMenuBar,
 }
