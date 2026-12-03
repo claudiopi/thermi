@@ -24,6 +24,9 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>One change of the settings is saved and on screen, wherever it came from.</summary>
     public const string EditApplied = "edit-applied";
 
+    /// <summary>An edit of the settings window's is on screen, before its write lands, which <see cref="EditApplied"/> says.</summary>
+    public const string EditShown = "edit-shown";
+
     /// <summary>A drag or a hold ended, let go or taken back, and what it left is saved and on screen.</summary>
     public const string Dropped = "dropped";
 

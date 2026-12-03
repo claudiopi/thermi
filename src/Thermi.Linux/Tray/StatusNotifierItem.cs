@@ -54,7 +54,7 @@ internal sealed class StatusNotifierItem(TrayPicture shows, Action activated, Ac
         _ => GLib.Variant.NewString(""),
     };
 
-    public GLib.Variant? Call(string method, GLib.Variant args)
+    public GLib.Variant? Call(string method, GLib.Variant args, string caller)
     {
         // A middle click and the wheel do nothing on Windows' tray either.
         if (method == "Activate")
