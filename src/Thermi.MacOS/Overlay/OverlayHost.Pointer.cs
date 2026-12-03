@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.Core.Editing;
@@ -35,7 +36,7 @@ internal sealed partial class OverlayHost
     {
         var cursor = _screens.Thermi(at);
         var over = _overlays.FindIndex(overlay => overlay.Box is { } box && box.Contains(cursor));
-        if (over < 0)
+        if (over < 0 || !_parts.Log.IsEnabled(LogLevel.Debug))
         {
             return;
         }
@@ -43,7 +44,8 @@ internal sealed partial class OverlayHost
         var through = NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[over].Window)?.IgnoresMouseEvents ?? true;
         var windows = WindowServer.Windows().Where(window => window.Bounds.Contains(cursor))
             .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.Owner}"));
-        _parts.Log.PressedElsewhere(over + 1, through, string.Join(", ", windows));
+        var said = string.Join(", ", windows);
+        _parts.Log.PressedElsewhere(over + 1, through, said);
     }
 
     // A press began or ended: every overlay's tooltips wait, as the pointer's moves reach them all.
