@@ -138,7 +138,7 @@ public static class WindowFacts
         var refused = failures.HasFlag(HotkeyFailures.DesktopRefused);
         bool Failed(HotkeyRole role)
         {
-            return refused ? Core.Hotkeys.Of(config.Hotkeys, role) is not null : failures.HasFlag((HotkeyFailures)(1 << (int)role));
+            return refused ? Core.Hotkeys.Of(config.Hotkeys, role) is not null : failures.HasFlag(Core.Hotkeys.FailureOf(role));
         }
 
         return new WindowStatus(

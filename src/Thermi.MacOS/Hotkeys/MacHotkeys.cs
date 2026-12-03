@@ -74,7 +74,7 @@ internal sealed partial class MacHotkeys(OverlayParts parts, TraceEvents trace, 
                 continue;
             }
 
-            failed |= (HotkeyFailures)(1 << (int)role);
+            failed |= Core.Hotkeys.FailureOf(role);
             Refused(parts.Log, role, written, status);
             trace.Write(TraceEvents.HotkeyRefused, JsonNamingPolicy.CamelCase.ConvertName(role.ToString()));
         }
