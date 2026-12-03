@@ -181,8 +181,16 @@ internal sealed class LayerRun : IAsyncDisposable
     /// <summary>Lets a game <see cref="PresentAsync"/> started held present, and returns once it has.</summary>
     public static async Task GoAsync(SessionProcess game, CancellationToken cancel)
     {
-        await game.Input.WriteLineAsync().ConfigureAwait(false);
-        await game.Input.FlushAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            await game.Input.WriteLineAsync().ConfigureAwait(false);
+            await game.Input.FlushAsync(cancel).ConfigureAwait(false);
+        }
+        catch (IOException ended)
+        {
+            throw await EndedAsync(game, ended, cancel).ConfigureAwait(false);
+        }
+
         await SaidAsync(game, "presenting", cancel).ConfigureAwait(false);
     }
 
@@ -194,9 +202,12 @@ internal sealed class LayerRun : IAsyncDisposable
         }
         catch (InvalidOperationException ended)
         {
-            throw new InvalidOperationException($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
+            throw await EndedAsync(game, ended, cancel).ConfigureAwait(false);
         }
     }
+
+    private static async Task<InvalidOperationException> EndedAsync(SessionProcess game, Exception ended, CancellationToken cancel) =>
+        new($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
 
     /// <summary>
     /// Waits for the service's slots to first tell a rate <paramref name="told"/> picks: by then its process's layer is

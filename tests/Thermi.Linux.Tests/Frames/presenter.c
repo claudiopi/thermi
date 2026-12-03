@@ -233,6 +233,9 @@ int main(int argc, char **argv) {
         unlike += runs[i].unlike;
         longest = runs[i].longest > longest ? runs[i].longest : longest;
     }
+    if (held) {
+        pthread_barrier_destroy(&barrier);
+    }
     vkDestroyInstance(kept, NULL);
     printf("presented %ld unlike %ld longest %lld\n", presents, unlike, (long long)(longest / 1000));
     fflush(stdout);
