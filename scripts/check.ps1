@@ -170,7 +170,7 @@ function Invoke-Linux($Scope) {
     $linuxCoverage = @('--coverlet') + @($coverageMeasured['Thermi.Linux.Tests'].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', 'Thermi.Linux.Tests')
     # A run in which no test started or ended for 25 minutes hangs, as each test ends within Bound.Test; so does one still
-    # going near the CI job's end (ci.yml). It then writes the tests still running and a dump of its processes beside the
+    # going near the CI job's end (ci.yml). It then writes the tests still running and a dump of the test host beside the
     # results, and ends, so the job, which loses its log when it runs out of time, says which.
     $linuxHang = '--hangdump', '--hangdump-timeout', '25m', '--hangdump-type', 'Mini'
     Invoke-Together @(foreach ($project in $projects) {
