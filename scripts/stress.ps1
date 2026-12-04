@@ -136,7 +136,7 @@ $url = "https://github.com/$Repo/actions/runs/$Run"
 
 if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
     Invoke-Gh label create flaky -R $Repo --color B60205 --description 'Failed in a round of the nightly Stress run' --force | Out-Null
-    $open = Invoke-Gh issue list -R $Repo --label flaky --state open --limit 500 --json number,title | ConvertFrom-Json
+    $open = Invoke-Gh issue list -R $Repo --label flaky --state open --limit 500 --json 'number,title' | ConvertFrom-Json
     $broken = 'It failed in every round: main is broken, not flaky. Fix it first.'
     foreach ($test in $flaky | Where-Object { -not $_.Unread }) {
         $named = if ($test.Test.Length -gt 230) { $test.Test.Substring(0, 230) } else { $test.Test }

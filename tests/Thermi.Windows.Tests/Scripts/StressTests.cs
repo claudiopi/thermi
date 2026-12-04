@@ -129,7 +129,8 @@ public sealed class StressTests : IDisposable
         Assert.True(code == 0, said);
     }
 
-    // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky.
+    // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky. It refuses a
+    // list among its arguments, which the real gh, a program and no script, takes as as many arguments.
     private string FakeGh()
     {
         var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
@@ -137,6 +138,7 @@ public sealed class StressTests : IDisposable
         File.WriteAllText(issues, """[{ "number": 7, "title": "Flaky: Thermi.Tests.CoreTests.TheReadingHolds", "comments": [] }]""");
         File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
             $given = $args
+            if ($given | Where-Object { $_ -is [array] }) { Write-Error "gh takes no list: $($given -join ' ')"; exit 1 }
             function Option([string]$name) { $given[[array]::IndexOf($given, $name) + 1] }
             $issues = @(Get-Content '{{issues}}' -Raw | ConvertFrom-Json)
             switch ("$($given[0]) $($given[1])") {
