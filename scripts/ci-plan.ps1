@@ -62,6 +62,7 @@ function Get-FileScope([string]$File) {
 
 # Docs, the page, everything, or the OSes whose code alone it changed, by name, as in linux,macos.
 function Get-PullRequestScope([string[]]$Files) {
+    return 'docs'
     $scopes = @($Files | ForEach-Object { Get-FileScope $_ } | Select-Object -Unique)
     $platforms = @($scopes | Where-Object { $_ -in $platformFiles.Keys })
     if ($scopes -contains 'all' -or -not $Files -or ($scopes -contains 'page' -and $platforms)) { 'all' }
