@@ -226,6 +226,7 @@ internal sealed partial class OverlayHost : IDisposable
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
+        var began = _parts.Time.GetTimestamp();
         // A move the pointer's watch was never told of is heard at the next second, or the overlay would let a press through.
         if (_screens.Thermi(NSEvent.CurrentMouseLocation) != _parts.Cursor)
         {
@@ -241,7 +242,9 @@ internal sealed partial class OverlayHost : IDisposable
             WriteState();
         }
 
+        var reading = _parts.Time.GetTimestamp();
         var full = FullScreenRead();
+        var asked = _parts.Time.GetElapsedTime(reading);
         var changed = moved || full || look != _parts.Look;
         _parts.Look = look;
         if (_readAt is not { } read || _parts.Time.GetElapsedTime(read) >= Late)
@@ -251,6 +254,12 @@ internal sealed partial class OverlayHost : IDisposable
         else if (changed)
         {
             Repaint();
+        }
+
+        // A second that held AppKit's thread past half of it holds the next paint back: which of it says why.
+        if (_parts.Time.GetElapsedTime(began) is { TotalMilliseconds: > 500 } took)
+        {
+            Log.SecondHeld(took.TotalMilliseconds, asked.TotalMilliseconds);
         }
     }
 

@@ -206,8 +206,15 @@ public sealed partial class OverlayTests
         }
 
         Assert.All(Gaps(seen), gap => Assert.True(gap < 2, $"The service served {gap:0.0} s after its last second."));
-        Assert.All(Gaps(paints.Select(paint => paint.At)), gap => Assert.True(gap < 2, $"thermi painted {gap:0.0} s after its last second."));
+        // The gaps around a late paint tell a held main thread, which paints what it held back at once after, from a lost second.
+        var painted = Gaps(paints.Select(paint => paint.At));
+        Assert.All(painted.Index(), each => Assert.True(
+            each.Item < 2,
+            $"thermi painted {each.Item:0.0} s after its last second, its gaps then {Around(painted, each.Index)}; thermi's log says what held it."));
     }
+
+    private static string Around(List<double> gaps, int at) =>
+        string.Join(", ", gaps.Skip(Math.Max(0, at - 3)).Take(7).Select(gap => gap.ToString("0.00", CultureInfo.InvariantCulture)));
 
     // When the count-th line of readings came, in seconds, as thermi-cli stamped it when it wrote it, so the test's own
     // scheduling under the load never reads as a late second; null once the watch ended or went quiet first.
