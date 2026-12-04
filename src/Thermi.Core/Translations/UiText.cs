@@ -402,6 +402,21 @@ public enum UiText
     /// <summary>The busiest's page where this OS's processes are not listed yet.</summary>
     ProcessesNone,
 
+    /// <summary>The name of the button that shows or hides each process of a shell the busiest joined in one row.</summary>
+    ProcessesExpand,
+
+    /// <summary>The button that ends each process of a shell the busiest joined in one row.</summary>
+    EndAll,
+
+    /// <summary>The name of <see cref="EndAll"/> for a screen reader, with the program.</summary>
+    EndAllLabel,
+
+    /// <summary>The title of the dialog that asks before <see cref="EndAll"/>.</summary>
+    EndAllTitle,
+
+    /// <summary>What <see cref="EndAll"/> does, with how many processes.</summary>
+    EndAllText,
+
     /// <summary>The heading of the busiest programs the person may not end, apart below theirs.</summary>
     ProcessesKept,
 

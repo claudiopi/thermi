@@ -38,22 +38,30 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     }
 
     /// <summary>
-    /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing: how many of its
-    /// processes were left running, or null for one no longer listed or kept from an end.
+    /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing, or each of a
+    /// shell's rows the view joined under it: how many of their processes were left running, or null for none still listed
+    /// or not kept from an end.
     /// </summary>
     public int? End(string name)
     {
-        if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name && each.Kept is null) is not { } program)
+        var rows = _count?.Programs.Where(each => each.Kept is null && (each.Name == name || each.Program == name)).ToList() ?? [];
+        if (processes is null || rows.Count == 0)
         {
             return null;
         }
 
-        var plan = ProgramEnd.Plan(program, processes.List(), processes.Os, Environment.ProcessId);
+        var now = processes.List();
+        return rows.Sum(row => End(processes, row, now));
+    }
+
+    private int End(IProcesses from, BusyProgram program, ProcessListing now)
+    {
+        var plan = ProgramEnd.Plan(program, now, from.Os, Environment.ProcessId);
         var outcomes = new List<EndOutcome>(plan.Reach.Count);
         foreach (var process in plan.Reach)
         {
             Ending(log, program.Name, process.Id);
-            var outcome = processes.End(process);
+            var outcome = from.End(process);
             Ended(log, program.Name, process.Id, outcome);
             outcomes.Add(outcome);
         }
@@ -74,7 +82,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
             return known;
         }
 
-        if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name) is not { } program)
+        if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name || each.Program == name) is not { } program)
         {
             return null;
         }

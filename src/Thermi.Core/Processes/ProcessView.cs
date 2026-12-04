@@ -31,18 +31,37 @@ public sealed record ProcessView(
     {
         // By name, every program, as the person looks for one; by a measure, the busiest.
         var (yours, kept) = sort == ProgramSort.Name ? (int.MaxValue, int.MaxValue) : (ProcessView.Shown, KeptShown);
-        ProgramView Shown(BusyProgram program)
+        IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs, int take)
         {
-            return ProgramOf(program, measured, memory, format);
+            var views = programs
+                .GroupBy(program => program.Program ?? program.Name, StringComparer.Ordinal)
+                .Select(same => GroupOf(same.Key, [.. same], measured, memory, format));
+            var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(view => view.Cpu)
+                : sort == ProgramSort.Memory ? views.OrderByDescending(view => view.Memory)
+                : views.OrderBy(view => view.Name, StringComparer.OrdinalIgnoreCase);
+            return [.. sorted.Take(take)];
         }
 
         return new(
-            [.. count.Programs.Where(program => program.Kept is null).Take(yours).Select(Shown)],
-            [.. count.Programs.Where(program => program.Kept is not null).Take(kept).Select(Shown)],
+            Part(count.Programs.Where(program => program.Kept is null), yours),
+            Part(count.Programs.Where(program => program.Kept is not null), kept),
             sort,
             measured,
             count.OwnOnly,
             raised);
+    }
+
+    // A shell's rows as one, its processes each a row of its own inside, so a hundred alike take one line.
+    private static ProgramView GroupOf(string program, List<BusyProgram> rows, bool measured, long total, ValueFormat format)
+    {
+        if (rows.Count == 1)
+        {
+            return ProgramOf(rows[0], measured, total, format);
+        }
+
+        var all = new BusyProgram(
+            program, Math.Min(100, rows.Sum(row => row.Cpu)), rows.Sum(row => row.Memory), [.. rows.SelectMany(row => row.Processes)], rows[0].Kept);
+        return ProgramOf(all, measured, total, format) with { Instances = [.. rows.Select(row => ProgramOf(row, measured, total, format))] };
     }
 
     // Its CPU in percent, and its memory as the memory's pill writes it.
@@ -64,7 +83,11 @@ public sealed record ProcessView(
 /// not offered to end, if so.
 /// </summary>
 public sealed record ProgramView(
-    string Name, double Cpu, string CpuText, double Memory, string MemoryText, int Processes, KeptFromEnd? Kept);
+    string Name, double Cpu, string CpuText, double Memory, string MemoryText, int Processes, KeptFromEnd? Kept)
+{
+    /// <summary>A shell's processes, each a row of its own the person may end alone, where it runs more than one.</summary>
+    public IReadOnlyList<ProgramView>? Instances { get; init; }
+}
 
 /// <summary>
 /// How a program shows beside its name: its icon as a PNG's data URL, and the title its maker gave it, as "Google Chrome"

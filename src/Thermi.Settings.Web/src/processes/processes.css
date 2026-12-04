@@ -75,6 +75,42 @@
   color: var(--thermi-text2);
 }
 
+.t-proc-open,
+.t-proc-open-room {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+}
+
+.t-proc-open {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.t-proc-open:hover {
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc-open:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+/* A shell's processes, each below the row that joins them, set in under its name. */
+.t-proc-inner .t-proc-name-in {
+  padding-left: 18px;
+}
+
+.t-proc-inner > * {
+  background: var(--thermi-subtle-hover);
+}
+
 /* A program's initial on its own hue: the eye finds each program again as the rows move. */
 .t-proc-mark {
   flex: none;

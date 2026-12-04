@@ -76,13 +76,24 @@ function ProgramName({ name }: { name: string }) {
   );
 }
 
-/** One program: its mark and name, its CPU and memory as bars, its processes, and its End or why not. */
-function ProgramRow({ program, onEnd }: { program: ProgramView; onEnd: (program: ProgramView) => void }) {
+/** One program's row: its mark and name, its CPU and memory as bars, its processes, and its End or why not. */
+function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView) => void; open?: boolean; onOpen?: () => void; inner?: boolean }) {
   const t = useText();
+  const { program, onEnd, open, onOpen, inner } = props;
+  const all = program.instances !== undefined;
   return (
-    <tr>
+    <tr className={inner ? 't-proc-inner' : undefined}>
       <th scope="row" className="t-proc-name" title={program.name}>
-        <ProgramName name={program.name} />
+        <span className="t-proc-name-in">
+          {onOpen ? (
+            <button type="button" className="t-proc-open" aria-expanded={open} aria-label={t('UiText.ProcessesExpand', program.name)} onClick={onOpen}>
+              <Icon name={open ? 'chevronDown' : 'chevronRight'} />
+            </button>
+          ) : (
+            <span className="t-proc-open-room" />
+          )}
+          <ProgramName name={program.name} />
+        </span>
       </th>
       <td className="t-proc-num">
         <Share share={program.cpu} text={program.cpuText} level={levelOf(program.cpu)} />
@@ -93,14 +104,26 @@ function ProgramRow({ program, onEnd }: { program: ProgramView; onEnd: (program:
       <td className="t-proc-num t-proc-count">{program.processes}</td>
       <td className="t-proc-end">
         {program.kept === undefined ? (
-          <Button className="t-small-button" label={t('UiText.EndProgramLabel', program.name)} onClick={() => onEnd(program)}>
-            {t('UiText.EndProgram')}
+          <Button className="t-small-button" label={t(all ? 'UiText.EndAllLabel' : 'UiText.EndProgramLabel', program.name)} onClick={() => onEnd(program)}>
+            {t(all ? 'UiText.EndAll' : 'UiText.EndProgram')}
           </Button>
         ) : (
           <span className="t-proc-kept">{t(keptKeys[program.kept])}</span>
         )}
       </td>
     </tr>
+  );
+}
+
+/** A program's row, and for a shell's many processes joined in it, each of them below while the person opens it. */
+function ProgramRows({ program, onEnd }: { program: ProgramView; onEnd: (program: ProgramView) => void }) {
+  const [open, setOpen] = useState(false);
+  if (program.instances === undefined) return <ProgramRow program={program} onEnd={onEnd} />;
+  return (
+    <>
+      <ProgramRow program={program} onEnd={onEnd} open={open} onOpen={() => setOpen(!open)} />
+      {open && program.instances.map((each) => <ProgramRow key={each.name} program={each} onEnd={onEnd} inner />)}
+    </>
   );
 }
 
@@ -148,7 +171,7 @@ function ProgramTable(props: {
         </thead>
         <tbody>
           {programs.map((program) => (
-            <ProgramRow key={program.name} program={program} onEnd={onEnd} />
+            <ProgramRows key={program.name} program={program} onEnd={onEnd} />
           ))}
         </tbody>
       </table>
@@ -208,14 +231,14 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
       )}
       <Dialog
         open={ending !== null}
-        title={t('UiText.EndProgramTitle', ending?.name ?? '')}
-        main={t('UiText.EndProgram')}
+        title={t(ending?.instances ? 'UiText.EndAllTitle' : 'UiText.EndProgramTitle', ending?.name ?? '')}
+        main={t(ending?.instances ? 'UiText.EndAll' : 'UiText.EndProgram')}
         onMain={() => ending !== null && end(ending)}
         cancel={t('UiText.Cancel')}
         onCancel={() => setEnding(null)}
         destroys
       >
-        {t('UiText.EndProgramText', ending?.name ?? '')}
+        {ending?.instances ? t('UiText.EndAllText', ending.processes) : t('UiText.EndProgramText', ending?.name ?? '')}
       </Dialog>
     </div>
   );

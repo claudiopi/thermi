@@ -21,7 +21,11 @@ public enum ProgramSort
 /// of the whole PC's CPU between the two listings, in %, the sum of its processes' working sets in bytes, and why its
 /// processes are not offered to end, if so.
 /// </summary>
-public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnlyList<ListedProcess> Processes, KeptFromEnd? Kept);
+public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnlyList<ListedProcess> Processes, KeptFromEnd? Kept)
+{
+    /// <summary>The program of a shell's row, which has one row for each of its processes; its own name for any other's.</summary>
+    public string? Program { get; init; }
+}
 
 /// <summary>
 /// The busiest programs, and whether only the person's own processes were read, as on a Mac, where the rest are read
@@ -151,7 +155,10 @@ public static class BusyPrograms
         var program = ProgramOf(app, os);
         var kept = processes.Min(process => OsPrograms.Kept(process, program, os));
         var why = raised ? KeptFromEnd.Raised : kept ?? (processes[0].Right == EndRight.NotYours ? KeptFromEnd.NotYours : null);
-        return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(processes.Sum(share), 0, 100), processes.Sum(process => process.Memory), processes, why);
+        return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(processes.Sum(share), 0, 100), processes.Sum(process => process.Memory), processes, why)
+        {
+            Program = Shown(program),
+        };
     }
 
     // The CPU seconds a process used since the first listing, none for one not listed there as itself, or unread at either.

@@ -3266,6 +3266,21 @@
   <data name="KeptFromEnd.Raised" xml:space="preserve">
     <value>thermi corre como administrador</value>
   </data>
+  <data name="UiText.ProcessesExpand" xml:space="preserve">
+    <value>Mostrar cada proceso de {0}</value>
+  </data>
+  <data name="UiText.EndAll" xml:space="preserve">
+    <value>Terminar todos</value>
+  </data>
+  <data name="UiText.EndAllLabel" xml:space="preserve">
+    <value>Terminar todos los {0}</value>
+  </data>
+  <data name="UiText.EndAllTitle" xml:space="preserve">
+    <value>¿Terminar todos los {0}?</value>
+  </data>
+  <data name="UiText.EndAllText" xml:space="preserve">
+    <value>Sus {0} procesos, y todo lo que iniciaron, terminan ahora. Se pierde lo que no esté guardado.</value>
+  </data>
   <data name="UiText.ProcessesKept" xml:space="preserve">
     <value>Del sistema y de otros usuarios</value>
   </data>

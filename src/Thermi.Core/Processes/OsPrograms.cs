@@ -72,17 +72,18 @@ public static class OsPrograms
     // Shells and interpreters, each of whose processes runs a script of its own.
     private static readonly HashSet<string> Hosts = new(StringComparer.OrdinalIgnoreCase)
     {
-        "sh", "bash", "dash", "zsh", "fish", "ksh", "tcsh", "csh", "nu", "pwsh", "powershell", "cmd", "conhost", "OpenConsole",
+        "sh", "bash", "dash", "zsh", "fish", "ksh", "tcsh", "csh", "nu", "pwsh", "powershell", "cmd",
         "node", "deno", "bun", "java", "javaw", "dotnet", "ruby", "perl", "php", "lua", "Rscript", "wscript", "cscript", "osascript",
     };
 
-    // What an app starts to draw its web pages, shared by many apps: each of its processes counts as the app that started it.
+    // What serves the app that started it, shared by many apps: its web pages, or a console's window. Each of its processes
+    // counts as that app.
     private static readonly HashSet<string> Runtimes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "msedgewebview2", "CefSharp.BrowserSubprocess",
+        "msedgewebview2", "CefSharp.BrowserSubprocess", "conhost", "OpenConsole",
     };
 
-    /// <summary>Whether <paramref name="program"/> draws web pages for the app that started it, whose program its processes count as.</summary>
+    /// <summary>Whether <paramref name="program"/> serves the app that started it, whose program its processes count as.</summary>
     public static bool IsRuntime(string program) => Runtimes.Contains(program);
 
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>

@@ -376,6 +376,7 @@ export interface ProgramView {
   memoryText: string;
   processes: number;
   kept?: KeptFromEnd;
+  instances?: ProgramView[];
 }
 
 export interface Rect {
