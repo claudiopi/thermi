@@ -9,7 +9,8 @@ namespace Thermi.Linux.Tests;
 /// package tool's indexes, and, downloaded but not installed, every package a test installs and what thermi's packages
 /// depend on and recommend, so a test installs them as a PC does, from the distribution's own files. Made once from the
 /// distribution's mirrors and kept on the PC under a name of what it holds, which the CI's cache keeps between runs: a
-/// mirror is asked only by the run that makes one, when its recipe or what thermi's packages declare changed.
+/// mirror is asked only by the run that makes one, when its recipe or what thermi's packages declare changed, or on main
+/// once it is a week old.
 /// </summary>
 internal static class Prepared
 {
