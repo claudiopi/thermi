@@ -14,7 +14,10 @@ import {
   type FakeState,
 } from './fakeBridge';
 
+// A person presses on a control they see. One out of view, focused, WebKit scrolls into view only at its next frame, after
+// the keys, and so after what the test read of the page.
 const pressOn = async (control: Locator, ...keys: string[]): Promise<void> => {
+  await control.scrollIntoViewIfNeeded();
   await control.focus();
   for (const key of keys) {
     await control.press(key);
