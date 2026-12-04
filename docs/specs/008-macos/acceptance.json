@@ -146,7 +146,7 @@
       "covers": ["R24", "R11"],
       "description": "Given a session made for tests and the Dock at the bottom, when thermi runs (a table of an overlay snapped to the taskbar, one dropped onto the menu bar, a menu bar that starts hiding itself, one hidden before thermi starts, an overlay larger than its visible frame), then the one snapped to the taskbar shows just below the menu bar at its offset; the drop onto the menu bar is refused and the overlay shows where it was; with the menu bar hiding, thermi-cli's monitors follow it within a second and the overlay never sits in its band, even one thermi never saw shown; and the large one shows smaller, whole inside the visible frame.",
       "check": "TheMenuBarTakesTheTaskbarsPlaceOnMacOS",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A22",

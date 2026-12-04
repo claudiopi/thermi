@@ -326,7 +326,7 @@ internal sealed partial class OverlayHost : IDisposable
             }
         }
 
-        Announce(second);
+        Announce(second, scene.Input);
     }
 
     private void Fit(int count)
@@ -345,11 +345,12 @@ internal sealed partial class OverlayHost : IDisposable
     }
 
     // Each event --trace owes, once the panels show what the paint drew.
-    private void Announce(bool second)
+    private void Announce(bool second, TrayInput painted)
     {
         var hiding = _parts.Visibility.HideOverlays;
-        // At start, the overlays are shown once they show what the service says: its first second, or that it is stopped.
-        var shown = !hiding && (_wasHidden || (_shownOwed && (_feed.Latest is not null || _feed.State != ServiceState.Running)));
+        // At start, the overlays are shown once they show what the service says: its first second, or that it is stopped, as
+        // the paint read it. The reader's thread may take the first second between that read and this one.
+        var shown = !hiding && (_wasHidden || (_shownOwed && (painted.Snapshot is not null || painted.Service != ServiceState.Running)));
         if (shown && _shownOwed)
         {
             // A pointer still since thermi started sends no move, and the moves right after a start can reach neither watch.
