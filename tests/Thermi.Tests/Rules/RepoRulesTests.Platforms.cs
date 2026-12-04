@@ -104,6 +104,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Link/WindowHeld.cs"] = "which of the overlay's connections on a Mac's link is the window's, whose leaving wakes the Carbon hotkeys",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
         ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
+        ["Thermi.MacOS/Overlay/OverlayHost.Settings.cs"] = "the overlay host's part in the settings, painted on AppKit's main thread through its other parts",
         ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
