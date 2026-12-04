@@ -53,10 +53,8 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists once, unenumerated, a test skipped as a whole, even a theory, and a theory whose data it cannot enumerate
-# at discovery, as one with DisableDiscoveryEnumeration, disposable data or data it cannot serialize. So a skipped test
-# or a theory listed once has its rows counted from its source, or the count fails rather than count low. A fact, or a
-# theory of one row, is one case all the same.
+# xUnit lists once a test skipped as a whole and a theory whose data it cannot enumerate at discovery (DisableDiscoveryEnumeration,
+# disposable or unserializable data), so those have their rows counted from source, or the count fails rather than count low.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     $cases = @($Listed | ConvertFrom-Json)
     $times = @{}
@@ -73,7 +71,7 @@ function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     }
 }
 
-# The names of the methods a [Theory] marks in a project, to look for in its source only the tests that may be theories.
+# Only a test of one of these names may be a theory, so only those are looked for in the source, which is slow to read.
 function Get-TheoryNames([string]$Project) {
     $names = [Collections.Generic.HashSet[string]]::new()
     foreach ($file in Get-SourceFiles $Project) {
