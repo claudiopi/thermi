@@ -33,9 +33,11 @@ internal static class LinuxAbout
 
     public static AboutFacts Read() => Read(Text(AptSources), Text(DnfRepo));
 
-    private static AboutFacts Read(string? apt, string? dnf) => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, apt, dnf, FromAur);
+    private static AboutFacts Read(string? apt, string? dnf) =>
+        SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, apt, dnf, FromAur);
 
-    private static bool FromAur => Directory.Exists(PacmanPackages) && Directory.EnumerateDirectories(PacmanPackages, "thermi-sensors-bin-*").Any();
+    private static bool FromAur =>
+        Directory.Exists(PacmanPackages) && Directory.EnumerateDirectories(PacmanPackages, "thermi-sensors-bin-*").Any();
 
     private static string? Text(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
 }
