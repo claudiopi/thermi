@@ -30,7 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Recordings\*.json;Recordings\Taskbars\*.json;Recordings\Trees\*.json;Recordings\Mac\*.json;Recordings\Reports\**\*;Recordings\*.jsonl;Configs\*.json;Golden\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Recordings\*.json;Recordings\Taskbars\*.json;Recordings\Trees\*.json;Recordings\Mac\*.json;Recordings\Processes\*.json;Recordings\Reports\**\*;Recordings\*.jsonl;Configs\*.json;Golden\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

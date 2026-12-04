@@ -1,8 +1,8 @@
 # 015. The busiest processes
 
-**Status**: draft
+**Status**: approved
 
-**Budget**: 22 .NET and 1 page cases
+**Budget**: 24 .NET and 1 page cases
 
 When the CPU or the memory runs high, the person wants to know what is doing it, and to stop it, without opening Task Manager, Activity Monitor or `htop`. This spec makes a click on the CPU's or the memory's pill open a panel of the programs busiest on it, each with a way to end it after a second, deliberate choice, and gives agents the same list through `thermi-cli top`, and the same end through `thermi-cli end` only once the person lets them. As `docs/adr/0039-processes-are-measured-and-ended-as-the-person.md` decides, the processes are read and ended by the person's own programs, the overlay and `thermi-cli`, never by the sensor service, and only while someone asks. It names no process's use of the GPU.
 
@@ -14,7 +14,7 @@ When the CPU or the memory runs high, the person wants to know what is doing it,
 - R2. The panel is the OS's own menu, as the overlay's menu is, opened beside the pill where Core's `MenuSpots` opens that menu: the keyboard's arrows, Enter, Esc and access keys, and the screen reader, are the OS's own. It lists the 10 programs busiest by the pill's measure, by CPU for the CPU pill and by memory for the memory pill, each on one row with its name, its share of the CPU in whole percent, its memory as the memory pill writes it, and how many processes it runs, every text of the translations. Fewer show when fewer were read. The values are those of the moment it opened, and opening it again reads them again.
   Release check: The busiest processes.
 - R3. A program's share of the CPU is the CPU time its processes used between the click and the panel's opening, over that time times the logical processors, so the whole PC is 100 %, as the CPU pill's load counts it. Only a process listed at both reads, under the same name, counts toward it. Its memory is the sum of its processes' working sets as the panel opens: the physical memory each holds, which every OS reads alike and is what the memory pill counts, so a page two processes share counts in each. A process the OS keeps thermi from reading counts for nothing: on a Mac, only the person's own processes are read, as Activity Monitor reads the rest through a service of the system's, and the panel's last row, grayed, says so.
-- R4. A program is its processes grouped by their executable's file name, without its extension, so a browser's many processes are one row: on a Mac, a process inside an app's bundle counts as that app, its helpers too. Where the OS keeps the executable's path from thermi, as another user's on Linux, the process's own name stands for it. Names compare without case on Windows and a Mac, and with it on Linux.
+- R4. A program is its processes grouped by their executable's file name, without `.exe` on Windows, so a browser's many processes are one row: on a Mac, a process inside an app's bundle counts as that app, its helpers too. Where the OS keeps the executable's path from thermi, as another user's on Linux, the process's own name stands for it. Names compare without case on Windows and a Mac, and with it on Linux.
 - R5. thermi's own menu has "Busiest processes", which opens the panel by CPU beside thermi's icon or, on a Mac, under its menu bar item: the keyboard's way to it, as the overlay never takes the keyboard's focus.
 
 ### Ending a program

@@ -1,0 +1,4743 @@
+{
+  "os": "windows",
+  "processors": 32,
+  "seconds": 1.0768042,
+  "before": [
+    {
+      "id": 0,
+      "started": 0,
+      "name": "Idle",
+      "path": null,
+      "cpu": null,
+      "memory": 8192,
+      "yours": false
+    },
+    {
+      "id": 4,
+      "started": 0,
+      "name": "System",
+      "path": null,
+      "cpu": null,
+      "memory": 4382720,
+      "yours": false
+    },
+    {
+      "id": 472,
+      "started": 0,
+      "name": "Registry",
+      "path": null,
+      "cpu": null,
+      "memory": 28749824,
+      "yours": false
+    },
+    {
+      "id": 1816,
+      "started": 0,
+      "name": "csrss",
+      "path": null,
+      "cpu": null,
+      "memory": 6688768,
+      "yours": false
+    },
+    {
+      "id": 2004,
+      "started": 0,
+      "name": "csrss",
+      "path": null,
+      "cpu": null,
+      "memory": 9011200,
+      "yours": false
+    },
+    {
+      "id": 2008,
+      "started": 0,
+      "name": "lsass",
+      "path": null,
+      "cpu": null,
+      "memory": 40103936,
+      "yours": false
+    },
+    {
+      "id": 2208,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 48136192,
+      "yours": false
+    },
+    {
+      "id": 2424,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26202112,
+      "yours": false
+    },
+    {
+      "id": 2468,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16347136,
+      "yours": false
+    },
+    {
+      "id": 2612,
+      "started": 0,
+      "name": "dwm",
+      "path": null,
+      "cpu": null,
+      "memory": 218611712,
+      "yours": false
+    },
+    {
+      "id": 2680,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 23891968,
+      "yours": false
+    },
+    {
+      "id": 2688,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6893568,
+      "yours": false
+    },
+    {
+      "id": 2716,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6746112,
+      "yours": false
+    },
+    {
+      "id": 2732,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10964992,
+      "yours": false
+    },
+    {
+      "id": 2752,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22470656,
+      "yours": false
+    },
+    {
+      "id": 2780,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 21872640,
+      "yours": false
+    },
+    {
+      "id": 3008,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13021184,
+      "yours": false
+    },
+    {
+      "id": 3016,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13979648,
+      "yours": false
+    },
+    {
+      "id": 3024,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15282176,
+      "yours": false
+    },
+    {
+      "id": 3032,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 17887232,
+      "yours": false
+    },
+    {
+      "id": 3092,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 23404544,
+      "yours": false
+    },
+    {
+      "id": 3120,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7368704,
+      "yours": false
+    },
+    {
+      "id": 3160,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15474688,
+      "yours": false
+    },
+    {
+      "id": 3176,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10633216,
+      "yours": false
+    },
+    {
+      "id": 3316,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 21721088,
+      "yours": false
+    },
+    {
+      "id": 3324,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7962624,
+      "yours": false
+    },
+    {
+      "id": 3756,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11792384,
+      "yours": false
+    },
+    {
+      "id": 3840,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14385152,
+      "yours": false
+    },
+    {
+      "id": 3944,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22351872,
+      "yours": false
+    },
+    {
+      "id": 3456,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10821632,
+      "yours": false
+    },
+    {
+      "id": 4132,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 34496512,
+      "yours": false
+    },
+    {
+      "id": 4188,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7405568,
+      "yours": false
+    },
+    {
+      "id": 4196,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 19058688,
+      "yours": false
+    },
+    {
+      "id": 4204,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10010624,
+      "yours": false
+    },
+    {
+      "id": 4248,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11452416,
+      "yours": false
+    },
+    {
+      "id": 4476,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12247040,
+      "yours": false
+    },
+    {
+      "id": 4536,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12169216,
+      "yours": false
+    },
+    {
+      "id": 4544,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11100160,
+      "yours": false
+    },
+    {
+      "id": 4692,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20832256,
+      "yours": false
+    },
+    {
+      "id": 4728,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10842112,
+      "yours": false
+    },
+    {
+      "id": 4792,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13168640,
+      "yours": false
+    },
+    {
+      "id": 4800,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12574720,
+      "yours": false
+    },
+    {
+      "id": 4960,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22020096,
+      "yours": false
+    },
+    {
+      "id": 5008,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20123648,
+      "yours": false
+    },
+    {
+      "id": 4000,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 30027776,
+      "yours": false
+    },
+    {
+      "id": 4392,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 28266496,
+      "yours": false
+    },
+    {
+      "id": 5372,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10330112,
+      "yours": false
+    },
+    {
+      "id": 5528,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14688256,
+      "yours": false
+    },
+    {
+      "id": 5904,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14483456,
+      "yours": false
+    },
+    {
+      "id": 5928,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9084928,
+      "yours": false
+    },
+    {
+      "id": 5940,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 77770752,
+      "yours": false
+    },
+    {
+      "id": 5952,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 46964736,
+      "yours": false
+    },
+    {
+      "id": 5980,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9809920,
+      "yours": false
+    },
+    {
+      "id": 6036,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26062848,
+      "yours": false
+    },
+    {
+      "id": 6096,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6811648,
+      "yours": false
+    },
+    {
+      "id": 6092,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 30220288,
+      "yours": false
+    },
+    {
+      "id": 6108,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 19488768,
+      "yours": false
+    },
+    {
+      "id": 5148,
+      "started": 0,
+      "name": "MsMpEng",
+      "path": null,
+      "cpu": null,
+      "memory": 432156672,
+      "yours": false
+    },
+    {
+      "id": 6936,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 19304448,
+      "yours": false
+    },
+    {
+      "id": 6376,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12034048,
+      "yours": false
+    },
+    {
+      "id": 9104,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11796480,
+      "yours": false
+    },
+    {
+      "id": 9660,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15360000,
+      "yours": false
+    },
+    {
+      "id": 9656,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25874432,
+      "yours": false
+    },
+    {
+      "id": 9700,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 17850368,
+      "yours": false
+    },
+    {
+      "id": 10108,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9834496,
+      "yours": false
+    },
+    {
+      "id": 9556,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10022912,
+      "yours": false
+    },
+    {
+      "id": 2176,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10145792,
+      "yours": false
+    },
+    {
+      "id": 10260,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11735040,
+      "yours": false
+    },
+    {
+      "id": 11016,
+      "started": 639318120165361734,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.984375,
+      "memory": 15069184,
+      "yours": true
+    },
+    {
+      "id": 11072,
+      "started": 639318120165429691,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 18.109375,
+      "memory": 39821312,
+      "yours": true
+    },
+    {
+      "id": 11172,
+      "started": 639318120165609993,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.53125,
+      "memory": 11001856,
+      "yours": true
+    },
+    {
+      "id": 11240,
+      "started": 639318120165747655,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 40.6875,
+      "memory": 53407744,
+      "yours": true
+    },
+    {
+      "id": 10220,
+      "started": 639318120165884942,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.046875,
+      "memory": 2945024,
+      "yours": true
+    },
+    {
+      "id": 10944,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9482240,
+      "yours": false
+    },
+    {
+      "id": 10888,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 40460288,
+      "yours": false
+    },
+    {
+      "id": 11640,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25612288,
+      "yours": false
+    },
+    {
+      "id": 11752,
+      "started": 639318120168222459,
+      "name": "explorer",
+      "path": "%SystemRoot%\\Explorer.EXE",
+      "cpu": 1536.734375,
+      "memory": 510607360,
+      "yours": true
+    },
+    {
+      "id": 12656,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10874880,
+      "yours": false
+    },
+    {
+      "id": 12788,
+      "started": 639318120172396195,
+      "name": "WindowsTerminal",
+      "path": "%ProgramFiles%\\WindowsApps\\Microsoft.WindowsTerminal_1.25.3131.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe",
+      "cpu": 12.328125,
+      "memory": 89698304,
+      "yours": true
+    },
+    {
+      "id": 12252,
+      "started": 639318120174926520,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 15.84375,
+      "memory": 12734464,
+      "yours": true
+    },
+    {
+      "id": 13356,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 36896768,
+      "yours": false
+    },
+    {
+      "id": 13868,
+      "started": 639318120178995622,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 10.875,
+      "memory": 50622464,
+      "yours": true
+    },
+    {
+      "id": 15108,
+      "started": 639318120181971707,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.8125,
+      "memory": 70864896,
+      "yours": true
+    },
+    {
+      "id": 16492,
+      "started": 639318120185335202,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 4.625,
+      "memory": 26738688,
+      "yours": true
+    },
+    {
+      "id": 23504,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20107264,
+      "yours": false
+    },
+    {
+      "id": 23364,
+      "started": 639318120216562838,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 2.171875,
+      "memory": 24727552,
+      "yours": true
+    },
+    {
+      "id": 24872,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15167488,
+      "yours": false
+    },
+    {
+      "id": 25172,
+      "started": 639318120262519802,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 1048576,
+      "yours": true
+    },
+    {
+      "id": 25404,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25718784,
+      "yours": false
+    },
+    {
+      "id": 31068,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16703488,
+      "yours": false
+    },
+    {
+      "id": 3388,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26783744,
+      "yours": false
+    },
+    {
+      "id": 28908,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 35856384,
+      "yours": false
+    },
+    {
+      "id": 31156,
+      "started": 639318120525107439,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.21875,
+      "memory": 9887744,
+      "yours": true
+    },
+    {
+      "id": 32136,
+      "started": 639318120620966400,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 3239936,
+      "yours": true
+    },
+    {
+      "id": 32132,
+      "started": 639318120620966385,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.203125,
+      "memory": 3321856,
+      "yours": true
+    },
+    {
+      "id": 32172,
+      "started": 639318120621053121,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 3280896,
+      "yours": true
+    },
+    {
+      "id": 32180,
+      "started": 639318120621057221,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 4.53125,
+      "memory": 4628480,
+      "yours": true
+    },
+    {
+      "id": 35052,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 40595456,
+      "yours": false
+    },
+    {
+      "id": 35780,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10358784,
+      "yours": false
+    },
+    {
+      "id": 35640,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 33890304,
+      "yours": false
+    },
+    {
+      "id": 35716,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16244736,
+      "yours": false
+    },
+    {
+      "id": 34352,
+      "started": 639318121430307179,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2808.328125,
+      "memory": 604733440,
+      "yours": true
+    },
+    {
+      "id": 34228,
+      "started": 639318121430764003,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.828125,
+      "memory": 9785344,
+      "yours": true
+    },
+    {
+      "id": 33312,
+      "started": 639318121431917250,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4893.4375,
+      "memory": 391811072,
+      "yours": true
+    },
+    {
+      "id": 3628,
+      "started": 639318121431957142,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1164.6875,
+      "memory": 115539968,
+      "yours": true
+    },
+    {
+      "id": 35792,
+      "started": 639318121432194791,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 19.84375,
+      "memory": 24039424,
+      "yours": true
+    },
+    {
+      "id": 6280,
+      "started": 639318121433755071,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.078125,
+      "memory": 16748544,
+      "yours": true
+    },
+    {
+      "id": 17472,
+      "started": 639318121496015343,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 111.734375,
+      "memory": 27578368,
+      "yours": true
+    },
+    {
+      "id": 17504,
+      "started": 639318121496015810,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 8.703125,
+      "memory": 47599616,
+      "yours": true
+    },
+    {
+      "id": 11388,
+      "started": 639318121865542962,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.46875,
+      "memory": 15097856,
+      "yours": true
+    },
+    {
+      "id": 4560,
+      "started": 639318122883827051,
+      "name": "svchost",
+      "path": "%SystemRoot%\\System32\\svchost.exe",
+      "cpu": 112.484375,
+      "memory": 29765632,
+      "yours": true
+    },
+    {
+      "id": 53368,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11661312,
+      "yours": false
+    },
+    {
+      "id": 51848,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11276288,
+      "yours": false
+    },
+    {
+      "id": 8364,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25071616,
+      "yours": false
+    },
+    {
+      "id": 56148,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 35045376,
+      "yours": false
+    },
+    {
+      "id": 35524,
+      "started": 0,
+      "name": "thermi-sensors",
+      "path": null,
+      "cpu": null,
+      "memory": 142069760,
+      "yours": false
+    },
+    {
+      "id": 55532,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12771328,
+      "yours": false
+    },
+    {
+      "id": 31564,
+      "started": 639318187134869072,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 30.1875,
+      "memory": 139472896,
+      "yours": true
+    },
+    {
+      "id": 13184,
+      "started": 639318187135370276,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 21.875,
+      "memory": 70242304,
+      "yours": true
+    },
+    {
+      "id": 59136,
+      "started": 639318187137388675,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.640625,
+      "memory": 10461184,
+      "yours": true
+    },
+    {
+      "id": 63516,
+      "started": 639318198467985142,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 63.109375,
+      "memory": 106151936,
+      "yours": true
+    },
+    {
+      "id": 44276,
+      "started": 639318460149594032,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 326.96875,
+      "memory": 148606976,
+      "yours": true
+    },
+    {
+      "id": 53656,
+      "started": 639318460150528045,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.296875,
+      "memory": 31920128,
+      "yours": true
+    },
+    {
+      "id": 3292,
+      "started": 639318460150972319,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 60.71875,
+      "memory": 110985216,
+      "yours": true
+    },
+    {
+      "id": 61576,
+      "started": 639318460151003287,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 19.328125,
+      "memory": 52322304,
+      "yours": true
+    },
+    {
+      "id": 55436,
+      "started": 639318460151974260,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1487.453125,
+      "memory": 288948224,
+      "yours": true
+    },
+    {
+      "id": 10800,
+      "started": 639318460155610047,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 76.65625,
+      "memory": 100634624,
+      "yours": true
+    },
+    {
+      "id": 64316,
+      "started": 639318460157619297,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 373.4375,
+      "memory": 185782272,
+      "yours": true
+    },
+    {
+      "id": 53292,
+      "started": 639318460161685586,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7753728,
+      "yours": true
+    },
+    {
+      "id": 29564,
+      "started": 639318460174913556,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 440.578125,
+      "memory": 129175552,
+      "yours": true
+    },
+    {
+      "id": 38128,
+      "started": 639318460175022299,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 63.21875,
+      "memory": 102322176,
+      "yours": true
+    },
+    {
+      "id": 70148,
+      "started": 639318460188985087,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.0625,
+      "memory": 91201536,
+      "yours": true
+    },
+    {
+      "id": 70672,
+      "started": 639318460194893736,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.328125,
+      "memory": 91725824,
+      "yours": true
+    },
+    {
+      "id": 46024,
+      "started": 639318460196025993,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.34375,
+      "memory": 91848704,
+      "yours": true
+    },
+    {
+      "id": 50520,
+      "started": 639318460197225035,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 4.109375,
+      "memory": 94498816,
+      "yours": true
+    },
+    {
+      "id": 36844,
+      "started": 639318460396752492,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 118.703125,
+      "memory": 110014464,
+      "yours": true
+    },
+    {
+      "id": 75388,
+      "started": 639318586663604047,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 604.0625,
+      "memory": 209371136,
+      "yours": true
+    },
+    {
+      "id": 73280,
+      "started": 639318589007296167,
+      "name": "WindowsTerminal",
+      "path": null,
+      "cpu": 20.125,
+      "memory": 95387648,
+      "yours": true
+    },
+    {
+      "id": 4356,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15233024,
+      "yours": false
+    },
+    {
+      "id": 75912,
+      "started": 639318931098222165,
+      "name": "thermi",
+      "path": "%ProgramFiles%\\thermi\\thermi.exe",
+      "cpu": 436.375,
+      "memory": 108257280,
+      "yours": true
+    },
+    {
+      "id": 79704,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9736192,
+      "yours": false
+    },
+    {
+      "id": 81768,
+      "started": 639319006754921772,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1.890625,
+      "memory": 103030784,
+      "yours": true
+    },
+    {
+      "id": 52724,
+      "started": 639319006978410250,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.734375,
+      "memory": 103280640,
+      "yours": true
+    },
+    {
+      "id": 52536,
+      "started": 639319006978495845,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1.1875,
+      "memory": 103165952,
+      "yours": true
+    },
+    {
+      "id": 59648,
+      "started": 639319006979832196,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.21875,
+      "memory": 103190528,
+      "yours": true
+    },
+    {
+      "id": 63092,
+      "started": 639319019657446448,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.71875,
+      "memory": 67932160,
+      "yours": true
+    },
+    {
+      "id": 21412,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10014720,
+      "yours": false
+    },
+    {
+      "id": 78656,
+      "started": 639319088287280130,
+      "name": "node",
+      "path": "%LOCALAPPDATA%\\Packages\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\LocalCache\\local-packages\\Python313\\site-packages\\playwright\\driver\\node.exe",
+      "cpu": 1.375,
+      "memory": 34041856,
+      "yours": true
+    },
+    {
+      "id": 52324,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10711040,
+      "yours": false
+    },
+    {
+      "id": 62408,
+      "started": 639319284445753522,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.984375,
+      "memory": 15777792,
+      "yours": true
+    },
+    {
+      "id": 92868,
+      "started": 639319297035983941,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 36.65625,
+      "memory": 107663360,
+      "yours": true
+    },
+    {
+      "id": 91172,
+      "started": 639319306464149949,
+      "name": "pwsh",
+      "path": null,
+      "cpu": 22.390625,
+      "memory": 103559168,
+      "yours": true
+    },
+    {
+      "id": 42368,
+      "started": 639319374436529559,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 18.796875,
+      "memory": 113008640,
+      "yours": true
+    },
+    {
+      "id": 73232,
+      "started": 639319386343958313,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7749632,
+      "yours": true
+    },
+    {
+      "id": 82888,
+      "started": 639319386440428384,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.734375,
+      "memory": 9166848,
+      "yours": true
+    },
+    {
+      "id": 80644,
+      "started": 639319386440469246,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.328125,
+      "memory": 103030784,
+      "yours": true
+    },
+    {
+      "id": 39000,
+      "started": 639319386455465084,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.171875,
+      "memory": 30482432,
+      "yours": true
+    },
+    {
+      "id": 44792,
+      "started": 639319386455521678,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 51300,
+      "started": 639319386655360390,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.5625,
+      "memory": 9183232,
+      "yours": true
+    },
+    {
+      "id": 46092,
+      "started": 639319386655410407,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 57.5625,
+      "memory": 109006848,
+      "yours": true
+    },
+    {
+      "id": 37300,
+      "started": 639319387104002240,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.296875,
+      "memory": 8974336,
+      "yours": true
+    },
+    {
+      "id": 62932,
+      "started": 639319387104042760,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.171875,
+      "memory": 102653952,
+      "yours": true
+    },
+    {
+      "id": 72732,
+      "started": 639319387174050455,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.34375,
+      "memory": 9195520,
+      "yours": true
+    },
+    {
+      "id": 25244,
+      "started": 639319387174095361,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.21875,
+      "memory": 104583168,
+      "yours": true
+    },
+    {
+      "id": 72044,
+      "started": 639319387190931746,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.21875,
+      "memory": 30629888,
+      "yours": true
+    },
+    {
+      "id": 65460,
+      "started": 639319387190989863,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 67000,
+      "started": 639319387191016974,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.875,
+      "memory": 38617088,
+      "yours": true
+    },
+    {
+      "id": 82208,
+      "started": 639319387191068789,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 42136,
+      "started": 639319387373533788,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.328125,
+      "memory": 9011200,
+      "yours": true
+    },
+    {
+      "id": 75592,
+      "started": 639319387373572495,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.96875,
+      "memory": 100630528,
+      "yours": true
+    },
+    {
+      "id": 6340,
+      "started": 639319387434001908,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.46875,
+      "memory": 9138176,
+      "yours": true
+    },
+    {
+      "id": 60692,
+      "started": 639319387434045292,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100601856,
+      "yours": true
+    },
+    {
+      "id": 47720,
+      "started": 639319387451508196,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.203125,
+      "memory": 37928960,
+      "yours": true
+    },
+    {
+      "id": 91432,
+      "started": 639319387451559563,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7901184,
+      "yours": true
+    },
+    {
+      "id": 66780,
+      "started": 639319387451584382,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.59375,
+      "memory": 39825408,
+      "yours": true
+    },
+    {
+      "id": 44320,
+      "started": 639319387451634294,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 65560,
+      "started": 639319387493985171,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.703125,
+      "memory": 9207808,
+      "yours": true
+    },
+    {
+      "id": 91232,
+      "started": 639319387494033346,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.96875,
+      "memory": 98627584,
+      "yours": true
+    },
+    {
+      "id": 72368,
+      "started": 639319387511578056,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.328125,
+      "memory": 37969920,
+      "yours": true
+    },
+    {
+      "id": 83444,
+      "started": 639319387511647813,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7888896,
+      "yours": true
+    },
+    {
+      "id": 12356,
+      "started": 639319387511680164,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.953125,
+      "memory": 39993344,
+      "yours": true
+    },
+    {
+      "id": 43260,
+      "started": 639319387511733619,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 69244,
+      "started": 639319408268867127,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.34375,
+      "memory": 9261056,
+      "yours": true
+    },
+    {
+      "id": 82908,
+      "started": 639319408268909528,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.90625,
+      "memory": 100605952,
+      "yours": true
+    },
+    {
+      "id": 4344,
+      "started": 639319408285357991,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.296875,
+      "memory": 38006784,
+      "yours": true
+    },
+    {
+      "id": 91548,
+      "started": 639319408285409143,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 52612,
+      "started": 639319408430842336,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.046875,
+      "memory": 7876608,
+      "yours": true
+    },
+    {
+      "id": 86384,
+      "started": 639319414600346570,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.703125,
+      "memory": 50118656,
+      "yours": true
+    },
+    {
+      "id": 71924,
+      "started": 639319414821947196,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.703125,
+      "memory": 49541120,
+      "yours": true
+    },
+    {
+      "id": 77168,
+      "started": 639319414828380208,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.78125,
+      "memory": 52649984,
+      "yours": true
+    },
+    {
+      "id": 61048,
+      "started": 639319414838003844,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.625,
+      "memory": 50044928,
+      "yours": true
+    },
+    {
+      "id": 38764,
+      "started": 639319414840319641,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.96875,
+      "memory": 53301248,
+      "yours": true
+    },
+    {
+      "id": 49492,
+      "started": 639319414854531619,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.828125,
+      "memory": 55017472,
+      "yours": true
+    },
+    {
+      "id": 3820,
+      "started": 639319417544966080,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 22.75,
+      "memory": 97005568,
+      "yours": true
+    },
+    {
+      "id": 13616,
+      "started": 639319442733029703,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 13.578125,
+      "memory": 108666880,
+      "yours": true
+    },
+    {
+      "id": 18128,
+      "started": 639319803414654421,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.078125,
+      "memory": 8994816,
+      "yours": true
+    },
+    {
+      "id": 37600,
+      "started": 639319803414702898,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100708352,
+      "yours": true
+    },
+    {
+      "id": 84660,
+      "started": 639319803497049764,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 1.375,
+      "memory": 9318400,
+      "yours": true
+    },
+    {
+      "id": 11160,
+      "started": 639319803497090717,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 100564992,
+      "yours": true
+    },
+    {
+      "id": 76260,
+      "started": 639319803547101757,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.09375,
+      "memory": 9089024,
+      "yours": true
+    },
+    {
+      "id": 1536,
+      "started": 639319803547141439,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.8125,
+      "memory": 100515840,
+      "yours": true
+    },
+    {
+      "id": 45100,
+      "started": 639319807245887772,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 7700480,
+      "yours": true
+    },
+    {
+      "id": 90860,
+      "started": 639319807439784302,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.0625,
+      "memory": 9003008,
+      "yours": true
+    },
+    {
+      "id": 84864,
+      "started": 639319807439827288,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.828125,
+      "memory": 100474880,
+      "yours": true
+    },
+    {
+      "id": 37488,
+      "started": 639319807494545287,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.140625,
+      "memory": 9072640,
+      "yours": true
+    },
+    {
+      "id": 72376,
+      "started": 639319807494583694,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100392960,
+      "yours": true
+    },
+    {
+      "id": 31972,
+      "started": 639319807849329129,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.65625,
+      "memory": 9293824,
+      "yours": true
+    },
+    {
+      "id": 92764,
+      "started": 639319807849388560,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 100499456,
+      "yours": true
+    },
+    {
+      "id": 71656,
+      "started": 639319816721855161,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 2.375,
+      "memory": 9392128,
+      "yours": true
+    },
+    {
+      "id": 19160,
+      "started": 639319816721896750,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 103256064,
+      "yours": true
+    },
+    {
+      "id": 7108,
+      "started": 639319816740710107,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.265625,
+      "memory": 38420480,
+      "yours": true
+    },
+    {
+      "id": 24308,
+      "started": 639319816740777383,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7905280,
+      "yours": true
+    },
+    {
+      "id": 78056,
+      "started": 639319816740920095,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.75,
+      "memory": 49909760,
+      "yours": true
+    },
+    {
+      "id": 14308,
+      "started": 639319816740978286,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7917568,
+      "yours": true
+    },
+    {
+      "id": 91612,
+      "started": 639319817701731617,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 5.75,
+      "memory": 113659904,
+      "yours": true
+    },
+    {
+      "id": 81432,
+      "started": 639319823867073336,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 37.828125,
+      "memory": 384212992,
+      "yours": true
+    },
+    {
+      "id": 44952,
+      "started": 639319823867310253,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.15625,
+      "memory": 51580928,
+      "yours": true
+    },
+    {
+      "id": 4580,
+      "started": 639319827396701325,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 5.28125,
+      "memory": 107003904,
+      "yours": true
+    },
+    {
+      "id": 50720,
+      "started": 639319827548970120,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2.921875,
+      "memory": 179957760,
+      "yours": true
+    },
+    {
+      "id": 12624,
+      "started": 639319827557773003,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.28125,
+      "memory": 49520640,
+      "yours": true
+    },
+    {
+      "id": 72684,
+      "started": 639319827577863395,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 33.4375,
+      "memory": 191143936,
+      "yours": true
+    },
+    {
+      "id": 72356,
+      "started": 639319829162831369,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.578125,
+      "memory": 64204800,
+      "yours": true
+    },
+    {
+      "id": 87452,
+      "started": 639319829165377013,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.546875,
+      "memory": 99135488,
+      "yours": true
+    },
+    {
+      "id": 82264,
+      "started": 639319832282020103,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.15625,
+      "memory": 9068544,
+      "yours": true
+    },
+    {
+      "id": 19348,
+      "started": 639319832282065348,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 3.421875,
+      "memory": 153300992,
+      "yours": true
+    },
+    {
+      "id": 72160,
+      "started": 639319834348035778,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.453125,
+      "memory": 77537280,
+      "yours": true
+    },
+    {
+      "id": 63088,
+      "started": 639319834348046411,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2.6875,
+      "memory": 105111552,
+      "yours": true
+    },
+    {
+      "id": 82340,
+      "started": 639319834349148734,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.84375,
+      "memory": 81477632,
+      "yours": true
+    },
+    {
+      "id": 9516,
+      "started": 639319834869646569,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.59375,
+      "memory": 120295424,
+      "yours": true
+    },
+    {
+      "id": 24860,
+      "started": 639319834916335432,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.53125,
+      "memory": 80343040,
+      "yours": true
+    },
+    {
+      "id": 69864,
+      "started": 639319835212715968,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 20.609375,
+      "memory": 184463360,
+      "yours": true
+    },
+    {
+      "id": 37028,
+      "started": 639319835230165461,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.203125,
+      "memory": 57065472,
+      "yours": true
+    },
+    {
+      "id": 56408,
+      "started": 639319835252975125,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.21875,
+      "memory": 56602624,
+      "yours": true
+    },
+    {
+      "id": 94312,
+      "started": 639319835255432574,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.328125,
+      "memory": 58019840,
+      "yours": true
+    },
+    {
+      "id": 2960,
+      "started": 639319836675235912,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.6875,
+      "memory": 55463936,
+      "yours": true
+    },
+    {
+      "id": 45096,
+      "started": 639319837323239340,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 14.640625,
+      "memory": 191524864,
+      "yours": true
+    },
+    {
+      "id": 51924,
+      "started": 639319837624889827,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1.484375,
+      "memory": 109318144,
+      "yours": true
+    },
+    {
+      "id": 35592,
+      "started": 639319837764376997,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1.40625,
+      "memory": 117370880,
+      "yours": true
+    },
+    {
+      "id": 76624,
+      "started": 639319839194471882,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 11.34375,
+      "memory": 134115328,
+      "yours": true
+    },
+    {
+      "id": 42912,
+      "started": 639319840669073723,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 9.09375,
+      "memory": 223977472,
+      "yours": true
+    },
+    {
+      "id": 59656,
+      "started": 639319841925201873,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 106.59375,
+      "memory": 127815680,
+      "yours": true
+    },
+    {
+      "id": 76744,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 24657920,
+      "yours": false
+    },
+    {
+      "id": 87028,
+      "started": 639319846147408820,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.734375,
+      "memory": 213000192,
+      "yours": true
+    },
+    {
+      "id": 48648,
+      "started": 639319847681369520,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.578125,
+      "memory": 9846784,
+      "yours": true
+    },
+    {
+      "id": 43156,
+      "started": 639319847681410033,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.9375,
+      "memory": 174956544,
+      "yours": true
+    },
+    {
+      "id": 5016,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11079680,
+      "yours": false
+    },
+    {
+      "id": 57392,
+      "started": 639319854211520597,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.171875,
+      "memory": 8478720,
+      "yours": true
+    },
+    {
+      "id": 85572,
+      "started": 639319858724902376,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8568832,
+      "yours": true
+    },
+    {
+      "id": 93828,
+      "started": 639319858725355182,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.046875,
+      "memory": 56016896,
+      "yours": true
+    },
+    {
+      "id": 79332,
+      "started": 639319858735105836,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8568832,
+      "yours": true
+    },
+    {
+      "id": 4180,
+      "started": 639319858735540061,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.6875,
+      "memory": 62676992,
+      "yours": true
+    },
+    {
+      "id": 90968,
+      "started": 639319861378107445,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8527872,
+      "yours": true
+    },
+    {
+      "id": 10544,
+      "started": 639319861467090238,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.015625,
+      "memory": 15929344,
+      "yours": true
+    },
+    {
+      "id": 81480,
+      "started": 639319861837851064,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 8519680,
+      "yours": true
+    },
+    {
+      "id": 7308,
+      "started": 0,
+      "name": "thermi-sensors",
+      "path": null,
+      "cpu": null,
+      "memory": 79441920,
+      "yours": false
+    },
+    {
+      "id": 42876,
+      "started": 0,
+      "name": "conhost",
+      "path": null,
+      "cpu": null,
+      "memory": 7720960,
+      "yours": false
+    },
+    {
+      "id": 7908,
+      "started": 639319863177668369,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8466432,
+      "yours": true
+    },
+    {
+      "id": 63900,
+      "started": 639319863399313199,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8404992,
+      "yours": true
+    },
+    {
+      "id": 32924,
+      "started": 639319863654375548,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8470528,
+      "yours": true
+    },
+    {
+      "id": 93212,
+      "started": 639319863686089946,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.109375,
+      "memory": 109424640,
+      "yours": true
+    },
+    {
+      "id": 87740,
+      "started": 639319864843882116,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.015625,
+      "memory": 44544000,
+      "yours": true
+    },
+    {
+      "id": 73808,
+      "started": 639319864968358531,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8404992,
+      "yours": true
+    },
+    {
+      "id": 10624,
+      "started": 639319865022596912,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8400896,
+      "yours": true
+    }
+  ],
+  "after": [
+    {
+      "id": 0,
+      "started": 0,
+      "name": "Idle",
+      "path": null,
+      "cpu": null,
+      "memory": 8192,
+      "yours": false
+    },
+    {
+      "id": 4,
+      "started": 0,
+      "name": "System",
+      "path": null,
+      "cpu": null,
+      "memory": 4382720,
+      "yours": false
+    },
+    {
+      "id": 472,
+      "started": 0,
+      "name": "Registry",
+      "path": null,
+      "cpu": null,
+      "memory": 28745728,
+      "yours": false
+    },
+    {
+      "id": 1816,
+      "started": 0,
+      "name": "csrss",
+      "path": null,
+      "cpu": null,
+      "memory": 6688768,
+      "yours": false
+    },
+    {
+      "id": 2004,
+      "started": 0,
+      "name": "csrss",
+      "path": null,
+      "cpu": null,
+      "memory": 8806400,
+      "yours": false
+    },
+    {
+      "id": 2008,
+      "started": 0,
+      "name": "lsass",
+      "path": null,
+      "cpu": null,
+      "memory": 40103936,
+      "yours": false
+    },
+    {
+      "id": 2208,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 48136192,
+      "yours": false
+    },
+    {
+      "id": 2424,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26202112,
+      "yours": false
+    },
+    {
+      "id": 2468,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16347136,
+      "yours": false
+    },
+    {
+      "id": 2612,
+      "started": 0,
+      "name": "dwm",
+      "path": null,
+      "cpu": null,
+      "memory": 218640384,
+      "yours": false
+    },
+    {
+      "id": 2680,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 23891968,
+      "yours": false
+    },
+    {
+      "id": 2688,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6893568,
+      "yours": false
+    },
+    {
+      "id": 2716,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6746112,
+      "yours": false
+    },
+    {
+      "id": 2732,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10964992,
+      "yours": false
+    },
+    {
+      "id": 2752,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22470656,
+      "yours": false
+    },
+    {
+      "id": 2780,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 21868544,
+      "yours": false
+    },
+    {
+      "id": 3008,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13021184,
+      "yours": false
+    },
+    {
+      "id": 3016,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13979648,
+      "yours": false
+    },
+    {
+      "id": 3024,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15282176,
+      "yours": false
+    },
+    {
+      "id": 3032,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 17887232,
+      "yours": false
+    },
+    {
+      "id": 3092,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 23404544,
+      "yours": false
+    },
+    {
+      "id": 3120,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7368704,
+      "yours": false
+    },
+    {
+      "id": 3160,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15474688,
+      "yours": false
+    },
+    {
+      "id": 3176,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10633216,
+      "yours": false
+    },
+    {
+      "id": 3316,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 21721088,
+      "yours": false
+    },
+    {
+      "id": 3324,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7962624,
+      "yours": false
+    },
+    {
+      "id": 3756,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11792384,
+      "yours": false
+    },
+    {
+      "id": 3840,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14389248,
+      "yours": false
+    },
+    {
+      "id": 3944,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22351872,
+      "yours": false
+    },
+    {
+      "id": 3456,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10821632,
+      "yours": false
+    },
+    {
+      "id": 4132,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 34496512,
+      "yours": false
+    },
+    {
+      "id": 4188,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 7405568,
+      "yours": false
+    },
+    {
+      "id": 4196,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 18894848,
+      "yours": false
+    },
+    {
+      "id": 4204,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10010624,
+      "yours": false
+    },
+    {
+      "id": 4248,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11452416,
+      "yours": false
+    },
+    {
+      "id": 4476,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12247040,
+      "yours": false
+    },
+    {
+      "id": 4536,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12169216,
+      "yours": false
+    },
+    {
+      "id": 4544,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11100160,
+      "yours": false
+    },
+    {
+      "id": 4692,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20832256,
+      "yours": false
+    },
+    {
+      "id": 4728,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10842112,
+      "yours": false
+    },
+    {
+      "id": 4792,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 13168640,
+      "yours": false
+    },
+    {
+      "id": 4800,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12574720,
+      "yours": false
+    },
+    {
+      "id": 4960,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 22020096,
+      "yours": false
+    },
+    {
+      "id": 5008,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20123648,
+      "yours": false
+    },
+    {
+      "id": 4000,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 30027776,
+      "yours": false
+    },
+    {
+      "id": 4392,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 28266496,
+      "yours": false
+    },
+    {
+      "id": 5372,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10330112,
+      "yours": false
+    },
+    {
+      "id": 5528,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14688256,
+      "yours": false
+    },
+    {
+      "id": 5904,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 14483456,
+      "yours": false
+    },
+    {
+      "id": 5928,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9084928,
+      "yours": false
+    },
+    {
+      "id": 5940,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 73527296,
+      "yours": false
+    },
+    {
+      "id": 5952,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 46989312,
+      "yours": false
+    },
+    {
+      "id": 5980,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9809920,
+      "yours": false
+    },
+    {
+      "id": 6036,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26062848,
+      "yours": false
+    },
+    {
+      "id": 6096,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 6811648,
+      "yours": false
+    },
+    {
+      "id": 6092,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 30220288,
+      "yours": false
+    },
+    {
+      "id": 6108,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 19488768,
+      "yours": false
+    },
+    {
+      "id": 5148,
+      "started": 0,
+      "name": "MsMpEng",
+      "path": null,
+      "cpu": null,
+      "memory": 430764032,
+      "yours": false
+    },
+    {
+      "id": 6936,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 19304448,
+      "yours": false
+    },
+    {
+      "id": 6376,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12034048,
+      "yours": false
+    },
+    {
+      "id": 9104,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11796480,
+      "yours": false
+    },
+    {
+      "id": 9660,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15360000,
+      "yours": false
+    },
+    {
+      "id": 9656,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25874432,
+      "yours": false
+    },
+    {
+      "id": 9700,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 17850368,
+      "yours": false
+    },
+    {
+      "id": 10108,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9834496,
+      "yours": false
+    },
+    {
+      "id": 9556,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10022912,
+      "yours": false
+    },
+    {
+      "id": 2176,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10145792,
+      "yours": false
+    },
+    {
+      "id": 10260,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11735040,
+      "yours": false
+    },
+    {
+      "id": 11016,
+      "started": 639318120165361734,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.984375,
+      "memory": 15069184,
+      "yours": true
+    },
+    {
+      "id": 11072,
+      "started": 639318120165429691,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 18.109375,
+      "memory": 39821312,
+      "yours": true
+    },
+    {
+      "id": 11172,
+      "started": 639318120165609993,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.53125,
+      "memory": 11001856,
+      "yours": true
+    },
+    {
+      "id": 11240,
+      "started": 639318120165747655,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 40.6875,
+      "memory": 53407744,
+      "yours": true
+    },
+    {
+      "id": 10220,
+      "started": 639318120165884942,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.046875,
+      "memory": 2945024,
+      "yours": true
+    },
+    {
+      "id": 10944,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9482240,
+      "yours": false
+    },
+    {
+      "id": 10888,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 40460288,
+      "yours": false
+    },
+    {
+      "id": 11640,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25612288,
+      "yours": false
+    },
+    {
+      "id": 11752,
+      "started": 639318120168222459,
+      "name": "explorer",
+      "path": "%SystemRoot%\\Explorer.EXE",
+      "cpu": 1536.734375,
+      "memory": 510607360,
+      "yours": true
+    },
+    {
+      "id": 12656,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10874880,
+      "yours": false
+    },
+    {
+      "id": 12788,
+      "started": 639318120172396195,
+      "name": "WindowsTerminal",
+      "path": "%ProgramFiles%\\WindowsApps\\Microsoft.WindowsTerminal_1.25.3131.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe",
+      "cpu": 12.328125,
+      "memory": 89698304,
+      "yours": true
+    },
+    {
+      "id": 12252,
+      "started": 639318120174926520,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 15.84375,
+      "memory": 12734464,
+      "yours": true
+    },
+    {
+      "id": 13356,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 36896768,
+      "yours": false
+    },
+    {
+      "id": 13868,
+      "started": 639318120178995622,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 10.875,
+      "memory": 50622464,
+      "yours": true
+    },
+    {
+      "id": 15108,
+      "started": 639318120181971707,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.8125,
+      "memory": 70844416,
+      "yours": true
+    },
+    {
+      "id": 16492,
+      "started": 639318120185335202,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 4.625,
+      "memory": 26738688,
+      "yours": true
+    },
+    {
+      "id": 23504,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 20107264,
+      "yours": false
+    },
+    {
+      "id": 23364,
+      "started": 639318120216562838,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 2.171875,
+      "memory": 24727552,
+      "yours": true
+    },
+    {
+      "id": 24872,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15167488,
+      "yours": false
+    },
+    {
+      "id": 25172,
+      "started": 639318120262519802,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 1048576,
+      "yours": true
+    },
+    {
+      "id": 25404,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25718784,
+      "yours": false
+    },
+    {
+      "id": 31068,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16703488,
+      "yours": false
+    },
+    {
+      "id": 3388,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 26783744,
+      "yours": false
+    },
+    {
+      "id": 28908,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 35856384,
+      "yours": false
+    },
+    {
+      "id": 31156,
+      "started": 639318120525107439,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.21875,
+      "memory": 9887744,
+      "yours": true
+    },
+    {
+      "id": 32136,
+      "started": 639318120620966400,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 3239936,
+      "yours": true
+    },
+    {
+      "id": 32132,
+      "started": 639318120620966385,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.203125,
+      "memory": 3321856,
+      "yours": true
+    },
+    {
+      "id": 32172,
+      "started": 639318120621053121,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 3280896,
+      "yours": true
+    },
+    {
+      "id": 32180,
+      "started": 639318120621057221,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 4.53125,
+      "memory": 4628480,
+      "yours": true
+    },
+    {
+      "id": 35052,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 40833024,
+      "yours": false
+    },
+    {
+      "id": 35780,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10358784,
+      "yours": false
+    },
+    {
+      "id": 35640,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 33247232,
+      "yours": false
+    },
+    {
+      "id": 35716,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 16244736,
+      "yours": false
+    },
+    {
+      "id": 34352,
+      "started": 639318121430307179,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2808.328125,
+      "memory": 604733440,
+      "yours": true
+    },
+    {
+      "id": 34228,
+      "started": 639318121430764003,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.828125,
+      "memory": 9785344,
+      "yours": true
+    },
+    {
+      "id": 33312,
+      "started": 639318121431917250,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4893.4375,
+      "memory": 391811072,
+      "yours": true
+    },
+    {
+      "id": 3628,
+      "started": 639318121431957142,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1164.6875,
+      "memory": 115548160,
+      "yours": true
+    },
+    {
+      "id": 35792,
+      "started": 639318121432194791,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 19.84375,
+      "memory": 24039424,
+      "yours": true
+    },
+    {
+      "id": 6280,
+      "started": 639318121433755071,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.078125,
+      "memory": 16748544,
+      "yours": true
+    },
+    {
+      "id": 17472,
+      "started": 639318121496015343,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 111.734375,
+      "memory": 27578368,
+      "yours": true
+    },
+    {
+      "id": 17504,
+      "started": 639318121496015810,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 8.703125,
+      "memory": 47599616,
+      "yours": true
+    },
+    {
+      "id": 11388,
+      "started": 639318121865542962,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.46875,
+      "memory": 15097856,
+      "yours": true
+    },
+    {
+      "id": 4560,
+      "started": 639318122883827051,
+      "name": "svchost",
+      "path": "%SystemRoot%\\System32\\svchost.exe",
+      "cpu": 112.484375,
+      "memory": 29765632,
+      "yours": true
+    },
+    {
+      "id": 53368,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11661312,
+      "yours": false
+    },
+    {
+      "id": 51848,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11276288,
+      "yours": false
+    },
+    {
+      "id": 8364,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 25071616,
+      "yours": false
+    },
+    {
+      "id": 56148,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 35045376,
+      "yours": false
+    },
+    {
+      "id": 35524,
+      "started": 0,
+      "name": "thermi-sensors",
+      "path": null,
+      "cpu": null,
+      "memory": 142069760,
+      "yours": false
+    },
+    {
+      "id": 55532,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 12771328,
+      "yours": false
+    },
+    {
+      "id": 31564,
+      "started": 639318187134869072,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 30.1875,
+      "memory": 139472896,
+      "yours": true
+    },
+    {
+      "id": 13184,
+      "started": 639318187135370276,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 21.875,
+      "memory": 70246400,
+      "yours": true
+    },
+    {
+      "id": 59136,
+      "started": 639318187137388675,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.640625,
+      "memory": 10461184,
+      "yours": true
+    },
+    {
+      "id": 63516,
+      "started": 639318198467985142,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 63.109375,
+      "memory": 106151936,
+      "yours": true
+    },
+    {
+      "id": 44276,
+      "started": 639318460149594032,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 326.96875,
+      "memory": 148283392,
+      "yours": true
+    },
+    {
+      "id": 53656,
+      "started": 639318460150528045,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.296875,
+      "memory": 31920128,
+      "yours": true
+    },
+    {
+      "id": 3292,
+      "started": 639318460150972319,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 60.71875,
+      "memory": 110985216,
+      "yours": true
+    },
+    {
+      "id": 61576,
+      "started": 639318460151003287,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 19.328125,
+      "memory": 52322304,
+      "yours": true
+    },
+    {
+      "id": 55436,
+      "started": 639318460151974260,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1487.453125,
+      "memory": 289210368,
+      "yours": true
+    },
+    {
+      "id": 10800,
+      "started": 639318460155610047,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 76.65625,
+      "memory": 100634624,
+      "yours": true
+    },
+    {
+      "id": 64316,
+      "started": 639318460157619297,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 373.4375,
+      "memory": 185782272,
+      "yours": true
+    },
+    {
+      "id": 53292,
+      "started": 639318460161685586,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7753728,
+      "yours": true
+    },
+    {
+      "id": 29564,
+      "started": 639318460174913556,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 440.578125,
+      "memory": 129175552,
+      "yours": true
+    },
+    {
+      "id": 38128,
+      "started": 639318460175022299,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 63.21875,
+      "memory": 102322176,
+      "yours": true
+    },
+    {
+      "id": 70148,
+      "started": 639318460188985087,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.0625,
+      "memory": 91201536,
+      "yours": true
+    },
+    {
+      "id": 70672,
+      "started": 639318460194893736,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.328125,
+      "memory": 91725824,
+      "yours": true
+    },
+    {
+      "id": 46024,
+      "started": 639318460196025993,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 3.34375,
+      "memory": 91848704,
+      "yours": true
+    },
+    {
+      "id": 50520,
+      "started": 639318460197225035,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 4.109375,
+      "memory": 94498816,
+      "yours": true
+    },
+    {
+      "id": 36844,
+      "started": 639318460396752492,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 118.703125,
+      "memory": 110014464,
+      "yours": true
+    },
+    {
+      "id": 75388,
+      "started": 639318586663604047,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 604.0625,
+      "memory": 209371136,
+      "yours": true
+    },
+    {
+      "id": 73280,
+      "started": 639318589007296167,
+      "name": "WindowsTerminal",
+      "path": null,
+      "cpu": 20.125,
+      "memory": 95387648,
+      "yours": true
+    },
+    {
+      "id": 4356,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 15233024,
+      "yours": false
+    },
+    {
+      "id": 75912,
+      "started": 639318931098222165,
+      "name": "thermi",
+      "path": "%ProgramFiles%\\thermi\\thermi.exe",
+      "cpu": 436.375,
+      "memory": 108257280,
+      "yours": true
+    },
+    {
+      "id": 79704,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 9736192,
+      "yours": false
+    },
+    {
+      "id": 81768,
+      "started": 639319006754921772,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1.890625,
+      "memory": 103030784,
+      "yours": true
+    },
+    {
+      "id": 52724,
+      "started": 639319006978410250,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.734375,
+      "memory": 103280640,
+      "yours": true
+    },
+    {
+      "id": 52536,
+      "started": 639319006978495845,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 1.1875,
+      "memory": 103165952,
+      "yours": true
+    },
+    {
+      "id": 59648,
+      "started": 639319006979832196,
+      "name": "Code",
+      "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "cpu": 0.21875,
+      "memory": 103190528,
+      "yours": true
+    },
+    {
+      "id": 63092,
+      "started": 639319019657446448,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.71875,
+      "memory": 67932160,
+      "yours": true
+    },
+    {
+      "id": 21412,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10014720,
+      "yours": false
+    },
+    {
+      "id": 78656,
+      "started": 639319088287280130,
+      "name": "node",
+      "path": "%LOCALAPPDATA%\\Packages\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\LocalCache\\local-packages\\Python313\\site-packages\\playwright\\driver\\node.exe",
+      "cpu": 1.375,
+      "memory": 34041856,
+      "yours": true
+    },
+    {
+      "id": 52324,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 10711040,
+      "yours": false
+    },
+    {
+      "id": 62408,
+      "started": 639319284445753522,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.984375,
+      "memory": 15777792,
+      "yours": true
+    },
+    {
+      "id": 92868,
+      "started": 639319297035983941,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 36.65625,
+      "memory": 107663360,
+      "yours": true
+    },
+    {
+      "id": 91172,
+      "started": 639319306464149949,
+      "name": "pwsh",
+      "path": null,
+      "cpu": 22.390625,
+      "memory": 103559168,
+      "yours": true
+    },
+    {
+      "id": 42368,
+      "started": 639319374436529559,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 18.796875,
+      "memory": 113008640,
+      "yours": true
+    },
+    {
+      "id": 73232,
+      "started": 639319386343958313,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7749632,
+      "yours": true
+    },
+    {
+      "id": 82888,
+      "started": 639319386440428384,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.734375,
+      "memory": 9166848,
+      "yours": true
+    },
+    {
+      "id": 80644,
+      "started": 639319386440469246,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.328125,
+      "memory": 103030784,
+      "yours": true
+    },
+    {
+      "id": 39000,
+      "started": 639319386455465084,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.171875,
+      "memory": 30482432,
+      "yours": true
+    },
+    {
+      "id": 44792,
+      "started": 639319386455521678,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 51300,
+      "started": 639319386655360390,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.5625,
+      "memory": 9183232,
+      "yours": true
+    },
+    {
+      "id": 46092,
+      "started": 639319386655410407,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 57.5625,
+      "memory": 109006848,
+      "yours": true
+    },
+    {
+      "id": 37300,
+      "started": 639319387104002240,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.296875,
+      "memory": 8974336,
+      "yours": true
+    },
+    {
+      "id": 62932,
+      "started": 639319387104042760,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.171875,
+      "memory": 102653952,
+      "yours": true
+    },
+    {
+      "id": 72732,
+      "started": 639319387174050455,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.34375,
+      "memory": 9195520,
+      "yours": true
+    },
+    {
+      "id": 25244,
+      "started": 639319387174095361,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 1.21875,
+      "memory": 104583168,
+      "yours": true
+    },
+    {
+      "id": 72044,
+      "started": 639319387190931746,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.21875,
+      "memory": 30629888,
+      "yours": true
+    },
+    {
+      "id": 65460,
+      "started": 639319387190989863,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 67000,
+      "started": 639319387191016974,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.875,
+      "memory": 38617088,
+      "yours": true
+    },
+    {
+      "id": 82208,
+      "started": 639319387191068789,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 42136,
+      "started": 639319387373533788,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.328125,
+      "memory": 9011200,
+      "yours": true
+    },
+    {
+      "id": 75592,
+      "started": 639319387373572495,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.96875,
+      "memory": 100630528,
+      "yours": true
+    },
+    {
+      "id": 6340,
+      "started": 639319387434001908,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.46875,
+      "memory": 9138176,
+      "yours": true
+    },
+    {
+      "id": 60692,
+      "started": 639319387434045292,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100601856,
+      "yours": true
+    },
+    {
+      "id": 47720,
+      "started": 639319387451508196,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.203125,
+      "memory": 37928960,
+      "yours": true
+    },
+    {
+      "id": 91432,
+      "started": 639319387451559563,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7901184,
+      "yours": true
+    },
+    {
+      "id": 66780,
+      "started": 639319387451584382,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.59375,
+      "memory": 39825408,
+      "yours": true
+    },
+    {
+      "id": 44320,
+      "started": 639319387451634294,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 65560,
+      "started": 639319387493985171,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.703125,
+      "memory": 9207808,
+      "yours": true
+    },
+    {
+      "id": 91232,
+      "started": 639319387494033346,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.96875,
+      "memory": 98627584,
+      "yours": true
+    },
+    {
+      "id": 72368,
+      "started": 639319387511578056,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.328125,
+      "memory": 37969920,
+      "yours": true
+    },
+    {
+      "id": 83444,
+      "started": 639319387511647813,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7888896,
+      "yours": true
+    },
+    {
+      "id": 12356,
+      "started": 639319387511680164,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.953125,
+      "memory": 39993344,
+      "yours": true
+    },
+    {
+      "id": 43260,
+      "started": 639319387511733619,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7897088,
+      "yours": true
+    },
+    {
+      "id": 69244,
+      "started": 639319408268867127,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.34375,
+      "memory": 9261056,
+      "yours": true
+    },
+    {
+      "id": 82908,
+      "started": 639319408268909528,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.90625,
+      "memory": 100605952,
+      "yours": true
+    },
+    {
+      "id": 4344,
+      "started": 639319408285357991,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.296875,
+      "memory": 38006784,
+      "yours": true
+    },
+    {
+      "id": 91548,
+      "started": 639319408285409143,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7892992,
+      "yours": true
+    },
+    {
+      "id": 52612,
+      "started": 639319408430842336,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.046875,
+      "memory": 7876608,
+      "yours": true
+    },
+    {
+      "id": 86384,
+      "started": 639319414600346570,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.703125,
+      "memory": 50118656,
+      "yours": true
+    },
+    {
+      "id": 71924,
+      "started": 639319414821947196,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.703125,
+      "memory": 49541120,
+      "yours": true
+    },
+    {
+      "id": 77168,
+      "started": 639319414828380208,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.78125,
+      "memory": 52649984,
+      "yours": true
+    },
+    {
+      "id": 61048,
+      "started": 639319414838003844,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.625,
+      "memory": 50044928,
+      "yours": true
+    },
+    {
+      "id": 38764,
+      "started": 639319414840319641,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.96875,
+      "memory": 53301248,
+      "yours": true
+    },
+    {
+      "id": 49492,
+      "started": 639319414854531619,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.828125,
+      "memory": 55017472,
+      "yours": true
+    },
+    {
+      "id": 3820,
+      "started": 639319417544966080,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 22.75,
+      "memory": 97005568,
+      "yours": true
+    },
+    {
+      "id": 13616,
+      "started": 639319442733029703,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 13.578125,
+      "memory": 108666880,
+      "yours": true
+    },
+    {
+      "id": 18128,
+      "started": 639319803414654421,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.078125,
+      "memory": 8994816,
+      "yours": true
+    },
+    {
+      "id": 37600,
+      "started": 639319803414702898,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100708352,
+      "yours": true
+    },
+    {
+      "id": 84660,
+      "started": 639319803497049764,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 1.375,
+      "memory": 9318400,
+      "yours": true
+    },
+    {
+      "id": 11160,
+      "started": 639319803497090717,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 100564992,
+      "yours": true
+    },
+    {
+      "id": 76260,
+      "started": 639319803547101757,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.09375,
+      "memory": 9089024,
+      "yours": true
+    },
+    {
+      "id": 1536,
+      "started": 639319803547141439,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.8125,
+      "memory": 100515840,
+      "yours": true
+    },
+    {
+      "id": 45100,
+      "started": 639319807245887772,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 7700480,
+      "yours": true
+    },
+    {
+      "id": 90860,
+      "started": 639319807439784302,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.0625,
+      "memory": 9003008,
+      "yours": true
+    },
+    {
+      "id": 84864,
+      "started": 639319807439827288,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.828125,
+      "memory": 100474880,
+      "yours": true
+    },
+    {
+      "id": 37488,
+      "started": 639319807494545287,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.140625,
+      "memory": 9072640,
+      "yours": true
+    },
+    {
+      "id": 72376,
+      "started": 639319807494583694,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 100392960,
+      "yours": true
+    },
+    {
+      "id": 31972,
+      "started": 639319807849329129,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.65625,
+      "memory": 9293824,
+      "yours": true
+    },
+    {
+      "id": 92764,
+      "started": 639319807849388560,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.796875,
+      "memory": 100499456,
+      "yours": true
+    },
+    {
+      "id": 71656,
+      "started": 639319816721855161,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 2.375,
+      "memory": 9392128,
+      "yours": true
+    },
+    {
+      "id": 19160,
+      "started": 639319816721896750,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.84375,
+      "memory": 103256064,
+      "yours": true
+    },
+    {
+      "id": 7108,
+      "started": 639319816740710107,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.265625,
+      "memory": 38420480,
+      "yours": true
+    },
+    {
+      "id": 24308,
+      "started": 639319816740777383,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 7905280,
+      "yours": true
+    },
+    {
+      "id": 78056,
+      "started": 639319816740920095,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.75,
+      "memory": 49909760,
+      "yours": true
+    },
+    {
+      "id": 14308,
+      "started": 639319816740978286,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 7917568,
+      "yours": true
+    },
+    {
+      "id": 91612,
+      "started": 639319817701731617,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 5.75,
+      "memory": 113659904,
+      "yours": true
+    },
+    {
+      "id": 81432,
+      "started": 639319823867073336,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 37.828125,
+      "memory": 384212992,
+      "yours": true
+    },
+    {
+      "id": 44952,
+      "started": 639319823867310253,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.15625,
+      "memory": 51580928,
+      "yours": true
+    },
+    {
+      "id": 4580,
+      "started": 639319827396701325,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 5.28125,
+      "memory": 107003904,
+      "yours": true
+    },
+    {
+      "id": 50720,
+      "started": 639319827548970120,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2.921875,
+      "memory": 179957760,
+      "yours": true
+    },
+    {
+      "id": 12624,
+      "started": 639319827557773003,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.28125,
+      "memory": 49520640,
+      "yours": true
+    },
+    {
+      "id": 72684,
+      "started": 639319827577863395,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 33.4375,
+      "memory": 191143936,
+      "yours": true
+    },
+    {
+      "id": 72356,
+      "started": 639319829162831369,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.578125,
+      "memory": 64204800,
+      "yours": true
+    },
+    {
+      "id": 87452,
+      "started": 639319829165377013,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.546875,
+      "memory": 99135488,
+      "yours": true
+    },
+    {
+      "id": 82264,
+      "started": 639319832282020103,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.15625,
+      "memory": 9068544,
+      "yours": true
+    },
+    {
+      "id": 19348,
+      "started": 639319832282065348,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 3.421875,
+      "memory": 153300992,
+      "yours": true
+    },
+    {
+      "id": 72160,
+      "started": 639319834348035778,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.453125,
+      "memory": 77537280,
+      "yours": true
+    },
+    {
+      "id": 63088,
+      "started": 639319834348046411,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 2.6875,
+      "memory": 105111552,
+      "yours": true
+    },
+    {
+      "id": 82340,
+      "started": 639319834349148734,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.84375,
+      "memory": 81477632,
+      "yours": true
+    },
+    {
+      "id": 9516,
+      "started": 639319834869646569,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 3.59375,
+      "memory": 120295424,
+      "yours": true
+    },
+    {
+      "id": 24860,
+      "started": 639319834916335432,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.53125,
+      "memory": 80343040,
+      "yours": true
+    },
+    {
+      "id": 69864,
+      "started": 639319835212715968,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 20.609375,
+      "memory": 184463360,
+      "yours": true
+    },
+    {
+      "id": 37028,
+      "started": 639319835230165461,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.203125,
+      "memory": 57065472,
+      "yours": true
+    },
+    {
+      "id": 56408,
+      "started": 639319835252975125,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.21875,
+      "memory": 56602624,
+      "yours": true
+    },
+    {
+      "id": 94312,
+      "started": 639319835255432574,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.328125,
+      "memory": 58019840,
+      "yours": true
+    },
+    {
+      "id": 2960,
+      "started": 639319836675235912,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.6875,
+      "memory": 55463936,
+      "yours": true
+    },
+    {
+      "id": 45096,
+      "started": 639319837323239340,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 14.640625,
+      "memory": 191594496,
+      "yours": true
+    },
+    {
+      "id": 51924,
+      "started": 639319837624889827,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1.484375,
+      "memory": 109318144,
+      "yours": true
+    },
+    {
+      "id": 35592,
+      "started": 639319837764376997,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 1.40625,
+      "memory": 117370880,
+      "yours": true
+    },
+    {
+      "id": 76624,
+      "started": 639319839194471882,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 11.34375,
+      "memory": 134111232,
+      "yours": true
+    },
+    {
+      "id": 42912,
+      "started": 639319840669073723,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 9.09375,
+      "memory": 223977472,
+      "yours": true
+    },
+    {
+      "id": 59656,
+      "started": 639319841925201873,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 106.59375,
+      "memory": 127815680,
+      "yours": true
+    },
+    {
+      "id": 76744,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 24657920,
+      "yours": false
+    },
+    {
+      "id": 87028,
+      "started": 639319846147408820,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 4.734375,
+      "memory": 213000192,
+      "yours": true
+    },
+    {
+      "id": 48648,
+      "started": 639319847681369520,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.578125,
+      "memory": 9846784,
+      "yours": true
+    },
+    {
+      "id": 43156,
+      "started": 639319847681410033,
+      "name": "pwsh",
+      "path": "%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+      "cpu": 0.9375,
+      "memory": 174956544,
+      "yours": true
+    },
+    {
+      "id": 5016,
+      "started": 0,
+      "name": "svchost",
+      "path": null,
+      "cpu": null,
+      "memory": 11079680,
+      "yours": false
+    },
+    {
+      "id": 57392,
+      "started": 639319854211520597,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.171875,
+      "memory": 8478720,
+      "yours": true
+    },
+    {
+      "id": 85572,
+      "started": 639319858724902376,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8568832,
+      "yours": true
+    },
+    {
+      "id": 93828,
+      "started": 639319858725355182,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.046875,
+      "memory": 56016896,
+      "yours": true
+    },
+    {
+      "id": 79332,
+      "started": 639319858735105836,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8568832,
+      "yours": true
+    },
+    {
+      "id": 4180,
+      "started": 639319858735540061,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 0.6875,
+      "memory": 62676992,
+      "yours": true
+    },
+    {
+      "id": 90968,
+      "started": 639319861378107445,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8527872,
+      "yours": true
+    },
+    {
+      "id": 10544,
+      "started": 639319861467090238,
+      "name": "svchost",
+      "path": "%SystemRoot%\\system32\\svchost.exe",
+      "cpu": 0.015625,
+      "memory": 15929344,
+      "yours": true
+    },
+    {
+      "id": 81480,
+      "started": 639319861837851064,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.03125,
+      "memory": 8519680,
+      "yours": true
+    },
+    {
+      "id": 7308,
+      "started": 0,
+      "name": "thermi-sensors",
+      "path": null,
+      "cpu": null,
+      "memory": 79441920,
+      "yours": false
+    },
+    {
+      "id": 42876,
+      "started": 0,
+      "name": "conhost",
+      "path": null,
+      "cpu": null,
+      "memory": 7720960,
+      "yours": false
+    },
+    {
+      "id": 7908,
+      "started": 639319863177668369,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8466432,
+      "yours": true
+    },
+    {
+      "id": 63900,
+      "started": 639319863399313199,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8404992,
+      "yours": true
+    },
+    {
+      "id": 32924,
+      "started": 639319863654375548,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0,
+      "memory": 8470528,
+      "yours": true
+    },
+    {
+      "id": 93212,
+      "started": 639319863686089946,
+      "name": "node",
+      "path": "%SystemDrive%\\nvm4w\\nodejs\\node.exe",
+      "cpu": 1.109375,
+      "memory": 108384256,
+      "yours": true
+    },
+    {
+      "id": 87740,
+      "started": 639319864843882116,
+      "name": "chrome",
+      "path": "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+      "cpu": 0.015625,
+      "memory": 44544000,
+      "yours": true
+    },
+    {
+      "id": 73808,
+      "started": 639319864968358531,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8404992,
+      "yours": true
+    },
+    {
+      "id": 10624,
+      "started": 639319865022596912,
+      "name": "conhost",
+      "path": "%SystemRoot%\\system32\\conhost.exe",
+      "cpu": 0.015625,
+      "memory": 8400896,
+      "yours": true
+    }
+  ]
+}

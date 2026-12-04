@@ -1,0 +1,711 @@
+{
+  "os": "linux",
+  "processors": 24,
+  "seconds": 1.2138406,
+  "before": [
+    {
+      "id": 1,
+      "started": 639316324221202893,
+      "name": "systemd",
+      "path": null,
+      "cpu": 147.53,
+      "memory": 19558400,
+      "yours": false
+    },
+    {
+      "id": 2,
+      "started": 639316324221202893,
+      "name": "kthreadd",
+      "path": null,
+      "cpu": 0.51,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 21,
+      "started": 639316324222302893,
+      "name": "cpuhp/0",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 1664,
+      "started": 639316324269202893,
+      "name": "dbus-daemon",
+      "path": null,
+      "cpu": 115.55,
+      "memory": 12058624,
+      "yours": false
+    },
+    {
+      "id": 1840,
+      "started": 639316324270102893,
+      "name": "NetworkManager",
+      "path": null,
+      "cpu": 76.45,
+      "memory": 23732224,
+      "yours": false
+    },
+    {
+      "id": 2539,
+      "started": 639316324333202893,
+      "name": "cron",
+      "path": null,
+      "cpu": 0.31,
+      "memory": 3354624,
+      "yours": false
+    },
+    {
+      "id": 2931,
+      "started": 639316324335702893,
+      "name": "systemd",
+      "path": null,
+      "cpu": 64.94,
+      "memory": 16572416,
+      "yours": true
+    },
+    {
+      "id": 4139,
+      "started": 639316324346302893,
+      "name": "bash",
+      "path": null,
+      "cpu": 5.5199999,
+      "memory": 3239936,
+      "yours": false
+    },
+    {
+      "id": 5173,
+      "started": 639316324366502893,
+      "name": "bash",
+      "path": null,
+      "cpu": 4.36,
+      "memory": 3182592,
+      "yours": false
+    },
+    {
+      "id": 510911,
+      "started": 639316434506202893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.79,
+      "memory": 4005888,
+      "yours": true
+    },
+    {
+      "id": 517097,
+      "started": 639316436694902893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.71,
+      "memory": 4030464,
+      "yours": true
+    },
+    {
+      "id": 521368,
+      "started": 639316436960602893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.53,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 533139,
+      "started": 639316438927702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.69,
+      "memory": 4001792,
+      "yours": true
+    },
+    {
+      "id": 549913,
+      "started": 639316440806402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.89,
+      "memory": 3960832,
+      "yours": true
+    },
+    {
+      "id": 669813,
+      "started": 639316466837202893,
+      "name": "firefox",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 48.2,
+      "memory": 629248000,
+      "yours": true
+    },
+    {
+      "id": 670015,
+      "started": 639316466847102893,
+      "name": "forkserver",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 35524608,
+      "yours": true
+    },
+    {
+      "id": 670020,
+      "started": 639316466848702893,
+      "name": "Socket Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0,
+      "memory": 40812544,
+      "yours": true
+    },
+    {
+      "id": 670046,
+      "started": 639316466850102893,
+      "name": "RDD Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.04,
+      "memory": 48828416,
+      "yours": true
+    },
+    {
+      "id": 670269,
+      "started": 639316466854902893,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 306.62,
+      "memory": 576307200,
+      "yours": true
+    },
+    {
+      "id": 670773,
+      "started": 639316466864802893,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 43.63,
+      "memory": 121430016,
+      "yours": true
+    },
+    {
+      "id": 670814,
+      "started": 639316466865202893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 78430208,
+      "yours": true
+    },
+    {
+      "id": 670820,
+      "started": 639316466865202893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78598144,
+      "yours": true
+    },
+    {
+      "id": 670854,
+      "started": 639316466865302893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78401536,
+      "yours": true
+    },
+    {
+      "id": 676021,
+      "started": 639316467465202893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 89.43,
+      "memory": 7688192,
+      "yours": true
+    },
+    {
+      "id": 677285,
+      "started": 639316467515302893,
+      "name": "gnome-session-service",
+      "path": "/usr/libexec/gnome-session-service",
+      "cpu": 3.22,
+      "memory": 11046912,
+      "yours": true
+    },
+    {
+      "id": 677298,
+      "started": 639316467515502893,
+      "name": "gnome-shell",
+      "path": "/usr/bin/gnome-shell",
+      "cpu": 4862.03,
+      "memory": 449523712,
+      "yours": true
+    },
+    {
+      "id": 677336,
+      "started": 639316467521302893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 3.87,
+      "memory": 5664768,
+      "yours": true
+    },
+    {
+      "id": 1722565,
+      "started": 639316768384702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 2195456,
+      "yours": true
+    },
+    {
+      "id": 1722567,
+      "started": 639316768384702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3964928,
+      "yours": true
+    },
+    {
+      "id": 2082686,
+      "started": 639318246529602893,
+      "name": "Xwayland",
+      "path": "/usr/bin/Xwayland",
+      "cpu": 0.22,
+      "memory": 121204736,
+      "yours": true
+    },
+    {
+      "id": 2950396,
+      "started": 639318544265302893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 8.33,
+      "memory": 4059136,
+      "yours": true
+    },
+    {
+      "id": 2963330,
+      "started": 639318548080402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.0199999,
+      "memory": 4034560,
+      "yours": true
+    },
+    {
+      "id": 2968573,
+      "started": 639318550034002893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.0599999,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3103064,
+      "started": 639318588366502893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4177920,
+      "yours": true
+    },
+    {
+      "id": 3104083,
+      "started": 639318588600002893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4169728,
+      "yours": true
+    },
+    {
+      "id": 3402498,
+      "started": 639318624507402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.02,
+      "memory": 4046848,
+      "yours": true
+    },
+    {
+      "id": 3416296,
+      "started": 639318626332602893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 2.99,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3944673,
+      "started": 639319865138502893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3989504,
+      "yours": true
+    },
+    {
+      "id": 3944674,
+      "started": 639319865138602893,
+      "name": "dotnet",
+      "path": "/usr/lib/dotnet/dotnet",
+      "cpu": 1.01,
+      "memory": 192385024,
+      "yours": true
+    }
+  ],
+  "after": [
+    {
+      "id": 1,
+      "started": 639316324221202893,
+      "name": "systemd",
+      "path": null,
+      "cpu": 147.53,
+      "memory": 19558400,
+      "yours": false
+    },
+    {
+      "id": 2,
+      "started": 639316324221202893,
+      "name": "kthreadd",
+      "path": null,
+      "cpu": 0.51,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 21,
+      "started": 639316324222302893,
+      "name": "cpuhp/0",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 1664,
+      "started": 639316324269202893,
+      "name": "dbus-daemon",
+      "path": null,
+      "cpu": 115.55,
+      "memory": 12058624,
+      "yours": false
+    },
+    {
+      "id": 1840,
+      "started": 639316324270102893,
+      "name": "NetworkManager",
+      "path": null,
+      "cpu": 76.45,
+      "memory": 23732224,
+      "yours": false
+    },
+    {
+      "id": 2539,
+      "started": 639316324333202893,
+      "name": "cron",
+      "path": null,
+      "cpu": 0.31,
+      "memory": 3354624,
+      "yours": false
+    },
+    {
+      "id": 2931,
+      "started": 639316324335702893,
+      "name": "systemd",
+      "path": null,
+      "cpu": 64.94,
+      "memory": 16572416,
+      "yours": true
+    },
+    {
+      "id": 4139,
+      "started": 639316324346302893,
+      "name": "bash",
+      "path": null,
+      "cpu": 5.5199999,
+      "memory": 3239936,
+      "yours": false
+    },
+    {
+      "id": 5173,
+      "started": 639316324366502893,
+      "name": "bash",
+      "path": null,
+      "cpu": 4.36,
+      "memory": 3182592,
+      "yours": false
+    },
+    {
+      "id": 510911,
+      "started": 639316434506202893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.79,
+      "memory": 4005888,
+      "yours": true
+    },
+    {
+      "id": 517097,
+      "started": 639316436694902893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.71,
+      "memory": 4030464,
+      "yours": true
+    },
+    {
+      "id": 521368,
+      "started": 639316436960602893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.53,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 533139,
+      "started": 639316438927702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.69,
+      "memory": 4001792,
+      "yours": true
+    },
+    {
+      "id": 549913,
+      "started": 639316440806402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.89,
+      "memory": 3960832,
+      "yours": true
+    },
+    {
+      "id": 669813,
+      "started": 639316466837202893,
+      "name": "firefox",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 48.2,
+      "memory": 629248000,
+      "yours": true
+    },
+    {
+      "id": 670015,
+      "started": 639316466847102893,
+      "name": "forkserver",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 35524608,
+      "yours": true
+    },
+    {
+      "id": 670020,
+      "started": 639316466848702893,
+      "name": "Socket Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0,
+      "memory": 40812544,
+      "yours": true
+    },
+    {
+      "id": 670046,
+      "started": 639316466850102893,
+      "name": "RDD Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.04,
+      "memory": 48828416,
+      "yours": true
+    },
+    {
+      "id": 670269,
+      "started": 639316466854902893,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 306.62,
+      "memory": 576307200,
+      "yours": true
+    },
+    {
+      "id": 670773,
+      "started": 639316466864802893,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 43.63,
+      "memory": 121430016,
+      "yours": true
+    },
+    {
+      "id": 670814,
+      "started": 639316466865202893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 78430208,
+      "yours": true
+    },
+    {
+      "id": 670820,
+      "started": 639316466865202893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78598144,
+      "yours": true
+    },
+    {
+      "id": 670854,
+      "started": 639316466865302893,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78401536,
+      "yours": true
+    },
+    {
+      "id": 676021,
+      "started": 639316467465202893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 89.43,
+      "memory": 7688192,
+      "yours": true
+    },
+    {
+      "id": 677285,
+      "started": 639316467515302893,
+      "name": "gnome-session-service",
+      "path": "/usr/libexec/gnome-session-service",
+      "cpu": 3.22,
+      "memory": 11046912,
+      "yours": true
+    },
+    {
+      "id": 677298,
+      "started": 639316467515502893,
+      "name": "gnome-shell",
+      "path": "/usr/bin/gnome-shell",
+      "cpu": 4862.06,
+      "memory": 449560576,
+      "yours": true
+    },
+    {
+      "id": 677336,
+      "started": 639316467521302893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 3.87,
+      "memory": 5664768,
+      "yours": true
+    },
+    {
+      "id": 1722565,
+      "started": 639316768384702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 2195456,
+      "yours": true
+    },
+    {
+      "id": 1722567,
+      "started": 639316768384702893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3964928,
+      "yours": true
+    },
+    {
+      "id": 2082686,
+      "started": 639318246529602893,
+      "name": "Xwayland",
+      "path": "/usr/bin/Xwayland",
+      "cpu": 0.22,
+      "memory": 121204736,
+      "yours": true
+    },
+    {
+      "id": 2950396,
+      "started": 639318544265302893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 8.33,
+      "memory": 4059136,
+      "yours": true
+    },
+    {
+      "id": 2963330,
+      "started": 639318548080402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.0199999,
+      "memory": 4034560,
+      "yours": true
+    },
+    {
+      "id": 2968573,
+      "started": 639318550034002893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.0599999,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3103064,
+      "started": 639318588366502893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4177920,
+      "yours": true
+    },
+    {
+      "id": 3104083,
+      "started": 639318588600002893,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4169728,
+      "yours": true
+    },
+    {
+      "id": 3402498,
+      "started": 639318624507402893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.02,
+      "memory": 4046848,
+      "yours": true
+    },
+    {
+      "id": 3416296,
+      "started": 639318626332602893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 2.99,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3944673,
+      "started": 639319865138502893,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3989504,
+      "yours": true
+    },
+    {
+      "id": 3944674,
+      "started": 639319865138602893,
+      "name": "dotnet",
+      "path": "/usr/lib/dotnet/dotnet",
+      "cpu": 1.45,
+      "memory": 199057408,
+      "yours": true
+    }
+  ]
+}

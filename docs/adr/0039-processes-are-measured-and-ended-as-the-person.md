@@ -1,6 +1,6 @@
 # 0039. Processes are measured and ended as the person
 
-**Status**: Proposed
+**Status**: Accepted
 
 ## Context
 
