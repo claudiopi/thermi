@@ -31,12 +31,19 @@ internal sealed class Picture
             : throw new InvalidOperationException($"sips did not read {path}: {turned.Error}");
     }
 
-    /// <summary>How many pixels differ from <paramref name="other"/>'s, over the whole of a picture of the same size.</summary>
-    public int Differing(Picture other)
+    /// <summary>
+    /// How many pixels differ from <paramref name="other"/>'s by more than <paramref name="levels"/> in a channel, over the
+    /// whole of a picture of the same size.
+    /// </summary>
+    public int Differing(Picture other, int levels = 0)
     {
         var compared = Comparable(other);
-        return _pixels.Where((pixel, at) => pixel != compared._pixels[at]).Count();
+        return _pixels.Where((pixel, at) => Apart(pixel, compared._pixels[at]) > levels).Count();
     }
+
+    // How far apart two pixels' farthest channels lie, from 0 for the same pixel to 255.
+    private static int Apart(uint one, uint other) =>
+        Enumerable.Range(0, 4).Max(channel => Math.Abs((int)((one >> (channel * 8)) & 0xFF) - (int)((other >> (channel * 8)) & 0xFF)));
 
     /// <summary>
     /// How many pixels differ from <paramref name="preview"/>'s where it draws opaque: <c>thermi preview</c> paints nothing

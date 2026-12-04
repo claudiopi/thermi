@@ -85,9 +85,10 @@ public sealed partial class DesktopTests
         await WindowPage.PressAsync(mac.Session, window, startIt, cancel);
         var status = JsonNode.Parse((await mac.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
 
-        // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws.
+        // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws. Each
+        // opening dithers the page's backdrop gradient anew, and the title bar's buttons, a level apart: the same look.
         Assert.Equal(row == Look.Dark, page.Brightness() < 128);
-        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain) > 0);
+        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain, levels: 1) > 0);
         Assert.Equal("running", (string?)status["service"]);
     }
 
