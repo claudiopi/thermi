@@ -117,12 +117,14 @@ public sealed partial class PackageTests
 
         /// <summary>
         /// Whether, refreshed as the stores refresh the repositories, AppStream knows thermi as an app with the icon its
-        /// repository's catalog brings, as GNOME Software, Discover and App Center show it.
+        /// repository's catalog brings, as GNOME Software, Discover and App Center show it. dnf fetches a catalog only when
+        /// asked, as PackageKit asks for GNOME Software.
         /// </summary>
         public string Catalog() =>
             (Format == "deb" ? "apt-get update > /dev/null" : "dnf makecache --refresh --setopt=optional_metadata_types=appstream > /dev/null")
             + " && appstreamcli refresh-cache --force > /dev/null"
-            + " && appstreamcli get --details io.github.claudiopi.thermi | grep -x 'Icon: io.github.claudiopi.thermi.png' > /dev/null";
+            + " && appstreamcli get --details io.github.claudiopi.thermi | grep -x 'Icon: io.github.claudiopi.thermi.png' > /dev/null"
+            + " && find /var/lib/swcatalog/icons /var/cache/swcatalog/icons -path '*/64x64/io.github.claudiopi.thermi.png' 2>/dev/null | grep . > /dev/null";
 
         /// <summary>The distribution's package of Python, which a test's own client runs on.</summary>
         public string Python => Format == "deb" ? "python3-minimal" : "python3";

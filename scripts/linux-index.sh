@@ -20,10 +20,13 @@ if [ -n "$desktop" ]; then
     # DEP-11's header names the catalog's origin, which AppStream files its icons under; the conversion leaves it out.
     appstreamcli convert --format=yaml "$catalog/xml/thermi-$channel.xml.gz" "$catalog/Components.yml"
     sed -i "/^Version: '1.0'\$/a Origin: thermi-$channel" "$catalog/Components.yml"
+    grep -qx "Origin: thermi-$channel" "$catalog/Components.yml"
     mkdir -p "dists/$channel/main/dep11"
-    # apt takes a target only when the Release names its file uncompressed, which it then fetches compressed.
-    for size in 48x48 64x64 128x128; do
-        (cd "$catalog/icons/$size" && tar -cf - -- *) > "dists/$channel/main/dep11/icons-$size.tar"
+    # apt takes a target only when the Release names its file uncompressed, which it then fetches compressed. The same
+    # icons make the same bytes, so a lever that offers the same version, as sign's, adds no file by its hash.
+    same='--sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner'
+    for size in $(cd "$catalog/icons" && ls); do
+        (cd "$catalog/icons/$size" && tar $same -cf - -- *) > "dists/$channel/main/dep11/icons-$size.tar"
         gzip -9 -n -k -f "dists/$channel/main/dep11/icons-$size.tar"
     done
 fi
@@ -60,7 +63,7 @@ mv Release "dists/$channel/Release"
 
 createrepo_c --quiet "$root/rpm/$channel"
 if [ -n "$desktop" ]; then
-    tar -C "$catalog/icons" -cf - 48x48 64x64 128x128 | gzip -9 -n > "$catalog/appstream-icons.tar.gz"
+    (cd "$catalog/icons" && tar $same -cf - -- *) | gzip -9 -n > "$catalog/appstream-icons.tar.gz"
     modifyrepo_c --no-compress --mdtype=appstream "$catalog/xml/thermi-$channel.xml.gz" "$root/rpm/$channel/repodata" > /dev/null
     modifyrepo_c --no-compress --mdtype=appstream-icons "$catalog/appstream-icons.tar.gz" "$root/rpm/$channel/repodata" > /dev/null
 fi

@@ -163,11 +163,17 @@ function Write-Index([hashtable]$Lever, [pscustomobject]$State, [string]$Folder)
     Invoke-Signing $Lever.Key $repomd "$repomd.asc"
 }
 
+# Whether this PC's appstreamcli composes: a desktop's has no compose without its own package.
+function Test-Compose {
+    appstreamcli compose --help *> $null
+    $LASTEXITCODE -eq 0
+}
+
 # scripts/linux-index.sh with this PC's apt-ftparchive, appstreamcli and createrepo_c, else in an image of its own with all three, made once
 # from the pinned Debian, as this user, so what it writes is this user's.
 function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
     $script = Join-Path $PSScriptRoot 'linux-index.sh'
-    if (@(Get-Command apt-ftparchive, appstreamcli, createrepo_c -ErrorAction SilentlyContinue).Count -eq 3) {
+    if (@(Get-Command apt-ftparchive, appstreamcli, createrepo_c -ErrorAction SilentlyContinue).Count -eq 3 -and (Test-Compose)) {
         sh $script $Stage $Channel $Seconds
     }
     else {
@@ -192,7 +198,8 @@ function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
 # cache's copy of it, still finds by that offer's hashes, then the indexes the signed ones name, and the signed ones last.
 function Show-Offer([string]$Repository, [string]$Folder) {
     $signed = 'InRelease', 'Release', 'Release.gpg', 'Packages', 'Packages.gz', 'repomd.xml', 'repomd.xml.asc'
-    $files = Get-ChildItem $Folder -Recurse -File | Sort-Object { $_.Name -in $signed }, { $_.Name -in 'InRelease', 'repomd.xml.asc' }
+    $named = { $_.Name -in $signed -or $_.Name -like 'Components-*' -or $_.Name -like 'icons-*' }
+    $files = Get-ChildItem $Folder -Recurse -File | Sort-Object $named, { $_.Name -in 'InRelease', 'repomd.xml.asc' }
     foreach ($file in $files) {
         $target = Join-Path $Repository ([IO.Path]::GetRelativePath($Folder, $file.FullName))
         New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null

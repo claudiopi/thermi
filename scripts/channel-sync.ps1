@@ -47,7 +47,7 @@ function Get-Hash([string]$Path) {
 
 # The files no lever changes once written, sent only when new: the packages and tarballs, fetched only as a lever needs
 # them, and the indexes named by their hash.
-$immutable = '^(apt/pool/|apt/dists/[^/]+/main/binary-[^/]+/by-hash/|rpm/[^/]+/packages/|rpm/[^/]+/repodata/[0-9a-f]{64}-|tarballs/)'
+$immutable = '^(apt/pool/|apt/dists/[^/]+/main/(binary-[^/]+|dep11)/by-hash/|rpm/[^/]+/packages/|rpm/[^/]+/repodata/[0-9a-f]{64}-|tarballs/)'
 
 if ($Linux) {
     $Folder, $remote, $fetched = (Join-Path $Folder 'linux'), "$remote/linux", "$Folder.linux.fetched"
