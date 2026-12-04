@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
+using Thermi.Core;
 using Thermi.Core.Bridge;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -48,6 +49,7 @@ internal sealed partial class OverlayHost : IDisposable
     private bool _wasHidden;
     private bool _loaded;
     private bool _editOwed;
+    private bool _liveOwed;
     private bool _droppedOwed;
     private bool _droppedOnSave;
 
@@ -110,8 +112,10 @@ internal sealed partial class OverlayHost : IDisposable
         _window.Listen();
         Listen();
         _feed.Received += (_, _) => Post(Record);
-        Settings.Changed += (_, _) => Post(SettingsChanged);
-        Settings.LiveChanged += (_, _) => Post(Repaint); // What the settings window shows before its write lands.
+        // The window's live edits and the file's reads paint together at most 10 times a second, as spec 002 asks of an edit.
+        using var changes = new Throttle<bool>(Settings.Interval, _ => Post(SettingsShown), _parts.Time);
+        Settings.Changed += (_, _) => Post(() => SettingsChanged(changes));
+        Settings.LiveChanged += (_, _) => Post(() => SettingsChanged(changes, live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         Monitors();
@@ -280,17 +284,6 @@ internal sealed partial class OverlayHost : IDisposable
         Repaint(second: true);
     }
 
-    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit.
-    private void SettingsChanged()
-    {
-        _editOwed |= _loaded && !_droppedOnSave;
-        _loaded = true;
-        _droppedOwed |= _droppedOnSave;
-        _droppedOnSave = false;
-        _ = FullScreenRead();
-        Repaint();
-    }
-
     // The settings hold a drop at once, so it shows at once, as Windows shows it, in place of the gap and the pill carried;
     // --trace says it only once it is saved too.
     private void Dropped(bool written)
@@ -370,11 +363,12 @@ internal sealed partial class OverlayHost : IDisposable
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
             .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
+            .. _liveOwed ? [TraceEvents.EditShown] : Array.Empty<string>(),
             .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),
         ];
-        (_editOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, _shownOwed && !shown && !hiding, hiding);
+        (_editOwed, _liveOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, false, _shownOwed && !shown && !hiding, hiding);
         if (owed.Count > 0)
         {
             // What the panels were given reaches the screen with the transaction's commit, which this sends now.
