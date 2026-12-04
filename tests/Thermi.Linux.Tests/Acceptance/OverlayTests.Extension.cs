@@ -214,6 +214,10 @@ public sealed partial class OverlayTests
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
+        // The window opens with no call to an extension the Shell has yet to run, as at each sign-in before GNOME loads it.
+        await Traced.FirstAsync(first.Error, Traced.WindowShown, cancel);
+        var log = await File.ReadAllTextAsync(Path.Combine(desktop.Session.Variables["XDG_STATE_HOME"], "thermi", "thermi.log"), cancel);
+        Assert.DoesNotContain(" ERR ", log, StringComparison.Ordinal);
         first.Kill();
         await first.WaitForExitAsync(cancel);
         await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);
