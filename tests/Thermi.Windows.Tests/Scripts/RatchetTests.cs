@@ -4,8 +4,8 @@ namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
 /// The test-case ratchet's rule that its baseline is raised in a commit of its own, and its -Raise that makes that commit,
-/// run by PowerShell 7 on a git repository of the test's own; and how it counts a skipped theory's rows, from a listing
-/// and a source of the test's own.
+/// run by PowerShell 7 on a git repository of the test's own; that the count is its baseline exactly; and how it counts a
+/// skipped theory's rows, from a listing and a source of the test's own.
 /// </summary>
 public sealed class RatchetTests : IDisposable
 {

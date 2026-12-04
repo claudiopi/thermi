@@ -212,7 +212,7 @@ function Get-SpecCount($Spec, $Cases) { @($Cases | Where-Object { $_.Names | Whe
 
 # Committed alone so the raise is a change of its own, as Get-RaiseFaults wants; staged work would stay out of the commit
 # while it looked committed, so it refuses.
-function Save-Raise([string]$Root, [hashtable]$Counts, [string]$File = 'tests/test-count.json') {
+function Save-Raise([string]$Root, [Collections.IDictionary]$Counts, [string]$File = 'tests/test-count.json') {
     $staged = @(git -C $Root diff --cached --name-only | Where-Object { $_ -ne $File })
     if ($staged) { return "Other work is staged ($($staged -join ', ')): commit it first, or unstage it with git restore --staged, then raise again." }
     $path = Join-Path $Root $File
