@@ -88,7 +88,7 @@ function Get-TheoryNames([string]$Project) {
 function Get-OnceRows($Case, [string]$Project) {
     if ($Case.DisplayName -match ('^' + [regex]::Escape("$($Case.Class).$($Case.Method)") + '(<.*>)?\(.+\)$')) { return 1 }
     $found = @(Find-Test $Case.Class $Case.Method $Project)
-    if ($found.Count -and $found.Attributes.Name -notcontains 'Theory') { return 1 }
+    if ($found.Attributes.Name -contains 'Fact' -and $found.Attributes.Name -notcontains 'Theory') { return 1 }
     $cannot = "$($Case.Class).$($Case.Method) is listed once, skipped or not enumerated at discovery, " +
         'and the ratchet cannot count its rows from its source'
     if ($found.Count -ne 1) { throw "${cannot}: $($found.Count) declarations of it were found, where one was looked for." }
