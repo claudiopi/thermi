@@ -19,6 +19,10 @@ public sealed class ProcessTests
     // The console Windows gave the spinner's `cmd`.
     private const int Console = 17956;
 
+    // Linux's spinner's shell, and GNOME's Shell, which a login shell may start as a desktop's session leader.
+    private const int LinuxShell = 3961496;
+    private const int GnomeShell = 677298;
+
     // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [Theory]
     [InlineData(HostOs.Windows, "a browser and a spinning shell")]
@@ -121,6 +125,7 @@ public sealed class ProcessTests
     [InlineData(HostOs.MacOS, "an app's helper")]
     [InlineData(HostOs.Windows, "replaced")]
     [InlineData(HostOs.Windows, "children never reached")]
+    [InlineData(HostOs.Linux, "the shell a desktop runs in")]
     public void AnEndReachesOnlyTheProcessesListed(HostOs os, string kind)
     {
         var recorded = TestFiles.Processes(os);
@@ -132,10 +137,20 @@ public sealed class ProcessTests
                 Replace(Replace(recorded.After, Thermi, process => process with { Started = 1 }), leaves[0], process => process with { Parent = Thermi }),
                 leaves[1],
                 process => process with { Started = 0 }),
+            "the shell a desktop runs in" => Replace(
+                recorded.After,
+                GnomeShell,
+                process => process with { Parent = LinuxShell, Started = recorded.After.Processes.Single(shell => shell.Id == LinuxShell).Started + 1 }),
             _ => recorded.After,
         };
         var count = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500);
-        var named = os == HostOs.MacOS ? "Spinner" : kind == "children never reached" ? "chrome" : $"cmd ({WindowsShell})";
+        var named = kind switch
+        {
+            "an app's helper" => "Spinner",
+            "children never reached" => "chrome",
+            "the shell a desktop runs in" => $"dash ({LinuxShell})",
+            _ => $"cmd ({WindowsShell})",
+        };
         var row = count.Programs.Single(each => each.Name == named);
 
         var plan = ProgramEnd.Plan(row, now, os, asking: kind == "asked from inside" ? WindowsSpinner : 0);
@@ -159,8 +174,10 @@ public sealed class ProcessTests
             Assert.Equal(expected.Order(), reached.Order());
         }
 
+        // What the end may not reach of the row's own, the notice counts as not ended.
         Assert.Equal(kind == "replaced" ? 1 : 0, plan.Replaced);
-        Assert.Equal(plan.Replaced + 2, ProgramEnd.NotEnded(plan, [EndOutcome.Ended, EndOutcome.Gone, EndOutcome.Refused, EndOutcome.Replaced]));
+        Assert.Equal(kind switch { "children never reached" => 2, "asked from inside" or "the shell a desktop runs in" => 1, _ => 0 }, plan.Barred);
+        Assert.Equal(plan.Left + 2, ProgramEnd.NotEnded(plan, [EndOutcome.Ended, EndOutcome.Gone, EndOutcome.Refused, EndOutcome.Replaced]));
         // Deepest first: no process comes after one it started.
         Assert.All(
             plan.Reach.Select((process, at) => (process, at)),

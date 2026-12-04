@@ -309,7 +309,8 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
         {
             var item = ItemAt(cursor);
             _parts.Window.Selected(new Select(_index + 1, item, SelectHow.Click));
-            _parts.Busiest.Click(_index, _parts.Settings.Config.Overlays[_index], item);
+            // A hold that lifted a pill and let it go in place is no click on it.
+            _parts.Busiest.Click(_index, _parts.Settings.Config.Overlays[_index], _press.Drag?.Lifted == true ? null : item);
         }
 
         _parts.Log.PressEnded(_index + 1, dragged ? "dropped" : "a click", _drags, cursor);

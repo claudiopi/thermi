@@ -188,7 +188,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     internal (IReadOnlyList<MenuRow> Rows, MenuPlace Place) RowsOf(int? overlay, bool fromTray = false, string? item = null)
     {
         var (now, place) = MenuChoices.Now(Settings, Actions.Gestures, parts.Visibility.HideOverlays, parts.Service(), Actions.Culture, _known, overlay);
-        var state = now with { Screens = _screens, CanListProcesses = true };
+        var state = now with { Screens = _screens };
         var rows = overlay is { } shown ? Menus.OfOverlay(place.Config, shown, state, item, fromTray) : Menus.Thermis(place.Config, state);
         return (rows, place);
     }

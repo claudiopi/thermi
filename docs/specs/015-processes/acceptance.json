@@ -46,7 +46,7 @@
     {
       "id": "A7",
       "covers": ["R11"],
-      "description": "Given thermi-cli with programs of the test's own running, when an agent runs top by cpu and by memory, with a count and seconds, out of range, from a network logon and elevated, then each answers the programs as the panel counts them with ids and mayEnd, validating against its schema, and the out of range ones are bad arguments.",
+      "description": "Given thermi-cli with programs of the test's own running, when an agent runs top by cpu and by memory, with a count and seconds, out of range, from a network logon and elevated, then each answers the programs as the page counts them with ids and mayEnd, validating against its schema, and the out of range ones are bad arguments.",
       "check": "AnAgentReadsTheBusiestPrograms",
       "passes": false
     },

@@ -22,4 +22,9 @@ public interface IProcesses
 
     /// <summary>What <paramref name="process"/>'s program calls itself and shows, or null where the OS will not say.</summary>
     ProgramFile? FileOf(ListedProcess process) => null;
+
+    /// <summary>Lets go of what was kept between two listings, as the page that read them is done.</summary>
+    void Forget()
+    {
+    }
 }

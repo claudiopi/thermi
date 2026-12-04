@@ -103,10 +103,7 @@ public static class Menus
 
         rows.Add(new MenuRow(MenuEntry.Settings, Default: back is null) { Starts = true });
         rows.Add(new MenuRow(MenuEntry.TaskManager));
-        if (state.CanListProcesses)
-        {
-            rows.Add(new MenuRow(MenuEntry.Busiest));
-        }
+        rows.Add(new MenuRow(MenuEntry.Busiest));
 
         if (overlays.Count == 1)
         {
@@ -155,14 +152,13 @@ public static class Menus
         MenuRow[] undo = state.SinceGesture < GestureUndo ? [new MenuRow(MenuEntry.UndoGesture)] : [];
         MenuRow[] reset = ShowsMinOrMax(shown) ? [new MenuRow(MenuEntry.ResetMinMax) { Hotkey = config.Hotkeys?.ResetMinMax }] : [];
         MenuRow[] copy = shows && state.CanCopy ? [new MenuRow(MenuEntry.CopyImage) { Overlay = overlay }] : [];
-        MenuRow[] busiest = state.CanListProcesses ? [new MenuRow(MenuEntry.Busiest)] : [];
         return WithSeparators(
         [
             fromTray ? [new MenuRow(MenuEntry.Overlay) { Overlay = overlay, Heading = true }] : [],
             [.. Problems(state, startSensors: false), .. undo],
             [.. edit, new MenuRow(MenuEntry.Settings, Default: on is null)],
             ChangeRows(config, overlay, on is not null && shows ? on : null, state, fromTray),
-            [.. copy, new MenuRow(MenuEntry.TaskManager), .. busiest, .. reset],
+            [.. copy, new MenuRow(MenuEntry.TaskManager), new MenuRow(MenuEntry.Busiest), .. reset],
             HideRows(config, overlay, state),
             [new MenuRow(MenuEntry.Exit)],
         ]);

@@ -33,9 +33,11 @@ public sealed record ProcessView(
         var (yours, kept) = sort == ProgramSort.Name ? (int.MaxValue, int.MaxValue) : (ProcessView.Shown, KeptShown);
         IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs, int take)
         {
+            // A shell's rows join under the shell; any other program's rows of one name, the person's and another user's
+            // kept alike, are one.
             var views = programs
-                .GroupBy(program => program.Program ?? program.Name, StringComparer.Ordinal)
-                .Select(same => GroupOf(same.Key, [.. same], measured, memory, format));
+                .GroupBy(program => program.Program is { } shell && OsPrograms.IsHost(shell) ? shell : program.Name, StringComparer.Ordinal)
+                .Select(same => GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format));
             var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(view => view.Cpu)
                 : sort == ProgramSort.Memory ? views.OrderByDescending(view => view.Memory)
                 : views.OrderBy(view => view.Name, StringComparer.OrdinalIgnoreCase);
@@ -51,8 +53,8 @@ public sealed record ProcessView(
             raised);
     }
 
-    // A shell's rows as one, its processes each a row of its own inside, so a hundred alike take one line.
-    private static ProgramView GroupOf(string program, List<BusyProgram> rows, bool measured, long total, ValueFormat format)
+    // Rows of one program as one: a shell's with its processes each a row of its own inside, so a hundred alike take one line.
+    private static ProgramView GroupOf(string program, List<BusyProgram> rows, bool shell, bool measured, long total, ValueFormat format)
     {
         if (rows.Count == 1)
         {
@@ -60,8 +62,13 @@ public sealed record ProcessView(
         }
 
         var all = new BusyProgram(
-            program, Math.Min(100, rows.Sum(row => row.Cpu)), rows.Sum(row => row.Memory), [.. rows.SelectMany(row => row.Processes)], rows[0].Kept);
-        return ProgramOf(all, measured, total, format) with { Instances = [.. rows.Select(row => ProgramOf(row, measured, total, format))] };
+            program,
+            Math.Min(100, rows.Sum(row => row.Cpu)),
+            rows.Sum(row => row.Memory),
+            [.. rows.SelectMany(row => row.Processes)],
+            rows.Min(row => row.Kept));
+        var joined = ProgramOf(all, measured, total, format);
+        return shell ? joined with { Instances = [.. rows.Select(row => ProgramOf(row, measured, total, format))] } : joined;
     }
 
     // Its CPU in percent, and its memory as the memory's pill writes it.
@@ -95,9 +102,12 @@ public sealed record ProgramView(
 /// </summary>
 public sealed record ProgramFace(string? Icon, string? Title)
 {
-    /// <summary>The title worth showing beside <paramref name="name"/>: none that is blank or its name again.</summary>
+    /// <summary>
+    /// The title worth showing beside <paramref name="name"/>, cleaned as a name is, since any program's file says it: none
+    /// that is blank or its name again.
+    /// </summary>
     public static string? TitleOf(string? title, string name) =>
-        title?.Trim() is { Length: > 0 } shown && !shown.Equals(name, StringComparison.OrdinalIgnoreCase)
+        title is not null && BusyPrograms.Shown(title).Trim() is { Length: > 0 } shown && !shown.Equals(name, StringComparison.OrdinalIgnoreCase)
             && !shown.Equals(name + ".exe", StringComparison.OrdinalIgnoreCase)
             ? shown
             : null;

@@ -30,10 +30,10 @@ internal sealed record OverlayActions(
     /// <summary>A click on a pill of a window, by its place, which on the CPU's or the memory's opens the busiest once no second click comes.</summary>
     public Action<int, OverlayConfig, string?> PillClicked { get; init; } = (_, _, _) => { };
 
-    /// <summary>A menu's "Busiest processes", which opens them by CPU beside the window it was chosen on, by its place, or at thermi's icon.</summary>
+    /// <summary>A menu's "Busiest processes", which opens them by CPU at once, on the overlay of the window it was chosen on, by its place.</summary>
     public Action<int?> Busiest { get; init; } = _ => { };
 
-    /// <summary>A double-click, which opens no panel; set by the host.</summary>
+    /// <summary>A double-click, which opens no busiest page; set by the host.</summary>
     public Action DoubleClick { get; init; } = () => { };
 
     /// <summary>Opens the window on an overlay's Size row, by its place.</summary>
@@ -85,18 +85,18 @@ internal sealed record OverlayActions(
     /// <summary>The lock in place of a value the driver would read, whose click runs the driver's fix; none runs without the host's.</summary>
     public DriverLock Lock { get; init; } = new(Time, TimeSpan.Zero, _ => Task.FromResult(DriverInstall.NotInstalled), RequestPaint);
 
-    /// <summary>
-    /// The overlay process's lock: its click runs the fix the window's bar runs, with this process's sensors and log, once
-    /// Windows' double-click time passes with no second click; its prompt is the clicked overlay's, whose handle the click
-    /// hands in from the overlay's thread.
-    /// </summary>
-    /// <summary>A double-click on an overlay: neither the lock's fix nor the busiest's panel runs for its first click.</summary>
+    /// <summary>A double-click on an overlay: neither the lock's fix nor the busiest page runs for its first click.</summary>
     public void DoubleClicked()
     {
         Lock.DoubleClicked();
         DoubleClick();
     }
 
+    /// <summary>
+    /// The overlay process's lock: its click runs the fix the window's bar runs, with this process's sensors and log, once
+    /// Windows' double-click time passes with no second click; its prompt is the clicked overlay's, whose handle the click
+    /// hands in from the overlay's thread.
+    /// </summary>
     public static DriverLock LockOf(Func<Snapshot?> latest, TimeProvider time, ILogger log, Action changed) =>
         new(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()), owner => Fixes(latest, time, log, (HWND)owner).InstallDriver(), changed)
         {

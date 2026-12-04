@@ -18,16 +18,20 @@ public enum EndOutcome
 }
 
 /// <summary>
-/// The processes an end reaches, deepest first, so none is left running for a moment without what started it; and how
-/// many of the row's own were replaced since it was listed, which no end reaches.
+/// The processes an end reaches, deepest first, so none is left running for a moment without what started it; how many of
+/// the row's own were replaced since it was listed, and how many it may not end, which no end reaches.
 /// </summary>
-public sealed record EndPlan(IReadOnlyList<ListedProcess> Reach, int Replaced);
+public sealed record EndPlan(IReadOnlyList<ListedProcess> Reach, int Replaced, int Barred = 0)
+{
+    /// <summary>How many of the row's own processes the end leaves running.</summary>
+    public int Left => Replaced + Barred;
+}
 
 /// <summary>
 /// What an end of a row reaches: each of its processes still listed as itself, and every process each started, found by
-/// their parents in a fresh listing. It never ends, or goes below, a process the OS needs, thermi or what thermi started,
-/// another user's, the one that asks or any it descends from, or one whose start the OS did not give, which could be
-/// another process given its id.
+/// their parents in a fresh listing. It never ends, or goes below, a process the OS needs or any it descends from, as the
+/// login shell that started a desktop, thermi or what thermi started, another user's, the one that asks or any it
+/// descends from, or one whose start the OS did not give, which could be another process given its id.
 /// </summary>
 public static class ProgramEnd
 {
@@ -41,64 +45,88 @@ public static class ProgramEnd
 
         var byId = now.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
         var children = now.Processes.ToLookup(process => process.Parent);
-        var barred = Lineage(asking, byId);
-        foreach (var thermi in now.Processes.Where(process => OsPrograms.Kept(process, BusyPrograms.ProgramOf(process, os), os) == KeptFromEnd.Thermi))
-        {
-            Below(thermi, children, barred);
-        }
+        var barred = Barred(now, byId, children, asking, os);
 
         // What serves an app, as its console's window, is reached as what the app started, never on its own: the console of
         // the one that asks stays with it.
         var apps = row.Processes.Where(process => !OsPrograms.IsRuntime(BusyPrograms.ProgramOf(process, os))).ToList();
         var reached = new List<ListedProcess>();
-        var replaced = 0;
+        var (replaced, left) = (0, 0);
         foreach (var listed in apps.Count > 0 ? apps : row.Processes)
         {
             if (byId.TryGetValue(listed.Id, out var current) && !listed.Same(current))
             {
                 replaced++;
             }
-            else if (current is not null)
+            else if (current is not null && !reached.Exists(process => process.Id == current.Id))
             {
-                Reach(current, children, barred, os, reached);
+                left += Reach(current, children, barred, os, reached) ? 0 : 1;
             }
         }
 
-        return new EndPlan(reached, replaced);
+        return new EndPlan(reached, replaced, left);
     }
 
     /// <summary>How many of a plan's processes were not ended, as the notice tells: refused, or replaced since they were listed.</summary>
     public static int NotEnded(EndPlan plan, IEnumerable<EndOutcome> outcomes) =>
-        plan.Replaced + outcomes.Count(outcome => outcome is EndOutcome.Refused or EndOutcome.Replaced);
+        plan.Left + outcomes.Count(outcome => outcome is EndOutcome.Refused or EndOutcome.Replaced);
 
-    // Each process reached once, after every process it started, never one barred, kept, another user's or without a start;
-    // a child whose start comes before its parent's names a parent whose id was given again since, and is not its.
-    private static void Reach(ListedProcess process, ILookup<int, ListedProcess> children, HashSet<int> barred, HostOs os, List<ListedProcess> reached)
+    // Each process reached once, after every process it started, never one barred, kept, another user's or without a start,
+    // which it says; a child whose start comes before its parent's names a parent whose id was given again since.
+    private static bool Reach(ListedProcess process, ILookup<int, ListedProcess> children, HashSet<int> barred, HostOs os, List<ListedProcess> reached)
     {
-        if (process.Started == 0 || process.Right == EndRight.NotYours || !barred.Add(process.Id)
-            || OsPrograms.Kept(process, BusyPrograms.ProgramOf(process, os), os) is not null)
+        if (Barred(process, barred, os) || !barred.Add(process.Id))
         {
-            return;
+            return false;
         }
 
         foreach (var child in children[process.Id].Where(child => child.Started >= process.Started))
         {
-            Reach(child, children, barred, os, reached);
+            _ = Reach(child, children, barred, os, reached);
         }
 
         reached.Add(process);
+        return true;
     }
 
-    // The process that asks and every one it descends from, up to the first whose parent is not listed.
-    private static HashSet<int> Lineage(int asking, Dictionary<int, ListedProcess> byId)
+    // What no end reaches: the one that asks and its ancestors, what thermi started, and the ancestors of what the OS needs.
+    private static HashSet<int> Barred(ProcessListing now, Dictionary<int, ListedProcess> byId, ILookup<int, ListedProcess> children, int asking, HostOs os)
     {
-        var lineage = new HashSet<int>();
-        for (var id = asking; id != 0 && lineage.Add(id) && byId.TryGetValue(id, out var process);)
+        var barred = new HashSet<int>();
+        Lineage(asking, byId, barred);
+        foreach (var process in now.Processes)
         {
-            id = process.Parent;
+            var kept = OsPrograms.Kept(process, BusyPrograms.ProgramOf(process, os), os);
+            if (kept == KeptFromEnd.Thermi)
+            {
+                Below(process, children, barred);
+            }
+            else if (kept == KeptFromEnd.OsNeeds)
+            {
+                Lineage(process.Parent, byId, barred);
+            }
         }
 
-        return lineage;
+        return barred;
+    }
+
+    private static bool Barred(ListedProcess process, HashSet<int> barred, HostOs os) =>
+        process.Started == 0 || process.Right == EndRight.NotYours || barred.Contains(process.Id)
+        || OsPrograms.Kept(process, BusyPrograms.ProgramOf(process, os), os) is not null;
+
+    // A process and every one it descends from, up to the first whose parent is not listed, or started after it, which
+    // was given the id of its parent once that ended, as Windows gives ids again.
+    private static void Lineage(int from, Dictionary<int, ListedProcess> byId, HashSet<int> into)
+    {
+        for (var id = from; id != 0 && into.Add(id) && byId.TryGetValue(id, out var process);)
+        {
+            if (!byId.TryGetValue(process.Parent, out var parent) || (parent.Started != 0 && parent.Started > process.Started))
+            {
+                return;
+            }
+
+            id = process.Parent;
+        }
     }
 
     private static void Below(ListedProcess process, ILookup<int, ListedProcess> children, HashSet<int> barred)

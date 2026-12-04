@@ -88,7 +88,7 @@ internal sealed partial class OverlayHost : IDisposable
             Menu = (window, item) => Tray?.Menu(_overlays[window].Shown.Overlay, item: item, window: window),
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
             PillClicked = _busiest.Click,
-            Busiest = window => _busiest.Press(window, ProgramSort.Cpu),
+            Busiest = window => _link.OpenProcesses(OverlayOf(window), ProgramSort.Cpu),
             DoubleClick = _busiest.Cancel,
         };
         _settings.Changed += SettingsChanged;
@@ -262,7 +262,7 @@ internal sealed partial class OverlayHost : IDisposable
                 Record();
                 return true;
             case BusiestDue when _busiest.Take() is { } due:
-                _link.OpenProcesses(due.Window is { } window && window < _overlays.Count ? _overlays[window].Shown.Overlay : 0, due.By);
+                _link.OpenProcesses(OverlayOf(due.Window), due.By);
                 return true;
             case WindowLink.HistoryWanted:
                 _link.SendHistory();
@@ -334,6 +334,8 @@ internal sealed partial class OverlayHost : IDisposable
     private void LiveChanged(object? sender, EventArgs e) => RequestPaint();
 
     private void Post(uint message) => _ = !Hwnd.IsNull && PInvoke.PostMessage(Hwnd, message, 0, 0);
+
+    private int OverlayOf(int? window) => window is { } at && at < _overlays.Count ? _overlays[at].Shown.Overlay : 0;
 
     private void Record()
     {

@@ -72,9 +72,6 @@ public sealed record MenuState(
 
     /// <summary>Whether the host shows a mirrored overlay's copies, which its menu offers Mirror only then: a Mac shows none.</summary>
     public bool CanMirror { get; init; } = true;
-
-    /// <summary>Whether the host lists the busiest processes, which thermi's menu offers only then.</summary>
-    public bool CanListProcesses { get; init; }
 }
 
 /// <summary>What each row of <see cref="Menus"/> reads, as every OS's menus show it.</summary>

@@ -4,8 +4,8 @@ using Thermi.Core.Settings;
 namespace Thermi.App.Processes;
 
 /// <summary>
-/// A click on an overlay's CPU or memory pill, or a menu's "Busiest processes", which opens the busiest in the settings
-/// window once the OS's double-click time passes with no second click: a double-click opens the window on its item instead.
+/// A click on an overlay's CPU or memory pill, which opens the busiest in the settings window once the OS's double-click
+/// time passes with no second click: a double-click opens the window on its item instead.
 /// </summary>
 public sealed class BusiestClick(TimeProvider time, TimeSpan doubleClick)
 {
@@ -25,8 +25,7 @@ public sealed class BusiestClick(TimeProvider time, TimeSpan doubleClick)
         }
     }
 
-    /// <summary>A press on the host's overlay window <paramref name="window"/> or, with null, a menu's entry.</summary>
-    public void Press(int? window, ProgramSort by)
+    private void Press(int window, ProgramSort by)
     {
         long click;
         lock (_gate)

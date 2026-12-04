@@ -39,7 +39,7 @@ public sealed partial class DesktopTests
         var back = await IconsAsync(desktop, restarted, tray, null, cancel);
         // thermi's icon has thermi's menu, and each item's icon its overlay's, opened from the tray on that item; only an
         // overlay's own menu copies its picture, as thermi's names no overlay.
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false) { CanCopy = false, CanListProcesses = true };
+        var state = new MenuState(false, false, ServiceState.Running, null, [], false) { CanCopy = false };
         var settled = await Settings.ReadAsync(session, cancel);
         var thermis = Menus.Thermis(settled, state).Count;
 

@@ -342,7 +342,8 @@ internal sealed partial class OverlayWindow : IDisposable
         }
 
         _actions.Select(new Select(Shown.Overlay + 1, item, SelectHow.Click));
-        _actions.PillClicked(_index, overlay, item);
+        // A hold that lifted a pill and let it go in place is no click on it.
+        _actions.PillClicked(_index, overlay, _gestures.Drag?.Lifted == true ? null : item);
         return true;
     }
 

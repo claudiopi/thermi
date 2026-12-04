@@ -1,12 +1,46 @@
 import { type CSSProperties, useEffect, useState } from 'react';
 import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView } from '../bridge/bridge.g';
-import { bridge, useBridgeRead } from '../bridge/useWindow';
+import { bridge } from '../bridge/useWindow';
 import { Button, Card, Dialog, Icon } from '../kit';
 import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
 import './processes.css';
 
-const readProcesses = (from: Bridge, sort: ProgramSort): Promise<ProcessView | null> => from.processes(sort);
+// The list is read each second, as Task Manager's is, whether or not the sensors' readings come.
+const second = 1000;
+
+/**
+ * The view by `sort`, read at once and each second while the page shows, none while the window is hidden: undefined until
+ * C# answers, then its last answer until the next, so a sort draws no gap.
+ */
+function useProcesses(sort: ProgramSort): ProcessView | null | undefined {
+  const [view, setView] = useState<ProcessView | null | undefined>(undefined);
+  useEffect(() => {
+    const from: Bridge | null = bridge();
+    if (from === null) return undefined;
+    let live = true;
+    const read = (): void => {
+      if (document.hidden) return;
+      void from.processes(sort).then((next) => {
+        if (live) setView(next);
+      });
+    };
+    // A hidden window lets go of what C# kept, as the page does as it closes, and starts again as it shows.
+    const shown = (): void => {
+      if (document.hidden) void from.processes(null);
+      else read();
+    };
+    read();
+    const each = setInterval(read, second);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      live = false;
+      clearInterval(each);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [sort]);
+  return view;
+}
 
 const keptKeys: Record<NonNullable<ProgramView['kept']>, TextKey> = {
   'os-needs': 'KeptFromEnd.OsNeeds',
@@ -32,12 +66,12 @@ function Share({ share, text, level }: { share: number; text: string; level: str
   );
 }
 
-// Each program's face, asked once while the window is open: a program's file keeps its icon and title.
+// Each program's face, asked once while the page shows: a program's file keeps its icon and title.
 const faces = new Map<string, ProgramFace>();
 
 /** A program's face, once C# read it from the program's file, which takes a moment the first time. */
 function useFace(name: string): ProgramFace | null {
-  const [face, setFace] = useState<ProgramFace | null>(faces.get(name) ?? null);
+  const [face, setFace] = useState<ProgramFace | null>(() => faces.get(name) ?? null);
   // A row keeps its program's name, so a face is asked once for each row.
   useEffect(() => {
     if (faces.has(name)) return;
@@ -47,7 +81,8 @@ function useFace(name: string): ProgramFace | null {
       .then((read) => {
         if (read !== null) faces.set(name, read);
         if (live) setFace(read);
-      });
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -200,10 +235,18 @@ function ProgramTable(props: {
 export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const t = useText();
   const news = useNews();
-  const [sort, setSort] = useState<ProgramSort>(asked);
+  // The measure the page opened on, until the person sorts by a column.
+  const [picked, setSort] = useState<ProgramSort | null>(null);
+  const sort = picked ?? asked;
   const [ending, setEnding] = useState<ProgramView | null>(null);
-  const view = useBridgeRead(readProcesses, sort, 0, true);
-  useEffect(() => () => void bridge()?.processes(null), []);
+  const view = useProcesses(sort);
+  useEffect(
+    () => () => {
+      faces.clear();
+      void bridge()?.processes(null);
+    },
+    [],
+  );
 
   const end = (program: ProgramView): void => {
     setEnding(null);
@@ -231,7 +274,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
           <p className="t-subtitle">{t('ProcessText.ProcessesHint')}</p>
         </div>
       </div>
-      {view === null ? (
+      {view === undefined ? null : view === null ? (
         <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>
       ) : (
         <>

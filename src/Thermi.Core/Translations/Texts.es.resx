@@ -3249,7 +3249,7 @@
     <value>Solo se listan tus propios procesos.</value>
   </data>
   <data name="ProcessText.ProcessesRaised" xml:space="preserve">
-    <value>thermi corre como administrador, así que no termina nada.</value>
+    <value>thermi corre como administrador o root, así que no termina nada.</value>
   </data>
   <data name="ProcessText.ProcessesNone" xml:space="preserve">
     <value>thermi todavía no puede listar los procesos de este sistema.</value>
@@ -3264,7 +3264,7 @@
     <value>De otro usuario o de un administrador</value>
   </data>
   <data name="KeptFromEnd.Raised" xml:space="preserve">
-    <value>thermi corre como administrador</value>
+    <value>thermi corre como administrador o root</value>
   </data>
   <data name="ProcessText.ProcessesExpand" xml:space="preserve">
     <value>Mostrar cada proceso de {0}</value>
@@ -3285,16 +3285,6 @@
     <value>Del sistema y de otros usuarios</value>
   </data>
   <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
-    <value>Terminarlos rompería el sistema o el trabajo de otro usuario, por eso thermi no lo ofrece.</value>
-  </data>
-  <data name="ProgramSort.Cpu" xml:space="preserve">
-    <value>CPU</value>
-    <comment>An abbreviation Spanish uses as is.</comment>
-  </data>
-  <data name="ProgramSort.Name" xml:space="preserve">
-    <value>Nombre</value>
-  </data>
-  <data name="ProgramSort.Memory" xml:space="preserve">
-    <value>Memoria</value>
+    <value>Son del sistema, de otro usuario o del propio thermi: terminarlos podría romper el sistema o el trabajo de alguien, por eso thermi no lo ofrece.</value>
   </data>
 </root>

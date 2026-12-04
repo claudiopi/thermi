@@ -84,7 +84,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
         var config = Settings.Config;
         var shown = overlay < Math.Min(config.Overlays.Count, overlays.Count) ? overlay : null;
         var (now, place) = MenuChoices.Now(Settings, parts.Gestures, parts.Visibility.HideOverlays, service, parts.Culture, known, shown);
-        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null, CanListProcesses = true };
+        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null };
         var menu = shown is { } at ? Menus.OfOverlay(config, at, state, item, fromTray) : Menus.Thermis(config, state);
         var (all, rows) = Flattened(menu, place, keys: !fromTray && parts.MarksAccessKeys);
         return new ShownMenu(all, rows, shown);

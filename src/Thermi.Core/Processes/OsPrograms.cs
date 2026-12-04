@@ -52,12 +52,15 @@ public static class OsPrograms
     private static readonly HashSet<string> Linux = new(StringComparer.Ordinal)
     {
         "systemd", "init", "dbus-daemon", "dbus-broker", "dbus-broker-launch", "pipewire", "pipewire-pulse", "wireplumber",
-        "xdg-desktop-portal", "xdg-document-portal", "xdg-permission-store", "gnome-keyring-daemon", "at-spi-bus-launcher",
+        "xdg-desktop-portal", "xdg-document-portal", "xdg-permission-store", "xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk",
+        "xdg-desktop-portal-kde", "xdg-desktop-portal-wlr", "xdg-desktop-portal-hyprland", "gnome-keyring-daemon", "kwalletd5", "kwalletd6",
+        "at-spi-bus-launcher",
         "at-spi2-registryd", "polkitd", "gvfsd", "gvfsd-fuse", "gdm", "gdm3", "gdm-wayland-session", "gdm-x-session", "sddm",
         "lightdm", "gnome-shell", "gnome-session-binary", "gnome-session-service", "gnome-session-ctl", "kwin_wayland", "kwin_x11",
         "plasmashell", "ksmserver", "plasma_session", "startplasma-wayland", "startplasma-x11", "xfce4-session", "xfwm4",
         "cinnamon-session", "cinnamon", "mate-session", "marco", "mutter", "sway", "Hyprland", "labwc", "wayfire", "river", "niri",
         "weston", "i3", "Xwayland", "Xorg", "swaylock", "hyprlock", "i3lock", "xscreensaver", "light-locker", "xsecurelock",
+        "kscreenlocker_greet", "xfce4-screensaver", "cinnamon-screensaver", "mate-screensaver",
     };
 
     // A Mac's own, wherever their path is not read.

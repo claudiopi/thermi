@@ -117,6 +117,7 @@ internal static class ThermiCommandLine
         var item = new Option<string?>(ItemOption) { Description = "The id of the item to select." };
         var size = new Option<bool>(SizeOption) { Description = "Goes to the overlay's Size row." };
         var processes = new Option<ProgramSort?>(ProcessesOption) { Description = "Goes to the busiest processes, by cpu or memory." };
+        processes.AcceptOnlyFromAmong("cpu", "memory");
 
         var welcome = new Option<bool>(WelcomeOption) { Hidden = true };
         request = it => new SettingsRequest(it.GetValue(overlay), it.GetValue(trace), it.GetValue(pseudo))

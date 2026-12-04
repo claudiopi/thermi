@@ -14,45 +14,80 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
-    // Each program's face, read once: a program's file does not change its icon or title while thermi runs.
+    // Sooner than this, as when the person sorts by another column, a second listing would measure over a moment, where one
+    // tick of a program's makes it look busy, so the last count is shown again in the new order.
+    private static readonly TimeSpan Soonest = TimeSpan.FromMilliseconds(500);
+
+    // Each program's face, read once while the page shows: a program's file does not change its icon or title meanwhile.
     private readonly Dictionary<string, ProgramFace> _faces = [];
+
+    // The start of the process each shell's row was first shown with: a row named by its id names another process once
+    // that id is given again, which an end must not reach, though the person confirmed the row's name.
+    private readonly Dictionary<string, long> _shown = [];
 
     private (ProcessListing Listing, long At)? _last;
     private ProgramCount? _count;
+    private bool _measured;
 
     public ProcessView? View(ProgramSort? sort, ValueFormat format)
     {
         if (processes is null || sort is not { } by)
         {
             (_last, _count) = (null, null);
+            _faces.Clear();
+            _shown.Clear();
+            processes?.Forget();
             return null;
         }
 
-        var now = processes.List();
         var at = time.GetTimestamp();
+        if (_count is { } counted && _last is { } shown && time.GetElapsedTime(shown.At, at) < Soonest)
+        {
+            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+        }
+
+        var now = processes.List();
         var (before, from) = _last is { } last && time.GetElapsedTime(last.At, at) < Stale ? last : (now, at);
         _last = (now, at);
         var between = time.GetElapsedTime(from, at);
         _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
-        return ProcessView.Of(_count, by, between > TimeSpan.Zero, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+        foreach (var shell in _count.Programs.Where(each => each.Program is { } program && OsPrograms.IsHost(program)))
+        {
+            _shown.TryAdd(shell.Name, Started(shell));
+        }
+
+        _measured = between > TimeSpan.Zero;
+        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
     }
 
     /// <summary>
     /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing, or each of a
-    /// shell's rows the view joined under it: how many of their processes were left running, or null for none still listed
-    /// or not kept from an end.
+    /// shell's rows the view joined under it: how many of their processes were left running, or null for none still listed,
+    /// as the processes first shown under its name, or not kept from an end.
     /// </summary>
     public int? End(string name)
     {
-        var rows = _count?.Programs.Where(each => each.Kept is null && (each.Name == name || each.Program == name)).ToList() ?? [];
+        var rows = _count?.Programs
+            .Where(each => each.Kept is null && (each.Name == name || each.Program == name))
+            .Where(each => !_shown.TryGetValue(each.Name, out var started) || Started(each) == started)
+            .ToList() ?? [];
         if (processes is null || rows.Count == 0)
         {
             return null;
         }
 
         var now = processes.List();
+        var listed = now.Processes.Select(process => process.Id).ToHashSet();
+        if (!rows.SelectMany(row => row.Processes).Any(process => listed.Contains(process.Id)))
+        {
+            return null;
+        }
+
         return rows.Sum(row => End(processes, row, now));
     }
+
+    // A shell's row's start: its shell's, which started before its console.
+    private static long Started(BusyProgram shell) => shell.Processes.Min(process => process.Started);
 
     private int End(IProcesses from, BusyProgram program, ProcessListing now)
     {
@@ -66,9 +101,9 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
             outcomes.Add(outcome);
         }
 
-        if (plan.Replaced > 0)
+        if (plan.Left > 0)
         {
-            Replaced(log, program.Name, plan.Replaced);
+            Left(log, program.Name, plan.Left);
         }
 
         return ProgramEnd.NotEnded(plan, outcomes);
@@ -77,19 +112,21 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     /// <summary>The icon and title of the program the last view named <paramref name="name"/>, or null for one it did not.</summary>
     public ProgramFace? Face(string name)
     {
-        if (_faces.TryGetValue(name, out var known))
-        {
-            return known;
-        }
-
         if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name || each.Program == name) is not { } program)
         {
             return null;
         }
 
+        // A shell's rows are one program's, whose face is read once for all of them.
+        var of = program.Program ?? program.Name;
+        if (_faces.TryGetValue(of, out var known))
+        {
+            return known;
+        }
+
         var file = program.Processes.Select(processes.FileOf).FirstOrDefault(each => each is not null);
         var icon = file?.Icon is { } png ? "data:image/png;base64," + Convert.ToBase64String(png) : null;
-        return _faces[name] = new ProgramFace(icon, ProgramFace.TitleOf(file?.Title, name));
+        return _faces[of] = new ProgramFace(icon, ProgramFace.TitleOf(file?.Title, of));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Ending {Program}'s process {Id}")]
@@ -98,6 +135,6 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     [LoggerMessage(Level = LogLevel.Information, Message = "{Program}'s process {Id}: {Outcome}")]
     private static partial void Ended(ILogger logger, string program, int id, EndOutcome outcome);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} of {Program}'s processes were replaced since they were listed, and left running")]
-    private static partial void Replaced(ILogger logger, string program, int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} of {Program}'s processes were left running: replaced since listed, or never ended")]
+    private static partial void Left(ILogger logger, string program, int count);
 }

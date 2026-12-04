@@ -1,3 +1,4 @@
+using System.Security.Principal;
 using Windows.Win32;
 using Windows.Win32.Security;
 
@@ -31,5 +32,15 @@ internal static class Elevation
             return PInvoke.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenElevationType, &type, sizeof(TOKEN_ELEVATION_TYPE), out _)
                 && type == TOKEN_ELEVATION_TYPE.TokenElevationTypeFull;
         }
+    }
+
+    /// <summary>
+    /// Whether this process holds an administrator's rights, raised by UAC, with UAC off, or as SYSTEM: a limited token,
+    /// UAC's split one, holds the group only to deny.
+    /// </summary>
+    public static bool Administrator()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 }

@@ -153,9 +153,9 @@ internal sealed class ProgramEntries
 
         using var gicon = Gio.Functions.IconNewForString(icon);
         using var paintable = theme.LookupByGicon(gicon, IconSize, 1, Gtk.TextDirection.None, Gtk.IconLookupFlags.None);
-        var snapshot = Gtk.Snapshot.New();
+        using var snapshot = Gtk.Snapshot.New();
         paintable.Snapshot(snapshot, IconSize, IconSize);
-        var node = snapshot.ToNode();
+        using var node = snapshot.ToNode();
         if (node is null)
         {
             return null;

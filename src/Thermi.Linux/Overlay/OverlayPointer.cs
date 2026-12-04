@@ -257,7 +257,8 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
             var item = ItemAt(cursor);
             _parts.Channel.Click = time;
             _parts.Window.Selected(new Select(_shown.Overlay + 1, item, SelectHow.Click));
-            _parts.Busiest.Click(_index, overlay, item);
+            // A hold that lifted a pill and let it go in place is no click on it.
+            _parts.Busiest.Click(_index, overlay, _press.Drag?.Lifted == true ? null : item);
         }
 
         var written = _press.Release(press, Distance(screens));

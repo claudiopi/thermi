@@ -3,12 +3,10 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 
 namespace Thermi.Core.Processes;
 
 /// <summary>What the busiest are sorted by: their CPU or memory, the busiest first, or their names, to find one.</summary>
-[Translated]
 public enum ProgramSort
 {
     Cpu,
@@ -34,12 +32,12 @@ public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnly
 public sealed record ProgramCount(IReadOnlyList<BusyProgram> Programs, bool OwnOnly);
 
 /// <summary>
-/// Two listings of the processes turned into the busiest programs, each a program's processes counted as one: the panel's,
-/// <c>thermi-cli top</c>'s and <c>end</c>'s rows, and the critical tooltip's busiest, alike.
+/// Two listings of the processes turned into the busiest programs, each a program's processes counted as one: the
+/// settings window's page's rows, and <c>thermi-cli top</c>'s and <c>end</c>'s.
 /// </summary>
 public static class BusyPrograms
 {
-    /// <summary>The most programs the panel lists, and <c>top</c> by default.</summary>
+    /// <summary>The most programs <c>top</c> lists by default.</summary>
     public const int Listed = 10;
 
     /// <summary>The longest name a row shows: any program names itself, as long as it likes.</summary>

@@ -58,4 +58,6 @@ Each person's settings and logs stay in their own folders: under `%APPDATA%` and
 
 On Linux, to tell the game in front, the overlay reads the windows the desktop lists, the program of each window's process, to leave its own out, and, for each app that presents, its program, the start of its command line and its environment, from `/proc`. It keeps only the program's name and whether a launcher's library holds it or Steam started it, and sends none of it anywhere; it tells only the process of the game it picked to the programs of the session that ask, as the settings window and `thermi-cli` do.
 
+While the settings window shows its "Busiest processes" page, the window reads every process's name, parent, start, CPU time and memory once a second, on Windows and Linux every user's and on a Mac only yours, and the path, icon and title of each program it shows. It keeps none of it once the page closes or the window hides, and sends none of it anywhere.
+
 Uninstall on Windows from Installed apps. On Linux, uninstall with your package manager: `sudo apt remove thermi` or `sudo dnf remove thermi`, or `thermi-sensors` on a box with no screen. On a Mac, run `/Applications/thermi.app/Contents/MacOS/thermi unregister` and move thermi to the Trash, which keeps your settings.
