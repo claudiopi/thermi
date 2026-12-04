@@ -356,3 +356,15 @@ export async function chooseByKeys(page: Page, combobox: Locator, option: string
   await page.keyboard.type(option);
   await page.keyboard.press('Enter');
 }
+
+/**
+ * Presses keys on a control as a person does, on one they see: one out of view, focused, WebKit scrolls into view only at
+ * its next frame, after the keys, and so after what the test read of the page.
+ */
+export async function pressOn(control: Locator, ...keys: string[]): Promise<void> {
+  await control.scrollIntoViewIfNeeded();
+  await control.focus();
+  for (const key of keys) {
+    await control.press(key);
+  }
+}

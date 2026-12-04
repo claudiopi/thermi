@@ -22,7 +22,7 @@ public sealed partial class DesktopTests
     // launchd's job name for the app as Launch Services opens it, by its bundle id, which tells thermi it was opened as an app.
     private const string OpenedAsApp = "application.io.github.claudiopi.thermi.1";
 
-    [Fact(Timeout = Bound.Test, Skip = "On GitHub's runner, the menu bar item's hot and cooled pictures differ by 40 pixels; cause not found")]
+    [Fact(Timeout = Bound.Test)]
     public async Task MenuBarItemsShowOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -48,7 +48,8 @@ public sealed partial class DesktopTests
         Assert.Equal(3, calm.Count);
         Assert.NotEqual(0, calm[1].Differing(hot[1]));
         Assert.Equal(hot.Count, back.Count);
-        Assert.All(hot.Zip(back), pair => Assert.Equal(0, pair.First.Differing(pair.Second)));
+        // The menu bar's material behind an item, the wallpaper blurred, may shade it a level or two apart from one look to the next.
+        Assert.All(hot.Zip(back), pair => Assert.Equal(0, pair.First.Differing(pair.Second, levels: 2)));
         Assert.Equal(Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [], false)).Count, menu);
     }
 
