@@ -21,6 +21,9 @@ internal sealed class OwnSession : IAsyncDisposable
     /// </summary>
     public const string MadeForTests = "THERMI_TEST_SESSION";
 
+    // How long a process sent SIGTERM has to end before it is killed, as thermi unregister gives thermi's others.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     private readonly DirectoryInfo _folder;
     private readonly bool _onScreen;
     private readonly List<Process> _started = [];
@@ -207,11 +210,22 @@ internal sealed class OwnSession : IAsyncDisposable
         }
     }
 
-    // Each process the session started ends, the last started first, and lets go of what it held.
+    // Each process the session started ends, the last started first, and lets go of what it held. On the screen, where
+    // thermi's app runs, each is sent SIGTERM first, as launchd and a logout end it, so what waits on its end runs, the app's
+    // coverage among it (scripts/check.ps1); it is killed with what it started once it outlived Patience, or at once in a
+    // plain session, which may not start kill. The kills' own processes, ended, go last.
     private async Task EndStartedAsync()
     {
-        foreach (var process in Enumerable.Reverse(_started))
+        Process[] started = [.. Enumerable.Reverse(_started)];
+        _started.Clear();
+        foreach (var process in started)
         {
+            if (_onScreen && !process.HasExited)
+            {
+                await RunAsync("kill", ["-TERM", $"{process.Id}"]).ConfigureAwait(false);
+                await EndedAsync(process, Patience).ConfigureAwait(false);
+            }
+
             if (!process.HasExited)
             {
                 process.Kill(entireProcessTree: true);
@@ -221,6 +235,21 @@ internal sealed class OwnSession : IAsyncDisposable
             process.Dispose();
         }
 
-        _started.Clear();
+        if (_started.Count > 0)
+        {
+            await EndStartedAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static async Task EndedAsync(Process process, TimeSpan patience)
+    {
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(patience, TimeProvider.System).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Killed next, as a process that never heard SIGTERM.
+        }
     }
 }

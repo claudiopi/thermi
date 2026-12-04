@@ -23,7 +23,17 @@ namespace Thermi.MacOS;
 /// </summary>
 internal static class Program
 {
-    private static async Task<int> Main(string[] args)
+    // .NET for macOS's host ends the process as Main returns, without ending the runtime, so nothing that waits on the
+    // process's end runs, as AppDomain.ProcessExit's handlers: Environment.Exit ends it as .NET does on the other OSes.
+    private static async Task Main(string[] args)
+    {
+        var code = await RunAsync(args);
+#pragma warning disable RS0030 // Main's work is done and AppKit's loop has ended: what it banned this for is released.
+        Environment.Exit(code);
+#pragma warning restore RS0030
+    }
+
+    private static async Task<int> RunAsync(string[] args)
     {
         var time = new MacClock();
         // Before anything writes a file: as root, as under sudo, each would be one the person can no longer change.

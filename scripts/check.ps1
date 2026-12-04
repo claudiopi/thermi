@@ -173,8 +173,9 @@ function Invoke-Unix($Scope) {
         Save-Stats 'packages' @{ files = @($packed | ForEach-Object { @{ name = $_.Name; megabytes = $_.Length / 1MB } }) }
     }
     # The OS's tests measure what they run of thermi's programs and Thermi.App in their own process, as the Windows tests
-    # do on Windows, which the CI's dashboard holds to their floors. Each filter is one argument with its option: PowerShell off Windows expands a
-    # program's argument that matches files, as [thermi]* matches tests and thermi.slnx.
+    # do on Windows, and on a Mac in the app they start too (scripts/macos-coverage.ps1), which the CI's dashboard holds to
+    # their floors. Each filter is one argument with its option: PowerShell off Windows expands a program's argument that
+    # matches files, as [thermi]* matches tests and thermi.slnx.
     $coverage = @('--coverlet') + @($coverageMeasured[$os.Project].Keys | ForEach-Object { "--coverlet-include=[$_]*" }) +
         @('--coverlet-single-hit', '--coverlet-output-format', 'json', '--coverlet-file-prefix', $os.Project)
     # On Linux and macOS, a run in which no test started or ended for 25 minutes hangs, as each test ends within Bound.Test; so does one still
@@ -187,8 +188,15 @@ function Invoke-Unix($Scope) {
                 New-Step "tests on $($os.Name)" 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results
             }
             elseif ($project -like 'tests/*') {
-                New-Step "$($os.Name) tests" (@('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
-                    @('--') + $coverage + $hang + $shown)
+                $tests = @('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
+                    @('--') + $coverage + $hang + $shown
+                # On a Mac, what the app the tests start runs is measured too, but where they show the page alone, which runs
+                # part of it.
+                if ($IsMacOS -and -not $PageOnly) {
+                    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -Compress -InputObject $tests)))
+                    $tests = 'pwsh', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'macos-coverage.ps1'), '-Results', $appResults, '-Run', $encoded
+                }
+                New-Step "$($os.Name) tests" $tests
             }
         })
 }
