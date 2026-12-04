@@ -18,6 +18,9 @@ internal static class LinuxAbout
     // Where the packages install thermi.
     private const string InstallFolder = "/usr/lib/thermi/";
 
+    // pacman's record of what it installed, a folder per package and version: the AUR's thermi is thermi-bin.
+    private const string PacmanPackages = "/var/lib/pacman/local";
+
     public static bool Installed => AppContext.BaseDirectory.StartsWith(InstallFolder, StringComparison.Ordinal);
 
     public static UpdateLine Updates()
@@ -28,7 +31,9 @@ internal static class LinuxAbout
 
     public static AboutFacts Read() => Read(Text(AptSources), Text(DnfRepo));
 
-    private static AboutFacts Read(string? apt, string? dnf) => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, apt, dnf);
+    private static AboutFacts Read(string? apt, string? dnf) => SystemRepository.About(BuildVersion.Of(typeof(LinuxAbout).Assembly), Installed, apt, dnf, FromAur);
+
+    private static bool FromAur => Directory.Exists(PacmanPackages) && Directory.EnumerateDirectories(PacmanPackages, "thermi-bin-*").Any();
 
     private static string? Text(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
 }
