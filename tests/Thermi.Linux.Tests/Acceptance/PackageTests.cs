@@ -212,6 +212,8 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", next, "--channel", "beta"], cancel, Built.Newer);
         levers.Unfetched(next);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
+        // Looked for unattended, as dnf-automatic does, with no one to confirm the repository's key, the update is found.
+        var looked = await pc.RunAsync(tool.Look(), cancel);
         var newer = await UpdatedAsync(pc, tool, cancel);
         // The old service is gone, though a client held it, and the process that serves now is the new version's.
         var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
@@ -241,6 +243,7 @@ public sealed partial class PackageTests
         var keptFromOlder = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var heldOlder = tool.HeldRelease is { } again ? (await pc.MustAsync(again, cancel)).Trim() : null;
 
+        Assert.True(looked.Exit == 0, $"An unattended look for updates: {looked.Out}{looked.Error}");
         Assert.StartsWith(next, newer, StringComparison.Ordinal);
         Assert.NotEqual(before, serving);
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);

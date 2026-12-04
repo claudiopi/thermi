@@ -206,6 +206,11 @@ public sealed partial class PackageTests
 
         public string Update() => Format == "deb" ? "apt-get update && apt-get upgrade -y" : "dnf upgrade -y --refresh";
 
+        // Whether the system's updater, asked with no one to answer it, finds a newer thermi-sensors; dnf says so with 100.
+        public string Look() => Format == "deb"
+            ? "apt-get update < /dev/null && apt-get -s upgrade | grep '^Inst thermi-sensors ' > /dev/null"
+            : "found=0; dnf check-update --refresh thermi-sensors < /dev/null || found=$?; [ \"$found\" -eq 100 ]";
+
         /// <summary>What the system's updater says of a repository whose signature it refused.</summary>
         public string Unsigned => Format == "deb" ? "NO_PUBKEY|is not signed" : "(?i)signature";
 
