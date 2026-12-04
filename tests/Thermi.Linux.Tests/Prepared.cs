@@ -166,8 +166,7 @@ internal static class Prepared
             await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
             {
                 // The command that failed, said last, past what the package tool wrote.
-                await plain.MustAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR
-{Mirrors.Of(image)} && {recipe}", bound.Token)
+                await plain.MustAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR\n{Mirrors.Of(image)} && {recipe}", bound.Token)
                     .ConfigureAwait(false);
                 var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
                 await plain.CommitAsync(name, $"LABEL {MadeAt}={now}", bound.Token).ConfigureAwait(false);
