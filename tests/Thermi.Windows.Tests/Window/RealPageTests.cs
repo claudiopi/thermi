@@ -40,7 +40,7 @@ public sealed class RealPageTests
 
         var said = File.Exists(told) ? File.ReadAllText(told) : "The walk wrote nothing.";
         File.Delete(told);
-        Assert.True(ended == 0, said);
+        Assert.True(ended == 0, ended == 2 ? $"The walk did not end in {MostWait}. It last wrote: {said}" : said);
     }
 
     // The test assembly again, on the desktop, told where to write how its walk went. Unelevated, as thermi runs: WebView2
@@ -85,7 +85,7 @@ public sealed class RealPageTests
             // The runtime made it multi-threaded as it started; the helper ends after the walk, so it may change.
             TestPInvoke.CoUninitialize();
             TestPInvoke.CoInitializeEx(COINIT.COINIT_APARTMENTTHREADED).ThrowOnFailure();
-            said = PageWalk.Run();
+            said = PageWalk.Run(told);
         }
 #pragma warning disable CA1031 // Said in the file, which the test reads, instead of ending the helper with nothing to read.
         catch (Exception ex)
@@ -102,9 +102,10 @@ public sealed class RealPageTests
     /// The walk through A200's messages to the window, woken by a Win32 timer that only wakes the loop: once the page has
     /// told the overlay anything, so it runs, each step's message goes to the window, and the next once the page told what
     /// that one should. The test's clock moves on at each tick, for the window's throttle of what it tells; 600 ticks from
-    /// before the page starts, 30 s or more as Windows rounds a timer up, end the walk, the page's start included.
+    /// before the page starts, 30 s or more as Windows rounds a timer up, end the walk, the page's start included. It
+    /// writes where it is as it goes, so a walk the test ends says where it hung.
     /// </summary>
-    private sealed class PageWalk(List<(WindowMessage Sent, Edited? Then)> steps, FakeTimeProvider clock)
+    private sealed class PageWalk(List<(WindowMessage Sent, Edited? Then)> steps, FakeTimeProvider clock, string told, ListLogger log)
     {
         private const int MostTicks = 600;
 
@@ -146,8 +147,9 @@ public sealed class RealPageTests
         /// Walks a window of settings of its own; empty when every step was answered and nothing was logged as a warning, else
         /// what went wrong.
         /// </summary>
-        public static string Run()
+        public static string Run(string told)
         {
+            File.WriteAllText(told, "It hung loading the settings.");
             using var folder = new SettingsFolder();
             var config = new ThermiConfig { Overlays = [new OverlayConfig(), new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight) }] };
             folder.Write(ThermiConfigJson.Write(config));
@@ -157,7 +159,8 @@ public sealed class RealPageTests
                 return "The settings did not load.";
             }
 
-            var walk = new PageWalk(Steps(config), folder.Clock);
+            File.WriteAllText(told, "It hung starting the overlay's host.");
+            var walk = new PageWalk(Steps(config), folder.Clock, told, folder.Log);
             var mutex = HostRun.WindowMutex();
             using (MutexHolder.Holding(mutex))
             using (var host = new OverlayHost(
@@ -170,6 +173,7 @@ public sealed class RealPageTests
             { Received = walk.Told })
             {
                 host.Start();
+                File.WriteAllText(told, "It hung starting the window, before its first tick.");
                 TIMERPROC tick = (_, _, _, _) => walk.Tick();
                 var timer = PInvoke.SetTimer(HWND.Null, 0, 50, tick);
                 WindowSession.Run(new WindowStart(0, settings, Texts.English, Environment(folder, mutex), folder.Clock));
@@ -177,8 +181,7 @@ public sealed class RealPageTests
                 GC.KeepAlive(tick);
             }
 
-            var warned = folder.Log.Entries.Where(entry => entry.Level >= LogLevel.Warning).Select(entry => entry.Message).ToList();
-            return walk.Done && walk._focused == true && warned.Count == 0 ? "" : walk.Said(warned, folder.Log.Entries);
+            return walk.Done && walk._focused == true && Warned(folder.Log).Count == 0 ? "" : walk.Said();
         }
 
         public void Told(WindowMessage message)
@@ -192,14 +195,27 @@ public sealed class RealPageTests
             }
         }
 
-        private string Said(List<string> warned, IReadOnlyList<ListLogger.Entry> log)
+        private static List<string> Warned(ListLogger log) =>
+            [.. log.Entries.Where(entry => entry.Level >= LogLevel.Warning).Select(entry => entry.Message)];
+
+        private string Said(bool walking = false)
         {
-            var ended = _gaveUp is { } at ? $"the walk gave up at tick {at}" : $"the window closed on its own after {_ticks} ticks";
+            var ended = $"the window closed on its own after {_ticks} ticks";
+            if (_gaveUp is { } at)
+            {
+                ended = $"the walk gave up at tick {at}";
+            }
+            else if (walking)
+            {
+                ended = "the walk goes on";
+            }
+
+            var open = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null) != HWND.Null;
             var each = Enumerable.Range(0, Count).Select(step => $"{step}: sent {_sentAt[step]}, refused {_refused[step]}, answered {_answeredAt[step]}");
             return $"Answered {Reached} of {Count} steps; {(Done ? "every step answered" : ended)}; the page first told the overlay at tick "
-                + $"{_firstTold}; by step, at ticks {string.Join(" | ", each)}; the page had the focus: {_focused}; "
-                + $"told the overlay {string.Join(", ", Edits)}; logged {string.Join(" | ", warned)}; "
-                + $"its log {string.Join(" | ", log.Select(entry => $"{entry.Level} {entry.Message}"))}";
+                + $"{_firstTold}; by step, at ticks {string.Join(" | ", each)}; the page had the focus: {_focused}; the window is open: {open}; "
+                + $"told the overlay {string.Join(", ", Edits)}; logged {string.Join(" | ", Warned(log))}; "
+                + $"its log {string.Join(" | ", log.Entries.Select(entry => $"{entry.Level} {entry.Message}"))}";
         }
 
         // A200's messages to the window, each with what the page then tells the overlay it edits, or null for one that
@@ -248,6 +264,7 @@ public sealed class RealPageTests
         {
             var tick = ++_ticks;
             clock.Advance(TimeSpan.FromMilliseconds(100));
+            Note(tick);
             var edits = Edits;
             _firstTold ??= edits.Count > 0 ? tick : null;
             if (_sent && (steps[Reached].Then is not { } then || (edits.Count > 0 && edits[^1] == then)))
@@ -267,6 +284,15 @@ public sealed class RealPageTests
                 _sent = HiddenWindow.Send(HiddenWindow.WindowClass, steps[Reached].Sent);
                 _sentAt[Reached] ??= _sent ? tick : null;
                 _refused[Reached] += _sent ? 0 : 1;
+            }
+        }
+
+        // About each second, should the walk hang and the test end it.
+        private void Note(int tick)
+        {
+            if (tick == 1 || tick % 20 == 0)
+            {
+                File.WriteAllText(told, $"It hung after tick {tick}: {Said(walking: true)}");
             }
         }
 
