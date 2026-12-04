@@ -1,0 +1,75 @@
+{
+  "spec": "015-processes",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R3", "R4"],
+      "description": "Given two listings of processes recorded a second apart on Windows, Linux and a Mac, when the programs are counted for a table of: a browser of many processes, a Mac app with helpers in its bundle, a process gone or started between the reads, one whose id was reused under another name, and one the OS kept from thermi, then each program is one row with its processes' CPU share of the whole PC and the sum of their working sets, sorted by the measure asked, the gone, new and reused ones add no CPU, the unread one nothing, and on a Mac the grayed row says only the person's own were read.",
+      "check": "TheBusiestAreCountedByProgram",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R7", "R8"],
+      "description": "Given listings recorded on each OS, when what may be ended is worked out for a table of: the OS's own processes, thermi's own, another user's or an administrator's, a program with some processes the person may end and some not, and one wholly the person's, then the OS's and thermi's are grayed as needed by the OS, another user's as not the person's, the mixed one offers an end of its own processes alone, and the person's offers an end of all.",
+      "check": "WhatTheOsNeedsIsNeverEnded",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R1", "R2", "R5", "R6", "R9", "R10", "R15"],
+      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Busiest processes\" chosen, then each single click on the CPU or memory pill opens the overlay's menu beside it after the double-click time with the busiest programs by its measure, the spinning one first by CPU, the double-click opens the settings window and no panel, the other pill nothing, and thermi's menu's entry the panel by CPU; and when that program's \"End\" is chosen, it and its child end, no notice shows, and the log says each end; and nothing lists the processes before the click or after the menu closes.",
+      "check": "AClickOnTheCpuPillShowsTheBusiestOnWindows",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R1", "R2", "R6", "R9", "R15"],
+      "description": "Given thermi on Linux in a session of the test's own, under GNOME's Shell and under a wlroots compositor, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" chosen, then the desktop's menu opens beside the pill with it first, and it and its child end with no notice.",
+      "check": "AClickOnTheCpuPillShowsTheBusiestOnLinux",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R1", "R2", "R3", "R6", "R15"],
+      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" chosen, then the AppKit menu opens beside the pill with it first and the grayed row that only the person's own are read, and it and its child end with no notice.",
+      "check": "AClickOnTheCpuPillShowsTheBusiestOnAMac",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R6", "R9"],
+      "description": "Given a program listed for ending, when, before the end, one of its processes is gone, one is replaced by a new process under the same id, and one refuses to end, then only the ones still as listed end, the replaced one is left running, and one notice says how many could not be ended.",
+      "check": "AnEndReachesOnlyTheProcessesListed",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R11"],
+      "description": "Given thermi-cli with programs of the test's own running, when an agent runs top by cpu and by memory, with a count and seconds, out of range, from a network logon and elevated, then each answers the programs as the panel counts them with ids and mayEnd, validating against its schema, and the out of range ones are bad arguments.",
+      "check": "AnAgentReadsTheBusiestPrograms",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R12", "R13"],
+      "description": "Given thermi-cli with a program of the test's own running, when an agent ends it with the person's switch off, while agents only read, from a network logon, elevated, then with the switch on, and ends a program the OS needs and another user's, and turns the switch on and off by an edit, then each refused end ends nothing and answers its refusal, the allowed one ends the program and its child and is logged, the switch is never turned on by an agent and is turned off.",
+      "check": "AnAgentEndsAProgramOnlyWhenThePersonLetsIt",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R13", "R14"],
+      "description": "Given the settings, when the switch is turned on and off and each is undone, and a file with agentsEnd is read by an earlier version and written back, then each is one step undone at once, and the earlier version keeps the field as it came.",
+      "check": "TheAgentsEndSwitchIsOneStepAndAnEarlierVersionKeepsIt",
+      "passes": false
+    },
+    {
+      "id": "A10",
+      "covers": ["R13"],
+      "description": "Given the settings window's AI agents section, when agents may change settings and then only read, then \"Let agents end processes\" is off at first, turns on and off, and is grayed while agents only read.",
+      "check": "AgentsEndProcessesOnlyOnceThePersonLetsThem",
+      "passes": false
+    }
+  ]
+}
