@@ -53,8 +53,8 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists once a test skipped as a whole and a theory it cannot enumerate at discovery (DisableDiscoveryEnumeration,
-# disposable or unserializable data), so a test listed once that may be a theory has its rows counted from source.
+# xUnit lists once a test skipped as a whole and a theory it cannot enumerate at discovery, as with DisableDiscoveryEnumeration,
+# disposable or unserializable data, so a test listed once that may be a theory has its rows counted from source.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     $cases = @($Listed | ConvertFrom-Json)
     $times = @{}
