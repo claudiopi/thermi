@@ -309,7 +309,7 @@ public sealed class RealPageTests
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // The next note says it again.
+                // A later note, or the exit code, says it.
             }
         }
 
