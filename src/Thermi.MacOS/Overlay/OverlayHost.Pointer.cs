@@ -51,6 +51,16 @@ internal sealed partial class OverlayHost
         _parts.Log.PressedElsewhere(over + 1, through, said);
     }
 
+    private void Escaped()
+    {
+        if (_overlays.Exists(overlay => overlay.Pointer.Pressed))
+        {
+            Log.Escaped();
+        }
+
+        _overlays.ForEach(overlay => overlay.Pointer.Cancel());
+    }
+
     // A press began or ended: every overlay's tooltips wait, as the pointer's moves reach them all.
     private void Held(bool held)
     {

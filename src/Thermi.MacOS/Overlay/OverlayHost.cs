@@ -224,16 +224,6 @@ internal sealed partial class OverlayHost : IDisposable
         return changed;
     }
 
-    private void Escaped()
-    {
-        if (_overlays.Exists(overlay => overlay.Pointer.Pressed))
-        {
-            Log.Escaped();
-        }
-
-        _overlays.ForEach(overlay => overlay.Pointer.Cancel());
-    }
-
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
@@ -366,6 +356,12 @@ internal sealed partial class OverlayHost : IDisposable
         var hiding = _parts.Visibility.HideOverlays;
         // At start, the overlays are shown once they show what the service says: its first second, or that it is stopped.
         var shown = !hiding && (_wasHidden || (_shownOwed && (_feed.Latest is not null || _feed.State != ServiceState.Running)));
+        if (shown && _shownOwed)
+        {
+            // A pointer still since thermi started sends no move, and the moves right after a start can reach neither watch.
+            Pointer();
+        }
+
         List<string> owed =
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
