@@ -385,11 +385,11 @@ jobs:
           if-no-files-found: ignore
       # The prepared images the tests ended with, under a name of theirs and their ids, when the tests made one: each of
       # an older recipe went, and one a run failed to make stays as restored. The stress rounds, which run on main, save
-      # as main does. Only main saves: a pull request restores its own merge ref's cache before main's, so one it saved
-      # would hold it back from main's newer one, and the copies of every branch would push main's out of the repository's
-      # 10 GB. One the save fails leaves the last cache as it was.
+      # as main does, the first alone, as each round makes its own. Only main saves: a pull request restores its own merge
+      # ref's cache before main's, so one it saved would hold it back from main's newer one, and the copies of every
+      # branch would push main's out of the repository's 10 GB. One the save fails leaves the last cache as it was.
       - id: prepared-held
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && github.ref == 'refs/heads/main' && (!inputs.round || inputs.round == 1)
         env:
           RESTORED: ${{ steps.prepared-images.outputs.cache-matched-key }}
         run: |
@@ -400,7 +400,7 @@ jobs:
           for image in $(echo "$held" | cut -d' ' -f1); do
             made=$(docker image inspect --format '{{index .Config.Labels "thermi.prepared"}}' "$image")
             days=$(( (now - ${made:-0}) / 86400 ))
-            [ "$days" -lt 14 ] || echo "::warning::$image is $days days old: its weekly remake failed, as the tests' log says."
+            [ "$days" -lt 14 ] || echo "::warning::$image is $days days old: its weekly remake failed, as the run's summary says."
           done
           key="prepared-images-$(echo "$held" | sha256sum | cut -c1-16)"
           images=$(echo "$held" | cut -d' ' -f1)

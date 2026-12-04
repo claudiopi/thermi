@@ -95,7 +95,7 @@ internal static class Prepared
         apt-get clean
         apt-get install -y --download-only {{packages}}
         for package in thermi-sensors thermi; do
-            apt-get install -y --download-only $(ls {{Container.Packages}}/${package}_[0-9]*_amd64.deb)
+            apt-get install -y --download-only {{Container.Packages}}/${package}_[0-9]*_amd64.deb
         done
         printf '%s\n' 'Acquire::Retries "0";' > /etc/apt/apt.conf.d/80thermi-tests
         """;
@@ -110,7 +110,7 @@ internal static class Prepared
         dnf clean packages
         dnf install -y --downloadonly {{packages}}
         for package in thermi-sensors thermi; do
-            dnf install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
+            dnf install -y --downloadonly {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm
         done
         mkdir -p /etc/dnf/repos.override.d
         for repo in $({ cat /usr/share/dnf5/repos.d/*.repo /etc/yum.repos.d/*.repo 2>/dev/null || true; } | sed -n 's/^\[\(.*\)\]$/\1/p'); do
@@ -152,7 +152,13 @@ internal static class Prepared
             }
             catch (InvalidOperationException stale)
             {
-                await Console.Error.WriteLineAsync($"{name} stays as it was, a week old or more: {stale.Message}").ConfigureAwait(false);
+                // A test that passes says nothing the CI's job shows: the run's summary, where there is one, says it.
+                var said = $"{name} stays as it was, a week old or more: {stale.Message}";
+                await Console.Error.WriteLineAsync(said).ConfigureAwait(false);
+                if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+                {
+                    await File.AppendAllTextAsync(summary, $"\n```\n{said}\n```\n").ConfigureAwait(false);
+                }
             }
         }
 
@@ -170,8 +176,8 @@ internal static class Prepared
             {
                 // The command that failed, said last, past the progress the package tool wrote, which a failure's
                 // message would otherwise be all of.
-                var ran = await plain.RunAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR\n{Mirrors.Of(image)} && {recipe}", bound.Token)
-                    .ConfigureAwait(false);
+                var script = $"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR\n{Mirrors.Of(image)} || {{ echo 'failed: the mirrors' >&2; exit 1; }}\n{recipe}";
+                var ran = await plain.RunAsync(script, bound.Token).ConfigureAwait(false);
                 if (ran.Exit != 0)
                 {
                     var last = string.Join('\n', ran.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(15));
