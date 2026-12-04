@@ -20,9 +20,8 @@ public sealed class StressTests : IDisposable
     // Python peer's traceback; Playwright's failures as the Linux page job prints them and as scripts/check.ps1 does on
     // Windows, where the tests it interrupted are no failure; Vitest's; and a job that failed naming no test. Each test is
     // one entry, its rounds counted once however many jobs it failed in, with the message that says what broke; the one of
-    // every round is broken. A message's backticks, pipes and mentions, which come from programs outside the repo, keep
-    // their row of the summary whole and notify no one. Each test opens an issue, but one already open, whose title turns
-    // from flaky to broken and which is told so.
+    // every round is broken, and its row of the summary says so. A message's backticks, pipes and mentions, which come from
+    // programs outside the repo, keep their row of the summary whole and notify no one.
     [Fact]
     public async Task EachFailedTestIsOneEntryWithItsRounds()
     {
@@ -66,17 +65,11 @@ public sealed class StressTests : IDisposable
         var stress = Path.Combine(TestRecordings.RepoRoot(), "scripts", "stress.ps1");
         var json = Path.Combine(_folder, "found.json");
         var summary = Path.Combine(_folder, "summary.md");
-        var issues = FakeGh();
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json, "-Issues", "-Repo", "owner/thermi"],
+            ["-NoProfile", "-NonInteractive", "-File", stress, "-Logs", _folder, "-Rounds", "3", "-Out", json],
             TimeSpan.FromMinutes(2),
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["GITHUB_STEP_SUMMARY"] = summary,
-                ["GH_TOKEN"] = "no token: the real gh, were it found first, is refused",
-                ["PATH"] = Path.GetDirectoryName(issues) + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
-            });
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["GITHUB_STEP_SUMMARY"] = summary });
         TestContext.Current.TestOutputHelper?.WriteLine(said);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
         var found = written.RootElement.EnumerateArray()
@@ -101,17 +94,15 @@ public sealed class StressTests : IDisposable
                 ("logic/edit.test.ts > undo > takes the last edit back", "1", false, ""),
             ],
             found);
-        var row = (await File.ReadAllLinesAsync(summary, TestContext.Current.CancellationToken))
-            .Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
+        var rows = (await File.ReadAllLinesAsync(summary, TestContext.Current.CancellationToken))
+            .Where(line => line.StartsWith("| `", StringComparison.Ordinal))
+            .ToList();
+        var row = rows.Single(line => line.Contains("TheReadingHolds", StringComparison.Ordinal));
         var cells = row.Where((each, at) => each == '|' && (at == 0 || row[at - 1] != '\\')).Count();
         Assert.Equal((5, 4, false), (cells, row.Count(each => each == '`'), row.Contains("@thermi", StringComparison.Ordinal)));
-        using var filed = JsonDocument.Parse(await File.ReadAllTextAsync(issues, TestContext.Current.CancellationToken));
-        var titles = filed.RootElement.EnumerateArray().Select(issue => issue.GetProperty("title").GetString()).Order(StringComparer.Ordinal);
-        var told = filed.RootElement[0].GetProperty("comments").EnumerateArray().Any(
-            comment => comment.GetString()!.Contains("main is broken", StringComparison.Ordinal));
-        Assert.Equal(
-            [.. found.Select(each => $"{(each.Every ? "Broken" : "Flaky")}: {each.Test}").Order(StringComparer.Ordinal), "told"],
-            [.. titles, told ? "told" : "untold"]);
+        var marked = found.Select(each => rows.Single(line => line.Contains(each.Test!, StringComparison.Ordinal)))
+            .Select(line => line.Contains(", broken |", StringComparison.Ordinal));
+        Assert.Equal([.. found.Select(each => each.Every)], [.. marked]);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -127,30 +118,6 @@ public sealed class StressTests : IDisposable
             + $"@('{step}') + @(Show-Errors (Get-Content -Encoding utf8 '{raw}') 6>&1 | ForEach-Object {{ \"$_\" }}) | Set-Content -Encoding utf8 '{log}'";
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], TimeSpan.FromMinutes(2));
         Assert.True(code == 0, said);
-    }
-
-    // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky. It refuses a
-    // list among its arguments, which the real gh, a program and no script, would get split into separate arguments.
-    private string FakeGh()
-    {
-        var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
-        var issues = Path.Combine(bin, "issues.json");
-        File.WriteAllText(issues, """[{ "number": 7, "title": "Flaky: Thermi.Tests.CoreTests.TheReadingHolds", "comments": [] }]""");
-        File.WriteAllText(Path.Combine(bin, "gh.ps1"), $$"""
-            $given = $args
-            if ($given | Where-Object { $_ -is [array] }) { Write-Error "gh takes no list: $($given -join ' ')"; exit 1 }
-            function Option([string]$name) { $given[[array]::IndexOf($given, $name) + 1] }
-            $issues = @(Get-Content '{{issues}}' -Raw | ConvertFrom-Json)
-            switch ("$($given[0]) $($given[1])") {
-                'issue list' { $issues | Select-Object number, title | ConvertTo-Json -AsArray }
-                'issue edit' { ($issues | Where-Object number -eq ([int]$given[2])).title = Option '--title' }
-                'issue comment' { ($issues | Where-Object number -eq ([int]$given[2])).comments += Option '--body' }
-                'issue create' { $issues += [pscustomobject]@{ number = 8 + $issues.Count; title = Option '--title'; comments = @(Option '--body') } }
-            }
-            $issues | ConvertTo-Json -AsArray -Depth 4 | Set-Content '{{issues}}' -Encoding utf8
-            exit 0
-            """);
-        return issues;
     }
 
     private void Save(string job, string[] lines) => File.WriteAllLines(Path.Combine(_folder, job + ".log"), lines);

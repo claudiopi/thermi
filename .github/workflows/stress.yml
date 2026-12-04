@@ -1,9 +1,9 @@
 name: "🎲 Stress · nightly"
 
 # A test that fails now and then hides a race the user meets too, and teaches everyone to rerun a red CI. Each night
-# every test job of CI runs again, ten rounds on main's commit, side by side on GitHub's runners; each test that failed
-# in any round opens an issue labeled flaky, or adds the night's failures to the one open. On demand it runs any branch,
-# as many rounds as asked, and only writes its summary: the hunt before a fix, and the proof after it.
+# every test job of CI runs again, ten rounds on main's commit, side by side on GitHub's runners, and the run's summary
+# lists each test that failed in any round. On demand it runs any branch, as many rounds as asked: the hunt before a fix,
+# and the proof after it.
 on:
   schedule:
     - cron: '0 8 * * *'
@@ -65,7 +65,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,4 +72,4 @@ jobs:
       - shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/stress.ps1 -Run $env:GITHUB_RUN_ID -Issues:($env:GITHUB_EVENT_NAME -eq 'schedule')
+        run: scripts/stress.ps1 -Run $env:GITHUB_RUN_ID

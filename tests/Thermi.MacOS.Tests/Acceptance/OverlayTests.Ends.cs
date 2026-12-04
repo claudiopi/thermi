@@ -8,8 +8,9 @@ using Thermi.MacOS.Tests.Desktop;
 namespace Thermi.MacOS.Tests.Acceptance;
 
 /// <summary>
-/// How thermi ends on the Mac (R28): asked to quit, at logout, where it cannot show and as root; what thermi register and
-/// unregister leave of it (R27, R1); and its second, which nothing macOS does to save energy holds back (R29).
+/// How thermi ends on the Mac (R28): asked to quit, at logout, where it cannot show and as root; what thermi register
+/// leaves of it (R27, R1); and its second, which nothing macOS does to save energy holds back (R29). That unregister ends
+/// the window too, <see cref="DesktopTests"/> proves, as it opens the window.
 /// </summary>
 public sealed partial class OverlayTests
 {
@@ -19,7 +20,6 @@ public sealed partial class OverlayTests
         Terminated,
         OverSsh,
         AsRoot,
-        Unregistered,
         RegisteredAgain,
         Unchanged,
     }
@@ -51,7 +51,6 @@ public sealed partial class OverlayTests
     [InlineData(End.Terminated)]
     [InlineData(End.OverSsh)]
     [InlineData(End.AsRoot)]
-    [InlineData(End.Unregistered)]
     [InlineData(End.RegisteredAgain)]
     [InlineData(End.Unchanged)]
     public async Task ThermiEndsAsExitDoesOnMacOS(End row)
@@ -63,7 +62,6 @@ public sealed partial class OverlayTests
         {
             End.QuitEvent or End.Terminated => () => QuitsAsExitDoesAsync(mac, row == End.QuitEvent, cancel),
             End.OverSsh or End.AsRoot => () => RefusesWhereItCannotShowAsync(mac, row == End.AsRoot, cancel),
-            End.Unregistered => () => UnregisterEndsTheWindowAsync(mac, cancel),
             End.RegisteredAgain => () => RegisterKeepsOpenAtLoginAsync(mac, cancel),
             End.Unchanged => () => RegisterLeavesTheAgentsAsync(mac, cancel),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Unknown end."),
@@ -114,26 +112,6 @@ public sealed partial class OverlayTests
         Assert.Single(ran.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Empty(owned.Out.Trim());
         Assert.Equal(1, (await session.RunAsync("pgrep", ["-U", Environment.UserName, "-x", "thermi"], cancel: cancel)).Exit);
-    }
-
-    // thermi unregister ends every process of thermi's: the window opened from the Finder as the overlay runs, too.
-    private static async Task UnregisterEndsTheWindowAsync(TestMac mac, CancellationToken cancel)
-    {
-        await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
-        var overlay = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
-        // Opened at once, while the overlay may still be starting, as a person double-clicks the app at login: the window
-        // comes all the same. Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth
-        // of a second, for a line's bound, for the window the overlay starts as the app asks it to.
-        await mac.Session.RunAsync("open", [Built.App], cancel: cancel);
-        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do pgrep -P {overlay} -x thermi && exit 0; sleep 0.1; done; exit 1"];
-        var started = await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel);
-        Assert.True(started.Exit == 0, $"The overlay of launchd's agent, {overlay}, started no window in {Bound.Line.TotalSeconds:0} s.");
-        var window = int.Parse(started.Out.Trim(), CultureInfo.InvariantCulture);
-        using var running = Process.GetProcessById(window);
-        await mac.Session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
-
-        await running.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
-        Assert.Equal(1, (await mac.Session.RunAsync("pgrep", ["-U", Environment.UserName, "-x", "thermi"], cancel: cancel)).Exit);
     }
 
     // The cask's reinstall runs thermi register again, which leaves Open at login off where the person turned it off.
@@ -206,8 +184,15 @@ public sealed partial class OverlayTests
         }
 
         Assert.All(Gaps(seen), gap => Assert.True(gap < 2, $"The service served {gap:0.0} s after its last second."));
-        Assert.All(Gaps(paints.Select(paint => paint.At)), gap => Assert.True(gap < 2, $"thermi painted {gap:0.0} s after its last second."));
+        // The gaps around a late paint tell a held main thread, which paints what it held back at once after, from a lost second.
+        var painted = Gaps(paints.Select(paint => paint.At));
+        Assert.All(painted.Index(), each => Assert.True(
+            each.Item < 2,
+            $"thermi painted {each.Item:0.0} s after its last second, its gaps then {Around(painted, each.Index)}; thermi's log says what held it."));
     }
+
+    private static string Around(List<double> gaps, int at) =>
+        string.Join(", ", gaps.Skip(Math.Max(0, at - 3)).Take(7).Select(gap => gap.ToString("0.00", CultureInfo.InvariantCulture)));
 
     // When the count-th line of readings came, in seconds, as thermi-cli stamped it when it wrote it, so the test's own
     // scheduling under the load never reads as a late second; null once the watch ended or went quiet first.

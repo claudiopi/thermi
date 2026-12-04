@@ -72,4 +72,9 @@ internal static partial class MacLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The app runs from {Program}, which will not stay: it registers no agents there")]
     public static partial void NotInstalled(this ILogger logger, string program);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "A second held the main thread {Took:0} ms, {FullScreen:0} ms of it asking the window server which apps are full screen")]
+    public static partial void SecondHeld(this ILogger logger, double took, double fullScreen);
 }
