@@ -243,27 +243,34 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void AgentsPinTheirModel()
     {
-        var unpinned = Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md")
-            .Where(file => !File.ReadLines(file).Any(line => line.StartsWith("model:", StringComparison.Ordinal)))
-            .Select(file => $"{Relative(file)} has no model: line");
+        var unpinned = Briefs()
+            .Where(brief => !brief.Lines.Any(line => line.StartsWith("model:", StringComparison.Ordinal)))
+            .Select(brief => $"{brief.Path} has no model: line");
 
         AssertNone(unpinned, "add one to its front matter, as the other briefs there have");
     }
 
     // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
-    // a shell would build and test on the PC it was called on, which may be busy with other work. A brief with no tools line
-    // has every tool, so it names them on one.
+    // a shell would build and test on the PC it was called on, which may be busy with other work. A brief that names no tool
+    // on its tools line, or has none, has every tool, so it names them there.
     [Fact]
     public void AnAgentThatEditsRunsNoShell()
     {
-        var both = Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md")
-            .Select(file => (File: file, Tools: File.ReadLines(file).FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))))
-            .Where(brief => brief.Tools is null || (brief.Tools.Contains("Edit", StringComparison.Ordinal) &&
-                (brief.Tools.Contains("Bash", StringComparison.Ordinal) || brief.Tools.Contains("PowerShell", StringComparison.Ordinal))))
-            .Select(brief => $"{Relative(brief.File)} may edit and run a shell: {brief.Tools ?? "no tools line, so every tool"}");
+        var both = Briefs()
+            .Select(brief => (brief.Path, Tools: brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..].Trim() ?? ""))
+            .Where(brief => brief.Tools.Length == 0 || (NamesAny(brief.Tools, "Edit", "Write") && NamesAny(brief.Tools, "Bash", "PowerShell")))
+            .Select(brief => $"{brief.Path} may edit and run a shell: {(brief.Tools.Length == 0 ? "it names no tool on its tools line" : brief.Tools)}");
 
         AssertNone(both, "give it the files to edit and leave the checks to its author");
     }
+
+    private static bool NamesAny(string tools, params string[] names)
+    {
+        return names.Any(name => tools.Contains(name, StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<(string Path, string[] Lines)> Briefs() =>
+        Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md").Select(file => (Relative(file), File.ReadAllLines(file)));
 
     [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NuGetWarning();

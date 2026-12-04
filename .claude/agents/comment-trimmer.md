@@ -1,6 +1,6 @@
 ---
 name: comment-trimmer
-description: Prunes comments in production code. Deletes what narrates what the code already says and keeps only the why. Run on a working change to src/, before the reviewer.
+description: Prunes comments in production code. Deletes what narrates what the code already says and keeps only the why. Run on a working change, given its src/ files, before the reviewer.
 model: sonnet
 tools: Read, Grep, Glob, Edit
 ---
