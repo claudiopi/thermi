@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
-using Thermi.Core;
 using Thermi.Core.Bridge;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -40,6 +39,7 @@ internal sealed partial class OverlayHost : IDisposable
     private readonly WindowChannel _window;
     private readonly List<NSObject> _heard = [];
     private readonly ThermiBar _bar;
+    private readonly SettingsPaints _settingsPaints;
     private MacScreens _screens = MacScreens.None;
     private IReadOnlySet<string> _full = new HashSet<string>();
     private long? _readAt;
@@ -47,17 +47,13 @@ internal sealed partial class OverlayHost : IDisposable
     // What --trace still owes: each once the paint after what made it is on screen.
     private bool _shownOwed = true;
     private bool _wasHidden;
-    private bool _loaded;
-    private bool _editOwed;
-    private bool _liveOwed;
-    private bool _droppedOwed;
-    private bool _droppedOnSave;
 
     public OverlayHost(Settings settings, ISensorFeed feed, TraceEvents trace, ILogger log, App.Gestures.LaunchAsk ask)
     {
         _feed = feed;
         _trace = trace;
         _window = new WindowChannel(log, trace.Time, trace.On, Post);
+        _settingsPaints = new SettingsPaints(() => Post(SettingsShown), trace.Time);
         _parts = new OverlayParts(settings, trace.Time, CultureInfo.CurrentCulture, log)
         {
             Channel = _window,
@@ -112,10 +108,8 @@ internal sealed partial class OverlayHost : IDisposable
         _window.Listen();
         Listen();
         _feed.Received += (_, _) => Post(Record);
-        // The window's live edits and the file's reads paint together at most 10 times a second, as spec 002 asks of an edit.
-        using var changes = new Throttle<bool>(Settings.Interval, _ => Post(SettingsShown), _parts.Time);
-        Settings.Changed += (_, _) => Post(() => SettingsChanged(changes));
-        Settings.LiveChanged += (_, _) => Post(() => SettingsChanged(changes, live: true));
+        Settings.Changed += (_, _) => Post(() => _settingsPaints.Changed());
+        Settings.LiveChanged += (_, _) => Post(() => _settingsPaints.Changed(live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         Monitors();
@@ -151,6 +145,7 @@ internal sealed partial class OverlayHost : IDisposable
         _bar.Dispose();
         _press.Dispose();
         _busiest.Dispose();
+        _settingsPaints.Dispose();
         _window.Dispose();
         _overlays.ForEach(overlay => overlay.Dispose());
         _parts.Escape.Dispose();
@@ -288,8 +283,14 @@ internal sealed partial class OverlayHost : IDisposable
     // --trace says it only once it is saved too.
     private void Dropped(bool written)
     {
-        _droppedOnSave |= written;
-        _droppedOwed |= !written;
+        _settingsPaints.Dropped(written);
+        Repaint();
+    }
+
+    // What the settings' throttle lets through: whether an app is full screen by an overlay depends on the settings' visibility.
+    private void SettingsShown()
+    {
+        _ = FullScreenRead();
         Repaint();
     }
 
@@ -362,13 +363,11 @@ internal sealed partial class OverlayHost : IDisposable
         List<string> owed =
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
-            .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
-            .. _liveOwed ? [TraceEvents.EditShown] : Array.Empty<string>(),
-            .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
+            .. _settingsPaints.Owed(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),
         ];
-        (_editOwed, _liveOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, false, _shownOwed && !shown && !hiding, hiding);
+        (_shownOwed, _wasHidden) = (_shownOwed && !shown && !hiding, hiding);
         if (owed.Count > 0)
         {
             // What the panels were given reaches the screen with the transaction's commit, which this sends now.
