@@ -10,8 +10,8 @@
     It also holds each spec to the budget of cases its spec.md declares, counting the cases of the tests its acceptance
     steps name, and each table to a cap of rows, past which its table says why.
     The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners.
-    xUnit lists a theory skipped as a whole once, so its rows are counted from its source, which must hold them as
-    [InlineData] alone, one to a line, or the check fails.
+    xUnit lists once a theory skipped as a whole or one it cannot enumerate at discovery, so its rows are counted from its
+    source, which must hold them as [InlineData] alone, one to a line, or the check fails.
     -Raise writes what it counted into tests/test-count.json and commits that file alone, the raise's change of its own;
     -Spec <folder> writes what a spec's tests hold into its budget, for the person who approved the spec to agree to.
 #>
@@ -38,8 +38,6 @@ $rowCap = 17
 function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page' }[$Half] }
 
 # xUnit's own listing, which enumerates a theory's rows when it can at discovery: per case, the test it is a row of.
-# A theory whose data it cannot enumerate then, as one with DisableDiscoveryEnumeration or data it cannot serialize,
-# it lists once, and that counts as one case.
 function Get-DotNetCases {
     foreach ($project in Get-ChildItem (Join-Path $root 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") }) {
         $program = if ($IsWindows) { "$($project.Name).exe" } else { $project.Name }
@@ -55,25 +53,42 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists a test skipped as a whole once, even a theory, which it leaves unenumerated; so a skipped test listed
-# once has its rows counted from its source, or the count fails rather than count low. A fact, or a theory of one row,
-# is one case all the same.
+# xUnit lists once, unenumerated, a test skipped as a whole, even a theory, and a theory whose data it cannot enumerate
+# at discovery, as one with DisableDiscoveryEnumeration, disposable data or data it cannot serialize. So a skipped test
+# or a theory listed once has its rows counted from its source, or the count fails rather than count low. A fact, or a
+# theory of one row, is one case all the same.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     $cases = @($Listed | ConvertFrom-Json)
     $times = @{}
     foreach ($case in $cases) { $times["$($case.Class).$($case.Method)"]++ }
+    $theories = Get-TheoryNames $Project
     foreach ($case in $cases) {
         $table = "$($case.Class).$($case.Method)"
-        $rows = if ($case.Skip -and $times[$table] -eq 1) { Get-SkippedRows $case.Class $case.Method $Project } else { 1 }
+        # A row xUnit enumerated ends with its data, in parentheses.
+        $once = $times[$table] -eq 1 -and ($case.Skip -or ($theories.Contains($case.Method) -and $case.DisplayName -notmatch '\)$'))
+        $rows = if ($once) { Get-OnceRows $case $Project } else { 1 }
         foreach ($row in 1..$rows) {
             [pscustomobject]@{ Names = @($case.Method); Table = $table; Folder = $Project; Line = 0; Runner = $Runner }
         }
     }
 }
 
-function Get-SkippedRows([string]$Class, [string]$Method, [string]$Project) {
-    $found = @(Find-Test $Class $Method $Project)
-    $cannot = "$Class.$Method is skipped, so xUnit lists it once, and the ratchet cannot count its rows from its source"
+# The names of the methods a [Theory] marks in a project, to look for in its source only the tests that may be theories.
+function Get-TheoryNames([string]$Project) {
+    $names = [Collections.Generic.HashSet[string]]::new()
+    foreach ($file in Get-SourceFiles $Project) {
+        $source = Get-Content $file.FullName -Raw
+        foreach ($found in [regex]::Matches($source, '\[Theory\b[\s\S]*?\b(?:void|Task|ValueTask)\s+(\w+)\s*[(<]')) {
+            [void]$names.Add($found.Groups[1].Value)
+        }
+    }
+    , $names
+}
+
+function Get-OnceRows($Case, [string]$Project) {
+    $found = @(Find-Test $Case.Class $Case.Method $Project)
+    $cannot = "$($Case.Class).$($Case.Method) is listed once, skipped or not enumerated at discovery, " +
+        'and the ratchet cannot count its rows from its source'
     if ($found.Count -ne 1) { throw "${cannot}: $($found.Count) declarations of it were found, where one was looked for." }
     $names = @($found[0].Attributes.Name)
     if ($names -contains 'Fact' -and $names -notcontains 'Theory') { return 1 }
@@ -82,7 +97,8 @@ function Get-SkippedRows([string]$Class, [string]$Method, [string]$Project) {
     $lines = @($rows.Line | Sort-Object -Unique)
     if (-not $theory -or -not $rows -or ($names | Where-Object { $_ -notin 'Theory', 'InlineData' }) -or $lines.Count -ne $rows.Count -or
         ($rows | Where-Object Line -lt $theory.Line)) {
-        throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or skip its rows instead of it."
+        throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or data xUnit enumerates, " +
+            'or skip its rows instead of it.'
     }
     $rows.Count
 }
