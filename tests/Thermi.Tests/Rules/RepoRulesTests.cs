@@ -251,15 +251,16 @@ public sealed partial class RepoRulesTests
     }
 
     // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
-    // a shell would build and test on the PC it was called on, which may be busy with other work.
+    // a shell would build and test on the PC it was called on, which may be busy with other work. A brief with no tools line
+    // has every tool, so it names them on one.
     [Fact]
     public void AnAgentThatEditsRunsNoShell()
     {
         var both = Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md")
-            .Select(file => (File: file, Tools: File.ReadLines(file).FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal)) ?? ""))
-            .Where(brief => brief.Tools.Contains("Edit", StringComparison.Ordinal) &&
-                (brief.Tools.Contains("Bash", StringComparison.Ordinal) || brief.Tools.Contains("PowerShell", StringComparison.Ordinal)))
-            .Select(brief => $"{Relative(brief.File)} may edit and run a shell: {brief.Tools}");
+            .Select(file => (File: file, Tools: File.ReadLines(file).FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))))
+            .Where(brief => brief.Tools is null || (brief.Tools.Contains("Edit", StringComparison.Ordinal) &&
+                (brief.Tools.Contains("Bash", StringComparison.Ordinal) || brief.Tools.Contains("PowerShell", StringComparison.Ordinal))))
+            .Select(brief => $"{Relative(brief.File)} may edit and run a shell: {brief.Tools ?? "no tools line, so every tool"}");
 
         AssertNone(both, "give it the files to edit and leave the checks to its author");
     }
