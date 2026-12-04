@@ -8,7 +8,7 @@ function Get-SourceFiles([string]$Project) {
 }
 
 # A C# source with its comments and strings blanked, so what they say is never read as code, at the same places.
-function Get-Code([string]$Source) {
+function Get-BlankedCode([string]$Source) {
     $blank = '//[^\n]*|/\*[\s\S]*?\*/|\$*"""[\s\S]*?"""|(@\$?|\$@)"(?:[^"]|"")*"|\$?"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'''
     [regex]::Replace($Source, $blank, { param($m) $m.Value -replace '[^\n]', ' ' })
 }
@@ -20,7 +20,7 @@ function Find-Test([string]$Class, [string]$Method, [string]$Project) {
     $signature = "(?m)^[ \t]*public\s+(static\s+)?(async\s+)?(void|Task|ValueTask)\s+$([regex]::Escape($Method))\s*[(<]"
     foreach ($file in Get-SourceFiles $Project) {
         $source = (Get-Content $file.FullName -Raw) -replace "`r", ''
-        $code = Get-Code $source
+        $code = Get-BlankedCode $source
         foreach ($type in [regex]::Matches($code, "\b(class|record|struct)\s+$name\b")) {
             $open = $code.IndexOf('{', $type.Index)
             $body = $code.Substring($open, (Get-BlockEnd $code $open) - $open)

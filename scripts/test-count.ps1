@@ -71,11 +71,11 @@ function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
 }
 
 # Only a test of one of these names may be a theory, so only those are looked for in the source, which is slow to read;
-# a name too many costs a look, never a row.
+# a name too many costs a look, or refuses a test it cannot find, never a row.
 function Get-TheoryNames([string]$Project) {
     $names = [Collections.Generic.HashSet[string]]::new()
     foreach ($file in Get-SourceFiles $Project) {
-        $code = Get-Code (Get-Content $file.FullName -Raw)
+        $code = Get-BlankedCode (Get-Content $file.FullName -Raw)
         foreach ($found in [regex]::Matches($code, '\bTheory(Attribute)?\b[\s\S]*?\b(void|Task|ValueTask)\s+(\w+)\s*[(<]')) {
             [void]$names.Add($found.Groups[3].Value)
         }
@@ -83,9 +83,10 @@ function Get-TheoryNames([string]$Project) {
     , $names
 }
 
-# Rows its source holds as [InlineData] alone are counted there, enumerated or not. Other data is one row only where
-# xUnit named the case with it, as it names a row it enumerated, so one it did not is refused rather than counted low.
+# A case xUnit named with its data is a row it enumerated, the only one. Otherwise the rows its source holds as
+# [InlineData] alone are counted there, and other data is refused rather than counted low.
 function Get-OnceRows($Case, [string]$Project) {
+    if ($Case.DisplayName -match ('^' + [regex]::Escape("$($Case.Class).$($Case.Method)") + '(<.*>)?\(.+\)$')) { return 1 }
     $found = @(Find-Test $Case.Class $Case.Method $Project)
     if ($found.Count -and $found.Attributes.Name -notcontains 'Theory') { return 1 }
     $cannot = "$($Case.Class).$($Case.Method) is listed once, skipped or not enumerated at discovery, " +
@@ -97,8 +98,6 @@ function Get-OnceRows($Case, [string]$Project) {
     $lines = @($rows.Line | Sort-Object -Unique)
     if ($rows -and -not ($names | Where-Object { $_ -notin 'Theory', 'InlineData' }) -and $lines.Count -eq $rows.Count -and
         -not ($rows | Where-Object Line -lt $theory.Line)) { return $rows.Count }
-    $named = '^' + [regex]::Escape("$($Case.Class).$($Case.Method)") + '(<.*>)?\(.+\)$'
-    if (-not $Case.Skip -and $Case.DisplayName -match $named) { return 1 }
     throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or data xUnit enumerates, " +
         'or skip its rows instead of it.'
 }

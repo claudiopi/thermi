@@ -80,6 +80,7 @@ public sealed class RatchetTests : IDisposable
     [InlineData("skipped unless something holds", 3)]
     [InlineData("not enumerated at discovery", 2)]
     [InlineData("not enumerated at discovery, named with parentheses", 2)]
+    [InlineData("enumerated, of one row, declared in two namespaces", 1)]
     [InlineData("enumerated, of one row of member data", 1)]
     [InlineData("skipped as a whole, with member data", 0)]
     [InlineData("skipped as a whole, two rows on a line", 0)]
@@ -185,12 +186,13 @@ public sealed class RatchetTests : IDisposable
         var listed = theory switch
         {
             "skipped as a whole, beside a skipped fact" => Listed("Whole", "Rows", "Waiting", null) + ", " + Listed("Whole", "One", "Waiting", null),
-            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", "b"),
+            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", null, "a (b)"),
             "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
             "not enumerated at discovery" => Listed("Late", "Rows", null, null),
             "enumerated, of one row of member data" => Listed("Late", "One", null, "row: 1"),
-            "not enumerated at discovery, named with parentheses" => Listed("Late", "Named", null, "b"),
+            "not enumerated at discovery, named with parentheses" => Listed("Late", "Named", null, null, "a (b)"),
+            "enumerated, of one row, declared in two namespaces" => Listed("Twice", "Rows", null, "row: 1"),
             "skipped as a whole, with member data" => Listed("Members", "Rows", "Waiting", null),
             "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
             _ => Listed("Twice", "Rows", "Waiting", null),
@@ -200,8 +202,8 @@ public sealed class RatchetTests : IDisposable
             $"try {{ exit @(Get-ListedCases '[{listed}]' '{_folder}' 'Tests').Count }} catch {{ if (\"$_\" -match 'cannot count') {{ exit 0 }}; throw }}"));
     }
 
-    private static string Listed(string type, string method, string? skip, string? row) =>
-        $"{{\"Class\": \"Tests.{type}\", \"Method\": \"{method}\", \"DisplayName\": \"Tests.{type}.{method}{(row is null ? "" : $"({row})")}\""
+    private static string Listed(string type, string method, string? skip, string? row, string? name = null) =>
+        $"{{\"Class\": \"Tests.{type}\", \"Method\": \"{method}\", \"DisplayName\": \"{name ?? $"Tests.{type}.{method}{(row is null ? "" : $"({row})")}"}\""
         + (skip is null ? "" : $", \"Skip\": \"{skip}\"") + "}";
 
     public void Dispose()
