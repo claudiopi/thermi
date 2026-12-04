@@ -15,6 +15,19 @@ public sealed record ChannelHistory(IReadOnlyList<Manifest> Published)
     public Manifest? Current => Published.Count > 0 ? Published[^1] : null;
 
     /// <summary>
+    /// The Mac's app a new install takes, as the cask installs it: the newest the channel published, up to the version it
+    /// offers now and not withdrawn since, so a rollback to a version that had none falls back to an earlier one, never
+    /// to the one taken back. Null when there is none, or the channel is off.
+    /// </summary>
+    public (ReleaseVersion Version, Package App)? MacApp =>
+        Current is { Version: { } offered, Disabled: false } current
+            ? Published.Reverse()
+                .Where(manifest => manifest is { Version: { } version, Mac: not null } && version <= offered && !current.Withdrawn.Contains(version))
+                .Select(manifest => ((ReleaseVersion, Package)?)(manifest.Version!, manifest.Mac!))
+                .FirstOrDefault()
+            : null;
+
+    /// <summary>
     /// The history <paramref name="sealedOne"/> holds when the release or the backup key signed it; empty for none; null
     /// for one neither signed, or that is no history. An older one signed replays: a lever then signs a sequence PCs have
     /// passed, which they refuse, so it only withholds updates, as whoever holds the server can anyway.
@@ -69,19 +82,9 @@ public static class Levers
         int rollout, bool urgent, DateTimeOffset now)
     {
         var current = channels[channel].Current;
-        if (current?.Version is { } offered && version < offered)
+        if (PublishRefusal(current, channel, version, files, rollout) is { } refused)
         {
-            return new LeverResult(channels, $"{channel} offers {offered}, above {version}: a channel never goes back; use rollback.");
-        }
-
-        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis)))
-        {
-            return new LeverResult(channels, $"{version} was published with other files: a version's files never change; publish a new version.");
-        }
-
-        if (rollout is < 0 or > 100)
-        {
-            return new LeverResult(channels, "The rollout is a percentage, from 0 to 100.");
+            return new LeverResult(channels, refused);
         }
 
         var next = Next(current, channel, now) with
@@ -89,6 +92,7 @@ public static class Levers
             Version = version,
             Packages = files.Zips,
             Msis = files.Msis,
+            Mac = files.Mac,
             Rollout = rollout,
             Urgent = urgent,
             Disabled = false,
@@ -102,6 +106,7 @@ public static class Levers
                 Version = version,
                 Packages = files.Zips,
                 Msis = files.Msis,
+                Mac = files.Mac,
                 Rollout = 100,
                 Urgent = urgent,
                 Disabled = false,
@@ -142,6 +147,7 @@ public static class Levers
             Version = before.Version,
             Packages = before.Packages,
             Msis = before.Msis,
+            Mac = before.Mac,
             Rollout = 100,
             Urgent = false,
             Disabled = false,
@@ -191,4 +197,32 @@ public static class Levers
 
     private static bool Same(IReadOnlyDictionary<string, Package> one, IReadOnlyDictionary<string, Package> other) =>
         one.Count == other.Count && one.All(package => other.TryGetValue(package.Key, out var same) && same == package.Value);
+
+    private static string? PublishRefusal(Manifest? current, string channel, ReleaseVersion version, VersionFiles files, int rollout)
+    {
+        if (current?.Version is { } offered && version < offered)
+        {
+            return $"{channel} offers {offered}, above {version}: a channel never goes back; use rollback.";
+        }
+
+        if (current?.Version == version && !(Same(current.Packages, files.Zips) && Same(current.Msis, files.Msis) && current.Mac == files.Mac))
+        {
+            return $"{version} was published with other files: a version's files never change; publish a new version.";
+        }
+
+        if (rollout is < 0 or > 100)
+        {
+            return "The rollout is a percentage, from 0 to 100.";
+        }
+
+        // A version's files never change, so one that left out a build the channel offers could never take it in after.
+        return current is { } before && Dropped(before, files) is { } platform
+            ? $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers."
+            : null;
+    }
+
+    private static string? Dropped(Manifest offered, VersionFiles files) =>
+        offered.Packages.Keys.FirstOrDefault(processor => !files.Zips.ContainsKey(processor)) is { } processor ? $"Windows' {processor}"
+            : offered.Mac is not null && files.Mac is null ? "the Mac's"
+            : null;
 }

@@ -102,7 +102,7 @@ export type Combine = 'max' | 'average' | 'sum';
 
 export type CornerStyle = 'round' | 'soft' | 'square';
 
-export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none';
+export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none' | 'menu-bar';
 
 export interface DesktopPick {
   overlay: number;
@@ -162,6 +162,8 @@ export interface FinderView {
   refusal?: FanFinderRefusal;
 }
 
+export type FixAnswer = 'done' | 'refused' | 'failed';
+
 export interface Found {
   index: number;
   title: Mark[];
@@ -173,6 +175,8 @@ export interface Found {
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
 
 export type HistoryMode = 'on' | 'off';
+
+export type HostFix = 'add-cli-to-path' | 'turn-notices-on';
 
 export type HostOs = 'windows' | 'linux' | 'macos';
 
@@ -282,6 +286,8 @@ export interface Monitor {
 export type NameFrom = 'library' | 'likely' | 'own';
 
 export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+
+export type NoticeState = 'allowed' | 'declined';
 
 export interface Opacity {
   background?: number;
@@ -506,6 +512,7 @@ export interface WarnByChoice {
 
 export interface WindowCaption {
   maximized: boolean;
+  buttons: boolean;
 }
 
 export interface WindowChange {
@@ -527,11 +534,14 @@ export interface WindowStatus {
   lightTaskbar: boolean;
   forEveryone: boolean;
   os: HostOs;
+  startElevates: boolean;
   accent: string | null;
   extension: ExtensionState | null;
   contrast: boolean;
   bar: DesktopBar;
   caption: WindowCaption | null;
+  cliOnPath: boolean;
+  notices: NoticeState;
 }
 
 export type WindowTheme = 'system' | 'light' | 'dark';
@@ -601,6 +611,7 @@ export interface Bridge {
   installDriver(): Promise<DriverInstall>;
   startService(): Promise<boolean>;
   installExtension(): Promise<boolean>;
+  fix(fix: HostFix): Promise<FixAnswer>;
   startOverlay(): Promise<boolean>;
   caption(action: CaptionAction): Promise<void>;
   restore(): Promise<void>;

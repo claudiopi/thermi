@@ -7,7 +7,6 @@ using Thermi.Core.Painting;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Painting;
 using Windows.Win32;
@@ -82,12 +81,15 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
     /// <summary>A press on <paramref name="overlay"/> at <paramref name="at"/>, on the item it is on, or its edge or corner.</summary>
     public void Press(OverlayConfig overlay, PaintedOverlay painted, IReadOnlyList<Screen> screens, PressedOn on, Position at) =>
-        _press.Press(overlay, painted.Size, painted.Scale, screens, on, at, carried => new WindowDragShow(_hwnd, painted.Scale, carried switch
-        {
-            { Alone: true } alone => () => ItemPicture(alone.Item, painted),
-            { } pill => () => PillPicture(pill.Item, painted),
-            _ => null,
-        }));
+        _press.Press(overlay, painted.Size, painted.Scale, screens, new PressedPixels(on, 1), at, carried => new WindowDragShow(
+            _hwnd,
+            painted.Scale,
+            carried switch
+            {
+                { Alone: true } alone => () => ItemPicture(alone.Item, painted),
+                { } pill => () => PillPicture(pill.Item, painted),
+                _ => null,
+            }));
 
     /// <summary>The hold's timer woke the overlay: the pill lifts once the clock says the press held long enough, or it waits on.</summary>
     public void Hold() => _press.Hold();
@@ -201,23 +203,21 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
 
         PInvoke.GetWindowRect(_hwnd, out var rect);
         var shown = new PixelRect(rect.left, rect.top, rect.right, rect.bottom);
-        Size made;
-        using (var picture = PillPicture(pill, painted))
-        {
-            made = picture.Size;
-        }
-
+        PaintedOverlay drawn = painted;
         var ids = DesktopGestures.PillItems(_settings.Config, pill);
-        Size rest;
-        using (var painter = new Painter())
-        {
-            rest = painter.Measure([.. painted.Items.Where(each => !ids.Contains(each.Id))], painted.Look, painted.Scale);
-        }
-
-        var drop = DesktopGestures.Separate(_settings.Config, _index, pill, shown, (made.Width, made.Height), (rest.Width, rest.Height), screens);
-        if (DropWrite.Write(_settings, _index, drop, _actions.Settle, move: null, _actions.Gestures, OverlayText.UndoSeparate))
+        if (DropWrite.Separate(_settings, (_index, pill), shown, Measured, screens, _actions.Settle, _actions.Gestures))
         {
             _actions.RequestPaint();
+        }
+
+        // The pill as a drag of it carries it, the rest as the overlay will draw them.
+        (int Width, int Height) Measured(Func<string, bool> keep)
+        {
+            var items = drawn.Items.Where(each => keep(each.Id)).ToList();
+            var carried = items.Count > 0 && items.TrueForAll(each => ids.Contains(each.Id));
+            using var painter = new Painter();
+            var size = painter.Measure(items, carried ? Carried(drawn.Look) : drawn.Look, drawn.Scale);
+            return (size.Width, size.Height);
         }
     }
 
@@ -281,6 +281,8 @@ internal sealed class OverlayGestures : IPressHost, IDisposable
     private static Bitmap Picture(IReadOnlyList<OverlayItem> items, PaintedOverlay painted)
     {
         using var painter = new Painter();
-        return painter.Paint(items, painted.Look with { Orientation = Orientation.Horizontal, Background = 1, Opacity = 1 }, painted.Scale);
+        return painter.Paint(items, Carried(painted.Look), painted.Scale);
     }
+
+    private static OverlayLook Carried(OverlayLook look) => look with { Orientation = Orientation.Horizontal, Background = 1, Opacity = 1 };
 }

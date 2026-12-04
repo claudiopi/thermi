@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     The test-case ratchet: counts every case the runners would run, each row of a [Theory] (inline or member data), each
-    Playwright test a loop or a describe makes and each Vitest case of a table, and fails when a half's count is above its
+    Playwright test a loop or a describe makes and each Vitest case of a table, and fails when a half's count is not its
     baseline in tests/test-count.json, or when this change raised that baseline along with anything else.
     Rows count as cases so that splitting a test that bundles many checks into rows never looks like growth, and bundling
     them never looks like thrift. A new behavior takes the cheapest test that proves it, and a test an edge test now
@@ -212,7 +212,7 @@ function Get-SpecCount($Spec, $Cases) { @($Cases | Where-Object { $_.Names | Whe
 
 # Committed alone so the raise is a change of its own, as Get-RaiseFaults wants; staged work would stay out of the commit
 # while it looked committed, so it refuses.
-function Save-Raise([string]$Root, [hashtable]$Counts, [string]$File = 'tests/test-count.json') {
+function Save-Raise([string]$Root, [Collections.IDictionary]$Counts, [string]$File = 'tests/test-count.json') {
     $staged = @(git -C $Root diff --cached --name-only | Where-Object { $_ -ne $File })
     if ($staged) { return "Other work is staged ($($staged -join ', ')): commit it first, or unstage it with git restore --staged, then raise again." }
     $path = Join-Path $Root $File
@@ -224,6 +224,23 @@ function Save-Raise([string]$Root, [hashtable]$Counts, [string]$File = 'tests/te
     $counted = @($held.Keys | ForEach-Object { "$($held[$_]) $(Get-HalfName $_)" }) -join ' and '
     git -C $Root commit -q -m "test: the ratchet holds $counted cases" -- $File
     if ($LASTEXITCODE -ne 0) { return "git could not commit $File." }
+}
+
+# Each half's count is its baseline exactly. Above it is a raise no person approved yet; below it are deleted cases the
+# file still holds, slack in which a raise that a later merge loses would hide.
+function Get-CountFaults($Counts, $Baseline, [string]$File = 'tests/test-count.json') {
+    $above = @($Counts.Keys | Where-Object { $Counts[$_] -gt $Baseline.$_ })
+    foreach ($half in $Counts.Keys) {
+        if ($half -in $above) { "$($Counts[$half]) $half test cases, above the baseline of $($Baseline.$half)." }
+        elseif ($Counts[$half] -lt $Baseline.$half) {
+            "$($Counts[$half]) $half test cases, below the baseline of $($Baseline.$half): lower it in $File, as pwsh scripts/test-count.ps1 -Raise does."
+        }
+    }
+    if ($above) {
+        'Merge near-identical cases into one table, and delete tests an edge test already covers.'
+        "To add tests beyond it, raise it in $File in a change of its own, which a person approves: commit your work, " +
+        'then pwsh scripts/test-count.ps1 -Raise makes that change; an agent runs it only when a person asks.'
+    }
 }
 
 # Only the halves counted; the other half's budget stays as it was.
@@ -239,9 +256,9 @@ function Set-Budget([string]$Name, $Cases) {
 $cases = [ordered]@{}
 if ($Part -ne 'Web') { $cases.dotnet = @(Get-DotNetCases) }
 if ($Part -ne 'DotNet') { $cases.web = @(Get-WebCases) }
+$counts = [ordered]@{}
+foreach ($half in $cases.Keys) { $counts[$half] = $cases[$half].Count }
 if ($Raise) {
-    $counts = @{}
-    foreach ($half in $cases.Keys) { $counts[$half] = $cases[$half].Count }
     $refused = Save-Raise $root $counts $baselineFile
     if ($refused) {
         Write-Host $refused
@@ -250,18 +267,7 @@ if ($Raise) {
 }
 if ($Spec) { Set-Budget $Spec $cases }
 $baseline = Get-Content (Join-Path $root $baselineFile) -Raw | ConvertFrom-Json
-$failed = @()
-
-foreach ($half in $cases.Keys) {
-    if ($cases[$half].Count -gt $baseline.$half) {
-        $failed += "$($cases[$half].Count) $half test cases, above the baseline of $($baseline.$half)."
-    }
-}
-if ($failed) {
-    $failed += 'Merge near-identical cases into one table, and delete tests an edge test already covers.'
-    $failed += ("To add tests beyond it, raise it in $baselineFile in a change of its own, which a person approves: commit your work, " +
-        'then pwsh scripts/test-count.ps1 -Raise makes that change; an agent runs it only when a person asks.')
-}
+$failed = @(Get-CountFaults $counts $baseline $baselineFile)
 
 $notes = @()
 # A line starting "summary: " goes into the CI's summary, as scripts/check-steps.ps1 picks it out.
@@ -380,12 +386,6 @@ foreach ($half in $cases.Keys) {
 if ($failed) {
     $failed | ForEach-Object { Write-Host $_ }
     exit 1
-}
-foreach ($half in $cases.Keys) {
-    if ($cases[$half].Count -lt $baseline.$half) {
-        $notes += ("$($cases[$half].Count) $half test cases, below the baseline of $($baseline.$half): " +
-            "lower it in $baselineFile so the ratchet holds what was won, as pwsh scripts/test-count.ps1 -Raise does.")
-    }
 }
 $notes | ForEach-Object { Write-Host "note: $_" }
 exit 0

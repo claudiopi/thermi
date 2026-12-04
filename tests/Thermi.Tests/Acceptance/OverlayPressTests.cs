@@ -1,7 +1,9 @@
 using System.Drawing;
+using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Gestures;
 using Thermi.Core.Editing;
+using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
@@ -44,7 +46,8 @@ public sealed class OverlayPressTests : IDisposable
         var resizing = press.Shape(floating, Drawn, 1, Corner);
         press.Let();
         host.At = new Position(150, 110);
-        press.Press(floating, Drawn, 1, [SnapTests.Main], new PressedOn(floating.Items[0].Id, default, default, default, false), Corner, _ => host);
+        var onItem = new PressedPixels(new PressedOn(floating.Items[0].Id, default, default, default, false), 1);
+        press.Press(floating, Drawn, 1, [SnapTests.Main], onItem, Corner, _ => host);
         var waiting = press.Shape(floating, Drawn, 1, Corner);
         _folder.Clock.Advance(DesktopGestures.Hold);
         press.Hold();
@@ -73,6 +76,30 @@ public sealed class OverlayPressTests : IDisposable
         Assert.Equal([new Position(600, 500), Corner], host.Moves);
         Assert.Null(press.Drag);
         Assert.Same(before, settings.Config);
+    }
+
+    // A held pill, or its item alone pressed off the pill's label, lifts a little above where it was drawn and follows the
+    // pointer by where it was gripped, on a screen of two pixels a point, as a Mac's Retina monitor, whose overlay's picture
+    // has twice the pixels of its points: the CPU's pill from 120 px, its temperature from 200 px.
+    [Theory]
+    [InlineData(true, "160,101 210,125")]
+    [InlineData(false, "200,101 250,125")]
+    public async Task ALiftedPillRisesWhereItWasDrawnAndKeepsItsGrip(bool onLabel, string carried)
+    {
+        await using var settings = await _folder.LoadedAsync(new ThermiConfig());
+        var overlay = settings.Config.Overlays[0];
+        using var host = new Host(_folder.Clock);
+        using var press = new OverlayPress(0, settings, host);
+        var (pill, place) = (new PillBox(120, 10, 200, 76), new PillBox(200, 10, 100, 76));
+        var pixels = new PressedOn(overlay.Items[0].Id, pill, place, place with { Left = 240, Width = 60 }, onLabel);
+
+        press.Press(overlay, Drawn, 1, [SnapTests.Main], new PressedPixels(pixels, 0.5), Corner, _ => host);
+        _folder.Clock.Advance(DesktopGestures.Hold);
+        press.Hold();
+        press.Move(new Position(150, 120), new Position(150, 120));
+        press.Cancel();
+
+        Assert.Equal(carried, string.Join(' ', host.Carried.Select(at => string.Create(CultureInfo.InvariantCulture, $"{at.X},{at.Y}"))));
     }
 
     // An overlay's menu opens at the pointer's x, beside the overlay so it covers none of its pills: below it where it fits,
@@ -106,6 +133,9 @@ public sealed class OverlayPressTests : IDisposable
         public Position At { get; set; } = new(0, 0);
 
         public List<Position> Moves { get; } = [];
+
+        /// <summary>Where the lifted pill showed, its corner at its lift and then at each carry.</summary>
+        public List<Position> Carried { get; } = [];
 
         public TimeProvider Time => time;
 
@@ -149,12 +179,13 @@ public sealed class OverlayPressTests : IDisposable
 
         public void MoveTo(Position at) => Moves.Add(at);
 
-        public Size Lift(Position at) => new(100, 38);
-
-        public void Carry(Position at)
+        public Size Lift(Position at)
         {
-            // No picture is carried.
+            Carried.Add(at);
+            return new(100, 38);
         }
+
+        public void Carry(Position at) => Carried.Add(at);
 
         public IDragMarks Marks(IReadOnlyList<Screen> screens, Orientation orientation, Size size, bool lifted) => this;
 

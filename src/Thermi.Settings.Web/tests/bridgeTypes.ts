@@ -96,6 +96,8 @@ export interface FakeState {
    * only once a test lets it go: as Edge holds a commit's layout behind a font it looks up for the first time.
    */
   lateCharts: boolean;
+  /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
+  startLate: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */
@@ -122,6 +124,14 @@ export interface FakeState {
   clearFails: boolean;
   /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
   span: { ask: SpanAsk; chart: ChartView | null } | null;
+  /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
+  cliOnPath: boolean;
+  /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
+  cliAnswer: 'done' | 'refused' | 'failed';
+  /** Whether the person let thermi show its notifications, as macOS says. */
+  notices: 'allowed' | 'declined';
+  /** How many times the page opened thermi's notifications in System Settings, where only the person turns them on. */
+  noticeSettings: number;
 }
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */

@@ -12,7 +12,8 @@ namespace Thermi.Tests.Bridge;
 
 /// <summary>
 /// A window's host that is only its desktop, so a test asks the window's bridge what the page reads on any OS from any OS;
-/// it has no monitors, no overlay and no hotkeys, and refuses what reaches the desktop itself.
+/// it has no monitors and no overlay, unless a test tells the hotkeys' status a running one would, and refuses what reaches
+/// the desktop itself.
 /// </summary>
 internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 {
@@ -48,9 +49,12 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public bool HotkeyHeld(string combination, HotkeysConfig? own) => false;
 
-    public long? HotkeyStatus() => null;
+    /// <summary>Which hotkeys a running overlay could not take, as <c>Hotkeys.Status</c> says it; null while none runs.</summary>
+    public long? Hotkeys { get; set; }
 
-    public bool OverlayRunning() => false;
+    public long? HotkeyStatus() => Hotkeys;
+
+    public bool OverlayRunning() => Hotkeys is not null;
 
     public void RestHotkeys(bool rest)
     {

@@ -1,4 +1,6 @@
 import { test as base, type Page } from '@playwright/test';
+import type { V8CoverageEntry } from 'monocart-coverage-reports';
+import { addPageCoverage, countPages } from './coverage';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import type { FakeState, OracleAnswer, OracleCall, OracleStart, PureCall, Sensor } from './bridgeTypes';
@@ -178,9 +180,27 @@ const resizeLoop = 'ResizeObserver loop';
 
 /**
  * The tests of the page: each fails when its fake asked the oracle for a call it lacks, or when a resize the page
- * answered resized again within its own frame, which the browser reports as a ResizeObserver loop and the window logs.
+ * answered resized again within its own frame, which the browser reports as a ResizeObserver loop and the window logs;
+ * and each adds what it ran of the page to the run's coverage, when the run measures it.
  */
-export const test = base.extend<{ oracle: undefined; resizes: undefined }>({
+export const test = base.extend<{ oracle: undefined; resizes: undefined; coverage: undefined }, { counted: V8CoverageEntry[] }>({
+  // What a worker's tests ran of the page, added to the run's coverage once, at its end, as each add writes the page.
+  counted: [
+    async ({}, use) => { // eslint-disable-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern, and it needs no other.
+      const counted: V8CoverageEntry[] = [];
+      await use(counted);
+      await addPageCoverage(counted);
+    },
+    { scope: 'worker' },
+  ],
+  coverage: [
+    async ({ context, browserName, counted }, use) => {
+      const end = countPages(context, browserName, counted);
+      await use(undefined);
+      await end?.();
+    },
+    { auto: true },
+  ],
   resizes: [
     async ({ page }, use) => {
       const loops: string[] = [];

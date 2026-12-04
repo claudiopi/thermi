@@ -10,6 +10,7 @@ namespace Thermi.Linux.Tests.Frames;
 /// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it,
 /// and the layer as the package installs it.
 /// </summary>
+[Trait("Page", "None")]
 public sealed class GameInFrontTests
 {
     private static readonly TestMonitor Monitor = new(1280, 720);
@@ -65,7 +66,7 @@ public sealed class GameInFrontTests
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
         // The other counts once the service tells its rate, from which a wrongful takeover would take HeldFor seconds.
-        await FasterAsync(layer, other, cancel);
+        await layer.FirstRateAsync(rate => rate.Process == other && rate.Fps > 75, cancel);
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: FrontGame.HeldFor + 2);
         var changedTo = changed.IsCompletedSuccessfully ? (await changed).About : null;
         var faulted = changed.IsFaulted;
@@ -144,20 +145,6 @@ public sealed class GameInFrontTests
         var found = await session.RunAsync("xdotool", ["search", "--sync", "--onlyvisible", "--pid", Invariant(process)], cancel: cancel);
         var window = found.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
         return window is null ? found with { Exit = 1 } : await session.RunAsync("xdotool", ["windowactivate", "--sync", window], cancel: cancel);
-    }
-
-    // Seconds enough for the layer's steady second and the tally's; past them the other never presented faster.
-    private static async Task FasterAsync(LayerRun layer, int process, CancellationToken cancel)
-    {
-        for (var second = 0; second < 15; second++)
-        {
-            if ((await layer.RatesOfAsync(process, 1, cancel)).Any(rate => rate.Fps > 75))
-            {
-                return;
-            }
-        }
-
-        Assert.Fail($"The service told no rate above 75 for {process}.");
     }
 
     private static string Invariant(int process) => process.ToString(CultureInfo.InvariantCulture);

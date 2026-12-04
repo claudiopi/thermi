@@ -18,11 +18,11 @@ internal static class LinuxFixes
     // What a desktop hands its programs to show on it, which a user manager that no graphical session started may not have.
     private static readonly string[] Shown = ["WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"];
 
-    // thermi.service's own: back after a crash, a few times a minute at most, never after a desktop it cannot show on, which
+    // thermi.service's own: back at once after a crash, a few times a minute at most, never after a desktop it cannot show on, which
     // every start would find the same, and after a package's hand-over.
     private static readonly string[] Restarts =
     [
-        "Restart=on-failure", "RestartSec=2", "RestartPreventExitStatus=6", "SuccessExitStatus=75", "RestartForceExitStatus=75",
+        "Restart=on-failure", "RestartSec=0", "RestartPreventExitStatus=6", "SuccessExitStatus=75", "RestartForceExitStatus=75",
         "StartLimitIntervalSec=60", "StartLimitBurst=5",
     ];
 
@@ -37,6 +37,8 @@ internal static class LinuxFixes
         || await RunAsync(UserUnit.Systemctl, ["--user", "--quiet", "is-active", Fallback])
         || await RunAsync(SystemdRun, [
             "--user", "--collect", "--quiet", $"--unit={Fallback}", "--slice=app.slice", .. Restarts.Select(property => $"--property={property}"),
+            // thermi.service's malloc arenas, which hold what the overlay keeps to its budget.
+            "--setenv=MALLOC_ARENA_MAX=2",
             .. Shown.Where(name => Environment.GetEnvironmentVariable(name) is not null).Select(name => $"--setenv={name}"),
             thermi]);
 

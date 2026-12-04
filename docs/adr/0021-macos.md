@@ -1,6 +1,6 @@
 # 0021. thermi on macOS: IOKit as the person, launchd agents, AppKit through .NET's bindings, and an app that updates itself
 
-**Status**: Accepted
+**Status**: Accepted, amended by `docs/adr/0036-mac-updates-that-go-back.md` (how the app updates) and `docs/adr/0037-macos-second-round.md`
 
 ## Context
 

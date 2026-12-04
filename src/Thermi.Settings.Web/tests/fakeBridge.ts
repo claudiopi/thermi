@@ -82,6 +82,8 @@ function installFake(initial: FakeState): void {
     return answer.result ?? null;
   };
 
+  // What the window opened on, held while the state holds it late, as a busy C# side answers it after the settings.
+  const startsHeld: (() => void)[] = [];
   window.thermiFake = {
     state,
     // New values of the same sensors are a second's readings, as C# raises them; anything else is a change.
@@ -89,6 +91,9 @@ function installFake(initial: FakeState): void {
       const ids = (sensors: FakeState['sensors']): string => sensors.map((sensor) => sensor.id).join('\n');
       const readings = Object.keys(change).every((key) => key === 'sensors') && change.sensors !== undefined && ids(change.sensors) === ids(state.sensors);
       Object.assign(state, change);
+      if (!state.startLate) {
+        startsHeld.splice(0).forEach((answer) => answer());
+      }
       if (readings) {
         // With the view and the status they give, as C# sends them.
         const bridge = window.thermi;
@@ -223,6 +228,16 @@ function installFake(initial: FakeState): void {
       changed();
       return true;
     },
+    // A Mac's fixes: thermi-cli linked onto the PATH, and the notifications' switch opened, which only the person turns on.
+    fix: async (fix) => {
+      if (fix === 'add-cli-to-path' && state.cliAnswer !== 'done') {
+        return state.cliAnswer;
+      }
+      state.cliOnPath ||= fix === 'add-cli-to-path';
+      state.noticeSettings += fix === 'turn-notices-on' ? 1 : 0;
+      changed();
+      return 'done';
+    },
     // The window's own state, which only the maximize button changes in a page; a move or a close is only counted.
     caption: async (action) => {
       state.moves += action === 'move' ? 1 : 0;
@@ -266,7 +281,7 @@ function installFake(initial: FakeState): void {
       state.editing = { overlay, selected, pointed };
     },
     picked: (listener) => listen(pickers, listener),
-    start: async () => state.start,
+    start: async () => (state.startLate ? new Promise((resolve) => startsHeld.push(() => resolve(state.start))) : state.start),
   };
 }
 
@@ -279,15 +294,20 @@ function installLateReplies(): void {
     throw new Error('The fake bridge is not installed.');
   }
   const held: (() => void)[] = [];
-  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
+  // A method's answer waits for the test to let it go when it was late as it was asked, or is late once it is answered.
+  const hold = (method: string, late: { asked?: () => boolean; answered?: () => boolean }): void => {
     const answer = bridge[method];
     if (answer === undefined) {
       throw new Error(`The fake has no ${method}.`);
     }
     bridge[method] = async (...args: unknown[]) => {
+      const askedLate = late.asked?.() ?? false;
       const now = await answer(...args);
-      return fake.state.lateReplies ? new Promise((resolve) => held.push(() => resolve(now))) : now;
+      return askedLate || (late.answered?.() ?? false) ? new Promise((resolve) => held.push(() => resolve(now))) : now;
     };
+  };
+  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
+    hold(method, { answered: () => fake.state.lateReplies });
   }
   // Whether the page has heard of the last change: a chart it asks as it hears, with the change's own reads, comes, and one
   // asked after, as the change's render asks, is held while the state holds charts late. This listener is the first.
@@ -299,15 +319,7 @@ function installLateReplies(): void {
     });
   });
   for (const method of ['chart', 'spanChart']) {
-    const answer = bridge[method];
-    if (answer === undefined) {
-      throw new Error(`The fake has no ${method}.`);
-    }
-    bridge[method] = async (...args: unknown[]) => {
-      const late = fake.state.lateCharts && heard;
-      const now = await answer(...args);
-      return late ? new Promise((resolve) => held.push(() => resolve(now))) : now;
-    };
+    hold(method, { asked: () => fake.state.lateCharts && heard });
   }
   fake.release = () => {
     fake.state.lateReplies = false;

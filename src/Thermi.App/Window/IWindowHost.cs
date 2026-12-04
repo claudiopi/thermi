@@ -94,11 +94,14 @@ internal interface IWindowHost
     /// <summary>The fixes of a CPU sensor that reads nothing without the driver, where the OS has one.</summary>
     Task<DriverInstall> InstallDriver();
 
-    /// <summary>Starts the stopped sensor service, behind the desktop's own prompt for administrator rights.</summary>
+    /// <summary>Starts the stopped sensor service, behind the desktop's own prompt for administrator rights where it needs them.</summary>
     Task<bool> StartService();
 
     /// <summary>Installs or turns on the desktop's extension the overlay needs, where it needs one.</summary>
     Task<bool> InstallExtension();
+
+    /// <summary>Takes one of a Mac's fixes, which no other OS offers.</summary>
+    Task<FixAnswer> Fix(HostFix fix) => Task.FromResult(FixAnswer.Failed);
 
     UpdateLine Updates();
 

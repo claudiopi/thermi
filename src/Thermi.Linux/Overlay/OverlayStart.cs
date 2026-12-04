@@ -36,7 +36,8 @@ internal static class OverlayStart
 
     /// <summary>
     /// The exit code of a desktop that cannot show the overlays, which the overlay's unit does not start it again on, as
-    /// each start would find the same; systemd names it NOTCONFIGURED. One with no display yet may find one at the next.
+    /// each start would find the same; systemd names it NOTCONFIGURED. One with no display yet may find one at the next, which
+    /// comes at once, as long as the unit's start limit lets it.
     /// </summary>
     public const int CannotShowCode = 6;
 

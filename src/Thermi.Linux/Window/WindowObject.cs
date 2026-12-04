@@ -22,7 +22,7 @@ internal sealed class WindowObject(Action<WindowMessage, string> received, Actio
 
     public GLib.Variant Property(string name) => throw new ArgumentException($"{Name} has no property {name}.", nameof(name));
 
-    public GLib.Variant? Call(string method, GLib.Variant args)
+    public GLib.Variant? Call(string method, GLib.Variant args, string caller)
     {
         if (Read(args.GetChildValue(0).GetString(out _)) is { } message)
         {

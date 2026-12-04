@@ -4,15 +4,12 @@ using Thermi.Core.Updates;
 
 namespace Thermi.Sensors.Windows.Updates;
 
-/// <summary>A zip downloaded and checked, held open so nothing changes it before it is unpacked; or why it was refused.</summary>
-internal sealed record Download(FileStream? Zip, string? Refused);
-
 /// <summary>
-/// The service's only traffic for updates (docs/adr/0008-updates.md): one anonymous GET of the channel's manifest, with
+/// The services' only traffic for updates (docs/adr/0008-updates.md): one anonymous GET of the channel's manifest, with
 /// no query, no cookie and <c>thermi</c> as the whole User-Agent, and the zip it names. Sizes are capped before reading,
-/// and nothing read is trusted until it passed its checks.
+/// and nothing read is trusted until it passed its checks. It uses nothing of Windows', so the Mac's service links it in.
 /// </summary>
-internal sealed class ManifestClient : IDisposable
+internal sealed partial class ManifestClient : IDisposable
 {
     /// <summary>How much free space a download needs, in zips: the zip, its unpacked version, and room to spare.</summary>
     public const int FreeSpace = 3;
@@ -58,49 +55,17 @@ internal sealed class ManifestClient : IDisposable
         return buffer[..read];
     }
 
-    /// <summary>
-    /// Downloads <paramref name="package"/> into a new file in <paramref name="folder"/>, reading no more than its signed
-    /// size and hashing as it writes, the file opened for this process alone and deleted when it is closed.
-    /// </summary>
-    public async Task<Download> DownloadAsync(Package package, InstallFolder folder, CancellationToken stop)
-    {
-        if (new DriveInfo(folder.Top).AvailableFreeSpace < package.Size * FreeSpace)
-        {
-            return new Download(null, $"the disk has less than {FreeSpace} times the zip's {package.Size} bytes free");
-        }
-
-        if (!folder.AdminsOnly(folder.Update))
-        {
-            return new Download(null, $"{folder.Update} is not a folder only its owners change");
-        }
-
-        var path = Path.Combine(folder.Update, "download-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) + ".zip");
-#pragma warning disable CA2000 // Handed to the caller once checked, and disposed in the finally below otherwise.
-        FileStream? zip = new(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
-#pragma warning restore CA2000
-        try
-        {
-            var refused = await FetchAsync(package, zip, stop);
-            if (refused is not null)
-            {
-                return new Download(null, refused);
-            }
-
-            zip.Position = 0;
-            var held = zip;
-            zip = null;
-            return new Download(held, null);
-        }
-        finally
-        {
-            if (zip is not null)
-            {
-                await zip.DisposeAsync();
-            }
-        }
-    }
-
     public void Dispose() => _http.Dispose();
+
+    /// <summary>A new file for a download in <paramref name="folder"/>, with a name nobody can guess, deleted when it is closed.</summary>
+    public static FileStream NewZip(string folder) =>
+        new(
+            Path.Combine(folder, "download-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)) + ".zip"),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            81920,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
 
     /// <summary>
     /// Writes <paramref name="package"/> into <paramref name="zip"/>, no more than its size: why it is refused, or null once

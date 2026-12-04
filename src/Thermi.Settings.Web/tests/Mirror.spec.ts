@@ -13,7 +13,7 @@ const third = {
 
 // A6 of docs/specs/014-mirror: the switch mirrors the overlay on every other monitor, a checkbox leaves one out and checked
 // again makes it every monitor, the switch turns it off, and so does the last checkbox; with one monitor and no mirror,
-// nothing is offered.
+// nothing is offered, nor on a Mac, which shows no copies.
 test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
   const state = fakeState();
   state.monitors = [...state.monitors, third];
@@ -57,4 +57,13 @@ test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
   await expect(away.getByRole('main').getByRole('switch', { name: text('OverlayPageText.Mirror') })).toBeChecked();
   await expect(away.getByRole('main').getByRole('checkbox')).toHaveCount(0);
   await away.close();
+
+  const mac = fakeState({ os: 'macos' });
+  mac.monitors = [...mac.monitors, third];
+  mac.settings.overlays[0] = { ...overlayOf(mac.settings, 0), mirror: {} };
+  const onMac = await windowWith(context, mac);
+  await select(onMac, 'Taskbar');
+  await expect(onMac.getByRole('main').getByRole('radio').first()).toBeVisible();
+  await expect(onMac.getByRole('main').getByRole('switch', { name: text('OverlayPageText.Mirror') })).toHaveCount(0);
+  await onMac.close();
 });

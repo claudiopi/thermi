@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Sensors;
 using Thermi.Core.Frames;
@@ -73,10 +74,52 @@ internal sealed class LayerRun : IAsyncDisposable
 
     /// <summary>What runs a program in the user and network namespaces of the process <paramref name="process"/>.</summary>
     public static string[] Into(int process) =>
-        ["nsenter", "-t", process.ToString(CultureInfo.InvariantCulture), "-U", "-n", "--preserve-credentials"];
+        ["nsenter", "-t", Inner(process).ToString(CultureInfo.InvariantCulture), "-U", "-n", "--preserve-credentials"];
 
     /// <summary>What runs a program in a user and network namespace of its own, mapping the person's own id to itself.</summary>
-    public static string[] Apart() => ["unshare", "--user", "--map-current-user", "--net"];
+    public static string[] Apart() => [.. Contained(), "--unshare-net", "--"];
+
+    /// <summary>
+    /// What runs a program in a user namespace of its own, mapping the person's own id to itself: bubblewrap, as Steam's
+    /// container does, which Ubuntu's AppArmor lets make one from 26.04, where it keeps <c>unshare</c> from it.
+    /// </summary>
+    public static string[] Contained() => ["bwrap", "--unshare-user", "--dev-bind", "/", "/"];
+
+    /// <summary>
+    /// Whether the PC refuses bubblewrap a user namespace, as Ubuntu 24.04's AppArmor does, with no profile for it
+    /// (<c>docs/adr/0019-linux.md</c>): there a game runs in one only through a program AppArmor names, as Steam, so a row
+    /// that needs one proves the refusal is that restriction's, and no more.
+    /// </summary>
+    public static async Task<bool> RefusedApartAsync(OwnSession session, CancellationToken cancel)
+    {
+        var probe = await session.RunAsync(Apart()[0], [.. Apart().Skip(1), "true"], cancel: cancel).ConfigureAwait(false);
+        if (probe.Exit == 0)
+        {
+            return false;
+        }
+
+        // The CI lifts the restriction, so there a refusal is a failure, never a row proved by it.
+        Assert.False(Environment.GetEnvironmentVariable("CI") == "true", $"bubblewrap made no user namespace: {probe.Error}");
+        Assert.Matches("uid.map", probe.Error);
+        var restricted = await File.ReadAllTextAsync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", cancel).ConfigureAwait(false);
+        Assert.True(restricted.Trim() == "1", $"bubblewrap made no user namespace, with no restriction to say why: {probe.Error}");
+        return true;
+    }
+
+    // bubblewrap stays in the namespaces it was started in, and its one child, the program it runs, holds the new ones.
+    private static int Inner(int process)
+    {
+        // Any other process would be the test's own namespaces, where a game could meet the PC's own service.
+        if (File.ReadAllText($"/proc/{process}/comm").Trim() != "bwrap")
+        {
+            throw new InvalidOperationException($"Process {process} is no bubblewrap that holds namespaces of its own.");
+        }
+
+        var children = File.ReadAllText($"/proc/{process}/task/{process}/children").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return children is [var child, ..]
+            ? int.Parse(child, CultureInfo.InvariantCulture)
+            : throw new InvalidOperationException($"bubblewrap {process} runs no program, whose namespaces a game would join.");
+    }
 
     /// <summary>The environment a game starts with: the session's software driver, and the layer told the test's socket unless installed.</summary>
     public Dictionary<string, string> Game()
@@ -116,19 +159,82 @@ internal sealed class LayerRun : IAsyncDisposable
     /// <summary>
     /// Starts <paramref name="program"/>, the tests' presenter or a copy of it, presenting at <paramref name="rate"/> for
     /// <paramref name="seconds"/>, through <paramref name="through"/>, a program and its arguments that run it, or into
-    /// the service's namespaces where it is installed.
+    /// the service's namespaces where it is installed; it returns once the game has presented, so a test's window of
+    /// seconds holds no driver's start. A game given the option <c>held</c> returns set up, and presents only once
+    /// <see cref="GoAsync"/> lets it, for a window the test starts in between.
     /// </summary>
     public async Task<(SessionProcess Game, int Id)> PresentAsync(
         double rate, double seconds, CancellationToken cancel, IEnumerable<string>? options = null, IReadOnlyDictionary<string, string>? environment = null,
         string? program = null, IReadOnlyList<string>? through = null)
     {
         string[] args = [program ?? Built.Program("presenter"), Invariant(rate), Invariant(seconds), .. options ?? []];
+        var held = args.Contains("held", StringComparer.Ordinal);
         through ??= Installed && Service is not null ? Into(Service.Id) : null;
         var game = through is null
             ? await Session.StartAsync(args[0], args[1..], environment ?? Game(), cancel).ConfigureAwait(false)
             : await Session.StartAsync(through[0], [.. through.Skip(1), .. args], environment ?? Game(), cancel).ConfigureAwait(false);
         var said = await game.ReadyAsync(cancel).ConfigureAwait(false);
+        await SaidAsync(game, held ? "set up" : "presenting", cancel).ConfigureAwait(false);
         return (game, int.Parse(said["pid ".Length..], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Lets a game <see cref="PresentAsync"/> started held present, and returns once it has.</summary>
+    public static async Task GoAsync(SessionProcess game, CancellationToken cancel)
+    {
+        try
+        {
+            await game.Input.WriteLineAsync().ConfigureAwait(false);
+            await game.Input.FlushAsync(cancel).ConfigureAwait(false);
+        }
+        catch (IOException ended)
+        {
+            throw await EndedAsync(game, ended, cancel).ConfigureAwait(false);
+        }
+
+        await SaidAsync(game, "presenting", cancel).ConfigureAwait(false);
+    }
+
+    private static async Task SaidAsync(SessionProcess game, string line, CancellationToken cancel)
+    {
+        try
+        {
+            await game.Out.FirstAsync(said => said == line, line, cancel).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ended)
+        {
+            throw await EndedAsync(game, ended, cancel).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<InvalidOperationException> EndedAsync(SessionProcess game, Exception ended, CancellationToken cancel) =>
+        new($"{ended.Message}\nIts standard error:\n{await game.Error.ToEndAsync(cancel).ConfigureAwait(false)}", ended);
+
+    /// <summary>
+    /// Waits for the service's slots to first tell a rate <paramref name="told"/> picks: by then its process's layer is
+    /// connected and sending, and the second it took its seat in has passed, as the tally tells a rate only after seconds
+    /// of presents.
+    /// </summary>
+    public async Task FirstRateAsync(Func<FrameRate, bool> told, CancellationToken cancel, [CallerArgumentExpression(nameof(told))] string what = "")
+    {
+        var from = TimeProvider.System.GetTimestamp();
+        IReadOnlyList<FrameRate> last = [];
+        while (TimeProvider.System.GetElapsedTime(from) < Bound.Line)
+        {
+            if (_sensors?.Latest is { } snapshot && FrameSlots.Read(snapshot) is { } read)
+            {
+                last = read;
+                if (read.Any(told))
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+
+        var lastTold = string.Join(", ", last.Select(rate => $"{rate.Process} at {rate.Fps}"));
+        throw (Service ?? throw new InvalidOperationException("No service runs to tell a rate.")).Error.Late(
+            $"told no rate matching {what} in {Bound.Line.TotalSeconds:0} s, its last: {lastTold}");
     }
 
     /// <summary>
@@ -205,8 +311,8 @@ internal sealed class LayerRun : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it a home where the Vulkan loader
-    /// finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
+    /// Starts the service, reading it from then on; <paramref name="layerless"/> gives it folders where the Vulkan
+    /// loader finds no layer of thermi's, as a PC with <c>thermi-sensors</c> alone.
     /// </summary>
     public async Task ServeAsync(CancellationToken cancel, bool layerless = false)
     {
@@ -214,8 +320,11 @@ internal sealed class LayerRun : IAsyncDisposable
         var environment = new Dictionary<string, string> { ["THERMI_FRAMES_SOCKET"] = Socket };
         if (layerless)
         {
+            // The shared folders too, or a PC with thermi installed would show the service its own package's layer. Only
+            // /etc/vulkan, which the loader always reads, stays the PC's: thermi's packages never install there.
             var bare = Directory.CreateDirectory(Path.Combine(Session.Home, "layerless")).FullName;
             (environment["XDG_DATA_HOME"], environment["XDG_CONFIG_HOME"]) = (bare, bare);
+            (environment["XDG_DATA_DIRS"], environment["XDG_CONFIG_DIRS"]) = (bare, bare);
         }
 
         Service = Installed

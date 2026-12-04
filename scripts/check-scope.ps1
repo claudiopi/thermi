@@ -1,7 +1,8 @@
 # Dot-sourced by scripts/check.ps1. Here, a check runs only what the change can affect: each half takes the files that
 # differ from the last tree this worktree checked green in that half, or else from where the branch left its base. What
 # a file can affect comes from the projects' references and from what Settings.Types writes; a file this does not know
-# runs everything. The CI never asks it: on GitHub every step runs, so nothing merges red.
+# runs everything. The CI plans its jobs coarser, in scripts/ci-plan.ps1, which takes the patterns below, and runs each one
+# whole.
 
 # What shapes every build or every step: a change to one runs the whole check.
 $wholeCheck = @(
@@ -9,18 +10,30 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install and notices scripts, and the MSIs' pictures
-# of the mark.
-$windowsReads = @('scripts/install.ps1', 'scripts/notices.ps1', 'src/Thermi.Installer/*.bmp')
+# Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, the CI's
+# workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
+$windowsReads = @(
+    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*',
+    'docs/images/thermi-*.png', '.github/workflows/ci.yml'
+)
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
-# is, the levers' script, the script that packs what they install, the recorded trees they replay and the settings files
-# they read.
+# is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install
+# and the icon it packs, the CI's plan and its workflow, run where its job runs, the recorded trees they replay and the
+# settings files they read.
 $linuxReads = @(
-    'src/Thermi.Gnome/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
+    'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'src/Thermi.Windows/thermi.ico',
+    'scripts/ci-plan.ps1', '.github/workflows/ci.yml', 'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
+)
+# Read by the macOS tests as files: the levers' script, the Mac's recordings they replay and the settings files they read;
+# and the script they run through, which measures the app with coverlet's console, a tool of the repo's, and reads the
+# measured build's mark as the publish does.
+$macReads = @(
+    'scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*', 'scripts/macos-coverage.ps1', 'scripts/publish.ps1',
+    '.config/dotnet-tools.json'
 )
 # What only the repo rules of Thermi.Tests read: docs, agent briefs, workflows, tools and the scripts no step runs.
 $rulesOnly = @('*.md', 'docs/*', '.claude/*', '.github/*', '.config/*', 'scripts/*', 'LICENSE', '.gitignore', 'renovate.json')
-$notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')
+$notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices*.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')
 $page = 'src/Thermi.Settings.Web/'
 # What the build of Settings.Types writes into the repo: the page's bridge, and the contract's schemas.
 $generated = @("$($page)src/bridge/*", 'docs/agents/schema/*')
@@ -61,7 +74,9 @@ function Get-ChangedFiles([string]$Half, [string]$Tree, [string]$Base) {
 
 # Every project, the projects it references, through the files it imports too, and the files outside its folder it
 # compiles or copies.
+# Read once a run: the CI's plan asks for each file's scope apart.
 function Get-Projects([string]$Root) {
+    if ($script:projectsOf -and $script:projectsOf.Root -eq $Root) { return $script:projectsOf.Projects }
     $projects = @{}
     foreach ($file in git -C $Root ls-files '*.csproj') {
         $folder = Split-Path (Join-Path $Root $file) -Parent
@@ -70,7 +85,8 @@ function Get-Projects([string]$Root) {
         foreach ($m in [regex]::Matches($text, '<(\w+)(?: [^>]*)?>([^<]*)</\1>')) { $properties[$m.Groups[1].Value] = $m.Groups[2].Value }
         $references = foreach ($m in [regex]::Matches($text, '<ProjectReference Include="([^"]+)"')) {
             $path = [regex]::Replace($m.Groups[1].Value, '\$\((\w+)\)', { param($p) $properties[$p.Groups[1].Value] })
-            [IO.Path]::GetFileNameWithoutExtension($path)
+            # Written with Windows' separator, which .NET off Windows takes for part of a name.
+            [IO.Path]::GetFileNameWithoutExtension($path.Replace('\', '/'))
         }
         $links = foreach ($m in [regex]::Matches($text, '<(?:Compile|None|Content|EmbeddedResource|AdditionalFiles) Include="(\.\.[^"$]+)"')) {
             foreach ($each in $m.Groups[1].Value -split ';') {
@@ -83,6 +99,7 @@ function Get-Projects([string]$Root) {
             Links = @($links)
         }
     }
+    $script:projectsOf = @{ Root = $Root; Projects = $projects }
     $projects
 }
 
@@ -102,11 +119,12 @@ function Test-Like([string]$Path, [string[]]$Patterns) { @($Patterns | Where-Obj
 function Get-Scope([string]$Root, [string[]]$Changed) {
     $scope = [pscustomobject]@{
         All = $true; Files = @($Changed).Count; Restore = $true; Notices = $true; Pack = $true; TestCount = $true
-        CoreTests = $true; WindowsTests = $true; WindowsFilter = $null; LinuxTests = $true; Web = $true
+        CoreTests = $true; CoreReached = $true; WindowsTests = $true; WindowsFilter = $null; LinuxTests = $true; MacTests = $true; Web = $true
     }
     if ($null -eq $Changed) { return $scope }
     $scope.All = $false
-    $scope.Restore = $scope.Notices = $scope.Pack = $scope.TestCount = $scope.CoreTests = $scope.WindowsTests = $scope.LinuxTests = $scope.Web = $false
+    $scope.Restore = $scope.Notices = $scope.Pack = $scope.TestCount = $scope.CoreTests = $scope.CoreReached = $scope.WindowsTests = $false
+    $scope.LinuxTests = $scope.MacTests = $scope.Web = $false
     if ($scope.Files -eq 0) { return $scope }
 
     $projects = Get-Projects $Root
@@ -124,11 +142,14 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         foreach ($owner in $owners) { [void]$touched.Add($owner) }
         $linuxRead = Test-Like $file $linuxReads
         if ($linuxRead) { [void]$touched.Add('Thermi.Linux.Tests') }
+        $macRead = Test-Like $file $macReads
+        if ($macRead) { [void]$touched.Add('Thermi.MacOS.Tests') }
+        $windowsRead = Test-Like $file $windowsReads
+        if ($windowsRead) { [void]$touched.Add('Thermi.Windows.Tests') }
         # The extension is linted with the page's ESLint, in the page's half.
         if ($file -like 'src/Thermi.Gnome/*') { $scope.Web = $true }
-        if ($owners -or $linuxRead) { continue }
+        if ($owners -or $linuxRead -or $macRead -or $windowsRead) { continue }
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
-        elseif (Test-Like $file $windowsReads) { [void]$touched.Add('Thermi.Windows.Tests') }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
         elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
@@ -144,10 +165,13 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         }
     } while ($grew)
 
-    # The repo rules read every file, so Thermi.Tests runs for any change.
+    # The repo rules read every file, so Thermi.Tests runs for any change; whether its own code changed, the CI's plan asks.
     $scope.CoreTests = $true
+    $scope.CoreReached = $affected.Contains('Thermi.Tests')
     $scope.WindowsTests = $affected.Contains('Thermi.Windows.Tests') -or $pageChanged
     $scope.LinuxTests = $affected.Contains('Thermi.Linux.Tests')
+    # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too.
+    $scope.MacTests = $affected.Contains('Thermi.MacOS.Tests') -or $affected.Contains('Thermi.MacOS')
     if (-not $affected.Contains('Thermi.Windows.Tests') -and $pageChanged) { $scope.WindowsFilter = $pageTests }
     $scope.Pack = $affected.Contains('Thermi.Client')
     $scope
@@ -169,6 +193,7 @@ function Format-Scope($Scope, [string]$Half) {
     $parts = @('Thermi.Tests')
     if ($Scope.WindowsTests) { $parts += if ($Scope.WindowsFilter) { "the Windows tests of $($Scope.WindowsFilter)" } else { 'the Windows tests' } }
     if ($Scope.LinuxTests) { $parts += 'the Linux projects' }
+    if ($Scope.MacTests) { $parts += 'the macOS projects' }
     if ($Scope.Notices) { $parts += 'the notices' }
     "$($name): $(Format-Files $Scope.Files), for $($parts -join ', ')"
 }

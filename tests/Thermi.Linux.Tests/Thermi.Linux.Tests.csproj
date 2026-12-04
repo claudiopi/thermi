@@ -18,10 +18,13 @@
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- A run that hangs names the tests still running, with a dump, before the CI's job runs out (scripts/check.ps1). -->
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
-  <!-- The Linux tests' helpers in tests/Shared, and the one check of the contract's schemas, which Thermi.Tests holds. -->
+  <!-- What the Linux and macOS tests share, from tests/Shared, and the one check of the contract's schemas, which
+       Thermi.Tests holds. -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Thermi.Tests\Contract\SchemaCheck.cs" Link="Contract\SchemaCheck.cs" />
@@ -39,13 +42,13 @@
 
   <!-- xdg-shell's client code, which wayland-scanner writes from the protocol wayland-protocols installs. -->
   <Target Name="BuildPresenter" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Linux'))"
-          Inputs="Frames\presenter.c;Frames\presenter-wayland.c;Frames\presenter.h" Outputs="$(OutDir)presenter">
+          Inputs="Frames\presenter.c;Frames\presenter-vulkan.c;Frames\presenter-wayland.c;Frames\presenter.h" Outputs="$(OutDir)presenter">
     <PropertyGroup>
       <PresenterShell>$(IntermediateOutputPath)xdg-shell</PresenterShell>
       <PresenterProtocol>%24(pkg-config --variable=pkgdatadir wayland-protocols)/stable/xdg-shell/xdg-shell.xml</PresenterProtocol>
     </PropertyGroup>
     <Exec Command="wayland-scanner client-header &quot;$(PresenterProtocol)&quot; &quot;$(PresenterShell).h&quot; &amp;&amp; wayland-scanner private-code &quot;$(PresenterProtocol)&quot; &quot;$(PresenterShell).c&quot;" />
-    <Exec Command="cc -std=gnu11 -O2 -Wall -Wextra -Werror -I&quot;$(IntermediateOutputPath)&quot; -o &quot;$(OutDir)presenter&quot; Frames/presenter.c Frames/presenter-wayland.c &quot;$(PresenterShell).c&quot; -lvulkan -lxcb -lwayland-client -lpthread" />
+    <Exec Command="cc -std=gnu11 -O2 -Wall -Wextra -Werror -I&quot;$(IntermediateOutputPath)&quot; -o &quot;$(OutDir)presenter&quot; Frames/presenter.c Frames/presenter-vulkan.c Frames/presenter-wayland.c &quot;$(PresenterShell).c&quot; -lvulkan -lxcb -lwayland-client -lpthread" />
   </Target>
 
 </Project>

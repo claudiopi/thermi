@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- thermi on macOS, as the person: the overlay, the menu bar's items and the settings window, through .NET for macOS's
+       bindings of AppKit, WebKit, CoreGraphics and CoreText (docs/adr/0021-macos.md). -->
+  <PropertyGroup>
+    <AssemblyName>thermi</AssemblyName>
+    <RootNamespace>Thermi.MacOS</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- Apple silicon alone, on macOS 15 and later. -->
+    <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>io.github.claudiopi.thermi</ApplicationId>
+    <ApplicationTitle>thermi</ApplicationTitle>
+    <!-- The bundle's version, which the Finder shows and macOS takes as numbers alone: a preview's without its suffix. -->
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Replace($(Version), '-.*', ''))</ApplicationDisplayVersion>
+    <ApplicationVersion>$(ApplicationDisplayVersion)</ApplicationVersion>
+    <!-- LibraryImport's generated marshalling of geteuid, in the file it shares with thermi-cli, and of proc_pidpath and proc_pidpath_audittoken. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- thermi register writes the agents' plists as thermi-cli writes and reads them, and loads them as the person whose id
+       thermi-cli asks; the window sets Open at login as thermi-cli does; the overlay reads the person's service's socket as thermi-cli does, with the same checks of who
+       serves it, and writes what thermi-cli reads of its monitors: the files are thermi-cli's, built into both, so neither
+       program loads the other. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <Compile Include="..\Thermi.MacOS.Cli\Agents\LaunchAgents.cs" Link="Agents\LaunchAgents.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Agents\Launchctl.cs" Link="Agents\Launchctl.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Agents\OpenAtLogin.cs" Link="Agents\OpenAtLogin.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Agents\OverlayState.cs" Link="Agents\OverlayState.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Native\MacClock.cs" Link="Native\MacClock.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Native\Paths.cs" Link="Native\Paths.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Native\User.cs" Link="Native\User.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Sensors\MacSocketFeed.cs" Link="Sensors\MacSocketFeed.cs" />
+    <BundleResource Include="thermi.icns" />
+    <ProjectReference Include="..\Thermi.App\Thermi.App.csproj" />
+    <ProjectReference Include="..\Thermi.Cli\Thermi.Cli.csproj" />
+    <ProjectReference Include="..\Thermi.Client\Thermi.Client.csproj" />
+    <ProjectReference Include="..\Thermi.Core\Thermi.Core.csproj" />
+  </ItemGroup>
+
+  <!-- The tests' measured build (scripts/macos-coverage.ps1), whose thermi ends the runtime as it ends, so coverlet writes
+       what it ran; scripts/macos-app.ps1 refuses to pack one by its metadata. -->
+  <PropertyGroup Condition="'$(ThermiMeasured)' == 'true'">
+    <DefineConstants>$(DefineConstants);THERMI_MEASURED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ThermiMeasured)' == 'true'">
+    <AssemblyMetadata Include="ThermiMeasured" Value="true" />
+  </ItemGroup>
+
+  <!-- The settings window's page, embedded in thermi as on Windows, which WKWebView is served from. -->
+  <Import Project="..\SettingsPage.targets" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
+
+  <!-- .NET for macOS builds only on a Mac with Xcode, and Windows and Linux build the whole solution too: there this project
+       is plain net10.0 with no code and no package, so it builds nothing of thermi's and has nothing to lock. The lock file
+       beside it is the Mac's. -->
+  <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('OSX'))">
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectExtensionsPath)off-macos.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('OSX'))">
+    <PackageReference Remove="@(PackageReference)" />
+  </ItemGroup>
+
+</Project>

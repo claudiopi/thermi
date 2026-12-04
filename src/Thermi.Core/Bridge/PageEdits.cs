@@ -24,33 +24,35 @@ public static class PageEdits
 
     /// <summary>
     /// The Core edit for <paramref name="edit"/>, on the settings, the readings and the texts it is made with, and for a
-    /// hotkey the keys the keyboard layout types with AltGr.
+    /// hotkey the keys the keyboard layout types with AltGr and the rules of the OS it is set on.
     /// </summary>
-    public static Func<ThermiConfig, EditResult> Of(PageEdit edit, Snapshot snapshot, Texts texts, Func<IReadOnlySet<int>> altGrKeys) => edit switch
-    {
-        ThermiFieldEdit thermi => config => Thermi(thermi.Field, config, thermi.Value, altGrKeys),
-        OverlayFieldEdit overlay => config => Overlay(overlay.Field, overlay.Overlay, config, overlay.Value),
-        StyleFieldEdit style => config => Style(style.Field, style.Overlay, config, style.Value),
-        ItemFieldEdit item => config => Item(new ItemField(item.Field, item.Item, item.Value, snapshot), config),
-        AddItemEdit add => config => ItemEdits.AddSensor(config, add.Overlay, snapshot, add.Sensor, texts),
-        RemoveItemEdit remove => config => ItemEdits.Delete(config, remove.Item),
-        MoveItemEdit move => config => Moved(config, ItemEdits.MoveBy(config, move.Item, move.By)),
-        DropItemEdit drop => config => Moved(config, ItemEdits.DropItem(config, drop.Item, drop.Overlay, drop.Before, drop.Apart)),
-        MovePillEdit pill => config => Moved(config, ItemEdits.MovePill(config, pill.Item, pill.By)),
-        DropPillEdit drop => config => Moved(config, OverlayEdits.PillInto(config, drop.Item, drop.Overlay, drop.Before)),
-        NewOverlayEdit => OverlayEdits.Add,
-        DuplicateOverlayEdit duplicate => config => OverlayEdits.Duplicate(config, duplicate.Overlay),
-        MergeOverlayEdit merge => config => OverlayEdits.Merge(config, merge.Overlay, merge.Into),
-        DeleteOverlayEdit delete => config => OverlayEdits.Delete(config, delete.Overlay),
-        NudgeOverlayEdit nudge => config => OverlayEdits.Nudge(config, nudge.Overlay, nudge.Dx, nudge.Dy),
-        ResetEdit => OverlayEdits.Reset,
-        PresetEdit preset => config => OverlayEdits.ApplyPreset(config, preset.Overlay, preset.Preset, preset.Orientation),
-        ResetLinesEdit reset => config => ItemEdits.ResetThreshold(config, reset.Item, snapshot),
-        SensorNameEdit named => config => ThermiEdits.RenameSensor(config, snapshot, named.Sensor, named.Name, texts),
-        _ => throw new BridgeCallException($"The window makes no {edit.GetType().Name}."),
-    };
+    public static Func<ThermiConfig, EditResult> Of(
+        PageEdit edit, Snapshot snapshot, Texts texts, Func<IReadOnlySet<int>> altGrKeys, HostOs os) =>
+        edit switch
+        {
+            ThermiFieldEdit thermi => config => Thermi(thermi.Field, config, thermi.Value, altGrKeys, os),
+            OverlayFieldEdit overlay => config => Overlay(overlay.Field, overlay.Overlay, config, overlay.Value),
+            StyleFieldEdit style => config => Style(style.Field, style.Overlay, config, style.Value),
+            ItemFieldEdit item => config => Item(new ItemField(item.Field, item.Item, item.Value, snapshot), config),
+            AddItemEdit add => config => ItemEdits.AddSensor(config, add.Overlay, snapshot, add.Sensor, texts),
+            RemoveItemEdit remove => config => ItemEdits.Delete(config, remove.Item),
+            MoveItemEdit move => config => Moved(config, ItemEdits.MoveBy(config, move.Item, move.By)),
+            DropItemEdit drop => config => Moved(config, ItemEdits.DropItem(config, drop.Item, drop.Overlay, drop.Before, drop.Apart)),
+            MovePillEdit pill => config => Moved(config, ItemEdits.MovePill(config, pill.Item, pill.By)),
+            DropPillEdit drop => config => Moved(config, OverlayEdits.PillInto(config, drop.Item, drop.Overlay, drop.Before)),
+            NewOverlayEdit => OverlayEdits.Add,
+            DuplicateOverlayEdit duplicate => config => OverlayEdits.Duplicate(config, duplicate.Overlay),
+            MergeOverlayEdit merge => config => OverlayEdits.Merge(config, merge.Overlay, merge.Into),
+            DeleteOverlayEdit delete => config => OverlayEdits.Delete(config, delete.Overlay),
+            NudgeOverlayEdit nudge => config => OverlayEdits.Nudge(config, nudge.Overlay, nudge.Dx, nudge.Dy),
+            ResetEdit => OverlayEdits.Reset,
+            PresetEdit preset => config => OverlayEdits.ApplyPreset(config, preset.Overlay, preset.Preset, preset.Orientation),
+            ResetLinesEdit reset => config => ItemEdits.ResetThreshold(config, reset.Item, snapshot),
+            SensorNameEdit named => config => ThermiEdits.RenameSensor(config, snapshot, named.Sensor, named.Name, texts),
+            _ => throw new BridgeCallException($"The window makes no {edit.GetType().Name}."),
+        };
 
-    private static EditResult Thermi(string field, ThermiConfig config, JsonElement value, Func<IReadOnlySet<int>> altGrKeys) => field switch
+    private static EditResult Thermi(string field, ThermiConfig config, JsonElement value, Func<IReadOnlySet<int>> altGrKeys, HostOs os) => field switch
     {
         "language" => ThermiEdits.SetLanguage(config, Text(value)),
         "temperature" => ThermiEdits.SetTemperature(config, Read<TemperatureUnit>(value)),
@@ -60,7 +62,7 @@ public static class PageEdits
         "pingHost" => ThermiEdits.SetPingHost(config, Text(value)),
         "fpsAnyApp" => ThermiEdits.SetFpsAnyApp(config, Flag(value)),
         "fpsApps" => ThermiEdits.SetFpsApps(config, Names(value)),
-        _ when HotkeyOf(field) is { } role => ThermiEdits.SetHotkey(config, role, Text(value), altGrKeys()),
+        _ when HotkeyOf(field) is { } role => ThermiEdits.SetHotkey(config, role, Text(value), altGrKeys(), os),
         _ => throw NoField(field),
     };
 

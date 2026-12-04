@@ -289,7 +289,7 @@ public sealed partial class AgentCommandTests : IDisposable
         var snapshot = TestRecordings.Read(TestRecordings.Admin);
         var clock = snapshot.Sensors.First(sensor => sensor.Type == "Clock").Id;
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-        var added = PageEdits.Of(new AddItemEdit(0, clock), snapshot, Texts.English, () => new HashSet<int>())(new ThermiConfig()).Config;
+        var added = PageEdits.Of(new AddItemEdit(0, clock), snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows)(new ThermiConfig()).Config;
 
         Assert.Equal(0, (await _rig.RunAsync("edit", $$"""{"kind":"addItem","overlay":0,"sensor":"{{clock}}"}""")).Exit);
         Assert.Equal(ThermiConfigJson.Write(added), ThermiConfigJson.Write(_rig.Folder.Read()));

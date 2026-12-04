@@ -8,6 +8,7 @@ using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
+using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -142,11 +143,12 @@ public sealed partial class ArchiveTests : IDisposable
     {
         foreach (var value in new[] { "on", "On", " ON" })
         {
-            var agent = AgentEdits.Of($$"""{"kind":"thermi","field":"history","value":"{{value}}"}""", snapshot, Texts.English, () => new HashSet<int>())(off);
+            var json = $$"""{"kind":"thermi","field":"history","value":"{{value}}"}""";
+            var agent = AgentEdits.Of(json, snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows)(off);
             Assert.Equal((Refusal.HistoryOnlyByPerson, HistoryMode.Off), (agent.Refused, agent.Config.History));
         }
 
-        var lets = AgentEdits.Of("""{"kind":"thermi","field":"agents","value":" Change"}""", snapshot, Texts.English, () => new HashSet<int>());
+        var lets = AgentEdits.Of("""{"kind":"thermi","field":"agents","value":" Change"}""", snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows);
         Assert.Equal(Refusal.AgentsOnlyByPerson, lets(new ThermiConfig { Agents = AgentAccess.Read }).Refused);
     }
 

@@ -368,4 +368,10 @@ public enum UiText
 
     /// <summary>What Only on alert does, under its name.</summary>
     AlertOnlyHint,
+
+    /// <summary>The Mac's words for <see cref="StartWithWindows"/>, as its own Login Items name it.</summary>
+    OpenAtLogin,
+
+    /// <summary>The Mac's words for <see cref="LanguageFromWindows"/>.</summary>
+    LanguageFromMac,
 }

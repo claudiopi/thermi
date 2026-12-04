@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExtensionState } from '../bridge/bridge.g';
+import type { ExtensionState, FixAnswer } from '../bridge/bridge.g';
 import { bridge, type WindowData } from '../bridge/useWindow';
 import { Button, Dialog, Icon, InfoBar, LinkButton, Progress } from '../kit';
-import { useText } from '../texts/Texts';
+import { type TextKey, useText } from '../texts/Texts';
 import './status.css';
 
 /**
@@ -162,9 +162,50 @@ function ServiceBar({ data }: { data: WindowData }) {
       title={t('WindowText.ServiceStopped')}
       message={t(data.sensors.taken ? 'WindowText.PipeTaken' : 'WindowText.ServiceStoppedMore')}
       actions={
-        <Button shield={!data.status.forEveryone} onClick={() => void bridge()?.startService()}>
+        <Button shield={data.status.startElevates} onClick={() => void bridge()?.startService()}>
           {t('WindowText.StartIt')}
         </Button>
+      }
+    />
+  );
+}
+
+/** What a fix bar says: offered, once its fix was refused, and once it failed, which the refusal's words say where none are given. */
+interface FixWords {
+  title: TextKey;
+  message: TextKey;
+  button: TextKey | null;
+  refused: TextKey;
+  refusedMore: TextKey;
+  failedMore?: TextKey;
+}
+
+/**
+ * A fix the desktop may ask the person about and they may refuse: one ask at a time, its button off while the desktop
+ * asks; refused or failed, the bar says which and offers it again. With no button, the bar only says what the person
+ * must do themselves. The button's id, where given, lets the tests press it.
+ */
+function FixBar({ words, take, id }: { words: FixWords; take: () => Promise<FixAnswer> | undefined; id?: string }) {
+  const t = useText();
+  const [step, setStep] = useState<'offered' | 'asking' | 'refused' | 'failed'>('offered');
+  const ask = async (): Promise<void> => {
+    setStep('asking');
+    const answer = (await take()?.catch((): FixAnswer => 'failed')) ?? 'failed';
+    setStep(answer === 'done' ? 'offered' : answer);
+  };
+  const refused = step === 'refused' || step === 'failed';
+  const more = step === 'failed' ? (words.failedMore ?? words.refusedMore) : words.refusedMore;
+  return (
+    <InfoBar
+      intent={refused ? 'error' : 'warning'}
+      title={t(refused ? words.refused : words.title)}
+      message={t(refused ? more : words.message)}
+      actions={
+        words.button === null ? undefined : (
+          <Button id={id} ref={refused ? focusOnMount : null} disabled={step === 'asking'} onClick={() => void ask()}>
+            {t(refused ? 'WindowText.TryAgain' : words.button)}
+          </Button>
+        )
       }
     />
   );
@@ -178,15 +219,9 @@ function ServiceBar({ data }: { data: WindowData }) {
  * Shell has it on, C# offers no fix and the bar goes. Its button's id lets the Linux tests press it through AT-SPI.
  */
 function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
-  const t = useText();
-  const [refused, setRefused] = useState(false);
   if (fix === null || fix === 'enabled' || fix === 'next-sign-in') {
     return null;
   }
-  const install = async (): Promise<void> => {
-    setRefused(false);
-    setRefused(!((await bridge()?.installExtension().catch(() => false)) ?? false));
-  };
   const words = {
     missing: ['WindowText.ExtensionMissing', 'WindowText.ExtensionMissingMore', 'WindowText.InstallExtension'],
     disabled: ['WindowText.ExtensionDisabled', 'WindowText.ExtensionDisabledMore', 'WindowText.EnableExtension'],
@@ -195,17 +230,33 @@ function ExtensionBar({ fix }: { fix: ExtensionState | null }) {
   } as const;
   const [title, message, button] = words[fix];
   return (
+    <FixBar
+      id="t-extension-fix"
+      words={{ title, message, button, refused: 'WindowText.ExtensionRefused', refusedMore: message }}
+      take={() => bridge()?.installExtension().then((installed): FixAnswer => (installed ? 'done' : 'refused'))}
+    />
+  );
+}
+
+/** A Mac's thermi-cli on no PATH: linked into /usr/local/bin behind macOS's prompt for an administrator. */
+const cliWords: FixWords = {
+  title: 'WindowText.CliOffPath',
+  message: 'WindowText.CliOffPathMore',
+  button: 'WindowText.AddCliToPath',
+  refused: 'WindowText.CliRefused',
+  refusedMore: 'WindowText.CliRefusedMore',
+  failedMore: 'WindowText.CliFailedMore',
+};
+
+/** thermi's notifications, declined on a Mac, which only the person turns on again, in System Settings. */
+function NoticesBar() {
+  const t = useText();
+  return (
     <InfoBar
-      intent={refused ? 'error' : 'warning'}
-      title={t(refused ? 'WindowText.ExtensionRefused' : title)}
-      message={t(message)}
-      actions={
-        button === null ? undefined : (
-          <Button id="t-extension-fix" ref={refused ? focusOnMount : null} onClick={() => void install()}>
-            {t(refused ? 'WindowText.TryAgain' : button)}
-          </Button>
-        )
-      }
+      intent="warning"
+      title={t('WindowText.NoticesOff')}
+      message={t('WindowText.NoticesOffMore')}
+      actions={<Button onClick={() => void bridge()?.fix('turn-notices-on')}>{t('WindowText.TurnNoticesOn')}</Button>}
     />
   );
 }
@@ -238,7 +289,8 @@ export interface BarsProps {
 
 /**
  * The bars under the title row, for what keeps the window from working fully, each with its fix: the overlay not
- * running, the sensor service stopped or late, the GNOME Shell extension missing or off, and the CPU's driver.
+ * running, the sensor service stopped or late, the GNOME Shell extension missing or off, the CPU's driver, and on a Mac
+ * thermi-cli off the PATH and thermi's notifications declined.
  */
 export function Bars({ data, onDriverInstalled }: BarsProps) {
   return (
@@ -247,6 +299,8 @@ export function Bars({ data, onDriverInstalled }: BarsProps) {
       <ServiceBar data={data} />
       <ExtensionBar fix={data.status.extension} />
       <DriverBar needed={data.status.driver} forEveryone={data.status.forEveryone} onInstalled={onDriverInstalled} />
+      {!data.status.cliOnPath && <FixBar words={cliWords} take={() => bridge()?.fix('add-cli-to-path')} />}
+      {data.status.notices === 'declined' && <NoticesBar />}
     </div>
   );
 }

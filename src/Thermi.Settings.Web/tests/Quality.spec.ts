@@ -122,6 +122,7 @@ async function openOn(page: Page, view: View, say: Say = text): Promise<void> {
 
 // A212: every page, dialog and menu at every size, at 100 % and 200 % text, in English and the long pseudo-language.
 test('EveryPageFitsAtEverySize', async ({ context }) => {
+  test.fixme(process.platform === 'darwin', "A Mac's font cuts Windows' words for the language, which T23 says as the Mac's");
   // Twenty-two views, in two text sizes and two languages, at seven sizes each.
   test.setTimeout(360_000);
   const sizes: { width: number; height: number; folds: boolean }[] = [
@@ -207,6 +208,9 @@ async function perform(page: Page, act: Act): Promise<void> {
 // in view, never the page, a dialog keeps it inside, and a menu or dialog gives it back to what opened it. Its steps on
 // Windows' own frame, the caption's maximize and the system menu, no page test can press, so a release check presses them.
 // A scene is a case; a step that waits for its task is a fixme of its own, so the report shows it.
+// The scenes that select a field's text with Ctrl+A, which a Mac's WebKit takes as the line's start.
+const keyedWithControl = new Set(['the catalog', 'renaming in the narrow list']);
+
 test.describe('TheFocusContractHolds', () => {
   for (const run of focusContract) {
     for (const step of run.steps.filter((one) => one.waits !== undefined)) {
@@ -214,6 +218,7 @@ test.describe('TheFocusContractHolds', () => {
     }
   }
   for (const run of focusContract) test(run.name, async ({ page }) => {
+    test.fixme(process.platform === 'darwin' && keyedWithControl.has(run.name), "On a Mac ⌘, not Ctrl, selects a field's text, as T24 makes it");
     await openWindow(page, run.start());
     await page.setViewportSize(run.size);
     await page.emulateMedia({ colorScheme: run.colorScheme, reducedMotion: run.motion === true ? 'no-preference' : 'reduce' });
@@ -253,6 +258,7 @@ test.describe('AxeFindsNothingInAnyState', () => {
       continue;
     }
     test(view.name, async ({ page, browserName }) => {
+      test.fixme(process.platform === 'darwin' && view.name === 'the narrow list', "A Mac's WebKit leaves a tooltip outside every region, until T24");
       await openWindow(page, fakeState(view.state));
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openOn(page, view);
