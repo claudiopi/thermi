@@ -1,6 +1,6 @@
 {
-  "color": "brightgreen",
-  "message": "100",
   "label": "React Doctor",
+  "message": "100",
+  "color": "brightgreen",
   "schemaVersion": 1
 }
