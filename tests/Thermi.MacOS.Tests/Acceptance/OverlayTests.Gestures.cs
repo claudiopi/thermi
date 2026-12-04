@@ -254,7 +254,7 @@ public sealed partial class OverlayTests
     private const int Offset = 300;
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(MenuBar.SnappedToTheTaskbar, Skip = "On GitHub's runner, 1 run in 6 showed dashes, the overlay up before the first second")]
+    [InlineData(MenuBar.SnappedToTheTaskbar)]
     [InlineData(MenuBar.DroppedOnTheMenuBar)]
     [InlineData(MenuBar.Hiding)]
     [InlineData(MenuBar.HiddenAtStart)]
