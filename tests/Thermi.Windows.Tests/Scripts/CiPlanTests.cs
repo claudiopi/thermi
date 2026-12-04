@@ -115,6 +115,36 @@ public sealed class CiPlanTests : IDisposable
             [Listed(jobs), Listed(planned), Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
     }
 
+    // A job a pull request adds to the CI runs with everything, though the plan that runs is main's, which does not know it
+    // yet: else it would first run on a later pull request, and the push to main that stands on this one's run, never.
+    [Fact]
+    public async Task AJobAPullRequestAddsRunsWithEverything()
+    {
+        var root = TestRecordings.RepoRoot();
+        var scripts = Directory.CreateDirectory(Path.Combine(_folder, "repo", "scripts")).FullName;
+        var workflows = Directory.CreateDirectory(Path.Combine(_folder, "repo", ".github", "workflows")).FullName;
+        foreach (var script in new[] { "ci-plan.ps1", "check-scope.ps1" })
+        {
+            File.Copy(Path.Combine(root, "scripts", script), Path.Combine(scripts, script));
+        }
+
+        var ci = await File.ReadAllTextAsync(Path.Combine(root, ".github", "workflows", "ci.yml"), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(workflows, "ci.yml"), ci.TrimEnd() + "\n  added:\n    runs-on: ubuntu-latest\n", TestContext.Current.CancellationToken);
+        var changed = Path.Combine(_folder, "changed.txt");
+        var json = Path.Combine(_folder, "plan.json");
+        await File.WriteAllTextAsync(changed, "src/Thermi.Core/Thermi.Core.csproj", TestContext.Current.CancellationToken);
+
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(scripts, "ci-plan.ps1"), "-Changed", changed, "-Out", json],
+            TimeSpan.FromMinutes(2));
+
+        Assert.True(code == 0, said);
+        using var planned = JsonDocument.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken));
+        Assert.Contains("added", planned.RootElement.GetProperty("jobs").EnumerateArray().Select(job => job.GetString()));
+    }
+
     private static string[] Needs(string ci, string job)
     {
         return Matches(ci, $@"(?m)^  {job}:\r?\n(    .*\r?\n)*?    needs: \[(?<name>[^\]]*)\]")[0].Split(", ");
