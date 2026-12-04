@@ -76,11 +76,12 @@ public static class OsPrograms
         "node", "deno", "bun", "java", "javaw", "dotnet", "ruby", "perl", "php", "lua", "Rscript", "wscript", "cscript", "osascript",
     };
 
-    // What serves the app that started it, shared by many apps: its web pages, or a console's window. Each of its processes
-    // counts as that app.
+    // What serves the app that started it, shared by many apps: its web pages, or a console's window; on Linux WebKitGTK's
+    // pages, and the bubblewrap sandbox WebKit starts them in. Each of its processes counts as that app.
     private static readonly HashSet<string> Runtimes = new(StringComparer.OrdinalIgnoreCase)
     {
         "msedgewebview2", "CefSharp.BrowserSubprocess", "conhost", "OpenConsole",
+        "WebKitWebProcess", "WebKitNetworkProcess", "WebKitGPUProcess", "bwrap",
     };
 
     /// <summary>Whether <paramref name="program"/> serves the app that started it, whose program its processes count as.</summary>

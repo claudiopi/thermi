@@ -42,7 +42,7 @@ public sealed class WindowLinkTests : IDisposable
         end.OpenWindow(0, Metrics.CpuLoad.Id);
 
         Assert.Equal((new Select(1, Metrics.CpuLoad.Id, SelectHow.DoubleClick), true), Assert.Single(channel.Sent));
-        Assert.Equal((0, Metrics.CpuLoad.Id, false), Assert.Single(channel.Opened));
+        Assert.Equal((0, Metrics.CpuLoad.Id, SelectHow.DoubleClick), Assert.Single(channel.Opened));
         Assert.Equal((null, WindowMarks.None), (end.Editing(2), end.Marks(0, end.Editing(2), light, lightTaskbar: false)));
 
         channel.Running = true;
@@ -211,7 +211,7 @@ public sealed class WindowLinkTests : IDisposable
 
         public List<(WindowMessage Message, bool Front)> Sent { get; } = [];
 
-        public List<(int Overlay, string? Item, bool SizeRow)> Opened { get; } = [];
+        public List<(int Overlay, string? Item, SelectHow How)> Opened { get; } = [];
 
         public bool WindowOpen() => Running;
 
@@ -221,6 +221,6 @@ public sealed class WindowLinkTests : IDisposable
             return Running;
         }
 
-        public void Open(int overlay, string? item, bool sizeRow, bool welcome) => Opened.Add((overlay, item, sizeRow));
+        public void Open(int overlay, string? item, SelectHow how, bool welcome) => Opened.Add((overlay, item, how));
     }
 }

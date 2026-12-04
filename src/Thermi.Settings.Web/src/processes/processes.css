@@ -228,8 +228,69 @@
 }
 
 .t-proc-kept {
+  display: inline-block;
   font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
   color: var(--thermi-text2);
+}
+
+/* The table fits the pane it is in: narrower, the bars give their room to the names, and then the counts and the codenames. */
+.t-proc-fit {
+  container-type: inline-size;
+}
+
+@container (max-width: 860px) {
+  .t-proc-bar {
+    display: none;
+  }
+
+  .t-proc-col-share {
+    width: 80px;
+  }
+
+  .t-proc-col-count {
+    width: 72px;
+  }
+
+  .t-proc-col-end {
+    width: 112px;
+  }
+
+  .t-proc-inner .t-proc-name-in {
+    padding-left: 8px;
+  }
+}
+
+@container (max-width: 560px) {
+  .t-proc-col-count {
+    width: 0;
+  }
+
+  .t-proc .t-proc-count,
+  .t-proc thead th:nth-child(4) {
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .t-proc-codename {
+    display: none;
+  }
+
+  .t-proc-col-share {
+    width: 72px;
+  }
+
+  .t-proc-col-end {
+    width: 96px;
+  }
+
+  .t-proc-mark,
+  .t-proc-icon {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 .t-proc-part {

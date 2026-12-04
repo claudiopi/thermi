@@ -3205,53 +3205,53 @@
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Procesos más ocupados</value>
   </data>
-  <data name="UiText.ProcessesPage" xml:space="preserve">
+  <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
   </data>
-  <data name="UiText.ProcessesHint" xml:space="preserve">
+  <data name="ProcessText.ProcessesHint" xml:space="preserve">
     <value>Lo que más usa el procesador y la memoria ahora mismo, leído cada segundo mientras esta página está abierta.</value>
   </data>
-  <data name="UiText.ProcessName" xml:space="preserve">
+  <data name="ProcessText.ProcessName" xml:space="preserve">
     <value>Programa</value>
   </data>
-  <data name="UiText.ProcessCpu" xml:space="preserve">
+  <data name="ProcessText.ProcessCpu" xml:space="preserve">
     <value>CPU</value>
     <comment>A label, written alike.</comment>
   </data>
-  <data name="UiText.ProcessMemory" xml:space="preserve">
+  <data name="ProcessText.ProcessMemory" xml:space="preserve">
     <value>Memoria</value>
   </data>
-  <data name="UiText.ProcessCount" xml:space="preserve">
+  <data name="ProcessText.ProcessCount" xml:space="preserve">
     <value>Procesos</value>
   </data>
-  <data name="UiText.EndProgram" xml:space="preserve">
+  <data name="ProcessText.EndProgram" xml:space="preserve">
     <value>Terminar</value>
   </data>
-  <data name="UiText.EndProgramLabel" xml:space="preserve">
+  <data name="ProcessText.EndProgramLabel" xml:space="preserve">
     <value>Terminar {0}</value>
   </data>
-  <data name="UiText.EndProgramTitle" xml:space="preserve">
+  <data name="ProcessText.EndProgramTitle" xml:space="preserve">
     <value>¿Terminar {0}?</value>
   </data>
-  <data name="UiText.EndProgramText" xml:space="preserve">
+  <data name="ProcessText.EndProgramText" xml:space="preserve">
     <value>{0} y todos los procesos que inició terminan ahora. Se pierde lo que no esté guardado.</value>
   </data>
-  <data name="UiText.Ended" xml:space="preserve">
+  <data name="ProcessText.Ended" xml:space="preserve">
     <value>{0} terminó.</value>
   </data>
-  <data name="UiText.EndNotAll" xml:space="preserve">
+  <data name="ProcessText.EndNotAll" xml:space="preserve">
     <value>thermi no pudo terminar {0} de los procesos de {1}.</value>
   </data>
-  <data name="UiText.EndGone" xml:space="preserve">
+  <data name="ProcessText.EndGone" xml:space="preserve">
     <value>{0} ya no está corriendo.</value>
   </data>
-  <data name="UiText.ProcessesOwnOnly" xml:space="preserve">
+  <data name="ProcessText.ProcessesOwnOnly" xml:space="preserve">
     <value>Solo se listan tus propios procesos.</value>
   </data>
-  <data name="UiText.ProcessesRaised" xml:space="preserve">
+  <data name="ProcessText.ProcessesRaised" xml:space="preserve">
     <value>thermi corre como administrador, así que no termina nada.</value>
   </data>
-  <data name="UiText.ProcessesNone" xml:space="preserve">
+  <data name="ProcessText.ProcessesNone" xml:space="preserve">
     <value>thermi todavía no puede listar los procesos de este sistema.</value>
   </data>
   <data name="KeptFromEnd.OsNeeds" xml:space="preserve">
@@ -3266,25 +3266,25 @@
   <data name="KeptFromEnd.Raised" xml:space="preserve">
     <value>thermi corre como administrador</value>
   </data>
-  <data name="UiText.ProcessesExpand" xml:space="preserve">
+  <data name="ProcessText.ProcessesExpand" xml:space="preserve">
     <value>Mostrar cada proceso de {0}</value>
   </data>
-  <data name="UiText.EndAll" xml:space="preserve">
+  <data name="ProcessText.EndAll" xml:space="preserve">
     <value>Terminar todos</value>
   </data>
-  <data name="UiText.EndAllLabel" xml:space="preserve">
+  <data name="ProcessText.EndAllLabel" xml:space="preserve">
     <value>Terminar todos los {0}</value>
   </data>
-  <data name="UiText.EndAllTitle" xml:space="preserve">
+  <data name="ProcessText.EndAllTitle" xml:space="preserve">
     <value>¿Terminar todos los {0}?</value>
   </data>
-  <data name="UiText.EndAllText" xml:space="preserve">
+  <data name="ProcessText.EndAllText" xml:space="preserve">
     <value>Sus {0} procesos, y todo lo que iniciaron, terminan ahora. Se pierde lo que no esté guardado.</value>
   </data>
-  <data name="UiText.ProcessesKept" xml:space="preserve">
+  <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>Del sistema y de otros usuarios</value>
   </data>
-  <data name="UiText.ProcessesKeptHint" xml:space="preserve">
+  <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
     <value>Terminarlos rompería el sistema o el trabajo de otro usuario, por eso thermi no lo ofrece.</value>
   </data>
   <data name="ProgramSort.Cpu" xml:space="preserve">

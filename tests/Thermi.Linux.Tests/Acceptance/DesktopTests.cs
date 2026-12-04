@@ -70,7 +70,7 @@ public sealed partial class DesktopTests
         // Every way a person opens it, each with the window already open: one window still shows, on the item double-clicked.
         // Behind another program's window, the overlay's menu and a double-click bring it in front, as GNOME lets a program
         // started on a person's click do.
-        var rows = Menus.OfOverlay(config, 0, new MenuState(false, false, ServiceState.Running, null, [], false), item);
+        var rows = Menus.OfOverlay(config, 0, new MenuState(false, false, ServiceState.Running, null, [], false) { CanListProcesses = true }, item);
         async Task Menu()
         {
             await desktop.Input.ClickAsync(Scene.OnWindow.X + 8, Scene.OnWindow.Y + 8, cancel, button: 3);

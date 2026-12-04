@@ -124,7 +124,9 @@ internal sealed class WindowsProcesses : IProcesses
         var parent = (int)(nint)entry->InheritedFromUniqueProcessId.Value;
         var created = *(long*)(reserved + CreateTimeAt);
         var cpu = TimeSpan.FromTicks(*(long*)(reserved + UserTimeAt) + *(long*)(reserved + KernelTimeAt));
-        var image = entry->ImageName.Buffer.Value is null ? (id == 0 ? "Idle" : "System") : new string(entry->ImageName.Buffer.Value, 0, entry->ImageName.Length / 2);
+        var image = entry->ImageName.Buffer.Value is null
+            ? (id == 0 ? "Idle" : "System")
+            : new string(entry->ImageName.Buffer.Value, 0, entry->ImageName.Length / 2);
         var name = image.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? image[..^".exe".Length] : image;
         var started = created == 0 ? 0 : DateTime.FromFileTimeUtc(created).Ticks;
         return new ListedProcess(id, parent, started, name, null, cpu, (long)entry->WorkingSetSize, MayEnd(id) ? EndRight.Yours : EndRight.NotYours);

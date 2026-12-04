@@ -300,7 +300,7 @@ export function ItemList({
           }}
         >
           <Icon name="processes" />
-          <span className="t-name">{t('UiText.ProcessesPage')}</span>
+          <span className="t-name">{t('ProcessText.ProcessesPage')}</span>
         </div>
         <div
           role="treeitem"

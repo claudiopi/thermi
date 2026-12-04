@@ -277,7 +277,7 @@ public sealed partial class OverlayTests
         var shownFirst = await desktop.ScreenshotAsync(cancel);
         var pill = config.Overlays[0].Items[0].Id;
         // The overlay shows the feed's readings, so its menu offers Copy as image, as Windows' does on a painted overlay.
-        var rows = Menus.OfOverlay(config, 0, new MenuState(false, false, ServiceState.Running, null, [], false), pill);
+        var rows = Menus.OfOverlay(config, 0, new MenuState(false, false, ServiceState.Running, null, [], false) { CanListProcesses = true }, pill);
 
         Assert.Equal((shows, rows.Count), await OpenMenuAsync(desktop, cancel));
         // Open, the menu takes the keys, and Esc closes it, as a click outside it does.

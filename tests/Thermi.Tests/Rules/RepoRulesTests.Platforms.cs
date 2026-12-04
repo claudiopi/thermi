@@ -78,7 +78,8 @@ public sealed partial class RepoRulesTests
         ["libnvidia-ml.so.1"] = "NVML, NVIDIA's driver library, has no introspection data, and loads only where the driver is installed",
         ["libgtk4-layer-shell.so.0"] = "gtk4-layer-shell's few calls, which GirCore does not ship",
         ["libc"] = "dlopen, to load gtk4-layer-shell before GTK, which .NET's NativeLibrary cannot load for every library after; "
-            + "and mallopt, to cap malloc's arenas in an overlay no unit started, as no API of .NET's does",
+            + "mallopt, to cap malloc's arenas in an overlay no unit started, as no API of .NET's does; "
+            + "and syscall, for pidfd_open and pidfd_send_signal, which end a process checked by its start, as .NET has no pidfd",
         ["libX11.so.6"] = "Xlib's few calls for an overlay's window on X11, which has no introspection data",
         ["libgtk-4.so.1"] = "GDK's X11 calls, gdk_x11_*, which GTK's introspection data leaves out",
         ["libXext.so.6"] = "X11's input shape of an overlay's window, which GDK 4 does not set from its input region",
@@ -104,7 +105,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Link/WindowHeld.cs"] = "which of the overlay's connections on a Mac's link is the window's, whose leaving wakes the Carbon hotkeys",
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
         ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
-        ["Thermi.MacOS/Overlay/OverlayParts.cs"] = "what the Mac's overlays share on AppKit's main thread",
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
@@ -153,7 +153,9 @@ public sealed partial class RepoRulesTests
         ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
         ["/usr/lib/libSystem.B.dylib"] =
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
-            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes, "
+            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes "
+            + "and of a process the person ends, proc_listallpids and proc_pidinfo's processes with mach_timebase_info's unit of their "
+            + "CPU time, "
             + "clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
             + "access, which .NET does not wrap",
     };

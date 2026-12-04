@@ -15,6 +15,7 @@ The page holds no logic of its own. It asks C# what to show and hands every chan
 | `src/catalog` | The sensor catalog and its search. |
 | `src/chart` | An item's chart. |
 | `src/settings` | thermi's own settings and its hotkeys. |
+| `src/processes` | The busiest processes: what uses the CPU and memory most, and their end. |
 | `src/status` | The status bars, the page for a broken settings file, and what is new. |
 | `src/texts` | The translated texts the bridge gives. |
 | `src/kit` | Thin wrappers over Fluent UI with Windows 11's look. The only folder that imports Fluent. |

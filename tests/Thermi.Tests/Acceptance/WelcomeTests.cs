@@ -41,7 +41,7 @@ public sealed class WelcomeTests : IDisposable
         end.Start(firstStart, sensorsOnly);
         var (choices, presets, corner) = await ChoicesAsync(settings, desktop, channel.Opened.Exists(opened => opened.Welcome));
 
-        Assert.Equal(welcomes ? [(0, null, false, true)] : [], channel.Opened);
+        Assert.Equal(welcomes ? [(0, null, SelectHow.DoubleClick, true)] : [], channel.Opened);
         Assert.True(JsonNode.DeepEquals(welcomes ? Recorded("taskbar") : new JsonArray(), Shown(choices)), Shown(choices).ToJsonString());
         Assert.True(JsonNode.DeepEquals(Recorded("taskbar"), Shown(presets)), Shown(presets).ToJsonString());
         Assert.True(JsonNode.DeepEquals(Recorded("corner"), Shown(corner)), Shown(corner).ToJsonString());
@@ -96,12 +96,12 @@ public sealed class WelcomeTests : IDisposable
 
     private sealed class Channel : IWindowChannel
     {
-        public List<(int Overlay, string? Item, bool SizeRow, bool Welcome)> Opened { get; } = [];
+        public List<(int Overlay, string? Item, SelectHow How, bool Welcome)> Opened { get; } = [];
 
         public bool WindowOpen() => false;
 
         public bool Send(WindowMessage message, bool front) => false;
 
-        public void Open(int overlay, string? item, bool sizeRow, bool welcome) => Opened.Add((overlay, item, sizeRow, welcome));
+        public void Open(int overlay, string? item, SelectHow how, bool welcome) => Opened.Add((overlay, item, how, welcome));
     }
 }

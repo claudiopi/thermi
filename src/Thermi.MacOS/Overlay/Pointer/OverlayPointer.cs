@@ -273,6 +273,7 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
         Let();
         if (pointer.ClickCount >= 2)
         {
+            _parts.Busiest.Cancel();
             if (!_press.DoubleClickedCorner(overlay, Drawn, Scale, at.Corner))
             {
                 _parts.OpenSettings(_index, ItemAt(at.Cursor));
@@ -306,7 +307,9 @@ internal sealed class OverlayPointer : IPressHost, IPanelInput, IDisposable
         var dragged = Snaps.Dragged(press, cursor, OverlayParts.DragDistance, _parts.Settings.Config.Overlays[_index].Locked) is not null;
         if (!dragged)
         {
-            _parts.Window.Selected(new Select(_index + 1, ItemAt(cursor), SelectHow.Click));
+            var item = ItemAt(cursor);
+            _parts.Window.Selected(new Select(_index + 1, item, SelectHow.Click));
+            _parts.Busiest.Click(_index, _parts.Settings.Config.Overlays[_index], item);
         }
 
         _parts.Log.PressEnded(_index + 1, dragged ? "dropped" : "a click", _drags, cursor);

@@ -47,9 +47,12 @@ public static class ProgramEnd
             Below(thermi, children, barred);
         }
 
+        // What serves an app, as its console's window, is reached as what the app started, never on its own: the console of
+        // the one that asks stays with it.
+        var apps = row.Processes.Where(process => !OsPrograms.IsRuntime(BusyPrograms.ProgramOf(process, os))).ToList();
         var reached = new List<ListedProcess>();
         var replaced = 0;
-        foreach (var listed in row.Processes)
+        foreach (var listed in apps.Count > 0 ? apps : row.Processes)
         {
             if (byId.TryGetValue(listed.Id, out var current) && !listed.Same(current))
             {

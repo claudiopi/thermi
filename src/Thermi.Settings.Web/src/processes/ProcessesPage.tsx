@@ -86,7 +86,13 @@ function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView)
       <th scope="row" className="t-proc-name" title={program.name}>
         <span className="t-proc-name-in">
           {onOpen ? (
-            <button type="button" className="t-proc-open" aria-expanded={open} aria-label={t('UiText.ProcessesExpand', program.name)} onClick={onOpen}>
+            <button
+              type="button"
+              className="t-proc-open"
+              aria-expanded={open}
+              aria-label={t('ProcessText.ProcessesExpand', program.name)}
+              onClick={onOpen}
+            >
               <Icon name={open ? 'chevronDown' : 'chevronRight'} />
             </button>
           ) : (
@@ -104,8 +110,12 @@ function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView)
       <td className="t-proc-num t-proc-count">{program.processes}</td>
       <td className="t-proc-end">
         {program.kept === undefined ? (
-          <Button className="t-small-button" label={t(all ? 'UiText.EndAllLabel' : 'UiText.EndProgramLabel', program.name)} onClick={() => onEnd(program)}>
-            {t(all ? 'UiText.EndAll' : 'UiText.EndProgram')}
+          <Button
+            className="t-small-button"
+            label={t(all ? 'ProcessText.EndAllLabel' : 'ProcessText.EndProgramLabel', program.name)}
+            onClick={() => onEnd(program)}
+          >
+            {t(all ? 'ProcessText.EndAll' : 'ProcessText.EndProgram')}
           </Button>
         ) : (
           <span className="t-proc-kept">{t(keptKeys[program.kept])}</span>
@@ -139,7 +149,11 @@ function ProgramTable(props: {
   const { label, programs, sort, onSort, onEnd } = props;
   // By name A to Z, by a measure the busiest first.
   const header = (by: ProgramSort, key: TextKey) => (
-    <th scope="col" className={by === 'name' ? undefined : 't-proc-num'} aria-sort={sort !== by ? 'none' : by === 'name' ? 'ascending' : 'descending'}>
+    <th
+      scope="col"
+      className={by === 'name' ? undefined : 't-proc-num'}
+      aria-sort={sort !== by ? 'none' : by === 'name' ? 'ascending' : 'descending'}
+    >
       <button type="button" className="t-proc-sort" aria-pressed={sort === by} onClick={() => onSort(by)}>
         {t(key)}
         <Icon name="arrowDown" className="t-proc-arrow" />
@@ -148,33 +162,35 @@ function ProgramTable(props: {
   );
   return (
     <Card>
-      <table className="t-proc" aria-label={label}>
-        <colgroup>
-          <col />
-          <col className="t-proc-col-share" />
-          <col className="t-proc-col-share" />
-          <col className="t-proc-col-count" />
-          <col className="t-proc-col-end" />
-        </colgroup>
-        <thead>
-          <tr>
-            {header('name', 'UiText.ProcessName')}
-            {header('cpu', 'UiText.ProcessCpu')}
-            {header('memory', 'UiText.ProcessMemory')}
-            <th scope="col" className="t-proc-num">
-              {t('UiText.ProcessCount')}
-            </th>
-            <th scope="col" className="t-proc-end">
-              <span className="t-proc-hidden">{t('UiText.EndProgram')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {programs.map((program) => (
-            <ProgramRows key={program.name} program={program} onEnd={onEnd} />
-          ))}
-        </tbody>
-      </table>
+      <div className="t-proc-fit">
+        <table className="t-proc" aria-label={label}>
+          <colgroup>
+            <col />
+            <col className="t-proc-col-share" />
+            <col className="t-proc-col-share" />
+            <col className="t-proc-col-count" />
+            <col className="t-proc-col-end" />
+          </colgroup>
+          <thead>
+            <tr>
+              {header('name', 'ProcessText.ProcessName')}
+              {header('cpu', 'ProcessText.ProcessCpu')}
+              {header('memory', 'ProcessText.ProcessMemory')}
+              <th scope="col" className="t-proc-num">
+                {t('ProcessText.ProcessCount')}
+              </th>
+              <th scope="col" className="t-proc-end">
+                <span className="t-proc-hidden">{t('ProcessText.EndProgram')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {programs.map((program) => (
+              <ProgramRows key={program.name} program={program} onEnd={onEnd} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
@@ -198,7 +214,12 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
       ?.endProgram(program.name)
       .then((left) =>
         news.show({
-          message: left === null ? t('UiText.EndGone', program.name) : left > 0 ? t('UiText.EndNotAll', left, program.name) : t('UiText.Ended', program.name),
+          message:
+            left === null
+              ? t('ProcessText.EndGone', program.name)
+              : left > 0
+                ? t('ProcessText.EndNotAll', left, program.name)
+                : t('ProcessText.Ended', program.name),
         }),
       );
   };
@@ -208,37 +229,37 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
       <div className="t-page-head">
         <div className="t-head-text">
           <h2 className="t-heading" tabIndex={-1}>
-            {t('UiText.ProcessesPage')}
+            {t('ProcessText.ProcessesPage')}
           </h2>
-          <p className="t-subtitle">{t('UiText.ProcessesHint')}</p>
+          <p className="t-subtitle">{t('ProcessText.ProcessesHint')}</p>
         </div>
       </div>
       {view === null ? (
-        <p className="t-subtitle">{t('UiText.ProcessesNone')}</p>
+        <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>
       ) : (
         <>
-          <ProgramTable label={t('UiText.ProcessesPage')} programs={view.programs} sort={sort} onSort={setSort} onEnd={setEnding} />
-          {view.ownOnly && <p className="t-subtitle">{t('UiText.ProcessesOwnOnly')}</p>}
-          {view.raised && <p className="t-subtitle">{t('UiText.ProcessesRaised')}</p>}
+          <ProgramTable label={t('ProcessText.ProcessesPage')} programs={view.programs} sort={sort} onSort={setSort} onEnd={setEnding} />
+          {view.ownOnly && <p className="t-subtitle">{t('ProcessText.ProcessesOwnOnly')}</p>}
+          {view.raised && <p className="t-subtitle">{t('ProcessText.ProcessesRaised')}</p>}
           {view.kept.length > 0 && (
             <section className="t-proc-part">
-              <h3 className="t-proc-part-title">{t('UiText.ProcessesKept')}</h3>
-              <p className="t-subtitle">{t('UiText.ProcessesKeptHint')}</p>
-              <ProgramTable label={t('UiText.ProcessesKept')} programs={view.kept} sort={sort} onSort={setSort} onEnd={setEnding} />
+              <h3 className="t-proc-part-title">{t('ProcessText.ProcessesKept')}</h3>
+              <p className="t-subtitle">{t('ProcessText.ProcessesKeptHint')}</p>
+              <ProgramTable label={t('ProcessText.ProcessesKept')} programs={view.kept} sort={sort} onSort={setSort} onEnd={setEnding} />
             </section>
           )}
         </>
       )}
       <Dialog
         open={ending !== null}
-        title={t(ending?.instances ? 'UiText.EndAllTitle' : 'UiText.EndProgramTitle', ending?.name ?? '')}
-        main={t(ending?.instances ? 'UiText.EndAll' : 'UiText.EndProgram')}
+        title={t(ending?.instances ? 'ProcessText.EndAllTitle' : 'ProcessText.EndProgramTitle', ending?.name ?? '')}
+        main={t(ending?.instances ? 'ProcessText.EndAll' : 'ProcessText.EndProgram')}
         onMain={() => ending !== null && end(ending)}
         cancel={t('UiText.Cancel')}
         onCancel={() => setEnding(null)}
         destroys
       >
-        {ending?.instances ? t('UiText.EndAllText', ending.processes) : t('UiText.EndProgramText', ending?.name ?? '')}
+        {ending?.instances ? t('ProcessText.EndAllText', ending.processes) : t('ProcessText.EndProgramText', ending?.name ?? '')}
       </Dialog>
     </div>
   );

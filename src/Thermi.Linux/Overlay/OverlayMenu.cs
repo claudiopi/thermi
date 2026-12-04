@@ -3,6 +3,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -83,7 +84,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
         var config = Settings.Config;
         var shown = overlay < Math.Min(config.Overlays.Count, overlays.Count) ? overlay : null;
         var (now, place) = MenuChoices.Now(Settings, parts.Gestures, parts.Visibility.HideOverlays, service, parts.Culture, known, shown);
-        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null };
+        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null, CanListProcesses = true };
         var menu = shown is { } at ? Menus.OfOverlay(config, at, state, item, fromTray) : Menus.Thermis(config, state);
         var (all, rows) = Flattened(menu, place, keys: !fromTray && parts.MarksAccessKeys);
         return new ShownMenu(all, rows, shown);
@@ -160,6 +161,11 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
             var own = TaskManagers.Where(each => desktops.Contains(each.Desktop, StringComparer.OrdinalIgnoreCase));
             parts.Channel.Click = Now;
             parts.Channel.Start(own.Concat(TaskManagers).Select(each => each.Program).FirstOrDefault(Installed) ?? TaskManagers[0].Program);
+        }
+        else if (entry == MenuEntry.Busiest)
+        {
+            parts.Channel.Click = Now;
+            parts.Window.OpenProcesses(overlay, ProgramSort.Cpu);
         }
         else if (entry == MenuEntry.CopyImage && (_choosing ?? overlay) is var surface && surface < overlays.Count && overlays[surface].Png() is { } png)
         {

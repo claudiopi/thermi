@@ -8,6 +8,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
+using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 using Thermi.MacOS.Hotkeys;
@@ -51,6 +52,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
             Screens = parts.Screens().Screens,
             CanCopy = shown is { } on ? overlays[on].Painted is not null : overlays.Any(each => each.Painted is not null),
             CanMirror = false,
+            CanListProcesses = true,
         };
         var rows = shown is { } at ? Menus.OfOverlay(place.Config, at, state, item, fromTray) : Menus.Thermis(place.Config, state);
         return Built(rows, place, shown, submenu: false);
@@ -116,6 +118,10 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         else if (entry == MenuEntry.StartSensors)
         {
             Register();
+        }
+        else if (entry == MenuEntry.Busiest)
+        {
+            parts.Window.OpenProcesses(overlay, ProgramSort.Cpu);
         }
     }
 
