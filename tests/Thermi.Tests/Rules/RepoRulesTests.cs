@@ -261,7 +261,7 @@ public sealed partial class RepoRulesTests
         string[] mayJoin = [.. edits, "Read", "Grep", "Glob"];
         var both = Briefs()
             .Select(brief => (brief.Path, Tools: (brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..] ?? "")
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(tool => tool.Trim('\'', '"')).ToArray()))
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(tool => tool.Trim('\'', '"', '[', ']')).ToArray()))
             .Where(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*") || (brief.Tools.Intersect(edits).Any() && brief.Tools.Except(mayJoin).Any()))
             .Select(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*")
                 ? $"{brief.Path} names its tools on no one line, so they may be every tool"
@@ -270,10 +270,12 @@ public sealed partial class RepoRulesTests
         AssertNone(both, "give it the files to edit and leave the checks to its author");
     }
 
-    // Each agent's brief, its front matter alone, in any folder under .claude/agents, as Claude Code loads them.
+    // Each agent's brief, its front matter alone, in any folder under .claude/agents, as Claude Code loads them; a brief
+    // that opens with none has none.
     private static IEnumerable<(string Path, string[] Lines)> Briefs() =>
         Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md", SearchOption.AllDirectories)
-            .Select(file => (Relative(file), File.ReadLines(file).Skip(1).TakeWhile(line => line != "---").ToArray()));
+            .Select(file => (Relative(file), File.ReadAllLines(file)))
+            .Select(brief => (brief.Item1, brief.Item2.FirstOrDefault() == "---" ? brief.Item2.Skip(1).TakeWhile(line => line != "---").ToArray() : []));
 
     [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NuGetWarning();
