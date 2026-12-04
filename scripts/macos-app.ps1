@@ -80,9 +80,12 @@ $locked = @('--locked-mode', '--nologo', '-v', 'quiet')
 
 function Build-App {
     $project = Join-Path $root 'src' 'Thermi.MacOS'
+    $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
+    # Built whole again: a measured run of the tests that was stopped leaves its rewritten code in the bundle
+    # (scripts/macos-coverage.ps1), which an incremental build would keep.
+    Remove-Item $built -Recurse -Force -ErrorAction Ignore
     Invoke-Native 'Restoring Thermi.MacOS' { dotnet restore $project @locked }
     Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @channel }
-    $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
     # thermi's license and the notices of what ships, with each license's text, inside the bundle, which seals them, as

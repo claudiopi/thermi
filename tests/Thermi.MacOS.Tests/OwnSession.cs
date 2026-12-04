@@ -175,25 +175,42 @@ internal sealed class OwnSession : IAsyncDisposable
 
         // launchd starts again an agent loaded from the session's home, after the session as before it.
         var agents = Path.Combine(Home, "Library", "LaunchAgents");
-        if (_onScreen && Directory.Exists(agents))
+        if (_onScreen)
         {
-            var (gui, user) = await DomainsAsync(CancellationToken.None).ConfigureAwait(false);
-            foreach (var plist in Directory.EnumerateFiles(agents, "*.plist"))
+            if (Directory.Exists(agents))
             {
-                await KeepLaunchdsViewAsync(Path.GetFileNameWithoutExtension(plist), gui, user).ConfigureAwait(false);
+                var (gui, user) = await DomainsAsync(CancellationToken.None).ConfigureAwait(false);
+                foreach (var plist in Directory.EnumerateFiles(agents, "*.plist"))
+                {
+                    await KeepLaunchdsViewAsync(Path.GetFileNameWithoutExtension(plist), gui, user).ConfigureAwait(false);
 
-                // An agent is in one domain or the other; launchctl refuses the one it is not in, and that is all.
-                await RunAsync("launchctl", ["bootout", gui, plist]).ConfigureAwait(false);
-                await RunAsync("launchctl", ["bootout", user, plist]).ConfigureAwait(false);
+                    // An agent is in one domain or the other; launchctl refuses the one it is not in, and that is all.
+                    await RunAsync("launchctl", ["bootout", gui, plist]).ConfigureAwait(false);
+                    await RunAsync("launchctl", ["bootout", user, plist]).ConfigureAwait(false);
+                }
             }
 
-            // The window the overlay's agent started outlives it, in a session of its own, and would hear the next test's
-            // overlay: what of this build's thermi still runs ends, which never names the person's own.
-            await RunAsync("pkill", ["-f", $"^{Built.Thermi}"]).ConfigureAwait(false);
+            await EndThermiAsync().ConfigureAwait(false);
             await EndStartedAsync().ConfigureAwait(false);
         }
 
         _folder.Delete(recursive: true);
+    }
+
+    // The window an overlay started outlives it, in a session of its own, and would hear the next test's overlay: what of
+    // this build's thermi still runs, which never names the person's own, is sent SIGTERM and killed once it outlived
+    // Patience, before the session's folders go, which its end may still write in.
+    private async Task EndThermiAsync()
+    {
+        var thermi = $"^{Built.Thermi}";
+        await RunAsync("pkill", ["-f", thermi]).ConfigureAwait(false);
+        var since = TimeProvider.System.GetTimestamp();
+        while ((await RunAsync("pgrep", ["-f", thermi]).ConfigureAwait(false)).Exit == 0 && TimeProvider.System.GetElapsedTime(since) < Patience)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200), TimeProvider.System).ConfigureAwait(false);
+        }
+
+        await RunAsync("pkill", ["-KILL", "-f", thermi]).ConfigureAwait(false);
     }
 
     // What launchd says of an agent of the session's, its runs and last exit among it, for a person to see where the CI
@@ -211,7 +228,7 @@ internal sealed class OwnSession : IAsyncDisposable
     }
 
     // On the screen each process gets SIGTERM first, as launchd does, so the app's end-of-process coverage is written; a plain
-    // session may not start kill, so it kills at once.
+    // session may not start kill, so it kills at once. What a process started past its group, EndThermiAsync ends.
     private async Task EndStartedAsync()
     {
         Process[] started = [.. Enumerable.Reverse(_started)];

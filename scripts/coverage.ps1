@@ -1,5 +1,6 @@
 # Dot-sourced by the check and the stats: what each test project measures, and the app's coverage from the Windows,
-# Linux and macOS tests' reports, which each test process writes of its own; a line or branch that any of them ran counts once.
+# Linux and macOS tests' reports, which each test process writes of its own, and on a Mac coverlet's console of what the
+# app the tests start ran (scripts/macos-coverage.ps1); a line or branch that any of them ran counts once.
 
 # The assemblies each test project measures, each with the project it is built from, as the dashboard names it: thermi
 # and thermi-sensors are each OS's own. Thermi.Tests measures what it runs of the shared code and the tools, not the app,
