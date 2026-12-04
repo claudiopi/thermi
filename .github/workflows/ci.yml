@@ -54,6 +54,10 @@ jobs:
           # A pull request's run checks out GitHub's merge of it into its base, whose two parents tell what it changes; a
           # push to main, its commit and the one before, whose run a narrowed pull request's run stands on.
           fetch-depth: 2
+      # A pull request plans with its base's scripts, never its own: one that edited them could plan its jobs away and
+      # still pass CI gate. Its own projects stay, whose references say what its files reach.
+      - if: github.event_name == 'pull_request'
+        run: git checkout HEAD^1 -- scripts
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
