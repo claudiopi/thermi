@@ -9,11 +9,13 @@ namespace Thermi.Tests.Shared;
 internal sealed class SessionProcess
 {
     private readonly Process _process;
+    private readonly string _program;
 
-    public SessionProcess(Process process)
+    /// <summary>Reads <paramref name="process"/>, named <paramref name="program"/> where it started through another, as a scope's.</summary>
+    public SessionProcess(Process process, string? program = null)
     {
         _process = process;
-        var program = Path.GetFileName(process.StartInfo.FileName);
+        _program = program = Path.GetFileName(program ?? process.StartInfo.FileName);
         Error = new Lines(process.StandardError, program);
         Out = new Lines(process.StandardOutput, program, Error);
     }
@@ -57,5 +59,5 @@ internal sealed class SessionProcess
     public async Task<string> ReadyAsync(CancellationToken cancel) =>
         await Out.ReadLineAsync(cancel).ConfigureAwait(false)
             ?? throw new InvalidOperationException(
-                $"{_process.StartInfo.FileName} ended before it was ready: {await Error.ToEndAsync(cancel).ConfigureAwait(false)}");
+                $"{_program} ended before it was ready: {await Error.ToEndAsync(cancel).ConfigureAwait(false)}");
 }

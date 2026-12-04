@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Sensors;
 
 namespace Thermi.Linux.Tests;
 
@@ -86,7 +87,7 @@ internal sealed partial class OwnSession : IAsyncDisposable
     }
 
     public static string PersonsRuntimeFolder { get; } =
-        $"/run/user/{int.Parse(Uid().Match(File.ReadAllText("/proc/self/status")).Groups["id"].Value, CultureInfo.InvariantCulture)}";
+        $"/run/user/{SocketFeed.OwnUserId() ?? throw new InvalidOperationException("The test's own user id cannot be read.")}";
 
     public string Home { get; }
 
@@ -144,13 +145,13 @@ internal sealed partial class OwnSession : IAsyncDisposable
             var text = BusConfig.Replace("LISTEN", BusAddress, StringComparison.Ordinal).Replace("SERVICES", _services, StringComparison.Ordinal);
             await File.WriteAllTextAsync(config, text, cancel).ConfigureAwait(false);
             string[] daemon = [$"--config-file={config}", "--nofork", "--nopidfile", "--print-address"];
-            var bus = new SessionProcess(Launch("dbus-daemon", daemon, null));
+            var bus = new SessionProcess(Launch("dbus-daemon", daemon, null), "dbus-daemon");
             // It prints its address once it listens.
             await bus.ReadyAsync(cancel).ConfigureAwait(false);
             _busListens = true;
         }
 
-        return new SessionProcess(Launch(program, args, environment));
+        return new SessionProcess(Launch(program, args, environment), program);
     }
 
     /// <summary>
@@ -345,12 +346,13 @@ internal sealed partial class OwnSession : IAsyncDisposable
             start.Environment.Remove(name);
         }
 
-        // systemd-run finds the person's manager by the runtime folder; env hands the program the session's. Both run it in
-        // their own process, so the process started is the program's.
+        // systemd-run finds the person's manager by the runtime folder; env hands the program the session's, and drops the
+        // variable systemd-run adds. Both run it in their own process, so the process started is the program's.
         IEnumerable<string> command = args;
         if (InLogindSession)
         {
-            command = ["--user", "--scope", "--quiet", "--collect", "--", "env", $"XDG_RUNTIME_DIR={start.Environment["XDG_RUNTIME_DIR"]}", program, .. args];
+            string[] scope = ["--user", "--scope", "--quiet", "--collect", "--"];
+            command = [.. scope, "env", "-u", "INVOCATION_ID", $"XDG_RUNTIME_DIR={start.Environment["XDG_RUNTIME_DIR"]}", program, .. args];
             start.Environment["XDG_RUNTIME_DIR"] = PersonsRuntimeFolder;
         }
 
@@ -366,7 +368,4 @@ internal sealed partial class OwnSession : IAsyncDisposable
 
     [GeneratedRegex(@"/session-[^/]+\.scope$", RegexOptions.Multiline | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SessionScope();
-
-    [GeneratedRegex(@"^Uid:\s+(?<id>\d+)", RegexOptions.Multiline | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex Uid();
 }
