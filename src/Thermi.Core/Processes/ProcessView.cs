@@ -12,7 +12,7 @@ namespace Thermi.Core.Processes;
 public sealed record ProcessView(
     IReadOnlyList<ProgramView> Programs, IReadOnlyList<ProgramView> Kept, ProgramSort Sort, bool Measured, bool OwnOnly, bool Raised)
 {
-    /// <summary>How many programs the person may end the page lists.</summary>
+    /// <summary>How many programs the person may end the page lists by a measure.</summary>
     public const int Shown = 15;
 
     /// <summary>How many kept from an end it lists below them.</summary>
@@ -29,14 +29,16 @@ public sealed record ProcessView(
     /// </summary>
     public static ProcessView Of(ProgramCount count, ProgramSort sort, bool measured, bool raised, long memory, ValueFormat format)
     {
+        // By name, every program, as the person looks for one; by a measure, the busiest.
+        var (yours, kept) = sort == ProgramSort.Name ? (int.MaxValue, int.MaxValue) : (ProcessView.Shown, KeptShown);
         ProgramView Shown(BusyProgram program)
         {
             return ProgramOf(program, measured, memory, format);
         }
 
         return new(
-            [.. count.Programs.Where(program => program.Kept is null).Take(ProcessView.Shown).Select(Shown)],
-            [.. count.Programs.Where(program => program.Kept is not null).Take(KeptShown).Select(Shown)],
+            [.. count.Programs.Where(program => program.Kept is null).Take(yours).Select(Shown)],
+            [.. count.Programs.Where(program => program.Kept is not null).Take(kept).Select(Shown)],
             sort,
             measured,
             count.OwnOnly,
@@ -63,3 +65,17 @@ public sealed record ProcessView(
 /// </summary>
 public sealed record ProgramView(
     string Name, double Cpu, string CpuText, double Memory, string MemoryText, int Processes, KeptFromEnd? Kept);
+
+/// <summary>
+/// How a program shows beside its name: its icon as a PNG's data URL, and the title its maker gave it, as "Google Chrome"
+/// for <c>chrome</c>; each null where it has none, or the title only says its name again.
+/// </summary>
+public sealed record ProgramFace(string? Icon, string? Title)
+{
+    /// <summary>The title worth showing beside <paramref name="name"/>: none that is blank or its name again.</summary>
+    public static string? TitleOf(string? title, string name) =>
+        title?.Trim() is { Length: > 0 } shown && !shown.Equals(name, StringComparison.OrdinalIgnoreCase)
+            && !shown.Equals(name + ".exe", StringComparison.OrdinalIgnoreCase)
+            ? shown
+            : null;
+}

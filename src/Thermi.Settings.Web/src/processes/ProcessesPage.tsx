@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from 'react';
-import type { Bridge, ProcessView, ProgramSort, ProgramView } from '../bridge/bridge.g';
+import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView } from '../bridge/bridge.g';
 import { bridge, useBridgeRead } from '../bridge/useWindow';
 import { Button, Card, Dialog, Icon } from '../kit';
 import { useNews } from '../status/useNews';
@@ -33,26 +33,56 @@ function Share({ share, text, level }: { share: number; text: string; level: str
   );
 }
 
+// Each program's face, asked once while the window is open: a program's file keeps its icon and title.
+const faces = new Map<string, ProgramFace>();
+
+/** A program's face, once C# read it from the program's file, which takes a moment the first time. */
+function useFace(name: string): ProgramFace | null {
+  const [face, setFace] = useState<ProgramFace | null>(faces.get(name) ?? null);
+  // A row keeps its program's name, so a face is asked once for each row.
+  useEffect(() => {
+    if (faces.has(name)) return;
+    let live = true;
+    void bridge()
+      ?.programFace(name)
+      .then((read) => {
+        if (read !== null) faces.set(name, read);
+        if (live) setFace(read);
+      });
+    return () => {
+      live = false;
+    };
+  }, [name]);
+  return face;
+}
+
+/** A program's icon, or its initial on its own hue where it has none, and its title with its name beside, or its name. */
+function ProgramName({ name }: { name: string }) {
+  const face = useFace(name);
+  return (
+    <span className="t-proc-name-in">
+      {face?.icon ? (
+        <span className="t-proc-icon" aria-hidden="true" style={{ backgroundImage: `url(${face.icon})` }} />
+      ) : (
+        <span className="t-proc-mark" aria-hidden="true" style={{ '--t-proc-hue': hueOf(name) } as CSSProperties}>
+          {[...name][0]?.toUpperCase()}
+        </span>
+      )}
+      <span className="t-proc-name-text">
+        {face?.title ?? name}
+        {face?.title && <span className="t-proc-codename">{name}</span>}
+      </span>
+    </span>
+  );
+}
+
 /** One program: its mark and name, its CPU and memory as bars, its processes, and its End or why not. */
 function ProgramRow({ program, onEnd }: { program: ProgramView; onEnd: (program: ProgramView) => void }) {
   const t = useText();
   return (
     <tr>
       <th scope="row" className="t-proc-name" title={program.name}>
-        <span className="t-proc-name-in">
-          <span
-            className="t-proc-mark"
-            aria-hidden="true"
-            style={
-              {
-                '--t-proc-hue': hueOf(program.name),
-              } as CSSProperties
-            }
-          >
-            {[...program.name][0]?.toUpperCase()}
-          </span>
-          <span className="t-proc-name-text">{program.name}</span>
-        </span>
+        <ProgramName name={program.name} />
       </th>
       <td className="t-proc-num">
         <Share share={program.cpu} text={program.cpuText} level={levelOf(program.cpu)} />
@@ -84,8 +114,9 @@ function ProgramTable(props: {
 }) {
   const t = useText();
   const { label, programs, sort, onSort, onEnd } = props;
+  // By name A to Z, by a measure the busiest first.
   const header = (by: ProgramSort, key: TextKey) => (
-    <th scope="col" className="t-proc-num" aria-sort={sort === by ? 'descending' : 'none'}>
+    <th scope="col" className={by === 'name' ? undefined : 't-proc-num'} aria-sort={sort !== by ? 'none' : by === 'name' ? 'ascending' : 'descending'}>
       <button type="button" className="t-proc-sort" aria-pressed={sort === by} onClick={() => onSort(by)}>
         {t(key)}
         <Icon name="arrowDown" className="t-proc-arrow" />
@@ -104,7 +135,7 @@ function ProgramTable(props: {
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">{t('UiText.ProcessName')}</th>
+            {header('name', 'UiText.ProcessName')}
             {header('cpu', 'UiText.ProcessCpu')}
             {header('memory', 'UiText.ProcessMemory')}
             <th scope="col" className="t-proc-num">

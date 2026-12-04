@@ -7,12 +7,13 @@ using Thermi.Core.Translations;
 
 namespace Thermi.Core.Processes;
 
-/// <summary>The measure the busiest are sorted by, which the page offers as its choices.</summary>
+/// <summary>What the busiest are sorted by: their CPU or memory, the busiest first, or their names, to find one.</summary>
 [Translated]
 public enum ProgramSort
 {
     Cpu,
     Memory,
+    Name,
 }
 
 /// <summary>
@@ -57,9 +58,9 @@ public static class BusyPrograms
             .GroupBy(process => RowOf(process, AppOf(process, now, os), os), Comparer(os))
             .Select(row => Row(row.Key, [.. row], AppOf(row.First(), now, os), os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0))
             .Where(row => row.Cpu > 0 || row.Memory > 0);
-        var sorted = by == ProgramSort.Cpu
-            ? rows.OrderByDescending(row => row.Cpu).ThenByDescending(row => row.Memory)
-            : rows.OrderByDescending(row => row.Memory).ThenByDescending(row => row.Cpu);
+        var sorted = by == ProgramSort.Cpu ? rows.OrderByDescending(row => row.Cpu).ThenByDescending(row => row.Memory)
+            : by == ProgramSort.Memory ? rows.OrderByDescending(row => row.Memory).ThenByDescending(row => row.Cpu)
+            : rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase);
         return new ProgramCount([.. sorted.ThenBy(row => row.Name, StringComparer.Ordinal).Take(count)], os == HostOs.MacOS);
     }
 

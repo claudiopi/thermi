@@ -98,6 +98,9 @@ public interface IWindowBridge
     /// </summary>
     Task<int?> EndProgram(string name);
 
+    /// <summary>The icon and title of the busiest program the page last showed by <paramref name="name"/>, or null for one it did not.</summary>
+    Task<Processes.ProgramFace?> ProgramFace(string name);
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 

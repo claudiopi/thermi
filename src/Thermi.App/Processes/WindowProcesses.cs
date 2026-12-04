@@ -14,6 +14,9 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
+    // Each program's face, read once: a program's file does not change its icon or title while thermi runs.
+    private readonly Dictionary<string, ProgramFace> _faces = [];
+
     private (ProcessListing Listing, long At)? _last;
     private ProgramCount? _count;
 
@@ -61,6 +64,24 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         }
 
         return ProgramEnd.NotEnded(plan, outcomes);
+    }
+
+    /// <summary>The icon and title of the program the last view named <paramref name="name"/>, or null for one it did not.</summary>
+    public ProgramFace? Face(string name)
+    {
+        if (_faces.TryGetValue(name, out var known))
+        {
+            return known;
+        }
+
+        if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name) is not { } program)
+        {
+            return null;
+        }
+
+        var file = program.Processes.Select(processes.FileOf).FirstOrDefault(each => each is not null);
+        var icon = file?.Icon is { } png ? "data:image/png;base64," + Convert.ToBase64String(png) : null;
+        return _faces[name] = new ProgramFace(icon, ProgramFace.TitleOf(file?.Title, name));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Ending {Program}'s process {Id}")]

@@ -361,7 +361,12 @@ export interface ProcessView {
   raised: boolean;
 }
 
-export type ProgramSort = 'cpu' | 'memory';
+export interface ProgramFace {
+  icon?: string;
+  title?: string;
+}
+
+export type ProgramSort = 'cpu' | 'memory' | 'name';
 
 export interface ProgramView {
   name: string;
@@ -574,6 +579,7 @@ export interface Bridge {
   runningApps(): Promise<RunningApp[]>;
   processes(sort: ProgramSort | null): Promise<ProcessView | null>;
   endProgram(name: string): Promise<number | null>;
+  programFace(name: string): Promise<ProgramFace | null>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

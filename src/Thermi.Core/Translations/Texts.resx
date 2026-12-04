@@ -3222,6 +3222,9 @@
   <data name="ProgramSort.Cpu" xml:space="preserve">
     <value>CPU</value>
   </data>
+  <data name="ProgramSort.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
   <data name="ProgramSort.Memory" xml:space="preserve">
     <value>Memory</value>
   </data>

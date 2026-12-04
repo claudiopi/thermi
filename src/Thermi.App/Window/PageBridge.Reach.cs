@@ -19,6 +19,8 @@ internal partial class PageBridge
 
     public Task<int?> EndProgram(string name) => Task.FromResult(_processes.End(name));
 
+    public Task<ProgramFace?> ProgramFace(string name) => Task.FromResult(_processes.Face(name));
+
     public Task Open(Opened what)
     {
         var target = LinkOf(what, _start.SettingsPath, _host.Desktop.Os == HostOs.Linux);

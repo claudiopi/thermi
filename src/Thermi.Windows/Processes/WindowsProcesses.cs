@@ -1,8 +1,12 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using Thermi.App.Processes;
 using Thermi.Core.Bridge;
 using Thermi.Core.Processes;
 using Thermi.Windows.Ui;
+using Thermi.Windows.Win32;
 using Windows.Wdk.System.SystemInformation;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -14,7 +18,7 @@ namespace Thermi.Windows.Processes;
 /// <summary>
 /// Windows' processes as Task Manager reads them: every process's CPU time, working set, parent and start from one call,
 /// without opening any, so a service counts too; whether Windows grants this process the right to end each; and an end on
-/// one handle, checked by its start first.
+/// one handle, checked by its start first; and each program's icon and title, from its file.
 /// </summary>
 internal sealed class WindowsProcesses : IProcesses
 {
@@ -24,6 +28,7 @@ internal sealed class WindowsProcesses : IProcesses
     private const int UserTimeAt = 32;
     private const int KernelTimeAt = 40;
     private const int FirstSize = 1 << 20;
+    private const int IconSize = 64;
 
     public HostOs Os => HostOs.Windows;
 
@@ -62,6 +67,31 @@ internal sealed class WindowsProcesses : IProcesses
         }
 
         return PInvoke.TerminateProcess(handle, 1) ? EndOutcome.Ended : EndOutcome.Refused;
+    }
+
+    public ProgramFile? FileOf(ListedProcess process)
+    {
+        if (HiddenWindow.PathOf((uint)process.Id) is not { } path)
+        {
+            return null;
+        }
+
+        return new ProgramFile(IconOf(path), FileVersionInfo.GetVersionInfo(path).FileDescription);
+    }
+
+    // The icon Explorer shows for the file, at 64 pixels so it stays sharp on a scaled screen, none for a file without one.
+    private static byte[]? IconOf(string path)
+    {
+        using var icon = Icon.ExtractIcon(path, 0, IconSize);
+        if (icon is null)
+        {
+            return null;
+        }
+
+        using var bitmap = icon.ToBitmap();
+        using var png = new MemoryStream();
+        bitmap.Save(png, ImageFormat.Png);
+        return png.ToArray();
     }
 
     // The whole list, in a buffer grown until it fits, as processes start while it is read.

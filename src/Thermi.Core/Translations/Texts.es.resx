@@ -3276,6 +3276,9 @@
     <value>CPU</value>
     <comment>An abbreviation Spanish uses as is.</comment>
   </data>
+  <data name="ProgramSort.Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
   <data name="ProgramSort.Memory" xml:space="preserve">
     <value>Memoria</value>
   </data>
