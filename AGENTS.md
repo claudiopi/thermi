@@ -123,7 +123,7 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | Every answer of the agents' contract validates against its schema, and a schema only grows. | `ContractTests` |
 | `THIRD-PARTY-NOTICES.md` lists every package that ships, NuGet and npm, with its license, and each license's text with every copyright line. Every Windows build and MSI carries it and `LICENSE` beside the programs, as the Linux packages do, and the Mac's `thermi.app` inside its bundle. | `scripts/notices.ps1 -Check` in `scripts/check.ps1`; `Assert-Notices` in `scripts/publish.ps1`; `PackageTests` for the Mac's app |
 | thermi's version lives only in `Directory.Build.props`, and About shows it. | `BridgeContractTests` |
-| Every agent brief pins its model, and one that edits names only tools that read and edit: its caller runs the checks. | `RepoRulesTests` |
+| Every agent brief pins its model, and one that edits names on one tools line only tools that read and edit: its caller runs the checks. | `RepoRulesTests` |
 | Every text a user reads is a member of an enum marked `[Translated]`, and every translation has every text of the English one, with the same blanks, and no others. None is blank or names the driver's product, and one left as English says why in its comment. | `RepoRulesTests` |
 | A spec is a folder with `spec.md`, `tasks.md` and `acceptance.json`. Every check is a real test (once approved), and `done` means every step passes. Every requirement has an acceptance step, or a line under it naming the check of `docs/RELEASES.md` or the hardware report's item that covers what no test can. | `RepoRulesTests` |
 | PR titles follow Conventional Commits (they become the squash commit). | CI `pr-title` |

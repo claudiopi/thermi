@@ -252,8 +252,8 @@ public sealed partial class RepoRulesTests
 
     // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
     // a command, itself or through an agent it starts, would build and test on the PC it was called on, which may be busy
-    // with other work. So a brief that edits names, on one tools line, only tools that read and edit; one that names none
-    // there may get every tool.
+    // with other work. So a brief that edits names, on one tools line, only tools that read and edit. One with no tools line
+    // or *, which gets every tool, or with its tools as a list, which this does not read, fails too.
     [Fact]
     public void AnAgentThatEditsRunsNoShell()
     {
@@ -261,10 +261,10 @@ public sealed partial class RepoRulesTests
         string[] mayJoin = [.. edits, "Read", "Grep", "Glob"];
         var both = Briefs()
             .Select(brief => (brief.Path, Tools: (brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..] ?? "")
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
-            .Where(brief => brief.Tools.Length == 0 || (brief.Tools.Intersect(edits).Any() && brief.Tools.Except(mayJoin).Any()))
-            .Select(brief => brief.Tools.Length == 0
-                ? $"{brief.Path} names no tool on its tools line"
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(tool => tool.Trim('\'', '"')).ToArray()))
+            .Where(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*") || (brief.Tools.Intersect(edits).Any() && brief.Tools.Except(mayJoin).Any()))
+            .Select(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*")
+                ? $"{brief.Path} names its tools on no one line, so they may be every tool"
                 : $"{brief.Path} may edit and run {string.Join(", ", brief.Tools.Except(mayJoin))}");
 
         AssertNone(both, "give it the files to edit and leave the checks to its author");

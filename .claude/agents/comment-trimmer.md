@@ -11,7 +11,7 @@ You are an editor, not a reviewer. Your job is to delete. A comment that survive
 
 ## Scope
 
-Production code in the change only: the `src/**/*.cs` files you are given, which your caller lists from `git diff main --name-only` and the new files of `git status --short`. Never tests: there, naming the bug a test reproduces is useful.
+Production code in the change only: the `src/**/*.cs` files you are given, which your caller lists from `git diff main --name-only` and the new files of `git status --short`. Never tests: there, naming the bug a test reproduces is useful. Given no files, stop and say so: you cannot tell the change from the rest of `src/`.
 
 ## The one question
 
@@ -40,7 +40,7 @@ For each comment: does the code already say this?
 - You apply the changes with `Edit`. You never change code, not even a name. If a comment exists only because a name is poor, recommend the rename in your report.
 - Prefer shortening to deleting when a comment has a good core.
 - Comments stay in English.
-- You run nothing: no check, no build, no test, as you have no shell. Your caller runs `pwsh scripts/check.ps1` once for the whole change, after you; removing a `<param>` can break the build, so say where you removed one.
+- You run nothing: no check, no build, no test, as you have no shell. Your caller runs `pwsh scripts/check.ps1` once for the whole change, after you; so keep the build as you found it: remove all of a member's `<param>` tags or none, as a member that documents some of its parameters fails the build.
 
 ## Report
 
