@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Thermi.Core.Agents;
@@ -206,6 +207,8 @@ public sealed partial class OverlayTests
         File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
         File.Delete(Settings.PathOf(desktop.Session));
         var repeated = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
+        var logged = Path.Combine(desktop.Session.Variables["XDG_STATE_HOME"], "thermi", "thermi.log");
+        var before = new FileInfo(logged).Length;
         var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
         var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
         var where = await Traced.FirstAsync(first.Error, Traced.ExtensionUnread, cancel);
@@ -214,6 +217,10 @@ public sealed partial class OverlayTests
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
+        // The window opens with no call to an extension the Shell has yet to run, as at each sign-in before GNOME loads it.
+        await Traced.FirstAsync(first.Error, Traced.WindowShown, cancel);
+        var log = Encoding.UTF8.GetString((await File.ReadAllBytesAsync(logged, cancel))[(int)before..]);
+        Assert.DoesNotContain(" ERR ", log, StringComparison.Ordinal);
         first.Kill();
         await first.WaitForExitAsync(cancel);
         await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);

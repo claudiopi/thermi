@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -49,6 +50,10 @@ public sealed class HandOverTests
         var about = JsonNode.Parse((await session.RunAsync(cli, ["status", "--schema", "1"], cancel: cancel)).Out)!;
 
         Assert.NotEqual(first, await units.SystemctlAsync(["show", "-p", "MainPID", "--value", "thermi.service"], cancel));
+        // No overlay shows from the old one's end until the new one's start, so systemd starts it again at once.
+        var ended = await MonotonicAsync(units, "ActiveExitTimestampMonotonic", cancel);
+        var restarted = await MonotonicAsync(units, "ExecMainStartTimestampMonotonic", cancel);
+        Assert.InRange(restarted - ended, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         Assert.Single(await units.ProcessesAsync(cancel));
         Assert.NotEqual(window.Id, Assert.Single(windows).Process);
         // The new files run: their version, which status reads from Core as About does; the channel and the system's
@@ -78,6 +83,11 @@ public sealed class HandOverTests
         await window.WaitForExitAsync(cancel);
         Assert.Equal(0, window.ExitCode);
     }
+
+    // A moment of thermi.service's, which systemd says in microseconds of the monotonic clock.
+    private static async Task<TimeSpan> MonotonicAsync(UserUnits units, string property, CancellationToken cancel) =>
+        TimeSpan.FromMicroseconds(long.Parse(
+            await units.SystemctlAsync(["show", "-p", property, "--value", "thermi.service"], cancel), CultureInfo.InvariantCulture));
 
     // Both packages' program files from the packed tarball in <paramref name="packages"/>, as they install them in
     // /usr/lib/thermi, put in <paramref name="to"/>; replacing what is there, each renamed over its old one, as dpkg does.
