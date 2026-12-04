@@ -102,8 +102,7 @@ public sealed class RealPageTests
     /// The walk through A200's messages to the window, woken by a Win32 timer that only wakes the loop: once the page has
     /// told the overlay anything, so it runs, each step's message goes to the window, and the next once the page told what
     /// that one should. The test's clock moves on at each tick, for the window's throttle of what it tells; 600 ticks from
-    /// before the page starts, 30 s or more as Windows rounds a timer up, end the walk, the page's start included. It
-    /// writes where it is as it goes, so a walk the test ends says where it hung.
+    /// before the page starts, 30 s or more as Windows rounds a timer up, end the walk, the page's start included.
     /// </summary>
     private sealed class PageWalk(List<(WindowMessage Sent, Edited? Then)> steps, FakeTimeProvider clock, string told, ListLogger log)
     {
