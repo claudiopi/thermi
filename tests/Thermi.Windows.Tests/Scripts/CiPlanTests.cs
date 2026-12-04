@@ -11,6 +11,7 @@ namespace Thermi.Windows.Tests.Scripts;
 public sealed class CiPlanTests : IDisposable
 {
     private const string Every = "core,windows,windows-alone,linux-core,linux,macos,macos-app,web,web-linux,msi,security,stats";
+    private const string Docs = "core,linux-core,web,security,stats";
 
     private static readonly string Plan = Path.Combine(TestRecordings.RepoRoot(), "scripts", "ci-plan.ps1");
 
@@ -24,12 +25,23 @@ public sealed class CiPlanTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     // Docs anywhere but src/, specs and agents' briefs too; the notices, which their own check reads, and a project's
-    // README, which a package may carry; the page with docs, whose jobs are all; and nothing git could tell.
+    // README, which a package may carry; the page with docs, whose jobs are all; one OS's code with its tests and the test
+    // count; two OSes'; what the Linux and macOS tests share; one OS's file another's project compiles; the page with an
+    // OS's code; and nothing git could tell.
     [Theory]
-    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", "core,linux-core,web,security,stats")]
+    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", Docs)]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
     [InlineData("src/Thermi.Client/README.md", "all", Every)]
     [InlineData("src/Thermi.Settings.Web/src/main.tsx;AGENTS.md", "page", Every)]
+    [InlineData(
+        "src/Thermi.Linux/Program.cs;src/Thermi.Gnome/extension.js;src/Thermi.Frames.Layer/layer.c;tests/Thermi.Linux.Tests/Program.cs;tests/test-count.json",
+        "linux",
+        "core,linux-core,linux,web,security,stats")]
+    [InlineData("src/Thermi.Trust/README.md;src/Thermi.MacOS.Cli/Program.cs", "macos,windows",
+        "core,windows,windows-alone,linux-core,macos,macos-app,web,msi,security,stats")]
+    [InlineData("tests/Shared/Bound.cs", "linux,macos", "core,linux-core,linux,macos,macos-app,web,security,stats")]
+    [InlineData("src/Thermi.Sensors.Windows/Updates/ManifestClient.cs", "all", Every)]
+    [InlineData("src/Thermi.Settings.Web/src/main.tsx;src/Thermi.Windows/Program.cs", "all", Every)]
     [InlineData("", "all", Every)]
     public async Task APullRequestRunsTheJobsItsFilesCanAffect(string files, string scope, string jobs)
     {

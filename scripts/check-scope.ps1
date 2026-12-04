@@ -14,10 +14,11 @@ $wholeCheck = @(
 # MSIs' pictures of the mark.
 $windowsReads = @('scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp')
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
-# is, the levers' script, the script that packs what they install, the recorded trees they replay and the settings files
-# they read.
+# is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install,
+# the recorded trees they replay and the settings files they read.
 $linuxReads = @(
-    'src/Thermi.Gnome/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
+    'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'tests/Thermi.Tests/Recordings/Trees/*',
+    'tests/Thermi.Tests/Configs/*'
 )
 # Read by the macOS tests as files: the levers' script, the Mac's recordings they replay and the settings files they read.
 $macReads = @('scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*')
