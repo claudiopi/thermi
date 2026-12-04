@@ -52,7 +52,7 @@ public sealed partial class DesktopTests
     [InlineData(MacWindow.FirstOpening)]
     [InlineData(MacWindow.InTheDock)]
     [InlineData(MacWindow.TextField, Skip = "On GitHub's runner, the keys typed into the search field after ⌘N land nowhere; cause not found")]
-    [InlineData(MacWindow.AboveTheOverlays, Skip = "On GitHub's runner, the window above the overlays differs from its picture by 10 pixels; cause not found")]
+    [InlineData(MacWindow.AboveTheOverlays)]
     [InlineData(MacWindow.NoOverlay)]
     public async Task TheWindowIsAMacWindow(MacWindow row)
     {
@@ -60,7 +60,8 @@ public sealed partial class DesktopTests
         await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
         var main = (await mac.MonitorsAsync(cancel))[0].Visible;
         var middle = new Position(main.X + (main.Width / 2), main.Y + (main.Height / 2));
-        var edited = OverlayConfig.First with { Position = new(main.X + 200, main.Y + 200) };
+        // Steady, as the overlay's picture is compared with a preview, which paints none of its history.
+        var edited = TestMac.Steady with { Position = new(main.X + 200, main.Y + 200) };
         await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [edited, edited with { Position = middle }] }, cancel);
         if (row == MacWindow.NoOverlay)
         {
@@ -175,7 +176,7 @@ public sealed partial class DesktopTests
     [Theory(Timeout = Bound.Test)]
     [InlineData(Look.Dark)]
     [InlineData(Look.IncreaseContrast)]
-    [InlineData(Look.OtherAccent, Skip = "On GitHub's runner, the overlay's picture does not change with the accent color; cause not found")]
+    [InlineData(Look.OtherAccent, Skip = "On GitHub's runner, the overlay's accent stays after AppleAccentColor and its notification; a Mac by hand to tell")]
     public async Task TheOverlayFollowsTheMacsLook(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;
