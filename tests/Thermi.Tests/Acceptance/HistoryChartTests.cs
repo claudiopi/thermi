@@ -28,13 +28,14 @@ public sealed class HistoryChartTests
 
     // A6: an item, the series its chart reads from the history and the offset added: a sensor by its id, a metric as the
     // history recorded it, a metric its overlay names a sensor for, a meter with an offset shown in °F, and sensors combined,
-    // which offer the last 10 minutes alone.
-    [Theory] // Rows: each a way an item names what it meters.
+    // which offer the last 10 minutes alone, as a metric does on a Mac, which keeps no history.
+    [Theory] // Rows: each a way an item names what it meters, and the one OS that keeps no history.
     [InlineData("sensor", Package, 0.0)]
     [InlineData("metric", "cpu.temperature", 0.0)]
     [InlineData("named", Ccd1, 0.0)]
     [InlineData("offset", "cpu.temperature", 2.0)]
     [InlineData("combined", null, 0.0)]
+    [InlineData("mac", null, 0.0)]
     public async Task AnItemsChartReadsItsMeterFromTheArchive(string kind, string? series, double offset)
     {
         var item = kind switch
@@ -47,7 +48,8 @@ public sealed class HistoryChartTests
         var unit = kind == "offset" ? TemperatureUnit.Fahrenheit : TemperatureUnit.Celsius;
         var history = await RecordedArchive.Folder(Now);
         using var settings = new SettingsFolder();
-        await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig { Overlays = [overlay], Temperature = unit }, history);
+        var os = kind == "mac" ? HostOs.MacOS : HostOs.Windows;
+        await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig { Overlays = [overlay], Temperature = unit }, history, os: os);
 
         var chart = await window.Bridge.SpanChart("it", new SpanAsk(ChartSpan.Hour, null, null, Width));
         var tenMinutes = await window.Bridge.Chart("it");

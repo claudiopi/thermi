@@ -1,5 +1,20 @@
 import { type Page } from '@playwright/test';
-import { expect, fakeOf, faultsInEveryMode, itemOf, openWindow, select, setFake, settingsOf, test, text, type ChartView, type SpanAsk } from './fakeBridge';
+import {
+  expect,
+  fakeOf,
+  fakeState,
+  faultsInEveryMode,
+  itemOf,
+  openWindow,
+  select,
+  setFake,
+  settingsOf,
+  test,
+  text,
+  windowWith,
+  type ChartView,
+  type SpanAsk,
+} from './fakeBridge';
 
 // The history in the window: an item's chart reaching back through it, and the Settings page's card. What C# answers for
 // each span is the oracle's, from a history recorded on the author's PC; these check what the page asks and that it shows
@@ -140,8 +155,9 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
   });
 });
 
-// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed.
-test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
+// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed; on a Mac, which keeps no history,
+// neither the card nor a chart's spans.
+test('TheHistoryCardTurnsItOffAndClears', async ({ page, context }) => {
   await openWindow(page);
   await page.keyboard.press('Control+Comma');
   const pane = page.getByRole('main');
@@ -179,4 +195,13 @@ test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
   const after = await size();
   expect(after).not.toBe(said);
   await expect(pane.getByText(after)).toBeVisible();
+
+  const mac = await windowWith(context, fakeState({ os: 'macos' }));
+  await select(mac, text('MetricName.CpuTemperature'));
+  await expect(mac.getByRole('slider', { name: text('UiText.WarningFrom') })).toBeVisible();
+  await expect(mac.getByRole('radio', { name: text('ChartSpan.Hour') })).toHaveCount(0);
+  await mac.keyboard.press('Meta+Comma');
+  await expect(mac.getByRole('heading', { name: text('UiText.SettingsPage') })).toBeVisible();
+  await expect(mac.getByRole('switch', { name: text('WindowText.HistoryField') })).toHaveCount(0);
+  await mac.close();
 });

@@ -2,6 +2,7 @@ using Thermi.App.Archive;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
+using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 
 namespace Thermi.Cli.Agents;
@@ -39,7 +40,9 @@ internal sealed partial class AgentCommands
                 Error: $"The history keeps no metric, sensor or item named {string.Join(", ", read.Answer.Unknown)}, or the item combines sensors.");
         }
 
-        var answer = read.Answer with { On = settings.History == HistoryMode.On, LastRecorded = store.LastRecorded(), Folder = store.Folder };
+        // A Mac's overlay records no history, whatever the settings say.
+        var on = settings.History == HistoryMode.On && environment.Os != HostOs.MacOS;
+        var answer = read.Answer with { On = on, LastRecorded = store.LastRecorded(), Folder = store.Folder };
         return request.Csv is { } csv ? await CsvAsync(csv, answer, read.Spans, stop) : new AgentReply(AgentExit.Done, AgentJson.Write(answer));
     }
 

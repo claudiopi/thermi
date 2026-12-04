@@ -132,9 +132,12 @@ export function levelAt(chart: ChartView, value: number): Level {
   return (below.at(-1) ?? chart.colors[0])?.level ?? 'normal';
 }
 
-/** The latest reading, where the chart pins its now: none where C# gives no text for it, on a span of the history or without a reading. */
+/**
+ * The latest second's reading, where the chart pins its now: none where C# gives no text for it, on a span of the history
+ * or without a reading, and none past a gap at its end, where an older reading would look live.
+ */
 export function latest(chart: ChartView): number | undefined {
-  return chart.nowText === null ? undefined : chart.readings.findLast((value): value is number => value !== null);
+  return chart.nowText === null ? undefined : (chart.readings.at(-1) ?? undefined);
 }
 
 /**

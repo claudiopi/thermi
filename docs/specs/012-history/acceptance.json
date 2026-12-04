@@ -53,9 +53,10 @@
     {
       "id": "A6",
       "covers": [
-        "R16"
+        "R16",
+        "R1"
       ],
-      "description": "Given a recorded archive and a table of items (a sensor, a metric, a metric its overlay names a sensor for, a meter with an offset shown in °F, combined sensors), when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item offers the last 10 minutes alone.",
+      "description": "Given a recorded archive and a table of items (a sensor, a metric, a metric its overlay names a sensor for, a meter with an offset shown in °F, combined sensors), and a metric on a Mac, when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item and the Mac's offer the last 10 minutes alone.",
       "check": "AnItemsChartReadsItsMeterFromTheArchive",
       "passes": true
     },
@@ -86,9 +87,10 @@
       "id": "A9",
       "covers": [
         "R11",
-        "R12"
+        "R12",
+        "R1"
       ],
-      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says the files refused it, and after a confirm the card says the size the bridge answers then.",
+      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says the files refused it, and after a confirm the card says the size the bridge answers then; and on a Mac neither the card nor an item's spans from the history show.",
       "check": "TheHistoryCardTurnsItOffAndClears",
       "passes": true
     },
@@ -114,9 +116,10 @@
     {
       "id": "A12",
       "covers": [
-        "R20"
+        "R20",
+        "R1"
       ],
-      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, when it last recorded, the folder it read, and whether each series was ever recorded.",
+      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, and on a Mac, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never on a Mac, when it last recorded, the folder it read, and whether each series was ever recorded.",
       "check": "TheHistorySaysWhyItIsEmpty",
       "passes": true
     },

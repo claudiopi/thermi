@@ -132,10 +132,11 @@ describe('the chart', () => {
 
   // Rows: the knobs held inside the plot at each end, and apart either way, are numbers and operands Stryker does not change.
   // The now's pill, at the latest reading, moves off a knob the least it can, the knobs staying put: under the critical's
-  // at 57 by 60, and under the warning's where the critical's holds it from going up.
+  // at 57 by 60, and under the warning's where the critical's holds it from going up. Bug: a reading before the latest
+  // second's gap looked live; it is no now, even where C# says one.
   test.each([
     { warning: 50, critical: 90, now: 55, tops: { warning: 66, critical: 26, now: 92 } },
-    { warning: 50, critical: 60, tops: { warning: 74, critical: 48, now: null } },
+    { warning: 50, critical: 60, now: 55, stale: true, tops: { warning: 74, critical: 48, now: null } },
     { warning: -50, critical: 150, now: 50, tops: { warning: 132, critical: 0, now: 66 } },
     { warning: null, critical: 60, now: 57, tops: { warning: null, critical: 56, now: 82 } },
     // A frame rate's critical is under its warning, and its knob stays under it.
@@ -143,10 +144,10 @@ describe('the chart', () => {
     // At the same value the critical's knob goes above a high meter's lines and under a low one's.
     { warning: 60, critical: 60, tops: { warning: 69, critical: 43, now: null } },
     { warning: 60, critical: 60, low: true, tops: { warning: 43, critical: 69, now: null } },
-  ] satisfies { warning: number | null; critical: number | null; now?: number; low?: boolean; tops: unknown }[])(
+  ] satisfies { warning: number | null; critical: number | null; now?: number; stale?: boolean; low?: boolean; tops: unknown }[])(
     'sets the knobs of $warning and $critical apart',
-    ({ warning, critical, now, low, tops }) => {
-      const latest = now === undefined ? { readings: [], nowText: null } : { readings: [now, null], nowText: String(now) };
+    ({ warning, critical, now, stale, low, tops }) => {
+      const latest = now === undefined ? { readings: [], nowText: null } : { readings: stale ? [now, null] : [null, now], nowText: String(now) };
       expect(knobTops(plot({ warning, critical, low: low ?? false, ...latest }))).toEqual(tops);
     },
   );

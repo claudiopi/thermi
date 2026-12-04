@@ -89,11 +89,15 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
 
     /// <summary>
     /// The item's chart: its meter's, or without a meter its own reading's with no lines; null for a reading that is no
-    /// number to draw, or a meter of a type that has no chart.
+    /// number to draw, or a meter of a type that has no chart. It reaches back through the history where one is kept: not on
+    /// a Mac, whose overlay records none.
     /// </summary>
     public ChartView? Chart(string id, ValueFormat format) =>
         ItemOf(editor.Config, id) is { } item && TenMinutes(item, format) is { } drawn
-            ? drawn with { Spans = OverlayOf(item) is { } overlay && ArchiveMeter.Of(item, overlay) is not null }
+            ? drawn with
+            {
+                Spans = host.Desktop.Os != HostOs.MacOS && OverlayOf(item) is { } overlay && ArchiveMeter.Of(item, overlay) is not null,
+            }
             : null;
 
     private ChartView? TenMinutes(ItemConfig item, ValueFormat format)
@@ -137,7 +141,8 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             said.Of(to),
             MeterChart.FiresMostly(history, warning, critical, scale.Low) && item.Threshold != defaults ? DefaultsText(defaults, scale.Kind, format) : null,
             start,
-            empty is null ? point(values[^1]) : null,
+            // Only this second's reading is now: one before a sensor went missing would look live where the overlay shows none.
+            empty is null && history is [.., { } latest] ? point(latest) : null,
             scale.Low);
     }
 

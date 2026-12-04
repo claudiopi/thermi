@@ -226,6 +226,7 @@ public enum WindowText
 
     /// <summary>What the card says when the history's folder or files refused the clear, and nothing was deleted.</summary>
     HistoryClearFailed,
+
     /// <summary>The window's menu bar on a Mac: its app menu's Quit, which closes the window alone.</summary>
     QuitWindow,
 
