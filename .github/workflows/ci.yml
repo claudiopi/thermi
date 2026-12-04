@@ -55,7 +55,8 @@ jobs:
           # push to main, its commit and the one before, whose run a narrowed pull request's run stands on.
           fetch-depth: 2
       # A pull request plans with its base's scripts, never its own: one that edited them could plan its jobs away and
-      # still pass CI gate. A plan broken on main is mended by a pull request that also drops this step.
+      # still pass CI gate. A plan broken on main is mended by a pull request that also drops this step and the test that
+      # pins it, CiPlanTests, and a later one restores both.
       - if: github.event_name == 'pull_request'
         run: git checkout --no-overlay HEAD^1 -- scripts
       - id: plan
