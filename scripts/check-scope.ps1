@@ -67,7 +67,9 @@ function Get-ChangedFiles([string]$Half, [string]$Tree, [string]$Base) {
 
 # Every project, the projects it references, through the files it imports too, and the files outside its folder it
 # compiles or copies.
+# Read once a run: the CI's plan asks for each file's scope apart.
 function Get-Projects([string]$Root) {
+    if ($script:projectsOf -and $script:projectsOf.Root -eq $Root) { return $script:projectsOf.Projects }
     $projects = @{}
     foreach ($file in git -C $Root ls-files '*.csproj') {
         $folder = Split-Path (Join-Path $Root $file) -Parent
@@ -89,6 +91,7 @@ function Get-Projects([string]$Root) {
             Links = @($links)
         }
     }
+    $script:projectsOf = @{ Root = $Root; Projects = $projects }
     $projects
 }
 
