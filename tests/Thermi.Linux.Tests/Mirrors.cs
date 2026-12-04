@@ -3,12 +3,13 @@ using System.Text.RegularExpressions;
 namespace Thermi.Linux.Tests;
 
 /// <summary>
-/// Where a container's package tool fetches from, and for how long, so that one mirror the PC cannot reach fails no test:
-/// apt would find none of the packages it asks for. Ubuntu's images fetch from the first that answers of the mirrors this
-/// PC's own apt uses, which on a CI runner its cloud keeps near, and Ubuntu's own; Debian's from its CDN or a mirror of its
-/// own. Both by plain http, of the PC's only those it names so, as a fresh image has no certificates to check a mirror's
-/// by. Arch's list gets a mirror of another network, and Fedora's metalink already names many: pacman and dnf skip one that
-/// fails. Each tool gives a connection seconds and a file a few tries, never more than a package's install may take.
+/// Where the package tool of a container that makes a <see cref="Prepared"/> image fetches from, and for how long, so
+/// that one mirror the PC cannot reach makes it fail no more: apt would find none of the packages it asks for. Ubuntu's
+/// images fetch from the first that answers of the mirrors this PC's own apt uses, which on a CI runner its cloud keeps
+/// near, and Ubuntu's own; Debian's from its CDN or a mirror of its own. Both by plain http, of the PC's only those it
+/// names so, as a fresh image has no certificates to check a mirror's by. Arch's list gets a mirror of another network,
+/// and Fedora's metalink already names many: pacman and dnf skip one that fails. Each tool gives a connection seconds
+/// and a file a few tries, never more than a package's install may take.
 /// </summary>
 internal static partial class Mirrors
 {

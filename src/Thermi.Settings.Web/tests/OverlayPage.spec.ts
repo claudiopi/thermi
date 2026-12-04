@@ -6,6 +6,7 @@ import {
   fakeState,
   openWindow,
   overlayOf,
+  pressOn,
   secondMonitor,
   select,
   test,
@@ -13,13 +14,6 @@ import {
   windowWith,
   type FakeState,
 } from './fakeBridge';
-
-const pressOn = async (control: Locator, ...keys: string[]): Promise<void> => {
-  await control.focus();
-  for (const key of keys) {
-    await control.press(key);
-  }
-};
 
 const nameAndEnter = async (page: Page, name: string): Promise<void> => {
   await page.getByRole('dialog').getByRole('textbox').fill(name);
@@ -221,6 +215,8 @@ test('TheAppearancePageChangesTheLook', async ({ page }) => {
       await pressOn(control('button', 'OverlayPageText.SaveAsMyLook'), 'Enter');
       await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
       savedFrom = await scroller.evaluate((main) => main.scrollTop);
+      // Away from the top, or a save that threw the page there would read as kept.
+      expect(savedFrom).toBeGreaterThan(0);
       await nameAndEnter(page, 'Mine');
     }, read: async (state) => [
       Object.keys(state.looks).includes('Mine'),

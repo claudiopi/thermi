@@ -24,7 +24,7 @@ public sealed partial class PackageTests
         await using var session = new OwnSession();
         var tool = Tool.Of(Distribution.Ubuntu2404);
         await using var pc = await Container.BootAsync(session, tool.Image, session.Home, cancel);
-        await pc.MustAsync($"{tool.Prepare()} && {Container.Installs(tool.Image, "libvulkan1 mesa-vulkan-drivers vulkan-tools")}", cancel);
+        await pc.MustAsync($"{tool.Prepare()} && {Container.Installs(tool.Image, Prepared.Vulkan)}", cancel);
 
         await pc.MustAsync(tool.Install("thermi-sensors"), cancel);
         var alone = await pc.MustAsync(Loaded, cancel);
