@@ -22,7 +22,7 @@ A new feature, as opposed to a fix, starts with a spec that a person approves: [
 
 ## What the CI runs for you
 
-Every PR runs `scripts/check.ps1` on Windows, on Linux and on macOS, whatever you ran yourself, and the page's tests on Linux beside it: all of it, but a PR of docs alone runs only the jobs that read them, one of an OS's own code alone adds that OS's jobs to those, and one of the page alone skips the Linux and macOS tests that never show it (`scripts/ci-plan.ps1`). A PR merges only when its one required check, `CI gate`, passes ([docs/RELEASES.md](docs/RELEASES.md)).
+Every PR runs `scripts/check.ps1` on Windows, on Linux and on macOS, whatever you ran yourself, and the page's tests on Linux beside it: all of it, but a PR of docs alone runs only the jobs that read them, one of an OS's own code alone adds that OS's jobs to those, and one of the page alone skips the Linux and macOS tests that never show it, and Thermi.Tests on macOS (`scripts/ci-plan.ps1`). A PR merges only when its one required check, `CI gate`, passes ([docs/RELEASES.md](docs/RELEASES.md)).
 
 | Job | What it checks | Runs on |
 | --- | --- | --- |

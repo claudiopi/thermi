@@ -48,6 +48,8 @@ function Get-FileScope([string]$File) {
     if ($File -eq 'tests/test-count.json') { return 'docs' }
     if ($File -like '*.md' -and $File -notlike 'src/*' -and -not (Test-Like $File $notices)) { return 'docs' }
     if ($File.StartsWith($page, [StringComparison]::Ordinal)) { return 'page' }
+    # A project's own file says what it compiles of another OS's, and links it no longer names would go unseen.
+    if ($File -like '*.csproj') { return 'all' }
     $platforms = @($platformFiles.Keys | Where-Object { Test-Like $File $platformFiles[$_] })
     if (-not $platforms) { return 'all' }
     $reached = Get-Scope $root @($File)
@@ -136,7 +138,7 @@ elseif ($pullRequest) {
     if ($LASTEXITCODE -ne 0) { throw 'git cannot tell what the pull request changes.' }
     $scope = Get-PullRequestScope $files
     Write-Host "$($files.Count) files changed: $scope."
-    $files | ForEach-Object { Write-Host "  $_ ($(Get-FileScope $_))" }
+    $files | ForEach-Object { Write-Host "  $_ ($(@(Get-FileScope $_) -join ','))" }
 }
 elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
     $source = Get-CheckedRun $env:GITHUB_SHA

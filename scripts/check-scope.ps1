@@ -78,7 +78,8 @@ function Get-Projects([string]$Root) {
         foreach ($m in [regex]::Matches($text, '<(\w+)(?: [^>]*)?>([^<]*)</\1>')) { $properties[$m.Groups[1].Value] = $m.Groups[2].Value }
         $references = foreach ($m in [regex]::Matches($text, '<ProjectReference Include="([^"]+)"')) {
             $path = [regex]::Replace($m.Groups[1].Value, '\$\((\w+)\)', { param($p) $properties[$p.Groups[1].Value] })
-            [IO.Path]::GetFileNameWithoutExtension($path)
+            # Written with Windows' separator, which .NET off Windows takes for part of a name.
+            [IO.Path]::GetFileNameWithoutExtension($path.Replace('\', '/'))
         }
         $links = foreach ($m in [regex]::Matches($text, '<(?:Compile|None|Content|EmbeddedResource|AdditionalFiles) Include="(\.\.[^"$]+)"')) {
             foreach ($each in $m.Groups[1].Value -split ';') {

@@ -27,7 +27,7 @@ public sealed class CiPlanTests : IDisposable
     // Docs anywhere but src/, specs and agents' briefs too; the notices, which their own check reads, and a project's
     // README, which a package may carry; the page with docs, whose jobs are all; one OS's code with its tests and the test
     // count; two OSes'; what the Linux and macOS tests share; one OS's file another's project compiles, Thermi.Tests compiles,
-    // or another OS's tests read, as the mark's pictures; the page with an OS's code; and nothing git could tell.
+    // or another OS's tests read, as the mark's pictures; a project, whose links say what it compiles; the page with an OS's code; and nothing git could tell.
     [Theory]
     [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", Docs)]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
@@ -42,6 +42,7 @@ public sealed class CiPlanTests : IDisposable
     [InlineData("tests/Shared/Bound.cs", "linux,macos", "core,linux-core,linux,macos,macos-app,web,security,stats")]
     [InlineData("src/Thermi.Sensors.Windows/Updates/ManifestClient.cs", "all", Every)]
     [InlineData("tests/Thermi.Windows.Tests/TestRecordings.cs", "all", Every)]
+    [InlineData("src/Thermi.Sensors.MacOS/" + "Thermi.Sensors.MacOS.csproj", "all", Every)]
     [InlineData("src/Thermi.MacOS/thermi.icns", "all", Every)]
     [InlineData("src/Thermi.Windows/thermi.ico", "all", Every)]
     [InlineData("src/Thermi.Settings.Web/src/main.tsx;src/Thermi.Windows/Program.cs", "all", Every)]
@@ -73,6 +74,7 @@ public sealed class CiPlanTests : IDisposable
     [InlineData("success", true, "release", "all", "success", "all")]
     [InlineData("success", true, "main", "docs", "success", "none")]
     [InlineData("success", true, "main", "docs", "failure", "all")]
+    [InlineData("success", true, "main", "linux,macos", "failure", "all")]
     public async Task APushToMainRunsNothingOnlyOnATreeAGreenRunChecked(
         string last, bool sameTree, string onBase, string checkedScope, string before, string scope)
     {
