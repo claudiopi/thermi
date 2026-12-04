@@ -282,7 +282,7 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         var ready = await Readiness.ListenAsync(session, Path.Combine(work, socket), cancel).ConfigureAwait(false);
         string[] options =
         [
-            "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--cap-add", "SYS_ADMIN", "--cap-add", "SYS_PTRACE",
+            "--network", "none", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--cap-add", "SYS_ADMIN", "--cap-add", "SYS_PTRACE",
             "--security-opt", "apparmor=unconfined", "--env", $"NOTIFY_SOCKET={Work}/{socket}", .. kept,
         ];
         string[] boot = ["/bin/sh", "-c", "mount -o remount,rw /sys/fs/cgroup && exec /lib/systemd/systemd"];
