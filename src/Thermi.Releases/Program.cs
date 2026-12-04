@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
@@ -183,6 +184,20 @@ internal static class Program
         return command;
     }
 
+    // One address of this PC: the listener answers only requests that name the address it was given, so a wildcard's
+    // would answer none.
+    private static IPAddress? BoundAddress(ArgumentResult result)
+    {
+        var text = result.Tokens.Single().Value;
+        if (IPAddress.TryParse(text, out var address) && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
+        {
+            return address;
+        }
+
+        result.AddError($"--bind takes one of this PC's addresses, not {text}.");
+        return null;
+    }
+
     private static Command Serve()
     {
         var port = new Option<int>("--port") { DefaultValueFactory = _ => 8765 };
@@ -190,7 +205,7 @@ internal static class Program
         {
             Description = "The address it listens on: this PC's alone, unless a test's virtual machines reach it on another.",
             DefaultValueFactory = _ => IPAddress.Loopback,
-            CustomParser = result => IPAddress.Parse(result.Tokens.Single().Value),
+            CustomParser = BoundAddress,
         };
         var command = new Command("serve", "Answers the channels folder, for a test build.") { Folder, port, bind };
         command.SetAction((parsed, stop) =>
