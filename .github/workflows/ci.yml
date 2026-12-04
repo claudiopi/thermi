@@ -1,7 +1,7 @@
 name: "✅ CI · PRs and pushes to main"
 
 # The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
-# request that changes docs or the page alone runs only the jobs that read them, a push to main whose tree a pull
+# request that changes docs, the page or some OSes' own code alone runs only the jobs that read them, a push to main whose tree a pull
 # request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
 # anything else, a Stress round among them, runs every job.
 # The one required check, CI gate, passes only when each job the plan ran passed and every other was skipped.
@@ -536,11 +536,12 @@ jobs:
           if-no-files-found: ignore
       # Thermi.Tests on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths, cultures
       # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
-      # kept, as the check starts from an empty TestResults.
+      # kept, as the check starts from an empty TestResults. A change of the page alone runs no differently on a Mac than
+      # on Windows and Linux, which run them all the same.
       - name: Thermi.Tests on macOS
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.plan.outputs.scope != 'page' }}
         run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore
-      - if: ${{ !cancelled() && !inputs.round }}
+      - if: ${{ !cancelled() && !inputs.round && needs.plan.outputs.scope != 'page' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-macos-core
@@ -879,7 +880,7 @@ jobs:
           Build-Msi "artifacts/ci-msi-x64" x64 $version "artifacts/updates-box.msi" -Updates $true
           Remove-Item "artifacts/updates-box.msi"
           Save-Stats 'msi' @{ files = $files }
-      # The crash-test build of the release check "A crash report", built on each run so it never breaks unseen, and
+      # The crash-test build of the release check "A crash report", built on each run of the MSIs so it never breaks unseen, and
       # proved to carry the mark the release and the pack refuse.
       - shell: pwsh
         run: |
