@@ -190,8 +190,7 @@ function Invoke-Unix($Scope) {
             elseif ($project -like 'tests/*') {
                 $tests = @('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
                     @('--') + $coverage + $hang + $shown
-                # On a Mac, what the app the tests start runs is measured too, but where they show the page alone, which runs
-                # part of it.
+                # A page-only run starts too little of the app to measure.
                 if ($IsMacOS -and -not $PageOnly) {
                     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -Compress -InputObject $tests)))
                     $tests = 'pwsh', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'macos-coverage.ps1'), '-Results', $appResults, '-Run', $encoded

@@ -210,10 +210,8 @@ internal sealed class OwnSession : IAsyncDisposable
         }
     }
 
-    // Each process the session started ends, the last started first, and lets go of what it held. On the screen, where
-    // thermi's app runs, each is sent SIGTERM first, as launchd and a logout end it, so what waits on its end runs, the app's
-    // coverage among it (scripts/check.ps1); it is killed with what it started once it outlived Patience, or at once in a
-    // plain session, which may not start kill. The kills' own processes, ended, go last.
+    // On the screen each process gets SIGTERM first, as launchd does, so the app's end-of-process coverage is written; a plain
+    // session may not start kill, so it kills at once.
     private async Task EndStartedAsync()
     {
         Process[] started = [.. Enumerable.Reverse(_started)];
