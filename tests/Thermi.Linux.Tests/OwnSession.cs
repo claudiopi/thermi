@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Thermi.Linux.Gnome;
 
 namespace Thermi.Linux.Tests;
@@ -13,7 +14,7 @@ namespace Thermi.Linux.Tests;
 /// several sessions at once fit in the inotify instances their user has. Ending the session ends all it started and deletes
 /// its folders.
 /// </summary>
-internal sealed class OwnSession : IAsyncDisposable
+internal sealed partial class OwnSession : IAsyncDisposable
 {
     /// <summary>The Wayland display's name, a socket in <see cref="RuntimeFolder"/> that the session's compositor makes.</summary>
     public const string WaylandDisplay = "wayland-thermi";
@@ -54,6 +55,11 @@ internal sealed class OwnSession : IAsyncDisposable
     // in its place, a program of the same name that ends at once.
     private static readonly string[] StandIns = ["ibus-daemon"];
 
+    // A run started in a logind session, as over SSH, would leave every process it starts in that session's cgroup, and
+    // thermi takes a process in a remote session for an agent from elsewhere, which only reads: the person's own manager
+    // starts each in a scope of its own, as a desktop's are, so no test depends on how its run was started.
+    private static readonly bool InLogindSession = SessionScope().IsMatch(File.ReadAllText("/proc/self/cgroup"));
+
     private readonly DirectoryInfo _folder;
     private readonly string _services;
     private readonly string _standIns;
@@ -79,6 +85,10 @@ internal sealed class OwnSession : IAsyncDisposable
         _dataDirs = DataWithoutExtensions(_folder.CreateSubdirectory("data").FullName);
         Activates(Always);
     }
+
+    /// <summary>The person's own runtime folder, where their user manager listens.</summary>
+    public static string PersonsRuntimeFolder { get; } =
+        $"/run/user/{int.Parse(Uid().Match(File.ReadAllText("/proc/self/status")).Groups["id"].Value, CultureInfo.InvariantCulture)}";
 
     public string Home { get; }
 
@@ -318,7 +328,7 @@ internal sealed class OwnSession : IAsyncDisposable
 
     private Process Launch(string program, IEnumerable<string> args, IReadOnlyDictionary<string, string>? environment)
     {
-        var start = new ProcessStartInfo(program)
+        var start = new ProcessStartInfo(InLogindSession ? "systemd-run" : program)
         {
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -326,11 +336,6 @@ internal sealed class OwnSession : IAsyncDisposable
             RedirectStandardError = true,
             WorkingDirectory = Home,
         };
-        foreach (var arg in args)
-        {
-            start.ArgumentList.Add(arg);
-        }
-
         start.Environment.Clear();
         foreach (var (name, value) in Variables.Concat(environment ?? new Dictionary<string, string>()))
         {
@@ -342,8 +347,27 @@ internal sealed class OwnSession : IAsyncDisposable
             start.Environment.Remove(name);
         }
 
+        // systemd-run finds the person's manager by the runtime folder, and runs the program in its own process, as env does.
+        IEnumerable<string> command = args;
+        if (InLogindSession)
+        {
+            command = ["--user", "--scope", "--quiet", "--collect", "--", "env", $"XDG_RUNTIME_DIR={start.Environment["XDG_RUNTIME_DIR"]}", program, .. args];
+            start.Environment["XDG_RUNTIME_DIR"] = PersonsRuntimeFolder;
+        }
+
+        foreach (var arg in command)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
         var process = Process.Start(start) ?? throw new InvalidOperationException($"{program} did not start.");
         _started.Add(process);
         return process;
     }
+
+    [GeneratedRegex(@"/session-[^/]+\.scope$", RegexOptions.Multiline | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SessionScope();
+
+    [GeneratedRegex(@"^Uid:\s+(?<id>\d+)", RegexOptions.Multiline | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex Uid();
 }

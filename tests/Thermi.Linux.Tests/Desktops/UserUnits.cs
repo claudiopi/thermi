@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Thermi.Linux.Tests.Desktops;
@@ -65,7 +64,7 @@ internal sealed partial class UserUnits
 
         var notify = Path.Combine(session.RuntimeFolder, "manager-notify");
         var ready = await Readiness.ListenAsync(session, notify, cancel).ConfigureAwait(false);
-        var person = new Dictionary<string, string> { ["XDG_RUNTIME_DIR"] = await PersonsRuntimeFolderAsync(cancel).ConfigureAwait(false) };
+        var person = new Dictionary<string, string> { ["XDG_RUNTIME_DIR"] = OwnSession.PersonsRuntimeFolder };
         await StopLeftAsync(session, person, cancel).ConfigureAwait(false);
         // Only the tests' own units, and no generator's, which would make units of the person's autostart. Its log goes
         // nowhere, never the person's journal: a user manager logs to a console only through /dev/console, never its
@@ -220,15 +219,6 @@ internal sealed partial class UserUnits
 
     private static string ProgramsOf(OwnSession session) => Path.Combine(session.Home, "programs");
 
-    private static async Task<string> PersonsRuntimeFolderAsync(CancellationToken cancel)
-    {
-        var status = await File.ReadAllTextAsync("/proc/self/status", cancel).ConfigureAwait(false);
-        return $"/run/user/{int.Parse(Uid().Match(status).Groups["id"].Value, CultureInfo.InvariantCulture)}";
-    }
-
     [GeneratedRegex(@"^thermi-tests-(?<test>\d+)-[0-9a-f]{32}\.scope$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Left();
-
-    [GeneratedRegex(@"^Uid:\s+(?<id>\d+)", RegexOptions.Multiline | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex Uid();
 }
