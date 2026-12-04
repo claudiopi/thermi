@@ -206,10 +206,17 @@ public sealed partial class PackageTests
 
         public string Update() => Format == "deb" ? "apt-get update && apt-get upgrade -y" : "dnf upgrade -y --refresh";
 
-        // Whether the system's updater, asked with no one to answer it, finds a newer thermi-sensors; dnf says so with 100.
-        public string Look() => Format == "deb"
+        /// <summary>What updates the PC with no one to answer it, beside the tool: dnf-automatic, on Fedora.</summary>
+        public string Unattended => Format == "deb" ? "" : "dnf5-plugin-automatic";
+
+        // Whether the PC, updated with no one to answer it, has <paramref name="version"/> of thermi-sensors: dnf-automatic
+        // installs it, and apt finds it, as unattended-upgrades takes only the distribution's own. The container has no
+        // network for dnf-automatic to wait on.
+        public string UpdateUnattended(string version) => Format == "deb"
             ? "apt-get update < /dev/null && apt-get -s upgrade | grep '^Inst thermi-sensors ' > /dev/null"
-            : "found=0; dnf check-update --refresh thermi-sensors < /dev/null || found=$?; [ \"$found\" -eq 100 ]";
+            : "printf '[commands]\nnetwork_online_timeout = 0\n' > /etc/dnf/automatic.conf"
+                + " && { dnf --refresh automatic --installupdates < /dev/null || true; }"
+                + $" && case \"$({Version("thermi-sensors")})\" in {version}*) ;; *) exit 1 ;; esac";
 
         /// <summary>What the system's updater says of a repository whose signature it refused.</summary>
         public string Unsigned => Format == "deb" ? "NO_PUBKEY|is not signed" : "(?i)signature";

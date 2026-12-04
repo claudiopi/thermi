@@ -202,7 +202,8 @@ public sealed partial class PackageTests
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
         // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
         await pc.MustAsync(
-            $"{tool.Prepare()} && {Container.Installs(tool.Image, tool.Python)} && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
+            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Unattended}")}"
+                + $" && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
             cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
         // The holder alone runs in the background, its output to the pipe the shell reads once, so the shell ends.
@@ -215,8 +216,8 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", next, "--channel", "beta"], cancel, Built.Newer);
         levers.Unfetched(next);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
-        // Looked for unattended, as dnf-automatic does, with no one to confirm the repository's key, the update is found.
-        var looked = await pc.RunAsync(tool.Look(), cancel);
+        // Updated unattended, as by dnf-automatic, with no one to confirm the repository's key, the PC takes the update.
+        var looked = await pc.RunAsync(tool.UpdateUnattended(next), cancel);
         var newer = await UpdatedAsync(pc, tool, cancel);
         // The old service is gone, though a client held it, and the process that serves now is the new version's.
         var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
@@ -246,7 +247,7 @@ public sealed partial class PackageTests
         var keptFromOlder = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var heldOlder = tool.HeldRelease is { } again ? (await pc.MustAsync(again, cancel)).Trim() : null;
 
-        Assert.True(looked.Exit == 0, $"An unattended look for updates: {looked.Out}{looked.Error}");
+        Assert.True(looked.Exit == 0, $"An unattended update: {looked.Out}{looked.Error}");
         Assert.StartsWith(next, newer, StringComparison.Ordinal);
         Assert.NotEqual(before, serving);
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
