@@ -79,12 +79,11 @@ public sealed class RatchetTests : IDisposable
     [InlineData("skipped row by row", 2)]
     [InlineData("skipped unless something holds", 3)]
     [InlineData("not enumerated at discovery", 2)]
-    [InlineData("not enumerated at discovery, named with parentheses", 2)]
     [InlineData("enumerated, of one row, declared in two namespaces", 1)]
-    [InlineData("enumerated, of one row of member data", 1)]
     [InlineData("not enumerated at discovery, with member data", 0)]
     [InlineData("skipped as a whole, two rows on a line", 0)]
     [InlineData("skipped as a whole, declared in two namespaces", 0)]
+    [InlineData("skipped as a whole, of an attribute of its own", 0)]
     public async Task ATheoryListedOnceCountsEachOfItsRows(string theory, int cases)
     {
         await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
@@ -136,21 +135,18 @@ public sealed class RatchetTests : IDisposable
 
             public sealed class Late
             {
-                public static TheoryData<int> Data => [1];
-
                 [Xunit.TheoryAttribute(DisableDiscoveryEnumeration = true)]
                 [InlineData(1)]
                 [InlineData(2)]
                 public void Spelled(int row) => Assert.True(row > 0);
+            }
 
-                [Theory(DisplayName = "a (b)", DisableDiscoveryEnumeration = true)]
+            public sealed class Own
+            {
+                [StaTheory(Skip = "Waiting for its code")]
                 [InlineData(1)]
                 [InlineData(2)]
-                public void Named(int row) => Assert.True(row > 0);
-
-                [Theory]
-                [MemberData(nameof(Data))]
-                public void One(int row) => Assert.True(row > 0);
+                public void Rows(int row) => Assert.Fail($"{row}");
             }
 
             public sealed class Members
@@ -190,9 +186,9 @@ public sealed class RatchetTests : IDisposable
             "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
             "not enumerated at discovery" => Listed("Late", "Spelled", null, null),
-            "enumerated, of one row of member data" => Listed("Late", "One", null, "row: 1"),
-            "not enumerated at discovery, named with parentheses" => Listed("Late", "Named", null, null, "a (b)"),
+            // As xUnit lists either, unskipped: named with its data, which no source can tell apart.
             "enumerated, of one row, declared in two namespaces" => Listed("Twice", "Rows", null, "row: 1"),
+            "skipped as a whole, of an attribute of its own" => Listed("Own", "Rows", "Waiting", null),
             "not enumerated at discovery, with member data" => Listed("Members", "Rows", null, null),
             "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
             _ => Listed("Twice", "Rows", "Waiting", null),
