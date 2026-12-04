@@ -20,6 +20,12 @@ public static class ArchiveSpan
 
     public static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
+    /// <summary>How long the minutes are kept.</summary>
+    public static readonly TimeSpan MinutesKept = TimeSpan.FromDays(7);
+
+    /// <summary>How long the hours are kept, which no span of a chart reaches past.</summary>
+    public static readonly TimeSpan HoursKept = TimeSpan.FromDays(400);
+
     /// <summary>
     /// The step a span is read at: <paramref name="asked"/>, or the finest that holds the span in <paramref name="most"/>
     /// periods, raised to whole minutes, to whole hours from an hour on, which is all an hour's record can be cut into.

@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
-import type { ChartSpan, ChartView, Edit } from '../bridge/bridge.g';
+import type { ChartSpan, ChartView, Edit, SpanAsk } from '../bridge/bridge.g';
 import { bridge, useEdit, useSpanChart } from '../bridge/useWindow';
 import { Chart } from '../chart/Chart';
 import { plotWidth, useChartSize } from '../chart/chartSize';
 import { askOf, chartSpans, type Zoom } from '../chart/spans';
 import { Button, Icon, Menu, Segmented, type MenuEntry } from '../kit';
 import { enumChoices } from '../overlay/lookModel';
-import { useText } from '../texts/Texts';
+import { useNews } from '../status/useNews';
+import { useText, type TextKey } from '../texts/Texts';
 
 export interface ItemChartProps {
   id: string;
@@ -51,6 +52,7 @@ function chartMenu(chart: ChartView, item: string, edit: (edit: Edit) => void, s
 export function ItemChart({ id, name, chart: tenMinutes, judged, changes }: ItemChartProps) {
   const t = useText();
   const edit = useEdit();
+  const news = useNews();
   const row = useRef<HTMLDivElement>(null);
   const [span, setSpan] = useState<ChartSpan>('minutes');
   const [zoom, setZoom] = useState<Zoom | null>(null);
@@ -64,6 +66,15 @@ export function ItemChart({ id, name, chart: tenMinutes, judged, changes }: Item
     setZoom(null);
     row.current?.closest('.t-chart')?.querySelector<SVGSVGElement>('.t-plot')?.focus();
   };
+  // C# answers why a file refused the export, as one another program holds, which the toast says.
+  const exportSpan = (asked: SpanAsk): void =>
+    void bridge()
+      ?.exportSpan(id, asked)
+      .then((refusal) => {
+        if (refusal !== null) {
+          news.show({ message: t(refusal as TextKey) });
+        }
+      });
   const head = !tenMinutes.spans ? undefined : (
     <div className="t-spans" ref={row}>
       <Segmented
@@ -82,7 +93,7 @@ export function ItemChart({ id, name, chart: tenMinutes, judged, changes }: Item
               {t('UiText.ZoomOut')}
             </Button>
           )}
-          <Button className="t-small-button" onClick={() => void bridge()?.exportSpan(id, ask)}>
+          <Button className="t-small-button" onClick={() => exportSpan(ask)}>
             {t('UiText.ExportSpan')}
           </Button>
         </div>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
@@ -21,7 +22,8 @@ internal sealed record ArchivedSpan(
 /// most once a minute, from the earliest it was asked for then: the page asks each second while a span shows, and a zoom
 /// within it reads nothing new. Used on the window's thread alone.
 /// </summary>
-internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host, bool raised)
+internal sealed partial class WindowArchive(
+    WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host, bool raised, ILogger log)
 {
     private static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(1);
 
@@ -33,9 +35,9 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
 
     /// <summary>
     /// Writes the span the chart shows, its periods as it draws them, to a CSV file the person picks: nothing when the dialog
-    /// is cancelled, or for an item the history cannot chart.
+    /// is cancelled, or for an item the history cannot chart. Null unless the file refused the write, else the key of why.
     /// </summary>
-    public async Task Export(string id, SpanAsk ask, Texts texts)
+    public async Task<string?> Export(string id, SpanAsk ask, Texts texts)
     {
         // A dialog runs once the page's message has been answered, never inside the web view's own event.
         await Task.Yield();
@@ -44,13 +46,13 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
             .FirstOrDefault(each => each.Item.Id == id);
         if (item.Item is null || Span(item.Item, item.Overlay, ask, null) is not { } span)
         {
-            return;
+            return null;
         }
 
         var kind = _read?.Kind ?? Threshold.KindOf(item.Item) ?? Core.Sensors.SensorKind.Load;
         if (await host.SaveFile(texts.Of(UiText.CsvFiles), "csv", "thermi-history") is not { } path)
         {
-            return;
+            return null;
         }
 
         // Its values carry the item's offset, so it is named as history names an item, not as the series the item reads.
@@ -58,10 +60,13 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         try
         {
             await File.WriteAllBytesAsync(path, ArchiveCsv.Of([periods]).Bytes);
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A file the person cannot write to, as one another program holds, stays as it was; the chart is still there to export again.
+            // A file another program holds stays as it was, and the person is told, as the chart is still there to export again.
+            ExportFailed(log, ex);
+            return Texts.Key(WindowText.HistoryExportFailed);
         }
     }
 
@@ -130,6 +135,9 @@ internal sealed class WindowArchive(WindowEditor editor, WindowCharts charts, Ar
         var empty = editor.Config.History == HistoryMode.Off ? ChartEmpty.Off : ChartEmpty.Unrecorded;
         return new ArchivedSpan(ask.Span, periods, empty, Time(from), end, Time);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The history's span could not be written to the CSV file picked")]
+    private static partial void ExportFailed(ILogger logger, Exception exception);
 
     // On the clock's timestamp, so a clock set back never holds an old read past its minute.
     private bool Fresh(string series) => _read is { } read && read.Series == series && time.GetElapsedTime(read.Taken) < ReadEvery;

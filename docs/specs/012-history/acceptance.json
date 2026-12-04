@@ -27,7 +27,7 @@
       "covers": [
         "R6"
       ],
-      "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, a day whose minutes cannot be read, two sessions' minutes of a past day, hours older than 400 days, a month of hours cut short, and minutes and hours past their sizes, when a clock a year ahead keeps it once, thermi starts with the history on, turned off before the next hour, a minute lands in an hour already rolled up, of today and of that past day, and an hour passes, then the clock ahead drops by their age only the oldest day it could read and the oldest month, the hours are rolled up before their minutes go, again where their minutes grew, from every session's, or their file was cut, the unread day stays, the old files are dropped, each kind drops its oldest file first until it fits, and the newest stay.",
+      "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, a day whose minutes cannot be read, two sessions' minutes of a past day, hours older than 400 days, a month of hours cut short, and minutes and hours past their sizes, when a clock a year ahead keeps it once, thermi starts with the history on, turned off before the next hour, a minute lands in an hour already rolled up, of today and of that past day, and an hour passes, and then a month of hours refuses its roll-up, then the clock ahead drops by their age only the oldest day it could read and the oldest month, the hours are rolled up before their minutes go, again where their minutes grew, from every session's, or their file was cut, the unread day stays, the old files are dropped, each kind drops its oldest file first until it fits, the newest stay, and the refused month keeps its day's minutes while the day past its week goes all the same.",
       "check": "TheArchiveKeepsItsDaysWithinItsSize",
       "passes": true
     },
@@ -56,7 +56,7 @@
         "R16",
         "R1"
       ],
-      "description": "Given a recorded archive and a table of items (a sensor, a metric, a metric its overlay names a sensor for, a meter with an offset shown in °F, combined sensors), and a metric on a Mac, when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item and the Mac's offer the last 10 minutes alone.",
+      "description": "Given a recorded archive and a table of items (a sensor, a metric as recorded or as its overlay names a sensor for it, a meter with an offset shown in °F, power that no lines judge, combined sensors), and a metric on a Mac, when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item and the Mac's offer the last 10 minutes alone.",
       "check": "AnItemsChartReadsItsMeterFromTheArchive",
       "passes": true
     },
@@ -68,7 +68,7 @@
         "R15",
         "R18"
       ],
-      "description": "Given a recorded archive and a table of spans (an hour, a day of kept minutes, a week, a day older than the minutes, a span with nothing recorded), when the window's bridge is asked for each, for a zoom past now, before the oldest record or under 10 minutes, and for a period pointed at, then it answers at most one period each two pixels at whole minutes or hours, gaps empty, the span's lowest, average and highest, why an empty span is empty, the zoom clamped, the period's texts in the window's language and time zone, and reads no file while no span from the history shows and at most once a minute while one does.",
+      "description": "Given a recorded archive and a table of spans (an hour, a day of kept minutes, a week, a day older than the minutes, a span with nothing recorded), when the window's bridge is asked for each, for a zoom past now, before the oldest record, past any date with and without a record, or under 10 minutes, and for a period pointed at, then it answers at most one period each two pixels at whole minutes or hours, gaps empty, the span's lowest, average and highest, why an empty span is empty, the zoom clamped, to the hours' 400 days at most, the period's texts in the window's language and time zone, and reads the files at most once a minute while a span shows.",
       "check": "TheChartReachesBackThroughTheArchive",
       "passes": true
     },
@@ -77,9 +77,10 @@
       "covers": [
         "R13",
         "R14",
-        "R15"
+        "R15",
+        "R17"
       ],
-      "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, Zoom out is pressed, a span with nothing recorded is zoomed and moved, and a press is taken back, then the chart shows what the bridge answers for each span asked, a knob still moves its line, a press taken back zooms nothing, every control is reached and named by the keyboard, and axe finds nothing.",
+      "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, Zoom out is pressed, an export the file refused is answered, a span with nothing recorded is zoomed and moved, and a press is taken back, then the chart shows what the bridge answers for each span asked, the same place pressed asks the same span in every engine, a knob still moves its line, the refusal says why, a press taken back zooms nothing, every control is reached and named by the keyboard, and axe finds nothing.",
       "check": "TheChartZoomsThroughTheHistory",
       "passes": true
     },
@@ -99,7 +100,7 @@
       "covers": [
         "R17"
       ],
-      "description": "Given an item's chart with an offset on a span from the history, when Export… is chosen and the person picks a file, and when the person cancels the dialog, then the file holds the chart's periods in history --csv's columns under item:<id>, in UTF-8 behind its byte order mark, and a cancel writes nothing.",
+      "description": "Given an item's chart with an offset on a span from the history, when Export… is chosen and the person picks a file, one another program holds, or cancels the dialog, then the file holds the chart's periods in history --csv's columns under item:<id>, in UTF-8 behind its byte order mark, the held file is left as it was and the page answered why, and a cancel writes nothing.",
       "check": "TheWindowExportsTheShownSpan",
       "passes": true
     },
@@ -119,7 +120,7 @@
         "R20",
         "R1"
       ],
-      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, and on a Mac, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never on a Mac, when it last recorded, the folder it read, and whether each series was ever recorded.",
+      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, a broken settings file, and on a Mac, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never on a Mac or with the file broken, when it last recorded, the folder it read, and whether each series was ever recorded.",
       "check": "TheHistorySaysWhyItIsEmpty",
       "passes": true
     },

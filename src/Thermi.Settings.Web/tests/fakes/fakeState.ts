@@ -111,6 +111,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     signOuts: 0,
     historyCleared: false,
     clearFails: false,
+    exportRefused: null,
     span: null,
     cliOnPath: true,
     cliAnswer: 'done',

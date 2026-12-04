@@ -56,7 +56,7 @@ public sealed class MinuteBook(TimeProvider time)
         return record;
     }
 
-    /// <summary>Drops the minute in progress, as a clear does.</summary>
+    /// <summary>Drops the minute in progress, as the history turned off or settings not known do.</summary>
     public void Forget()
     {
         _open.Clear();

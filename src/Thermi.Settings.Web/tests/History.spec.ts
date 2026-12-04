@@ -101,18 +101,27 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
   });
 
   await test.step('every control is reached and named by the keyboard, and Zoom out goes back to the span chosen', async () => {
+    // A Mac's WebKit tabs to a button only with Option held, as Safari does unless the person asks it to always.
+    const tab = process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
     await hour.focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     await expect(page.getByRole('button', { name: text('UiText.ZoomOut') })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     await expect(page.getByRole('button', { name: text('UiText.ExportSpan') })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press(`Shift+${tab}`);
+    await page.keyboard.press(`Shift+${tab}`);
     expect(await faultsInEveryMode(page, browserName)).toEqual([]);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     await page.keyboard.press('Enter');
     await expect(plot).toBeFocused();
     expect((await shownSpan(page)).ask).toEqual({ span: 'hour', width: (await shownSpan(page)).ask.width });
+  });
+
+  await test.step('an export the file refused says why, as C# answers it', async () => {
+    await setFake(page, { exportRefused: 'WindowText.HistoryExportFailed' });
+    await page.getByRole('button', { name: text('UiText.ExportSpan') }).click();
+    await expect(page.getByText(text('WindowText.HistoryExportFailed'))).toBeVisible();
+    await setFake(page, { exportRefused: null });
   });
 
   await test.step('a span with nothing recorded still zooms and moves, and a press taken back zooms to nothing', async () => {

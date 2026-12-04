@@ -108,6 +108,10 @@ public sealed class AgentHistoryTests : IDisposable
         var off = (await _rig.RunAsync(args)).Json;
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
         var on = (await _rig.RunAsync(args)).Json;
+        // A broken file has the overlay record nothing, though its fields read as the defaults.
+        _rig.Folder.Write("{ \"history\": ");
+        var broken = (await _rig.RunAsync(args)).Json;
+        _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
         // A Mac's overlay records none, so its history is never on, whatever the settings say.
         _rig.Os = HostOs.MacOS;
         var mac = (await _rig.RunAsync(args)).Json;
@@ -115,8 +119,8 @@ public sealed class AgentHistoryTests : IDisposable
         Directory.Delete(_rig.HistoryFolder, recursive: true);
         var none = (await _rig.RunAsync(args)).Json;
 
-        JsonObject[] answers = [off, on, mac, none];
-        Assert.Equal((false, true, false), ((bool)off["on"]!, (bool)on["on"]!, (bool)mac["on"]!));
+        JsonObject[] answers = [off, on, broken, mac, none];
+        Assert.Equal((false, true, false, false), ((bool)off["on"]!, (bool)on["on"]!, (bool)broken["on"]!, (bool)mac["on"]!));
         Assert.Equal(Recorded.AddHours(2.5).AddMinutes(-1), (DateTimeOffset)on["lastRecorded"]!);
         Assert.Null(none["lastRecorded"]);
         Assert.All(answers, answer => Assert.Equal(_rig.HistoryFolder, (string)answer["folder"]!));

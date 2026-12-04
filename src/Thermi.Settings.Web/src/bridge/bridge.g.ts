@@ -572,7 +572,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   spanChart(id: string, ask: SpanAsk): Promise<ChartView | null>;
-  exportSpan(id: string, ask: SpanAsk): Promise<void>;
+  exportSpan(id: string, ask: SpanAsk): Promise<string | null>;
   historySize(): Promise<string>;
   clearHistory(): Promise<boolean>;
   exitThermi(): Promise<void>;

@@ -134,6 +134,34 @@ public sealed class ArchiveFileTests : IDisposable
         Assert.Equal(Noon.AddMinutes(1), store.LastRecorded());
         string[] left = ["hours-2026-02.v1", "hours-2026-11.v1", "hours-2026-12.v1"];
         Assert.Equal(left, Directory.GetFiles(_folder, "hours-*").Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        await RefusedRollUpAsync(store);
+    }
+
+    // A month of hours that refuses the roll-up, as one made read-only, keeps its day's minutes for a later one, and the day
+    // past its week goes all the same.
+    private async Task RefusedRollUpAsync(ArchiveStore store)
+    {
+        var december = Path.Combine(_folder, "hours-2026-12.v1");
+        var stale = Path.Combine(_folder, "minutes-2026-11-10-cccc.v1");
+        await Write(Path.GetFileName(stale), Minutes([40], Noon.AddDays(-21)));
+        var late = Noon.AddHours(1).AddMinutes(5);
+        store.AppendMinute(Record(late, 54), "aaaa", new SessionFile());
+        _clock.SetUtcNow(Noon.AddHours(2).AddMinutes(5));
+        File.SetAttributes(december, FileAttributes.ReadOnly);
+        try
+        {
+            // A recorder's start rolls up and drops at once, and its end waits for that.
+            await new ArchiveRecorder(store, _clock, NullLogger.Instance, raised: false).DisposeAsync();
+        }
+        finally
+        {
+            File.SetAttributes(december, FileAttributes.Normal);
+        }
+
+        Assert.False(File.Exists(stale));
+        var (minutes, hours) = store.Read(Noon, _clock.GetUtcNow());
+        Assert.Contains(minutes, minute => minute.Start == late);
+        Assert.DoesNotContain(hours, hour => hour.Start == Noon.AddHours(1));
     }
 
     // Ten days of minutes up to noon, never rolled up, and another session's of yesterday's noon; a minute and an hour a clock

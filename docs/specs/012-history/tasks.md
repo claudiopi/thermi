@@ -8,7 +8,7 @@
 
 ## B2. Recording
 
-- [x] T2. Core: the archive's minute and hour summaries on the injected clock, sharing `ItemHistory`'s statistics, and the format, its catalog, CRC, limits and merge (R1, R2, R4).
+- [x] T2. Core: the archive's minute and hour summaries on the injected clock, in a `Summary` of their own that merges by its readings, where `ItemHistory`'s statistics keep the sums the overlay sends the window, and the format, its catalog, CRC, limits and merge (R1, R2, R4).
 - [x] T3. `Thermi.App`: the folder and its rules on each OS, the lock and the clear's time, the session's appends off the overlay's loop, the roll-up and the drops (R2, R4–R6, R8, R9, R11).
 - [x] T4. The recorder fed by Windows' and Linux's overlay hosts from each reading, tick and end, `WM_ENDSESSION` included, and the settings' `history` in `ConfigFields`, which an agent turns off only (R1, R3, R10, R24).
 

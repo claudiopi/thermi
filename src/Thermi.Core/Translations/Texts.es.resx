@@ -3235,6 +3235,9 @@
   <data name="WindowText.HistoryClearFailed" xml:space="preserve">
     <value>No se pudo borrar el historial: su carpeta o sus archivos lo impidieron, así que no se borró nada.</value>
   </data>
+  <data name="WindowText.HistoryExportFailed" xml:space="preserve">
+    <value>No se pudo escribir el archivo CSV: puede que otro programa lo tenga abierto o que su carpeta lo impidiera. Ciérralo o elige otro archivo.</value>
+  </data>
   <data name="ChartText.SpanSummary" xml:space="preserve">
     <value>De {0} a {1}: mínimo {2}, promedio {3}, máximo {4}.</value>
   </data>

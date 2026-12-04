@@ -51,24 +51,33 @@ public static class ArchiveChart
 
     /// <summary>
     /// The span <paramref name="ask"/> names, the last of its length or the zoom it gives, held so that it lasts 10 minutes
-    /// at least, about its middle, ends by <paramref name="now"/> and starts no earlier than <paramref name="oldest"/>, the
-    /// history's oldest record, unless that leaves it under 10 minutes; a span moved past either end keeps its length.
+    /// at least, about its middle, and no longer than the hours are kept, ends by <paramref name="now"/> and starts no earlier
+    /// than <paramref name="oldest"/>, the history's oldest record, or than the hours are kept, unless that leaves it under 10
+    /// minutes; a span moved past either end keeps its length.
     /// </summary>
     public static (DateTimeOffset From, DateTimeOffset To) Held(SpanAsk ask, DateTimeOffset now, DateTimeOffset? oldest)
     {
-        var (from, to) = ask is { From: { } start, To: { } end } && end > start
-            ? (DateTimeOffset.FromUnixTimeMilliseconds((long)start), DateTimeOffset.FromUnixTimeMilliseconds((long)end))
-            : (now - LengthOf(ask.Span), now);
+        // A zoom out on a history with nothing to hold it doubles each time it is asked, so no time the page asks is taken
+        // from further than twice what the hours keep, which still lets a span moved past either end keep its length.
+        var reach = 2 * ArchiveSpan.HoursKept;
+        DateTimeOffset At(double milliseconds)
+        {
+            return DateTimeOffset.FromUnixTimeMilliseconds(
+                (long)Math.Clamp(milliseconds, (now - reach).ToUnixTimeMilliseconds(), (now + reach).ToUnixTimeMilliseconds()));
+        }
+
+        var (from, to) = ask is { From: { } start, To: { } end } && end > start ? (At(start), At(end)) : (now - LengthOf(ask.Span), now);
         if (to - from < Shortest)
         {
             var middle = from + ((to - from) / 2);
             (from, to) = (middle - (Shortest / 2), middle + (Shortest / 2));
         }
 
-        var length = to - from;
+        var length = to - from < ArchiveSpan.HoursKept ? to - from : ArchiveSpan.HoursKept;
         to = to < now ? to : now;
         from = to - length;
-        if (oldest is { } first && from < first)
+        var first = oldest is { } some && some > now - ArchiveSpan.HoursKept ? some : now - ArchiveSpan.HoursKept;
+        if (from < first)
         {
             from = first < now - Shortest ? first : now - Shortest;
             to = from + length < now ? from + length : now;

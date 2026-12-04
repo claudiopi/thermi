@@ -122,6 +122,8 @@ export interface FakeState {
   historyCleared: boolean;
   /** Whether the clear fails, as an exception on the C# side rejects it, and clears nothing. */
   clearFails: boolean;
+  /** What C# answers an export: null when written, else the key of why the file refused it, as `HistoryChartTests` proves it answers. */
+  exportRefused: string | null;
   /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
   span: { ask: SpanAsk; chart: ChartView | null } | null;
   /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */

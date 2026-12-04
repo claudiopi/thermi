@@ -55,7 +55,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         var readings = new Readings(start.Time);
         _views = new WindowViews(editor, _sensors, readings, chart.Items, host);
         _charts = new WindowCharts(editor, chart, _sensors, readings, host);
-        _archive = new WindowArchive(editor, _charts, new ArchiveStore(start.History, start.Time), start.Time, host, start.Raised);
+        _archive = new WindowArchive(editor, _charts, new ArchiveStore(start.History, start.Time), start.Time, host, start.Raised, start.Log);
         _previews = new WindowPreviews(editor, _sensors, _charts, host);
         _finder = new FinderRun(start.Load, start.Time, onTurn, Tell, start.Log, () => _sensors.State);
         _looks = new WindowLooks(editor, new SavedStyles(ConfigStore.StylesFolder(start.SettingsPath)), host, Tell);
@@ -169,7 +169,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task<ChartView?> SpanChart(string id, SpanAsk ask) => Task.FromResult(_archive.Chart(id, ask, _views.Format(_texts)));
 
-    public Task ExportSpan(string id, SpanAsk ask) => _archive.Export(id, ask, _texts);
+    public Task<string?> ExportSpan(string id, SpanAsk ask) => _archive.Export(id, ask, _texts);
 
     public Task<string> HistorySize() => Task.FromResult(_archive.Size(_views.Format(_texts)));
 

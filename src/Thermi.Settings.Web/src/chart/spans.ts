@@ -22,20 +22,27 @@ export function askOf(span: ChartSpan, zoom: Zoom | null, width: number): SpanAs
   return zoom === null ? { span, width: wide } : { span, from: zoom.from, to: zoom.to, width: wide };
 }
 
-/** The time at a share of the span across the plot, 0 at its left edge. */
-const timeAt = (view: SpanView, share: number): number => view.from + Math.min(1, Math.max(0, share)) * (view.to - view.from);
+/**
+ * A share across the plot, 0 at its left edge, to the hundredth: finer than a person aims, and coarse enough that the same
+ * place asks the same span whichever engine draws the page, as each puts the pointer a pixel apart.
+ */
+const hundredth = (share: number): number => Math.round(Math.min(1, Math.max(0, share)) * 100) / 100;
+
+/** The time at a share of the span across the plot. */
+const timeAt = (view: SpanView, share: number): number => view.from + share * (view.to - view.from);
 
 /** What a press dragged across, between two places across the plot. */
 export function dragged(view: SpanView, width: number, from: number, to: number): Zoom {
   const [left, right] = from < to ? [from, to] : [to, from];
-  return { from: timeAt(view, left / width), to: timeAt(view, right / width) };
+  return { from: timeAt(view, hundredth(left / width)), to: timeAt(view, hundredth(right / width)) };
 }
 
 /** `+` halves the span and `-` doubles it, about the share across where the scrub's point is, or its middle. */
 export function zoomedAbout(view: SpanView, share: number, by: number): Zoom {
-  const at = timeAt(view, share);
+  const about = hundredth(share);
+  const at = timeAt(view, about);
   const length = (view.to - view.from) * by;
-  return { from: at - length * share, to: at + length * (1 - share) };
+  return { from: at - length * about, to: at + length * (1 - about) };
 }
 
 /** Page Up moves back by a quarter of the span and Page Down forward. */

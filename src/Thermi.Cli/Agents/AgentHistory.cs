@@ -27,23 +27,24 @@ internal sealed partial class AgentCommands
             return refused;
         }
 
-        var settings = (await SettingsAsync()).Config;
+        var read = await SettingsAsync();
+        var settings = read.Config;
         var store = new ArchiveStore(environment.HistoryFolder, time);
         var targets = HistoryReads.Targets(settings, request.Ids);
         var (minutes, hours) = store.Read(window.From, window.To, series => targets.Series.Contains(series.Id));
         var points = request.Span.Step is not null && request.Csv is null;
-        var read = HistoryReads.Read(targets, window, minutes, hours, store.Catalogued, points);
-        if (read.Answer.Unknown.Count > 0)
+        var history = HistoryReads.Read(targets, window, minutes, hours, store.Catalogued, points);
+        if (history.Answer.Unknown.Count > 0)
         {
             return new AgentReply(
                 AgentExit.BadArguments,
-                Error: $"The history keeps no metric, sensor or item named {string.Join(", ", read.Answer.Unknown)}, or the item combines sensors.");
+                Error: $"The history keeps no metric, sensor or item named {string.Join(", ", history.Answer.Unknown)}, or the item combines sensors.");
         }
 
-        // A Mac's overlay records no history, whatever the settings say.
-        var on = settings.History == HistoryMode.On && environment.Os != HostOs.MacOS;
-        var answer = read.Answer with { On = on, LastRecorded = store.LastRecorded(), Folder = store.Folder };
-        return request.Csv is { } csv ? await CsvAsync(csv, answer, read.Spans, stop) : new AgentReply(AgentExit.Done, AgentJson.Write(answer));
+        // A Mac's overlay records no history, whatever the settings say, and no overlay records any while its settings are broken.
+        var on = read.Problem is null && settings.History == HistoryMode.On && environment.Os != HostOs.MacOS;
+        var answer = history.Answer with { On = on, LastRecorded = store.LastRecorded(), Folder = store.Folder };
+        return request.Csv is { } csv ? await CsvAsync(csv, answer, history.Spans, stop) : new AgentReply(AgentExit.Done, AgentJson.Write(answer));
     }
 
     // Never over a file that is there, which ends with 1 and nothing on stdout, as a report's zip.

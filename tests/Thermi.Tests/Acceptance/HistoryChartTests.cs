@@ -27,13 +27,15 @@ public sealed class HistoryChartTests
     private static readonly TimeZoneInfo Montevideo = TimeZoneInfo.CreateCustomTimeZone("thermi/montevideo", TimeSpan.FromHours(-3), "UTC-3", "UTC-3");
 
     // A6: an item, the series its chart reads from the history and the offset added: a sensor by its id, a metric as the
-    // history recorded it, a metric its overlay names a sensor for, a meter with an offset shown in °F, and sensors combined,
-    // which offer the last 10 minutes alone, as a metric does on a Mac, which keeps no history.
+    // history recorded it, a metric its overlay names a sensor for, a meter with an offset shown in °F, power, which no lines
+    // judge and whose chart draws its own reading, and sensors combined, which offer the last 10 minutes alone, as a metric
+    // does on a Mac, which keeps no history.
     [Theory] // Rows: each a way an item names what it meters, and the one OS that keeps no history.
     [InlineData("sensor", Package, 0.0)]
     [InlineData("metric", "cpu.temperature", 0.0)]
     [InlineData("named", Ccd1, 0.0)]
     [InlineData("offset", "cpu.temperature", 2.0)]
+    [InlineData("power", "cpu.power", 0.0)]
     [InlineData("combined", null, 0.0)]
     [InlineData("mac", null, 0.0)]
     public async Task AnItemsChartReadsItsMeterFromTheArchive(string kind, string? series, double offset)
@@ -41,6 +43,7 @@ public sealed class HistoryChartTests
         var item = kind switch
         {
             "sensor" => new ItemConfig { Id = "it", Sensor = Package },
+            "power" => new ItemConfig { Id = "it", Metric = Metrics.CpuPower.Id },
             "combined" => new ItemConfig { Id = "it", Sensors = [Ccd1, "/amdcpu/0/temperature/4"], Combine = Combine.Max },
             _ => new ItemConfig { Id = "it", Metric = Cpu, Offset = offset },
         };
@@ -66,18 +69,20 @@ public sealed class HistoryChartTests
         Assert.Equal(61, read.Length);
         Assert.Contains(read, summary => summary is not null);
         Near(read.Select(summary => summary?.Average), chart?.Readings ?? []);
-        Assert.Equal(StatsOf(read, unit), chart?.Stats);
+        Assert.Equal(StatsOf(read, unit, kind == "power" ? SensorKind.Power : SensorKind.Temperature), chart?.Stats);
     }
 
     // A7: spans of the history, each asked as the page asks it, and the span C# holds it to: an hour, asked as a zoom past
     // now; a day of the kept minutes; the week chosen; a day older than the minutes, asked from before the oldest record; and
-    // 5 minutes of an afternoon the PC was off, held to 10, with the history on and then off.
+    // 5 minutes of an afternoon the PC was off, held to 10, with the history on and then off; and a zoom out past any date,
+    // held to the history, and with nothing recorded to the hours' 400 days up to now.
     [Theory] // Rows: each a kind of span A7 names.
     [InlineData("hour")]
     [InlineData("kept day")]
     [InlineData("week")]
     [InlineData("old day")]
     [InlineData("nothing")]
+    [InlineData("far")]
     public async Task TheChartReachesBackThroughTheArchive(string kind)
     {
         var today = new DateTimeOffset(Now.UtcDateTime.Date, TimeSpan.Zero);
@@ -89,6 +94,7 @@ public sealed class HistoryChartTests
             "kept day" => (Zoom(today.AddDays(-3), today.AddDays(-2)), today.AddDays(-3), today.AddDays(-2), TimeSpan.FromMinutes(5)),
             "week" => (new SpanAsk(ChartSpan.Week, null, null, Width), Now.AddDays(-7), Now, TimeSpan.FromMinutes(34)),
             "old day" => (Zoom(oldest.AddDays(-1), oldest), oldest, oldest.AddDays(1), ArchiveSpan.Hour),
+            "far" => (new SpanAsk(ChartSpan.Year, -1e15, 1e15, Width), oldest, Now, ArchiveSpan.Hour),
             _ => (Zoom(off, off.AddMinutes(5)), off.AddMinutes(-2.5), off.AddMinutes(7.5), ArchiveSpan.Minute),
         };
         using var settings = new SettingsFolder();
@@ -120,6 +126,16 @@ public sealed class HistoryChartTests
             Assert.Equal(ChartEmpty.Off, (await window.Bridge.SpanChart("it", asked))?.Empty);
         }
 
+        if (kind == "far")
+        {
+            // A zoom out with no record to hold it ends by now, and lasts no longer than the hours are kept.
+            Directory.Delete(history, recursive: true);
+            window.Clock.Advance(TimeSpan.FromMinutes(1));
+            var later = window.Clock.GetUtcNow();
+            var none = await window.Bridge.SpanChart("it", asked);
+            Assert.Equal((later - ArchiveSpan.HoursKept, later), (Moment(none!.Span!.From), Moment(none.Span.To)));
+        }
+
         if (kind == "hour")
         {
             // A minute written now shows once the window reads the history again, a minute after it last did.
@@ -137,26 +153,31 @@ public sealed class HistoryChartTests
 
     // A10: Export… on a span from the history writes the periods the chart draws, in history --csv's columns, to the file the
     // person picks, for an item with an offset named as history names it, in UTF-8 behind its mark, as Excel reads °C; a dialog
-    // cancelled writes nothing.
-    [Theory] // Rows: the dialog's two answers.
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TheWindowExportsTheShownSpan(bool picked)
+    // cancelled writes nothing; and a file another program holds, as Excel does one it shows, is refused with why.
+    [Theory] // Rows: the dialog's two answers, and a file it picked that refuses the write.
+    [InlineData("picked")]
+    [InlineData("cancelled")]
+    [InlineData("held")]
+    public async Task TheWindowExportsTheShownSpan(string answer)
     {
         using var settings = new SettingsFolder();
         var exports = Path.Combine(settings.Profile["APPDATA"], "exports");
         Directory.CreateDirectory(exports);
         var file = Path.Combine(exports, "history.csv");
         var config = new ThermiConfig { Overlays = [new OverlayConfig { Items = [new ItemConfig { Id = "it", Metric = Cpu, Offset = 2 }] }] };
-        await using var window = await ArchiveBridge.OpenAsync(settings, config, await RecordedArchive.Folder(Now), () => picked ? file : null);
+        await using var window = await ArchiveBridge.OpenAsync(settings, config, await RecordedArchive.Folder(Now), () => answer == "cancelled" ? null : file);
         var ask = new SpanAsk(ChartSpan.Day, null, null, Width);
 
         var chart = await window.Bridge.SpanChart("it", ask) ?? throw new InvalidOperationException("The item has no chart.");
-        await window.Bridge.ExportSpan("it", ask);
-
-        if (!picked)
+        await using (var held = answer == "held" ? new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None) : null)
         {
-            Assert.Empty(Directory.EnumerateFileSystemEntries(exports));
+            var refused = await window.Bridge.ExportSpan("it", ask);
+            Assert.Equal(answer == "held" ? Texts.Key(WindowText.HistoryExportFailed) : null, refused);
+        }
+
+        if (answer != "picked")
+        {
+            Assert.Equal(answer == "held" ? [0L] : [], Directory.EnumerateFiles(exports).Select(each => new FileInfo(each).Length));
             return;
         }
 
@@ -204,13 +225,13 @@ public sealed class HistoryChartTests
     private static string Number(double? value) => Math.Round(value ?? double.NaN, 3).ToString("0.###", CultureInfo.InvariantCulture);
 
     // The span's lowest, average and highest, as the chart's numbers say them in the unit shown.
-    private static string? StatsOf(IEnumerable<Summary?> periods, TemperatureUnit unit)
+    private static string? StatsOf(IEnumerable<Summary?> periods, TemperatureUnit unit, SensorKind kind = SensorKind.Temperature)
     {
         var whole = periods.OfType<Summary>().Aggregate(default(Summary), (all, period) => all.Merge(period));
         var format = new ValueFormat(Texts.English, CultureInfo.CurrentCulture, unit);
         string Said(double value, bool units = true)
         {
-            return ReadingFormatter.Format(SensorKind.Temperature, value, format, units);
+            return ReadingFormatter.Format(kind, value, format, units);
         }
 
         return whole.Readings == 0 ? null

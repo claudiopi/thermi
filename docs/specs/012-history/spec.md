@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 48 .NET and 2 page cases
+**Budget**: 51 .NET and 2 page cases
 
 thermi keeps what the sensors read on disk, each minute's lowest, average and highest, for a week by the minute and a year by the hour, so a person sees what the CPU reached last night and an agent answers "how hot did the CPU get in the last hour?". The item's chart in the settings window reaches back through it with a zoom, a span exports to CSV, and `thermi-cli history` and its MCP tool read it with no overlay running. `docs/adr/0031-the-history-is-the-persons-own.md` decides who writes it, where, in what format and for how long.
 
@@ -18,7 +18,7 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 - R4. Minutes go to a file of the session's own for each UTC day, and hours to one file for each UTC month, each with its format's version in its name, starting with a catalog of its series that later catalog blocks only extend. A reader reads every version it knows, skips the others, merges the records of the same minute or hour from several files, and stops at a block whose CRC fails, longer than what is left or than 1 MB, or a catalog past 4096 series or ids past 256 bytes. Readers take no lock and share reads, writes and deletes.
 - R5. `thermi` appends once a minute to its own file and once an hour to the month's, off the overlay's loop, never holding the month's file open between, and never flushes past the OS's cache. A session's minutes take no lock; a roll-up or a drop that does not get the lock within a second waits for the next.
   Release check: A day of history.
-- R6. Minutes are kept 7 days within 60 MB, and hours 400 days within 40 MB, each dropping its oldest file first, under the lock, right after the roll-up, as `thermi` starts and each hour, with the history on or off. Past their days, at most one day of minutes and one month of hours go in each pass, and never a day whose minutes the roll-up could not read.
+- R6. Minutes are kept 7 days within 60 MB, and hours 400 days within 40 MB, each dropping its oldest file first, under the lock, right after the roll-up, as `thermi` starts and each hour, with the history on or off. Past their days, at most one day of minutes and one month of hours go in each pass, and never a day whose minutes the roll-up could not read, or whose month's file refused its hours; a refusal holds back no other day and no drop.
 - R7. What the recording costs keeps the overlay within its budget, with the history on.
   Release check: Costs at rest.
 
@@ -36,10 +36,10 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 
 - R12. The Settings page's History card holds the switch of R10, says what the history keeps and how much of the disk it takes now, and holds "Clear history…".
 - R13. An item's chart offers spans: the last 10 minutes, as today, and 1 hour, 1 day, 1 week, 1 month and 1 year from the history. A span from the history draws each period's lowest to highest as a band and its average as a line, at most one period for each two pixels of the plot, at `history`'s step for that many points; gaps stay empty; its warning and critical lines are drawn and move by their knobs as today; and its numbers say the span's lowest, average and highest. An empty span says whether the history is off or holds nothing there.
-- R14. On a span from the history, pressing the plot and dragging across it zooms to what it crossed, `+` and `-` zoom around the scrub's point, `Page Up` and `Page Down` move back and forward by a quarter of the span, and "Zoom out" goes back to the span chosen; no span is shorter than 10 minutes, starts before the oldest record or ends after now.
+- R14. On a span from the history, pressing the plot and dragging across it zooms to what it crossed, `+` and `-` zoom around the scrub's point, `Page Up` and `Page Down` move back and forward by a quarter of the span, and "Zoom out" goes back to the span chosen; no span is shorter than 10 minutes or longer than the hours are kept, starts before the oldest record or the hours kept, or ends after now.
 - R15. Pointing at a span from the history, or moving along it with the arrow keys, says the period's time in the window's language and the PC's time zone, and its lowest, average and highest, in the unit the item shows.
-- R16. An item's chart reads from the history what its ten-minute chart reads, `OverlayLayout.MeterOf`'s meter, with the offset where the item meters itself: a sensor by its id, and a metric as the history recorded it or, where the item's overlay names a sensor for it, that sensor. An item with no meter, or whose meter combines sensors, offers the last 10 minutes alone, as its lowest and average cannot be rebuilt from each sensor's.
-- R17. "Export…" on a span from the history writes the meter's periods of that span, as the chart draws them, to a CSV file the person picks, in `history --csv`'s columns, under the id `history` reads the item by, `item:<id>`.
+- R16. An item's chart reads from the history what its ten-minute chart reads, `OverlayLayout.MeterOf`'s meter, with the offset where the item meters itself: a sensor by its id, and a metric as the history recorded it or, where the item's overlay names a sensor for it, that sensor. An item whose meter combines sensors offers the last 10 minutes alone, as its lowest and average cannot be rebuilt from each sensor's; one no lines judge, as power, reads the history of its own reading, as its ten-minute chart draws it.
+- R17. "Export…" on a span from the history writes the meter's periods of that span, as the chart draws them, to a CSV file the person picks, in `history --csv`'s columns, under the id `history` reads the item by, `item:<id>`; a file that refuses the write, as one another program holds, is left as it was, and the window says so.
 - R18. The window reads the history only while a span from it shows, at most once a minute, and its idle budget holds.
   Release check: Costs at rest.
 

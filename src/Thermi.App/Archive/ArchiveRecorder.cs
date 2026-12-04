@@ -176,7 +176,20 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         if (Ready())
         {
-            await _store.UnderLockAsync(() => { _store.RollUp(); _store.Drop(); }, CancellationToken.None).ConfigureAwait(false);
+            // The drops run though a roll-up failed, which is logged, so a file that refuses it never keeps the old ones for good.
+            await _store.UnderLockAsync(
+                () =>
+                {
+                    try
+                    {
+                        _store.RollUp();
+                    }
+                    finally
+                    {
+                        _store.Drop();
+                    }
+                },
+                CancellationToken.None).ConfigureAwait(false);
         }
     }
 

@@ -17,10 +17,6 @@ namespace Thermi.App.Archive;
 /// <param name="hoursBytes">The most the hours take, past which the oldest go.</param>
 internal sealed class ArchiveStore(string folder, TimeProvider time, long minutesBytes = ArchiveStore.MinutesBytes, long hoursBytes = ArchiveStore.HoursBytes)
 {
-    public static readonly TimeSpan MinutesKept = TimeSpan.FromDays(7);
-
-    public static readonly TimeSpan HoursKept = TimeSpan.FromDays(400);
-
     public const long MinutesBytes = 60L * 1024 * 1024;
 
     public const long HoursBytes = 40L * 1024 * 1024;

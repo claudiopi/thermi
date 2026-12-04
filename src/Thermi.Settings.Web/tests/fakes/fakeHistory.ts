@@ -3,8 +3,8 @@ import type { ChartView, PureCall } from '../bridgeTypes';
 // The history's calls, as the fake gives them: a span's chart, the history's size and its clearing are C#'s to decide, from
 // a history it recorded, so the fake asks the oracle for each, with the settings, sensors and language it holds and whether
 // the page cleared the history, and keeps the last span asked with its answer for a test to read; a clear a test makes fail
-// rejects, as one C# fails does. An export writes a file
-// the page never reads, so the fake writes nothing. It runs in the page after the fake, so it may use nothing but types.
+// rejects, as one C# fails does. An export writes a file the page never reads, so the fake writes nothing, and answers
+// what the test says C# answered. It runs in the page after the fake, so it may use nothing but types.
 export function installFakeHistory(): void {
   const fake = window.thermiFake;
   const bridge = window.thermi;
@@ -35,5 +35,5 @@ export function installFakeHistory(): void {
     fake.set({ historyCleared: state.historyCleared || cleared });
     return cleared;
   };
-  bridge.exportSpan = async () => undefined;
+  bridge.exportSpan = async () => state.exportRefused;
 }

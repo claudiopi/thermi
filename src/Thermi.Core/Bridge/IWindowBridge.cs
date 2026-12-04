@@ -83,8 +83,11 @@ public interface IWindowBridge
     /// </summary>
     Task<ChartView?> SpanChart(string id, SpanAsk ask);
 
-    /// <summary>Writes the span the chart shows, its periods as drawn, to a CSV file picked in the desktop's dialog: nothing when cancelled.</summary>
-    Task ExportSpan(string id, SpanAsk ask);
+    /// <summary>
+    /// Writes the span the chart shows, its periods as drawn, to a CSV file picked in the desktop's dialog: nothing when
+    /// cancelled. Null when written or cancelled, else the key of the text that says why the file refused it.
+    /// </summary>
+    Task<string?> ExportSpan(string id, SpanAsk ask);
 
     Task<string> HistorySize();
 

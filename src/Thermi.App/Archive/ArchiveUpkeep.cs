@@ -22,14 +22,16 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     // later clear's may hold what came before it.
     private readonly Dictionary<string, (long Length, DateTimeOffset Cleared)> _clean = new(StringComparer.Ordinal);
 
-    // The days whose minutes the last roll-up could not read, which no drop takes before their hours are rolled up.
+    // The days whose minutes the last roll-up could not read or roll up, which no drop takes before their hours are rolled up.
     private readonly HashSet<DateOnly> _unrolled = [];
 
     /// <summary>
     /// Rolls up each hour the minutes hold that is due and its month's file lacks, or holds with fewer readings, as one rolled
     /// while the clock ran ahead, past the hour of a clear, which its minutes alone keep. A day with a minutes file that could not
-    /// be read is left for the next roll-up whole, so no hour is rolled up without some of its minutes.
+    /// be read is left for the next roll-up whole, so no hour is rolled up without some of its minutes; so is one whose month's
+    /// file refused it, as one made read-only, and the other days are rolled up all the same.
     /// </summary>
+    /// <exception cref="IOException">When a month's file refused a day's hours, once every other day was rolled up.</exception>
     public void RollUp(DateTimeOffset? cleared)
     {
         var now = time.GetUtcNow();
@@ -48,9 +50,23 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         // A settled file's hours are all in their month's file, so a day is read again only once a file of it changed, and then
         // whole, as an hour is rolled up from every session's minutes.
         var changed = files.Where(file => !_rolled.TryGetValue(file, out var was) || was != LengthOf(file)).Select(file => DayOf(file)!.Value).ToHashSet();
+        Exception? refused = null;
         foreach (var day in files.GroupBy(file => DayOf(file)!.Value).Where(day => changed.Contains(day.Key)))
         {
-            RollUp(day.Key, [.. day], after, now);
+            try
+            {
+                RollUp(day.Key, [.. day], after, now);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _unrolled.Add(day.Key);
+                refused ??= ex;
+            }
+        }
+
+        if (refused is not null)
+        {
+            throw new IOException("A month's file of hours refused the roll-up: its days' minutes wait for the next.", refused);
         }
     }
 
@@ -67,10 +83,10 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         var rolled = minutes.Where(file => DayOf(file) is not { } day || !_unrolled.Contains(day)).ToList();
 
         // Of the days rolled up alone, so one that could not be read holds back no other.
-        var minutesOld = FirstBefore(rolled, DayOf, today.AddDays(-(int)ArchiveStore.MinutesKept.TotalDays));
+        var minutesOld = FirstBefore(rolled, DayOf, today.AddDays(-(int)ArchiveSpan.MinutesKept.TotalDays));
 
         // A month's file is old once its month has ended 400 days ago.
-        var hoursOld = FirstBefore(hours, MonthOf, today.AddDays(-(int)ArchiveStore.HoursKept.TotalDays).AddMonths(-1));
+        var hoursOld = FirstBefore(hours, MonthOf, today.AddDays(-(int)ArchiveSpan.HoursKept.TotalDays).AddMonths(-1));
         Forget(_clean, [.. minutes, .. hours]);
         foreach (var fresh in Every(folder, FreshPrefix))
         {

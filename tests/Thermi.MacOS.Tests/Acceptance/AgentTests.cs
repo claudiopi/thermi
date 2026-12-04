@@ -30,6 +30,7 @@ public sealed partial class AgentTests
         ("looks", null, 0, false),
         ("look save mine --overlay 0", null, 0, true),
         ($"edit '{Resize}'", null, 0, true),
+        ($"history {Metrics.CpuTemperature.Id} --last 3h --step 1h", "history", 0, false),
         ("read no.such.metric", null, 2, false),
     ];
 
@@ -70,6 +71,7 @@ public sealed partial class AgentTests
         await Launchd.StopServiceAsync(session, cancel);
         await SensorFeed.ServeAsync(session, SensorFeed.MacMini, cancel);
         File.CreateSymbolicLink(Path.Combine(Directory.CreateDirectory(Links(session)).FullName, "thermi-cli"), Built.Program("thermi-cli"));
+        WriteHistory(session);
 
         // Each command by the name thermi-cli has on the PATH, a link into the build as the cask's in Homebrew's bin is one
         // into the app; over SSH, in a login of the person's, which macOS gives no window server. The test's user stays
@@ -90,6 +92,7 @@ public sealed partial class AgentTests
         var monitors = JsonNode.Parse((await RunAsync(session, row, "thermi-cli monitors", cancel)).Out)!;
         Assert.Equal("overlay-not-running", NotMeasured(monitors));
         Assert.Equal(("running", false), await session.SdkStatusAsync(cancel));
+        await ReadsTheHistoryAsync(session, row, cancel);
         await WatchesAsync(session, row, cancel);
         await ServesMcpAsync(session, row, cancel);
         await (row == Cli.OverSsh ? OnlyReadsAsync(session, cancel) : WritesAsync(session, row, cancel));

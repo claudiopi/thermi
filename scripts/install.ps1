@@ -11,7 +11,7 @@ thermi-sensors service and its event log source (see docs/adr/0003-sensor-servic
 that runs the window's fixes. It also installs the WebView2 runtime the settings window needs, only where it is missing.
 A first install starts the overlay at your sign-in; a reinstall keeps "Start with Windows" as the settings window
 left it. Your config in %APPDATA%\thermi is never touched. -Uninstall removes the rest: the files, the service, its
-local dumps' keys and the window's data in %LOCALAPPDATA%\thermi. It leaves the services' logs and dumps in
+local dumps' keys and the window's data in %LOCALAPPDATA%\thermi, but for the history. It leaves the services' logs and dumps in
 %ProgramData%\thermi (docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md), and the sensor driver, which
 other programs may use.
 thermi is laid out as updates keep it (docs/adr/0008-updates.md): each version self-contained in a folder of its own, the
@@ -297,9 +297,13 @@ if ($Uninstall) {
     Remove-ItemProperty $runKey -Name thermi -ErrorAction SilentlyContinue
     Remove-ItemProperty $approvedKey -Name thermi -ErrorAction SilentlyContinue
     Invoke-Elevated '' '' $true $false
-    # The window's WebView2 profile, its place on screen and the log; the settings stay.
-    Remove-Item (Join-Path $env:LOCALAPPDATA 'thermi') -Recurse -Force -ErrorAction SilentlyContinue
+    # The window's WebView2 profile, its place on screen and the log. The settings stay, and so does the history, the
+    # person's own, which only they clear (docs/adr/0031-the-history-is-the-persons-own.md).
+    Get-ChildItem (Join-Path $env:LOCALAPPDATA 'thermi') -Force -ErrorAction SilentlyContinue |
+        Where-Object Name -ne 'history' |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host 'thermi is uninstalled. Your settings are still in' (Join-Path $env:APPDATA 'thermi')
+    Write-Host 'and your history of the readings in' (Join-Path $env:LOCALAPPDATA 'thermi' 'history')
     Write-Host 'The sensor driver, PawnIO, stays: other programs may use it. If none does, remove it from Installed apps.'
     return
 }
