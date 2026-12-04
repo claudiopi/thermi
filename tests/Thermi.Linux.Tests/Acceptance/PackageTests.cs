@@ -200,11 +200,14 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", first, "--channel", "beta"], cancel);
         levers.Snapshot();
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
-        await pc.MustAsync($"{tool.Prepare()} && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}", cancel);
+        // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
+        await pc.MustAsync(
+            $"{tool.Prepare()} && {Container.Installs(tool.Image, tool.Python)} && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
+            cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
         // The holder alone runs in the background, its output to the pipe the shell reads once, so the shell ends.
         await pc.MustAsync(
-            $"{Container.Installs(tool.Image, tool.Python)} && mkfifo /tmp/held && (python3 {Container.Work}/hold.py > /tmp/held 2>/dev/null < /dev/null &)"
+            $"mkfifo /tmp/held && (python3 {Container.Work}/hold.py > /tmp/held 2>/dev/null < /dev/null &)"
                 + " && read -r _ < /tmp/held",
             cancel);
         var before = (await pc.MustAsync(Serving, cancel)).Trim();
