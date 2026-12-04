@@ -228,7 +228,11 @@ internal sealed partial class OverlayHost : IDisposable
     private void Tick()
     {
         // AppKit holds back what macOS tells an app that is not active, which thermi never is: the accent's change among it.
-        NSDistributedNotificationCenter.GetDefaultCenter().Suspended = false;
+        if (NSDistributedNotificationCenter.DefaultCenter is NSDistributedNotificationCenter { Suspended: true } center)
+        {
+            center.Suspended = false;
+        }
+
         // A move the pointer's watch was never told of is heard at the next second, or the overlay would let a press through.
         if (_screens.Thermi(NSEvent.CurrentMouseLocation) != _parts.Cursor)
         {
