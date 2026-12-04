@@ -194,9 +194,12 @@ public sealed partial class RepoRulesTests
     }
 
     // What starts the settings window, or waits for it: thermi's settings command, the menus' Settings, the Mac's page
-    // reader, the window's traced line, and the Mac's app opened again, which opens it. A helper of another class that opens
-    // it, the review sees.
-    [GeneratedRegex(@"""settings""|MenuEntry\.Settings|\bWindowPage\b|\bWindowShown\b|\bBuilt\.App\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    // reader, the lines only the window traces, and the Mac's app opened again, which opens it. A helper of another class
+    // that opens it, the review sees.
+    [GeneratedRegex(
+        @"""settings""|MenuEntry\.Settings|\bWindowPage\b|\b(?:WindowShown|EditShown|HotkeyStatus|ExtensionFix)\b|\bBuilt\.App\b",
+        RegexOptions.None,
+        matchTimeoutMilliseconds: 1000)]
     private static partial Regex ShowsWindow();
 
     // A trait on the page, however spelled.
