@@ -57,15 +57,13 @@ public sealed class RatchetTests : IDisposable
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
     }
 
-    // Each half's count is its baseline exactly. Above it is a raise no person approved; below it are deleted cases the file
-    // still holds, slack in which a raise that a later merge loses would hide. The exit code is 2 for a fault found.
-    // Rows: above, at and below the baseline.
     [Theory]
     [InlineData(3, true)]
     [InlineData(2, false)]
     [InlineData(1, true)]
     public async Task TheCountIsItsBaselineExactly(int count, bool fails)
     {
+        // 2 is a fault found; anything else but 0, the script failing.
         Assert.Equal(fails ? 2 : 0, await RunAsync(
             $"exit (@(Get-CountFaults ([ordered]@{{ dotnet = {count} }}) ([pscustomobject]@{{ dotnet = 2 }})).Count ? 2 : 0)"));
     }
