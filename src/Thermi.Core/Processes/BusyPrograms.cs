@@ -2,7 +2,6 @@ using Thermi.Core.Bridge;
 
 namespace Thermi.Core.Processes;
 
-/// <summary>What the busiest programs are sorted by: the CPU pill's measure or the memory pill's.</summary>
 public enum ProgramSort
 {
     Cpu,
