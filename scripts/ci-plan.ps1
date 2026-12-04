@@ -25,7 +25,8 @@ $everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos'
 # path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
 $docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')
 # The page runs in every OS's settings window, in the installers and the .dmg a person tries, and Thermi.Tests replays its
-# oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly).
+# oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly), and
+# Thermi.Tests on macOS, which ci.yml skips.
 $pageJobs = $everyJob
 
 # Code that runs on one OS alone, with the tests that run it there: a change to it alone runs that OS's jobs beside docs'.
@@ -51,7 +52,8 @@ function Get-FileScope([string]$File) {
     if (-not $platforms) { return 'all' }
     $reached = Get-Scope $root @($File)
     $tests = @{ linux = $reached.LinuxTests; macos = $reached.MacTests; windows = $reached.WindowsTests }
-    if ($reached.All -or @($tests.Keys | Where-Object { $tests[$_] -and $_ -notin $platforms })) { return 'all' }
+    # Thermi.Tests' own code runs on every OS, as the Windows tests' files it compiles do.
+    if ($reached.All -or $reached.CoreReached -or @($tests.Keys | Where-Object { $tests[$_] -and $_ -notin $platforms })) { return 'all' }
     $platforms
 }
 
@@ -96,7 +98,7 @@ function Get-CheckedRun([string]$Sha) {
     if ($checked.base -ne 'main' -or $checked.tree -ne $tree) {
         return Skip "$($last.html_url) checked tree $($checked.tree) on $($checked.base), and main holds $tree"
     }
-    # A run of docs or of the page alone checked only what they reach: the rest stands on main's commit before, whose own
+    # A run of docs, of the page or of some OSes' code alone checked only what they reach: the rest stands on main's commit before, whose own
     # last run must have passed, or a break it had would look mended.
     if ($checked.scope -ne 'all') {
         $parent = git -C $root rev-parse "$Sha^"

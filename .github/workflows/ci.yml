@@ -531,8 +531,8 @@ jobs:
           if-no-files-found: ignore
       # Thermi.Tests on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths, cultures
       # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
-      # kept, as the check starts from an empty TestResults. A change of the page alone changes none of what they run on a
-      # Mac, which Windows and Linux run all the same.
+      # kept, as the check starts from an empty TestResults. A change of the page alone runs no differently on a Mac than
+      # on Windows and Linux, which run them all the same.
       - name: Thermi.Tests on macOS
         if: ${{ !cancelled() && needs.plan.outputs.scope != 'page' }}
         run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore

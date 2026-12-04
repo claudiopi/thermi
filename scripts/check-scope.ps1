@@ -11,14 +11,16 @@ $wholeCheck = @(
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
 # Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, and the
-# MSIs' pictures of the mark.
-$windowsReads = @('scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp')
+# pictures of the mark, the MSIs', the Mac's icon and its .dmg's.
+$windowsReads = @(
+    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*'
+)
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
-# is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install,
-# the recorded trees they replay and the settings files they read.
+# is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install
+# and the icon it packs, the recorded trees they replay and the settings files they read.
 $linuxReads = @(
-    'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'tests/Thermi.Tests/Recordings/Trees/*',
-    'tests/Thermi.Tests/Configs/*'
+    'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'src/Thermi.Windows/thermi.ico',
+    'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
 )
 # Read by the macOS tests as files: the levers' script, the Mac's recordings they replay and the settings files they read.
 $macReads = @('scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*')
@@ -106,11 +108,11 @@ function Test-Like([string]$Path, [string[]]$Patterns) { @($Patterns | Where-Obj
 function Get-Scope([string]$Root, [string[]]$Changed) {
     $scope = [pscustomobject]@{
         All = $true; Files = @($Changed).Count; Restore = $true; Notices = $true; Pack = $true; TestCount = $true
-        CoreTests = $true; WindowsTests = $true; WindowsFilter = $null; LinuxTests = $true; MacTests = $true; Web = $true
+        CoreTests = $true; CoreReached = $true; WindowsTests = $true; WindowsFilter = $null; LinuxTests = $true; MacTests = $true; Web = $true
     }
     if ($null -eq $Changed) { return $scope }
     $scope.All = $false
-    $scope.Restore = $scope.Notices = $scope.Pack = $scope.TestCount = $scope.CoreTests = $scope.WindowsTests = $false
+    $scope.Restore = $scope.Notices = $scope.Pack = $scope.TestCount = $scope.CoreTests = $scope.CoreReached = $scope.WindowsTests = $false
     $scope.LinuxTests = $scope.MacTests = $scope.Web = $false
     if ($scope.Files -eq 0) { return $scope }
 
@@ -131,11 +133,12 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         if ($linuxRead) { [void]$touched.Add('Thermi.Linux.Tests') }
         $macRead = Test-Like $file $macReads
         if ($macRead) { [void]$touched.Add('Thermi.MacOS.Tests') }
+        $windowsRead = Test-Like $file $windowsReads
+        if ($windowsRead) { [void]$touched.Add('Thermi.Windows.Tests') }
         # The extension is linted with the page's ESLint, in the page's half.
         if ($file -like 'src/Thermi.Gnome/*') { $scope.Web = $true }
-        if ($owners -or $linuxRead -or $macRead) { continue }
+        if ($owners -or $linuxRead -or $macRead -or $windowsRead) { continue }
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
-        elseif (Test-Like $file $windowsReads) { [void]$touched.Add('Thermi.Windows.Tests') }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
         elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
@@ -151,8 +154,9 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         }
     } while ($grew)
 
-    # The repo rules read every file, so Thermi.Tests runs for any change.
+    # The repo rules read every file, so Thermi.Tests runs for any change; whether its own code changed, the CI's plan asks.
     $scope.CoreTests = $true
+    $scope.CoreReached = $affected.Contains('Thermi.Tests')
     $scope.WindowsTests = $affected.Contains('Thermi.Windows.Tests') -or $pageChanged
     $scope.LinuxTests = $affected.Contains('Thermi.Linux.Tests')
     # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too.
