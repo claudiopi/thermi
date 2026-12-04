@@ -62,7 +62,7 @@ public sealed partial class DesktopTests
 
     [Theory(Timeout = Bound.Test)]
     [InlineData(Look.Light)]
-    [InlineData(Look.Dark, Skip = "On GitHub's runner, the Mac's appearance set to Dark leaves the window and menu bar light; cause not found")]
+    [InlineData(Look.Dark)]
     [InlineData(Look.OtherAccent)]
     [InlineData(Look.IncreaseContrast)]
     [InlineData(Look.ThemeChosen)]
@@ -234,7 +234,9 @@ public sealed partial class DesktopTests
         }
 
         // Apps read the appearance when the Mac says it changed, as System Settings does.
+        await Appearance.SetAsync(mac.Session, row is Look.Dark or Look.ThemeChosen, cancel);
         await mac.Session.RunAsync("notifyutil", ["-p", "AppleInterfaceThemeChangedNotification"], cancel: cancel);
         await mac.ThemeChangedAsync(cancel);
+        await mac.ThemeChangedAsync(cancel, "AppleColorPreferencesChangedNotification");
     }
 }
