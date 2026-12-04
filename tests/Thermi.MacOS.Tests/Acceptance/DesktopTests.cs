@@ -61,11 +61,11 @@ public sealed partial class DesktopTests
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Look.Light, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
+    [InlineData(Look.Light)]
     [InlineData(Look.Dark, Skip = "On GitHub's runner, the Mac's appearance set to Dark leaves the window and menu bar light; cause not found")]
     [InlineData(Look.OtherAccent)]
     [InlineData(Look.IncreaseContrast)]
-    [InlineData(Look.ThemeChosen, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
+    [InlineData(Look.ThemeChosen)]
     public async Task TheWindowFollowsTheMac(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;

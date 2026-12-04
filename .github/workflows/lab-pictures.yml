@@ -1,0 +1,70 @@
+name: "Lab · two openings of the window in one look"
+
+# Temporary: opens the window twice in one look, Light and a theme chosen, four times, with the page's backdrop a gradient
+# as it ships and a solid color, side by side, to tell whether the one-level differences are the gradient's. Removed before
+# the branch leaves draft.
+on:
+  push:
+    branches: [fix/mac-window-pictures]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    name: Pictures ${{ matrix.code }}
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [gradient, solid]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.code == 'solid'
+        run: |
+          sed -i '' 's/linear-gradient(160deg, #eef1f8 0%, #f2f2f4 45%, #f4f0f4 100%)/#f2f2f4/' src/Thermi.Settings.Web/src/kit/theme/look.ts
+          grep -n thermi-mica src/Thermi.Settings.Web/src/kit/theme/look.ts
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - run: echo "THERMI_TEST_SESSION=$(id -un)" >> "$GITHUB_ENV"
+      - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
+      - name: The local network's question
+        run: nohup osascript -l JavaScript scripts/macos-local-network.js 3600 > "$RUNNER_TEMP/local-network.log" 2>&1 &
+      - run: |
+          dotnet restore tests/Thermi.MacOS.Tests --locked-mode
+          dotnet restore src/Thermi.MacOS --locked-mode
+          dotnet build tests/Thermi.MacOS.Tests -c Release --no-restore
+          dotnet build src/Thermi.MacOS -c Release --no-restore
+      - run: |
+          failed=0
+          for run in 1 2 3 4; do
+            echo "== Run $run"
+            export THERMI_TEST_CAPTURES="$RUNNER_TEMP/captures/run-$run"
+            dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory "TestResults/lab-$run" \
+              --filter-method "*TheWindowFollowsTheMac" || failed=$((failed + 1))
+          done
+          echo "== $failed of 4 failed"
+          exit $failed
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab-pictures-${{ matrix.code }}
+          path: |
+            ${{ runner.temp }}/captures
+            TestResults
+          if-no-files-found: ignore
