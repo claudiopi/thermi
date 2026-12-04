@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using Thermi.Core.Updates;
 
@@ -185,8 +186,15 @@ internal static class Program
     private static Command Serve()
     {
         var port = new Option<int>("--port") { DefaultValueFactory = _ => 8765 };
-        var command = new Command("serve", "Answers the channels folder on this PC, for a test build.") { Folder, port };
-        command.SetAction((parsed, stop) => Server.RunAsync(parsed.GetValue(Folder)!.FullName, parsed.GetValue(port), Console.Out, stop));
+        var bind = new Option<IPAddress>("--bind")
+        {
+            Description = "The address it listens on: this PC's alone, unless a test's virtual machines reach it on another.",
+            DefaultValueFactory = _ => IPAddress.Loopback,
+            CustomParser = result => IPAddress.Parse(result.Tokens.Single().Value),
+        };
+        var command = new Command("serve", "Answers the channels folder, for a test build.") { Folder, port, bind };
+        command.SetAction((parsed, stop) =>
+            Server.RunAsync(parsed.GetValue(Folder)!.FullName, parsed.GetValue(bind)!, parsed.GetValue(port), Console.Out, stop));
         return command;
     }
 
