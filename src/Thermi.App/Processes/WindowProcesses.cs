@@ -21,9 +21,6 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     // Each program's face, read once while the page shows: a program's file does not change its icon or title meanwhile.
     private readonly Dictionary<string, ProgramFace> _faces = [];
 
-    // The start of the process each shell's row was first shown with: a row named by its id names another process once
-    // that id is given again, which an end must not reach, though the person confirmed the row's name.
-    private readonly Dictionary<string, long> _shown = [];
 
     private (ProcessListing Listing, long At)? _last;
     private ProgramCount? _count;
@@ -35,7 +32,6 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         {
             (_last, _count) = (null, null);
             _faces.Clear();
-            _shown.Clear();
             processes?.Forget();
             return null;
         }
@@ -47,29 +43,31 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         }
 
         var now = processes.List();
+        if (now.Processes.Count == 0)
+        {
+            (_last, _count) = (null, null);
+            return null;
+        }
+
         var (before, from) = _last is { } last && time.GetElapsedTime(last.At, at) < Stale ? last : (now, at);
         _last = (now, at);
         var between = time.GetElapsedTime(from, at);
         _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
-        foreach (var shell in _count.Programs.Where(each => each.Program is { } program && OsPrograms.IsHost(program)))
-        {
-            _shown.TryAdd(shell.Name, Started(shell));
-        }
-
         _measured = between > TimeSpan.Zero;
         return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
     }
 
     /// <summary>
     /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing, or each of a
-    /// shell's rows the view joined under it: how many of their processes were left running, or null for none still listed,
-    /// as the processes first shown under its name, or not kept from an end.
+    /// shell's rows the view joined under it: how many of their processes were left running, or null for none still listed
+    /// as themselves, or not kept from an end. A shell's row named by its id ends only if it still has the start
+    /// <paramref name="shown"/> the page showed, as the OS may have given the id to another since.
     /// </summary>
-    public int? End(string name)
+    public int? End(string name, string? shown = null)
     {
         var rows = _count?.Programs
             .Where(each => each.Kept is null && (each.Name == name || each.Program == name))
-            .Where(each => !_shown.TryGetValue(each.Name, out var started) || Started(each) == started)
+            .Where(each => shown is null || ProcessView.StartOf(each) == shown)
             .ToList() ?? [];
         if (processes is null || rows.Count == 0)
         {
@@ -77,17 +75,14 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         }
 
         var now = processes.List();
-        var listed = now.Processes.Select(process => process.Id).ToHashSet();
-        if (!rows.SelectMany(row => row.Processes).Any(process => listed.Contains(process.Id)))
+        var listed = now.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+        if (!rows.SelectMany(row => row.Processes).Any(process => listed.TryGetValue(process.Id, out var still) && process.Same(still)))
         {
             return null;
         }
 
         return rows.Sum(row => End(processes, row, now));
     }
-
-    // A shell's row's start: its shell's, which started before its console.
-    private static long Started(BusyProgram shell) => shell.Processes.Min(process => process.Started);
 
     private int End(IProcesses from, BusyProgram program, ProcessListing now)
     {

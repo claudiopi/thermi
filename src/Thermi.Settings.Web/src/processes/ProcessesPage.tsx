@@ -6,6 +6,9 @@ import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
 import './processes.css';
 
+// Each program's face, asked once while the page shows: a program's file keeps its icon and title.
+const faces = new Map<string, ProgramFace>();
+
 // The list is read each second, as Task Manager's is, whether or not the sensors' readings come.
 const second = 1000;
 
@@ -25,10 +28,13 @@ function useProcesses(sort: ProgramSort): ProcessView | null | undefined {
         if (live) setView(next);
       });
     };
-    // A hidden window lets go of what C# kept, as the page does as it closes, and starts again as it shows.
+    // A hidden window lets go of what it read, as the page does as it closes, and reads again as it shows.
     const shown = (): void => {
-      if (document.hidden) void from.processes(null);
-      else read();
+      if (document.hidden) {
+        faces.clear();
+        setView(undefined);
+        void from.processes(null);
+      } else read();
     };
     read();
     const each = setInterval(read, second);
@@ -65,9 +71,6 @@ function Share({ share, text, level }: { share: number; text: string; level: str
     </span>
   );
 }
-
-// Each program's face, asked once while the page shows: a program's file keeps its icon and title.
-const faces = new Map<string, ProgramFace>();
 
 /** A program's face, once C# read it from the program's file, which takes a moment the first time. */
 function useFace(name: string): ProgramFace | null {
@@ -251,7 +254,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const end = (program: ProgramView): void => {
     setEnding(null);
     void bridge()
-      ?.endProgram(program.name)
+      ?.endProgram(program.name, program.shown ?? null)
       .then((left) =>
         news.show({
           message:

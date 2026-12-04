@@ -16,10 +16,13 @@ public sealed class BusiestClick(TimeProvider time, TimeSpan doubleClick)
     /// <summary>The wait passed with no second click, on a thread of the pool: the host calls <see cref="Take"/> on its own.</summary>
     public Action Due { get; init; } = () => { };
 
-    /// <summary>A click on <paramref name="item"/>'s pill, in the host's <paramref name="window"/>: the CPU's or the memory's is a press.</summary>
-    public void Click(int window, OverlayConfig overlay, string? item)
+    /// <summary>
+    /// A click on <paramref name="item"/>'s pill, in the host's <paramref name="window"/>: the CPU's or the memory's is a
+    /// press, but for a hold that <paramref name="lifted"/> the pill and let it go in place.
+    /// </summary>
+    public void Click(int window, OverlayConfig overlay, string? item, bool lifted)
     {
-        if (BusyPrograms.SortOf(overlay, item) is { } by)
+        if (!lifted && BusyPrograms.SortOf(overlay, item) is { } by)
         {
             Press(window, by);
         }

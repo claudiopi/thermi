@@ -377,6 +377,7 @@ export interface ProgramView {
   processes: number;
   kept?: KeptFromEnd;
   instances?: ProgramView[];
+  shown?: string;
 }
 
 export interface Rect {
@@ -579,7 +580,7 @@ export interface Bridge {
   exitThermi(): Promise<void>;
   runningApps(): Promise<RunningApp[]>;
   processes(sort: ProgramSort | null): Promise<ProcessView | null>;
-  endProgram(name: string): Promise<number | null>;
+  endProgram(name: string, shown: string | null): Promise<number | null>;
   programFace(name: string): Promise<ProgramFace | null>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;

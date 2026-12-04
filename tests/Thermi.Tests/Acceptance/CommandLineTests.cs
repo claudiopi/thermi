@@ -21,6 +21,8 @@ public sealed class CommandLineTests
     [InlineData(new[] { "--overlay" }, null)]
     [InlineData(new[] { "--other" }, null)]
     [InlineData(new[] { "--overlay", "2", "extra" }, null)]
+    [InlineData(new[] { "--processes", "memory" }, 0)]
+    [InlineData(new[] { "--processes", "name" }, null)]
     public void SettingsTakesAnOverlayCountedFromOne(string[] args, int? overlay)
     {
         var request = Parse(["settings", .. args], out var errors);

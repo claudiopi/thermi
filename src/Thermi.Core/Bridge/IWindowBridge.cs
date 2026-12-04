@@ -94,9 +94,10 @@ public interface IWindowBridge
 
     /// <summary>
     /// Ends the program the last answer named <paramref name="name"/>, and every process it started: how many of its
-    /// processes were left running, or null where it is no longer listed or may not be ended.
+    /// processes were left running, or null where it is no longer listed or may not be ended. A shell's row passes the
+    /// start it showed, <paramref name="shown"/>, which its process must still have.
     /// </summary>
-    Task<int?> EndProgram(string name);
+    Task<int?> EndProgram(string name, string? shown);
 
     /// <summary>The icon and title of the busiest program the page last showed by <paramref name="name"/>, or null for one it did not.</summary>
     Task<Processes.ProgramFace?> ProgramFace(string name);

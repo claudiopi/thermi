@@ -96,6 +96,18 @@ public static class OsPrograms
         : Assistive.Contains(program) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;
 
+    /// <summary>
+    /// Whether <paramref name="program"/> is one of what <paramref name="os"/>'s session runs on, by its name, whose
+    /// ancestors no end reaches: on a Mac not each program Apple ships, as a terminal's shell.
+    /// </summary>
+    public static bool HoldsTheSession(string program, HostOs os) => os switch
+    {
+        HostOs.Windows => Windows.Contains(program),
+        HostOs.Linux => Linux.Contains(program),
+        HostOs.MacOS => MacOS.Contains(program),
+        _ => false,
+    };
+
     /// <summary>Whether <paramref name="program"/> is a shell's or an interpreter's, whose processes are rows of their own.</summary>
     public static bool IsHost(string program) =>
         Hosts.Contains(program) || program.StartsWith("python", StringComparison.OrdinalIgnoreCase);

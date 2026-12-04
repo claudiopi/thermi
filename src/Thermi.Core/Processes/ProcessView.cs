@@ -58,7 +58,7 @@ public sealed record ProcessView(
     {
         if (rows.Count == 1)
         {
-            return ProgramOf(rows[0], measured, total, format);
+            return ProgramOf(rows[0], measured, total, format, shell);
         }
 
         var all = new BusyProgram(
@@ -68,11 +68,12 @@ public sealed record ProcessView(
             [.. rows.SelectMany(row => row.Processes)],
             rows.Min(row => row.Kept));
         var joined = ProgramOf(all, measured, total, format);
-        return shell ? joined with { Instances = [.. rows.Select(row => ProgramOf(row, measured, total, format))] } : joined;
+        return shell ? joined with { Instances = [.. rows.Select(row => ProgramOf(row, measured, total, format, shell: true))] } : joined;
     }
 
-    // Its CPU in percent, and its memory as the memory's pill writes it.
-    private static ProgramView ProgramOf(BusyProgram program, bool measured, long total, ValueFormat format)
+    // Its CPU in percent, and its memory as the memory's pill writes it; a shell's process's start, as its row is named by
+    // its id, which the OS may give again.
+    private static ProgramView ProgramOf(BusyProgram program, bool measured, long total, ValueFormat format, bool shell = false)
     {
         var decimals = program.Cpu < Tenths ? 1 : 0;
         var cpu = measured
@@ -80,8 +81,15 @@ public sealed record ProcessView(
             : ReadingFormatter.Missing;
         var memory = ReadingFormatter.Format(new Reading(SensorKind.Data, program.Memory / Gigabyte), format.Numbers, texts: format.Texts);
         var share = total > 0 ? Math.Min(100, program.Memory * 100d / total) : 0;
-        return new ProgramView(program.Name, program.Cpu, cpu, share, memory, program.Processes.Count, program.Kept);
+        return new ProgramView(program.Name, program.Cpu, cpu, share, memory, program.Processes.Count, program.Kept)
+        {
+            Shown = shell ? StartOf(program) : null,
+        };
     }
+
+    /// <summary>A shell's row's start: its shell's, which started before its console.</summary>
+    public static string StartOf(BusyProgram shell) =>
+        shell.Processes.Min(process => process.Started).ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>
@@ -94,6 +102,9 @@ public sealed record ProgramView(
 {
     /// <summary>A shell's processes, each a row of its own the person may end alone, where it runs more than one.</summary>
     public IReadOnlyList<ProgramView>? Instances { get; init; }
+
+    /// <summary>A shell's process's start as its row showed it, which its end must still find, as text: its ticks pass a page's numbers.</summary>
+    public string? Shown { get; init; }
 }
 
 /// <summary>

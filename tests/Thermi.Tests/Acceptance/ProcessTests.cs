@@ -23,6 +23,10 @@ public sealed class ProcessTests
     private const int LinuxShell = 3961496;
     private const int GnomeShell = 677298;
 
+    // The Mac's spinning app, and a shell of Apple's, which a terminal app runs.
+    private const int MacSpinner = 45646;
+    private const int MacShell = 45638;
+
     // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [Theory]
     [InlineData(HostOs.Windows, "a browser and a spinning shell")]
@@ -126,6 +130,7 @@ public sealed class ProcessTests
     [InlineData(HostOs.Windows, "replaced")]
     [InlineData(HostOs.Windows, "children never reached")]
     [InlineData(HostOs.Linux, "the shell a desktop runs in")]
+    [InlineData(HostOs.MacOS, "an app running a shell of Apple's")]
     public void AnEndReachesOnlyTheProcessesListed(HostOs os, string kind)
     {
         var recorded = TestFiles.Processes(os);
@@ -141,12 +146,16 @@ public sealed class ProcessTests
                 recorded.After,
                 GnomeShell,
                 process => process with { Parent = LinuxShell, Started = recorded.After.Processes.Single(shell => shell.Id == LinuxShell).Started + 1 }),
+            "an app running a shell of Apple's" => Replace(
+                recorded.After,
+                MacShell,
+                process => process with { Parent = MacSpinner, Started = recorded.After.Processes.Single(app => app.Id == MacSpinner).Started + 1 }),
             _ => recorded.After,
         };
         var count = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500);
         var named = kind switch
         {
-            "an app's helper" => "Spinner",
+            "an app's helper" or "an app running a shell of Apple's" => "Spinner",
             "children never reached" => "chrome",
             "the shell a desktop runs in" => $"dash ({LinuxShell})",
             _ => $"cmd ({WindowsShell})",
@@ -158,7 +167,7 @@ public sealed class ProcessTests
         int[] expected = kind switch
         {
             "a tree" => [WindowsSpinner, WindowsShell, Console],
-            "an app's helper" => [45648, 45646],
+            "an app's helper" or "an app running a shell of Apple's" => [45648, MacSpinner],
             "children never reached" => [.. row.Processes.Select(process => process.Id).Except(leaves)],
             _ => [],
         };

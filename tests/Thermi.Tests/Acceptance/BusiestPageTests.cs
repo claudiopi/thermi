@@ -84,7 +84,7 @@ public sealed class BusiestPageTests
         time.Advance(Second);
         _ = page.View(ProgramSort.Cpu, Format);
 
-        var left = page.End($"cmd ({WindowsShell})");
+        var left = page.End($"cmd ({WindowsShell})", ProcessView.StartOf(new BusyProgram("cmd", 0, 0, [shell], null)));
 
         Assert.Equal(kind == "still running" ? 0 : null, left);
         Assert.Equal(kind == "still running", processes.Ended.Contains(shell.Id));
@@ -96,6 +96,7 @@ public sealed class BusiestPageTests
     [InlineData("the memory pill")]
     [InlineData("a double-click")]
     [InlineData("another pill")]
+    [InlineData("a hold that lifted the CPU pill")]
     public void APillsClickOpensTheBusiestOnceNoSecondComes(string kind)
     {
         var overlay = OverlayConfig.First;
@@ -108,7 +109,11 @@ public sealed class BusiestPageTests
         var due = 0;
         var click = new BusiestClick(time, TimeSpan.FromMilliseconds(500)) { Due = () => due++ };
 
-        click.Click(2, overlay, Pill(kind switch { "another pill" => null, "the memory pill" => ProgramSort.Memory, _ => ProgramSort.Cpu }));
+        click.Click(
+            2,
+            overlay,
+            Pill(kind switch { "another pill" => null, "the memory pill" => ProgramSort.Memory, _ => ProgramSort.Cpu }),
+            lifted: kind == "a hold that lifted the CPU pill");
         time.Advance(TimeSpan.FromMilliseconds(200));
         if (kind == "a double-click")
         {

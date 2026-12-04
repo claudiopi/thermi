@@ -17,7 +17,7 @@ internal partial class PageBridge
 
     public Task<ProcessView?> Processes(ProgramSort? sort) => Task.FromResult(_processes.View(sort, _views.Format(_texts)));
 
-    public Task<int?> EndProgram(string name) => Task.FromResult(_processes.End(name));
+    public Task<int?> EndProgram(string name, string? shown) => Task.FromResult(_processes.End(name, shown));
 
     public Task<ProgramFace?> ProgramFace(string name) => Task.FromResult(_processes.Face(name));
 

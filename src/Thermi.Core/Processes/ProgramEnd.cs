@@ -67,7 +67,7 @@ public static class ProgramEnd
         return new EndPlan(reached, replaced, left);
     }
 
-    /// <summary>How many of a plan's processes were not ended, as the notice tells: refused, or replaced since they were listed.</summary>
+    /// <summary>How many of a plan's processes were not ended, as the notice tells: refused, kept from the end, or replaced since they were listed.</summary>
     public static int NotEnded(EndPlan plan, IEnumerable<EndOutcome> outcomes) =>
         plan.Left + outcomes.Count(outcome => outcome is EndOutcome.Refused or EndOutcome.Replaced);
 
@@ -89,21 +89,22 @@ public static class ProgramEnd
         return true;
     }
 
-    // What no end reaches: the one that asks and its ancestors, what thermi started, and the ancestors of what the OS needs.
+    // What no end reaches: the one that asks and its ancestors, what thermi started, and the ancestors of what the session
+    // runs on.
     private static HashSet<int> Barred(ProcessListing now, Dictionary<int, ListedProcess> byId, ILookup<int, ListedProcess> children, int asking, HostOs os)
     {
         var barred = new HashSet<int>();
         Lineage(asking, byId, barred);
         foreach (var process in now.Processes)
         {
-            var kept = OsPrograms.Kept(process, BusyPrograms.ProgramOf(process, os), os);
-            if (kept == KeptFromEnd.Thermi)
+            var program = BusyPrograms.ProgramOf(process, os);
+            if (OsPrograms.Kept(process, program, os) == KeptFromEnd.Thermi)
             {
                 Below(process, children, barred);
             }
-            else if (kept == KeptFromEnd.OsNeeds)
+            else if (OsPrograms.HoldsTheSession(program, os))
             {
-                Lineage(process.Parent, byId, barred);
+                Lineage(process.Id, byId, barred);
             }
         }
 

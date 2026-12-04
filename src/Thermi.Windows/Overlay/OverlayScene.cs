@@ -27,8 +27,11 @@ internal sealed record OverlayActions(
     Action Exit,
     Func<Position> Cursor)
 {
-    /// <summary>A click on a pill of a window, by its place, which on the CPU's or the memory's opens the busiest once no second click comes.</summary>
-    public Action<int, OverlayConfig, string?> PillClicked { get; init; } = (_, _, _) => { };
+    /// <summary>
+    /// A click on a pill of a window, by its place, and whether a hold lifted it: on the CPU's or the memory's, unlifted, it
+    /// opens the busiest once no second click comes.
+    /// </summary>
+    public Action<int, OverlayConfig, string?, bool> PillClicked { get; init; } = (_, _, _, _) => { };
 
     /// <summary>A menu's "Busiest processes", which opens them by CPU at once, on the overlay of the window it was chosen on, by its place.</summary>
     public Action<int?> Busiest { get; init; } = _ => { };

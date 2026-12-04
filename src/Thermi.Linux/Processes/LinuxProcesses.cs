@@ -40,9 +40,11 @@ internal sealed partial class LinuxProcesses : IProcesses
     // start of every process already listed.
     private readonly long _boot = Boot();
     private readonly int _person = Owners(Read("self", "status", new byte[Room]) ?? "").Real;
-    private readonly ProgramEntries _entries = new();
+    private ProgramEntries _entries = new();
 
     public HostOs Os => HostOs.Linux;
+
+    public void Forget() => _entries = new();
 
     public bool Raised { get; } = Environment.IsPrivilegedProcess;
 
