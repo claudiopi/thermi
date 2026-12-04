@@ -38,9 +38,16 @@ public sealed class RealPageTests
 
         TestWindows.OnOwnDesktop(desktop => ended = RunOn(desktop, told));
 
-        var said = File.Exists(told) ? File.ReadAllText(told) : "The walk wrote nothing.";
+        var said = File.Exists(told) ? File.ReadAllText(told) : "nothing";
         File.Delete(told);
-        Assert.True(ended == 0, ended == 2 ? $"The walk did not end in {MostWait}. It last wrote: {said}" : said);
+        File.Delete(told + ".new");
+        var why = ended switch
+        {
+            0 or 1 => said,
+            2 => $"The walk did not end in {MostWait}. It last wrote: {(said.Length == 0 ? "that it passed, and its process did not exit" : said)}",
+            _ => $"The walk's process ended with {ended}. It last wrote: {said}",
+        };
+        Assert.True(ended == 0, why);
     }
 
     // The test assembly again, on the desktop, told where to write how its walk went. Unelevated, as thermi runs: WebView2
@@ -118,6 +125,7 @@ public sealed class RealPageTests
         private readonly int[] _refused = new int[steps.Count];
         private int? _firstTold;
         private int? _gaveUp;
+        private bool _closing;
 
         private int _ticks;
         private bool _sent;
@@ -148,7 +156,7 @@ public sealed class RealPageTests
         /// </summary>
         public static string Run(string told)
         {
-            File.WriteAllText(told, "It hung loading the settings.");
+            Write(told, "Loading the settings.");
             using var folder = new SettingsFolder();
             var config = new ThermiConfig { Overlays = [new OverlayConfig(), new OverlayConfig { Snap = new SnapConfig(SnapSpot.TopRight) }] };
             folder.Write(ThermiConfigJson.Write(config));
@@ -158,7 +166,7 @@ public sealed class RealPageTests
                 return "The settings did not load.";
             }
 
-            File.WriteAllText(told, "It hung starting the overlay's host.");
+            Write(told, "Starting the overlay's host.");
             var walk = new PageWalk(Steps(config), folder.Clock, told, folder.Log);
             var mutex = HostRun.WindowMutex();
             using (MutexHolder.Holding(mutex))
@@ -172,13 +180,16 @@ public sealed class RealPageTests
             { Received = walk.Told })
             {
                 host.Start();
-                File.WriteAllText(told, "It hung starting the window, before its first tick.");
+                Write(told, "Starting the window, before its first tick.");
                 TIMERPROC tick = (_, _, _, _) => walk.Tick();
                 var timer = PInvoke.SetTimer(HWND.Null, 0, 50, tick);
                 WindowSession.Run(new WindowStart(0, settings, Texts.English, Environment(folder, mutex), folder.Clock));
                 TestPInvoke.KillTimer(HWND.Null, timer);
                 GC.KeepAlive(tick);
+                Write(told, $"Closing the overlay's host, the window closed: {walk.Said()}");
             }
+
+            Write(told, $"Reading the log, the host closed: {walk.Said()}");
 
             return walk.Done && walk._focused == true && Warned(folder.Log).Count == 0 ? "" : walk.Said();
         }
@@ -209,10 +220,11 @@ public sealed class RealPageTests
                 ended = "the walk goes on";
             }
 
-            var open = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null) != HWND.Null;
+            var window = Window();
             var each = Enumerable.Range(0, Count).Select(step => $"{step}: sent {_sentAt[step]}, refused {_refused[step]}, answered {_answeredAt[step]}");
             return $"Answered {Reached} of {Count} steps; {(Done ? "every step answered" : ended)}; the page first told the overlay at tick "
-                + $"{_firstTold}; by step, at ticks {string.Join(" | ", each)}; the page had the focus: {_focused}; the window is open: {open}; "
+                + $"{_firstTold}; by step, at ticks {string.Join(" | ", each)}; the page had the focus: {_focused}; "
+                + $"the window exists: {window != HWND.Null}, shown: {TestPInvoke.IsWindowVisible(window)}; "
                 + $"told the overlay {string.Join(", ", Edits)}; logged {string.Join(" | ", Warned(log))}; "
                 + $"its log {string.Join(" | ", log.Entries.Select(entry => $"{entry.Level} {entry.Message}"))}";
         }
@@ -275,7 +287,8 @@ public sealed class RealPageTests
             if (Done || tick > MostTicks)
             {
                 _gaveUp ??= Done ? null : tick;
-                PInvoke.PostMessage(PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null), PInvoke.WM_CLOSE, 0, 0);
+                Note(tick, closing: true);
+                PInvoke.PostMessage(Window(), PInvoke.WM_CLOSE, 0, 0);
             }
             else if (!_sent && edits.Count > 0)
             {
@@ -286,19 +299,36 @@ public sealed class RealPageTests
             }
         }
 
-        // About each second, should the walk hang and the test end it.
-        private void Note(int tick)
+        // Where the walk is, whole, as the test may end it at any moment; a file held a moment fails no walk.
+        private static void Write(string told, string where)
         {
-            if (tick == 1 || tick % 20 == 0)
+            try
             {
-                File.WriteAllText(told, $"It hung after tick {tick}: {Said(walking: true)}");
+                File.WriteAllText(told + ".new", where);
+                File.Move(told + ".new", told, overwrite: true);
+            }
+            catch (IOException)
+            {
+                // The next note says it again.
+            }
+        }
+
+        private static HWND Window() => PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null);
+
+        // Where the walk is, about each second and as it first closes the window, should it hang and the test end it.
+        private void Note(int tick, bool closing = false)
+        {
+            if (closing ? !_closing : tick == 1 || tick % 20 == 0)
+            {
+                _closing |= closing;
+                Write(told, $"{(closing ? "Closing the window" : "Walking")} at tick {tick}: {Said(walking: true)}");
             }
         }
 
         // The window's thread has the focus on one of the page's windows inside it, not on the window itself.
         private static unsafe bool FocusInPage()
         {
-            var window = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null);
+            var window = Window();
             var info = new GUITHREADINFO { cbSize = (uint)sizeof(GUITHREADINFO) };
             return TestPInvoke.GetGUIThreadInfo(TestPInvoke.GetWindowThreadProcessId(window, null), ref info)
                 && TestPInvoke.IsChild(window, info.hwndFocus);
