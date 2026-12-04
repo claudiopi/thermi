@@ -18,21 +18,21 @@
     {
       "id": "A3",
       "covers": ["R1", "R2", "R5", "R6", "R9", "R10", "R15"],
-      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Busiest processes\" chosen, then each single click on the CPU or memory pill opens the overlay's menu beside it after the double-click time with the busiest programs by its measure, the spinning one first by CPU, the double-click opens the settings window and no panel, the other pill nothing, and thermi's menu's entry the panel by CPU; and when that program's \"End\" is chosen, it and its child end, no notice shows, and the log says each end; and nothing lists the processes before the click or after the menu closes.",
+      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Busiest processes\" chosen, then each single click on the CPU or memory pill opens the settings window on the busiest page after the double-click time, sorted by its measure, the spinning one first by CPU, the double-click opens the window on the item, the other pill nothing, and thermi's menu's entry the page by CPU; and when that program's \"End\" is confirmed, it and its child end and the log says each end; and nothing lists the processes before the page shows or after it closes.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnWindows",
       "passes": false
     },
     {
       "id": "A4",
       "covers": ["R1", "R2", "R6", "R9", "R15"],
-      "description": "Given thermi on Linux in a session of the test's own, under GNOME's Shell and under a wlroots compositor, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" chosen, then the desktop's menu opens beside the pill with it first, and it and its child end with no notice.",
+      "description": "Given thermi on Linux in a session of the test's own, under GNOME's Shell and under a wlroots compositor, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" confirmed, then the settings window opens on the busiest page with it first, and it and its child end.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnLinux",
       "passes": false
     },
     {
       "id": "A5",
       "covers": ["R1", "R2", "R3", "R6", "R15"],
-      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" chosen, then the AppKit menu opens beside the pill with it first and the grayed row that only the person's own are read, and it and its child end with no notice.",
+      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" confirmed, then the settings window opens on the busiest page with it first and the line that only the person's own are read, and it and its child end.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnAMac",
       "passes": false
     },
