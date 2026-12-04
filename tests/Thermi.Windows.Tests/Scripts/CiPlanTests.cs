@@ -101,18 +101,19 @@ public sealed class CiPlanTests : IDisposable
     }
 
     // Every job of the CI but the plan, the pull request's title and the gate is one the plan names, and the dashboard and
-    // the gate wait for: one it never names would be skipped on every run, and the gate would let it.
+    // the gate wait for: one it never names would be skipped on every run, and the gate would let it. A pull request plans
+    // with its base's scripts, checked out over its own first: one that edited them could plan its jobs away.
     [Fact]
     public void EveryJobOfTheCiIsPlanned()
     {
         var ci = File.ReadAllText(Path.Combine(TestRecordings.RepoRoot(), ".github", "workflows", "ci.yml"));
         var jobs = Matches(ci[ci.IndexOf("\njobs:", StringComparison.Ordinal)..], @"(?m)^  (?<name>[a-z-]+):\r?$");
-        var planned = Matches(File.ReadAllText(Plan), @"\$everyJob = @\((?<name>[^)]*)\)").Single()
-            .Split(',').Select(job => job.Trim(' ', '\''));
+        var plan = ci[ci.IndexOf("\n  plan:", StringComparison.Ordinal)..ci.IndexOf("\n  core:", StringComparison.Ordinal)];
 
         Assert.Equal(
-            Enumerable.Repeat(Listed(Every.Split(',')), 4),
-            [Listed(jobs), Listed(planned), Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
+            Enumerable.Repeat(Listed(Every.Split(',')), 3),
+            [Listed(jobs), Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
+        Assert.Matches(@"run: git checkout HEAD\^1 -- scripts\r?\n(.*\r?\n)*?.*run: pwsh -NoProfile -File scripts/ci-plan\.ps1", plan);
     }
 
     // A job a pull request adds to the CI runs with everything, though the plan that runs is main's, which does not know it

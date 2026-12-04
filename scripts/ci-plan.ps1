@@ -19,8 +19,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'check-scope.ps1')
 
-# Every job of ci.yml the plan can skip; pr-title runs on pull requests alone, as it checks their title.
-$everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos', 'macos-app', 'web', 'web-linux', 'msi', 'security', 'stats')
+# Every job of ci.yml the plan can skip, read from the workflow: a pull request runs main's plan, and a job it adds must
+# run with everything. pr-title runs on pull requests alone, as it checks their title, and the gate on every run.
+$ci = Get-Content (Join-Path $root '.github' 'workflows' 'ci.yml') -Raw
+$everyJob = @([regex]::Matches($ci.Substring($ci.IndexOf("`njobs:")), '(?m)^  ([a-z-]+):\r?$') |
+    ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin 'plan', 'pr-title', 'ci-gate' })
 # Docs are read by the repo rules, which Thermi.Tests runs on Windows and on Linux, whose file system alone tells a cited
 # path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
 $docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')
