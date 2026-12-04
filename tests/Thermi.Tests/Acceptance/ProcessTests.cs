@@ -123,7 +123,8 @@ public sealed class ProcessTests
         Assert.Equal(kept is null, ProgramEnd.Plan(named[0], listing, os, asking: 0).Reach.Count > 0);
     }
 
-    // Rows: a tree, the tree of the process that asks, an app's helper, a process replaced since, and the children an end never reaches.
+    // Rows: a tree, the tree of the process that asks, an app's helper, a process replaced since, the children an end never
+    // reaches, the shells a desktop and a screen reader run in, a shell given a gone parent's id, and an app over Apple's shell.
     [Theory]
     [InlineData(HostOs.Windows, "a tree")]
     [InlineData(HostOs.Windows, "asked from inside")]

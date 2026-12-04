@@ -39,7 +39,7 @@
     {
       "id": "A6",
       "covers": ["R6", "R9"],
-      "description": "Given the listings recorded on Windows and a Mac, when an end is planned for a table of: a shell running a spinner, the same asked from within the spinner, an app with its helper, a process replaced since it was listed, and a browser one of whose processes thermi started and one with no start, then the end reaches each process and what it started, deepest first, never the one that asks or its ancestors, what thermi started, or a process with no start, counts the replaced one as not ended without reaching it, and the notice counts the refused and the replaced but not the gone.",
+      "description": "Given the listings recorded on Windows, Linux and a Mac, when an end is planned for a table of: a shell running a spinner, asked from outside and from within it, an app with its helper, a process replaced since it was listed, a browser one of whose processes thermi started and one with no start, and a shell a desktop or a screen reader runs in, then the end reaches each process and what it started, deepest first, never the one that asks or its ancestors, what thermi started, a process with no start, or one a desktop or a screen reader descends from, counts the replaced one as not ended without reaching it, and the notice counts the refused and the replaced but not the gone.",
       "check": "AnEndReachesOnlyTheProcessesListed",
       "passes": true
     },

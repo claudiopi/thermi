@@ -113,7 +113,8 @@ public static class OsPrograms
     public static bool IsHost(string program) =>
         Hosts.Contains(program) || program.StartsWith("python", StringComparison.OrdinalIgnoreCase);
 
-    // Beyond what the session runs on by name: Linux's process 1 and kernel threads, and a Mac's programs of Apple's.
+    // Beyond what the session runs on by name: Linux's process 1, kernel threads and names cut short of what the session
+    // runs on, and a Mac's programs of Apple's.
     private static bool Needed(ListedProcess process, string program, HostOs os) => os switch
     {
         HostOs.Linux => LinuxNeeded(process, program),
