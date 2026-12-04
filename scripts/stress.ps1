@@ -2,20 +2,18 @@
 <#
 .SYNOPSIS
     The Stress workflow's report (.github/workflows/stress.yml): every test that failed in any of its rounds, read from the
-    logs of the jobs that failed, with the rounds and jobs it failed in and its first message, in the run's summary. With
-    -Issues, as each night, each such test also opens an issue labeled flaky, or comments on the one still open.
+    logs of the jobs that failed, with the rounds and jobs it failed in and its first message, in the run's summary.
     A failed job that names no test is listed under its own name and the step that failed: a flaky step is a flaky test of
-    the CI. A test that failed in every round is broken rather than flaky, and its issue says so.
+    the CI. A test that failed in every round is broken rather than flaky, and its row says so.
 .EXAMPLE
     pwsh scripts/stress.ps1 -Run 46963885851
 .EXAMPLE
     pwsh scripts/stress.ps1 -Logs <folder> -Rounds 3 -Out <file>
     Judges saved logs instead of a run's, each named "<round> <job>.log", and writes what it found as JSON: what its test
-    replays, with a gh of its own for -Issues.
+    replays.
 #>
 param(
     [long]$Run,
-    [switch]$Issues,
     [string]$Repo = $env:GITHUB_REPOSITORY,
     [string]$Logs,
     [int]$Rounds,
@@ -57,7 +55,7 @@ function Get-Failure([string[]]$Log) {
 # What a failed job's log names: its tests, or else the job itself, with the step scripts/check.ps1 says failed.
 function Get-JobFailure([int]$Round, [string]$Job, [string[]]$Log) {
     $found = if ($null -eq $Log) {
-        @([pscustomobject]@{ Test = "$Job (its log could not be read)"; Message = ''; Unread = $true })
+        @([pscustomobject]@{ Test = "$Job (its log could not be read)"; Message = '' })
     }
     else { @(Get-Failure $Log) }
     if (-not $found) {
@@ -65,7 +63,7 @@ function Get-JobFailure([int]$Round, [string]$Job, [string[]]$Log) {
         $found = @([pscustomobject]@{ Test = "$Job (no test named)"; Message = ("$step" -replace '^.*?FAIL ', 'FAIL ').Trim() })
     }
     $found | Sort-Object Test -Unique | ForEach-Object {
-        [pscustomobject]@{ Test = $_.Test; Message = $_.Message; Round = $Round; Job = $Job; Unread = [bool]$_.Unread }
+        [pscustomobject]@{ Test = $_.Test; Message = $_.Message; Round = $Round; Job = $Job }
     }
 }
 
@@ -78,16 +76,13 @@ function Get-Flaky([object[]]$Failures, [int]$Rounds) {
                 Jobs = @($_.Group.Job | Sort-Object -Unique)
                 Rounds = $failed
                 Every = $failed.Count -ge $Rounds
-                Unread = [bool]$_.Group[0].Unread
                 Message = "$($_.Group.Message | Where-Object { $_ } | Select-Object -First 1)"
             }
         } | Sort-Object { $_.Rounds.Count } -Descending)
 }
 
 # A log's words in markdown, unable to close their code or mention anyone: they come from programs outside the repo.
-function Format-Said([string]$Said) { ($Said -replace '`', "'" -replace '@', "@`u{200B}").Trim() }
-
-function Format-Cell([string]$Said) { (Format-Said $Said) -replace '\|', '\|' }
+function Format-Cell([string]$Said) { ($Said -replace '`', "'" -replace '@', "@`u{200B}").Trim() -replace '\|', '\|' }
 
 # The run's summary: a row a test, in the job's summary on GitHub.
 function Write-Report([object[]]$Flaky, [int]$Rounds) {
@@ -96,7 +91,8 @@ function Write-Report([object[]]$Flaky, [int]$Rounds) {
         $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
         $lines += $Flaky | ForEach-Object {
             $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
-            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join '; ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ') | $message |"
+            $broken = if ($_.Every) { ', broken' }
+            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join '; ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ')$broken | $message |"
         }
     }
     $lines | ForEach-Object { Write-Host $_ }
@@ -104,7 +100,6 @@ function Write-Report([object[]]$Flaky, [int]$Rounds) {
 }
 
 if ($Logs) {
-    if ($Issues -and -not $Repo) { throw 'Saved logs open issues only in the repository -Repo names.' }
     $failures = Get-ChildItem $Logs -Filter *.log | ForEach-Object {
         $round, $job = $_.BaseName -split ' ', 2
         Get-JobFailure ([int]$round) $job @(Get-Content $_.FullName)
@@ -132,40 +127,4 @@ else {
 $flaky = Get-Flaky @($failures) $Rounds
 Write-Report $flaky $Rounds
 if ($Out) { ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8 }
-$url = "https://github.com/$Repo/actions/runs/$Run"
-
-if ($Issues -and ($flaky | Where-Object { -not $_.Unread })) {
-    Invoke-Gh label create flaky -R $Repo --color B60205 --description 'Failed in a round of the nightly Stress run' --force | Out-Null
-    $open = Invoke-Gh issue list -R $Repo --label flaky --state open --limit 500 --json 'number,title' | ConvertFrom-Json
-    $broken = 'It failed in every round: main is broken, not flaky. Fix it first.'
-    foreach ($test in $flaky | Where-Object { -not $_.Unread }) {
-        $named = if ($test.Test.Length -gt 230) { $test.Test.Substring(0, 230) } else { $test.Test }
-        $title = "$(if ($test.Every) { 'Broken' } else { 'Flaky' }): $named"
-        $body = @(
-            "Failed in $($test.Rounds.Count) of $Rounds rounds ($($test.Rounds -join ', ')) of [the Stress run]($url), in $($test.Jobs -join '; ')."
-            ''
-            '```'
-            $(if ($test.Message) { Format-Said $test.Message } else { 'See the round''s log.' })
-            '```'
-        ) -join "`n"
-        # By the test alone: one that turns from flaky to broken, or back, keeps its issue.
-        $issue = $open | Where-Object { ($_.title -replace '^(Flaky|Broken): ', '') -eq $named } | Select-Object -First 1
-        if ($issue) {
-            if ($issue.title -ne $title) {
-                Invoke-Gh issue edit $issue.number -R $Repo --title $title | Out-Null
-                if ($test.Every) { $body += "`n`n$broken" }
-            }
-            Invoke-Gh issue comment $issue.number -R $Repo --body $body | Out-Null
-            continue
-        }
-        $body += "`n`n" + $(if ($test.Every) {
-                $broken
-            }
-            else {
-                'Fix it at its cause, red first: force the race in the test until it fails every time, then fix it. ' +
-                'No retries, sleeps, longer timeouts alone or skips (AGENTS.md, "No flaky test").'
-            })
-        Invoke-Gh issue create -R $Repo --label flaky --title $title --body $body | Out-Null
-    }
-}
 if ($flaky) { exit 1 }

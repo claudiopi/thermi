@@ -100,19 +100,55 @@ public sealed class CiPlanTests : IDisposable
         Assert.Contains($"scope={scope}", await File.ReadAllLinesAsync(output, TestContext.Current.CancellationToken));
     }
 
-    // Every job of the CI but the plan, the pull request's title and the gate is one the plan names, and the dashboard and
-    // the gate wait for: one it never names would be skipped on every run, and the gate would let it.
+    // The dashboard and the gate wait for every job the plan can run: one they did not would go unseen. A pull request plans
+    // with its base's scripts, checked out over its own first: one that edited them could plan its jobs away.
     [Fact]
     public void EveryJobOfTheCiIsPlanned()
     {
         var ci = File.ReadAllText(Path.Combine(TestRecordings.RepoRoot(), ".github", "workflows", "ci.yml"));
-        var jobs = Matches(ci[ci.IndexOf("\njobs:", StringComparison.Ordinal)..], @"(?m)^  (?<name>[a-z-]+):\r?$");
-        var planned = Matches(File.ReadAllText(Plan), @"\$everyJob = @\((?<name>[^)]*)\)").Single()
-            .Split(',').Select(job => job.Trim(' ', '\''));
+        var plan = ci[ci.IndexOf("\n  plan:", StringComparison.Ordinal)..ci.IndexOf("\n  core:", StringComparison.Ordinal)];
 
         Assert.Equal(
-            Enumerable.Repeat(Listed(Every.Split(',')), 4),
-            [Listed(jobs), Listed(planned), Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
+            Enumerable.Repeat(Listed(Every.Split(',')), 2),
+            [Listed([.. Needs(ci, "stats"), "stats"]), Listed(Needs(ci, "ci-gate"))]);
+        Assert.Matches(
+            @"- if: github\.event_name == 'pull_request'\r?\n\s+run: git checkout --no-overlay HEAD\^1 -- scripts\r?\n"
+                + @"(.*\r?\n)*?.*run: pwsh -NoProfile -File scripts/ci-plan.ps1",
+            plan);
+    }
+
+    // A job a pull request adds to the CI runs with everything, though the plan that runs is main's, which does not know it
+    // yet: else it would first run on a later pull request, and the push to main that stands on this one's run, never. Any
+    // id GitHub takes, with a comment after it. A workflow whose jobs it cannot read fails the plan, which would plan none.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePlanTakesItsJobsFromTheWorkflow(bool readable)
+    {
+        var root = TestRecordings.RepoRoot();
+        var scripts = Directory.CreateDirectory(Path.Combine(_folder, "repo", "scripts")).FullName;
+        var workflows = Directory.CreateDirectory(Path.Combine(_folder, "repo", ".github", "workflows")).FullName;
+        foreach (var script in new[] { "ci-plan.ps1", "check-scope.ps1" })
+        {
+            File.Copy(Path.Combine(root, "scripts", script), Path.Combine(scripts, script));
+        }
+
+        var ci = await File.ReadAllTextAsync(Path.Combine(root, ".github", "workflows", "ci.yml"), TestContext.Current.CancellationToken);
+        var workflow = readable
+            ? ci.TrimEnd() + "\n  Added_job: # a new check\n    runs-on: ubuntu-latest\n"
+            : ci.Replace("\n  ", "\n   ", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(Path.Combine(workflows, "ci.yml"), workflow, TestContext.Current.CancellationToken);
+        var changed = Path.Combine(_folder, "changed.txt");
+        var json = Path.Combine(_folder, "plan.json");
+        await File.WriteAllTextAsync(changed, "Directory.Build.props", TestContext.Current.CancellationToken);
+
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(scripts, "ci-plan.ps1"), "-Changed", changed, "-Out", json],
+            TimeSpan.FromMinutes(2));
+
+        var jobs = File.Exists(json) ? await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken) : "";
+        Assert.True((code == 0, jobs.Contains("\"Added_job\"", StringComparison.Ordinal)) == (readable, readable), said);
     }
 
     private static string[] Needs(string ci, string job)
