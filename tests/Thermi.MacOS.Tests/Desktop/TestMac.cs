@@ -240,12 +240,15 @@ internal sealed class TestMac : IAsyncDisposable
         await Session.RunAsync("osascript", ["-l", "JavaScript", script], cancel: cancel).ConfigureAwait(false);
     }
 
-    /// <summary>What System Settings tells every app once the appearance changed, which AppKit reads it again on.</summary>
-    public async Task ThemeChangedAsync(CancellationToken cancel)
+    /// <summary>
+    /// What System Settings tells every app once the appearance changed, or with <paramref name="what"/> another of its
+    /// looks, as the accent's colors, which AppKit reads them again on.
+    /// </summary>
+    public async Task ThemeChangedAsync(CancellationToken cancel, string what = "AppleInterfaceThemeChangedNotification")
     {
         var script = Path.Combine(Session.Temporary, "menubar.js");
         await File.WriteAllTextAsync(script, MenuBarChanged, cancel).ConfigureAwait(false);
-        await Session.RunAsync("osascript", ["-l", "JavaScript", script, "AppleInterfaceThemeChangedNotification"], cancel: cancel).ConfigureAwait(false);
+        await Session.RunAsync("osascript", ["-l", "JavaScript", script, what], cancel: cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -329,6 +332,7 @@ internal sealed class TestMac : IAsyncDisposable
 
         if (_preferences.Keys.Any(domain => domain != "com.apple.dock"))
         {
+            await Appearance.PutBackAsync(Session).ConfigureAwait(false);
             await Session.RunAsync("notifyutil", ["-p", "AppleInterfaceThemeChangedNotification"]).ConfigureAwait(false);
             await ThemeChangedAsync(CancellationToken.None).ConfigureAwait(false);
             var script = Path.Combine(Session.Temporary, "menubar.js");
