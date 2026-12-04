@@ -29,6 +29,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'publish.ps1')
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $build = Join-Path $root 'src' 'Thermi.MacOS' 'bin' 'Release' 'net10.0-macos' 'osx-arm64'
 $app = Join-Path $build 'thermi.app'
@@ -51,6 +52,9 @@ if ($Sealed) {
     & $program @arguments
     exit $LASTEXITCODE
 }
+
+# The mark scripts/macos-app.ps1 refuses to pack, found here on every measured run.
+if (-not (Test-Metadata $bundle 'ThermiMeasured' 'thermi.dll')) { throw "$app is not the tests' measured build: build it with -p:ThermiMeasured=true." }
 
 # The bundle's assemblies are the linker's, whose symbols it leaves beside its output alone.
 $symbols = foreach ($name in $measured) { Join-Path $bundle "$name.pdb" }

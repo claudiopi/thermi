@@ -155,8 +155,8 @@ function Invoke-Unix($Scope) {
         @(if ($own -and $IsMacOS) { 'src/Thermi.MacOS' })
     $locked = @(if ($Ci) { '--locked-mode' })
     Invoke-Step 'restore' { foreach ($project in $projects) { dotnet restore $project @locked; if ($LASTEXITCODE -ne 0) { break } } }
-    # thermi.app ends the runtime as it ends where the tests measure it (scripts/macos-coverage.ps1), as they do but where
-    # they show the page alone.
+    # The tests' build of thermi.app ends the runtime as it ends, so coverlet writes what it ran (scripts/macos-coverage.ps1);
+    # a page-only run measures nothing.
     $measured = @(if (-not $PageOnly) { '-p:ThermiMeasured=true' })
     Invoke-Step 'build Release' {
         foreach ($project in $projects) {
