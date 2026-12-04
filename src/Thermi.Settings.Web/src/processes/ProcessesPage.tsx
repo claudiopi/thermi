@@ -21,7 +21,6 @@ const hueOf = (name: string): number => [...name].reduce((hash, char) => (hash *
 // Past half the whole PC's CPU a program's bar warns, and past four fifths it is critical.
 const levelOf = (cpu: number): string => (cpu >= 80 ? 'critical' : cpu >= 50 ? 'warning' : 'calm');
 
-/** A share as a bar, and its text beside it. */
 function Share({ share, text, level }: { share: number; text: string; level: string }) {
   return (
     <span className="t-proc-share">
@@ -76,7 +75,6 @@ function ProgramName({ name }: { name: string }) {
   );
 }
 
-/** One program's row: its mark and name, its CPU and memory as bars, its processes, and its End or why not. */
 function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView) => void; open?: boolean; onOpen?: () => void; inner?: boolean }) {
   const t = useText();
   const { program, onEnd, open, onOpen, inner } = props;
@@ -137,7 +135,6 @@ function ProgramRows({ program, onEnd }: { program: ProgramView; onEnd: (program
   );
 }
 
-/** The programs of one part of the page, under headers whose CPU and memory sort the page by them. */
 function ProgramTable(props: {
   label: string;
   programs: readonly ProgramView[];

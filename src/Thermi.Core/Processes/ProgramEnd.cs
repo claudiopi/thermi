@@ -7,7 +7,7 @@ public enum EndOutcome
 {
     Ended,
 
-    /// <summary>It had ended already: as good as ended.</summary>
+    /// <summary>It had ended already.</summary>
     Gone,
 
     /// <summary>The OS refused to end it.</summary>

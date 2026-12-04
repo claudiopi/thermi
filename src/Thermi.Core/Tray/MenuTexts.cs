@@ -18,7 +18,6 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 
     public string? Item { get; init; }
 
-    /// <summary>One of the Graph submenu's choices.</summary>
     public GraphStyle? Graph { get; init; }
 
     /// <summary>The size a choice of the Size submenu sets: a preset's, or one step from what the overlay shows.</summary>
@@ -33,7 +32,6 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
     /// <summary>Why an entry is grayed, shown beside it as a hotkey is.</summary>
     public MenuEntry? Note { get; init; }
 
-    /// <summary>True for the first row of a group, set apart by a separator.</summary>
     public bool Starts { get; init; }
 
     /// <summary>The hotkey shown beside the entry, as the file writes it, or null.</summary>

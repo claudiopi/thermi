@@ -33,7 +33,6 @@ export interface Row {
 /** The key of the Settings row, below the list. */
 export const settingsKey = 'settings';
 
-/** The key of the busiest processes' row, above Settings. */
 export const processesKey = 'processes';
 
 export const overlayKey = (index: number): string => `o:${index}`;
