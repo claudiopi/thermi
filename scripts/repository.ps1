@@ -14,8 +14,8 @@ and, for the levers alone, history/<channel>.json, signed, with each offer the c
 Each lever checks the history's signature, and the hash of each file it may read against it, before it signs anything,
 so whoever can write the folder cannot have a lever sign what they put there. A channel offers one version at a time; a
 PC never takes an older one, so a rollback packs the version before as a higher one, "<highest>.really<version>",
-which apt, dnf and pacman all sort above every version published. The indexes are apt-ftparchive's and createrepo_c's
-(scripts/linux-index.sh), run from a Debian container where this PC has neither.
+which apt, dnf and pacman all sort above every version published. The indexes are apt-ftparchive's and createrepo_c's,
+with AppStream's catalog for the stores (scripts/linux-index.sh), run from a Debian container where this PC lacks one.
 #>
 
 . (Join-Path $PSScriptRoot 'gpg.ps1')
@@ -163,7 +163,7 @@ function Write-Index([hashtable]$Lever, [pscustomobject]$State, [string]$Folder)
     Invoke-Signing $Lever.Key $repomd "$repomd.asc"
 }
 
-# scripts/linux-index.sh with this PC's apt-ftparchive and createrepo_c, else in an image of its own with both, made once
+# scripts/linux-index.sh with this PC's apt-ftparchive, appstreamcli and createrepo_c, else in an image of its own with all three, made once
 # from the pinned Debian, as this user, so what it writes is this user's.
 function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
     $script = Join-Path $PSScriptRoot 'linux-index.sh'
