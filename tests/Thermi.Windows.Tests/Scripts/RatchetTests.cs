@@ -57,6 +57,19 @@ public sealed class RatchetTests : IDisposable
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
     }
 
+    // Each half's count is its baseline exactly. Above it is a raise no person approved; below it are deleted cases the file
+    // still holds, slack in which a raise that a later merge loses would hide. The exit code is 2 for a fault found.
+    // Rows: above, at and below the baseline.
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public async Task TheCountIsItsBaselineExactly(int count, bool fails)
+    {
+        Assert.Equal(fails ? 2 : 0, await RunAsync(
+            $"exit (@(Get-CountFaults ([ordered]@{{ dotnet = {count} }}) ([pscustomobject]@{{ dotnet = 2 }})).Count ? 2 : 0)"));
+    }
+
     // xUnit lists a test skipped as a whole once, whatever its name, even a theory, whose rows count as cases all the same;
     // it enumerates a theory skipped row by row, or unless something holds. A skipped theory whose rows its source cannot
     // tell exactly fails the count rather than count low. The listing is as xUnit's, and the exit code the cases counted,
