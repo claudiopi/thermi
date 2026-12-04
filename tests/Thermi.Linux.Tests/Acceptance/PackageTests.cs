@@ -224,6 +224,7 @@ public sealed partial class PackageTests
         // The offer before beta's rollback is of a package below the one PCs took, which none would install again.
         var offered = levers.Served("beta");
         var refused = await levers.PullAsync(["restore", "--before-last", "--channel", "beta"], cancel);
+        var kept = levers.Served("beta");
         // The version before, published under a higher number, so every PC takes it.
         var runs = await pc.MustAsync("/usr/lib/thermi/thermi-sensors --version", cancel);
         await levers.RunAsync(["disable", "--channel", "stable"], cancel);
@@ -250,7 +251,7 @@ public sealed partial class PackageTests
         Assert.NotEqual(newer, rolledBack);
         Assert.StartsWith(first, runs.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(0, refused.Exit);
-        Assert.Equal(offered, levers.Served("beta"));
+        Assert.Equal(offered, kept);
         Assert.Equal(rolledBack, disabled);
         Assert.Equal(rolledBack, keptFromForeign);
         Assert.Matches(tool.Unsigned, foreign.Out + foreign.Error);

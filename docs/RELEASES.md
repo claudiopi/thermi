@@ -81,7 +81,7 @@ On Linux the system's own updater updates thermi, from thermi's apt and dnf repo
 | `rollback --channel stable` | Take the version before, packed again from its tarball as `<highest>.really<version>`, which sorts above every version published, so the system's updater installs it. The AUR keeps the release it has: there, a rollback is a release of the version before by hand. |
 | `disable --channel stable` | Find nothing to take until the next publish. |
 | `sign --channel stable` | Nothing new: the same offer signed again, as apt refuses a `Release` 45 days after it is signed. The workflow's `refresh` and its monthly signing pull it. |
-| `restore --before-last --channel stable` | Take the offer before the last again, indexed and signed anew, as apt takes no `Release` older than the one it holds: after a `sign` by the wrong key or a `disable`. An offer below a package the channel offered since is refused, as no PC that took that package installs it: `rollback` takes a version back. Only by hand, on a Linux PC, between `scripts/channel-sync.ps1 down -Linux` and `up -Linux`: the workflow has no such lever. |
+| `restore --before-last --channel stable` | Take the offer before the last again, indexed and signed anew, as apt takes no `Release` older than the one it holds: after a `disable` by mistake. An offer below a package the channel offered since is refused, as no PC that took that package installs it: `rollback` takes a version back. Only by hand, on a Linux PC, between `scripts/channel-sync.ps1 down -Linux` and `up -Linux`: the workflow has no such lever. |
 | `status` | What the channel offers. |
 
 ### Trying it on Linux
