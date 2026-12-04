@@ -81,6 +81,8 @@ function installFake(initial: FakeState): void {
     return answer.result ?? null;
   };
 
+  // What the window opened on, held while the state holds it late, as a busy C# side answers it after the settings.
+  const startsHeld: (() => void)[] = [];
   window.thermiFake = {
     state,
     // New values of the same sensors are a second's readings, as C# raises them; anything else is a change.
@@ -88,6 +90,9 @@ function installFake(initial: FakeState): void {
       const ids = (sensors: FakeState['sensors']): string => sensors.map((sensor) => sensor.id).join('\n');
       const readings = Object.keys(change).every((key) => key === 'sensors') && change.sensors !== undefined && ids(change.sensors) === ids(state.sensors);
       Object.assign(state, change);
+      if (!state.startLate) {
+        startsHeld.splice(0).forEach((answer) => answer());
+      }
       if (readings) {
         // With the view and the status they give, as C# sends them.
         const bridge = window.thermi;
@@ -271,7 +276,7 @@ function installFake(initial: FakeState): void {
       state.editing = { overlay, selected, pointed };
     },
     picked: (listener) => listen(pickers, listener),
-    start: async () => state.start,
+    start: async () => (state.startLate ? new Promise((resolve) => startsHeld.push(() => resolve(state.start))) : state.start),
   };
 }
 

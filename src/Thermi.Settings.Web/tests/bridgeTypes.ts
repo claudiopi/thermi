@@ -89,6 +89,8 @@ export interface FakeState {
   editing: { overlay: number | null; selected: string | null; pointed: string | null } | null;
   /** While true, every read is answered with what C# held when asked, but only once a test lets the answers go. */
   lateReplies: boolean;
+  /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
+  startLate: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */
