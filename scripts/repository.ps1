@@ -256,10 +256,15 @@ function Undo-Promoted([hashtable]$Lever, [pscustomobject]$History, [pscustomobj
 }
 
 # The offer before the current one, offered again: the same packages, indexed and signed anew, as apt takes no Release
-# older than the one it holds.
+# older than the one it holds. Refused when its package is below one the channel offered since, which no PC that took
+# that one installs again.
 function Restore-Offer([hashtable]$Lever, [pscustomobject]$History) {
     $states = @($History.states)
     if ($states.Count -lt 2) { throw "$($Lever.Channel) has no offer before its current one." }
+    $before = $states[-2].package
+    if ($before -and $before -ne $History.highest) {
+        throw "$before is below $($History.highest), which $($Lever.Channel) offered since, which PCs keep: roll back, or publish."
+    }
     $restored = $states[-2] | Select-Object * -ExcludeProperty lever
     $restored | Add-Member -NotePropertyName lever -NotePropertyValue 'restore'
     Write-Offer $Lever $History $restored
