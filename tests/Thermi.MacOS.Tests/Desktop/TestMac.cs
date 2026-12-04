@@ -207,7 +207,9 @@ internal sealed class TestMac : IAsyncDisposable
         var script = Path.Combine(Session.Temporary, "monitors.js");
         await File.WriteAllTextAsync(script, Monitors, cancel).ConfigureAwait(false);
         var told = await Session.RunAsync("osascript", ["-l", "JavaScript", script], cancel: cancel).ConfigureAwait(false);
-        return [.. told.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(MacMonitor.Of)];
+        return told.Exit == 0 && told.Out.Trim().Length > 0
+            ? [.. told.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(MacMonitor.Of)]
+            : throw new InvalidOperationException($"The monitors did not read: {told.Exit} {told.Error}");
     }
 
     /// <summary>The second monitor moved to the other side of the main one.</summary>

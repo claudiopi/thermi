@@ -108,12 +108,46 @@ public sealed partial class DesktopTests
     // The first time, 90 % of the visible frame, up to 1500 × 900, centered on it, as spec 002's R116 says.
     private static async Task FillsNinetyPercentAsync(TestMac mac, int window, CancellationToken cancel)
     {
-        var (_, bounds) = (await Screen.WindowsAsync(mac.Session, window, cancel))[0];
+        var listed = await Screen.WindowsAsync(mac.Session, window, cancel);
+        if (listed.Count == 0)
+        {
+            throw new InvalidOperationException(await LabTimelineAsync(mac, window, cancel));
+        }
+
+        var (_, bounds) = listed[0];
         var frame = await RestingAsync(mac, cancel);
         var (width, height) = (Math.Min(frame.Width * 0.9, 1500), Math.Min(frame.Height * 0.9, 900));
         Assert.InRange(bounds.Width, width - 2, width + 2);
         Assert.InRange(bounds.Height, height - 2, height + 2);
         Assert.InRange(bounds.X + (bounds.Width / 2.0), frame.X + (frame.Width / 2.0) - 2, frame.X + (frame.Width / 2.0) + 2);
+    }
+
+    private const string LabAll = """
+        ObjC.import('CoreGraphics');
+        function run([pid]) {
+          const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(0, 0)));
+          return all.filter(w => w.kCGWindowOwnerPID === Number(pid) || (w.kCGWindowIsOnscreen && w.kCGWindowBounds.Width > 300))
+            .map(w => [w.kCGWindowOwnerPID, w.kCGWindowOwnerName, w.kCGWindowNumber, w.kCGWindowLayer, w.kCGWindowIsOnscreen ? 'on' : 'off',
+              w.kCGWindowAlpha, w.kCGWindowBounds.X, w.kCGWindowBounds.Y, w.kCGWindowBounds.Width, w.kCGWindowBounds.Height].join(' ')).join(' | ');
+        }
+        """;
+
+    private static async Task<string> LabTimelineAsync(TestMac mac, int window, CancellationToken cancel)
+    {
+        var script = Path.Combine(mac.Session.Temporary, "lab-all.js");
+        await File.WriteAllTextAsync(script, LabAll, cancel);
+        var said = new StringBuilder($"LAB window {window} listed nothing on screen. ");
+        var start = TimeProvider.System.GetTimestamp();
+        for (var at = 0; at < 30; at++)
+        {
+            var all = await mac.Session.RunAsync("osascript", ["-l", "JavaScript", script, $"{window}"], cancel: cancel);
+            var mine = await Screen.WindowsAsync(mac.Session, window, cancel);
+            var ms = TimeProvider.System.GetElapsedTime(start).TotalMilliseconds;
+            said.Append(CultureInfo.InvariantCulture, $" || +{ms:F0} ms exit {all.Exit} mine {mine.Count}: {all.Out.Trim()} {all.Error.Trim()}");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, cancel);
+        }
+
+        return said.ToString();
     }
 
     // While open, the window is an app of the Dock and the app switcher; its Quit, ⌘Q, ends the window, not the overlay.
