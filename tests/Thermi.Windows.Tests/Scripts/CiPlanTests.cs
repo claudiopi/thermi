@@ -123,7 +123,7 @@ public sealed class CiPlanTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AJobAPullRequestAddsRunsWithEverything(bool readable)
+    public async Task ThePlanTakesItsJobsFromTheWorkflow(bool readable)
     {
         var root = TestRecordings.RepoRoot();
         var scripts = Directory.CreateDirectory(Path.Combine(_folder, "repo", "scripts")).FullName;
