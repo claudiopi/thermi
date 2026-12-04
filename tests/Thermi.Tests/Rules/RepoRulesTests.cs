@@ -251,26 +251,29 @@ public sealed partial class RepoRulesTests
     }
 
     // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
-    // a shell would build and test on the PC it was called on, which may be busy with other work. A brief that names no tool
-    // on its tools line, or has none, has every tool, so it names them there.
+    // a command, itself or through an agent it starts, would build and test on the PC it was called on, which may be busy
+    // with other work. So a brief that edits names, on one tools line, only tools that read and edit; one that names none
+    // there may get every tool.
     [Fact]
     public void AnAgentThatEditsRunsNoShell()
     {
+        string[] edits = ["Edit", "Write", "NotebookEdit", "MultiEdit"];
+        string[] mayJoin = [.. edits, "Read", "Grep", "Glob"];
         var both = Briefs()
-            .Select(brief => (brief.Path, Tools: brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..].Trim() ?? ""))
-            .Where(brief => brief.Tools.Length == 0 || (NamesAny(brief.Tools, "Edit", "Write") && NamesAny(brief.Tools, "Bash", "PowerShell")))
-            .Select(brief => $"{brief.Path} may edit and run a shell: {(brief.Tools.Length == 0 ? "it names no tool on its tools line" : brief.Tools)}");
+            .Select(brief => (brief.Path, Tools: (brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..] ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
+            .Where(brief => brief.Tools.Length == 0 || (brief.Tools.Intersect(edits).Any() && brief.Tools.Except(mayJoin).Any()))
+            .Select(brief => brief.Tools.Length == 0
+                ? $"{brief.Path} names no tool on its tools line"
+                : $"{brief.Path} may edit and run {string.Join(", ", brief.Tools.Except(mayJoin))}");
 
         AssertNone(both, "give it the files to edit and leave the checks to its author");
     }
 
-    private static bool NamesAny(string tools, params string[] names)
-    {
-        return names.Any(name => tools.Contains(name, StringComparison.Ordinal));
-    }
-
+    // Each agent's brief, its front matter alone, in any folder under .claude/agents, as Claude Code loads them.
     private static IEnumerable<(string Path, string[] Lines)> Briefs() =>
-        Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md").Select(file => (Relative(file), File.ReadAllLines(file)));
+        Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md", SearchOption.AllDirectories)
+            .Select(file => (Relative(file), File.ReadLines(file).Skip(1).TakeWhile(line => line != "---").ToArray()));
 
     [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NuGetWarning();
