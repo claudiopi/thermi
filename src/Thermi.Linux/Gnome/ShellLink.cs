@@ -241,12 +241,10 @@ internal sealed class ShellLink : IDisposable
     /// <summary>Has the extension tell the pointer anywhere while <paramref name="on"/>, as a Pointer of kind <c>near</c>.</summary>
     public Task Watch(bool on) => Own("Watch", GLib.Variant.NewBoolean(on));
 
-    /// <summary>
-    /// The token that lets the window it opens take the focus; GDK's, which may be empty, where the extension has no such call
-    /// or is not running yet, as at a sign-in before the Shell started it.
-    /// </summary>
+    /// <summary>The token that lets the window it opens take the focus; GDK's, which may be empty, where the extension lacks it.</summary>
     public async Task<string> ActivationAsync(uint time) =>
-        Face.Calls.Count == 0 || Lacks("Activation", "(u)") ? await LaunchTokens.Of(time) : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
+        !Face.Runs || Lacks("Activation", "(u)") ? await LaunchTokens.Of(time)
+            : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
 
     /// <summary>
     /// The Shell's monitors, from an extension the overlays show through alone: another's may answer in another shape, so
