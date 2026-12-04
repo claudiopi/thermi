@@ -38,14 +38,14 @@ public sealed class RealPageTests
 
         TestWindows.OnOwnDesktop(desktop => ended = RunOn(desktop, told));
 
-        var said = File.Exists(told) ? File.ReadAllText(told) : "nothing";
+        var said = File.Exists(told) ? File.ReadAllText(told) : "The walk wrote nothing.";
         File.Delete(told);
         File.Delete(told + ".new");
         var why = ended switch
         {
             0 or 1 => said,
             2 => $"The walk did not end in {MostWait}. It last wrote: {(said.Length == 0 ? "that it passed, and its process did not exit" : said)}",
-            _ => $"The walk's process ended with {ended}. It last wrote: {said}",
+            _ => $"The walk's process ended with 0x{ended:X8}. It last wrote: {said}",
         };
         Assert.True(ended == 0, why);
     }
@@ -101,7 +101,7 @@ public sealed class RealPageTests
             said = ex.ToString();
         }
 
-        File.WriteAllText(told, said);
+        PageWalk.Write(told, said);
         return said.Length > 0;
     }
 
@@ -189,7 +189,7 @@ public sealed class RealPageTests
                 Write(told, $"Closing the overlay's host, the window closed: {walk.Said()}");
             }
 
-            Write(told, $"Reading the log, the host closed: {walk.Said()}");
+            Write(told, $"Reading the log and closing the settings, the host closed: {walk.Said()}");
 
             return walk.Done && walk._focused == true && Warned(folder.Log).Count == 0 ? "" : walk.Said();
         }
@@ -224,7 +224,7 @@ public sealed class RealPageTests
             var each = Enumerable.Range(0, Count).Select(step => $"{step}: sent {_sentAt[step]}, refused {_refused[step]}, answered {_answeredAt[step]}");
             return $"Answered {Reached} of {Count} steps; {(Done ? "every step answered" : ended)}; the page first told the overlay at tick "
                 + $"{_firstTold}; by step, at ticks {string.Join(" | ", each)}; the page had the focus: {_focused}; "
-                + $"the window exists: {window != HWND.Null}, shown: {TestPInvoke.IsWindowVisible(window)}; "
+                + $"the window exists: {window != HWND.Null}, shown: {TestWindows.IsWindowVisible(window)}; "
                 + $"told the overlay {string.Join(", ", Edits)}; logged {string.Join(" | ", Warned(log))}; "
                 + $"its log {string.Join(" | ", log.Entries.Select(entry => $"{entry.Level} {entry.Message}"))}";
         }
@@ -299,15 +299,15 @@ public sealed class RealPageTests
             }
         }
 
-        // Where the walk is, whole, as the test may end it at any moment; a file held a moment fails no walk.
-        private static void Write(string told, string where)
+        // Whole, as the test may end the walk at any moment; a file held a moment fails no walk, whose exit code still tells.
+        internal static void Write(string told, string where)
         {
             try
             {
                 File.WriteAllText(told + ".new", where);
                 File.Move(told + ".new", told, overwrite: true);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // The next note says it again.
             }
@@ -321,7 +321,7 @@ public sealed class RealPageTests
             if (closing ? !_closing : tick == 1 || tick % 20 == 0)
             {
                 _closing |= closing;
-                Write(told, $"{(closing ? "Closing the window" : "Walking")} at tick {tick}: {Said(walking: true)}");
+                Write(told, $"{(_closing ? "Closing the window" : "Walking")} at tick {tick}: {Said(walking: true)}");
             }
         }
 
