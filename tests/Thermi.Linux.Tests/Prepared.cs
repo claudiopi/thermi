@@ -165,9 +165,16 @@ internal static class Prepared
             pulled = await PulledAsync(session, image, bound.Token).ConfigureAwait(false);
             await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
             {
-                // The command that failed, said last, past what the package tool wrote.
-                await plain.MustAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR\n{Mirrors.Of(image)} && {recipe}", bound.Token)
+                // The command that failed, said last, past the progress the package tool wrote, which a failure's
+                // message would otherwise be all of.
+                var ran = await plain.RunAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR\n{Mirrors.Of(image)} && {recipe}", bound.Token)
                     .ConfigureAwait(false);
+                if (ran.Exit != 0)
+                {
+                    var last = string.Join('\n', ran.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(15));
+                    throw new InvalidOperationException($"{image}'s image was not prepared, its recipe ended with {ran.Exit}:\n{last}");
+                }
+
                 var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
                 await plain.CommitAsync(name, $"LABEL {MadeAt}={now}", bound.Token).ConfigureAwait(false);
             }
