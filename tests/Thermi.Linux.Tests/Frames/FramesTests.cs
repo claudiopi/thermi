@@ -135,8 +135,11 @@ public sealed class FramesTests
         // A present that waited on the service would wait for good; a shared runner may pause any thread for a while.
         Assert.True(longest < 1_000_000, $"A present took {longest} µs.");
         var stayedOut = meets is Meets.Switch or Meets.OwnFolder or Meets.Compositor or Meets.LateSandbox;
+        // A second whose edge falls on the game's presents holds one frame more or less of each thread, as the presenter's
+        // threads present in step, and lasts a few milliseconds more or less than one.
+        var edge = (counted / Rate) + 0.5;
         Assert.True(
-            (counts && !stayedOut) == rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1),
+            (counts && !stayedOut) == rates.Any(rate => Math.Abs(rate.Fps - counted) <= edge),
             $"The service read {string.Join(", ", rates.Select(rate => rate.Fps.ToString("0.#", CultureInfo.InvariantCulture)))}.");
         if (meets == Meets.Squatter)
         {
