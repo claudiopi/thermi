@@ -26,7 +26,7 @@ $Lifetime = [TimeSpan]::FromDays(45)
 # The index tools' image, pinned, from which a PC without the tools runs them.
 $IndexImage = 'debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2'
 # createrepo_c reads rpm's own rpmrc, which librpm only recommends.
-$IndexTools = 'apt-utils', 'createrepo-c', 'rpm-common'
+$IndexTools = 'apt-utils', 'appstream-compose', 'createrepo-c', 'rpm-common'
 
 # The lever's options, --name value, with a version alone as publish's first word.
 function Read-LeverOptions([string[]]$Arguments) {
@@ -167,7 +167,7 @@ function Write-Index([hashtable]$Lever, [pscustomobject]$State, [string]$Folder)
 # from the pinned Debian, as this user, so what it writes is this user's.
 function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
     $script = Join-Path $PSScriptRoot 'linux-index.sh'
-    if ((Get-Command apt-ftparchive -ErrorAction SilentlyContinue) -and (Get-Command createrepo_c -ErrorAction SilentlyContinue)) {
+    if (@(Get-Command apt-ftparchive, appstreamcli, createrepo_c -ErrorAction SilentlyContinue).Count -eq 3) {
         sh $script $Stage $Channel $Seconds
     }
     else {
