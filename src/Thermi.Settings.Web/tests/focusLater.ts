@@ -173,13 +173,18 @@ export const laterRuns: FocusRun[] = [
   // Live QA: what the real overlays and the pointer do, beyond the prototype's steps.
   {
     name: 'the desktop',
-    start: () => withFloating({ start: { overlay: 0, item: 'gpu.load', how: 'double-click' } }),
+    start: () => withFloating({ start: { overlay: 0, item: 'gpu.load', how: 'double-click' }, startLate: true }),
     size: wide,
     colorScheme: 'dark',
     steps: [
       {
-        name: 'Opened from a value: on its row, the overlay told',
+        name: 'Opened from a value, before the window knows which: the overlay told nothing, so it marks none',
         acts: [],
+        holds: (fake) => fake.editing === null,
+      },
+      {
+        name: 'Opened from a value: on its row, the overlay told',
+        acts: [{ fake: { startLate: false } }],
         focus: metric('MetricName.GpuLoad'),
         holds: (fake) => fake.editing?.overlay === 0 && fake.editing.selected === 'gpu.load',
       },
