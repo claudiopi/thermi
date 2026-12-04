@@ -257,9 +257,9 @@ public sealed partial class PackageTests
         var heldOlder = tool.HeldRelease is { } again ? (await pc.MustAsync(again, cancel)).Trim() : null;
 
         Assert.StartsWith(next, newer, StringComparison.Ordinal);
-        // apt found each index by the hash the Release names, so a PC that read the offer before finds its own still: it
-        // fell back from none.
-        Assert.DoesNotMatch("(?m)^Ign:", updated);
+        // apt found each of thermi's indexes by the hash the Release names, so a PC that read the offer before finds its own
+        // still: it fell back from none. dnf has no such fallback to say.
+        Assert.DoesNotMatch($@"(?m)^Ign:.*127\.0\.0\.1:{ChannelPort}", updated);
         Assert.NotEqual(before, serving);
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(newer, rolledBack);
