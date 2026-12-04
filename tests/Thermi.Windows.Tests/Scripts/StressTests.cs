@@ -130,7 +130,7 @@ public sealed class StressTests : IDisposable
     }
 
     // A gh of the test's own, first on the path: a repository's issues in a file, one already open as flaky. It refuses a
-    // list among its arguments, which the real gh, a program and no script, takes as as many arguments.
+    // list among its arguments, which the real gh, a program and no script, would get split into separate arguments.
     private string FakeGh()
     {
         var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
