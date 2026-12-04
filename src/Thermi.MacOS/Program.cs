@@ -24,7 +24,8 @@ namespace Thermi.MacOS;
 internal static class Program
 {
     // .NET for macOS's host ends the process as Main returns, without ending the runtime, so nothing that waits on the
-    // process's end runs, as AppDomain.ProcessExit's handlers: Environment.Exit ends it as .NET does on the other OSes.
+    // process's end runs, as AppDomain.ProcessExit's handlers: Environment.Exit ends the runtime first. AppKit's Quit still
+    // ends the process its own way.
     private static async Task Main(string[] args)
     {
         var code = await RunAsync(args);

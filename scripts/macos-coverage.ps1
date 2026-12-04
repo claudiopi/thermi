@@ -49,18 +49,17 @@ if ($Sealed) {
 }
 
 # The bundle's assemblies are the linker's, whose symbols it leaves beside its output alone.
-$symbols = foreach ($name in $measured) {
-    $pdb = Join-Path $bundle "$name.pdb"
-    Copy-Item (Join-Path $linked "$name.pdb") $pdb
-    $pdb
-}
-dotnet tool restore | Out-Null
-# Each filter is one argument with its option, as check.ps1's: PowerShell off Windows expands one that matches files.
+$symbols = foreach ($name in $measured) { Join-Path $bundle "$name.pdb" }
 # coverlet hands its target one line of arguments, which .NET splits as Windows does: the script's path is quoted.
 $line = "-NoProfile -File `"$PSCommandPath`" -Sealed -Run $Run"
+# Each filter is one argument with its option, as check.ps1's: PowerShell off Windows expands one that matches files. A
+# build of the CI's names its sources /_/src/..., which coverlet finds nowhere and would skip, and the reports' reader maps.
+$options = @($measured | ForEach-Object { "--include=[$_]*" }) + @('--include-test-assembly', '--exclude-assemblies-without-sources', 'None') +
+    @('--single-hit', '--format', 'json', '--output', (Join-Path $Results 'Thermi.MacOS.Tests.app.coverage.json'))
 try {
-    dotnet tool run coverlet (Join-Path $bundle 'thermi.dll') --include-test-assembly @($measured | ForEach-Object { "--include=[$_]*" }) `
-        --single-hit --format json --output (Join-Path $Results 'Thermi.MacOS.Tests.app.coverage.json') --target pwsh --targetargs $line
+    foreach ($name in $measured) { Copy-Item (Join-Path $linked "$name.pdb") (Join-Path $bundle "$name.pdb") }
+    dotnet tool restore | Out-Null
+    dotnet tool run coverlet (Join-Path $bundle 'thermi.dll') @options --target pwsh --targetargs $line
     $code = $LASTEXITCODE
 }
 finally {
