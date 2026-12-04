@@ -83,7 +83,7 @@ public sealed class RatchetTests : IDisposable
     [InlineData("not enumerated at discovery, with member data", 0)]
     [InlineData("skipped as a whole, two rows on a line", 0)]
     [InlineData("skipped as a whole, declared in two namespaces", 0)]
-    [InlineData("skipped as a whole, of an attribute of its own", 0)]
+    [InlineData("not enumerated at discovery, of an attribute of its own", 0)]
     public async Task ATheoryListedOnceCountsEachOfItsRows(string theory, int cases)
     {
         await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
@@ -143,10 +143,10 @@ public sealed class RatchetTests : IDisposable
 
             public sealed class Own
             {
-                [StaTheory(Skip = "Waiting for its code")]
+                [StaTheory(DisableDiscoveryEnumeration = true)]
                 [InlineData(1)]
                 [InlineData(2)]
-                public void Rows(int row) => Assert.Fail($"{row}");
+                public void Sta(int row) => Assert.True(row > 0);
             }
 
             public sealed class Members
@@ -188,7 +188,7 @@ public sealed class RatchetTests : IDisposable
             "not enumerated at discovery" => Listed("Late", "Spelled", null, null),
             // As xUnit lists either, unskipped: named with its data, which no source can tell apart.
             "enumerated, of one row, declared in two namespaces" => Listed("Twice", "Rows", null, "row: 1"),
-            "skipped as a whole, of an attribute of its own" => Listed("Own", "Rows", "Waiting", null),
+            "not enumerated at discovery, of an attribute of its own" => Listed("Own", "Sta", null, null),
             "not enumerated at discovery, with member data" => Listed("Members", "Rows", null, null),
             "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
             _ => Listed("Twice", "Rows", "Waiting", null),

@@ -76,7 +76,7 @@ function Get-TheoryNames([string]$Project) {
     $names = [Collections.Generic.HashSet[string]]::new()
     foreach ($file in Get-SourceFiles $Project) {
         $code = Get-BlankedCode (Get-Content $file.FullName -Raw)
-        foreach ($found in [regex]::Matches($code, '\bTheory(Attribute)?\b[\s\S]*?\b(void|Task|ValueTask)\s+(\w+)\s*[(<]')) {
+        foreach ($found in [regex]::Matches($code, '\b\w*Theory(Attribute)?\b[\s\S]*?\b(void|Task|ValueTask)\s+(\w+)\s*[(<]')) {
             [void]$names.Add($found.Groups[3].Value)
         }
     }
