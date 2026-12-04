@@ -65,6 +65,7 @@ function Write-Step([string]$Name, [int]$Code, [string[]]$Output, [double]$Secon
     $measured = $Output | ForEach-Object { $_ -replace '\e\[[\d;]*m', '' } | Where-Object { $_ -match $measuredLine } |
         ForEach-Object { $_ -replace '^summary: ', '' }
     Add-SummaryRow $Name $(if ($Code -eq 0) { 'ok' } else { 'fail' }) $Seconds $measured
+    if ($env:THERMI_TEST_CAPTURES) { New-Item -ItemType Directory -Force $env:THERMI_TEST_CAPTURES | Out-Null; $Output | Set-Content (Join-Path $env:THERMI_TEST_CAPTURES "$($Name -replace '\W', '-').log") }
     if ($Code -eq 0) {
         Write-Host ('ok   {0} ({1:n0}s)' -f $Name, $Seconds)
         $Output | Where-Object { $_ -like 'note: *' } | ForEach-Object { Write-Host "     $_" }

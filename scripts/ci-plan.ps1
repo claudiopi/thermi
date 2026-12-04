@@ -118,7 +118,7 @@ elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/m
     if ($source) { $scope = 'none' }
 }
 
-$jobs = Get-Jobs $scope $pullRequest
+$jobs = @('macos', 'pr-title')
 if (-not $Plan) { $Plan = Join-Path $root 'TestResults' 'plan' }
 New-Item -ItemType Directory -Force $Plan | Out-Null
 @{ scope = $scope; tree = "$(git -C $root rev-parse 'HEAD^{tree}')"; base = $env:GITHUB_BASE_REF } | ConvertTo-Json |

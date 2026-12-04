@@ -188,7 +188,7 @@ function Invoke-Unix($Scope) {
             }
             elseif ($project -like 'tests/*') {
                 New-Step "$($os.Name) tests" (@('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
-                    @('--') + $coverage + $hang + $shown)
+                    @('--') + $coverage + $hang + $shown + @('--output', 'Detailed'))
             }
         })
 }
