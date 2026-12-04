@@ -43,3 +43,9 @@ repo_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-thermi
 EOF
 fi
+# dnf trusts the key for the repository's metadata only once someone says yes, which an unattended update, as
+# dnf-automatic's, never does: told so, it trusts a key under /etc/pki/rpm-gpg without asking. A file an earlier version
+# wrote gains it too, unless a person set it.
+if [ -f /etc/yum.repos.d/thermi.repo ] && ! grep -q '^auto_import_local_keys=' /etc/yum.repos.d/thermi.repo; then
+    sed -i '/^gpgkey=/a auto_import_local_keys=1' /etc/yum.repos.d/thermi.repo
+fi
