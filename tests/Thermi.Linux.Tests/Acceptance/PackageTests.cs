@@ -217,7 +217,7 @@ public sealed partial class PackageTests
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
         // The server and the holder alone run in the background, each's output to a pipe the shell reads once, so the shell ends.
         await pc.MustAsync(
-            $"{Container.Installs(tool.Image, tool.Python)} && mkfifo /tmp/served /tmp/held"
+            $"{Container.Installs(tool.Image, $"{tool.Python} {tool.Stores}")} && mkfifo /tmp/served /tmp/held"
                 + $" && (python3 {Container.Work}/serve.py > /tmp/served 2>/dev/null < /dev/null &) && read -r _ < /tmp/served"
                 + $" && (python3 {Container.Work}/hold.py > /tmp/held 2>/dev/null < /dev/null &) && read -r _ < /tmp/held",
             cancel);
@@ -228,6 +228,7 @@ public sealed partial class PackageTests
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
+        var catalog = await pc.RunAsync(tool.Catalog(), cancel);
         // The old service is gone, though a client held it, and the process that serves now is the new version's.
         var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
         var serves = await pc.MustAsync($"/proc/{serving}/exe --version", cancel);
@@ -260,6 +261,7 @@ public sealed partial class PackageTests
         // apt found each index by the hash the Release names, so a PC that read the offer before finds its own still: it
         // fell back from none.
         Assert.DoesNotMatch("(?m)^Ign:", updated);
+        Assert.True(catalog.Exit == 0, $"The stores' catalog of thermi's repository: {catalog.Out}{catalog.Error}");
         Assert.NotEqual(before, serving);
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(newer, rolledBack);

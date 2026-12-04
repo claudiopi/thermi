@@ -112,6 +112,18 @@ public sealed partial class PackageTests
         /// </summary>
         public string Sessions() => Format == "deb" ? Container.Installs(Image, Prepared.Sessions) : "true";
 
+        /// <summary>What the stores read a repository's catalog through: AppStream, and on Fedora dnf's plugin that installs it.</summary>
+        public string Stores => Format == "deb" ? "appstream" : "appstream libdnf5-plugin-appstream";
+
+        /// <summary>
+        /// Whether, refreshed as the stores refresh the repositories, AppStream knows thermi as an app with the icon its
+        /// repository's catalog brings, as GNOME Software, Discover and App Center show it.
+        /// </summary>
+        public string Catalog() =>
+            (Format == "deb" ? "apt-get update > /dev/null" : "dnf makecache --refresh --setopt=optional_metadata_types=appstream > /dev/null")
+            + " && appstreamcli refresh-cache --force > /dev/null"
+            + " && appstreamcli get --details io.github.claudiopi.thermi | grep -x 'Icon: io.github.claudiopi.thermi.png' > /dev/null";
+
         /// <summary>The distribution's package of Python, which a test's own client runs on.</summary>
         public string Python => Format == "deb" ? "python3-minimal" : "python3";
 
