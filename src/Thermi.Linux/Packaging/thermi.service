@@ -16,7 +16,9 @@ StartLimitBurst=5
 [Service]
 ExecStart=/usr/bin/thermi
 Restart=on-failure
-RestartSec=2
+# At once: the overlay is gone until it is back, and a hand-over waits for nothing. A crash that comes back each start
+# ends at the start limit all the same.
+RestartSec=0
 RestartPreventExitStatus=6
 # After a package changed thermi's files, the overlay ends with 75 at a quiet moment and starts again from them: a
 # hand-over, no failure.
