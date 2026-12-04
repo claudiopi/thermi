@@ -20,7 +20,7 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'check-scope.ps1')
 
 # Every job of ci.yml the plan can skip; pr-title runs on pull requests alone, as it checks their title.
-$everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos-core', 'macos', 'macos-app', 'web', 'web-linux', 'msi', 'security', 'stats')
+$everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos', 'macos-app', 'web', 'web-linux', 'msi', 'security', 'stats')
 # Docs are read by the repo rules, which Thermi.Tests runs on Windows and on Linux, whose file system alone tells a cited
 # path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
 $docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')

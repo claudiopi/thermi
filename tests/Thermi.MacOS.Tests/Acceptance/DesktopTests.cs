@@ -61,11 +61,11 @@ public sealed partial class DesktopTests
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Look.Light, Skip = "On GitHub's runner, two pictures of the same look differ; cause not found")]
+    [InlineData(Look.Light, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
     [InlineData(Look.Dark, Skip = "On GitHub's runner, the Mac's appearance set to Dark leaves the window and menu bar light; cause not found")]
-    [InlineData(Look.OtherAccent, Skip = "On GitHub's runner, two pictures of the same look differ; cause not found")]
-    [InlineData(Look.IncreaseContrast, Skip = "On GitHub's runner, two pictures of the window differ in height by a pixel; cause not found")]
-    [InlineData(Look.ThemeChosen, Skip = "On GitHub's runner, two pictures of the same look differ; cause not found")]
+    [InlineData(Look.OtherAccent)]
+    [InlineData(Look.IncreaseContrast)]
+    [InlineData(Look.ThemeChosen, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
     public async Task TheWindowFollowsTheMac(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -119,8 +119,7 @@ public sealed partial class DesktopTests
     }
 
     // The window, opened by thermi settings as a person's shell does, and what it shows once its page shows the button
-    // it is told of: it comes to the front before its page draws, blank and a few points taller. One open
-    // before ends.
+    // it is told of: it comes to the front before its page draws, blank. One open before ends.
     private static async Task<(Picture Page, int Pid)> OpenWindowAsync(TestMac mac, string shows, CancellationToken cancel)
     {
         await mac.Session.RunAsync("pkill", ["-f", $"{Built.Thermi} settings"], cancel: cancel);

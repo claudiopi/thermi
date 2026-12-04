@@ -15,7 +15,7 @@ The easiest real change is in `src/Thermi.Core`, which holds everything thermi d
 | 3. The test first | Write the test in `tests/Thermi.Tests`, next to the tests of the code you change, and watch it fail. If the behavior already has a test, add a row to its `[Theory]` instead of a new test. |
 | 4. The change | Change `src/Thermi.Core` until the test passes. |
 | 5. Run your tests | Windows or Linux: `pwsh scripts/test.ps1 --project tests/Thermi.Tests --filter-class "*YourTests"`. macOS: `dotnet test --project tests/Thermi.Tests --filter-class "*YourTests"`. |
-| 6. Check | On Windows: `pwsh scripts/check.ps1 -Part Core`, which runs the format, the build, the test count and every test of `tests/Thermi.Tests` with Core's coverage. It also builds the settings page, which needs Node.js 22.12 or later. On Linux: `pwsh scripts/check.ps1 -Part LinuxCore`, which builds and runs every test of `tests/Thermi.Tests`; the CI runs the format, the test count and the coverage. On macOS: `pwsh scripts/check.ps1 -Part MacCore`, the same as Linux's, with no Xcode needed. |
+| 6. Check | On Windows: `pwsh scripts/check.ps1 -Part Core`, which runs the format, the build, the test count and every test of `tests/Thermi.Tests`, holding each project it measures to its coverage floor (`tests/coverage-floors.json`). It also builds the settings page, which needs Node.js 22.12 or later. On Linux: `pwsh scripts/check.ps1 -Part LinuxCore`, which builds and runs every test of `tests/Thermi.Tests`; the CI runs the format, the test count and the coverage. On macOS: `pwsh scripts/check.ps1 -Part MacCore`, the same as Linux's, with no Xcode needed. |
 | 7. The PR | One change per PR. The title follows [Conventional Commits](https://www.conventionalcommits.org) (`fix: ...`, `feat: ...`), because it becomes the commit message. |
 
 A new feature, as opposed to a fix, starts with a spec that a person approves: [docs/specs/README.md](docs/specs/README.md).
@@ -26,20 +26,21 @@ Every PR runs `scripts/check.ps1` on Windows, on Linux and on macOS, whatever yo
 
 | Job | What it checks | Runs on |
 | --- | --- | --- |
-| Core | Restore, format, build, the third-party notices, the test count, `tests/Thermi.Tests` and Core's coverage | Windows; you can run most of it anywhere |
+| Core | Restore, format, build, the third-party notices, the test count, `tests/Thermi.Tests` and its projects' coverage floors | Windows; you can run most of it anywhere |
 | Windows tests | `tests/Thermi.Windows.Tests`: the overlay, the sensor pipe, the settings window | Windows |
 | Windows tests, one at a time | The slow Windows tests that count the whole process's handles and windows, or load every core | Windows |
 | Thermi.Tests on Linux | `tests/Thermi.Tests` again, as Linux's .NET reads paths, cultures and files its own way | Linux |
 | Linux tests | `tests/Thermi.Linux.Tests`: the sensor service, its socket, the overlay against headless desktops, and the packages installed in containers | Linux |
-| Thermi.Tests on macOS | `tests/Thermi.Tests` again, on Apple silicon, as the Mac's .NET reads paths, cultures and files its own way | macOS |
-| macOS tests | `tests/Thermi.MacOS.Tests`: the sensor service, its socket and launchd's agents, `thermi-cli`, and thermi on the runner's screen; and the page's Playwright tests in WebKit, as the Mac's window runs the page in WKWebView | macOS |
+| macOS tests | `tests/Thermi.MacOS.Tests`: the sensor service, its socket and launchd's agents, `thermi-cli`, and thermi on the runner's screen; and the page's Playwright tests in WebKit, as the Mac's window runs the page in WKWebView; then `tests/Thermi.Tests` again, on Apple silicon, as the Mac's .NET reads paths, cultures and files its own way, in the same job as GitHub's Apple silicon runners are few | macOS |
 | macOS app | `thermi.app` in its `.dmg`, opened, copied out and each program started from it, as a person would, and installed, reinstalled and uninstalled through a Homebrew cask of the job's own | macOS |
 | Settings page | The page's build, lint, react-doctor, unit tests, dead code, the GNOME extension's lint, and Playwright with axe in Edge | Windows |
 | Settings page on Linux | The page's Playwright tests in WebKit and Chromium | Linux |
 | Installers | The MSIs for x64 and Arm64 | Windows |
-| PR title, Security, Stats | The title's format, secrets and vulnerable packages, and the run's dashboard | Either: none of it runs thermi |
+| PR title, Security, Stats | The title's format, secrets and vulnerable packages, and the run's dashboard, which holds every project the run measured to its coverage floor | Either: none of it runs thermi |
 
 Without Windows, Linux or a Mac you can still open the PR: the CI runs what needs each, and its failures show in the run's summary.
+
+GitHub's Apple silicon runners are few, and a job that finds none cancels with no step run. When only that failed a run, `.github/workflows/runner-loss.yml` runs its failed jobs again, once, and the second attempt's summary names them; a job that ran a step, a failed test among them, leaves the run red.
 
 ## The rules that trip people
 
