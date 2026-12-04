@@ -29,9 +29,10 @@ public sealed record EndPlan(IReadOnlyList<ListedProcess> Reach, int Replaced, i
 
 /// <summary>
 /// What an end of a row reaches: each of its processes still listed as itself, and every process each started, found by
-/// their parents in a fresh listing. It never ends, or goes below, a process the OS needs or any it descends from, as the
-/// login shell that started a desktop, thermi or what thermi started, another user's, the one that asks or any it
-/// descends from, or one whose start the OS did not give, which could be another process given its id.
+/// their parents in a fresh listing. It never ends, or goes below, a process the OS needs, or any that what the session
+/// runs on descends from, as the login shell that started a desktop or a screen reader; thermi or what thermi started,
+/// another user's, the one that asks or any it descends from, or one whose start the OS did not give, which could be
+/// another process given its id.
 /// </summary>
 public static class ProgramEnd
 {
@@ -43,7 +44,7 @@ public static class ProgramEnd
             return new EndPlan([], 0);
         }
 
-        var byId = now.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+        var byId = now.ById();
         var children = now.Processes.ToLookup(process => process.Parent);
         var barred = Barred(now, byId, children, asking, os);
 

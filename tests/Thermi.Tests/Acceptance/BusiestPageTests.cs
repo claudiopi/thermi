@@ -65,29 +65,41 @@ public sealed class BusiestPageTests
     [InlineData("still running")]
     [InlineData("gone")]
     [InlineData("its id given again")]
+    [InlineData("replaced before the end")]
+    [InlineData("nothing listed")]
     public void AnEndReachesTheRowThePersonSaw(string kind)
     {
         var recorded = TestFiles.Processes(HostOs.Windows);
-        var shell = recorded.After.Processes.Single(process => process.Id == WindowsShell);
-        var again = Replace(recorded.After, WindowsShell, process => process with { Started = process.Started + 1 });
+        static ListedProcess Later(ListedProcess process)
+        {
+            return process.Id is WindowsShell or Console ? process with { Started = process.Started + 1 } : process;
+        }
+
+        var again = recorded.After with { Processes = [.. recorded.After.Processes.Select(Later)] };
         var gone = recorded.After with { Processes = [.. recorded.After.Processes.Where(process => process.Id is not WindowsShell and not Console)] };
-        var (second, atEnd) = kind switch
+        var (later, atEnd) = kind switch
         {
             "gone" => (recorded.After, gone),
             "its id given again" => (again, again),
+            "replaced before the end" => (recorded.After, again),
+            "nothing listed" => (recorded.After with { Processes = [] }, recorded.After),
             _ => (recorded.After, recorded.After),
         };
         var time = new FakeTimeProvider();
-        var processes = new ListedProcesses([recorded.Before, second, atEnd]);
+        var processes = new ListedProcesses([recorded.Before, recorded.After, later, atEnd]);
         var page = new WindowProcesses(processes, time, NullLogger.Instance);
         _ = page.View(ProgramSort.Cpu, Format);
         time.Advance(Second);
-        _ = page.View(ProgramSort.Cpu, Format);
+        var name = $"cmd ({WindowsShell})";
+        var seen = page.View(ProgramSort.Cpu, Format)!.Programs.SelectMany(program => program.Instances ?? [program]).Single(program => program.Name == name);
+        time.Advance(Second);
+        var polled = page.View(ProgramSort.Cpu, Format);
 
-        var left = page.End($"cmd ({WindowsShell})", ProcessView.StartOf(new BusyProgram("cmd", 0, 0, [shell], null)));
+        var left = page.End(name, seen.Shown);
 
+        Assert.Equal(kind == "nothing listed", polled is null);
         Assert.Equal(kind == "still running" ? 0 : null, left);
-        Assert.Equal(kind == "still running", processes.Ended.Contains(shell.Id));
+        Assert.Equal(kind == "still running", processes.Ended.Contains(WindowsShell));
     }
 
     // Rows: each a click the wait for the double-click time tells apart.
@@ -129,9 +141,6 @@ public sealed class BusiestPageTests
 
     private static BusyProgram Row(string name, string program, KeptFromEnd? kept = null, double cpu = 1) =>
         new(name, cpu, 1 << 20, [new ListedProcess(1, 0, 1, program, null, null, 1 << 20, EndRight.Yours)], kept) { Program = program };
-
-    private static ProcessListing Replace(ProcessListing listing, int id, Func<ListedProcess, ListedProcess> change) =>
-        listing with { Processes = [.. listing.Processes.Select(process => process.Id == id ? change(process) : process)] };
 
     // Windows' processes as listed one after another, each end of one a success.
     private sealed class ListedProcesses(IReadOnlyList<ProcessListing> listings) : IProcesses

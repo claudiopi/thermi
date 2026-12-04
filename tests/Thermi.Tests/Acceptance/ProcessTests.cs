@@ -21,6 +21,7 @@ public sealed class ProcessTests
 
     // Linux's spinner's shell, and GNOME's Shell, which a login shell may start as a desktop's session leader.
     private const int LinuxShell = 3961496;
+    private const int LinuxSpinner = 3961498;
     private const int GnomeShell = 677298;
 
     // The Mac's spinning app, and a shell of Apple's, which a terminal app runs.
@@ -131,6 +132,8 @@ public sealed class ProcessTests
     [InlineData(HostOs.Windows, "children never reached")]
     [InlineData(HostOs.Linux, "the shell a desktop runs in")]
     [InlineData(HostOs.MacOS, "an app running a shell of Apple's")]
+    [InlineData(HostOs.Linux, "the shell a screen reader runs in")]
+    [InlineData(HostOs.Linux, "a shell given the desktop's parent's id")]
     public void AnEndReachesOnlyTheProcessesListed(HostOs os, string kind)
     {
         var recorded = TestFiles.Processes(os);
@@ -142,14 +145,11 @@ public sealed class ProcessTests
                 Replace(Replace(recorded.After, Thermi, process => process with { Started = 1 }), leaves[0], process => process with { Parent = Thermi }),
                 leaves[1],
                 process => process with { Started = 0 }),
-            "the shell a desktop runs in" => Replace(
-                recorded.After,
-                GnomeShell,
-                process => process with { Parent = LinuxShell, Started = recorded.After.Processes.Single(shell => shell.Id == LinuxShell).Started + 1 }),
-            "an app running a shell of Apple's" => Replace(
-                recorded.After,
-                MacShell,
-                process => process with { Parent = MacSpinner, Started = recorded.After.Processes.Single(app => app.Id == MacSpinner).Started + 1 }),
+            "the shell a desktop runs in" => Under(recorded.After, GnomeShell, LinuxShell, process => process),
+            "the shell a screen reader runs in" => Under(
+                recorded.After, GnomeShell, LinuxShell, process => process with { Name = "orca", Path = "/usr/bin/orca" }),
+            "a shell given the desktop's parent's id" => Replace(recorded.After, GnomeShell, process => process with { Parent = LinuxShell }),
+            "an app running a shell of Apple's" => Under(recorded.After, MacShell, MacSpinner, process => process),
             _ => recorded.After,
         };
         var count = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500);
@@ -157,7 +157,7 @@ public sealed class ProcessTests
         {
             "an app's helper" or "an app running a shell of Apple's" => "Spinner",
             "children never reached" => "chrome",
-            "the shell a desktop runs in" => $"dash ({LinuxShell})",
+            "the shell a desktop runs in" or "the shell a screen reader runs in" or "a shell given the desktop's parent's id" => $"dash ({LinuxShell})",
             _ => $"cmd ({WindowsShell})",
         };
         var row = count.Programs.Single(each => each.Name == named);
@@ -169,6 +169,7 @@ public sealed class ProcessTests
             "a tree" => [WindowsSpinner, WindowsShell, Console],
             "an app's helper" or "an app running a shell of Apple's" => [45648, MacSpinner],
             "children never reached" => [.. row.Processes.Select(process => process.Id).Except(leaves)],
+            "a shell given the desktop's parent's id" => [LinuxShell, LinuxSpinner],
             _ => [],
         };
         var reached = plan.Reach.Select(process => process.Id).ToHashSet();
@@ -185,7 +186,13 @@ public sealed class ProcessTests
 
         // What the end may not reach of the row's own, the notice counts as not ended.
         Assert.Equal(kind == "replaced" ? 1 : 0, plan.Replaced);
-        Assert.Equal(kind switch { "children never reached" => 2, "asked from inside" or "the shell a desktop runs in" => 1, _ => 0 }, plan.Barred);
+        var barred = kind switch
+        {
+            "children never reached" => 2,
+            "asked from inside" or "the shell a desktop runs in" or "the shell a screen reader runs in" => 1,
+            _ => 0,
+        };
+        Assert.Equal(barred, plan.Barred);
         Assert.Equal(plan.Left + 2, ProgramEnd.NotEnded(plan, [EndOutcome.Ended, EndOutcome.Gone, EndOutcome.Refused, EndOutcome.Replaced]));
         // Deepest first: no process comes after one it started.
         Assert.All(
@@ -199,6 +206,10 @@ public sealed class ProcessTests
             .Where(process => process.Name == "chrome" && listing.Processes.All(other => other.Parent != process.Id))
             .Take(2)
             .Select(process => process.Id)];
+
+    // The process started by another, after it, as a login shell starts a desktop.
+    private static ProcessListing Under(ProcessListing listing, int id, int parent, Func<ListedProcess, ListedProcess> change) =>
+        Replace(listing, id, process => change(process) with { Parent = parent, Started = listing.Processes.Single(each => each.Id == parent).Started + 1 });
 
     private static ProcessListing Replace(ProcessListing listing, int id, Func<ListedProcess, ListedProcess> change) =>
         listing with { Processes = [.. listing.Processes.Select(process => process.Id == id ? change(process) : process)] };

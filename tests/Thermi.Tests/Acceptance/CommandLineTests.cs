@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Thermi.App.Gestures;
 using Thermi.Cli.Commands;
+using Thermi.Core.Messages;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -28,6 +29,7 @@ public sealed class CommandLineTests
         var request = Parse(["settings", .. args], out var errors);
 
         Assert.Equal(overlay, (request as SettingsRequest)?.Overlay);
+        Assert.Equal(args.Contains("memory") ? SelectHow.ProcessesByMemory : SelectHow.DoubleClick, (request as SettingsRequest)?.How ?? SelectHow.DoubleClick);
         Assert.Equal(overlay is null, request is null);
         Assert.Equal(overlay is null, errors.Count > 0);
     }

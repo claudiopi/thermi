@@ -25,7 +25,7 @@ function useProcesses(sort: ProgramSort): ProcessView | null | undefined {
     const read = (): void => {
       if (document.hidden) return;
       void from.processes(sort).then((next) => {
-        if (live) setView(next);
+        if (live && !document.hidden) setView(next);
       });
     };
     // A hidden window lets go of what it read, as the page does as it closes, and reads again as it shows.
@@ -82,7 +82,7 @@ function useFace(name: string): ProgramFace | null {
     void bridge()
       ?.programFace(name)
       .then((read) => {
-        if (read !== null) faces.set(name, read);
+        if (read !== null && !document.hidden) faces.set(name, read);
         if (live) setFace(read);
       })
       .catch(() => undefined);

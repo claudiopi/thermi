@@ -21,7 +21,6 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
     // Each program's face, read once while the page shows: a program's file does not change its icon or title meanwhile.
     private readonly Dictionary<string, ProgramFace> _faces = [];
 
-
     private (ProcessListing Listing, long At)? _last;
     private ProgramCount? _count;
     private bool _measured;
@@ -75,7 +74,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         }
 
         var now = processes.List();
-        var listed = now.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+        var listed = now.ById();
         if (!rows.SelectMany(row => row.Processes).Any(process => listed.TryGetValue(process.Id, out var still) && process.Same(still)))
         {
             return null;

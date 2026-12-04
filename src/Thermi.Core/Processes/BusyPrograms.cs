@@ -52,8 +52,8 @@ public static class BusyPrograms
     public static ProgramCount Count(
         ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, ProgramSort by, int count = Listed, bool raised = false)
     {
-        var earlier = before.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
-        var now = after.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+        var earlier = before.ById();
+        var now = after.ById();
         var spent = between.TotalSeconds * Math.Max(1, after.Processors);
         var rows = after.Processes
             .Where(process => process.Id != 0)

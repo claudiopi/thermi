@@ -25,4 +25,8 @@ public sealed record ListedProcess(int Id, int Parent, long Started, string Name
 }
 
 /// <summary>Every process one read listed, and how many logical processors the PC has, which a share of the CPU is out of.</summary>
-public sealed record ProcessListing(IReadOnlyList<ListedProcess> Processes, int Processors);
+public sealed record ProcessListing(IReadOnlyList<ListedProcess> Processes, int Processors)
+{
+    /// <summary>Each process by its id, the first listed where an id is listed twice, as a process may start while it is read.</summary>
+    public Dictionary<int, ListedProcess> ById() => Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+}

@@ -93,14 +93,15 @@ public static class OsPrograms
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
         Thermis.Contains(program) ? KeptFromEnd.Thermi
-        : Assistive.Contains(program) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
+        : HoldsTheSession(program, os) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;
 
     /// <summary>
-    /// Whether <paramref name="program"/> is one of what <paramref name="os"/>'s session runs on, by its name, whose
-    /// ancestors no end reaches: on a Mac not each program Apple ships, as a terminal's shell.
+    /// Whether <paramref name="program"/> is one of what <paramref name="os"/>'s session runs on, by its name, as its
+    /// shell, compositor or screen reader, whose ancestors no end reaches: on a Mac not each program Apple ships, as a
+    /// terminal's shell.
     /// </summary>
-    public static bool HoldsTheSession(string program, HostOs os) => os switch
+    public static bool HoldsTheSession(string program, HostOs os) => Assistive.Contains(program) || os switch
     {
         HostOs.Windows => Windows.Contains(program),
         HostOs.Linux => Linux.Contains(program),
@@ -112,11 +113,12 @@ public static class OsPrograms
     public static bool IsHost(string program) =>
         Hosts.Contains(program) || program.StartsWith("python", StringComparison.OrdinalIgnoreCase);
 
+    // Beyond what the session runs on by name: Linux's process 1 and kernel threads, and a Mac's programs of Apple's.
     private static bool Needed(ListedProcess process, string program, HostOs os) => os switch
     {
-        HostOs.Windows => Windows.Contains(program),
         HostOs.Linux => LinuxNeeded(process, program),
-        HostOs.MacOS => MacOS.Contains(program) || IsApples(process.Path),
+        HostOs.MacOS => IsApples(process.Path),
+        HostOs.Windows => false,
         _ => false,
     };
 
@@ -127,7 +129,7 @@ public static class OsPrograms
     // Process 1, and the kernel's threads, which kthreadd, process 2, starts; a name another user's process gives in full
     // only up to Linux's cut.
     private static bool LinuxNeeded(ListedProcess process, string program) =>
-        process.Id is 1 or 2 || process.Parent == 2 || Linux.Contains(program)
+        process.Id is 1 or 2 || process.Parent == 2
         || (process.Path is null && program.Length == LinuxNameLength
             && Linux.Any(name => name.Length > LinuxNameLength && name.StartsWith(program, StringComparison.Ordinal)));
 }
