@@ -1,7 +1,7 @@
 name: "Lab · the settings window listed as it first shows"
 
-# Temporary: A27's rows 25 times on each of two runners, with a timeline of the window server's list when the
-# window is not on it. Removed before the branch leaves draft.
+# Temporary: the whole macOS suite twice on each of two runners, as a Stress round runs it, with a timeline of the window
+# server's list when A27's window is not on it. Removed before the branch leaves draft.
 on:
   push:
     branches: [fix/mac-window-listed]
@@ -17,7 +17,7 @@ jobs:
   pictures:
     name: Pictures ${{ matrix.code }}
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -47,14 +47,14 @@ jobs:
           dotnet build src/Thermi.MacOS -c Release --no-restore
       - run: |
           failed=0
-          methods="*TheWindowIsAMacWindow"
-          runs="$(seq 1 25)"
+          methods="all"
+          runs="1 2"
           for run in $runs; do
             for method in $methods; do
               echo "== Run $run $method"
               export THERMI_TEST_CAPTURES="$RUNNER_TEMP/captures/run-$run"
               dotnet test --project tests/Thermi.MacOS.Tests -c Release --no-build --results-directory "TestResults/lab-$run" \
-                --filter-method "$method" || failed=$((failed + 1))
+                || failed=$((failed + 1))
             done
           done
           echo "== $failed failed"
