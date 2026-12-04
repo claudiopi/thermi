@@ -42,6 +42,15 @@
     <ProjectReference Include="..\Thermi.Core\Thermi.Core.csproj" />
   </ItemGroup>
 
+  <!-- The tests' measured build (scripts/macos-coverage.ps1), whose thermi ends the runtime as it ends, so coverlet writes
+       what it ran; scripts/macos-app.ps1 refuses to pack one by its metadata. -->
+  <PropertyGroup Condition="'$(ThermiMeasured)' == 'true'">
+    <DefineConstants>$(DefineConstants);THERMI_MEASURED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ThermiMeasured)' == 'true'">
+    <AssemblyMetadata Include="ThermiMeasured" Value="true" />
+  </ItemGroup>
+
   <!-- The settings window's page, embedded in thermi as on Windows, which WKWebView is served from. -->
   <Import Project="..\SettingsPage.targets" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
 

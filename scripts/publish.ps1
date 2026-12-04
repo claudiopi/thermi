@@ -106,10 +106,10 @@ function Assert-VendorsSigned([string]$Folder) {
     if ($interpreted) { throw "ReadyToRun did not compile $($interpreted -join ', ')." }
 }
 
-# Whether the build in $Folder carries the metadata $Name, whose name Directory.Build.props writes into each assembly
-# only when its property is set, which a property of MSBuild's, an environment variable's too, could do.
-function Test-Metadata([string]$Folder, [string]$Name) {
-    $bytes = [IO.File]::ReadAllBytes((Join-Path $Folder 'thermi-sensors.dll'))
+# Whether the build in $Folder carries the metadata $Name in $File, whose name a project writes into its assembly only
+# when its property is set, which a property of MSBuild's, an environment variable's too, could do.
+function Test-Metadata([string]$Folder, [string]$Name, [string]$File = 'thermi-sensors.dll') {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $Folder $File))
     [Text.Encoding]::ASCII.GetString($bytes).Contains($Name)
 }
 

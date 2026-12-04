@@ -80,11 +80,21 @@ $locked = @('--locked-mode', '--nologo', '-v', 'quiet')
 
 function Build-App {
     $project = Join-Path $root 'src' 'Thermi.MacOS'
+    $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
+    # Built whole again: a measured run of the tests that was stopped leaves its rewritten code in the bundle
+    # (scripts/macos-coverage.ps1), which an incremental build would keep.
+    Remove-Item $built -Recurse -Force -ErrorAction Ignore
     Invoke-Native 'Restoring Thermi.MacOS' { dotnet restore $project @locked }
     Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @channel }
-    $built = Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app'
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
+    # What ships is never the tests' measured build, by its metadata, nor holds what their measured runs put in the bundle:
+    # the symbols, and coverlet's tracker in thermi and Thermi.App, the two it rewrites.
+    $bundle = Join-Path $app 'Contents' 'MonoBundle'
+    if (Test-Metadata $bundle 'ThermiMeasured' 'thermi.dll') { throw 'thermi.app is the tests'' measured build (ThermiMeasured), so it never ships.' }
+    $measured = @(Get-ChildItem $bundle -Filter '*.pdb') + @(Get-Item (Join-Path $bundle 'thermi.dll'), (Join-Path $bundle 'Thermi.App.dll') |
+            Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Coverlet.Core.Instrumentation' -SimpleMatch -Quiet })
+    if ($measured) { throw "thermi.app holds what a measured run of the tests put in it: $($measured.Name -join ', ')." }
     # thermi's license and the notices of what ships, with each license's text, inside the bundle, which seals them, as
     # Windows' and Linux's packages carry them beside the programs (scripts/publish.ps1).
     foreach ($file in $NoticeFiles) { Copy-Item (Join-Path $root $file) (Join-Path $app 'Contents' 'Resources' $file) }

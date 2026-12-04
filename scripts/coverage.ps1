@@ -1,5 +1,6 @@
 # Dot-sourced by the check and the stats: what each test project measures, and the app's coverage from the Windows,
-# Linux and macOS tests' reports, which each test process writes of its own; a line or branch that any of them ran counts once.
+# Linux and macOS tests' reports, which each test process writes of its own, and on a Mac coverlet's console of what the
+# app the tests start ran (scripts/macos-coverage.ps1); a line or branch that any of them ran counts once.
 
 # The assemblies each test project measures, each with the project it is built from, as the dashboard names it: thermi
 # and thermi-sensors are each OS's own. Thermi.Tests measures what it runs of the shared code and the tools, not the app,
@@ -12,14 +13,15 @@ $coverageMeasured = [ordered]@{
         thermi = 'Thermi.Windows'; 'thermi-sensors' = 'Thermi.Sensors.Windows'; 'Thermi.App' = 'Thermi.App'; 'Thermi.Trust' = 'Thermi.Trust'
     }
     'Thermi.Linux.Tests' = [ordered]@{ thermi = 'Thermi.Linux'; 'thermi-sensors' = 'Thermi.Sensors.Linux'; 'Thermi.App' = 'Thermi.App' }
-    'Thermi.MacOS.Tests' = [ordered]@{ 'thermi-cli' = 'Thermi.MacOS.Cli'; 'thermi-sensors' = 'Thermi.Sensors.MacOS' }
+    'Thermi.MacOS.Tests' = [ordered]@{
+        thermi = 'Thermi.MacOS'; 'thermi-cli' = 'Thermi.MacOS.Cli'; 'thermi-sensors' = 'Thermi.Sensors.MacOS'; 'Thermi.App' = 'Thermi.App'
+    }
 }
 
 # The code no test process measures, and why, so the dashboard's coverage lists every project its code table does.
 $coverageUnmeasured = [ordered]@{
     'scripts' = 'not measured: each runs as a program of its own, in the check, the CI and some tests'
     'Thermi.Gnome' = 'not measured: it runs inside GNOME Shell, a process of its own in the Linux tests'
-    'Thermi.MacOS' = 'not measured: the app the macOS tests start, as a program of its own, and the tests'' process loads none of its AppKit'
     'Thermi.Settings.Types' = 'not measured: it runs in the build; the page type-checks what it writes, and ContractTests read its schemas'
 }
 
