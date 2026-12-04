@@ -11,16 +11,18 @@ $wholeCheck = @(
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
 # Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, and the
-# pictures of the mark, the MSIs', the Mac's icon and its .dmg's.
+# pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
 $windowsReads = @(
-    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*'
+    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*',
+    'docs/images/thermi-*.png'
 )
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
 # is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install
-# and the icon it packs, the recorded trees they replay and the settings files they read.
+# and the icon it packs, the CI's plan, run where its job runs, the recorded trees they replay and the settings files they
+# read.
 $linuxReads = @(
     'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'src/Thermi.Windows/thermi.ico',
-    'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
+    'scripts/ci-plan.ps1', 'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
 )
 # Read by the macOS tests as files: the levers' script, the Mac's recordings they replay and the settings files they read.
 $macReads = @('scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*')

@@ -42,8 +42,9 @@ $platformJobs = @{ linux = @('linux'); macos = @('macos', 'macos-app'); windows 
 
 # What a pull request's file needs: docs, the page, the OSes whose code alone it is, or everything. Markdown outside src/
 # is read by the repo rules alone, but the notices, which their own check reads; a project's README may be packed, as the
-# SDK's is; the test count is checked in Core's and the page's jobs. A file of one OS's code stays everything when the
-# projects' references say it reaches another OS's tests (scripts/check-scope.ps1), as a shared project's does.
+# SDK's is; the test count is checked in Core's and the page's jobs. A file of one OS's code stays everything when it is a
+# project's, or when the projects' references say it reaches Thermi.Tests or another OS's tests (scripts/check-scope.ps1),
+# as a shared project's does.
 function Get-FileScope([string]$File) {
     if ($File -eq 'tests/test-count.json') { return 'docs' }
     if ($File -like '*.md' -and $File -notlike 'src/*' -and -not (Test-Like $File $notices)) { return 'docs' }
