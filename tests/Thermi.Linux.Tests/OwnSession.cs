@@ -55,9 +55,8 @@ internal sealed partial class OwnSession : IAsyncDisposable
     // in its place, a program of the same name that ends at once.
     private static readonly string[] StandIns = ["ibus-daemon"];
 
-    // A run started in a logind session, as over SSH, would leave every process it starts in that session's cgroup, and
-    // thermi takes a process in a remote session for an agent from elsewhere, which only reads: the person's own manager
-    // starts each in a scope of its own, as a desktop's are, so no test depends on how its run was started.
+    // A process stays in the cgroup of the logind session its run was started in, and thermi takes one in a remote session,
+    // as over SSH, for an agent from elsewhere, which only reads: so each starts in a scope of its own.
     private static readonly bool InLogindSession = SessionScope().IsMatch(File.ReadAllText("/proc/self/cgroup"));
 
     private readonly DirectoryInfo _folder;
@@ -86,7 +85,6 @@ internal sealed partial class OwnSession : IAsyncDisposable
         Activates(Always);
     }
 
-    /// <summary>The person's own runtime folder, where their user manager listens.</summary>
     public static string PersonsRuntimeFolder { get; } =
         $"/run/user/{int.Parse(Uid().Match(File.ReadAllText("/proc/self/status")).Groups["id"].Value, CultureInfo.InvariantCulture)}";
 
@@ -347,7 +345,8 @@ internal sealed partial class OwnSession : IAsyncDisposable
             start.Environment.Remove(name);
         }
 
-        // systemd-run finds the person's manager by the runtime folder, and runs the program in its own process, as env does.
+        // systemd-run finds the person's manager by the runtime folder; env hands the program the session's. Both run it in
+        // their own process, so the process started is the program's.
         IEnumerable<string> command = args;
         if (InLogindSession)
         {
