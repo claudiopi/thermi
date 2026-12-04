@@ -250,6 +250,20 @@ public sealed partial class RepoRulesTests
         AssertNone(unpinned, "add one to its front matter, as the other briefs there have");
     }
 
+    // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
+    // a shell would build and test on the PC it was called on, which may be busy with other work.
+    [Fact]
+    public void AnAgentThatEditsRunsNoShell()
+    {
+        var both = Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md")
+            .Select(file => (File: file, Tools: File.ReadLines(file).FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal)) ?? ""))
+            .Where(brief => brief.Tools.Contains("Edit", StringComparison.Ordinal) &&
+                (brief.Tools.Contains("Bash", StringComparison.Ordinal) || brief.Tools.Contains("PowerShell", StringComparison.Ordinal)))
+            .Select(brief => $"{Relative(brief.File)} may edit and run a shell: {brief.Tools}");
+
+        AssertNone(both, "give it the files to edit and leave the checks to its author");
+    }
+
     [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NuGetWarning();
 
