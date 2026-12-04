@@ -1,3 +1,4 @@
+using System.Globalization;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -194,12 +195,15 @@ public sealed partial class OverlayTests
         Assert.NotEqual(0, hidden.Differing(before));
         Assert.Equal(0, back.Differing(before));
         Assert.Equal(0, thermi.ExitCode);
-        Assert.Skip(
-            "Task Manager waits for a thermi started again after Exit that hears the pointer, which in 2 runs of 11 on the CI heard no move; "
-            + "launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
         // Last, as Activity Monitor comes in front as it starts and as it quits, which a menu then open would miss its keys to.
+        // Started under a pointer left on the pill, thermi says where it found it as its overlay shows, with no move: on a fresh
+        // runner the moves after a start reached no watch of thermi's in 2 runs of 8.
+        await Input.ArriveAsync(mac.Session, pill.X, pill.Y, cancel);
         thermi = await mac.ShowThermiAsync([], cancel);
+        var found = thermi.Error.Text.Split('\n').Select(Traced.Of).FirstOrDefault(line => line?.Event == Traced.Pointer);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{pill.X},{pill.Y} takes"), found?.About);
         Assert.True(await MonitorOpensAsync(mac, thermi, pill, entries, cancel), "Activity Monitor did not open.");
+        Assert.Skip("launchd starting the overlay's agent again after a crash waits for an agent that runs in a session made for tests.");
     }
 
     // Hide overlays from the overlay's menu hides it, and thermi show, which goes to the overlay that runs, shows it again;
