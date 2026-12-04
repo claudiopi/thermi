@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Link;
 using Thermi.App.Painting;
+using Thermi.App.Processes;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
@@ -14,6 +15,7 @@ using Thermi.Windows.Install;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Painting;
+using Thermi.Windows.Processes;
 using Thermi.Windows.Ui.Views;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
@@ -141,4 +143,6 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => WindowAgents.View(format, zone);
 
     public IReadOnlyList<AppName> RunningApps() => Win32.Games.RunningApps.List(_games);
+
+    public IProcesses? Processes() => new WindowsProcesses();
 }

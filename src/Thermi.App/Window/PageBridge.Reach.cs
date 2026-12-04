@@ -1,12 +1,23 @@
 using Thermi.App.Logging;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
+using Thermi.Core.Processes;
 
 namespace Thermi.App.Window;
 
-/// <summary>What the window's links open: the settings file, the agents' log, thermi's pages and the third-party notices.</summary>
+/// <summary>
+/// What the window reaches outside thermi: what its links open, the settings file, the agents' log, thermi's pages and the
+/// third-party notices; the apps running, and the busiest processes, which it lists and ends.
+/// </summary>
 internal partial class PageBridge
 {
     private const string Notices = "THIRD-PARTY-NOTICES.md";
+
+    public Task<IReadOnlyList<RunningApp>> RunningApps() => Ready(() => RunningApp.Of(_host.RunningApps()));
+
+    public Task<ProcessView?> Processes(ProgramSort? sort) => Task.FromResult(_processes.View(sort, _views.Format(_texts)));
+
+    public Task<int?> EndProgram(string name) => Task.FromResult(_processes.End(name));
 
     public Task Open(Opened what)
     {

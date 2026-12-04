@@ -9,6 +9,7 @@ One `thermi.dll` serves three processes. `thermi` is the overlay, one per user. 
 | `Overlay` | The overlay process: its hidden host window, one layered window per overlay and per copy of a mirrored one, the mouse, the hotkeys and the pipe's client. |
 | `Painting` | Draws what Core's `OverlayLook` says with GDI+, for the screen, `thermi preview` and `thermi-cli preview`, "Copy as image" and the window's preview alike. |
 | `Gestures` | An overlay's gestures on Windows around `Thermi.App`'s decisions: the hold's timer, Esc while pressed, the window moved, and what a drag shows, its ghost, snap marks and cursor. |
+| `Processes` | The busiest processes: Windows' listing of them and their end, and the panel a click on the CPU's or the memory's pill opens. |
 | `Tray` | The tray icons, their painter and the overlay's menus. |
 | `Win32` | Thin wrappers over Win32 calls: monitors and taskbars, staying on top, hidden windows, the app in front, crash restart. |
 | `Win32/Clipboard` | "Copy as image" and copying text. |

@@ -2,11 +2,11 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
+using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
-using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Search;
@@ -39,6 +39,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     private readonly FinderRun _finder;
     private readonly WindowLooks _looks;
     private readonly PageWatch _watch;
+    private readonly WindowProcesses _processes;
     private Texts _texts;
     private bool _lightTaskbar;
 
@@ -57,6 +58,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         _finder = new FinderRun(start.Load, start.Time, onTurn, Tell, start.Log, () => _sensors.State);
         _looks = new WindowLooks(editor, new SavedStyles(ConfigStore.StylesFolder(start.SettingsPath)), host, Tell);
         _watch = new PageWatch(_sensors, host, start.Time, onTurn, Tell, Arrived);
+        _processes = new WindowProcesses(host.Processes(), start.Time, start.Log);
         editor.Settle = (before, after) => _views.Settled(before, after, _texts, host.Screens());
         editor.Changed += (_, _) => Edited();
     }
@@ -104,8 +106,8 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public void Pick(DesktopPickEventArgs pick) => Picked?.Invoke(this, pick);
 
     public Task<DesktopPickEventArgs?> Start() =>
-        Task.FromResult(_start.Overlay > 0
-            ? new DesktopPickEventArgs(_start.Overlay - 1, _start.Item, _start.SizeRow ? SelectHow.Size : SelectHow.DoubleClick)
+        Task.FromResult(_start.Overlay > 0 || _start.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory
+            ? new DesktopPickEventArgs(Math.Max(0, _start.Overlay - 1), _start.Item, _start.How)
             : null);
 
     public void Tell() => Changed?.Invoke(this, new WindowChangeEventArgs(sensors: false));
@@ -147,8 +149,6 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task<OverlayPicture?> Preview(int overlay, int room) => Ready(() => _previews.Preview(overlay, room, _texts));
 
     public Task<LookSamples> LookSamples(double scale) => Ready(() => _previews.Samples(_looks.Looks(), _texts, scale));
-
-    public Task<IReadOnlyList<RunningApp>> RunningApps() => Ready(() => RunningApp.Of(_host.RunningApps()));
 
     public Task<IReadOnlyList<PresetView>> Welcome() =>
         _start.Welcome && !_editor.Config.TipsSeen ? Presets(0, 0, null) : Task.FromResult<IReadOnlyList<PresetView>>([]);

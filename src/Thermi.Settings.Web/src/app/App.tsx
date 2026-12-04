@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
-import type { Edit } from '../bridge/bridge.g';
+import type { Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
 import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
 import { useAccent, useContrast } from '../kit';
 import { ItemList } from '../list/ItemList';
-import { itemKey, overlayKey, overlayName, settingsKey } from '../list/rows';
+import { itemKey, overlayKey, overlayName, processesKey, settingsKey } from '../list/rows';
 import { overlayOutcome } from '../overlay/overlayEdits';
 import { Bars } from '../status/Bars';
 import { BrokenPage } from '../status/BrokenPage';
@@ -44,6 +44,7 @@ function useSelection(data: WindowData | null): [string, (key: string) => void] 
   const { overlays } = data.settings;
   const exists = (key: string): boolean =>
     key === settingsKey ||
+    key === processesKey ||
     overlays.some(
       (overlay, index) =>
         key === overlayKey(index) || overlay.items.some((item) => key === itemKey(item.id) || key === `p:${index}:${item.id}`),
@@ -74,6 +75,7 @@ function Window({ data }: { data: WindowData }) {
   const [announced, announce] = useState('');
   const [labelAsked, askLabel] = useState(0);
   const [pointedRow, pointRow] = useState<string | null>(null);
+  const [processes, askProcesses] = useState<{ sort: ProgramSort; asked: number }>({ sort: 'cpu', asked: 0 });
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
   // Where the focus goes once React has drawn what an action changed: the pane, the list's button, or a row.
@@ -205,7 +207,16 @@ function Window({ data }: { data: WindowData }) {
   };
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
-  const pickOnDesktop = (overlay: number, item: string | null, size: boolean): void => {
+  // A click on the CPU's or the memory's pill, or "Busiest processes", goes to the busiest by that measure.
+  const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
+    if (how === 'processes-by-cpu' || how === 'processes-by-memory') {
+      askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
+      select(processesKey);
+      closeList();
+      focusTo(narrow ? 'pane' : processesKey);
+      return;
+    }
+    const size = how === 'size';
     const key = item === null ? overlayKey(overlay) : itemKey(item);
     setFolded((folds) => new Set([...folds].filter((one) => one !== overlayKey(overlay) && !one.startsWith(`p:${overlay}:`))));
     select(key);
@@ -214,11 +225,11 @@ function Window({ data }: { data: WindowData }) {
   };
   const pointedValue = useDesktop(
     {
-      overlay: selected === settingsKey ? null : overlayOfRow(data, selected),
+      overlay: selected === settingsKey || selected === processesKey ? null : overlayOfRow(data, selected),
       selected: selected.startsWith(itemKey('')) ? selected.slice(itemKey('').length) : null,
       pointed: pointedRow,
     },
-    (pick) => pickOnDesktop(pick.overlay, pick.item, pick.how === 'size'),
+    (pick) => pickOnDesktop(pick.overlay, pick.item, pick.how),
   );
   useInputKind();
   useShortcuts({
@@ -291,7 +302,7 @@ function Window({ data }: { data: WindowData }) {
           }}
         />
       )}
-      <Pane data={data} selected={selected} inert={narrow && listOpen} labelAsked={labelAsked} onOverlayEdit={runOverlayEdit} />
+      <Pane data={data} selected={selected} inert={narrow && listOpen} labelAsked={labelAsked} onOverlayEdit={runOverlayEdit} processes={processes} />
       <div className="t-announce" aria-live="polite">
         {announced}
       </div>

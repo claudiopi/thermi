@@ -1,8 +1,14 @@
 using System.Globalization;
 using Thermi.Core.Bridge;
+using Thermi.Core.Look;
+using Thermi.Core.Sensors;
+using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 
 namespace Thermi.Core.Processes;
 
+/// <summary>The measure the busiest are sorted by, which the page offers as its choices.</summary>
+[Translated]
 public enum ProgramSort
 {
     Cpu,
@@ -82,6 +88,22 @@ public static class BusyPrograms
 
         var file = parts.Length > 0 ? parts[^1] : process.Name;
         return os == HostOs.Windows && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file[..^".exe".Length] : file;
+    }
+
+    /// <summary>
+    /// The measure a click on <paramref name="item"/>'s pill lists the busiest by: CPU for the CPU's pill, memory for the
+    /// memory's, null for any other, which opens nothing.
+    /// </summary>
+    public static ProgramSort? SortOf(OverlayConfig overlay, string? item)
+    {
+        var at = item is null ? -1 : overlay.Items.Select(each => each.Id).ToList().IndexOf(item);
+        while (at >= 0 && OverlayLayout.LabelOf(overlay.Items[at]) is null)
+        {
+            at--;
+        }
+
+        var label = at < 0 ? null : Metrics.Find(overlay.Items[at].Metric ?? overlay.Items[at].Auto)?.Label;
+        return label == MetricLabel.Cpu ? ProgramSort.Cpu : label == MetricLabel.Ram ? ProgramSort.Memory : null;
     }
 
     /// <summary>How programs' names compare: without case on Windows and a Mac, whose file systems ignore it, and with it on Linux.</summary>

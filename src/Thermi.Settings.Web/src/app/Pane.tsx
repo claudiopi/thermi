@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { Edit } from '../bridge/bridge.g';
+import type { Edit, ProgramSort } from '../bridge/bridge.g';
 import type { WindowData } from '../bridge/useWindow';
 import { ItemPage } from '../item/ItemPage';
-import { settingsKey } from '../list/rows';
+import { processesKey, settingsKey } from '../list/rows';
 import { OverlayPage } from '../overlay/OverlayPage';
+import { ProcessesPage } from '../processes/ProcessesPage';
 import { SettingsPage } from '../settings/SettingsPage';
 import { useAnchorKept, useFocusKept } from './paneFocus';
 
@@ -16,10 +17,12 @@ export interface PaneProps {
   labelAsked: number;
   /** An edit of the overlays themselves, as Hide or Delete this overlay. */
   onOverlayEdit: (edit: Edit) => void;
+  /** The measure a pill's click asked the busiest by, and how many times one asked, which opens the page afresh. */
+  processes: { sort: ProgramSort; asked: number };
 }
 
 /** The pane: the page of what the list selected. */
-export function Pane({ data, selected, inert, labelAsked, onOverlayEdit }: PaneProps) {
+export function Pane({ data, selected, inert, labelAsked, onOverlayEdit, processes }: PaneProps) {
   const main = useRef<HTMLElement>(null);
   useFocusKept(main, selected);
   // Each page opens at its top, its title in view, never where the last one was scrolled to.
@@ -34,6 +37,7 @@ export function Pane({ data, selected, inert, labelAsked, onOverlayEdit }: PaneP
       <div className="t-pane-in">
         <div>
           {selected === settingsKey && <SettingsPage data={data} />}
+          {selected === processesKey && <ProcessesPage key={processes.asked} sort={processes.sort} />}
           {item !== null && <ItemPage key={item} data={data} id={item} labelAsked={labelAsked} />}
           {(kind === 'o' || kind === 'p') && <OverlayPage key={overlay} data={data} overlay={Number(overlay)} onOverlayEdit={onOverlayEdit} />}
         </div>

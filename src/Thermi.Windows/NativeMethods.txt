@@ -310,3 +310,8 @@ WlanCloseHandle
 WlanEnumInterfaces
 WlanGetProfileList
 WlanFreeMemory
+// The busiest processes: every process's times, working set and parent without opening it, and the end of one on one handle
+NtQuerySystemInformation
+SYSTEM_PROCESS_INFORMATION
+GetProcessTimes
+TerminateProcess

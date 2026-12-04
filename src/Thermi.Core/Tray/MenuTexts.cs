@@ -5,6 +5,46 @@ using Thermi.Core.Translations;
 
 namespace Thermi.Core.Tray;
 
+/// <summary>
+/// One entry: <see cref="Overlay"/> names the overlay a submenu, a "Show" or a "Hide" is about, <see cref="Look"/> the saved
+/// look it puts on, null for Default, <see cref="Item"/> the item an edit or a separate is about, and <see cref="Graph"/>
+/// the graph a choice of the Graph submenu draws; <see cref="Entries"/> is a submenu's.
+/// </summary>
+public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default = false)
+{
+    public int? Overlay { get; init; }
+
+    public string? Look { get; init; }
+
+    public string? Item { get; init; }
+
+    /// <summary>One of the Graph submenu's choices.</summary>
+    public GraphStyle? Graph { get; init; }
+
+    /// <summary>The size a choice of the Size submenu sets: a preset's, or one step from what the overlay shows.</summary>
+    public double? Size { get; init; }
+
+    /// <summary>
+    /// True for a row shown grayed, which nothing chooses: one that only says what the menu acts on, or an entry refused
+    /// now, with its <see cref="Note"/>.
+    /// </summary>
+    public bool Heading { get; init; }
+
+    /// <summary>Why an entry is grayed, shown beside it as a hotkey is.</summary>
+    public MenuEntry? Note { get; init; }
+
+    /// <summary>True for the first row of a group, set apart by a separator.</summary>
+    public bool Starts { get; init; }
+
+    /// <summary>The hotkey shown beside the entry, as the file writes it, or null.</summary>
+    public string? Hotkey { get; init; }
+
+    public IReadOnlyList<MenuRow> Entries { get; init; } = [];
+
+    /// <summary>Whether the row is one choice of a group, Graph's or Size's presets, of which the checked one is chosen: a radio.</summary>
+    public bool Radio => Graph is not null || (Entry == MenuEntry.Size && Entries.Count == 0);
+}
+
 /// <summary>Where a menu shows: thermi's own icon's, or an overlay's, from the overlay or its items' icons.</summary>
 public sealed record MenuPlace(ThermiConfig Config, Texts Texts, IFormatProvider Numbers, int? Overlay)
 {
@@ -34,6 +74,9 @@ public sealed record MenuState(
 
     /// <summary>Whether the host shows a mirrored overlay's copies, which its menu offers Mirror only then: a Mac shows none.</summary>
     public bool CanMirror { get; init; } = true;
+
+    /// <summary>Whether the host lists the busiest processes, which thermi's menu offers only then.</summary>
+    public bool CanListProcesses { get; init; }
 }
 
 /// <summary>What each row of <see cref="Menus"/> reads, as every OS's menus show it.</summary>

@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Painting;
+using Thermi.App.Processes;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Frames;
 using Thermi.Core.Look;
+using Thermi.Core.Messages;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -115,6 +117,9 @@ internal interface IWindowHost
     /// </summary>
     IReadOnlyList<AppName> RunningApps() => [];
 
+    /// <summary>The OS's processes, as the window lists and ends the busiest; none where this OS's are not listed yet.</summary>
+    IProcesses? Processes() => null;
+
     /// <summary>
     /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no
     /// install of thermi's turns them off, as on Linux, whose package manager updates it.
@@ -139,8 +144,8 @@ internal sealed record PageStart(int Overlay, Texts Texts, TimeProvider Time, IS
     /// <summary>The item of <see cref="Overlay"/> the window opens on, as a double-click on a value asks, or null for the overlay.</summary>
     public string? Item { get; init; }
 
-    /// <summary>True with <c>--size</c>: the window opens on the overlay's Size row.</summary>
-    public bool SizeRow { get; init; }
+    /// <summary>What the window opens on past the overlay: its item, with <c>--size</c> its Size row, with <c>--processes</c> the busiest.</summary>
+    public SelectHow How { get; init; } = SelectHow.DoubleClick;
 
     /// <summary>True with <c>--welcome</c>: the window opens on the welcome, as thermi's first start asks.</summary>
     public bool Welcome { get; init; }

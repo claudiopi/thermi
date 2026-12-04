@@ -1,6 +1,8 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using Thermi.App.Gestures;
+using Thermi.Core.Messages;
+using Thermi.Core.Processes;
 
 namespace Thermi.Cli.Commands;
 
@@ -17,14 +19,16 @@ internal sealed record OverlayRequest(bool Trace) : IThermiRequest
 }
 
 /// <summary>
-/// <c>thermi settings [--overlay n] [--item id | --size | --welcome]</c>: the window, on an overlay counted from 1, or 0 for
-/// none, and an item to select or the overlay's Size row; or on the welcome, as thermi's first start opens it.
+/// <c>thermi settings [--overlay n] [--item id | --size | --processes cpu|memory | --welcome]</c>: the window, on an overlay
+/// counted from 1, or 0 for none, and an item to select, the overlay's Size row or the busiest processes; or on the welcome,
+/// as thermi's first start opens it.
 /// </summary>
 internal sealed record SettingsRequest(int Overlay, bool Trace, bool Pseudo) : IThermiRequest
 {
     public string? Item { get; init; }
 
-    public bool SizeRow { get; init; }
+    /// <summary>What the window opens on past the overlay, as a pick of the desktop would ask: the item, its Size row or the busiest.</summary>
+    public SelectHow How { get; init; } = SelectHow.DoubleClick;
 
     public bool Welcome { get; init; }
 }
@@ -55,6 +59,8 @@ internal static class ThermiCommandLine
     public const string SizeOption = "--size";
 
     public const string WelcomeOption = "--welcome";
+
+    public const string ProcessesOption = "--processes";
 
     /// <summary>
     /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense, as System.CommandLine
@@ -110,18 +116,35 @@ internal static class ThermiCommandLine
         };
         var item = new Option<string?>(ItemOption) { Description = "The id of the item to select." };
         var size = new Option<bool>(SizeOption) { Description = "Goes to the overlay's Size row." };
+        var processes = new Option<ProgramSort?>(ProcessesOption) { Description = "Goes to the busiest processes, by cpu or memory." };
 
         var welcome = new Option<bool>(WelcomeOption) { Hidden = true };
         request = it => new SettingsRequest(it.GetValue(overlay), it.GetValue(trace), it.GetValue(pseudo))
         {
             Item = it.GetValue(item),
-            SizeRow = it.GetValue(size),
+            How = HowOf(it.GetValue(size), it.GetValue(processes)),
             Welcome = it.GetValue(welcome),
         };
-        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, welcome };
+        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, processes, welcome };
         window.Hidden = door;
         return window;
     }
+
+    /// <summary>The options of <c>thermi settings</c> that open the window as <paramref name="how"/> asks, past its overlay and item.</summary>
+    public static IReadOnlyList<string> OptionsOf(SelectHow how) => how switch
+    {
+        SelectHow.Size => [SizeOption],
+        SelectHow.ProcessesByCpu => [ProcessesOption, "cpu"],
+        SelectHow.ProcessesByMemory => [ProcessesOption, "memory"],
+        SelectHow.Click or SelectHow.DoubleClick or SelectHow.PointIn or SelectHow.PointOut => [],
+        _ => [],
+    };
+
+    private static SelectHow HowOf(bool size, ProgramSort? processes) =>
+        size ? SelectHow.Size
+        : processes == ProgramSort.Cpu ? SelectHow.ProcessesByCpu
+        : processes == ProgramSort.Memory ? SelectHow.ProcessesByMemory
+        : SelectHow.DoubleClick;
 
     // The entries of thermi's own icon beside its window, which the overlay that runs does.
     private static Command Ask(

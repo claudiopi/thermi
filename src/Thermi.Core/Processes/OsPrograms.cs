@@ -1,8 +1,10 @@
 using Thermi.Core.Bridge;
+using Thermi.Core.Translations;
 
 namespace Thermi.Core.Processes;
 
-/// <summary>Why a row's processes are not offered to end.</summary>
+/// <summary>Why a row's processes are not offered to end, which the page says beside its grayed End.</summary>
+[Translated]
 public enum KeptFromEnd
 {
     /// <summary>The OS needs it: its end would stop the PC, end the session, unlock it, or leave the desktop without its shell.</summary>

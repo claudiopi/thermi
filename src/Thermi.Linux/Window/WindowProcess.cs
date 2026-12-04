@@ -65,7 +65,7 @@ internal static class WindowProcess
     // The overlay opens the window as a process of its own unit, which a package's removal stops; one the launcher ran would
     // outlive it. The overlay's own start always names an overlay; --trace and --pseudo keep the window here, for their output.
     private static bool HandedToOverlay(SettingsRequest request, ILogger log) =>
-        request is { Overlay: 0, Item: null, SizeRow: false, Trace: false, Pseudo: false }
+        request is { Overlay: 0, Item: null, How: SelectHow.DoubleClick, Trace: false, Pseudo: false }
         && SessionBus.HasOwner(ShellLink.Name)
         && OverlayLinks.HandOver(Gio.Functions.BusGetSync(Gio.BusType.Session, null), log, LaunchAsk.Settings);
 
@@ -119,7 +119,7 @@ internal static class WindowProcess
             Load = token => CpuLoad.Start(Environment.ProcessPath ?? "thermi", CpuLoad.Arguments((int)Core.Sensors.FanFinder.MaxRun.TotalSeconds), token),
             Pseudo = request.Pseudo,
             Item = request.Item,
-            SizeRow = request.SizeRow,
+            How = request.How,
             Welcome = request.Welcome,
         };
 
@@ -195,8 +195,8 @@ internal static class WindowProcess
     // A second request's overlay and item, as the first one's are the bridge's start; none for the window as it is.
     private static DesktopPickEventArgs? PickOf(string[] line) =>
         ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
-            is SettingsRequest { Overlay: > 0 } again
-            ? new DesktopPickEventArgs(again.Overlay - 1, again.Item, again.SizeRow ? SelectHow.Size : SelectHow.DoubleClick)
+            is SettingsRequest again && (again.Overlay > 0 || again.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory)
+            ? new DesktopPickEventArgs(Math.Max(0, again.Overlay - 1), again.Item, again.How)
             : null;
 }
 

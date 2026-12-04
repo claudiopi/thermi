@@ -3150,4 +3150,76 @@
   <data name="AgentText.FramesConsoleFix" xml:space="preserve">
     <value>Nothing to fix unless the person wants FPS: then ask them to stop the console, so thermi reads the sensor service.</value>
   </data>
+  <data name="MenuEntry.Busiest" xml:space="preserve">
+    <value>Busiest processes</value>
+  </data>
+  <data name="UiText.ProcessesPage" xml:space="preserve">
+    <value>Busiest processes</value>
+  </data>
+  <data name="UiText.ProcessesHint" xml:space="preserve">
+    <value>What uses the CPU and the memory most right now, read every second while this page is open.</value>
+  </data>
+  <data name="UiText.ProcessName" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="UiText.ProcessCpu" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="UiText.ProcessMemory" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="UiText.ProcessCount" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="UiText.EndProgram" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="UiText.EndProgramLabel" xml:space="preserve">
+    <value>End {0}</value>
+  </data>
+  <data name="UiText.EndProgramTitle" xml:space="preserve">
+    <value>End {0}?</value>
+  </data>
+  <data name="UiText.EndProgramText" xml:space="preserve">
+    <value>{0} and every process it started end now. Unsaved work in them is lost.</value>
+  </data>
+  <data name="UiText.Ended" xml:space="preserve">
+    <value>{0} ended.</value>
+  </data>
+  <data name="UiText.EndNotAll" xml:space="preserve">
+    <value>thermi could not end {0} of {1}'s processes.</value>
+  </data>
+  <data name="UiText.EndGone" xml:space="preserve">
+    <value>{0} is no longer running.</value>
+  </data>
+  <data name="UiText.ProcessesOwnOnly" xml:space="preserve">
+    <value>Only your own processes are listed.</value>
+  </data>
+  <data name="UiText.ProcessesRaised" xml:space="preserve">
+    <value>thermi runs as administrator, so it ends nothing.</value>
+  </data>
+  <data name="UiText.ProcessesNone" xml:space="preserve">
+    <value>thermi can't list this system's processes yet.</value>
+  </data>
+  <data name="KeptFromEnd.OsNeeds" xml:space="preserve">
+    <value>The system needs it</value>
+  </data>
+  <data name="KeptFromEnd.Thermi" xml:space="preserve">
+    <value>Exit thermi ends it</value>
+  </data>
+  <data name="KeptFromEnd.NotYours" xml:space="preserve">
+    <value>Another user's or an administrator's</value>
+  </data>
+  <data name="KeptFromEnd.Raised" xml:space="preserve">
+    <value>thermi runs as administrator</value>
+  </data>
+  <data name="UiText.ProcessesSort" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="ProgramSort.Cpu" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ProgramSort.Memory" xml:space="preserve">
+    <value>Memory</value>
+  </data>
 </root>

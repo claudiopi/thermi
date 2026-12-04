@@ -1,0 +1,96 @@
+/* The busiest programs: a table on a card, its numbers right-aligned in tabular figures so they hold still each second. */
+
+.t-proc {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.t-proc th,
+.t-proc td {
+  height: 44px;
+  padding: 0 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.t-proc thead th {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--thermi-text2);
+  border-bottom: 1px solid var(--thermi-card-stroke);
+}
+
+.t-proc tbody tr + tr > * {
+  border-top: 1px solid var(--thermi-card-stroke);
+}
+
+.t-proc tbody tr:hover {
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc .t-proc-name {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+
+.t-proc .t-proc-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-proc .t-proc-cpu {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-proc-cpu-in {
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The share of the whole PC's CPU, as a thin bar in the accent, under its number. */
+.t-proc-bar {
+  position: relative;
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--thermi-card-stroke);
+  overflow: hidden;
+}
+
+.t-proc-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--colorBrandBackground);
+}
+
+.t-proc-cpu-text {
+  min-width: 40px;
+}
+
+.t-proc .t-proc-end {
+  text-align: right;
+  min-width: 96px;
+}
+
+.t-proc-kept {
+  font-size: 12px;
+  color: var(--thermi-text2);
+}
+
+.t-proc-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

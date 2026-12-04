@@ -84,11 +84,11 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         return true;
     }
 
-    public void Open(int overlay, string? item, bool sizeRow, bool welcome)
+    public void Open(int overlay, string? item, SelectHow how, bool welcome)
     {
         List<string> args = ["settings", ThermiCommandLine.OverlayOption, $"{overlay + 1}"];
         args.AddRange(item is null ? [] : [ThermiCommandLine.ItemOption, item]);
-        args.AddRange(sizeRow ? [ThermiCommandLine.SizeOption] : []);
+        args.AddRange(ThermiCommandLine.OptionsOf(how));
         args.AddRange(welcome ? [ThermiCommandLine.WelcomeOption] : []);
 
         // The window writes its events on its standard error, which thermi passes on as its own, so one reader hears both.

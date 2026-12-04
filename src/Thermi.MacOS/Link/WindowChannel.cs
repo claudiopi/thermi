@@ -97,11 +97,11 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         }
     }
 
-    public void Open(int overlay, string? item, bool sizeRow, bool welcome)
+    public void Open(int overlay, string? item, SelectHow how, bool welcome)
     {
         List<string> args = ["settings", ThermiCommandLine.OverlayOption, $"{overlay + 1}"];
         args.AddRange(item is null ? [] : [ThermiCommandLine.ItemOption, item]);
-        args.AddRange(sizeRow ? [ThermiCommandLine.SizeOption] : []);
+        args.AddRange(ThermiCommandLine.OptionsOf(how));
         args.AddRange(welcome ? [ThermiCommandLine.WelcomeOption] : []);
         Start(args);
     }
@@ -135,7 +135,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         }
 
         WindowMessage ask = asked.Overlay > 0
-            ? new Select(asked.Overlay, asked.Item, asked.SizeRow ? SelectHow.Size : SelectHow.DoubleClick)
+            ? new Select(asked.Overlay, asked.Item, asked.How)
             : new Raise(0, null);
         if (asked.Welcome || !Send(ask, front: true))
         {

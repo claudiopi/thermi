@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
+using Thermi.Core.Messages;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Cli.Commands;
@@ -82,18 +83,18 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     public bool WindowOpen() => NamedMutex.Exists(WindowMutex);
 
     /// <summary>
-    /// Opens the window on an overlay, by its place, and an item to select or its Size row, as
-    /// <c>thermi settings --overlay n --item id</c> or <c>--size</c>, or on the welcome: a window already open comes to the
-    /// front on it instead. The click that asked still lets this process give the front away, and the new process needs it.
+    /// Opens the window on an overlay, by its place, and an item to select, its Size row or the busiest, as
+    /// <c>thermi settings --overlay n --item id</c>, <c>--size</c> or <c>--processes</c>, or on the welcome: a window already
+    /// open comes to the front on it instead. The click that asked still lets this process give the front away, and the new
+    /// process needs it.
     /// </summary>
-    public void StartWindow(int overlay, string? item, bool trace, bool sizeRow = false, bool welcome = false)
+    public void StartWindow(int overlay, string? item, bool trace, SelectHow how = SelectHow.DoubleClick, bool welcome = false)
     {
         PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
         string[] arguments = ["settings", ThermiCommandLine.OverlayOption, (overlay + 1).ToString(CultureInfo.InvariantCulture)];
         string[] on = item is not null ? [ThermiCommandLine.ItemOption, item]
-            : sizeRow ? [ThermiCommandLine.SizeOption]
             : welcome ? [ThermiCommandLine.WelcomeOption]
-            : [];
+            : [.. ThermiCommandLine.OptionsOf(how)];
         Program.Start(WindowExe, trace, [.. arguments, .. on]);
     }
 }

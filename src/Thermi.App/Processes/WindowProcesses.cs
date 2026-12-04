@@ -1,0 +1,77 @@
+using Microsoft.Extensions.Logging;
+using Thermi.Core.Look;
+using Thermi.Core.Processes;
+
+namespace Thermi.App.Processes;
+
+/// <summary>
+/// The busiest programs as the settings window's page reads them, each second while it shows them, and their end. Between
+/// two reads it keeps only the last listing, whose CPU times the next is measured from, and lets it go when the page says
+/// it is done, or when it is too old to measure from.
+/// </summary>
+internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log)
+{
+    /// <summary>How many programs the page lists.</summary>
+    public const int Shown = 15;
+
+    // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
+    private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
+
+    private (ProcessListing Listing, long At)? _last;
+    private ProgramCount? _count;
+
+    public ProcessView? View(ProgramSort? sort, ValueFormat format)
+    {
+        if (processes is null || sort is not { } by)
+        {
+            (_last, _count) = (null, null);
+            return null;
+        }
+
+        var now = processes.List();
+        var at = time.GetTimestamp();
+        var (before, from) = _last is { } last && time.GetElapsedTime(last.At, at) < Stale ? last : (now, at);
+        _last = (now, at);
+        var between = time.GetElapsedTime(from, at);
+        _count = BusyPrograms.Count(before, now, between, processes.Os, by, Shown, processes.Raised);
+        return ProcessView.Of(_count, by, between > TimeSpan.Zero, processes.Raised, format);
+    }
+
+    /// <summary>
+    /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing: how many of its
+    /// processes were left running, or null for one no longer listed or kept from an end.
+    /// </summary>
+    public int? End(string name)
+    {
+        if (processes is null || _count?.Programs.FirstOrDefault(each => each.Name == name && each.Kept is null) is not { } program)
+        {
+            return null;
+        }
+
+        var plan = ProgramEnd.Plan(program, processes.List(), processes.Os, Environment.ProcessId);
+        var outcomes = new List<EndOutcome>(plan.Reach.Count);
+        foreach (var process in plan.Reach)
+        {
+            Ending(log, program.Name, process.Id);
+            var outcome = processes.End(process);
+            Ended(log, program.Name, process.Id, outcome);
+            outcomes.Add(outcome);
+        }
+
+        if (plan.Replaced > 0)
+        {
+            Replaced(log, program.Name, plan.Replaced);
+        }
+
+        return ProgramEnd.NotEnded(plan, outcomes);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ending {Program}'s process {Id}")]
+    private static partial void Ending(ILogger logger, string program, int id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Program}'s process {Id}: {Outcome}")]
+    private static partial void Ended(ILogger logger, string program, int id, EndOutcome outcome);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} of {Program}'s processes were replaced since they were listed, and left running")]
+    private static partial void Replaced(ILogger logger, string program, int count);
+}

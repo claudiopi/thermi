@@ -27,6 +27,15 @@ internal sealed record OverlayActions(
     Action Exit,
     Func<Position> Cursor)
 {
+    /// <summary>A click on a pill of a window, by its place, which on the CPU's or the memory's opens the busiest once no second click comes.</summary>
+    public Action<int, OverlayConfig, string?> PillClicked { get; init; } = (_, _, _) => { };
+
+    /// <summary>A menu's "Busiest processes", which opens them by CPU beside the window it was chosen on, by its place, or at thermi's icon.</summary>
+    public Action<int?> Busiest { get; init; } = _ => { };
+
+    /// <summary>A double-click, which opens no panel; set by the host.</summary>
+    public Action DoubleClick { get; init; } = () => { };
+
     /// <summary>Opens the window on an overlay's Size row, by its place.</summary>
     public Action<int> OpenSize { get; init; } = _ => { };
 
@@ -81,6 +90,13 @@ internal sealed record OverlayActions(
     /// Windows' double-click time passes with no second click; its prompt is the clicked overlay's, whose handle the click
     /// hands in from the overlay's thread.
     /// </summary>
+    /// <summary>A double-click on an overlay: neither the lock's fix nor the busiest's panel runs for its first click.</summary>
+    public void DoubleClicked()
+    {
+        Lock.DoubleClicked();
+        DoubleClick();
+    }
+
     public static DriverLock LockOf(Func<Snapshot?> latest, TimeProvider time, ILogger log, Action changed) =>
         new(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime()), owner => Fixes(latest, time, log, (HWND)owner).InstallDriver(), changed)
         {

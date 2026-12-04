@@ -353,4 +353,55 @@ public enum UiText
 
     /// <summary>The Mac's words for <see cref="LanguageFromWindows"/>.</summary>
     LanguageFromMac,
+
+    /// <summary>The busiest processes' page, its row in the list and its title.</summary>
+    ProcessesPage,
+
+    /// <summary>What the busiest processes' page shows, under its title.</summary>
+    ProcessesHint,
+
+    /// <summary>The busiest's column of the programs' names.</summary>
+    ProcessName,
+
+    /// <summary>The busiest's column of each program's share of the CPU.</summary>
+    ProcessCpu,
+
+    /// <summary>The busiest's column of each program's memory.</summary>
+    ProcessMemory,
+
+    /// <summary>The busiest's column of how many processes each program runs.</summary>
+    ProcessCount,
+
+    /// <summary>A busy program's button that ends it, after its dialog asks.</summary>
+    EndProgram,
+
+    /// <summary>What a screen reader says of that button: {0} is the program.</summary>
+    EndProgramLabel,
+
+    /// <summary>The dialog that asks before an end: {0} is the program.</summary>
+    EndProgramTitle,
+
+    /// <summary>That dialog's text: {0} is the program.</summary>
+    EndProgramText,
+
+    /// <summary>Said once a program ended: {0} is the program.</summary>
+    Ended,
+
+    /// <summary>Said when an end left some of a program's processes running: {0} is how many, {1} the program.</summary>
+    EndNotAll,
+
+    /// <summary>Said when the program to end is no longer listed: {0} is the program.</summary>
+    EndGone,
+
+    /// <summary>Under the busiest, where only the person's own processes are read, as on a Mac.</summary>
+    ProcessesOwnOnly,
+
+    /// <summary>Under the busiest, where thermi runs as administrator or root, which ends nothing.</summary>
+    ProcessesRaised,
+
+    /// <summary>The busiest's page where this OS's processes are not listed yet.</summary>
+    ProcessesNone,
+
+    /// <summary>The busiest's choice of the measure they are sorted by.</summary>
+    ProcessesSort,
 }

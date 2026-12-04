@@ -14,6 +14,7 @@ import type {
   OverlayPlace,
   PresetView,
   Problem,
+  ProcessView,
   RunningApp,
   Sensor,
   Service,
@@ -60,6 +61,8 @@ export interface FakeState {
   clipboard: string | null;
   /** The apps running with a window, as C# lists them for the person to mark one. */
   runningApps: RunningApp[];
+  /** The busiest programs C# lists; null where it lists none. */
+  processes: ProcessView | null;
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;

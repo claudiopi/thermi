@@ -4,6 +4,7 @@ using Thermi.App.Link;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Painting;
@@ -165,6 +166,13 @@ internal sealed class WindowLink : IWindowChannel
         _end.OpenSize(overlay);
     }
 
+    /// <summary>A click on the CPU's or the memory's pill, or "Busiest processes": the window opens on the busiest by that measure.</summary>
+    public void OpenProcesses(int overlay, ProgramSort by)
+    {
+        _parts.Log.OpeningSettings();
+        _end.OpenProcesses(overlay, by);
+    }
+
     /// <summary>The place of the overlay the open window edits, or null while it is closed or edits none.</summary>
     public int? Editing(int count) => _end.Editing(count);
 
@@ -180,7 +188,7 @@ internal sealed class WindowLink : IWindowChannel
     bool IWindowChannel.Send(WindowMessage message, bool front) =>
         HiddenWindow.Send(HiddenWindow.WindowClass, message, front ? HiddenWindow.LetTakeTheFront : null);
 
-    void IWindowChannel.Open(int overlay, string? item, bool sizeRow, bool welcome)
+    void IWindowChannel.Open(int overlay, string? item, SelectHow how, bool welcome)
     {
         if (_parts.Environment.OpenSettings is { } open)
         {
@@ -189,7 +197,7 @@ internal sealed class WindowLink : IWindowChannel
         else
         {
             // A traced overlay starts the window traced, so one trace follows a click to the first frame.
-            _parts.Environment.StartWindow(overlay, item, _parts.Log.IsEnabled(LogLevel.Debug), sizeRow, welcome);
+            _parts.Environment.StartWindow(overlay, item, _parts.Log.IsEnabled(LogLevel.Debug), how, welcome);
         }
     }
 }

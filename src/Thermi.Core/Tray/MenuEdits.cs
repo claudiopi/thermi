@@ -29,7 +29,7 @@ public static class MenuEdits
             MenuEntry.SettingsBroken or MenuEntry.StartSensors or MenuEntry.ShowOverlays or MenuEntry.UndoGesture or MenuEntry.Settings
                 or MenuEntry.TaskManager or MenuEntry.CopyImage or MenuEntry.HideOverlays or MenuEntry.ResetMinMax or MenuEntry.Overlay
                 or MenuEntry.Update or MenuEntry.Exit or MenuEntry.EditItem or MenuEntry.Separate or MenuEntry.GraphOwn or MenuEntry.SeparateFull
-                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar => null,
+                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar or MenuEntry.Busiest => null,
             _ => null,
         };
 }
