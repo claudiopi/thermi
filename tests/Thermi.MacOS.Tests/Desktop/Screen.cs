@@ -99,6 +99,11 @@ internal static class Screen
         var script = Path.Combine(session.Temporary, "windows.js");
         await File.WriteAllTextAsync(script, Windows, cancel).ConfigureAwait(false);
         var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}"], cancel: cancel).ConfigureAwait(false);
+        if (told.Exit != 0)
+        {
+            throw new InvalidOperationException($"The window server's list did not read: {told.Error}");
+        }
+
         return [.. told.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split(' ').Select(each => (int)double.Parse(each, CultureInfo.InvariantCulture)).ToArray())
             .Select(n => (n[0], (n[1], n[2], n[3], n[4])))];
