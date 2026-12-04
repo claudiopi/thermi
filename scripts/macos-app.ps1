@@ -88,11 +88,11 @@ function Build-App {
     Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @channel }
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
-    # What ships never holds what the tests' measured runs put in the bundle: the symbols, and coverlet's tracker in thermi
-    # and Thermi.App, the two it rewrites.
+    # What ships is never the tests' measured build, by its metadata, nor holds what their measured runs put in the bundle:
+    # the symbols, and coverlet's tracker in thermi and Thermi.App, the two it rewrites.
     $bundle = Join-Path $app 'Contents' 'MonoBundle'
     $measured = @(Get-ChildItem $bundle -Filter '*.pdb') + @(Get-Item (Join-Path $bundle 'thermi.dll'), (Join-Path $bundle 'Thermi.App.dll') |
-            Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Coverlet.Core.Instrumentation' -SimpleMatch -Quiet })
+            Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'Coverlet.Core.Instrumentation', 'ThermiMeasured' -SimpleMatch -Quiet })
     if ($measured) { throw "thermi.app holds what a measured run of the tests put in it: $($measured.Name -join ', ')." }
     # thermi's license and the notices of what ships, with each license's text, inside the bundle, which seals them, as
     # Windows' and Linux's packages carry them beside the programs (scripts/publish.ps1).

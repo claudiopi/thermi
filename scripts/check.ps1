@@ -155,7 +155,16 @@ function Invoke-Unix($Scope) {
         @(if ($own -and $IsMacOS) { 'src/Thermi.MacOS' })
     $locked = @(if ($Ci) { '--locked-mode' })
     Invoke-Step 'restore' { foreach ($project in $projects) { dotnet restore $project @locked; if ($LASTEXITCODE -ne 0) { break } } }
-    Invoke-Step 'build Release' { foreach ($project in $projects) { dotnet build $project -c Release --no-restore; if ($LASTEXITCODE -ne 0) { break } } }
+    # thermi.app ends the runtime as it ends where the tests measure it (scripts/macos-coverage.ps1), as they do but where
+    # they show the page alone.
+    $measured = @(if (-not $PageOnly) { '-p:ThermiMeasured=true' })
+    Invoke-Step 'build Release' {
+        foreach ($project in $projects) {
+            $properties = @(if ($project -eq 'src/Thermi.MacOS') { $measured })
+            dotnet build $project -c Release --no-restore @properties
+            if ($LASTEXITCODE -ne 0) { break }
+        }
+    }
     # The Linux tests install the packages, as a person does, in containers of each distribution, and update them to a
     # build of a newer version, which says so, packed with the same key, as the next release would be.
     if ($projects -contains 'tests/Thermi.Linux.Tests') {

@@ -9,8 +9,9 @@ coverlet's console rewrites thermi and Thermi.App in the app's bundle, from the 
 tests through this script with -Sealed, and once they end puts the build's back and writes what every process of the app
 ran, as each wrote it at its end, into the tests' results. The app is signed again ad hoc, as the build signs it, once
 rewritten and once put back, as the tests check its seal and thermi checks its own. Only the tests' build is measured:
-the .dmg is packed from a build of its own (scripts/macos-app.ps1). A process of the app writes what it ran as it ends
-through Main; one that AppKit's Quit ends, or a test kills, writes nothing.
+the .dmg is packed from a build of its own (scripts/macos-app.ps1). The app is the tests' measured build, ThermiMeasured,
+whose processes end the runtime as they end through Main, which writes what each ran; one that AppKit's Quit ends, or a
+test kills, writes nothing.
 
 .PARAMETER Results
 The folder the app's coverage report goes in, beside the one the tests' coverlet writes.
