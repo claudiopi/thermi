@@ -117,10 +117,10 @@ internal sealed class Container(OwnSession session, string id) : IAsyncDisposabl
             : throw new InvalidOperationException($"{image} did not start: {started.Error}");
     }
 
-    /// <summary>Keeps what the container holds now as the image <paramref name="tag"/>.</summary>
-    public async Task CommitAsync(string tag, CancellationToken cancel)
+    /// <summary>Keeps what the container holds now as the image <paramref name="tag"/>, with Dockerfile's <paramref name="change"/>.</summary>
+    public async Task CommitAsync(string tag, string change, CancellationToken cancel)
     {
-        var committed = await session.RunAsync("docker", ["commit", Id, tag], cancel: cancel).ConfigureAwait(false);
+        var committed = await session.RunAsync("docker", ["commit", "--change", change, Id, tag], cancel: cancel).ConfigureAwait(false);
         if (committed.Exit != 0)
         {
             throw new InvalidOperationException($"The container was not kept as {tag}: {committed.Error}");

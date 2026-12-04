@@ -87,6 +87,8 @@ public sealed partial class PackageTests
         await using var session = new OwnSession();
         var tool = Tool.Of(row);
         await using var pc = await Container.BootAsync(session, tool.Image, session.Home, cancel);
+        // No network, so no mirror decides what installs.
+        var reached = await pc.RunAsync("getent ahosts deb.debian.org", cancel);
         await pc.MustAsync(tool.Prepare(), cancel);
         // What reads the metainfo, from the distribution alone, before the package adds thermi's repository.
         await pc.MustAsync(Container.Installs(tool.Image, "appstream"), cancel);
@@ -146,6 +148,7 @@ public sealed partial class PackageTests
         var kept = await pc.RunAsync("cat /home/person/.config/thermi/config.json", cancel);
         var linked = await pc.RunAsync("ls /etc/systemd/system/sockets.target.wants/thermi-sensors.socket", cancel);
 
+        Assert.True(reached.Exit != 0, $"The container reached a network: {reached.Out}");
         Assert.Equal(0, cli.Exit);
         // Installed by a package, thermi updates with the system, on the stable channel the package added.
         var about = JsonNode.Parse(cli.Out)!;

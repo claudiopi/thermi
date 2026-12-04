@@ -118,15 +118,15 @@ public sealed partial class PackageTests
         public string Python => Format == "deb" ? "python3-minimal" : "python3";
 
         /// <summary>
-        /// What a PC holds before thermi's packages: apt's lists; su, which Fedora's image lacks and a PC has; or on Arch
-        /// the packages built from the PKGBUILD.
+        /// What a PC holds before thermi's packages, beside apt's lists, which the prepared image holds: su, which Fedora's
+        /// image lacks and a PC has, or on Arch the packages built from the PKGBUILD.
         /// </summary>
         public string Prepare() => Format switch
         {
             "pkg.tar.zst" => $"{Container.Installs(Image, "base-devel")} && useradd -m builder"
                 + $" && cp -r {Container.Packages}/aur {Aur} && chown -R builder {Aur}"
                 + $" && su builder -c 'cd {Aur} && makepkg --nodeps --noconfirm'",
-            "deb" => "apt-get update",
+            "deb" => "true",
             _ => Container.Installs(Image, "util-linux"),
         };
 

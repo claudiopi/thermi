@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -12,16 +13,27 @@ namespace Thermi.Linux.Tests;
 /// </summary>
 internal static class Prepared
 {
-    // What thermi's packages depend on and recommend, which an image downloads: one changed makes another image.
+    // What thermi's packages depend on and recommend, and the script that packs them from it, which an image downloads:
+    // one changed makes another image.
     private static readonly string[] Declared =
     [
         Path.Combine("src", "Thermi.Linux", "Packaging", "nfpm.yaml"),
         Path.Combine("src", "Thermi.Sensors.Linux", "Packaging", "nfpm.yaml"),
         Path.Combine("src", "Thermi.Linux", "Packaging", "PKGBUILD"),
+        Path.Combine("scripts", "linux-packages.ps1"),
     ];
 
     // Every package a test installs from Debian or Ubuntu: one missing here fails its test, with no network to fetch it.
     private const string Debs = "appstream libpam-systemd dbus-user-session apparmor python3-minimal";
+
+    // On main, where .github/workflows/ci.yml sets THERMI_PREPARED_REFRESH, an image a week old is made again, so the tests
+    // follow the distribution as it moves; one a mirror then fails to make again stays as it was.
+    private static readonly bool Refreshes = Environment.GetEnvironmentVariable("THERMI_PREPARED_REFRESH") == "1";
+
+    private static readonly TimeSpan Fresh = TimeSpan.FromDays(7);
+
+    // When an image was made, in seconds since 1970, which it holds as a label.
+    private const string MadeAt = "thermi.prepared";
 
     private static readonly Dictionary<string, Task<string>> Made = new(StringComparer.Ordinal);
 
@@ -55,6 +67,7 @@ internal static class Prepared
         _ => Apt(Debs),
     };
 
+    // Each recipe keeps only the downloads a test installs from, of what it downloaded.
     // Debian's and Ubuntu's images delete what apt downloaded after each install. Upgraded first, a test's upgrade has only
     // thermi's to take; with no network, an update tries each mirror once and keeps the indexes it holds.
     private static string Apt(string packages) => $$"""
@@ -63,6 +76,7 @@ internal static class Prepared
         apt-get update
         apt-get upgrade -y
         apt-get install -y systemd
+        apt-get clean
         apt-get install -y --download-only {{packages}}
         for package in thermi-sensors thermi; do
             apt-get install -y --download-only $(ls {{Container.Packages}}/${package}_[0-9]*_amd64.deb)
@@ -76,6 +90,7 @@ internal static class Prepared
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         dnf upgrade -y
         dnf install -y systemd
+        dnf clean packages
         dnf install -y --downloadonly {{packages}}
         for package in thermi-sensors thermi; do
             dnf install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
@@ -89,6 +104,7 @@ internal static class Prepared
     // builder goes after, as the test makes its own.
     private static string Pacman(string packages) => $$"""
         pacman -Syu --noconfirm --needed systemd base-devel
+        rm -rf /var/cache/pacman/pkg/*
         pacman -Sw --noconfirm {{packages}}
         useradd -m builder && cp -r {{Container.Packages}}/aur /home/builder/aur && chown -R builder /home/builder/aur
         su builder -c 'cd /home/builder/aur && makepkg --nodeps --noconfirm'
@@ -102,11 +118,30 @@ internal static class Prepared
         var held = string.Join('\0', [image, recipe, .. Declared.Select(file => File.ReadAllText(Path.Combine(Built.Root, file)).ReplaceLineEndings("\n"))]);
         var name = $"{Repository(image)}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(held)))[..16]}";
         await using var session = new OwnSession();
-        if ((await session.RunAsync("docker", ["image", "inspect", name]).ConfigureAwait(false)).Exit == 0)
+        string[] when = ["image", "inspect", "--format", "{{index .Config.Labels \"" + MadeAt + "\"}}", name];
+        var made = await session.RunAsync("docker", when).ConfigureAwait(false);
+        if (made.Exit != 0)
         {
-            return name;
+            await BuildAsync(session, image, recipe, name).ConfigureAwait(false);
+        }
+        else if (Refreshes && long.TryParse(made.Out.Trim(), CultureInfo.InvariantCulture, out var at)
+            && TimeProvider.System.GetUtcNow() - DateTimeOffset.FromUnixTimeSeconds(at) > Fresh)
+        {
+            try
+            {
+                await BuildAsync(session, image, recipe, name).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException stale)
+            {
+                await Console.Error.WriteLineAsync($"{name} stays as it was, a week old or more: {stale.Message}").ConfigureAwait(false);
+            }
         }
 
+        return name;
+    }
+
+    private static async Task BuildAsync(OwnSession session, string image, string recipe, string name)
+    {
         var pulled = await PulledAsync(session, image).ConfigureAwait(false);
         using var bound = new CancellationTokenSource(Bound.End, TimeProvider.System);
         try
@@ -114,11 +149,11 @@ internal static class Prepared
             await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
             {
                 await plain.MustAsync($"{Mirrors.Of(image)} && {recipe}", bound.Token).ConfigureAwait(false);
-                await plain.CommitAsync(name, bound.Token).ConfigureAwait(false);
+                var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+                await plain.CommitAsync(name, $"LABEL {MadeAt}={now}", bound.Token).ConfigureAwait(false);
             }
 
             await DropOlderAsync(session, image, name).ConfigureAwait(false);
-            return name;
         }
         catch (OperationCanceledException late) when (bound.IsCancellationRequested)
         {

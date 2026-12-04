@@ -361,7 +361,10 @@ jobs:
             docker load --quiet --input "$file" || echo "::warning::$file did not load: the tests prepare its image again."
           done
           rm -rf ~/prepared-images
-      - run: >-
+      # On main, an image a week old is made again, which its run then saves.
+      - env:
+          THERMI_PREPARED_REFRESH: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+        run: >-
           pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
           ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
@@ -379,18 +382,20 @@ jobs:
             TestResults/app/**/*_hang.log
           retention-days: 7
           if-no-files-found: ignore
-      # The prepared images the tests ended with, under a name of theirs, when the tests made one: each of an older recipe
-      # went, and one a run failed to make stays as restored. Only main saves: a pull request restores its own merge ref's
-      # cache before main's, so one it saved would hold it back from main's newer one, and the copies of every branch would
-      # push main's out of the repository's 10 GB. One the save fails leaves the last cache as it was.
+      # The prepared images the tests ended with, under a name of theirs and their ids, when the tests made one: each of
+      # an older recipe went, and one a run failed to make stays as restored. The stress rounds, which run on main, save
+      # as main does. Only main saves: a pull request restores its own merge ref's cache before main's, so one it saved
+      # would hold it back from main's newer one, and the copies of every branch would push main's out of the repository's
+      # 10 GB. One the save fails leaves the last cache as it was.
       - id: prepared-held
         if: always() && github.ref == 'refs/heads/main'
         env:
           RESTORED: ${{ steps.prepared-images.outputs.cache-matched-key }}
         run: |
-          images=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^thermi-tests/[a-z0-9.-]+-prepared:[0-9a-f]{16}$' | sort || true)
-          [ -n "$images" ] || exit 0
-          key="prepared-images-$(echo "$images" | sha256sum | cut -c1-16)"
+          held=$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E '^thermi-tests/[a-z0-9.-]+-prepared:[0-9a-f]{16} ' | sort || true)
+          [ -n "$held" ] || exit 0
+          key="prepared-images-$(echo "$held" | sha256sum | cut -c1-16)"
+          images=$(echo "$held" | cut -d' ' -f1)
           [ "$key" != "$RESTORED" ] || exit 0
           mkdir ~/prepared-images
           for image in $images; do
