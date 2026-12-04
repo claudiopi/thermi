@@ -201,11 +201,6 @@ jobs:
     if: contains(fromJSON(needs.plan.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      # The containers' folders of kept Debian and Ubuntu packages, which one cache holds: all but Fedora's.
-      CONTAINER_DEBS: |
-        ~/container-packages/*
-        !**/container-packages/fedora-latest
     steps:
       # A deadline 2 minutes before the job's hour ends, which the test platform reads: 5 minutes before it, a run still
       # going dumps the test host and writes the tests still running (scripts/check.ps1), and the job has the time left to
@@ -227,8 +222,7 @@ jobs:
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
       # The packages below come from a cache: a slow Ubuntu mirror can take most of the job's hour on them. apt trusts a
       # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
-      # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that. The
-      # containers' check, in tests/Thermi.Linux.Tests/Container.cs, is its twin: a fix to one goes to both.
+      # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that.
       - id: apt-image
         run: echo "os=apt-$ImageOS-" >> "$GITHUB_OUTPUT"
       - id: apt-cache
@@ -278,7 +272,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud bubblewrap \
             gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # Saved as soon as the packages are in, so a run of main whose tests fail or time out still saves them; only main
-      # saves (below, at the containers' caches). The name is what the folder holds, so a package the mirror updated since
+      # saves (below, at the prepared images). The name is what the folder holds, so a package the mirror updated since
       # is saved once and then comes from the cache too. What no index lists any more is dropped first.
       - id: apt-save
         run: |
@@ -295,25 +289,9 @@ jobs:
       # A game in Steam's container runs in a user namespace of its own, which Ubuntu 24.04 lets only programs AppArmor names
       # make, bubblewrap not among them; the tests would prove only that refusal.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # The package tests' containers install from the same mirrors, so what their apt and dnf download is kept too, a folder
-      # per distribution: apt takes a kept file whose hash its signed index gives, dnf one whose signature it checks
-      # (tests/Thermi.Linux.Tests/Container.cs). Two caches, as Fedora's packages change most days and Debian's and Ubuntu's
-      # seldom, so neither saves the other's again.
-      - id: container-debs
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.CONTAINER_DEBS }}
-          key: container-debs-
-          restore-keys: container-debs-
-      - id: container-rpms
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/container-packages/fedora-latest
-          key: container-rpms-
-          restore-keys: container-rpms-
-      # The distributions' images the containers boot from, each a constant of tests/Thermi.Linux.Tests/Container.cs, read
-      # from there, kept as their packages are: a test pulls none the runner already holds, so once main kept them, whether
-      # Docker Hub answers reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept.
+      # The distributions' images the prepared images are made from, each a constant of tests/Thermi.Linux.Tests/Container.cs,
+      # read from there, and kept: a run pulls none the runner already holds, so once main kept them, whether Docker Hub
+      # answers reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept.
       # Only main saves, before the tests, under a name of the images' ids, when they changed or a kept file would not load,
       # and only when it holds them all, so a cache that lacks one never outlives the next whole set; one the save fails
       # leaves the last cache as it was.
@@ -368,10 +346,28 @@ jobs:
         with:
           path: ~/container-images
           key: ${{ steps.container-images-held.outputs.key }}
+      # The images the tests' containers boot from, which reach no network (tests/Thermi.Linux.Tests/Prepared.cs): made
+      # once from the distributions' mirrors, under a name of what they hold, so a run that loads its own asks no mirror.
+      # One that would not load is made again by the tests.
+      - id: prepared-images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/prepared-images
+          key: prepared-images-
+          restore-keys: prepared-images-
       - run: |
-          mkdir -p ~/container-packages && touch ~/container-packages.before
-          THERMI_PACKAGE_CACHE="$HOME/container-packages" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux \
-            ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
+          for file in ~/prepared-images/*.tar; do
+            [ -e "$file" ] || continue
+            docker load --quiet --input "$file" || echo "::warning::$file did not load: the tests prepare its image again."
+            rm -f "$file"
+          done
+          rm -rf ~/prepared-images
+      # On main, an image a week old is made again, which its run then saves.
+      - env:
+          THERMI_PREPARED_REFRESH: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+        run: >-
+          pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+          ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
       # before the caches are saved, as after the deadline's dump the job has only minutes left.
       - if: failure() || cancelled()
@@ -387,33 +383,42 @@ jobs:
             TestResults/app/**/*_hang.log
           retention-days: 7
           if-no-files-found: ignore
-      # Each saved whatever the tests ended with, under a name of the packages it holds, when that differs from what was
-      # restored: the indexes beside them go along, and a container takes newer ones itself when they are too old. Only main
-      # saves, this cache and the runner's apt one: a pull request restores its own merge ref's cache before main's, so one it
-      # saved early would hold it back from main's newer one, and the copies of every branch would push main's out of the
-      # repository's 10 GB.
-      - id: container-keys
-        if: always()
+      # The prepared images the tests ended with, under a name of theirs and their ids, when the tests made one: each of
+      # an older recipe went, and one a run failed to make stays as restored. The stress rounds, which run on main, save
+      # as main does, the first alone, as each round makes its own. Only main saves: a pull request restores its own merge
+      # ref's cache before main's, so one it saved would hold it back from main's newer one, and the copies of every
+      # branch would push main's out of the repository's 10 GB. One the save fails leaves the last cache as it was.
+      - id: prepared-held
+        if: always() && github.ref == 'refs/heads/main' && (!inputs.round || inputs.round == 1)
+        env:
+          RESTORED: ${{ steps.prepared-images.outputs.cache-matched-key }}
         run: |
-          for folder in ~/container-packages/*/; do
-            [ -d "$folder" ] || continue
-            new=$(find "$folder" \( -name '*.deb' -o -name '*.rpm' \) -newer ~/container-packages.before | wc -l)
-            echo "$(basename "$folder"): $(find "$folder" \( -name '*.deb' -o -name '*.rpm' \) | wc -l) kept, $new of them new"
+          held=$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E '^thermi-tests/[a-z0-9.-]+-prepared:[0-9a-f]{16} ' | sort || true)
+          [ -n "$held" ] || exit 0
+          # One a week old is made again on main: one two weeks old says its remake failed, which no test does.
+          now=$(date +%s)
+          for image in $(echo "$held" | cut -d' ' -f1); do
+            made=$(docker image inspect --format '{{index .Config.Labels "thermi.prepared"}}' "$image")
+            days=$(( (now - ${made:-0}) / 86400 ))
+            [ "$days" -lt 14 ] || echo "::warning::$image is $days days old: its weekly remake failed, as the run's summary says."
           done
-          for kind in deb rpm; do
-            kept=$(find ~/container-packages -name "*.$kind" -printf '%P\n' | sort | sha256sum | cut -c1-16)
-            echo "${kind}s=container-${kind}s-$kept" >> "$GITHUB_OUTPUT"
+          key="prepared-images-$(echo "$held" | sha256sum | cut -c1-16)"
+          images=$(echo "$held" | cut -d' ' -f1)
+          [ "$key" != "$RESTORED" ] || exit 0
+          mkdir ~/prepared-images
+          for image in $images; do
+            if ! docker save --output ~/prepared-images/"${image//[:\/]/-}".tar "$image"; then
+              echo "::warning::$image could not be saved: the cache stays as it was."
+              exit 0
+            fi
           done
-      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.debs != steps.container-debs.outputs.cache-matched-key
+          du -sh ~/prepared-images
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.prepared-held.outputs.key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.CONTAINER_DEBS }}
-          key: ${{ steps.container-keys.outputs.debs }}
-      - if: always() && github.ref == 'refs/heads/main' && steps.container-keys.outputs.rpms != steps.container-rpms.outputs.cache-matched-key
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/container-packages/fedora-latest
-          key: ${{ steps.container-keys.outputs.rpms }}
+          path: ~/prepared-images
+          key: ${{ steps.prepared-held.outputs.key }}
       # What the job measured, for the 📊 Stats dashboard.
       - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
