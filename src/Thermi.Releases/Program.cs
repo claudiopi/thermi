@@ -29,7 +29,7 @@ internal static class Program
 
     private static int Main(string[] args) => Root().Parse(args).Invoke();
 
-    private static RootCommand Root()
+    internal static RootCommand Root()
     {
         var root = new RootCommand("thermi-releases: the levers on thermi's update channels (docs/adr/0008-updates.md).");
         root.Subcommands.Add(Keys());
