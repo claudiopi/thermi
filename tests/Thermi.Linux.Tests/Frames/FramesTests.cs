@@ -233,7 +233,7 @@ public sealed class FramesTests
     }
 
     // A second whose edge falls on the game's presents holds one frame more or less of each of its threads, which the
-    // presenter's set off in step, and lasts a few milliseconds more or less than one.
+    // presenter's set off in step; and half a frame more for a present that wakes late against that edge.
     private static bool IsTheGames(FrameRate rate, double fps) => Math.Abs(rate.Fps - fps) <= (fps / Rate) + 0.5;
 
     // Unpaced long enough to fill the socket's queue where nothing reads it, or for the service to die mid-game once it
