@@ -4,8 +4,8 @@ namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
 /// The test-case ratchet's rule that its baseline is raised in a commit of its own, and its -Raise that makes that commit,
-/// run by PowerShell 7 on a git repository of the test's own; and how it counts a skipped theory's rows, from a listing
-/// and a source of the test's own.
+/// run by PowerShell 7 on a git repository of the test's own; that the count is its baseline exactly; and how it counts a
+/// skipped theory's rows, from a listing and a source of the test's own.
 /// </summary>
 public sealed class RatchetTests : IDisposable
 {
@@ -55,6 +55,17 @@ public sealed class RatchetTests : IDisposable
 
         // 3 is the refusal; anything else but 0, the script failing.
         Assert.Equal(refused ? 3 : 0, await RatchetAsync(made));
+    }
+
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public async Task TheCountIsItsBaselineExactly(int count, bool fails)
+    {
+        // 2 is a fault found; anything else but 0, the script failing.
+        Assert.Equal(fails ? 2 : 0, await RunAsync(
+            $"exit (@(Get-CountFaults ([ordered]@{{ dotnet = {count} }}) ([pscustomobject]@{{ dotnet = 2 }})).Count ? 2 : 0)"));
     }
 
     // xUnit lists a test skipped as a whole once, whatever its name, even a theory, whose rows count as cases all the same;
