@@ -10,8 +10,8 @@ using Thermi.MacOS.Tests.Desktop;
 namespace Thermi.MacOS.Tests.Acceptance;
 
 /// <summary>
-/// The settings window as a Mac's window (R30), the overlay following the Mac's look (R10, R18, R24), and the link between
-/// them, which hears thermi alone (R31).
+/// The settings window as a Mac's window (R30), the overlay following the Mac's look (R10, R18, R24), the link between
+/// them, which hears thermi alone (R31), and thermi unregister, which ends the window too (R1).
 /// </summary>
 public sealed partial class DesktopTests
 {

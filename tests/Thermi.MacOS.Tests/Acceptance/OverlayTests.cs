@@ -10,7 +10,7 @@ namespace Thermi.MacOS.Tests.Acceptance;
 /// <summary>
 /// The overlay on the Mac (<c>docs/specs/008-macos/spec.md</c>, R9 to R14): above every window, the Dock and full-screen
 /// apps as <c>thermi preview</c> paints it, clicks through where it draws nothing, its snaps, its menu and its agent, and
-/// the gestures of spec 002 that open no window, which <see cref="DesktopTests"/> holds.
+/// the gestures of spec 002 that open no window; those that end opening it, <see cref="DesktopTests"/> holds.
 /// </summary>
 [Trait("Page", "None")]
 public sealed partial class OverlayTests
