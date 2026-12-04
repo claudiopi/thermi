@@ -12,5 +12,6 @@ function run(argv) {
   ObjC.bindFunction('SLSGetAppearanceThemeLegacy', ['bool', []]);
   const style = $.NSUserDefaults.standardUserDefaults.stringForKey('AppleInterfaceStyle');
   const app = $.NSApplication.sharedApplication;
-  return `skylight dark: ${$.SLSGetAppearanceThemeLegacy()}, AppleInterfaceStyle: ${ObjC.unwrap(style)}, effective: ${ObjC.unwrap(app.effectiveAppearance.name)}`;
+  const effective = ObjC.unwrap(app.effectiveAppearance.name);
+  return `skylight dark: ${$.SLSGetAppearanceThemeLegacy()}, AppleInterfaceStyle: ${ObjC.unwrap(style)}, effective: ${effective}`;
 }
