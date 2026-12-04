@@ -79,11 +79,11 @@ public sealed class RatchetTests : IDisposable
     [InlineData("skipped row by row", 2)]
     [InlineData("skipped unless something holds", 3)]
     [InlineData("not enumerated at discovery", 2)]
+    [InlineData("not enumerated at discovery, named with parentheses", 2)]
     [InlineData("enumerated, of one row of member data", 1)]
     [InlineData("skipped as a whole, with member data", 0)]
     [InlineData("skipped as a whole, two rows on a line", 0)]
     [InlineData("skipped as a whole, declared in two namespaces", 0)]
-    [InlineData("not enumerated at discovery, with member data", 0)]
     public async Task ATheoryListedOnceCountsEachOfItsRows(string theory, int cases)
     {
         await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
@@ -142,9 +142,10 @@ public sealed class RatchetTests : IDisposable
                 [InlineData(2)]
                 public void Rows(int row) => Assert.True(row > 0);
 
-                [Theory(DisableDiscoveryEnumeration = true)]
-                [MemberData(nameof(Data))]
-                public void Members(int row) => Assert.True(row > 0);
+                [Theory(DisplayName = "a (b)", DisableDiscoveryEnumeration = true)]
+                [InlineData(1)]
+                [InlineData(2)]
+                public void Named(int row) => Assert.True(row > 0);
 
                 [Theory]
                 [MemberData(nameof(Data))]
@@ -189,7 +190,7 @@ public sealed class RatchetTests : IDisposable
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
             "not enumerated at discovery" => Listed("Late", "Rows", null, null),
             "enumerated, of one row of member data" => Listed("Late", "One", null, "row: 1"),
-            "not enumerated at discovery, with member data" => Listed("Late", "Members", null, null),
+            "not enumerated at discovery, named with parentheses" => Listed("Late", "Named", null, "b"),
             "skipped as a whole, with member data" => Listed("Members", "Rows", "Waiting", null),
             "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
             _ => Listed("Twice", "Rows", "Waiting", null),
