@@ -39,6 +39,7 @@ internal sealed partial class OverlayHost : IDisposable
     private readonly WindowChannel _window;
     private readonly List<NSObject> _heard = [];
     private readonly ThermiBar _bar;
+    private readonly SettingsPaints _settingsPaints;
     private MacScreens _screens = MacScreens.None;
     private IReadOnlySet<string> _full = new HashSet<string>();
     private long? _readAt;
@@ -46,16 +47,13 @@ internal sealed partial class OverlayHost : IDisposable
     // What --trace still owes: each once the paint after what made it is on screen.
     private bool _shownOwed = true;
     private bool _wasHidden;
-    private bool _loaded;
-    private bool _editOwed;
-    private bool _droppedOwed;
-    private bool _droppedOnSave;
 
     public OverlayHost(Settings settings, ISensorFeed feed, TraceEvents trace, ILogger log, App.Gestures.LaunchAsk ask)
     {
         _feed = feed;
         _trace = trace;
         _window = new WindowChannel(log, trace.Time, trace.On, Post);
+        _settingsPaints = new SettingsPaints(() => Post(SettingsShown), trace.Time);
         _parts = new OverlayParts(settings, trace.Time, CultureInfo.CurrentCulture, log)
         {
             Channel = _window,
@@ -110,14 +108,14 @@ internal sealed partial class OverlayHost : IDisposable
         _window.Listen();
         Listen();
         _feed.Received += (_, _) => Post(Record);
-        Settings.Changed += (_, _) => Post(SettingsChanged);
-        Settings.LiveChanged += (_, _) => Post(Repaint); // What the settings window shows before its write lands.
+        Settings.Changed += (_, _) => Post(() => _settingsPaints.Changed());
+        Settings.LiveChanged += (_, _) => Post(() => _settingsPaints.Changed(live: true));
         using var watcher = Settings.Watch(Log);
         Settings.FileChanged();
         Monitors();
         // A click on a pill before any move takes it.
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
-        using var pointer = new PointerWatch(() => Post(Pointer), at => Post(() => PressedElsewhere(at)));
+        using var pointer = new PointerWatch(() => Post(() => Pointer()), at => Post(() => PressedElsewhere(at)));
         using var ticks = _parts.Time.CreateTimer(_ => Post(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var notices = _parts.Notices = new MacNotices(_parts);
         app.Run();
@@ -147,6 +145,7 @@ internal sealed partial class OverlayHost : IDisposable
         _bar.Dispose();
         _press.Dispose();
         _busiest.Dispose();
+        _settingsPaints.Dispose();
         _window.Dispose();
         _overlays.ForEach(overlay => overlay.Dispose());
         _parts.Escape.Dispose();
@@ -224,16 +223,6 @@ internal sealed partial class OverlayHost : IDisposable
         return changed;
     }
 
-    private void Escaped()
-    {
-        if (_overlays.Exists(overlay => overlay.Pointer.Pressed))
-        {
-            Log.Escaped();
-        }
-
-        _overlays.ForEach(overlay => overlay.Pointer.Cancel());
-    }
-
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
@@ -280,23 +269,18 @@ internal sealed partial class OverlayHost : IDisposable
         Repaint(second: true);
     }
 
-    // The first is the file's first read; each after, a change saved: a drop's, when one waits on it, or else an edit.
-    private void SettingsChanged()
-    {
-        _editOwed |= _loaded && !_droppedOnSave;
-        _loaded = true;
-        _droppedOwed |= _droppedOnSave;
-        _droppedOnSave = false;
-        _ = FullScreenRead();
-        Repaint();
-    }
-
     // The settings hold a drop at once, so it shows at once, as Windows shows it, in place of the gap and the pill carried;
     // --trace says it only once it is saved too.
     private void Dropped(bool written)
     {
-        _droppedOnSave |= written;
-        _droppedOwed |= !written;
+        _settingsPaints.Dropped(written);
+        Repaint();
+    }
+
+    // What the settings' throttle lets through: whether an app is full screen by an overlay depends on the settings' visibility.
+    private void SettingsShown()
+    {
+        _ = FullScreenRead();
         Repaint();
     }
 
@@ -366,15 +350,20 @@ internal sealed partial class OverlayHost : IDisposable
         var hiding = _parts.Visibility.HideOverlays;
         // At start, the overlays are shown once they show what the service says: its first second, or that it is stopped.
         var shown = !hiding && (_wasHidden || (_shownOwed && (_feed.Latest is not null || _feed.State != ServiceState.Running)));
+        if (shown && _shownOwed)
+        {
+            // A pointer still since thermi started sends no move, and the moves right after a start can reach neither watch.
+            Pointer(moved: false);
+        }
+
         List<string> owed =
         [
             .. second ? [TraceEvents.Paint] : Array.Empty<string>(),
-            .. _editOwed ? [TraceEvents.EditApplied] : Array.Empty<string>(),
-            .. _droppedOwed ? [TraceEvents.Dropped] : Array.Empty<string>(),
+            .. _settingsPaints.Owed(),
             .. hiding && !_wasHidden ? [TraceEvents.Hidden] : Array.Empty<string>(),
             .. shown ? [TraceEvents.Shown] : Array.Empty<string>(),
         ];
-        (_editOwed, _droppedOwed, _shownOwed, _wasHidden) = (false, false, _shownOwed && !shown && !hiding, hiding);
+        (_shownOwed, _wasHidden) = (_shownOwed && !shown && !hiding, hiding);
         if (owed.Count > 0)
         {
             // What the panels were given reaches the screen with the transaction's commit, which this sends now.
