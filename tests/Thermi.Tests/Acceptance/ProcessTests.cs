@@ -4,100 +4,196 @@ using Thermi.Core.Processes;
 namespace Thermi.Tests.Acceptance;
 
 /// <summary>
-/// The busiest programs (<c>docs/specs/015-processes/spec.md</c>, R3, R4, R7 and R8): two listings of the processes, read a
-/// second apart on each OS, counted as programs, and which of them the person may end.
+/// The busiest programs (<c>docs/specs/015-processes/spec.md</c>, R3, R4 and R6 to R9): two listings of the processes, read
+/// a second apart on each OS while a program of the recorder's own spun one core, counted as rows, which of them the
+/// person may end, and what an end reaches.
 /// </summary>
 public sealed class ProcessTests
 {
+    // Each recording's spinner: on Windows `cmd` running a `pwsh` that spins, on Linux `sh` running `yes`, and on a Mac an
+    // app's main process running its helper, which spins.
+    private const int WindowsSpinner = 77964;
+    private const int WindowsShell = 89732;
+    private const int Thermi = 75912;
+
+    // The console Windows gave the spinner's `cmd`.
+    private const int Console = 17956;
+
     // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [Theory]
-    [InlineData(HostOs.Windows, "a browser of many processes")]
-    [InlineData(HostOs.MacOS, "an app with helpers in its bundle")]
+    [InlineData(HostOs.Windows, "a browser and a spinning shell")]
+    [InlineData(HostOs.MacOS, "an app with its helper")]
     [InlineData(HostOs.Linux, "gone, new and reused")]
-    [InlineData(HostOs.Windows, "kept from thermi")]
+    [InlineData(HostOs.Linux, "shells and others' apart")]
+    [InlineData(HostOs.Windows, "no time between")]
     [InlineData(HostOs.MacOS, "kept from thermi")]
     public void TheBusiestAreCountedByProgram(HostOs os, string kind)
     {
         var recorded = TestFiles.Processes(os);
         var (before, after) = kind == "gone, new and reused" ? Churned(recorded) : (recorded.Before, recorded.After);
+        var between = kind == "no time between" ? TimeSpan.Zero : recorded.Between;
 
-        var byCpu = BusyPrograms.Count(before, after, recorded.Between, os, ProgramSort.Cpu, count: 100);
-        var byMemory = BusyPrograms.Count(before, after, recorded.Between, os, ProgramSort.Memory, count: 100);
+        var count = BusyPrograms.Count(before, after, between, os, ProgramSort.Cpu, count: 500);
 
-        Assert.Equal(byCpu.Programs.Select(program => program.Cpu).OrderDescending(), byCpu.Programs.Select(program => program.Cpu));
-        Assert.Equal(byMemory.Programs.Select(program => program.Memory).OrderDescending(), byMemory.Programs.Select(program => program.Memory));
-        Assert.InRange(byCpu.Programs.Sum(program => program.Cpu), 0, 100);
-        Assert.Equal(os == HostOs.MacOS, byCpu.OwnOnly);
-        var listed = BusyPrograms.Count(before, after, recorded.Between, os, ProgramSort.Cpu).Programs;
-        Assert.Equal(Math.Min(BusyPrograms.Listed, byCpu.Programs.Count), listed.Count);
-        var named = byCpu.Programs.ToDictionary(program => program.Name, BusyPrograms.Comparer(os));
+        Assert.Equal(count.Programs.Select(row => row.Cpu).OrderDescending(), count.Programs.Select(row => row.Cpu));
+        Assert.InRange(count.Programs.Sum(row => row.Cpu), 0, 100);
+        Assert.Equal(os == HostOs.MacOS, count.OwnOnly);
+        Assert.Equal(BusyPrograms.Listed, BusyPrograms.Count(before, after, between, os, ProgramSort.Memory).Programs.Count);
+        var rows = count.Programs.ToLookup(row => row.Name, BusyPrograms.Comparer(os));
         switch (kind)
         {
-            case "a browser of many processes":
+            case "a browser and a spinning shell":
+                // One core of 32 is 3.125 % of the PC; a service and the kernel count, read without opening them.
+                Assert.Equal($"pwsh ({WindowsSpinner})", count.Programs[0].Name);
+                Assert.InRange(count.Programs[0].Cpu, 3.0, 3.2);
                 var chrome = after.Processes.Where(process => process.Name == "chrome").ToList();
-                Assert.True(chrome.Count > 5);
-                Assert.Equal(chrome.Count, named["chrome"].Processes.Count);
-                Assert.Equal(chrome.Sum(process => process.Memory), named["chrome"].Memory);
-                Assert.Equal(Share(recorded, "chrome"), named["chrome"].Cpu, precision: 6);
+                var browser = Assert.Single(rows["CHROME"]);
+                Assert.Equal((chrome.Count, chrome.Sum(process => process.Memory)), (browser.Processes.Count, browser.Memory));
+                Assert.True(chrome.Count > 5 && rows["System"].Single().Cpu > 0 && rows["dwm"].Single().Cpu > 0);
+                Assert.Single(rows["explorer"]);
                 break;
-            case "an app with helpers in its bundle":
-                var helpers = after.Processes.Where(process => process.Name.StartsWith("Google Chrome", StringComparison.Ordinal)).ToList();
-                Assert.True(helpers.Count > 5);
-                Assert.All(helpers, helper => Assert.Equal("Google Chrome", BusyPrograms.ProgramOf(helper, os)));
+            case "an app with its helper":
+                // One core of 10 is 10 % of the Mac; Chrome, another user's, is read not at all.
+                var spinner = Assert.Single(rows["Spinner"]);
+                var spun = after.Processes.Where(process => process.Name.StartsWith("Spinner", StringComparison.Ordinal)).Sum(process => process.Memory);
+                Assert.Equal((2, spun), (spinner.Processes.Count, spinner.Memory));
+                Assert.InRange(spinner.Cpu, 9.5, 10.1);
+                Assert.Empty(rows["Google Chrome"]);
                 break;
             case "gone, new and reused":
-                // Firefox's content processes are Firefox, which keeps only the CPU of those listed at both as themselves.
-                var whole = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 100)
-                    .Programs.ToDictionary(program => program.Name, StringComparer.Ordinal);
-                Assert.Equal(whole["firefox"].Cpu - Share(recorded, "Web Content"), named["firefox"].Cpu, precision: 6);
-                Assert.Equal(whole["bash"].Cpu, named["bash"].Cpu, precision: 6);
-                Assert.DoesNotContain("gone", named.Keys);
+                // `yes` spun one core of 24; listed again under another start, it is another process, which adds nothing.
+                Assert.Equal(0, Assert.Single(rows["yes"]).Cpu);
+                var whole = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500)
+                    .Programs.ToLookup(row => row.Name, StringComparer.Ordinal);
+                Assert.InRange(whole["yes"].Single().Cpu, 4.0, 4.3);
+                Assert.Equal(whole["firefox"].Single().Cpu - Share(recorded, "Web Content"), rows["firefox"].Single().Cpu, precision: 6);
+                break;
+            case "shells and others' apart":
+                var bash = after.Processes.Where(process => process.Name == "bash").ToList();
+                Assert.All(bash, shell => Assert.Single(rows[$"bash ({shell.Id})"]));
+                var others = count.Programs.Count(row => row.Name.StartsWith("bash", StringComparison.Ordinal) && row.Kept == KeptFromEnd.NotYours);
+                Assert.Equal(bash.Count(shell => shell.Right == EndRight.NotYours), others);
+                Assert.Equal(2, rows["systemd"].Count());
+                break;
+            case "no time between":
+                Assert.All(count.Programs, row => Assert.Equal(0, row.Cpu));
                 break;
             default:
-                // Windows' kernel shows its memory, its CPU time kept from thermi; a Mac's other users' processes show nothing.
-                Assert.Equal(os == HostOs.Windows, named.TryGetValue("System", out var system) && system.Cpu == 0 && system.Memory > 0);
-                Assert.DoesNotContain("Idle", named.Keys);
-                Assert.True(os != HostOs.MacOS || !(named.ContainsKey("WindowServer") || named.ContainsKey("Google Chrome")));
+                Assert.DoesNotContain(count.Programs, row => row.Name is "WindowServer" or "Finder" or "Dock");
+                Assert.All(count.Programs, row => Assert.True(row.Cpu > 0 || row.Memory > 0));
                 break;
         }
     }
 
-    // Rows: the OS's own, thermi's, another user's, a program with some processes of the person's, and the person's alone.
+    // Rows: the OS's own by name, by path and by kernel, thermi's, another user's, and the person's from a thermi raised or not.
     [Theory]
-    [InlineData(HostOs.Windows, "svchost", KeptFromEnd.OsNeeds, 0)]
-    [InlineData(HostOs.Windows, "thermi-sensors", KeptFromEnd.Thermi, 0)]
-    [InlineData(HostOs.Linux, "gnome-shell", KeptFromEnd.OsNeeds, 0)]
-    [InlineData(HostOs.Linux, "NetworkManager", KeptFromEnd.NotYours, 0)]
-    [InlineData(HostOs.Linux, "bash", null, 13)]
-    [InlineData(HostOs.Windows, "chrome", null, -1)]
-    [InlineData(HostOs.MacOS, "loginwindow", KeptFromEnd.OsNeeds, 0)]
-    public void WhatTheOsNeedsIsNeverEnded(HostOs os, string program, KeptFromEnd? kept, int endable)
+    [InlineData(HostOs.Windows, "svchost", KeptFromEnd.OsNeeds)]
+    [InlineData(HostOs.Windows, "thermi", KeptFromEnd.Thermi)]
+    [InlineData(HostOs.Linux, "kthreadd", KeptFromEnd.OsNeeds)]
+    [InlineData(HostOs.Linux, "gnome-shell (deleted)", KeptFromEnd.OsNeeds)]
+    [InlineData(HostOs.Linux, "NetworkManager", KeptFromEnd.NotYours)]
+    [InlineData(HostOs.MacOS, "Dock", KeptFromEnd.OsNeeds)]
+    [InlineData(HostOs.Windows, "chrome raised", KeptFromEnd.Raised)]
+    [InlineData(HostOs.Windows, "chrome", null)]
+    public void WhatTheOsNeedsIsNeverEnded(HostOs os, string program, KeptFromEnd? kept)
     {
         var recorded = TestFiles.Processes(os);
-        var processes = recorded.After.Processes.Where(process => BusyPrograms.Comparer(os).Equals(BusyPrograms.ProgramOf(process, os), program)).ToList();
-        var listing = recorded.After with { Processes = [.. processes.Select(process => process with { Memory = Math.Max(1, process.Memory) })] };
+        var name = program.Split(' ')[0];
+        var deleted = program.EndsWith("(deleted)", StringComparison.Ordinal);
+        var processes = recorded.After.Processes
+            .Where(process => BusyPrograms.Comparer(os).Equals(BusyPrograms.ProgramOf(process, os), name))
+            .Select(process => process with { Memory = Math.Max(1, process.Memory), Path = deleted ? "/usr/bin/gnome-shell (deleted)" : process.Path });
+        var listing = recorded.After with { Processes = [.. processes] };
+        var raised = program.EndsWith("raised", StringComparison.Ordinal);
 
-        var row = Assert.Single(BusyPrograms.Count(recorded.Before, listing, recorded.Between, os, ProgramSort.Memory).Programs);
+        var rows = BusyPrograms.Count(recorded.Before, listing, recorded.Between, os, ProgramSort.Memory, raised: raised).Programs;
 
-        Assert.Equal(kept, row.Kept);
-        Assert.Equal(endable < 0 ? processes.Count : endable, row.Endable.Count);
-        Assert.All(row.Endable, process => Assert.Equal(EndRight.Yours, process.Right));
+        var named = rows.Where(each => BusyPrograms.Comparer(os).Equals(each.Name, name)).ToList();
+        Assert.NotEmpty(named);
+        Assert.All(named, row => Assert.Equal(kept, row.Kept));
+        Assert.Equal(kept is null, ProgramEnd.Plan(named[0], listing, os, asking: 0).Reach.Count > 0);
     }
 
+    // Rows: a tree, the tree of the process that asks, an app's helper, a process replaced since, and the children an end never reaches.
+    [Theory]
+    [InlineData(HostOs.Windows, "a tree")]
+    [InlineData(HostOs.Windows, "asked from inside")]
+    [InlineData(HostOs.MacOS, "an app's helper")]
+    [InlineData(HostOs.Windows, "replaced")]
+    [InlineData(HostOs.Windows, "children never reached")]
+    public void AnEndReachesOnlyTheProcessesListed(HostOs os, string kind)
+    {
+        var recorded = TestFiles.Processes(os);
+        var leaves = Leaves(recorded.After);
+        var now = kind switch
+        {
+            "replaced" => Replace(recorded.After, WindowsShell, process => process with { Started = process.Started + 1 }),
+            "children never reached" => Replace(
+                Replace(Replace(recorded.After, Thermi, process => process with { Started = 1 }), leaves[0], process => process with { Parent = Thermi }),
+                leaves[1],
+                process => process with { Started = 0 }),
+            _ => recorded.After,
+        };
+        var count = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500);
+        var named = os == HostOs.MacOS ? "Spinner" : kind == "children never reached" ? "chrome" : $"cmd ({WindowsShell})";
+        var row = count.Programs.Single(each => each.Name == named);
+
+        var plan = ProgramEnd.Plan(row, now, os, asking: kind == "asked from inside" ? WindowsSpinner : 0);
+
+        int[] expected = kind switch
+        {
+            "a tree" => [WindowsSpinner, WindowsShell, Console],
+            "an app's helper" => [45648, 45646],
+            "children never reached" => [.. row.Processes.Select(process => process.Id).Except(leaves)],
+            _ => [],
+        };
+        var reached = plan.Reach.Select(process => process.Id).ToHashSet();
+        if (kind == "children never reached")
+        {
+            // Chrome's processes, and what they started, as a console; never the one thermi started, nor the one with no start.
+            Assert.Superset(expected.ToHashSet(), reached);
+            Assert.DoesNotContain(reached, leaves.Contains);
+        }
+        else
+        {
+            Assert.Equal(expected.Order(), reached.Order());
+        }
+
+        Assert.Equal(kind == "replaced" ? 1 : 0, plan.Replaced);
+        Assert.Equal(plan.Replaced + 2, ProgramEnd.NotEnded(plan, [EndOutcome.Ended, EndOutcome.Gone, EndOutcome.Refused, EndOutcome.Replaced]));
+        // Deepest first: no process comes after one it started.
+        Assert.All(
+            plan.Reach.Select((process, at) => (process, at)),
+            each => Assert.DoesNotContain(plan.Reach.Skip(each.at + 1), later => later.Parent == each.process.Id));
+    }
+
+    // Two chrome processes that started none, whose ends an end of chrome is kept from.
+    private static int[] Leaves(ProcessListing listing) =>
+        [.. listing.Processes
+            .Where(process => process.Name == "chrome" && listing.Processes.All(other => other.Parent != process.Id))
+            .Take(2)
+            .Select(process => process.Id)];
+
+    private static ProcessListing Replace(ProcessListing listing, int id, Func<ListedProcess, ListedProcess> change) =>
+        listing with { Processes = [.. listing.Processes.Select(process => process.Id == id ? change(process) : process)] };
+
     // Firefox's content processes as Linux listed them, but one gone by the second listing, one new in it with CPU time
-    // already, and one whose id the second listing gives to a process of another name.
+    // already, one whose id the second listing gives to a process of another name, and `yes` listed again under another start.
     private static (ProcessListing Before, ProcessListing After) Churned(RecordedProcesses recorded)
     {
         var content = recorded.After.Processes.Where(process => process.Name == "Web Content").ToList();
-        var gone = recorded.Before.Processes[0] with { Id = 999_001, Name = "gone" };
+        var gone = content[2] with { Id = 999_001 };
         var born = content[0] with { Id = 999_002, Cpu = TimeSpan.FromHours(1) };
-        var reused = content[1] with { Name = "bash", Path = "/usr/bin/bash", Cpu = TimeSpan.FromHours(1) };
-        var after = recorded.After.Processes.Where(process => process.Id != content[1].Id).Append(born).Append(reused);
+        var reused = content[1] with { Name = "bash", Path = "/usr/bin/bash", Started = content[1].Started + 1, Cpu = TimeSpan.FromHours(1) };
+        var after = recorded.After.Processes
+            .Where(process => process.Id != content[1].Id)
+            .Select(process => process.Name == "yes" ? process with { Started = process.Started + 1 } : process)
+            .Append(born).Append(reused);
         var before = recorded.Before.Processes.Where(process => process.Name != "Web Content" || process.Id == content[1].Id).Append(gone);
         return (recorded.Before with { Processes = [.. before] }, recorded.After with { Processes = [.. after] });
     }
 
-    // A program's share of the whole PC's CPU between the recorded listings, from its processes listed at both.
+    // A process name's share of the whole PC's CPU between the recorded listings, from its processes listed at both.
     private static double Share(RecordedProcesses recorded, string name)
     {
         var before = recorded.Before.Processes.Where(process => process.Name == name).ToDictionary(process => process.Id);

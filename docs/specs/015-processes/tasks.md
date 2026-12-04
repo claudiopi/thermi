@@ -1,8 +1,8 @@
 # 015-processes: Tasks
 
-**Status**: approved by a person on 2026-12-04. Progress: 3 of 9 tasks. Current block: B3.
+**Status**: approved by a person on 2026-12-04. Progress: 3 of 9 tasks. Current block: B3. The first round's reviews reshaped R2–R12 before any host code: the owner's approval of that is asked.
 
-Each step's layer: A1, A2, A6 and A9 in `Thermi.Tests`, on Core's rules and `Thermi.App`'s end, with listings recorded on each OS; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 in the page's Playwright tests.
+Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 in the page's Playwright tests.
 
 ## B1. Red first
 
@@ -10,11 +10,11 @@ Each step's layer: A1, A2, A6 and A9 in `Thermi.Tests`, on Core's rules and `The
 
 ## B2. The rules, in Core
 
-- [x] T2. Two listings into programs: grouping by executable, a Mac's bundle, CPU share over the logical processors, working sets, sorted by a measure, the top n; and the list of what the OS needs, per OS (R3, R4, R7, R8).
+- [x] T2. Two listings into rows: grouping by executable, a Mac's bundle, shells' processes and other users' apart, CPU share over the logical processors, working sets, sorted by a measure, the top n; the list of what the OS needs, per OS; and the end's walk of the tree (R3, R4, R6–R9).
 
 ## B3. Listing and ending, in App
 
-- [ ] T3. The listing on `System.Diagnostics.Process`, opened at a click and let go as the panel closes, with each OS's part: Windows' right to end, Linux's owner, a Mac's bundle; the end, by start time, with its tree, its failures counted into one notice and each end logged (R3, R6, R8–R10).
+- [ ] T3. Each OS's listing behind one interface, opened at a click and let go as the panel closes: Windows' `NtQuerySystemInformation` and `OpenProcess`, Linux's and a Mac's .NET listing with the parent and `kill(pid, 0)`; each OS's end, one process at a time on one handle or `pidfd`, asked then killed on Linux and a Mac; the log line before each end and the notice's count; a command that records two listings for the tests; and the critical tooltip's busiest taking Core's count (R3, R6, R8–R10).
 
 ## B4. The panel
 
@@ -23,7 +23,7 @@ Each step's layer: A1, A2, A6 and A9 in `Thermi.Tests`, on Core's rules and `The
 
 ## B5. The agents
 
-- [ ] T6. `thermi-cli top` and `end`, their MCP tools, schemas and refusals, `agentsEnd` in the settings, `ConfigFields` and the page's switch (R11–R14).
+- [ ] T6. `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
 
 ## B6. Checks and docs
 

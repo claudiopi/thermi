@@ -22,7 +22,7 @@ internal static class TestFiles
 
     /// <summary>
     /// Two listings of the processes a second apart, as .NET read them on <paramref name="os"/>, cut to the programs the
-    /// tests name, with each user's folder made <c>person</c>.
+    /// tests name, with every folder of a user's made one of the system's.
     /// </summary>
     public static RecordedProcesses Processes(HostOs os)
     {
@@ -55,6 +55,7 @@ internal static class TestFiles
 
     private static ListedProcess Listed(JsonNode? process) => new(
         (int)process!["id"]!,
+        (int)process["parent"]!,
         (long)process["started"]!,
         (string)process["name"]!,
         (string?)process["path"],

@@ -4,14 +4,14 @@
     {
       "id": "A1",
       "covers": ["R3", "R4"],
-      "description": "Given two listings of processes recorded a second apart on Windows, Linux and a Mac, when the programs are counted for a table of: a browser of many processes, a Mac app with helpers in its bundle, a process gone or started between the reads, one whose id was reused under another name, and one the OS kept from thermi, then each program is one row with its processes' CPU share of the whole PC and the sum of their working sets, sorted by the measure asked, the gone, new and reused ones add no CPU, the unread one nothing, and on a Mac the grayed row says only the person's own were read.",
+      "description": "Given two listings of the processes recorded a second apart on Windows, Linux and a Mac, each while a program of the recorder's own spun one core, when the rows are counted for a table of: a browser of many processes and an app with its helper, processes gone, new or reused between the reads, what the OS keeps from thermi, shells and other users' processes, and no time between the reads, then each program is one row with its processes' CPU share of the whole PC and the sum of their working sets, sorted by the measure asked, the spinner first at its one core's share, a Windows service and the kernel read too, the gone, new and reused adding no CPU, a Mac's other users' processes no row, each shell's process and each other user's processes a row apart, and no time between giving 0 %.",
       "check": "TheBusiestAreCountedByProgram",
       "passes": true
     },
     {
       "id": "A2",
       "covers": ["R7", "R8"],
-      "description": "Given listings recorded on each OS, when what may be ended is worked out for a table of: the OS's own processes, thermi's own, another user's or an administrator's, a program with some processes the person may end and some not, and one wholly the person's, then the OS's and thermi's are grayed as needed by the OS, another user's as not the person's, the mixed one offers an end of its own processes alone, and the person's offers an end of all.",
+      "description": "Given listings recorded on each OS, when a row's processes are kept from an end for a table of: the OS's own by name, by path and by the kernel's, a program replaced by a package, thermi's own, another user's, and the person's own from a thermi that runs as administrator or not, then the OS's, thermi's, another user's and every row of a raised thermi are kept with their reason and reach nothing, and the person's own row is offered and reaches its processes.",
       "check": "WhatTheOsNeedsIsNeverEnded",
       "passes": true
     },
@@ -39,9 +39,9 @@
     {
       "id": "A6",
       "covers": ["R6", "R9"],
-      "description": "Given a program listed for ending, when, before the end, one of its processes is gone, one is replaced by a new process under the same id, and one refuses to end, then only the ones still as listed end, the replaced one is left running, and one notice says how many could not be ended.",
+      "description": "Given the listings recorded on Windows and a Mac, when an end is planned for a table of: a shell running a spinner, the same asked from within the spinner, an app with its helper, a process replaced since it was listed, and a browser one of whose processes thermi started and one with no start, then the end reaches each process and what it started, deepest first, never the one that asks or its ancestors, what thermi started, or a process with no start, counts the replaced one as not ended without reaching it, and the notice counts the refused and the replaced but not the gone.",
       "check": "AnEndReachesOnlyTheProcessesListed",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",

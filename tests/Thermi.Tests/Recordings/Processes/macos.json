@@ -1,46 +1,61 @@
 {
   "os": "macos",
   "processors": 10,
-  "seconds": 1.0252188,
+  "seconds": 1.0203701,
   "before": [
     {
-      "id": 45289,
-      "started": 639319865194549860,
-      "name": "VBCSCompiler",
-      "path": "/usr/local/share/dotnet/sdk/10.0.204/Roslyn/bincore/VBCSCompiler",
-      "cpu": 1.4714541,
-      "memory": 212893696,
-      "yours": true
-    },
-    {
-      "id": 45286,
-      "started": 639319865187001470,
+      "id": 45651,
+      "parent": 45638,
+      "started": 639319872816508492,
       "name": "dotnet",
       "path": "/usr/local/share/dotnet/dotnet",
-      "cpu": 1.0139333,
-      "memory": 250134528,
+      "cpu": 0.1216,
+      "memory": 132841472,
       "yours": true
     },
     {
-      "id": 45285,
-      "started": 639319865186950820,
+      "id": 45648,
+      "parent": 45646,
+      "started": 639319872799283490,
+      "name": "Spinner Helper",
+      "path": "/private/tmp/thermi-015/Spinner.app/Contents/Frameworks/Spinner Helper.app/Contents/MacOS/Spinner Helper",
+      "cpu": 1.87585,
+      "memory": 1359872,
+      "yours": true
+    },
+    {
+      "id": 45646,
+      "parent": 1,
+      "started": 639319872796284608,
+      "name": "Spinner",
+      "path": "/private/tmp/thermi-015/Spinner.app/Contents/MacOS/Spinner",
+      "cpu": 0.004125,
+      "memory": 1359872,
+      "yours": true
+    },
+    {
+      "id": 45638,
+      "parent": 45637,
+      "started": 639319872795336160,
       "name": "zsh",
       "path": "/bin/zsh",
-      "cpu": 0.0043166,
+      "cpu": 0.0064333,
       "memory": 2260992,
       "yours": true
     },
     {
-      "id": 45284,
-      "started": 639319865186864900,
+      "id": 45637,
+      "parent": 45634,
+      "started": 639319872795272680,
       "name": "sshd-session",
       "path": "/usr/libexec/sshd-session",
-      "cpu": 0.0019375,
-      "memory": 3637248,
+      "cpu": 0.0016375,
+      "memory": 3653632,
       "yours": true
     },
     {
-      "id": 45281,
+      "id": 45634,
+      "parent": 0,
       "started": 0,
       "name": "sshd-session",
       "path": "/usr/libexec/sshd-session",
@@ -49,25 +64,18 @@
       "yours": false
     },
     {
-      "id": 45253,
-      "started": 0,
-      "name": "Google Chrome Helper (Aperitif Renderer)",
-      "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
-    },
-    {
-      "id": 45252,
-      "started": 0,
-      "name": "Google Chrome Helper (Aperitif Renderer)",
-      "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
+      "id": 45575,
+      "parent": 1,
+      "started": 639319872541041190,
+      "name": "VBCSCompiler",
+      "path": "/usr/local/share/dotnet/sdk/10.0.204/Roslyn/bincore/VBCSCompiler",
+      "cpu": 1.3172833,
+      "memory": 207208448,
+      "yours": true
     },
     {
       "id": 89979,
+      "parent": 0,
       "started": 0,
       "name": "loginwindow",
       "path": "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
@@ -77,6 +85,7 @@
     },
     {
       "id": 74644,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -86,6 +95,7 @@
     },
     {
       "id": 2702,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -95,6 +105,7 @@
     },
     {
       "id": 2701,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -104,6 +115,7 @@
     },
     {
       "id": 2687,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -113,6 +125,7 @@
     },
     {
       "id": 2686,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -122,6 +135,7 @@
     },
     {
       "id": 2683,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -131,6 +145,7 @@
     },
     {
       "id": 2682,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -140,6 +155,7 @@
     },
     {
       "id": 2681,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -149,6 +165,7 @@
     },
     {
       "id": 2680,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -158,6 +175,7 @@
     },
     {
       "id": 2678,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -167,6 +185,7 @@
     },
     {
       "id": 2677,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -176,6 +195,7 @@
     },
     {
       "id": 2675,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -185,6 +205,7 @@
     },
     {
       "id": 2616,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -194,6 +215,7 @@
     },
     {
       "id": 2615,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -203,6 +225,7 @@
     },
     {
       "id": 2614,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -212,15 +235,17 @@
     },
     {
       "id": 2610,
+      "parent": 1,
       "started": 639316619842609990,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
-      "cpu": 1.3760916,
-      "memory": 3964928,
+      "cpu": 1.3819416,
+      "memory": 3948544,
       "yours": true
     },
     {
       "id": 2611,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -230,6 +255,7 @@
     },
     {
       "id": 33240,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -239,6 +265,7 @@
     },
     {
       "id": 33193,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -248,6 +275,7 @@
     },
     {
       "id": 33191,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -257,6 +285,7 @@
     },
     {
       "id": 33190,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -266,6 +295,7 @@
     },
     {
       "id": 33189,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -275,6 +305,7 @@
     },
     {
       "id": 33188,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -284,6 +315,7 @@
     },
     {
       "id": 33186,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -293,6 +325,7 @@
     },
     {
       "id": 33184,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -302,6 +335,7 @@
     },
     {
       "id": 33182,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -311,6 +345,7 @@
     },
     {
       "id": 33179,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -320,6 +355,7 @@
     },
     {
       "id": 33174,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -329,6 +365,7 @@
     },
     {
       "id": 33135,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -338,6 +375,7 @@
     },
     {
       "id": 91425,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -347,6 +385,7 @@
     },
     {
       "id": 91192,
+      "parent": 1,
       "started": 639314854535160720,
       "name": "bash",
       "path": "/bin/bash",
@@ -356,6 +395,7 @@
     },
     {
       "id": 83725,
+      "parent": 1,
       "started": 639314662490452772,
       "name": "bash",
       "path": "/bin/bash",
@@ -365,6 +405,7 @@
     },
     {
       "id": 83595,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -374,6 +415,7 @@
     },
     {
       "id": 83270,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -383,6 +425,7 @@
     },
     {
       "id": 83232,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -392,6 +435,7 @@
     },
     {
       "id": 83080,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -401,6 +445,7 @@
     },
     {
       "id": 83058,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -410,6 +455,7 @@
     },
     {
       "id": 83056,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -419,6 +465,7 @@
     },
     {
       "id": 27713,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -428,6 +475,7 @@
     },
     {
       "id": 14962,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -437,6 +485,7 @@
     },
     {
       "id": 14961,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -446,6 +495,7 @@
     },
     {
       "id": 2718,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -455,6 +505,7 @@
     },
     {
       "id": 1251,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -464,6 +515,7 @@
     },
     {
       "id": 1225,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -473,6 +525,7 @@
     },
     {
       "id": 1224,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -482,6 +535,7 @@
     },
     {
       "id": 1151,
+      "parent": 1,
       "started": 639311547060693450,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -491,6 +545,7 @@
     },
     {
       "id": 1097,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -500,6 +555,7 @@
     },
     {
       "id": 1096,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -509,6 +565,7 @@
     },
     {
       "id": 1093,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -518,15 +575,17 @@
     },
     {
       "id": 1067,
+      "parent": 1,
       "started": 639311545094342402,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
-      "cpu": 27.7653291,
+      "cpu": 27.7833,
       "memory": 2768896,
       "yours": true
     },
     {
       "id": 980,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -536,6 +595,7 @@
     },
     {
       "id": 975,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -545,6 +605,7 @@
     },
     {
       "id": 950,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -554,6 +615,7 @@
     },
     {
       "id": 933,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -563,6 +625,7 @@
     },
     {
       "id": 817,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -572,6 +635,7 @@
     },
     {
       "id": 809,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -581,6 +645,7 @@
     },
     {
       "id": 808,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -590,6 +655,7 @@
     },
     {
       "id": 724,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -599,6 +665,7 @@
     },
     {
       "id": 722,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -608,6 +675,7 @@
     },
     {
       "id": 706,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -617,6 +685,7 @@
     },
     {
       "id": 705,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -626,6 +695,7 @@
     },
     {
       "id": 704,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -635,6 +705,7 @@
     },
     {
       "id": 538,
+      "parent": 0,
       "started": 0,
       "name": "Finder",
       "path": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
@@ -644,6 +715,7 @@
     },
     {
       "id": 531,
+      "parent": 0,
       "started": 0,
       "name": "Dock",
       "path": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
@@ -653,6 +725,7 @@
     },
     {
       "id": 520,
+      "parent": 0,
       "started": 0,
       "name": "Terminal",
       "path": "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
@@ -661,16 +734,8 @@
       "yours": false
     },
     {
-      "id": 505,
-      "started": 0,
-      "name": "Google Chrome",
-      "path": "/private/var/folders/4p/kvx56dt93rgc92j14z2grnfh0000gp/X/com.google.Chrome.code_sign_clone/code_sign_clone.XXnh5v/Google Chrome.app.bundle/Contents/MacOS/Google Chrome",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
-    },
-    {
       "id": 467,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -680,6 +745,7 @@
     },
     {
       "id": 448,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -689,6 +755,7 @@
     },
     {
       "id": 447,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -698,6 +765,7 @@
     },
     {
       "id": 400,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -707,6 +775,7 @@
     },
     {
       "id": 386,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -716,6 +785,7 @@
     },
     {
       "id": 376,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -725,6 +795,7 @@
     },
     {
       "id": 374,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -734,6 +805,7 @@
     },
     {
       "id": 365,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -743,15 +815,17 @@
     },
     {
       "id": 329,
+      "parent": 1,
       "started": 639311541923595000,
       "name": "node",
       "path": "/opt/homebrew/Cellar/node/26.4.0/bin/node",
-      "cpu": 6255.2548625,
-      "memory": 134021120,
+      "cpu": 6257.5839083,
+      "memory": 140558336,
       "yours": true
     },
     {
       "id": 327,
+      "parent": 1,
       "started": 639311541923557488,
       "name": "bash",
       "path": "/bin/bash",
@@ -761,6 +835,7 @@
     },
     {
       "id": 332,
+      "parent": 1,
       "started": 639311541923654950,
       "name": "bash",
       "path": "/bin/bash",
@@ -770,6 +845,7 @@
     },
     {
       "id": 330,
+      "parent": 1,
       "started": 639311541923614140,
       "name": "bash",
       "path": "/bin/bash",
@@ -779,6 +855,7 @@
     },
     {
       "id": 320,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -788,6 +865,7 @@
     },
     {
       "id": 315,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -797,6 +875,7 @@
     },
     {
       "id": 292,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -806,6 +885,7 @@
     },
     {
       "id": 259,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -815,6 +895,7 @@
     },
     {
       "id": 215,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -824,6 +905,7 @@
     },
     {
       "id": 211,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -833,6 +915,7 @@
     },
     {
       "id": 188,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -842,6 +925,7 @@
     },
     {
       "id": 158,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -851,6 +935,7 @@
     },
     {
       "id": 178,
+      "parent": 0,
       "started": 0,
       "name": "loginwindow",
       "path": "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
@@ -860,6 +945,7 @@
     },
     {
       "id": 177,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -869,6 +955,7 @@
     },
     {
       "id": 175,
+      "parent": 0,
       "started": 0,
       "name": "WindowServer",
       "path": "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer",
@@ -878,6 +965,7 @@
     },
     {
       "id": 1,
+      "parent": 0,
       "started": 0,
       "name": "launchd",
       "path": "/sbin/launchd",
@@ -888,43 +976,58 @@
   ],
   "after": [
     {
-      "id": 45289,
-      "started": 639319865194549860,
-      "name": "VBCSCompiler",
-      "path": "/usr/local/share/dotnet/sdk/10.0.204/Roslyn/bincore/VBCSCompiler",
-      "cpu": 1.4715333,
-      "memory": 212893696,
-      "yours": true
-    },
-    {
-      "id": 45286,
-      "started": 639319865187001470,
+      "id": 45651,
+      "parent": 45638,
+      "started": 639319872816508492,
       "name": "dotnet",
       "path": "/usr/local/share/dotnet/dotnet",
-      "cpu": 1.0139791,
-      "memory": 250134528,
+      "cpu": 0.1232583,
+      "memory": 133562368,
       "yours": true
     },
     {
-      "id": 45285,
-      "started": 639319865186950820,
+      "id": 45648,
+      "parent": 45646,
+      "started": 639319872799283490,
+      "name": "Spinner Helper",
+      "path": "/private/tmp/thermi-015/Spinner.app/Contents/Frameworks/Spinner Helper.app/Contents/MacOS/Spinner Helper",
+      "cpu": 2.8947458,
+      "memory": 1359872,
+      "yours": true
+    },
+    {
+      "id": 45646,
+      "parent": 1,
+      "started": 639319872796284608,
+      "name": "Spinner",
+      "path": "/private/tmp/thermi-015/Spinner.app/Contents/MacOS/Spinner",
+      "cpu": 0.004125,
+      "memory": 1359872,
+      "yours": true
+    },
+    {
+      "id": 45638,
+      "parent": 45637,
+      "started": 639319872795336160,
       "name": "zsh",
       "path": "/bin/zsh",
-      "cpu": 0.0043166,
+      "cpu": 0.0064333,
       "memory": 2260992,
       "yours": true
     },
     {
-      "id": 45284,
-      "started": 639319865186864900,
+      "id": 45637,
+      "parent": 45634,
+      "started": 639319872795272680,
       "name": "sshd-session",
       "path": "/usr/libexec/sshd-session",
-      "cpu": 0.0019375,
-      "memory": 3637248,
+      "cpu": 0.0016375,
+      "memory": 3653632,
       "yours": true
     },
     {
-      "id": 45281,
+      "id": 45634,
+      "parent": 0,
       "started": 0,
       "name": "sshd-session",
       "path": "/usr/libexec/sshd-session",
@@ -933,25 +1036,18 @@
       "yours": false
     },
     {
-      "id": 45253,
-      "started": 0,
-      "name": "Google Chrome Helper (Aperitif Renderer)",
-      "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
-    },
-    {
-      "id": 45252,
-      "started": 0,
-      "name": "Google Chrome Helper (Aperitif Renderer)",
-      "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
+      "id": 45575,
+      "parent": 1,
+      "started": 639319872541041190,
+      "name": "VBCSCompiler",
+      "path": "/usr/local/share/dotnet/sdk/10.0.204/Roslyn/bincore/VBCSCompiler",
+      "cpu": 1.3172833,
+      "memory": 207208448,
+      "yours": true
     },
     {
       "id": 89979,
+      "parent": 0,
       "started": 0,
       "name": "loginwindow",
       "path": "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
@@ -961,6 +1057,7 @@
     },
     {
       "id": 74644,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -970,6 +1067,7 @@
     },
     {
       "id": 2702,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -979,6 +1077,7 @@
     },
     {
       "id": 2701,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -988,6 +1087,7 @@
     },
     {
       "id": 2687,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -997,6 +1097,7 @@
     },
     {
       "id": 2686,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1006,6 +1107,7 @@
     },
     {
       "id": 2683,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1015,6 +1117,7 @@
     },
     {
       "id": 2682,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1024,6 +1127,7 @@
     },
     {
       "id": 2681,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1033,6 +1137,7 @@
     },
     {
       "id": 2680,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1042,6 +1147,7 @@
     },
     {
       "id": 2678,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1051,6 +1157,7 @@
     },
     {
       "id": 2677,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1060,6 +1167,7 @@
     },
     {
       "id": 2675,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1069,6 +1177,7 @@
     },
     {
       "id": 2616,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1078,6 +1187,7 @@
     },
     {
       "id": 2615,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1087,6 +1197,7 @@
     },
     {
       "id": 2614,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1096,15 +1207,17 @@
     },
     {
       "id": 2610,
+      "parent": 1,
       "started": 639316619842609990,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
-      "cpu": 1.3760916,
+      "cpu": 1.3819416,
       "memory": 3997696,
       "yours": true
     },
     {
       "id": 2611,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1114,6 +1227,7 @@
     },
     {
       "id": 33240,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1123,6 +1237,7 @@
     },
     {
       "id": 33193,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1132,6 +1247,7 @@
     },
     {
       "id": 33191,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1141,6 +1257,7 @@
     },
     {
       "id": 33190,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1150,6 +1267,7 @@
     },
     {
       "id": 33189,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1159,6 +1277,7 @@
     },
     {
       "id": 33188,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1168,6 +1287,7 @@
     },
     {
       "id": 33186,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1177,6 +1297,7 @@
     },
     {
       "id": 33184,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1186,6 +1307,7 @@
     },
     {
       "id": 33182,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1195,6 +1317,7 @@
     },
     {
       "id": 33179,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1204,6 +1327,7 @@
     },
     {
       "id": 33174,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1213,6 +1337,7 @@
     },
     {
       "id": 33135,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1222,6 +1347,7 @@
     },
     {
       "id": 91425,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -1231,6 +1357,7 @@
     },
     {
       "id": 91192,
+      "parent": 1,
       "started": 639314854535160720,
       "name": "bash",
       "path": "/bin/bash",
@@ -1240,6 +1367,7 @@
     },
     {
       "id": 83725,
+      "parent": 1,
       "started": 639314662490452772,
       "name": "bash",
       "path": "/bin/bash",
@@ -1249,6 +1377,7 @@
     },
     {
       "id": 83595,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1258,6 +1387,7 @@
     },
     {
       "id": 83270,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1267,6 +1397,7 @@
     },
     {
       "id": 83232,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1276,6 +1407,7 @@
     },
     {
       "id": 83080,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -1285,6 +1417,7 @@
     },
     {
       "id": 83058,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1294,6 +1427,7 @@
     },
     {
       "id": 83056,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1303,6 +1437,7 @@
     },
     {
       "id": 27713,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1312,6 +1447,7 @@
     },
     {
       "id": 14962,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -1321,6 +1457,7 @@
     },
     {
       "id": 14961,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1330,6 +1467,7 @@
     },
     {
       "id": 2718,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1339,6 +1477,7 @@
     },
     {
       "id": 1251,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1348,6 +1487,7 @@
     },
     {
       "id": 1225,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -1357,6 +1497,7 @@
     },
     {
       "id": 1224,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1366,6 +1507,7 @@
     },
     {
       "id": 1151,
+      "parent": 1,
       "started": 639311547060693450,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -1375,6 +1517,7 @@
     },
     {
       "id": 1097,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1384,6 +1527,7 @@
     },
     {
       "id": 1096,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1393,6 +1537,7 @@
     },
     {
       "id": 1093,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1402,15 +1547,17 @@
     },
     {
       "id": 1067,
+      "parent": 1,
       "started": 639311545094342402,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
-      "cpu": 27.7653291,
+      "cpu": 27.783375,
       "memory": 2768896,
       "yours": true
     },
     {
       "id": 980,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1420,6 +1567,7 @@
     },
     {
       "id": 975,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1429,6 +1577,7 @@
     },
     {
       "id": 950,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1438,6 +1587,7 @@
     },
     {
       "id": 933,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1447,6 +1597,7 @@
     },
     {
       "id": 817,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1456,6 +1607,7 @@
     },
     {
       "id": 809,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1465,6 +1617,7 @@
     },
     {
       "id": 808,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif Renderer)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)",
@@ -1474,6 +1627,7 @@
     },
     {
       "id": 724,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1483,6 +1637,7 @@
     },
     {
       "id": 722,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -1492,6 +1647,7 @@
     },
     {
       "id": 706,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1501,6 +1657,7 @@
     },
     {
       "id": 705,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -1510,6 +1667,7 @@
     },
     {
       "id": 704,
+      "parent": 0,
       "started": 0,
       "name": "Google Chrome Helper (Aperitif)",
       "path": "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.37/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)",
@@ -1519,6 +1677,7 @@
     },
     {
       "id": 538,
+      "parent": 0,
       "started": 0,
       "name": "Finder",
       "path": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
@@ -1528,6 +1687,7 @@
     },
     {
       "id": 531,
+      "parent": 0,
       "started": 0,
       "name": "Dock",
       "path": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
@@ -1537,6 +1697,7 @@
     },
     {
       "id": 520,
+      "parent": 0,
       "started": 0,
       "name": "Terminal",
       "path": "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal",
@@ -1545,16 +1706,8 @@
       "yours": false
     },
     {
-      "id": 505,
-      "started": 0,
-      "name": "Google Chrome",
-      "path": "/private/var/folders/4p/kvx56dt93rgc92j14z2grnfh0000gp/X/com.google.Chrome.code_sign_clone/code_sign_clone.XXnh5v/Google Chrome.app.bundle/Contents/MacOS/Google Chrome",
-      "cpu": null,
-      "memory": 0,
-      "yours": false
-    },
-    {
       "id": 467,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -1564,6 +1717,7 @@
     },
     {
       "id": 448,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1573,6 +1727,7 @@
     },
     {
       "id": 447,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1582,6 +1737,7 @@
     },
     {
       "id": 400,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1591,6 +1747,7 @@
     },
     {
       "id": 386,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1600,6 +1757,7 @@
     },
     {
       "id": 376,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1609,6 +1767,7 @@
     },
     {
       "id": 374,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1618,6 +1777,7 @@
     },
     {
       "id": 365,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1627,15 +1787,17 @@
     },
     {
       "id": 329,
+      "parent": 1,
       "started": 639311541923595000,
       "name": "node",
       "path": "/opt/homebrew/Cellar/node/26.4.0/bin/node",
-      "cpu": 6255.2549625,
-      "memory": 134021120,
+      "cpu": 6257.6681166,
+      "memory": 138149888,
       "yours": true
     },
     {
       "id": 327,
+      "parent": 1,
       "started": 639311541923557488,
       "name": "bash",
       "path": "/bin/bash",
@@ -1645,6 +1807,7 @@
     },
     {
       "id": 332,
+      "parent": 1,
       "started": 639311541923654950,
       "name": "bash",
       "path": "/bin/bash",
@@ -1654,6 +1817,7 @@
     },
     {
       "id": 330,
+      "parent": 1,
       "started": 639311541923614140,
       "name": "bash",
       "path": "/bin/bash",
@@ -1663,6 +1827,7 @@
     },
     {
       "id": 320,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1672,6 +1837,7 @@
     },
     {
       "id": 315,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1681,6 +1847,7 @@
     },
     {
       "id": 292,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1690,6 +1857,7 @@
     },
     {
       "id": 259,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1699,6 +1867,7 @@
     },
     {
       "id": 215,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1708,6 +1877,7 @@
     },
     {
       "id": 211,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1717,6 +1887,7 @@
     },
     {
       "id": 188,
+      "parent": 0,
       "started": 0,
       "name": "lsd",
       "path": "/usr/libexec/lsd",
@@ -1726,6 +1897,7 @@
     },
     {
       "id": 158,
+      "parent": 0,
       "started": 0,
       "name": "distnoted",
       "path": "/usr/sbin/distnoted",
@@ -1735,6 +1907,7 @@
     },
     {
       "id": 178,
+      "parent": 0,
       "started": 0,
       "name": "loginwindow",
       "path": "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
@@ -1744,6 +1917,7 @@
     },
     {
       "id": 177,
+      "parent": 0,
       "started": 0,
       "name": "cfprefsd",
       "path": "/usr/sbin/cfprefsd",
@@ -1753,6 +1927,7 @@
     },
     {
       "id": 175,
+      "parent": 0,
       "started": 0,
       "name": "WindowServer",
       "path": "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer",
@@ -1762,6 +1937,7 @@
     },
     {
       "id": 1,
+      "parent": 0,
       "started": 0,
       "name": "launchd",
       "path": "/sbin/launchd",

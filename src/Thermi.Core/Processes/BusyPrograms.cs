@@ -1,3 +1,4 @@
+using System.Globalization;
 using Thermi.Core.Bridge;
 
 namespace Thermi.Core.Processes;
@@ -9,14 +10,11 @@ public enum ProgramSort
 }
 
 /// <summary>
-/// A program and its processes as the second listing found them: its share of the whole PC's CPU between the two
-/// listings, in %, the sum of its processes' working sets in bytes, and why none of them is offered to end, if so.
+/// One row of the busiest: a program's processes, or a shell's one process, as the second listing found them, its share
+/// of the whole PC's CPU between the two listings, in %, the sum of its processes' working sets in bytes, and why its
+/// processes are not offered to end, if so.
 /// </summary>
-public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnlyList<ListedProcess> Processes, KeptFromEnd? Kept)
-{
-    /// <summary>The processes an end reaches: the person's own, none where the program is kept.</summary>
-    public IReadOnlyList<ListedProcess> Endable => Kept is null ? [.. Processes.Where(process => process.Right == EndRight.Yours)] : [];
-}
+public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnlyList<ListedProcess> Processes, KeptFromEnd? Kept);
 
 /// <summary>
 /// The busiest programs, and whether only the person's own processes were read, as on a Mac, where the rest are read
@@ -26,47 +24,57 @@ public sealed record ProgramCount(IReadOnlyList<BusyProgram> Programs, bool OwnO
 
 /// <summary>
 /// Two listings of the processes turned into the busiest programs, each a program's processes counted as one: the panel's,
-/// <c>thermi-cli top</c>'s and <c>end</c>'s rows alike.
+/// <c>thermi-cli top</c>'s and <c>end</c>'s rows, and the critical tooltip's busiest, alike.
 /// </summary>
 public static class BusyPrograms
 {
     /// <summary>The most programs the panel lists, and <c>top</c> by default.</summary>
     public const int Listed = 10;
 
+    /// <summary>The longest name a row shows: any program names itself, as long as it likes.</summary>
+    public const int NameLength = 64;
+
     /// <summary>
-    /// The <paramref name="count"/> programs busiest by <paramref name="by"/>, from <paramref name="before"/> and
-    /// <paramref name="after"/>, read <paramref name="between"/> apart on <paramref name="os"/>. Only a process listed at
-    /// both, as the same process, adds CPU, and process 0, Windows' idle time, never counts. A program with no CPU and no
-    /// memory read, as one the OS kept from thermi, is no row.
+    /// The <paramref name="count"/> rows busiest by <paramref name="by"/>, from <paramref name="before"/> and
+    /// <paramref name="after"/>, read <paramref name="between"/> apart on <paramref name="os"/>, by a thermi that runs
+    /// <paramref name="raised"/> or not. Only a process listed at both, as the same process, adds CPU, and process 0, Windows'
+    /// idle time, never counts. A row with no CPU and no memory read, as one the OS kept from thermi, is none.
     /// </summary>
-    public static ProgramCount Count(ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, ProgramSort by, int count = Listed)
+    public static ProgramCount Count(
+        ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, ProgramSort by, int count = Listed, bool raised = false)
     {
         var earlier = before.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
         var spent = between.TotalSeconds * Math.Max(1, after.Processors);
-        var programs = after.Processes
+        var rows = after.Processes
             .Where(process => process.Id != 0)
-            .GroupBy(process => ProgramOf(process, os), Comparer(os))
-            .Select(program => Program(program.Key, [.. program], os, process => Used(earlier, process) / spent * 100))
-            .Where(program => program.Cpu > 0 || program.Memory > 0);
+            .GroupBy(process => RowOf(process, os), Comparer(os))
+            .Select(row => Row(row.Key, [.. row], os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0))
+            .Where(row => row.Cpu > 0 || row.Memory > 0);
         var sorted = by == ProgramSort.Cpu
-            ? programs.OrderByDescending(program => program.Cpu).ThenByDescending(program => program.Memory)
-            : programs.OrderByDescending(program => program.Memory).ThenByDescending(program => program.Cpu);
-        return new ProgramCount([.. sorted.ThenBy(program => program.Name, StringComparer.Ordinal).Take(count)], os == HostOs.MacOS);
+            ? rows.OrderByDescending(row => row.Cpu).ThenByDescending(row => row.Memory)
+            : rows.OrderByDescending(row => row.Memory).ThenByDescending(row => row.Cpu);
+        return new ProgramCount([.. sorted.ThenBy(row => row.Name, StringComparer.Ordinal).Take(count)], os == HostOs.MacOS);
     }
 
     /// <summary>
-    /// The program a process belongs to: its executable's file name, without <c>.exe</c> on Windows; on a Mac, the outermost
-    /// app bundle holding it, so an app's helpers count as the app; and the process's own name where the OS keeps its
-    /// path from thermi.
+    /// The program a process belongs to: its executable's file name, without <c>.exe</c> on Windows and without the
+    /// " (deleted)" Linux adds once a package replaced it; on a Mac, the outermost app bundle holding it, so an app's helpers
+    /// count as the app; on Linux, the kernel's for its threads; and the process's own name where its path is kept from thermi.
     /// </summary>
     public static string ProgramOf(ListedProcess process, HostOs os)
     {
+        if (os == HostOs.Linux && process.Parent == 2)
+        {
+            return "kthreadd";
+        }
+
         if (string.IsNullOrEmpty(process.Path))
         {
             return process.Name;
         }
 
-        var parts = process.Path.Split(os == HostOs.Windows ? ['\\', '/'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
+        var path = os == HostOs.Linux && process.Path.EndsWith(" (deleted)", StringComparison.Ordinal) ? process.Path[..^" (deleted)".Length] : process.Path;
+        var parts = path.Split(os == HostOs.Windows ? ['\\', '/'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
         if (os == HostOs.MacOS && Array.Find(parts, part => part.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) is { } bundle)
         {
             return bundle[..^".app".Length];
@@ -79,11 +87,27 @@ public static class BusyPrograms
     /// <summary>How programs' names compare: without case on Windows and a Mac, whose file systems ignore it, and with it on Linux.</summary>
     public static StringComparer Comparer(HostOs os) => os == HostOs.Linux ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
-    private static BusyProgram Program(string name, List<ListedProcess> processes, HostOs os, Func<ListedProcess, double> share)
+    /// <summary>A name as a row shows it: no control or bidirectional character, which could hide or reorder what it says, and cut short.</summary>
+    public static string Shown(string name)
     {
-        var kept = OsPrograms.Kept(name, os)
-            ?? (processes.TrueForAll(process => process.Right == EndRight.NotYours) ? KeptFromEnd.NotYours : null);
-        return new BusyProgram(name, processes.Sum(share), processes.Sum(process => process.Memory), processes, kept);
+        var kept = new string([.. name.Where(each => !char.IsControl(each) && char.GetUnicodeCategory(each) != UnicodeCategory.Format)]);
+        return kept.Length > NameLength ? kept[..NameLength] : kept;
+    }
+
+    // A row: the program's processes the person may end, and apart those they may not; a shell's process alone, with its id.
+    private static string RowOf(ListedProcess process, HostOs os)
+    {
+        var program = Shown(ProgramOf(process, os));
+        var named = OsPrograms.IsHost(program) ? $"{program} ({process.Id.ToString(CultureInfo.InvariantCulture)})" : program;
+        return process.Right == EndRight.Yours ? named : $"{named}\0";
+    }
+
+    private static BusyProgram Row(string key, List<ListedProcess> processes, HostOs os, bool raised, Func<ListedProcess, double> share)
+    {
+        var program = ProgramOf(processes[0], os);
+        var kept = processes.Min(process => OsPrograms.Kept(process, program, os));
+        var why = raised ? KeptFromEnd.Raised : kept ?? (processes[0].Right == EndRight.NotYours ? KeptFromEnd.NotYours : null);
+        return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(processes.Sum(share), 0, 100), processes.Sum(process => process.Memory), processes, why);
     }
 
     // The CPU seconds a process used since the first listing, none for one not listed there as itself, or unread at either.
