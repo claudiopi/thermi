@@ -10,8 +10,8 @@
     It also holds each spec to the budget of cases its spec.md declares, counting the cases of the tests its acceptance
     steps name, and each table to a cap of rows, past which its table says why.
     The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners.
-    xUnit lists a theory skipped as a whole once, so its rows are counted from its source, which must hold them as
-    [InlineData] alone, one to a line, or the check fails.
+    xUnit lists once a theory skipped as a whole or one it cannot enumerate at discovery, so its rows are counted from its
+    source, which must hold them as [InlineData] alone, one to a line, or the check fails.
     -Raise writes what it counted into tests/test-count.json and commits that file alone, the raise's change of its own;
     -Spec <folder> writes what a spec's tests hold into its budget, for the person who approved the spec to agree to.
 #>
@@ -38,8 +38,6 @@ $rowCap = 17
 function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page' }[$Half] }
 
 # xUnit's own listing, which enumerates a theory's rows when it can at discovery: per case, the test it is a row of.
-# A theory whose data it cannot enumerate then, as one with DisableDiscoveryEnumeration or data it cannot serialize,
-# it lists once, and that counts as one case.
 function Get-DotNetCases {
     foreach ($project in Get-ChildItem (Join-Path $root 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") }) {
         $program = if ($IsWindows) { "$($project.Name).exe" } else { $project.Name }
@@ -55,98 +53,53 @@ function Get-DotNetCases {
     }
 }
 
-# xUnit lists a test skipped as a whole once, even a theory, which it leaves unenumerated; so a skipped test listed
-# once has its rows counted from its source, or the count fails rather than count low. A fact, or a theory of one row,
-# is one case all the same.
+# xUnit lists once a test skipped as a whole and a theory it cannot enumerate at discovery, as with DisableDiscoveryEnumeration,
+# disposable or unserializable data, so a test listed once that may be a theory has its rows counted from source.
 function Get-ListedCases([string]$Listed, [string]$Project, [string]$Runner) {
     $cases = @($Listed | ConvertFrom-Json)
     $times = @{}
     foreach ($case in $cases) { $times["$($case.Class).$($case.Method)"]++ }
+    $theories = Get-TheoryNames $Project
     foreach ($case in $cases) {
         $table = "$($case.Class).$($case.Method)"
-        $rows = if ($case.Skip -and $times[$table] -eq 1) { Get-SkippedRows $case.Class $case.Method $Project } else { 1 }
+        $once = $times[$table] -eq 1 -and ($case.Skip -or $theories.Contains($case.Method))
+        $rows = if ($once) { Get-OnceRows $case $Project } else { 1 }
         foreach ($row in 1..$rows) {
             [pscustomobject]@{ Names = @($case.Method); Table = $table; Folder = $Project; Line = 0; Runner = $Runner }
         }
     }
 }
 
-function Get-SkippedRows([string]$Class, [string]$Method, [string]$Project) {
-    $found = @(Find-Test $Class $Method $Project)
-    $cannot = "$Class.$Method is skipped, so xUnit lists it once, and the ratchet cannot count its rows from its source"
+# Only a test of one of these names may be a theory, so only those are looked for in the source, which is slow to read;
+# a name too many costs a look, or refuses a test it cannot find, never a row.
+function Get-TheoryNames([string]$Project) {
+    $names = [Collections.Generic.HashSet[string]]::new()
+    foreach ($file in Get-SourceFiles $Project) {
+        $code = Get-BlankedCode (Get-Content $file.FullName -Raw)
+        foreach ($found in [regex]::Matches($code, '\b\w*Theory(Attribute)?\b[\s\S]*?\b(void|Task|ValueTask)\s+(\w+)\s*[(<]')) {
+            [void]$names.Add($found.Groups[3].Value)
+        }
+    }
+    , $names
+}
+
+# A case xUnit named with its data is a row it enumerated, the only one. Otherwise the rows its source holds as
+# [InlineData] alone are counted there, and other data is refused rather than counted low.
+function Get-OnceRows($Case, [string]$Project) {
+    if ($Case.DisplayName -match ('^' + [regex]::Escape("$($Case.Class).$($Case.Method)") + '(<.*>)?\(.+\)$')) { return 1 }
+    $found = @(Find-Test $Case.Class $Case.Method $Project)
+    if ($found.Attributes.Name -contains 'Fact' -and $found.Attributes.Name -notcontains 'Theory') { return 1 }
+    $cannot = "$($Case.Class).$($Case.Method) is listed once, skipped or not enumerated at discovery, " +
+        'and the ratchet cannot count its rows from its source'
     if ($found.Count -ne 1) { throw "${cannot}: $($found.Count) declarations of it were found, where one was looked for." }
     $names = @($found[0].Attributes.Name)
-    if ($names -contains 'Fact' -and $names -notcontains 'Theory') { return 1 }
     $theory = $found[0].Attributes | Where-Object Name -eq 'Theory'
     $rows = @($found[0].Attributes | Where-Object Name -eq 'InlineData')
     $lines = @($rows.Line | Sort-Object -Unique)
-    if (-not $theory -or -not $rows -or ($names | Where-Object { $_ -notin 'Theory', 'InlineData' }) -or $lines.Count -ne $rows.Count -or
-        ($rows | Where-Object Line -lt $theory.Line)) {
-        throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or skip its rows instead of it."
-    }
-    $rows.Count
-}
-
-# The test $Method of $Class, in each file of its project that declares it in that class's body: the file's lines, the
-# line its [Theory] or [Fact] is on, and its attributes, each its name and line.
-function Find-Test([string]$Class, [string]$Method, [string]$Project) {
-    $name = [regex]::Escape(($Class -split '[.+]')[-1])
-    $signature = "(?m)^[ \t]*public\s+(static\s+)?(async\s+)?(void|Task|ValueTask)\s+$([regex]::Escape($Method))\s*[(<]"
-    # Comments and strings blanked, so what they say is never read as code, at the same places as in the source.
-    $blank = '//[^\n]*|/\*[\s\S]*?\*/|\$*"""[\s\S]*?"""|(@\$?|\$@)"(?:[^"]|"")*"|\$?"(?:[^"\\\n]|\\.)*"|''(?:[^''\\\n]|\\.)*'''
-    foreach ($file in Get-SourceFiles $Project) {
-        $source = (Get-Content $file.FullName -Raw) -replace "`r", ''
-        $code = [regex]::Replace($source, $blank, { param($m) $m.Value -replace '[^\n]', ' ' })
-        foreach ($type in [regex]::Matches($code, "\b(class|record|struct)\s+$name\b")) {
-            $open = $code.IndexOf('{', $type.Index)
-            $body = $code.Substring($open, (Get-BlockEnd $code $open) - $open)
-            # A test of a type nested in it is that type's.
-            $own = [regex]::Matches($body, $signature) | Where-Object {
-                $before = $body.Substring(0, $_.Index)
-                ($before -replace '[^{]', '').Length - ($before -replace '[^}]', '').Length -eq 1
-            }
-            foreach ($test in $own) {
-                $attributes = @(Get-Attributes $code ($open + $test.Index))
-                $first = $attributes | Where-Object Name -in 'Theory', 'Fact' | Select-Object -First 1
-                [pscustomobject]@{ Lines = $source -split "`n"; At = $first ? $first.Line : -1; Attributes = $attributes }
-            }
-        }
-    }
-}
-
-function Get-BlockEnd([string]$Code, [int]$Open) {
-    $depth = 0
-    for ($index = $Open; $index -lt $Code.Length; $index++) {
-        if ($Code[$index] -eq '{') { $depth++ }
-        elseif ($Code[$index] -eq '}' -and --$depth -eq 0) { return $index }
-    }
-    $Code.Length
-}
-
-# The attributes above the member that starts at $Member, back to the end of the member before it, each its name,
-# without its namespace or "Attribute", and its line.
-function Get-Attributes([string]$Code, [int]$Member) {
-    $start = $Member
-    for ($depth = 0; $start -gt 0; $start--) {
-        $char = $Code[$start - 1]
-        if ($char -eq ']') { $depth++ } elseif ($char -eq '[') { $depth-- } elseif ($depth -eq 0 -and $char -in ';', '{', '}') { break }
-    }
-    $lines = ($Code.Substring(0, $start) -split "`n").Count - 1
-    $brackets, $nested, $named = 0, 0, $false
-    for ($index = $start; $index -lt $Member; $index++) {
-        $char = $Code[$index]
-        if ($char -eq "`n") { $lines++ }
-        elseif ($char -eq '[') { $named = $brackets++ -eq 0 }
-        elseif ($char -eq ']') { $brackets-- }
-        elseif ($char -in '(', '{') { $nested++ }
-        elseif ($char -in ')', '}') { $nested-- }
-        elseif ($char -eq ',' -and $brackets -eq 1 -and $nested -eq 0) { $named = $true }
-        elseif ($named -and $Code.Substring($index) -match '^[\w.:]+') {
-            [pscustomobject]@{ Name = ($Matches[0] -split '[.:]')[-1] -replace 'Attribute$', ''; Line = $lines }
-            $index += $Matches[0].Length - 1
-            $named = $false
-        }
-    }
+    if ($rows -and -not ($names | Where-Object { $_ -notin 'Theory', 'InlineData' }) -and $lines.Count -eq $rows.Count -and
+        -not ($rows | Where-Object Line -lt $theory.Line)) { return $rows.Count }
+    throw "${cannot}: give it [InlineData] rows alone, one to a line under its [Theory], or data xUnit enumerates, " +
+        'or skip its rows instead of it.'
 }
 
 function Get-PlaywrightCases($Suites, [string[]]$Titles) {
