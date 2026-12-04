@@ -16,15 +16,16 @@ internal sealed partial class OverlayHost
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
 
     // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there: a press that
-    // comes before thermi heard the move reaches what is under the overlay.
-    private void Pointer()
+    // comes before thermi heard the move reaches what is under the overlay. A pointer read where it lay still is no move, for
+    // a tooltip.
+    private void Pointer(bool moved = true)
     {
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
         var overlays = Settings.Config.Overlays;
         var takes = false;
         for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
         {
-            _overlays[at].Over(_parts.Cursor);
+            _overlays[at].Over(_parts.Cursor, moved);
             _overlays[at].Fade(overlays[at]);
             takes |= _trace.On && NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[at].Window) is { IgnoresMouseEvents: false };
         }
