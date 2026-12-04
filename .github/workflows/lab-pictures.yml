@@ -1,7 +1,7 @@
 name: "Lab · two openings of the window in one look"
 
-# Temporary: the window's looks four times with pictures a level apart taken as one, and the Mac set dark through SkyLight;
-# beside it, the other picture rows run with no skip, twice, for their captures. Removed before the branch leaves draft.
+# Temporary: the picture rows with no skip, three times, with main's OverlayHost (before) and this branch's, which hears the
+# accent's change (after), side by side. Removed before the branch leaves draft.
 on:
   push:
     branches: [fix/mac-window-pictures]
@@ -21,28 +21,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [window, others]
+        code: [before, after]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.code == 'others'
-        name: The other picture rows with no skip
+      - if: matrix.code == 'before'
         run: |
-          for file in DesktopTests.Menus.cs DesktopTests.Window.cs OverlayTests.Gestures.cs; do
-            perl -pi -e 's/^(\s*\[(?:Fact|InlineData)\((?:Timeout = Bound\.Test|MacWindow\.AboveTheOverlays|Look\.OtherAccent|MenuBar\.\w+)), Skip = "On GitHub[^"]*"\)\]/$1)]/' \
-              "tests/Thermi.MacOS.Tests/Acceptance/$file"
-          done
-          git diff --stat
-      - if: matrix.code == 'window'
-        name: The Mac's appearance through SkyLight
-        run: |
-          osascript -l JavaScript scripts/lab-appearance.js || true
-          osascript -l JavaScript scripts/lab-appearance.js dark || true
-          osascript -l JavaScript scripts/lab-appearance.js || true
-          defaults read -g AppleInterfaceStyle || true
-          osascript -l JavaScript scripts/lab-appearance.js light || true
-          osascript -l JavaScript scripts/lab-appearance.js || true
+          git fetch -q --depth=1 origin main
+          git checkout FETCH_HEAD -- src/Thermi.MacOS/Overlay/OverlayHost.cs
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -64,11 +51,8 @@ jobs:
           dotnet build src/Thermi.MacOS -c Release --no-restore
       - run: |
           failed=0
-          if [ "${{ matrix.code }}" = window ]; then
-            methods="*TheWindowFollowsTheMac"; runs="1 2 3 4"
-          else
-            methods="*MenuBarItemsShowOnMacOS *TheWindowIsAMacWindow *TheOverlayFollowsTheMacsLook *TheMenuBarTakesTheTaskbarsPlaceOnMacOS"; runs="1 2"
-          fi
+          methods="*TheWindowFollowsTheMac *MenuBarItemsShowOnMacOS *TheWindowIsAMacWindow *TheOverlayFollowsTheMacsLook *TheMenuBarTakesTheTaskbarsPlaceOnMacOS"
+          runs="1 2 3"
           for run in $runs; do
             for method in $methods; do
               echo "== Run $run $method"
