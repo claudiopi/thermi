@@ -100,16 +100,17 @@ internal static class Prepared
         printf '%s\n' 'Acquire::Retries "0";' > /etc/apt/apt.conf.d/80thermi-tests
         """;
 
-    // Fedora's indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out and
+    // dnf says only what went wrong, which the progress of each download would push out of a failure's message. Fedora's
+    // indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out and
     // takes thermi's alone; each download is tried once, as no tries is dnf's "for ever".
     private static string Dnf(string packages) => $$"""
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
-        dnf upgrade -y
-        dnf install -y systemd
+        dnf -q upgrade -y
+        dnf -q install -y systemd
         dnf clean packages
-        dnf install -y --downloadonly {{packages}}
+        dnf -q install -y --downloadonly {{packages}}
         for package in thermi-sensors thermi; do
-            dnf install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
+            dnf -q install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
         done
         sed -i -e '/^metadata_expire=/d' -e '/^skip_if_unavailable=/d' \
             -e 's/^\[.*\]$/&\nmetadata_expire=-1\nskip_if_unavailable=True/' /etc/yum.repos.d/*.repo
@@ -164,7 +165,10 @@ internal static class Prepared
             pulled = await PulledAsync(session, image, bound.Token).ConfigureAwait(false);
             await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
             {
-                await plain.MustAsync($"{Mirrors.Of(image)} && {recipe}", bound.Token).ConfigureAwait(false);
+                // The command that failed, said last, past what the package tool wrote.
+                await plain.MustAsync($"trap 'echo \"failed: $BASH_COMMAND\" >&2' ERR
+{Mirrors.Of(image)} && {recipe}", bound.Token)
+                    .ConfigureAwait(false);
                 var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
                 await plain.CommitAsync(name, $"LABEL {MadeAt}={now}", bound.Token).ConfigureAwait(false);
             }
