@@ -20,8 +20,10 @@ $linuxReads = @(
     'src/Thermi.Gnome/*', 'scripts/updates.ps1', 'scripts/linux-packages.ps1', 'tests/Thermi.Tests/Recordings/Trees/*', 'tests/Thermi.Tests/Configs/*'
 )
 # Read by the macOS tests as files: the levers' script, the Mac's recordings they replay and the settings files they read;
-# and the script they run through, which measures the app.
-$macReads = @('scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*', 'scripts/macos-coverage.ps1')
+# and the script they run through, which measures the app with coverlet's console, a tool of the repo's.
+$macReads = @(
+    'scripts/updates.ps1', 'tests/Thermi.Tests/Recordings/Mac/*', 'tests/Thermi.Tests/Configs/*', 'scripts/macos-coverage.ps1', '.config/dotnet-tools.json'
+)
 # What only the repo rules of Thermi.Tests read: docs, agent briefs, workflows, tools and the scripts no step runs.
 $rulesOnly = @('*.md', 'docs/*', '.claude/*', '.github/*', '.config/*', 'scripts/*', 'LICENSE', '.gitignore', 'renovate.json')
 $notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices*.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')

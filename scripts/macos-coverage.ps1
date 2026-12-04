@@ -43,6 +43,9 @@ function Invoke-Seal {
 
 if ($Sealed) {
     Invoke-Seal
+    # The first of the app's processes to end writes coverlet's files, which a process run as root, as a test of a start
+    # under sudo, would leave the user's later ones unable to open: one run as the user writes them first.
+    & (Join-Path $app 'Contents' 'MacOS' 'thermi') --help | Out-Null
     $program, $arguments = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Run)) | ConvertFrom-Json
     & $program @arguments
     exit $LASTEXITCODE
@@ -57,7 +60,12 @@ $line = "-NoProfile -File `"$PSCommandPath`" -Sealed -Run $Run"
 $options = @($measured | ForEach-Object { "--include=[$_]*" }) + @('--include-test-assembly', '--exclude-assemblies-without-sources', 'None') +
     @('--single-hit', '--format', 'json', '--output', (Join-Path $Results 'Thermi.MacOS.Tests.app.coverage.json'))
 try {
-    foreach ($name in $measured) { Copy-Item (Join-Path $linked "$name.pdb") (Join-Path $bundle "$name.pdb") }
+    # The linker's output and its symbols, as the build copied them in: a measured run that was stopped left the bundle's
+    # rewritten, which coverlet would rewrite again and keep.
+    foreach ($name in $measured) {
+        Copy-Item (Join-Path $linked "$name.dll") (Join-Path $bundle "$name.dll")
+        Copy-Item (Join-Path $linked "$name.pdb") (Join-Path $bundle "$name.pdb")
+    }
     dotnet tool restore | Out-Null
     dotnet tool run coverlet (Join-Path $bundle 'thermi.dll') @options --target pwsh --targetargs $line
     $code = $LASTEXITCODE
