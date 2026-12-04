@@ -6,9 +6,7 @@ public sealed partial class PackageTests
     /// <summary>A distribution's own package tool, as a person runs it.</summary>
     private sealed record Tool(string Image, string Format)
     {
-        // Arch's packages are built from the AUR's PKGBUILD, as a person builds them, by a user of their own: makepkg
-        // never runs as root.
-        private const string Aur = "/home/builder/aur";
+        private const string Aur = Prepared.Aur;
 
         // What each tool says of the package that holds a file, of the packages the installed thermi depends on or recommends,
         // which on Arch are thermi-bin's and thermi-sensors-bin's, and of
@@ -112,7 +110,7 @@ public sealed partial class PackageTests
         /// What a desktop PC has for each user's own systemd, which Debian's and Ubuntu's images lack: logind's PAM module,
         /// which starts it, and the user's bus it answers on.
         /// </summary>
-        public string Sessions() => Format == "deb" ? Container.Installs(Image, "libpam-systemd dbus-user-session") : "true";
+        public string Sessions() => Format == "deb" ? Container.Installs(Image, Prepared.Sessions) : "true";
 
         /// <summary>The distribution's package of Python, which a test's own client runs on.</summary>
         public string Python => Format == "deb" ? "python3-minimal" : "python3";
@@ -123,9 +121,7 @@ public sealed partial class PackageTests
         /// </summary>
         public string Prepare() => Format switch
         {
-            "pkg.tar.zst" => $"{Container.Installs(Image, "base-devel")} && useradd -m builder"
-                + $" && cp -r {Container.Packages}/aur {Aur} && chown -R builder {Aur}"
-                + $" && su builder -c 'cd {Aur} && makepkg --nodeps --noconfirm'",
+            "pkg.tar.zst" => $"{Container.Installs(Image, "base-devel")} && {Prepared.BuildsAur}",
             "deb" => "true",
             _ => Container.Installs(Image, "util-linux"),
         };

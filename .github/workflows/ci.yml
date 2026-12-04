@@ -359,6 +359,7 @@ jobs:
           for file in ~/prepared-images/*.tar; do
             [ -e "$file" ] || continue
             docker load --quiet --input "$file" || echo "::warning::$file did not load: the tests prepare its image again."
+            rm -f "$file"
           done
           rm -rf ~/prepared-images
       # On main, an image a week old is made again, which its run then saves.
@@ -394,6 +395,13 @@ jobs:
         run: |
           held=$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E '^thermi-tests/[a-z0-9.-]+-prepared:[0-9a-f]{16} ' | sort || true)
           [ -n "$held" ] || exit 0
+          # One a week old is made again on main: one two weeks old says its remake failed, which no test does.
+          now=$(date +%s)
+          for image in $(echo "$held" | cut -d' ' -f1); do
+            made=$(docker image inspect --format '{{index .Config.Labels "thermi.prepared"}}' "$image")
+            days=$(( (now - ${made:-0}) / 86400 ))
+            [ "$days" -lt 14 ] || echo "::warning::$image is $days days old: its weekly remake failed, as the tests' log says."
+          done
           key="prepared-images-$(echo "$held" | sha256sum | cut -c1-16)"
           images=$(echo "$held" | cut -d' ' -f1)
           [ "$key" != "$RESTORED" ] || exit 0
@@ -404,6 +412,7 @@ jobs:
               exit 0
             fi
           done
+          du -sh ~/prepared-images
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - if: always() && steps.prepared-held.outputs.key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

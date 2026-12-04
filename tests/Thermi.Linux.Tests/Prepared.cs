@@ -23,8 +23,24 @@ internal static class Prepared
         Path.Combine("scripts", "linux-packages.ps1"),
     ];
 
+    /// <summary>What a desktop PC has for each user's own systemd, which Debian's and Ubuntu's images lack.</summary>
+    public const string Sessions = "libpam-systemd dbus-user-session";
+
+    /// <summary>The Vulkan loader, Mesa's software driver and vulkaninfo, which the layer's test runs on.</summary>
+    public const string Vulkan = "libvulkan1 mesa-vulkan-drivers vulkan-tools";
+
+    /// <summary>Where Arch's packages of thermi are built, from the AUR's PKGBUILD.</summary>
+    public const string Aur = "/home/builder/aur";
+
+    /// <summary>
+    /// Arch's packages of thermi built from the AUR's PKGBUILD, as a person builds them, by a user of their own: makepkg never
+    /// runs as root.
+    /// </summary>
+    public const string BuildsAur = $"useradd -m builder && cp -r {Container.Packages}/aur {Aur} && chown -R builder {Aur}"
+        + $" && su builder -c 'cd {Aur} && makepkg --nodeps --noconfirm'";
+
     // Every package a test installs from Debian or Ubuntu: one missing here fails its test, with no network to fetch it.
-    private const string Debs = "appstream libpam-systemd dbus-user-session apparmor python3-minimal";
+    private const string Debs = $"appstream {Sessions} apparmor python3-minimal";
 
     // On main, where .github/workflows/ci.yml sets THERMI_PREPARED_REFRESH, an image a week old is made again, so the tests
     // follow the distribution as it moves; one a mirror then fails to make again stays as it was.
@@ -63,7 +79,7 @@ internal static class Prepared
         Container.Fedora => Dnf("appstream util-linux python3"),
         Container.Arch => Pacman("appstream"),
         // The Vulkan layer's test runs on the oldest distribution alone.
-        Container.Ubuntu2404 => Apt($"{Debs} libvulkan1 mesa-vulkan-drivers vulkan-tools"),
+        Container.Ubuntu2404 => Apt($"{Debs} {Vulkan}"),
         _ => Apt(Debs),
     };
 
@@ -84,8 +100,8 @@ internal static class Prepared
         printf '%s\n' 'Acquire::Retries "0";' > /etc/apt/apt.conf.d/80thermi-tests
         """;
 
-    // Fedora's indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out
-    // and takes thermi's alone.
+    // Fedora's indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out and
+    // takes thermi's alone; each download is tried once, as no tries is dnf's "for ever".
     private static string Dnf(string packages) => $$"""
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
         dnf upgrade -y
@@ -97,18 +113,17 @@ internal static class Prepared
         done
         sed -i -e '/^metadata_expire=/d' -e '/^skip_if_unavailable=/d' \
             -e 's/^\[.*\]$/&\nmetadata_expire=-1\nskip_if_unavailable=True/' /etc/yum.repos.d/*.repo
-        sed -i 's/^retries=.*/retries=0/' /etc/dnf/dnf.conf
+        sed -i 's/^retries=.*/retries=1/' /etc/dnf/dnf.conf
         """;
 
-    // Arch's packages of thermi are built from the AUR's PKGBUILD, as a test builds them, for what they depend on; the
-    // builder goes after, as the test makes its own.
+    // Arch's packages of thermi are built as a test builds them, for what they depend on; the builder goes after, as the
+    // test makes its own.
     private static string Pacman(string packages) => $$"""
         pacman -Syu --noconfirm --needed systemd base-devel
         rm -rf /var/cache/pacman/pkg/*
         pacman -Sw --noconfirm {{packages}}
-        useradd -m builder && cp -r {{Container.Packages}}/aur /home/builder/aur && chown -R builder /home/builder/aur
-        su builder -c 'cd /home/builder/aur && makepkg --nodeps --noconfirm'
-        pacman -Uw --noconfirm /home/builder/aur/*-x86_64.pkg.tar.zst
+        {{BuildsAur}}
+        pacman -Uw --noconfirm {{Aur}}/*-x86_64.pkg.tar.zst
         userdel builder && rm -rf /home/builder
         """;
 
@@ -142,10 +157,11 @@ internal static class Prepared
 
     private static async Task BuildAsync(OwnSession session, string image, string recipe, string name)
     {
-        var pulled = await PulledAsync(session, image).ConfigureAwait(false);
         using var bound = new CancellationTokenSource(Bound.End, TimeProvider.System);
+        var pulled = false;
         try
         {
+            pulled = await PulledAsync(session, image, bound.Token).ConfigureAwait(false);
             await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
             {
                 await plain.MustAsync($"{Mirrors.Of(image)} && {recipe}", bound.Token).ConfigureAwait(false);
@@ -171,14 +187,14 @@ internal static class Prepared
     private static string Repository(string image) => $"thermi-tests/{image.Replace(':', '-')}-prepared";
 
     // The distribution's image, when the PC holds none yet: the run pulls it, and removes it once its image is made.
-    private static async Task<bool> PulledAsync(OwnSession session, string image)
+    private static async Task<bool> PulledAsync(OwnSession session, string image, CancellationToken cancel)
     {
-        if ((await session.RunAsync("docker", ["image", "inspect", image]).ConfigureAwait(false)).Exit == 0)
+        if ((await session.RunAsync("docker", ["image", "inspect", image], cancel: cancel).ConfigureAwait(false)).Exit == 0)
         {
             return false;
         }
 
-        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image]).ConfigureAwait(false);
+        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image], cancel: cancel).ConfigureAwait(false);
         return pulled.Exit == 0 ? true : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
     }
 
