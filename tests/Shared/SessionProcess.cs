@@ -15,9 +15,9 @@ internal sealed class SessionProcess
     public SessionProcess(Process process, string? program = null)
     {
         _process = process;
-        _program = program = Path.GetFileName(program ?? process.StartInfo.FileName);
-        Error = new Lines(process.StandardError, program);
-        Out = new Lines(process.StandardOutput, program, Error);
+        _program = Path.GetFileName(program ?? process.StartInfo.FileName);
+        Error = new Lines(process.StandardError, _program);
+        Out = new Lines(process.StandardOutput, _program, Error);
     }
 
     public Lines Out { get; }
