@@ -354,6 +354,7 @@ export type Problem = 'broken' | 'newer' | 'locked' | 'missing';
 
 export interface ProcessView {
   programs: ProgramView[];
+  kept: ProgramView[];
   sort: ProgramSort;
   measured: boolean;
   ownOnly: boolean;
@@ -366,6 +367,7 @@ export interface ProgramView {
   name: string;
   cpu: number;
   cpuText: string;
+  memory: number;
   memoryText: string;
   processes: number;
   kept?: KeptFromEnd;

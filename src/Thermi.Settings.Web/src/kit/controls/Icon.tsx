@@ -1,6 +1,7 @@
 import {
   AddRegular,
   ArrowClockwiseRegular,
+  ArrowDownRegular,
   ArrowRedoRegular,
   ArrowUndoRegular,
   CheckmarkCircleFilled,
@@ -31,6 +32,7 @@ import { makeStyles, mergeClasses } from '@fluentui/react-components';
 // Fluent's own icons, which its controls draw too, in the page's script: Windows' icon font is on no other OS.
 const icons = {
   add: AddRegular,
+  arrowDown: ArrowDownRegular,
   chevronDown: ChevronDownRegular,
   chevronUp: ChevronUpRegular,
   chevronRight: ChevronRightRegular,

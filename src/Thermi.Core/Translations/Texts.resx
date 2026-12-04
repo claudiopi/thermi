@@ -3213,8 +3213,11 @@
   <data name="KeptFromEnd.Raised" xml:space="preserve">
     <value>thermi runs as administrator</value>
   </data>
-  <data name="UiText.ProcessesSort" xml:space="preserve">
-    <value>Sort by</value>
+  <data name="UiText.ProcessesKept" xml:space="preserve">
+    <value>The system's and other users'</value>
+  </data>
+  <data name="UiText.ProcessesKeptHint" xml:space="preserve">
+    <value>Ending these would break the system or another user's work, so thermi doesn't offer it.</value>
   </data>
   <data name="ProgramSort.Cpu" xml:space="preserve">
     <value>CPU</value>

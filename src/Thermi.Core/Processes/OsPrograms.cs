@@ -76,6 +76,15 @@ public static class OsPrograms
         "node", "deno", "bun", "java", "javaw", "dotnet", "ruby", "perl", "php", "lua", "Rscript", "wscript", "cscript", "osascript",
     };
 
+    // What an app starts to draw its web pages, shared by many apps: each of its processes counts as the app that started it.
+    private static readonly HashSet<string> Runtimes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "msedgewebview2", "CefSharp.BrowserSubprocess",
+    };
+
+    /// <summary>Whether <paramref name="program"/> draws web pages for the app that started it, whose program its processes count as.</summary>
+    public static bool IsRuntime(string program) => Runtimes.Contains(program);
+
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
         Thermis.Contains(program) ? KeptFromEnd.Thermi

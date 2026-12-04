@@ -1,7 +1,8 @@
-/* The busiest programs: a table on a card, its numbers right-aligned in tabular figures so they hold still each second. */
+/* The busiest programs: tables on cards, their numbers right-aligned in tabular figures so they hold still each second. */
 
 .t-proc {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 14px;
   line-height: 20px;
@@ -9,7 +10,7 @@
 
 .t-proc th,
 .t-proc td {
-  height: 44px;
+  height: 48px;
   padding: 0 12px;
   text-align: left;
   white-space: nowrap;
@@ -32,11 +33,47 @@
 }
 
 .t-proc .t-proc-name {
-  width: 100%;
-  max-width: 0;
+  font-weight: 400;
+}
+
+/* Fixed columns, so the person's table and the kept one below line up. */
+.t-proc-col-share {
+  width: 172px;
+}
+
+.t-proc-col-count {
+  width: 96px;
+}
+
+.t-proc-col-end {
+  width: 232px;
+}
+
+.t-proc-name-in {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.t-proc-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 400;
+}
+
+/* A program's initial on its own hue: the eye finds each program again as the rows move. */
+.t-proc-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(var(--t-proc-hue) 62% 52%), hsl(calc(var(--t-proc-hue) + 40) 58% 40%));
 }
 
 .t-proc .t-proc-num {
@@ -44,24 +81,62 @@
   font-variant-numeric: tabular-nums;
 }
 
-.t-proc .t-proc-cpu {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.t-proc .t-proc-count {
+  color: var(--thermi-text2);
 }
 
-.t-proc-cpu-in {
+.t-proc-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.t-proc-sort:hover {
+  color: var(--colorNeutralForeground1);
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc-sort:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+.t-proc-sort[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--colorNeutralForeground1);
+}
+
+.t-proc-sort .t-proc-arrow {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  visibility: hidden;
+}
+
+.t-proc-sort[aria-pressed='true'] .t-proc-arrow {
+  visibility: visible;
+}
+
+.t-proc-share {
   vertical-align: middle;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-/* The share of the whole PC's CPU, as a thin bar in the accent, under its number. */
+/* A share of the whole PC, as a bar: the CPU's warns as thermi's pills do, the memory's in its own color. */
 .t-proc-bar {
   position: relative;
-  width: 64px;
-  height: 4px;
-  border-radius: 2px;
+  width: 88px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--thermi-card-stroke);
   overflow: hidden;
 }
@@ -69,22 +144,58 @@
 .t-proc-bar > span {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 2px;
-  background: var(--colorBrandBackground);
+  border-radius: 3px;
+  transition: width 0.4s ease-out;
 }
 
-.t-proc-cpu-text {
-  min-width: 40px;
+.t-proc-calm > span {
+  background: linear-gradient(90deg, var(--colorBrandBackground), var(--colorBrandForeground1));
+}
+
+.t-proc-warning > span {
+  background: var(--thermi-warning);
+}
+
+.t-proc-critical > span {
+  background: var(--thermi-critical);
+}
+
+.t-proc-memory > span {
+  background: linear-gradient(90deg, #7a5af8, #b692f6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-proc-bar > span {
+    transition: none;
+  }
+}
+
+.t-proc-share-text {
+  min-width: 56px;
 }
 
 .t-proc .t-proc-end {
   text-align: right;
-  min-width: 96px;
 }
 
 .t-proc-kept {
   font-size: 12px;
   color: var(--thermi-text2);
+}
+
+.t-proc-part {
+  margin-top: 28px;
+}
+
+.t-proc-part-title {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.t-proc-part .t-subtitle {
+  margin-bottom: 12px;
 }
 
 .t-proc-hidden {

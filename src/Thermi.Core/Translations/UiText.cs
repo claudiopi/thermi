@@ -402,6 +402,9 @@ public enum UiText
     /// <summary>The busiest's page where this OS's processes are not listed yet.</summary>
     ProcessesNone,
 
-    /// <summary>The busiest's choice of the measure they are sorted by.</summary>
-    ProcessesSort,
+    /// <summary>The heading of the busiest programs the person may not end, apart below theirs.</summary>
+    ProcessesKept,
+
+    /// <summary>Why the busiest under <see cref="ProcessesKept"/> offer no End.</summary>
+    ProcessesKeptHint,
 }

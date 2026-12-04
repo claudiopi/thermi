@@ -50,11 +50,12 @@ public static class BusyPrograms
         ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, ProgramSort by, int count = Listed, bool raised = false)
     {
         var earlier = before.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
+        var now = after.Processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
         var spent = between.TotalSeconds * Math.Max(1, after.Processors);
         var rows = after.Processes
             .Where(process => process.Id != 0)
-            .GroupBy(process => RowOf(process, os), Comparer(os))
-            .Select(row => Row(row.Key, [.. row], os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0))
+            .GroupBy(process => RowOf(process, AppOf(process, now, os), os), Comparer(os))
+            .Select(row => Row(row.Key, [.. row], AppOf(row.First(), now, os), os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0))
             .Where(row => row.Cpu > 0 || row.Memory > 0);
         var sorted = by == ProgramSort.Cpu
             ? rows.OrderByDescending(row => row.Cpu).ThenByDescending(row => row.Memory)
@@ -117,16 +118,36 @@ public static class BusyPrograms
     }
 
     // A row: the program's processes the person may end, and apart those they may not; a shell's process alone, with its id.
-    private static string RowOf(ListedProcess process, HostOs os)
+    // A web runtime's process is its app's.
+    private static string RowOf(ListedProcess process, ListedProcess app, HostOs os)
     {
-        var program = Shown(ProgramOf(process, os));
-        var named = OsPrograms.IsHost(program) ? $"{program} ({process.Id.ToString(CultureInfo.InvariantCulture)})" : program;
+        var program = Shown(ProgramOf(app, os));
+        var named = OsPrograms.IsHost(program) ? $"{program} ({app.Id.ToString(CultureInfo.InvariantCulture)})" : program;
         return process.Right == EndRight.Yours ? named : $"{named}\0";
     }
 
-    private static BusyProgram Row(string key, List<ListedProcess> processes, HostOs os, bool raised, Func<ListedProcess, double> share)
+    // The process whose program a process counts as: itself, or for a web runtime's, the first process up its parents that
+    // is no runtime's and started before it, as a parent whose id was given again since is not its.
+    private static ListedProcess AppOf(ListedProcess process, Dictionary<int, ListedProcess> now, HostOs os)
     {
-        var program = ProgramOf(processes[0], os);
+        var app = process;
+        for (var steps = 0; steps < now.Count && OsPrograms.IsRuntime(ProgramOf(app, os)); steps++)
+        {
+            if (!now.TryGetValue(app.Parent, out var parent) || parent.Started > app.Started || parent.Id == app.Id)
+            {
+                return app;
+            }
+
+            app = parent;
+        }
+
+        return app;
+    }
+
+    private static BusyProgram Row(
+        string key, List<ListedProcess> processes, ListedProcess app, HostOs os, bool raised, Func<ListedProcess, double> share)
+    {
+        var program = ProgramOf(app, os);
         var kept = processes.Min(process => OsPrograms.Kept(process, program, os));
         var why = raised ? KeptFromEnd.Raised : kept ?? (processes[0].Right == EndRight.NotYours ? KeptFromEnd.NotYours : null);
         return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(processes.Sum(share), 0, 100), processes.Sum(process => process.Memory), processes, why);

@@ -11,9 +11,6 @@ namespace Thermi.App.Processes;
 /// </summary>
 internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log)
 {
-    /// <summary>How many programs the page lists.</summary>
-    public const int Shown = 15;
-
     // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
@@ -33,8 +30,8 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var (before, from) = _last is { } last && time.GetElapsedTime(last.At, at) < Stale ? last : (now, at);
         _last = (now, at);
         var between = time.GetElapsedTime(from, at);
-        _count = BusyPrograms.Count(before, now, between, processes.Os, by, Shown, processes.Raised);
-        return ProcessView.Of(_count, by, between > TimeSpan.Zero, processes.Raised, format);
+        _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
+        return ProcessView.Of(_count, by, between > TimeSpan.Zero, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
     }
 
     /// <summary>
