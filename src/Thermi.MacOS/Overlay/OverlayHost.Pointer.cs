@@ -16,15 +16,16 @@ internal sealed partial class OverlayHost
     private List<PixelRect?> Boxes() => [.. _overlays.Select(overlay => overlay.Box)];
 
     // The pointer anywhere moves the fade of the overlays that fade near it, and whether each takes it there: a press that
-    // comes before thermi heard the move reaches what is under the overlay.
-    private void Pointer()
+    // comes before thermi heard the move reaches what is under the overlay. A pointer read where it lay still is no move, for
+    // a tooltip.
+    private void Pointer(bool moved = true)
     {
         _parts.Cursor = _screens.Thermi(NSEvent.CurrentMouseLocation);
         var overlays = Settings.Config.Overlays;
         var takes = false;
         for (var at = 0; at < _overlays.Count && at < overlays.Count; at++)
         {
-            _overlays[at].Over(_parts.Cursor);
+            _overlays[at].Over(_parts.Cursor, moved);
             _overlays[at].Fade(overlays[at]);
             takes |= _trace.On && NSApplication.SharedApplication.WindowWithWindowNumber((nint)_overlays[at].Window) is { IgnoresMouseEvents: false };
         }
@@ -49,6 +50,16 @@ internal sealed partial class OverlayHost
             .Select(window => string.Create(CultureInfo.InvariantCulture, $"level {window.Level} of {window.OwnerName} ({window.Owner})"));
         var said = string.Join(", ", windows);
         _parts.Log.PressedElsewhere(over + 1, through, said);
+    }
+
+    private void Escaped()
+    {
+        if (_overlays.Exists(overlay => overlay.Pointer.Pressed))
+        {
+            Log.Escaped();
+        }
+
+        _overlays.ForEach(overlay => overlay.Pointer.Cancel());
     }
 
     // A press began or ended: every overlay's tooltips wait, as the pointer's moves reach them all.
