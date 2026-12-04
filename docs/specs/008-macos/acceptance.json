@@ -90,7 +90,7 @@
       "covers": ["R18"],
       "description": "Given a session made for tests (a table of light, dark, another accent, Increase contrast, a theme Settings chose), when the window opens, the service stops and the person takes its fix, then the page follows the Mac's appearance, accent and contrast as on Windows, the service serves again with no prompt, and the start at login reads Open at login.",
       "check": "TheWindowFollowsTheMac",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A14",
@@ -104,7 +104,7 @@
       "covers": ["R19"],
       "description": "Given a session made for tests, when items' tray icons are shown and thermi restarts, then thermi's icon and each item show in the menu bar with their values, colors and menus, and are back after the restart.",
       "check": "MenuBarItemsShowOnMacOS",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A16",
@@ -146,7 +146,7 @@
       "covers": ["R24", "R11"],
       "description": "Given a session made for tests and the Dock at the bottom, when thermi runs (a table of an overlay snapped to the taskbar, one dropped onto the menu bar, a menu bar that starts hiding itself, one hidden before thermi starts, an overlay larger than its visible frame), then the one snapped to the taskbar shows just below the menu bar at its offset; the drop onto the menu bar is refused and the overlay shows where it was; with the menu bar hiding, thermi-cli's monitors follow it within a second and the overlay never sits in its band, even one thermi never saw shown; and the large one shows smaller, whole inside the visible frame.",
       "check": "TheMenuBarTakesTheTaskbarsPlaceOnMacOS",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A22",

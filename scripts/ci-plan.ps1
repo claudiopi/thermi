@@ -25,33 +25,61 @@ $everyJob = @('core', 'windows', 'windows-alone', 'linux-core', 'linux', 'macos'
 # path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
 $docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')
 # The page runs in every OS's settings window, in the installers and the .dmg a person tries, and Thermi.Tests replays its
-# oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly).
+# oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly), and
+# Thermi.Tests on macOS, which ci.yml skips.
 $pageJobs = $everyJob
 
-# What a pull request's file needs: docs, the page, or everything. Markdown outside src/ is read by the repo rules alone,
-# but the notices, which their own check reads; a project's README may be packed, as the SDK's is.
+# Code that runs on one OS alone, with the tests that run it there: a change to it alone runs that OS's jobs beside docs'.
+# A file of the tests the Linux and macOS tests share is both theirs. The MSIs are built of Windows' alone.
+$platformFiles = [ordered]@{
+    linux = @(
+        'src/Thermi.Linux/*', 'src/Thermi.Sensors.Linux/*', 'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'tests/Thermi.Linux.Tests/*', 'tests/Shared/*'
+    )
+    macos = @('src/Thermi.MacOS/*', 'src/Thermi.MacOS.Cli/*', 'src/Thermi.Sensors.MacOS/*', 'tests/Thermi.MacOS.Tests/*', 'tests/Shared/*')
+    windows = @('src/Thermi.Windows/*', 'src/Thermi.Sensors.Windows/*', 'src/Thermi.Trust/*', 'src/Thermi.Installer/*', 'tests/Thermi.Windows.Tests/*')
+}
+$platformJobs = @{ linux = @('linux'); macos = @('macos', 'macos-app'); windows = @('windows', 'windows-alone', 'msi') }
+
+# What a pull request's file needs: docs, the page, the OSes whose code alone it is, or everything. Markdown outside src/
+# is read by the repo rules alone, but the notices, which their own check reads; a project's README may be packed, as the
+# SDK's is; the test count is checked in Core's and the page's jobs. A file of one OS's code stays everything when it is a
+# project's, or when the projects' references say it reaches Thermi.Tests or another OS's tests (scripts/check-scope.ps1),
+# as a shared project's does.
 function Get-FileScope([string]$File) {
+    if ($File -eq 'tests/test-count.json') { return 'docs' }
     if ($File -like '*.md' -and $File -notlike 'src/*' -and -not (Test-Like $File $notices)) { return 'docs' }
     if ($File.StartsWith($page, [StringComparison]::Ordinal)) { return 'page' }
-    'all'
+    # A project's own file says what it compiles of another OS's, and links it no longer names would go unseen.
+    if ($File -like '*.csproj') { return 'all' }
+    $platforms = @($platformFiles.Keys | Where-Object { Test-Like $File $platformFiles[$_] })
+    if (-not $platforms) { return 'all' }
+    $reached = Get-Scope $root @($File)
+    $tests = @{ linux = $reached.LinuxTests; macos = $reached.MacTests; windows = $reached.WindowsTests }
+    # Thermi.Tests' own code runs on every OS, as the Windows tests' files it compiles do.
+    if ($reached.All -or $reached.CoreReached -or @($tests.Keys | Where-Object { $tests[$_] -and $_ -notin $platforms })) { return 'all' }
+    $platforms
 }
 
+# Docs, the page, everything, or the OSes whose code alone it changed, by name, as in linux,macos.
 function Get-PullRequestScope([string[]]$Files) {
     $scopes = @($Files | ForEach-Object { Get-FileScope $_ } | Select-Object -Unique)
-    if ($scopes -contains 'all' -or -not $Files) { 'all' }
+    $platforms = @($scopes | Where-Object { $_ -in $platformFiles.Keys })
+    if ($scopes -contains 'all' -or -not $Files -or ($scopes -contains 'page' -and $platforms)) { 'all' }
     elseif ($scopes -contains 'page') { 'page' }
+    elseif ($platforms) { ($platforms | Sort-Object) -join ',' }
     else { 'docs' }
 }
 
 function Get-Jobs([string]$Scope, [bool]$PullRequest) {
-    $jobs = switch ($Scope) {
-        'docs' { $docsJobs }
-        'page' { $pageJobs }
+    $jobs = switch -Regex ($Scope) {
+        '^docs$' { $docsJobs }
+        '^page$' { $pageJobs }
         # The run that checked the same tree stands for this one; the dashboard shows its results.
-        'none' { @('stats') }
+        '^none$' { @('stats') }
+        '^(linux|macos|windows)(,(linux|macos|windows))*$' { $docsJobs + @($Scope -split ',' | ForEach-Object { $platformJobs[$_] }) }
         default { $everyJob }
     }
-    @($jobs) + @(if ($PullRequest) { 'pr-title' })
+    @($everyJob | Where-Object { $_ -in $jobs }) + @(if ($PullRequest) { 'pr-title' })
 }
 
 # The pull request run that stands for this push to main: the last run on the head of the pull request it merged, green,
@@ -73,7 +101,7 @@ function Get-CheckedRun([string]$Sha) {
     if ($checked.base -ne 'main' -or $checked.tree -ne $tree) {
         return Skip "$($last.html_url) checked tree $($checked.tree) on $($checked.base), and main holds $tree"
     }
-    # A run of docs or of the page alone checked only what they reach: the rest stands on main's commit before, whose own
+    # A run of docs, of the page or of some OSes' code alone checked only what they reach: the rest stands on main's commit before, whose own
     # last run must have passed, or a break it had would look mended.
     if ($checked.scope -ne 'all') {
         $parent = git -C $root rev-parse "$Sha^"
@@ -111,7 +139,7 @@ elseif ($pullRequest) {
     if ($LASTEXITCODE -ne 0) { throw 'git cannot tell what the pull request changes.' }
     $scope = Get-PullRequestScope $files
     Write-Host "$($files.Count) files changed: $scope."
-    $files | ForEach-Object { Write-Host "  $_ ($(Get-FileScope $_))" }
+    $files | ForEach-Object { Write-Host "  $_ ($(@(Get-FileScope $_) -join ','))" }
 }
 elseif ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
     $source = Get-CheckedRun $env:GITHUB_SHA

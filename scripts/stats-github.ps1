@@ -123,8 +123,8 @@ Get-StatsBranch (Join-Path ([IO.Path]::GetTempPath()) 'stats-branch')
     jobs = $timed.Jobs
     wallSeconds = $timed.Wall
     results = $outcomes
-    # What the run's plan ran (scripts/ci-plan.ps1): all, docs, page, or none when another run stands for it; and what
-    # the results came from, that run's plan when one stands for it.
+    # What the run's plan ran (scripts/ci-plan.ps1): all, docs, page, the OSes whose code alone changed, as linux,macos,
+    # or none when another run stands for it; and what the results came from, that run's plan when one stands for it.
     plan = $env:PLAN
     checked = if ($standing) { $standing.checked ?? $standing.plan } else { $env:PLAN }
     passed = -not ($outcomes.Values | Where-Object { $_ -notin 'success', 'skipped' })

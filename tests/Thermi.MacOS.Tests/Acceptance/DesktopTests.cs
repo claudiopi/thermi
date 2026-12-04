@@ -61,11 +61,11 @@ public sealed partial class DesktopTests
     }
 
     [Theory(Timeout = Bound.Test)]
-    [InlineData(Look.Light, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
-    [InlineData(Look.Dark, Skip = "On GitHub's runner, the Mac's appearance set to Dark leaves the window and menu bar light; cause not found")]
+    [InlineData(Look.Light)]
+    [InlineData(Look.Dark)]
     [InlineData(Look.OtherAccent)]
     [InlineData(Look.IncreaseContrast)]
-    [InlineData(Look.ThemeChosen, Skip = "On GitHub's runner, two openings of one look differ by a level in some of the page's pixels; cause not found")]
+    [InlineData(Look.ThemeChosen)]
     public async Task TheWindowFollowsTheMac(Look row)
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -85,9 +85,10 @@ public sealed partial class DesktopTests
         await WindowPage.PressAsync(mac.Session, window, startIt, cancel);
         var status = JsonNode.Parse((await mac.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
 
-        // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws.
+        // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws. Each
+        // opening dithers the page's backdrop gradient anew, and the title bar's buttons, a level apart: the same look.
         Assert.Equal(row == Look.Dark, page.Brightness() < 128);
-        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain) > 0);
+        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain, levels: 1) > 0);
         Assert.Equal("running", (string?)status["service"]);
     }
 
@@ -233,7 +234,9 @@ public sealed partial class DesktopTests
         }
 
         // Apps read the appearance when the Mac says it changed, as System Settings does.
+        await Appearance.SetAsync(mac.Session, row is Look.Dark or Look.ThemeChosen, cancel);
         await mac.Session.RunAsync("notifyutil", ["-p", "AppleInterfaceThemeChangedNotification"], cancel: cancel);
         await mac.ThemeChangedAsync(cancel);
+        await mac.ThemeChangedAsync(cancel, "AppleColorPreferencesChangedNotification");
     }
 }
