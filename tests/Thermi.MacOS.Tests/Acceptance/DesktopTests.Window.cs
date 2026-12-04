@@ -203,6 +203,30 @@ public sealed partial class DesktopTests
         Assert.True(row != Look.Dark || changed.Brightness() < light.Brightness(), "The pills stayed light for the dark menu bar.");
     }
 
+    // thermi unregister ends every process of thermi's: the window opened from the Finder as the overlay runs, too.
+    [Fact(Timeout = Bound.Test)]
+    public async Task UnregisterEndsTheWindowOnMacOS()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
+        await mac.WriteSettingsAsync(ThermiConfig.New, cancel);
+        await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
+        var overlay = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
+        // Opened at once, while the overlay may still be starting, as a person double-clicks the app at login: the window
+        // comes all the same. Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth
+        // of a second, for a line's bound, for the window the overlay starts as the app asks it to.
+        await mac.Session.RunAsync("open", [Built.App], cancel: cancel);
+        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do pgrep -P {overlay} -x thermi && exit 0; sleep 0.1; done; exit 1"];
+        var started = await mac.Session.RunAsync("/bin/sh", wait, cancel: cancel);
+        Assert.True(started.Exit == 0, $"The overlay of launchd's agent, {overlay}, started no window in {Bound.Line.TotalSeconds:0} s.");
+        var window = int.Parse(started.Out.Trim(), CultureInfo.InvariantCulture);
+        using var running = Process.GetProcessById(window);
+        await mac.Session.RunAsync(Built.Thermi, ["unregister"], cancel: cancel);
+
+        await running.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
+        Assert.Equal(1, (await mac.Session.RunAsync("pgrep", ["-U", Environment.UserName, "-x", "thermi"], cancel: cancel)).Exit);
+    }
+
     [Fact(Timeout = Bound.Test)]
     public async Task TheLinkHearsOnlyThermiOnMacOS()
     {
