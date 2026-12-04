@@ -116,7 +116,7 @@ public sealed class RatchetTests : IDisposable
 
             public sealed class ByRow
             {
-                [Theory]
+                [Theory(DisplayName = "a (b)")]
                 [InlineData(1, Skip = "Waiting for its code")]
                 [InlineData(2)]
                 public void Rows(int row) => Assert.True(row > 0);
@@ -183,10 +183,10 @@ public sealed class RatchetTests : IDisposable
         {
             "skipped as a whole, beside a skipped fact" => Listed("Whole", "Rows", "Waiting", null) + ", " + Listed("Whole", "One", "Waiting", null),
             "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", null, "a (b)"),
-            "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
+            "skipped row by row" => Listed("ByRow", "Rows", "Waiting", null, "a (b)(row: 1)") + ", " + Listed("ByRow", "Rows", null, null, "a (b)(row: 2)"),
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
             "not enumerated at discovery" => Listed("Late", "Spelled", null, null),
-            // As xUnit lists either, unskipped: named with its data, which no source can tell apart.
+            // xUnit lists one row of either Twice named with its data, unskipped; no source can tell the two apart.
             "enumerated, of one row, declared in two namespaces" => Listed("Twice", "Rows", null, "row: 1"),
             "not enumerated at discovery, of an attribute of its own" => Listed("Own", "Sta", null, null),
             "not enumerated at discovery, with member data" => Listed("Members", "Rows", null, null),
