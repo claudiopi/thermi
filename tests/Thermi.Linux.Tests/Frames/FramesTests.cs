@@ -70,7 +70,7 @@ public sealed class FramesTests
         var rates = await layer.RatesOfAsync(process, 7, cancel);
         var (presents, unlike, _, error) = await LayerRun.EndOfAsync(game, cancel);
 
-        Assert.Contains(rates, rate => Math.Abs(rate.Fps - Rate) <= 1 && rate.FrameTime > 0 && rate.OnePercentLow > 0 && rate.PointOnePercentLow > 0);
+        Assert.Contains(rates, rate => IsTheGames(rate, Rate) && rate.FrameTime > 0 && rate.OnePercentLow > 0 && rate.PointOnePercentLow > 0);
         Assert.Equal(0, unlike);
         Assert.Equal((long)(Rate * 8), presents);
         Assert.True(beside != Beside.MangoHud || error.Contains("MANGOHUD", StringComparison.Ordinal), "MangoHud's layer was not loaded.");
@@ -136,7 +136,7 @@ public sealed class FramesTests
         Assert.True(longest < 1_000_000, $"A present took {longest} µs.");
         var stayedOut = meets is Meets.Switch or Meets.OwnFolder or Meets.Compositor or Meets.LateSandbox;
         Assert.True(
-            (counts && !stayedOut) == rates.Any(rate => Math.Abs(rate.Fps - counted) <= 1),
+            (counts && !stayedOut) == rates.Any(rate => IsTheGames(rate, counted)),
             $"The service read {string.Join(", ", rates.Select(rate => rate.Fps.ToString("0.#", CultureInfo.InvariantCulture)))}.");
         if (meets == Meets.Squatter)
         {
@@ -174,7 +174,7 @@ public sealed class FramesTests
 
         Assert.True(clients.Exit == 0, clients.Error);
         Assert.Equal(FrameClients.Expected(client), clients.Out.Trim().Split('\n')[^1]);
-        Assert.Contains(rates, rate => rate.Process == process && Math.Abs(rate.Fps - Rate) <= 1);
+        Assert.Contains(rates, rate => rate.Process == process && IsTheGames(rate, Rate));
         // One message of the layer's batch every 50 ms at most. A second counts what the pace read since the last closed, which
         // a connection behind may have moved back by MostHeld, and what it read in the lag before, one more message each,
         // whose times may fall in either; over its length, half a second at least however late the service reads.
@@ -231,6 +231,10 @@ public sealed class FramesTests
 
         return other;
     }
+
+    // A second whose edge falls on the game's presents holds one frame more or less of each of its threads, which the
+    // presenter's set off in step; and half a frame more for a present that wakes late against that edge.
+    private static bool IsTheGames(FrameRate rate, double fps) => Math.Abs(rate.Fps - fps) <= (fps / Rate) + 0.5;
 
     // Unpaced long enough to fill the socket's queue where nothing reads it, or for the service to die mid-game once it
     // tells the game's rate, which a slow runner tells late.
