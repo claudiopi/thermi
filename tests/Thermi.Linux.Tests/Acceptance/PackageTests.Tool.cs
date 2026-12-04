@@ -131,7 +131,7 @@ public sealed partial class PackageTests
         };
 
         // Debian names a package's architecture amd64, Fedora x86_64; a file, with its libraries from the distribution's
-        // repositories, or from what the PC already holds once its network is cut. thermi takes thermi-sensors' place,
+        // repositories, or from what the PC already holds once what the package tool downloaded is gone. thermi takes thermi-sensors' place,
         // which apt does by itself and dnf once allowed to remove a package that conflicts.
         public string Install(string package, bool offline = false) => Format switch
         {

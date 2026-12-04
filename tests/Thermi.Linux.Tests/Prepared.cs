@@ -1,0 +1,159 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Thermi.Linux.Tests;
+
+/// <summary>
+/// A distribution's image as the tests' containers boot from it, with no network: its packages up to date, systemd, the
+/// package tool's indexes, and, downloaded but not installed, every package a test installs and what thermi's packages
+/// depend on and recommend, so a test installs them as a PC does, from the distribution's own files. Made once from the
+/// distribution's mirrors and kept on the PC under a name of what it holds, which the CI's cache keeps between runs: a
+/// mirror is asked only by the run that makes one, when its recipe or what thermi's packages declare changed.
+/// </summary>
+internal static class Prepared
+{
+    // What thermi's packages depend on and recommend, which an image downloads: one changed makes another image.
+    private static readonly string[] Declared =
+    [
+        Path.Combine("src", "Thermi.Linux", "Packaging", "nfpm.yaml"),
+        Path.Combine("src", "Thermi.Sensors.Linux", "Packaging", "nfpm.yaml"),
+        Path.Combine("src", "Thermi.Linux", "Packaging", "PKGBUILD"),
+    ];
+
+    // Every package a test installs from Debian or Ubuntu: one missing here fails its test, with no network to fetch it.
+    private const string Debs = "appstream libpam-systemd dbus-user-session apparmor python3-minimal";
+
+    private static readonly Dictionary<string, Task<string>> Made = new(StringComparer.Ordinal);
+
+    private static readonly Lock Making = new();
+
+    /// <summary>
+    /// The name of <paramref name="image"/>'s prepared image, made first when the PC holds none of its recipe; the run's
+    /// tests of one distribution wait on the same.
+    /// </summary>
+    public static Task<string> OfAsync(string image, CancellationToken cancel)
+    {
+        lock (Making)
+        {
+            if (!Made.TryGetValue(image, out var made))
+            {
+                // The run's, not the first test's: another of the distribution's tests may wait on it after that one gave up.
+                made = Task.Run(() => MakeAsync(image), CancellationToken.None);
+                Made[image] = made;
+            }
+
+            return made.WaitAsync(cancel);
+        }
+    }
+
+    private static string Recipe(string image) => image switch
+    {
+        Container.Fedora => Dnf("appstream util-linux python3"),
+        Container.Arch => Pacman("appstream"),
+        // The Vulkan layer's test runs on the oldest distribution alone.
+        Container.Ubuntu2404 => Apt($"{Debs} libvulkan1 mesa-vulkan-drivers vulkan-tools"),
+        _ => Apt(Debs),
+    };
+
+    // Debian's and Ubuntu's images delete what apt downloaded after each install. Upgraded first, a test's upgrade has only
+    // thermi's to take; with no network, an update tries each mirror once and keeps the indexes it holds.
+    private static string Apt(string packages) => $$"""
+        export DEBIAN_FRONTEND=noninteractive
+        rm -f /etc/apt/apt.conf.d/docker-clean
+        apt-get update
+        apt-get upgrade -y
+        apt-get install -y systemd
+        apt-get install -y --download-only {{packages}}
+        for package in thermi-sensors thermi; do
+            apt-get install -y --download-only $(ls {{Container.Packages}}/${package}_[0-9]*_amd64.deb)
+        done
+        printf '%s\n' 'Acquire::Retries "0";' > /etc/apt/apt.conf.d/80thermi-tests
+        """;
+
+    // Fedora's indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out
+    // and takes thermi's alone.
+    private static string Dnf(string packages) => $$"""
+        printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
+        dnf upgrade -y
+        dnf install -y systemd
+        dnf install -y --downloadonly {{packages}}
+        for package in thermi-sensors thermi; do
+            dnf install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
+        done
+        sed -i -e '/^metadata_expire=/d' -e '/^skip_if_unavailable=/d' \
+            -e 's/^\[.*\]$/&\nmetadata_expire=-1\nskip_if_unavailable=True/' /etc/yum.repos.d/*.repo
+        sed -i 's/^retries=.*/retries=0/' /etc/dnf/dnf.conf
+        """;
+
+    // Arch's packages of thermi are built from the AUR's PKGBUILD, as a test builds them, for what they depend on; the
+    // builder goes after, as the test makes its own.
+    private static string Pacman(string packages) => $$"""
+        pacman -Syu --noconfirm --needed systemd base-devel
+        pacman -Sw --noconfirm {{packages}}
+        useradd -m builder && cp -r {{Container.Packages}}/aur /home/builder/aur && chown -R builder /home/builder/aur
+        su builder -c 'cd /home/builder/aur && makepkg --nodeps --noconfirm'
+        pacman -Uw --noconfirm /home/builder/aur/*-x86_64.pkg.tar.zst
+        userdel builder && rm -rf /home/builder
+        """;
+
+    private static async Task<string> MakeAsync(string image)
+    {
+        var recipe = Recipe(image).ReplaceLineEndings("\n");
+        var held = string.Join('\0', [image, recipe, .. Declared.Select(file => File.ReadAllText(Path.Combine(Built.Root, file)).ReplaceLineEndings("\n"))]);
+        var name = $"{Repository(image)}:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(held)))[..16]}";
+        await using var session = new OwnSession();
+        if ((await session.RunAsync("docker", ["image", "inspect", name]).ConfigureAwait(false)).Exit == 0)
+        {
+            return name;
+        }
+
+        var pulled = await PulledAsync(session, image).ConfigureAwait(false);
+        using var bound = new CancellationTokenSource(Bound.End, TimeProvider.System);
+        try
+        {
+            await using (var plain = await Container.IdleAsync(session, image, session.Home, bound.Token).ConfigureAwait(false))
+            {
+                await plain.MustAsync($"{Mirrors.Of(image)} && {recipe}", bound.Token).ConfigureAwait(false);
+                await plain.CommitAsync(name, bound.Token).ConfigureAwait(false);
+            }
+
+            await DropOlderAsync(session, image, name).ConfigureAwait(false);
+            return name;
+        }
+        catch (OperationCanceledException late) when (bound.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"{image}'s image was not prepared within {Bound.End}.", late);
+        }
+        finally
+        {
+            if (pulled)
+            {
+                await session.RunAsync("docker", ["rmi", image]).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static string Repository(string image) => $"thermi-tests/{image.Replace(':', '-')}-prepared";
+
+    // The distribution's image, when the PC holds none yet: the run pulls it, and removes it once its image is made.
+    private static async Task<bool> PulledAsync(OwnSession session, string image)
+    {
+        if ((await session.RunAsync("docker", ["image", "inspect", image]).ConfigureAwait(false)).Exit == 0)
+        {
+            return false;
+        }
+
+        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image]).ConfigureAwait(false);
+        return pulled.Exit == 0 ? true : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
+    }
+
+    // What an older recipe made, which no test boots again; one another run's container still uses, docker keeps.
+    private static async Task DropOlderAsync(OwnSession session, string image, string name)
+    {
+        var listed = await session.RunAsync("docker", ["image", "ls", "--format", "{{.Repository}}:{{.Tag}}", Repository(image)]).ConfigureAwait(false);
+        foreach (var older in listed.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(tag => tag != name))
+        {
+            await session.RunAsync("docker", ["rmi", older]).ConfigureAwait(false);
+        }
+    }
+}

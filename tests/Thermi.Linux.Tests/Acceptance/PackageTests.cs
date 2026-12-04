@@ -131,13 +131,13 @@ public sealed partial class PackageTests
         // install, as a reinstall lays the file down as root's again.
         var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
-        // Installed again with the network cut, once its libraries are on the PC, it downloads nothing.
+        // Installed again once what the package tool downloaded is gone, from the libraries on the PC alone.
         await pc.MustAsync(tool.Remove(), cancel);
         var left = await pc.RunAsync("systemctl is-active thermi-sensors.socket thermi-sensors.service || true; pgrep -x thermi-sensors || true", cancel);
         var fallback = await pc.RunAsync($"systemctl --user --machine=person@ is-active {Fallback}", cancel);
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
         var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension} 2>/dev/null || true", cancel);
-        await pc.OfflineAsync(cancel);
+        await pc.ForgetDownloadsAsync(cancel);
         await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
