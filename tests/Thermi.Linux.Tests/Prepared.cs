@@ -100,20 +100,23 @@ internal static class Prepared
         printf '%s\n' 'Acquire::Retries "0";' > /etc/apt/apt.conf.d/80thermi-tests
         """;
 
-    // dnf says only what went wrong, which the progress of each download would push out of a failure's message. Fedora's
-    // indexes never expire, and an upgrade's refresh, which finds no mirror, leaves Fedora's repositories out and
-    // takes thermi's alone; each download is tried once, as no tries is dnf's "for ever".
+    // Fedora's repositories, which dnf5 reads from its own folder and the one before it, never expire, and an upgrade's
+    // refresh, which finds no mirror, leaves them out and takes thermi's alone, through an override of each by its name,
+    // which thermi's repository added later is not; each download is tried once, as no tries is dnf's "for ever".
     private static string Dnf(string packages) => $$"""
         printf 'keepcache=True\n' >> /etc/dnf/dnf.conf
-        dnf -q upgrade -y
-        dnf -q install -y systemd
+        dnf upgrade -y
+        dnf install -y systemd
         dnf clean packages
-        dnf -q install -y --downloadonly {{packages}}
+        dnf install -y --downloadonly {{packages}}
         for package in thermi-sensors thermi; do
-            dnf -q install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
+            dnf install -y --downloadonly $(ls {{Container.Packages}}/${package}-[0-9]*.x86_64.rpm)
         done
-        sed -i -e '/^metadata_expire=/d' -e '/^skip_if_unavailable=/d' \
-            -e 's/^\[.*\]$/&\nmetadata_expire=-1\nskip_if_unavailable=True/' /etc/yum.repos.d/*.repo
+        mkdir -p /etc/dnf/repos.override.d
+        for repo in $({ cat /usr/share/dnf5/repos.d/*.repo /etc/yum.repos.d/*.repo 2>/dev/null || true; } | sed -n 's/^\[\(.*\)\]$/\1/p'); do
+            printf '[%s]\nmetadata_expire=-1\nskip_if_unavailable=True\n' "$repo"
+        done > /etc/dnf/repos.override.d/80-thermi-tests.repo
+        test -s /etc/dnf/repos.override.d/80-thermi-tests.repo
         sed -i 's/^retries=.*/retries=1/' /etc/dnf/dnf.conf
         """;
 
