@@ -32,7 +32,7 @@ internal interface IMenuHost
     /// <summary>Opens the window on an overlay's Size row.</summary>
     void OpenSize(int overlay);
 
-    /// <summary>The sensors' start, the system monitor, or an overlay's picture copied, as the desktop has them.</summary>
+    /// <summary>The sensors' start, the busiest processes, or an overlay's picture copied, as the desktop has them.</summary>
     void Reach(MenuEntry entry, int overlay);
 
     void UndoGesture(int overlay);
@@ -64,7 +64,7 @@ internal static class MenuChoices
             case MenuEntry.SizeCustom:
                 host.OpenSize(target ?? 0);
                 break;
-            case MenuEntry.StartSensors or MenuEntry.TaskManager or MenuEntry.CopyImage:
+            case MenuEntry.StartSensors or MenuEntry.CopyImage or MenuEntry.Busiest:
                 host.Reach(row.Entry, target ?? 0);
                 break;
             case MenuEntry.ShowOverlays or MenuEntry.HideOverlays:

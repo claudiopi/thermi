@@ -14,9 +14,10 @@ namespace Thermi.Linux.Overlay;
 /// <summary>
 /// The pointer on one overlay, as the surfaces tell it: a press holds it, a move past the drag distance drags it, a hold
 /// on a pill lifts the pill, the release drops what is held, Esc or another grab puts it back, a click selects in the open
-/// window, a double-click opens it, the right button's release opens the menu, and Ctrl and the wheel resize it. What each
-/// does is App's <see cref="OverlayPress"/>, as on Windows; this says where the pointer is, moves what it drags, and
-/// tells the tooltips, the window and the pointer's shape where it rests.
+/// window and on the CPU's or the memory's pill opens the busiest, a double-click opens the window, the right button's
+/// release opens the menu, and Ctrl and the wheel resize it. What each does is App's <see cref="OverlayPress"/>, as on
+/// Windows; this says where the pointer is, moves what it drags, and tells the tooltips, the window and the pointer's
+/// shape where it rests.
 /// </summary>
 internal sealed class OverlayPointer : IPressHost, IDisposable
 {
@@ -221,6 +222,7 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
 
         Let();
         _clicked = null;
+        _parts.Busiest.Cancel();
         if (!_press.DoubleClickedCorner(overlay, Drawn, Scale, at.Corner))
         {
             _parts.OpenSettings(_shown.Overlay, ItemAt(at.Cursor), time);
@@ -252,8 +254,10 @@ internal sealed class OverlayPointer : IPressHost, IDisposable
         var dragged = Snaps.Dragged(press, cursor, Distance(screens), overlay.Locked) is not null;
         if (!dragged)
         {
+            var item = ItemAt(cursor);
             _parts.Channel.Click = time;
-            _parts.Window.Selected(new Select(_shown.Overlay + 1, ItemAt(cursor), SelectHow.Click));
+            _parts.Window.Selected(new Select(_shown.Overlay + 1, item, SelectHow.Click));
+            _parts.Busiest.Click(_index, overlay, item, _press.Drag?.Lifted == true);
         }
 
         var written = _press.Release(press, Distance(screens));

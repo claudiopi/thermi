@@ -313,6 +313,6 @@ internal static class Program
         return await ThermiLog.RunLoggedAsync(
             logs.CreateLogger("Thermi.Ui"),
             () => WindowProcess.RunAsync(
-                request.Overlay, WindowEnvironment.Of(logs, time), request.Pseudo, time, request.Item, (request.SizeRow, request.Welcome)));
+                request.Overlay, WindowEnvironment.Of(logs, time), request.Pseudo, time, request.Item, (request.How, request.Welcome)));
     }
 }

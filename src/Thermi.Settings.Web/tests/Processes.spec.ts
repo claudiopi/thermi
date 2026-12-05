@@ -1,0 +1,72 @@
+import type { ProgramView, SystemMonitor } from '../src/bridge/bridge.g';
+import { axeViolations, expect, fakeOf, fakeState, openWindow, setFake, test, text } from './fakeBridge';
+
+const program = (name: string, cpu: number, more: Partial<ProgramView> = {}): ProgramView => ({
+  name,
+  cpu,
+  cpuText: `${cpu} %`,
+  memory: cpu / 2,
+  memoryText: '0.5 GB',
+  processes: 1,
+  ...more,
+});
+
+// The busiest page as C# answers it: a browser, a shell's two processes joined in a row that opens, and the system's kept
+// apart. Its rows read, sort by a header's click, open the shell's, and an End asks first and says how it went; axe finds
+// nothing wrong.
+test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
+  const shells = [program('node (1)', 2, { shown: '1' }), program('node (2)', 1, { shown: '2' })];
+  const state = fakeState({
+    processes: {
+      programs: [program('chrome', 30, { processes: 12 }), program('node', 3, { processes: 2, instances: shells })],
+      kept: [program('svchost', 4, { kept: 'os-needs', processes: 40 })],
+      sort: 'cpu',
+      measured: true,
+      ownOnly: false,
+      raised: false,
+    },
+  });
+  await openWindow(page, state);
+  await page.getByRole('navigation').getByRole('treeitem', { name: text('ProcessText.ProcessesPage') }).click();
+  const main = page.getByRole('main');
+
+  const busiest = main.getByRole('table', { name: text('ProcessText.ProcessesPage') });
+  await expect(busiest.getByRole('row', { name: /chrome/ })).toBeVisible();
+  await expect(main.getByRole('table', { name: text('ProcessText.ProcessesKept') }).getByRole('row', { name: /svchost/ })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+
+  await busiest.getByRole('button', { name: text('ProcessText.ProcessName') }).click();
+  await expect(busiest.getByRole('columnheader', { name: text('ProcessText.ProcessName') })).toHaveAttribute('aria-sort', 'ascending');
+
+  const opens = busiest.getByRole('button', { name: text('ProcessText.ProcessesExpand', 'node') });
+  await opens.click();
+  await expect(opens).toHaveAttribute('aria-expanded', 'true');
+  await expect(busiest.getByRole('row', { name: /node \(2\)/ })).toBeVisible();
+
+  await busiest.getByRole('button', { name: text('ProcessText.EndProgramLabel', 'chrome') }).click();
+  const asked = page.getByRole('alertdialog', { name: text('ProcessText.EndProgramTitle', 'chrome') });
+  await asked.getByRole('button', { name: text('ProcessText.EndProgram') }).click();
+  await expect(page.getByText(text('ProcessText.EndGone', 'chrome'))).toBeVisible();
+});
+
+// The OS's own monitor opens from the page by its OS's name for it, where C# finds one; where it finds none, the page offers
+// no monitor of any name, once its list shows. The page asks C# each time it shows.
+test('ThePageOpensTheOsMonitor', async ({ page }) => {
+  const names = [text('SystemMonitor.TaskManager'), text('SystemMonitor.ActivityMonitor'), text('SystemMonitor.SystemMonitor')];
+  const processes = { programs: [program('Safari', 9)], kept: [], sort: 'cpu' as const, measured: true, ownOnly: true, raised: false };
+  const tree = page.getByRole('navigation');
+  const shown = async (systemMonitor: SystemMonitor | null): Promise<void> => {
+    await setFake(page, { systemMonitor });
+    await tree.getByRole('treeitem', { name: text('ProcessText.ProcessesPage') }).click();
+    await expect(page.getByRole('main').getByRole('row', { name: /Safari/ })).toBeVisible();
+  };
+  await openWindow(page, fakeState({ processes }));
+
+  await shown(null);
+  for (const name of names) await expect(page.getByRole('main').getByRole('button', { name })).toHaveCount(0);
+
+  await tree.getByRole('treeitem').first().click();
+  await shown('activity-monitor');
+  await page.getByRole('main').getByRole('button', { name: text('SystemMonitor.ActivityMonitor') }).click();
+  await expect.poll(async () => (await fakeOf(page)).monitorOpened).toBe(1);
+});

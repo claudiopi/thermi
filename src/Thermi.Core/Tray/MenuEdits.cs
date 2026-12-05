@@ -27,9 +27,9 @@ public static class MenuEdits
                 StyleEdits.Choose(config, at, look).Config,
             MenuEntry.Size or MenuEntry.Bigger or MenuEntry.Smaller when row.Size is { } size => config => OverlayEdits.SetSize(config, at, size).Config,
             MenuEntry.SettingsBroken or MenuEntry.StartSensors or MenuEntry.ShowOverlays or MenuEntry.UndoGesture or MenuEntry.Settings
-                or MenuEntry.TaskManager or MenuEntry.CopyImage or MenuEntry.HideOverlays or MenuEntry.ResetMinMax or MenuEntry.Overlay
+                or MenuEntry.CopyImage or MenuEntry.HideOverlays or MenuEntry.ResetMinMax or MenuEntry.Overlay
                 or MenuEntry.Update or MenuEntry.Exit or MenuEntry.EditItem or MenuEntry.Separate or MenuEntry.GraphOwn or MenuEntry.SeparateFull
-                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar => null,
+                or MenuEntry.SizeCustom or MenuEntry.SizeOnTaskbar or MenuEntry.Busiest => null,
             _ => null,
         };
 }

@@ -2556,9 +2556,6 @@
   <data name="ChangedField.Fade" xml:space="preserve">
     <value>Atenuar cerca del puntero</value>
   </data>
-  <data name="MenuEntry.TaskManager" xml:space="preserve">
-    <value>Abrir el Administrador de tareas</value>
-  </data>
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copiar como imagen</value>
   </data>
@@ -2578,10 +2575,10 @@
     <value>Limitando su velocidad: {0}, bajo su reloj base de {1}, a {2}.</value>
   </data>
   <data name="OverlayText.BusiestCpu" xml:space="preserve">
-    <value>Lo que más la usa ahora: {0}, {1} de la CPU. Abre el Administrador de tareas desde el menú de la superposición.</value>
+    <value>Lo que más la usa ahora: {0}, {1} de la CPU. Abre Procesos… desde el menú de la superposición.</value>
   </data>
   <data name="OverlayText.BusiestGpu" xml:space="preserve">
-    <value>Lo que más la usa ahora: {0}, {1} de la GPU. Abre el Administrador de tareas desde el menú de la superposición.</value>
+    <value>Lo que más la usa ahora: {0}, {1} de la GPU. Abre Procesos… desde el menú de la superposición.</value>
   </data>
   <data name="OverlayText.MinTag" xml:space="preserve">
     <value>mín</value>
@@ -3288,5 +3285,99 @@
   </data>
   <data name="AgentText.FramesConsoleFix" xml:space="preserve">
     <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que pare la consola, para que thermi lea el servicio de sensores.</value>
+  </data>
+  <data name="MenuEntry.Busiest" xml:space="preserve">
+    <value>Procesos…</value>
+  </data>
+  <data name="ProcessText.ProcessesPage" xml:space="preserve">
+    <value>Procesos más ocupados</value>
+  </data>
+  <data name="ProcessText.ProcessesHint" xml:space="preserve">
+    <value>Lo que más usa el procesador y la memoria ahora mismo, leído cada segundo mientras esta página está abierta.</value>
+  </data>
+  <data name="ProcessText.ProcessName" xml:space="preserve">
+    <value>Programa</value>
+  </data>
+  <data name="ProcessText.ProcessCpu" xml:space="preserve">
+    <value>CPU</value>
+    <comment>A label, written alike.</comment>
+  </data>
+  <data name="ProcessText.ProcessMemory" xml:space="preserve">
+    <value>Memoria</value>
+  </data>
+  <data name="ProcessText.ProcessCount" xml:space="preserve">
+    <value>Procesos</value>
+  </data>
+  <data name="ProcessText.EndProgram" xml:space="preserve">
+    <value>Terminar</value>
+  </data>
+  <data name="ProcessText.EndProgramLabel" xml:space="preserve">
+    <value>Terminar {0}</value>
+  </data>
+  <data name="ProcessText.EndProgramTitle" xml:space="preserve">
+    <value>¿Terminar {0}?</value>
+  </data>
+  <data name="ProcessText.EndProgramText" xml:space="preserve">
+    <value>{0} y todos los procesos que inició terminan ahora. Se pierde lo que no esté guardado.</value>
+  </data>
+  <data name="ProcessText.Ended" xml:space="preserve">
+    <value>{0} terminó.</value>
+  </data>
+  <data name="ProcessText.EndNotAll" xml:space="preserve">
+    <value>thermi no pudo terminar {0} de los procesos de {1}.</value>
+  </data>
+  <data name="ProcessText.EndGone" xml:space="preserve">
+    <value>{0} ya no está corriendo.</value>
+  </data>
+  <data name="ProcessText.ProcessesOwnOnly" xml:space="preserve">
+    <value>Solo se listan tus propios procesos.</value>
+  </data>
+  <data name="ProcessText.ProcessesRaised" xml:space="preserve">
+    <value>thermi corre como administrador o root, así que no termina nada.</value>
+  </data>
+  <data name="ProcessText.ProcessesNone" xml:space="preserve">
+    <value>thermi todavía no puede listar los procesos de este sistema.</value>
+  </data>
+  <data name="KeptFromEnd.OsNeeds" xml:space="preserve">
+    <value>El sistema lo necesita</value>
+  </data>
+  <data name="KeptFromEnd.Thermi" xml:space="preserve">
+    <value>Lo termina Salir de thermi</value>
+  </data>
+  <data name="KeptFromEnd.NotYours" xml:space="preserve">
+    <value>De otro usuario o de un administrador</value>
+  </data>
+  <data name="KeptFromEnd.Raised" xml:space="preserve">
+    <value>thermi corre como administrador o root</value>
+  </data>
+  <data name="ProcessText.ProcessesExpand" xml:space="preserve">
+    <value>Mostrar cada proceso de {0}</value>
+  </data>
+  <data name="ProcessText.EndAll" xml:space="preserve">
+    <value>Terminar todos</value>
+  </data>
+  <data name="ProcessText.EndAllLabel" xml:space="preserve">
+    <value>Terminar todos los de {0}</value>
+  </data>
+  <data name="ProcessText.EndAllTitle" xml:space="preserve">
+    <value>¿Terminar todos los {0}?</value>
+  </data>
+  <data name="ProcessText.EndAllText" xml:space="preserve">
+    <value>Sus {0} procesos, y todo lo que iniciaron, terminan ahora. Se pierde lo que no esté guardado.</value>
+  </data>
+  <data name="SystemMonitor.TaskManager" xml:space="preserve">
+    <value>Abrir el Administrador de tareas</value>
+  </data>
+  <data name="SystemMonitor.ActivityMonitor" xml:space="preserve">
+    <value>Abrir el Monitor de Actividad</value>
+  </data>
+  <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
+    <value>Abrir el monitor del sistema</value>
+  </data>
+  <data name="ProcessText.ProcessesKept" xml:space="preserve">
+    <value>Del sistema y de otros usuarios</value>
+  </data>
+  <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
+    <value>Son del sistema, de otro usuario o del propio thermi: terminarlos podría romper el sistema o el trabajo de alguien, por eso thermi no lo ofrece.</value>
   </data>
 </root>

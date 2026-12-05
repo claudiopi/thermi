@@ -271,11 +271,11 @@ internal sealed partial class OverlayWindow : IDisposable
                 Dropped(false);
                 return true;
             case MouseAction.Open when !_gestures.DoubleClickedCorner(overlay, Painted, WindowPosition()):
-                _actions.Lock.DoubleClicked();
+                _actions.DoubleClicked();
                 _actions.OpenSettings(Shown.Overlay, ItemAt(_actions.Cursor()));
                 return true;
             case MouseAction.Open:
-                _actions.Lock.DoubleClicked();
+                _actions.DoubleClicked();
                 return true;
             case MouseAction.None when message == PInvoke.WM_MOUSEMOVE:
                 Point(ItemAt(_actions.Cursor()));
@@ -342,6 +342,7 @@ internal sealed partial class OverlayWindow : IDisposable
         }
 
         _actions.Select(new Select(Shown.Overlay + 1, item, SelectHow.Click));
+        _actions.PillClicked(_index, overlay, item, _gestures.Drag?.Lifted == true);
         return true;
     }
 
@@ -395,6 +396,4 @@ internal sealed partial class OverlayWindow : IDisposable
 
     /// <summary>The overlay as last painted, afresh without what only the window or a broken file adds; "Sensors stopped" while they are.</summary>
     internal Bitmap? Picture() => Painted is { } painted && _scene is not null ? painted.Picture(Translations.Of(OverlayText.SensorsStopped)) : null;
-
-    internal void UndoGesture() => _gestures.Undo();
 }

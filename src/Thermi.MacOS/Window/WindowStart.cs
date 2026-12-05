@@ -108,7 +108,7 @@ internal static partial class WindowStart
             Load = token => CpuLoad.Start(Environment.ProcessPath ?? "thermi", CpuLoad.Arguments((int)Core.Sensors.FanFinder.MaxRun.TotalSeconds), token),
             Pseudo = request.Pseudo,
             Item = request.Item,
-            SizeRow = request.SizeRow,
+            How = request.How,
             Welcome = request.Welcome,
         };
 
@@ -212,9 +212,9 @@ internal static partial class WindowStart
             return;
         }
 
-        if (again.Overlay > 0)
+        if (again.Overlay > 0 || again.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory)
         {
-            bridge.Pick(new DesktopPickEventArgs(again.Overlay - 1, again.Item, again.SizeRow ? SelectHow.Size : SelectHow.DoubleClick));
+            bridge.Pick(new DesktopPickEventArgs(Math.Max(0, again.Overlay - 1), again.Item, again.How));
         }
 
         window.Raise(again.Item);

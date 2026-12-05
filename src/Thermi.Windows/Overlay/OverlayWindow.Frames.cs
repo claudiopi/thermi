@@ -90,4 +90,6 @@ internal sealed partial class OverlayWindow
     private OverlayConfig? Overlay =>
         Shown.Copy ? (_scene?.View.Config.Overlays.ElementAtOrDefault(_index) is { } copy && Shown.Overlay < _settings.Config.Overlays.Count ? copy : null)
         : _index < _settings.Config.Overlays.Count ? _settings.Config.Overlays[_index] : null;
+
+    internal void UndoGesture() => _gestures.Undo();
 }

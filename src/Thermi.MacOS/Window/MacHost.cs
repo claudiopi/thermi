@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Painting;
+using Thermi.App.Processes;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
@@ -14,6 +15,7 @@ using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Link;
 using Thermi.MacOS.Painting;
+using Thermi.MacOS.Processes;
 
 namespace Thermi.MacOS.Window;
 
@@ -219,6 +221,8 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
         AgentActivity.Changes(AgentsLog.Lines(ThermiLog.AgentsPath)),
         format,
         zone);
+
+    public IProcesses? Processes() => new MacProcesses { Files = ProgramFiles.Of, OpensMonitor = ActivityMonitor.Open };
 
     public void Dispose()
     {

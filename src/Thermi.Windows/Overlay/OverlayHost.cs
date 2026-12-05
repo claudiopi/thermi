@@ -31,6 +31,7 @@ internal sealed partial class OverlayHost : IDisposable
     private const uint PaintNow = PInvoke.WM_APP + 1;
     private const uint SnapshotArrived = PInvoke.WM_APP + 2;
     private const uint SettingsArrived = PInvoke.WM_APP + 3;
+    private const uint BusiestDue = PInvoke.WM_APP + 5;
 
     private static readonly uint ShowMessage = PInvoke.RegisterWindowMessage("thermi-show");
     private static readonly uint HotkeyStatusMessage = PInvoke.RegisterWindowMessage("thermi-hotkey-status");
@@ -49,6 +50,7 @@ internal sealed partial class OverlayHost : IDisposable
     private readonly WindowLink _link;
     private readonly DesktopReads _desktop;
     private readonly CpuWatch _cpu = new();
+    private readonly App.Processes.BusiestClick _busiest;
 
     // Every paint, the tick's included, goes through it, and each comes out on the window's thread.
     private readonly Throttle<bool> _paints;
@@ -67,6 +69,7 @@ internal sealed partial class OverlayHost : IDisposable
         _procedure = WndProc;
         _paints = new Throttle<bool>(Settings.Interval, _ => PInvoke.PostMessage(Hwnd, PaintNow, 0, 0), time);
         _desktop = _environment.Reads();
+        _busiest = new App.Processes.BusiestClick(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime())) { Due = () => Post(BusiestDue) };
         var history = new Core.Look.ItemHistory(time);
         _link = new WindowLink(new LinkParts(settings, history, _environment, time, log, RequestPaint)) { Launched = ask => Tray?.Launched(ask) == true };
         _actions = new OverlayActions(culture, time, RequestPaint, _link.OpenWindow, () => PInvoke.DestroyWindow(Hwnd), _environment.Cursor)
@@ -82,6 +85,9 @@ internal sealed partial class OverlayHost : IDisposable
             Gestures = new App.Gestures.GestureUndo(time, _link.Gestured),
             Menu = (window, item) => Tray?.Menu(_overlays[window].Shown.Overlay, item: item, window: window),
             Lock = OverlayActions.LockOf(latest, time, log, RequestPaint),
+            PillClicked = _busiest.Click,
+            Busiest = window => _link.OpenProcesses(OverlayOf(window), Core.Processes.ProgramSort.Cpu),
+            DoubleClick = _busiest.Cancel,
         };
         _settings.Changed += SettingsChanged;
         _settings.LiveChanged += LiveChanged;
@@ -253,6 +259,9 @@ internal sealed partial class OverlayHost : IDisposable
             case SnapshotArrived:
                 Record();
                 return true;
+            case BusiestDue when _busiest.Take() is { } due:
+                _link.OpenProcesses(OverlayOf(due.Window), due.By);
+                return true;
             case WindowLink.HistoryWanted:
                 _link.SendHistory();
                 return true;
@@ -312,8 +321,6 @@ internal sealed partial class OverlayHost : IDisposable
 
         RequestPaint();
     }
-
-    private void Raise() => _overlays.ForEach(overlay => overlay.Raise());
 
     private void RequestPaint() => _paints.Post(true);
 

@@ -1,0 +1,829 @@
+{
+  "os": "linux",
+  "processors": 24,
+  "seconds": 1.2199103,
+  "before": [
+    {
+      "id": 1,
+      "parent": 0,
+      "started": 639316324221199764,
+      "name": "systemd",
+      "path": null,
+      "cpu": 147.69,
+      "memory": 19558400,
+      "yours": false
+    },
+    {
+      "id": 2,
+      "parent": 0,
+      "started": 639316324221199764,
+      "name": "kthreadd",
+      "path": null,
+      "cpu": 0.51,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 21,
+      "parent": 2,
+      "started": 639316324222299764,
+      "name": "cpuhp/0",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 1664,
+      "parent": 1,
+      "started": 639316324269199764,
+      "name": "dbus-daemon",
+      "path": null,
+      "cpu": 115.7,
+      "memory": 12058624,
+      "yours": false
+    },
+    {
+      "id": 1840,
+      "parent": 1,
+      "started": 639316324270099764,
+      "name": "NetworkManager",
+      "path": null,
+      "cpu": 76.59,
+      "memory": 23732224,
+      "yours": false
+    },
+    {
+      "id": 2539,
+      "parent": 1,
+      "started": 639316324333199764,
+      "name": "cron",
+      "path": null,
+      "cpu": 0.31,
+      "memory": 3354624,
+      "yours": false
+    },
+    {
+      "id": 2931,
+      "parent": 1,
+      "started": 639316324335699764,
+      "name": "systemd",
+      "path": null,
+      "cpu": 65.02,
+      "memory": 16572416,
+      "yours": true
+    },
+    {
+      "id": 4139,
+      "parent": 4010,
+      "started": 639316324346299764,
+      "name": "bash",
+      "path": null,
+      "cpu": 5.53,
+      "memory": 3239936,
+      "yours": false
+    },
+    {
+      "id": 5173,
+      "parent": 4019,
+      "started": 639316324366499764,
+      "name": "bash",
+      "path": null,
+      "cpu": 4.37,
+      "memory": 3182592,
+      "yours": false
+    },
+    {
+      "id": 510911,
+      "parent": 1,
+      "started": 639316434506199764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.82,
+      "memory": 4005888,
+      "yours": true
+    },
+    {
+      "id": 517097,
+      "parent": 1,
+      "started": 639316436694899764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.73,
+      "memory": 4030464,
+      "yours": true
+    },
+    {
+      "id": 521368,
+      "parent": 1,
+      "started": 639316436960599764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.55,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 533139,
+      "parent": 1,
+      "started": 639316438927699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.72,
+      "memory": 4001792,
+      "yours": true
+    },
+    {
+      "id": 549913,
+      "parent": 1,
+      "started": 639316440806399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.94,
+      "memory": 3960832,
+      "yours": true
+    },
+    {
+      "id": 669813,
+      "parent": 2931,
+      "started": 639316466837199764,
+      "name": "firefox",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 48.27,
+      "memory": 629256192,
+      "yours": true
+    },
+    {
+      "id": 670015,
+      "parent": 669813,
+      "started": 639316466847099764,
+      "name": "forkserver",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 35524608,
+      "yours": true
+    },
+    {
+      "id": 670020,
+      "parent": 670015,
+      "started": 639316466848699764,
+      "name": "Socket Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0,
+      "memory": 40812544,
+      "yours": true
+    },
+    {
+      "id": 670046,
+      "parent": 670015,
+      "started": 639316466850099764,
+      "name": "RDD Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.04,
+      "memory": 48828416,
+      "yours": true
+    },
+    {
+      "id": 670269,
+      "parent": 670015,
+      "started": 639316466854899764,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 307.15,
+      "memory": 576991232,
+      "yours": true
+    },
+    {
+      "id": 670773,
+      "parent": 670015,
+      "started": 639316466864799764,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 43.72,
+      "memory": 121438208,
+      "yours": true
+    },
+    {
+      "id": 670814,
+      "parent": 670015,
+      "started": 639316466865199764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 78430208,
+      "yours": true
+    },
+    {
+      "id": 670820,
+      "parent": 670015,
+      "started": 639316466865199764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78598144,
+      "yours": true
+    },
+    {
+      "id": 670854,
+      "parent": 670015,
+      "started": 639316466865299764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78401536,
+      "yours": true
+    },
+    {
+      "id": 676021,
+      "parent": 2931,
+      "started": 639316467465199764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 89.5699999,
+      "memory": 7688192,
+      "yours": true
+    },
+    {
+      "id": 677285,
+      "parent": 2931,
+      "started": 639316467515299764,
+      "name": "gnome-session-service",
+      "path": "/usr/libexec/gnome-session-service",
+      "cpu": 3.22,
+      "memory": 11046912,
+      "yours": true
+    },
+    {
+      "id": 677298,
+      "parent": 2931,
+      "started": 639316467515499764,
+      "name": "gnome-shell",
+      "path": "/usr/bin/gnome-shell",
+      "cpu": 4866.45,
+      "memory": 449548288,
+      "yours": true
+    },
+    {
+      "id": 677336,
+      "parent": 677329,
+      "started": 639316467521299764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 3.88,
+      "memory": 5664768,
+      "yours": true
+    },
+    {
+      "id": 1722565,
+      "parent": 1,
+      "started": 639316768384699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 2195456,
+      "yours": true
+    },
+    {
+      "id": 1722567,
+      "parent": 1722565,
+      "started": 639316768384699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3964928,
+      "yours": true
+    },
+    {
+      "id": 2082686,
+      "parent": 677298,
+      "started": 639318246529599764,
+      "name": "Xwayland",
+      "path": "/usr/bin/Xwayland",
+      "cpu": 0.22,
+      "memory": 121204736,
+      "yours": true
+    },
+    {
+      "id": 2950396,
+      "parent": 1,
+      "started": 639318544265299764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 8.38,
+      "memory": 4059136,
+      "yours": true
+    },
+    {
+      "id": 2963330,
+      "parent": 1,
+      "started": 639318548080399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.05,
+      "memory": 4034560,
+      "yours": true
+    },
+    {
+      "id": 2968573,
+      "parent": 1,
+      "started": 639318550033999764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.1,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3103064,
+      "parent": 1,
+      "started": 639318588366499764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4177920,
+      "yours": true
+    },
+    {
+      "id": 3104083,
+      "parent": 1,
+      "started": 639318588599999764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4169728,
+      "yours": true
+    },
+    {
+      "id": 3402498,
+      "parent": 1,
+      "started": 639318624507399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.0299999,
+      "memory": 4046848,
+      "yours": true
+    },
+    {
+      "id": 3416296,
+      "parent": 1,
+      "started": 639318626332599764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.02,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3958581,
+      "parent": 2,
+      "started": 639319871161199764,
+      "name": "kworker/0:1",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 3961494,
+      "parent": 3961493,
+      "started": 639319872405299764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3993600,
+      "yours": true
+    },
+    {
+      "id": 3961496,
+      "parent": 1,
+      "started": 639319872405299764,
+      "name": "sh",
+      "path": "/usr/bin/dash",
+      "cpu": 0,
+      "memory": 2031616,
+      "yours": true
+    },
+    {
+      "id": 3961498,
+      "parent": 3961496,
+      "started": 639319872405299764,
+      "name": "yes",
+      "path": "/usr/lib/cargo/bin/coreutils/yes",
+      "cpu": 3.65,
+      "memory": 8839168,
+      "yours": true
+    }
+  ],
+  "after": [
+    {
+      "id": 1,
+      "parent": 0,
+      "started": 639316324221199764,
+      "name": "systemd",
+      "path": null,
+      "cpu": 147.69,
+      "memory": 19558400,
+      "yours": false
+    },
+    {
+      "id": 2,
+      "parent": 0,
+      "started": 639316324221199764,
+      "name": "kthreadd",
+      "path": null,
+      "cpu": 0.51,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 21,
+      "parent": 2,
+      "started": 639316324222299764,
+      "name": "cpuhp/0",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 1664,
+      "parent": 1,
+      "started": 639316324269199764,
+      "name": "dbus-daemon",
+      "path": null,
+      "cpu": 115.7,
+      "memory": 12058624,
+      "yours": false
+    },
+    {
+      "id": 1840,
+      "parent": 1,
+      "started": 639316324270099764,
+      "name": "NetworkManager",
+      "path": null,
+      "cpu": 76.59,
+      "memory": 23732224,
+      "yours": false
+    },
+    {
+      "id": 2539,
+      "parent": 1,
+      "started": 639316324333199764,
+      "name": "cron",
+      "path": null,
+      "cpu": 0.31,
+      "memory": 3354624,
+      "yours": false
+    },
+    {
+      "id": 2931,
+      "parent": 1,
+      "started": 639316324335699764,
+      "name": "systemd",
+      "path": null,
+      "cpu": 65.02,
+      "memory": 16572416,
+      "yours": true
+    },
+    {
+      "id": 4139,
+      "parent": 4010,
+      "started": 639316324346299764,
+      "name": "bash",
+      "path": null,
+      "cpu": 5.53,
+      "memory": 3239936,
+      "yours": false
+    },
+    {
+      "id": 5173,
+      "parent": 4019,
+      "started": 639316324366499764,
+      "name": "bash",
+      "path": null,
+      "cpu": 4.37,
+      "memory": 3182592,
+      "yours": false
+    },
+    {
+      "id": 510911,
+      "parent": 1,
+      "started": 639316434506199764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.82,
+      "memory": 4005888,
+      "yours": true
+    },
+    {
+      "id": 517097,
+      "parent": 1,
+      "started": 639316436694899764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.73,
+      "memory": 4030464,
+      "yours": true
+    },
+    {
+      "id": 521368,
+      "parent": 1,
+      "started": 639316436960599764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.55,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 533139,
+      "parent": 1,
+      "started": 639316438927699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 10.72,
+      "memory": 4001792,
+      "yours": true
+    },
+    {
+      "id": 549913,
+      "parent": 1,
+      "started": 639316440806399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 15.94,
+      "memory": 3960832,
+      "yours": true
+    },
+    {
+      "id": 669813,
+      "parent": 2931,
+      "started": 639316466837199764,
+      "name": "firefox",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 48.27,
+      "memory": 629256192,
+      "yours": true
+    },
+    {
+      "id": 670015,
+      "parent": 669813,
+      "started": 639316466847099764,
+      "name": "forkserver",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 35524608,
+      "yours": true
+    },
+    {
+      "id": 670020,
+      "parent": 670015,
+      "started": 639316466848699764,
+      "name": "Socket Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0,
+      "memory": 40812544,
+      "yours": true
+    },
+    {
+      "id": 670046,
+      "parent": 670015,
+      "started": 639316466850099764,
+      "name": "RDD Process",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.04,
+      "memory": 48828416,
+      "yours": true
+    },
+    {
+      "id": 670269,
+      "parent": 670015,
+      "started": 639316466854899764,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 307.15,
+      "memory": 576995328,
+      "yours": true
+    },
+    {
+      "id": 670773,
+      "parent": 670015,
+      "started": 639316466864799764,
+      "name": "Isolated Web Co",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 43.72,
+      "memory": 121438208,
+      "yours": true
+    },
+    {
+      "id": 670814,
+      "parent": 670015,
+      "started": 639316466865199764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.03,
+      "memory": 78430208,
+      "yours": true
+    },
+    {
+      "id": 670820,
+      "parent": 670015,
+      "started": 639316466865199764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78598144,
+      "yours": true
+    },
+    {
+      "id": 670854,
+      "parent": 670015,
+      "started": 639316466865299764,
+      "name": "Web Content",
+      "path": "/snap/firefox/9171/usr/lib/firefox/firefox",
+      "cpu": 0.02,
+      "memory": 78401536,
+      "yours": true
+    },
+    {
+      "id": 676021,
+      "parent": 2931,
+      "started": 639316467465199764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 89.5699999,
+      "memory": 7688192,
+      "yours": true
+    },
+    {
+      "id": 677285,
+      "parent": 2931,
+      "started": 639316467515299764,
+      "name": "gnome-session-service",
+      "path": "/usr/libexec/gnome-session-service",
+      "cpu": 3.22,
+      "memory": 11046912,
+      "yours": true
+    },
+    {
+      "id": 677298,
+      "parent": 2931,
+      "started": 639316467515499764,
+      "name": "gnome-shell",
+      "path": "/usr/bin/gnome-shell",
+      "cpu": 4866.46,
+      "memory": 449556480,
+      "yours": true
+    },
+    {
+      "id": 677336,
+      "parent": 677329,
+      "started": 639316467521299764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 3.88,
+      "memory": 5664768,
+      "yours": true
+    },
+    {
+      "id": 1722565,
+      "parent": 1,
+      "started": 639316768384699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 2195456,
+      "yours": true
+    },
+    {
+      "id": 1722567,
+      "parent": 1722565,
+      "started": 639316768384699764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3964928,
+      "yours": true
+    },
+    {
+      "id": 2082686,
+      "parent": 677298,
+      "started": 639318246529599764,
+      "name": "Xwayland",
+      "path": "/usr/bin/Xwayland",
+      "cpu": 0.22,
+      "memory": 121204736,
+      "yours": true
+    },
+    {
+      "id": 2950396,
+      "parent": 1,
+      "started": 639318544265299764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 8.38,
+      "memory": 4059136,
+      "yours": true
+    },
+    {
+      "id": 2963330,
+      "parent": 1,
+      "started": 639318548080399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.05,
+      "memory": 4034560,
+      "yours": true
+    },
+    {
+      "id": 2968573,
+      "parent": 1,
+      "started": 639318550033999764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 6.1,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3103064,
+      "parent": 1,
+      "started": 639318588366499764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4177920,
+      "yours": true
+    },
+    {
+      "id": 3104083,
+      "parent": 1,
+      "started": 639318588599999764,
+      "name": "dbus-daemon",
+      "path": "/usr/bin/dbus-daemon",
+      "cpu": 0,
+      "memory": 4169728,
+      "yours": true
+    },
+    {
+      "id": 3402498,
+      "parent": 1,
+      "started": 639318624507399764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.0299999,
+      "memory": 4046848,
+      "yours": true
+    },
+    {
+      "id": 3416296,
+      "parent": 1,
+      "started": 639318626332599764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 3.02,
+      "memory": 4018176,
+      "yours": true
+    },
+    {
+      "id": 3958581,
+      "parent": 2,
+      "started": 639319871161199764,
+      "name": "kworker/0:1",
+      "path": null,
+      "cpu": 0,
+      "memory": 0,
+      "yours": false
+    },
+    {
+      "id": 3961494,
+      "parent": 3961493,
+      "started": 639319872405299764,
+      "name": "bash",
+      "path": "/usr/bin/bash",
+      "cpu": 0,
+      "memory": 3993600,
+      "yours": true
+    },
+    {
+      "id": 3961496,
+      "parent": 1,
+      "started": 639319872405299764,
+      "name": "sh",
+      "path": "/usr/bin/dash",
+      "cpu": 0,
+      "memory": 2031616,
+      "yours": true
+    },
+    {
+      "id": 3961498,
+      "parent": 3961496,
+      "started": 639319872405299764,
+      "name": "yes",
+      "path": "/usr/lib/cargo/bin/coreutils/yes",
+      "cpu": 4.87,
+      "memory": 8839168,
+      "yours": true
+    }
+  ]
+}

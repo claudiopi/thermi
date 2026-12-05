@@ -249,12 +249,12 @@ public sealed partial class OverlayTests
     public async Task TheOverlaysMenuIsTheShellsOwn(MenuCase row)
     {
         var cancel = TestContext.Current.CancellationToken;
-        // Each desktop's kind, the program that shows the menu, the name its sign-in gives the desktop, and its system monitor.
-        var (kind, shows, named, monitorProgram, monitorName) = row switch
+        // Each desktop's kind, the program that shows the menu, and the name its sign-in gives the desktop.
+        var (kind, shows, named) = row switch
         {
-            MenuCase.Gnome => (DesktopKind.Gnome, "gnome-shell", "GNOME", "gnome-system-monitor", "org.gnome.SystemMonitor"),
-            MenuCase.KWin => (DesktopKind.KWin, "thermi", "KDE", "plasma-systemmonitor", "org.kde.plasma-systemmonitor"),
-            MenuCase.Xfce => (DesktopKind.X11, "thermi", "XFCE", "xfce4-taskmanager", "org.xfce.taskmanager"),
+            MenuCase.Gnome => (DesktopKind.Gnome, "gnome-shell", "GNOME"),
+            MenuCase.KWin => (DesktopKind.KWin, "thermi", "KDE"),
+            MenuCase.Xfce => (DesktopKind.X11, "thermi", "XFCE"),
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Unknown case."),
         };
         await using var desktop = await TestDesktop.StartAsync(kind, [Monitor], cancel);
@@ -299,9 +299,8 @@ public sealed partial class OverlayTests
         await showing;
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel);
         // Back under the pointer, which rests where the menu was opened and never moved: a right-click there is on the pill.
-        await units.AddProgramAsync(monitorProgram, monitorName, cancel);
-        await ChooseAsync(desktop, rows, MenuEntry.TaskManager, cancel);
-        var monitor = await desktop.Session.RunAsync("gdbus", ["wait", "--session", "--timeout", Bound.LineSeconds, monitorName], cancel: cancel);
+        // An entry that closes the menu and opens no window, which would cover the overlay's next shot.
+        await ChooseAsync(desktop, rows, MenuEntry.CopyImage, cancel);
         // With the pointer off it since the menu, it shows no value's tooltip, as when it was first drawn.
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel);
         var shown = await desktop.ScreenshotAsync(cancel);
@@ -318,7 +317,6 @@ public sealed partial class OverlayTests
             (drawn, 0L),
             (await Pictures.ChangedAsync(desktop.Session, before, shown, UnderTheBar, cancel),
                 await Pictures.ChangedAsync(desktop.Session, shownFirst, shown, UnderTheBar, cancel)));
-        Assert.Equal(0, monitor.Exit);
         Assert.Equal(0, running.ExitCode);
         Assert.Equal("dead", exited);
 

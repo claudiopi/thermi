@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.Link;
+using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
@@ -32,6 +33,9 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
 
     /// <summary>The last desktop gesture or menu edit, which the overlay's menu offers to take back, and an open window takes as a step.</summary>
     public GestureUndo Gestures => field ??= new GestureUndo(Time, Window.Gestured);
+
+    /// <summary>A click on a CPU's or a memory's pill, which opens the busiest in the window once no second click follows it.</summary>
+    public BusiestClick Busiest => field ??= new BusiestClick(Time, TimeSpan.FromMilliseconds(Pointer.DoubleClick)) { Due = () => Post(OpenBusiest) };
 
     public OverlayVisibility Visibility { get; } = new();
 
@@ -103,6 +107,14 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
         CancellationToken.None,
         TaskContinuationOptions.None,
         TaskScheduler.Default);
+
+    private void OpenBusiest()
+    {
+        if (Busiest.Take() is { } due)
+        {
+            Window.OpenProcesses(due.Window is { } surface ? OverlayOf(surface) : 0, due.By);
+        }
+    }
 }
 
 /// <summary>

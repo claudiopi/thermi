@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
+using Thermi.Core.Messages;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Cli.Commands;
@@ -16,7 +16,7 @@ namespace Thermi.Windows.Overlay;
 /// <summary>
 /// What the host reaches outside its process, which tests replace with their own: the window's single-instance mutex,
 /// the executable's path the tray icons' ids are tied to and the window starts from, the notification area, opening the
-/// window, the cursor, the jump list, starting the sensors, the clipboard and Task Manager.
+/// window, the cursor, the jump list, starting the sensors, and the clipboard.
 /// </summary>
 internal sealed record HostEnvironment(string WindowMutex, string ExePath, NotifyShell Shell)
 {
@@ -68,13 +68,6 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     /// <summary>Puts an overlay's picture on the clipboard, for the window that owns it; tests keep it, and never touch the real one.</summary>
     public Action<HWND, Bitmap> CopyImage { get; init; } = ClipboardImage.Write;
 
-    /// <summary>
-    /// Opens Windows' Task Manager, which shows what keeps the PC busy, as the user: started directly rather than through
-    /// the shell, whose reading of its manifest would raise it to administrator without asking.
-    /// </summary>
-    public Action TaskManager { get; init; } = () =>
-        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")) { UseShellExecute = false })?.Dispose();
-
     // The window holds its mutex while it is open. The overlay only looks for it, never holds it, so a window that closes
     // or crashes takes it away. Any program in the session can make one of the name too: the overlay then believes the
     // window open, which only changes how it looks and rests its hotkeys, and such a program could already do worse as
@@ -82,18 +75,18 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     public bool WindowOpen() => NamedMutex.Exists(WindowMutex);
 
     /// <summary>
-    /// Opens the window on an overlay, by its place, and an item to select or its Size row, as
-    /// <c>thermi settings --overlay n --item id</c> or <c>--size</c>, or on the welcome: a window already open comes to the
-    /// front on it instead. The click that asked still lets this process give the front away, and the new process needs it.
+    /// Opens the window on an overlay, by its place, and an item to select, its Size row or the busiest, as
+    /// <c>thermi settings --overlay n --item id</c>, <c>--size</c> or <c>--processes</c>, or on the welcome: a window already
+    /// open comes to the front on it instead. The click that asked still lets this process give the front away, and the new
+    /// process needs it.
     /// </summary>
-    public void StartWindow(int overlay, string? item, bool trace, bool sizeRow = false, bool welcome = false)
+    public void StartWindow(int overlay, string? item, bool trace, SelectHow how = SelectHow.DoubleClick, bool welcome = false)
     {
         PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
         string[] arguments = ["settings", ThermiCommandLine.OverlayOption, (overlay + 1).ToString(CultureInfo.InvariantCulture)];
         string[] on = item is not null ? [ThermiCommandLine.ItemOption, item]
-            : sizeRow ? [ThermiCommandLine.SizeOption]
             : welcome ? [ThermiCommandLine.WelcomeOption]
-            : [];
+            : [.. ThermiCommandLine.OptionsOf(how)];
         Program.Start(WindowExe, trace, [.. arguments, .. on]);
     }
 }

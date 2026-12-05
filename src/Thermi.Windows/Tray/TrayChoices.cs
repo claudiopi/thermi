@@ -48,9 +48,9 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
         {
             _ = Task.Run(StartSensorsAsync, CancellationToken.None);
         }
-        else if (entry == MenuEntry.TaskManager)
+        else if (entry == MenuEntry.Busiest)
         {
-            parts.Environment.TaskManager();
+            parts.Actions.Busiest(Window);
         }
         else if ((Window ?? overlay) is var window && window < parts.Overlays.Count && parts.Overlays[window].Picture() is { } picture)
         {

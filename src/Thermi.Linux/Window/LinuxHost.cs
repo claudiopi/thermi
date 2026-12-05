@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Painting;
+using Thermi.App.Processes;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
@@ -12,6 +13,7 @@ using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
+using Thermi.Linux.Processes;
 
 namespace Thermi.Linux.Window;
 
@@ -73,14 +75,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     /// <summary>Runs on GTK's loop when the overlay started or ended.</summary>
     public Action? OverlayChanged { get; set; }
 
-    public HostDesktop Desktop =>
-        new(
-            HostOs.Linux,
-            _portal.Accent,
-            _extension,
-            _portal.HighContrast,
-            HostDesktop.BarOf(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), _gnome),
-            Window?.IsMaximized() ?? false);
+    public HostDesktop Desktop => new(
+        HostOs.Linux, _portal.Accent, _extension, _portal.HighContrast,
+        HostDesktop.BarOf(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), _gnome), Window?.IsMaximized() ?? false);
 
     // Linux's packages install the sensors for everyone already.
     public bool ForEveryone => false;
@@ -332,6 +329,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         AgentActivity.Changes(AgentsLog.Lines(ThermiLog.AgentsPath)),
         format,
         zone);
+
+    public IProcesses? Processes() => new LinuxProcesses();
 
     public void Dispose()
     {

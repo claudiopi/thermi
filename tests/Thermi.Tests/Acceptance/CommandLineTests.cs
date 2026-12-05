@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Thermi.App.Gestures;
 using Thermi.Cli.Commands;
+using Thermi.Core.Messages;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -21,6 +22,7 @@ public sealed class CommandLineTests
     [InlineData(new[] { "--overlay" }, null)]
     [InlineData(new[] { "--other" }, null)]
     [InlineData(new[] { "--overlay", "2", "extra" }, null)]
+    [InlineData(new[] { "--processes", "name" }, null)]
     public void SettingsTakesAnOverlayCountedFromOne(string[] args, int? overlay)
     {
         var request = Parse(["settings", .. args], out var errors);
@@ -28,6 +30,20 @@ public sealed class CommandLineTests
         Assert.Equal(overlay, (request as SettingsRequest)?.Overlay);
         Assert.Equal(overlay is null, request is null);
         Assert.Equal(overlay is null, errors.Count > 0);
+    }
+
+    // What a host asks the window to open on, past its overlay and item, comes back from the options it passes.
+    [Theory]
+    [InlineData(SelectHow.DoubleClick)]
+    [InlineData(SelectHow.Size)]
+    [InlineData(SelectHow.ProcessesByCpu)]
+    [InlineData(SelectHow.ProcessesByMemory)]
+    public void SettingsOpensOnWhatTheHostAsks(SelectHow how)
+    {
+        var request = Parse(["settings", .. ThermiCommandLine.OptionsOf(how)], out var errors);
+
+        Assert.Empty(errors);
+        Assert.Equal(how, Assert.IsType<SettingsRequest>(request).How);
     }
 
     // Without --trace the debug events are left out; the option goes before or after the command.

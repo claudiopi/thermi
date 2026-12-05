@@ -33,6 +33,8 @@ export interface Row {
 /** The key of the Settings row, below the list. */
 export const settingsKey = 'settings';
 
+export const processesKey = 'processes';
+
 export const overlayKey = (index: number): string => `o:${index}`;
 export const itemKey = (id: string): string => `i:${id}`;
 export const pillKey = (overlay: number, first: string): string => `p:${overlay}:${first}`;

@@ -137,6 +137,11 @@ internal sealed partial class OverlayHost
 
     private void OnePerWindow(MirrorView windows) => MirrorWindows.Keep(
         _overlays, windows, window => window.Shown, (at, shown) => new OverlayWindow(at, shown, _settings, _actions, _log), window => window.Dispose());
+
+    private void Raise() => _overlays.ForEach(overlay => overlay.Raise());
+
+    // The overlay a window shows, by its place among the windows, or the first where none is.
+    private int OverlayOf(int? window) => window is { } at && at < _overlays.Count ? _overlays[at].Shown.Overlay : 0;
 }
 
 /// <summary>

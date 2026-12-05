@@ -131,3 +131,6 @@ test('TheAgentsSectionConnectsAndShowsWhatAgentsDid', async ({ page }) => {
     await expect(pane.getByRole('listitem')).toHaveCount(start.agents.changes.length);
   });
 });
+
+// Spec 015's A10: "Let agents end processes" is off at first, turns on and off, and is grayed while agents only read.
+test.fixme('AgentsEndProcessesOnlyOnceThePersonLetsThem', () => {});

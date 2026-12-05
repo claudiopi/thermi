@@ -8,6 +8,7 @@ using Thermi.App.Logging;
 using Thermi.App.Ping;
 using Thermi.App.SettingsFile;
 using Thermi.App.Window;
+using Thermi.Core.Messages;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Translations;
@@ -106,8 +107,8 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
     /// <summary>The item of <see cref="Overlay"/> the window opens on, as a double-click on a value asks, or null for the overlay.</summary>
     public string? Item { get; init; }
 
-    /// <summary>True with <c>--size</c>: the window opens on the overlay's Size row.</summary>
-    public bool SizeRow { get; init; }
+    /// <summary>What the window opens on past the overlay: its item, its Size row or the busiest.</summary>
+    public SelectHow How { get; init; } = SelectHow.DoubleClick;
 
     /// <summary>True with <c>--welcome</c>: the window opens on the welcome, as thermi's first start asks.</summary>
     public bool Welcome { get; init; }
@@ -118,7 +119,7 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
         Load = Load,
         Pseudo = Pseudo,
         Item = Item,
-        SizeRow = SizeRow,
+        How = How,
         Welcome = Welcome,
         History = Environment.History,
         Raised = Environment.Raised,
@@ -139,9 +140,9 @@ internal static class WindowProcess
     private static readonly TimeSpan FindFor = TimeSpan.FromSeconds(2);
 
     public static async Task<int> RunAsync(
-        int overlay, WindowEnvironment environment, bool pseudo, TimeProvider time, string? item = null, (bool SizeRow, bool Welcome) on = default)
+        int overlay, WindowEnvironment environment, bool pseudo, TimeProvider time, string? item = null, (SelectHow How, bool Welcome) on = default)
     {
-        if (await ShowAsync(overlay, (item, on.SizeRow, on.Welcome), environment, pseudo, time))
+        if (await ShowAsync(overlay, (item, on.How, on.Welcome), environment, pseudo, time))
         {
             return 0;
         }
@@ -161,7 +162,7 @@ internal static class WindowProcess
     // out once it has closed. The sensors are read only while it is open. What fails on the window's thread is thrown
     // again here, so the process's entry logs it.
     private static async Task<bool> ShowAsync(
-        int overlay, (string? Item, bool SizeRow, bool Welcome) on, WindowEnvironment environment, bool pseudo, TimeProvider time)
+        int overlay, (string? Item, SelectHow How, bool Welcome) on, WindowEnvironment environment, bool pseudo, TimeProvider time)
     {
         using var store = new ConfigStore(environment.SettingsPath, time, ThermiPaths.RunsInstalled);
         await using var settings = new Settings(store, time, environment.Log);
@@ -182,7 +183,7 @@ internal static class WindowProcess
                     {
                         Pseudo = pseudo,
                         Item = on.Item,
-                        SizeRow = on.SizeRow,
+                        How = on.How,
                         Welcome = on.Welcome,
                     },
                     () => reading = Task.Run(() => environment.Sensors.RunAsync(stop.Token), stop.Token));

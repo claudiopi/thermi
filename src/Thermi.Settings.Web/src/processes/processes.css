@@ -1,0 +1,317 @@
+/* The busiest programs: tables on cards, their numbers right-aligned in tabular figures so they hold still each second. */
+
+.t-proc {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.t-proc th,
+.t-proc td {
+  height: 48px;
+  padding: 0 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.t-proc thead th {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--thermi-text2);
+  border-bottom: 1px solid var(--thermi-card-stroke);
+}
+
+.t-proc tbody tr + tr > * {
+  border-top: 1px solid var(--thermi-card-stroke);
+}
+
+.t-proc tbody tr:hover {
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc .t-proc-name {
+  font-weight: 400;
+}
+
+/* Fixed columns, so the person's table and the kept one below line up. */
+.t-proc-col-share {
+  width: 172px;
+}
+
+.t-proc-col-count {
+  width: 96px;
+}
+
+.t-proc-col-end {
+  width: 232px;
+}
+
+.t-proc-name-in {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.t-proc-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t-proc-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: center / contain no-repeat;
+}
+
+.t-proc-codename {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--thermi-text2);
+}
+
+.t-proc-open,
+.t-proc-open-room {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+}
+
+.t-proc-open {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.t-proc-open:hover {
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc-open:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+/* A shell's processes, each below the row that joins them, set in under its name. */
+.t-proc-inner .t-proc-name-in {
+  padding-left: 18px;
+}
+
+.t-proc-inner > * {
+  background: var(--thermi-subtle-hover);
+}
+
+/* A program's initial on its own hue: the eye finds each program again as the rows move. */
+.t-proc-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, hsl(var(--t-proc-hue) 62% 52%), hsl(calc(var(--t-proc-hue) + 40) 58% 40%));
+}
+
+.t-proc .t-proc-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-proc .t-proc-count {
+  color: var(--thermi-text2);
+}
+
+.t-proc-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.t-proc-sort:hover {
+  color: var(--colorNeutralForeground1);
+  background: var(--thermi-subtle-hover);
+}
+
+.t-proc-sort:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+}
+
+.t-proc-sort[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--colorNeutralForeground1);
+}
+
+.t-proc-sort .t-proc-arrow {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  visibility: hidden;
+}
+
+.t-proc-sort[aria-pressed='true'] .t-proc-arrow {
+  visibility: visible;
+}
+
+.t-proc-share {
+  vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A share of the whole PC, as a bar: the CPU's warns as thermi's pills do, the memory's in its own color. */
+.t-proc-bar {
+  position: relative;
+  width: 88px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--thermi-card-stroke);
+  overflow: hidden;
+}
+
+.t-proc-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  transition: width 0.4s ease-out;
+}
+
+.t-proc-calm > span {
+  background: linear-gradient(90deg, var(--colorBrandBackground), var(--colorBrandForeground1));
+}
+
+.t-proc-warning > span {
+  background: var(--thermi-warning);
+}
+
+.t-proc-critical > span {
+  background: var(--thermi-critical);
+}
+
+.t-proc-memory > span {
+  background: linear-gradient(90deg, #7a5af8, #b692f6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-proc-bar > span {
+    transition: none;
+  }
+}
+
+.t-proc-share-text {
+  min-width: 56px;
+}
+
+.t-proc .t-proc-end {
+  text-align: right;
+}
+
+.t-proc-kept {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+  color: var(--thermi-text2);
+}
+
+/* The table fits the pane it is in: narrower, the bars give their room to the names, and then the counts and the codenames. */
+.t-proc-fit {
+  container-type: inline-size;
+}
+
+@container (max-width: 860px) {
+  .t-proc-bar {
+    display: none;
+  }
+
+  .t-proc-col-share {
+    width: 80px;
+  }
+
+  .t-proc-col-count {
+    width: 72px;
+  }
+
+  .t-proc-col-end {
+    width: 112px;
+  }
+
+  .t-proc-inner .t-proc-name-in {
+    padding-left: 8px;
+  }
+}
+
+@container (max-width: 560px) {
+  .t-proc-col-count {
+    width: 0;
+  }
+
+  .t-proc .t-proc-count,
+  .t-proc thead th:nth-child(4) {
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .t-proc-codename {
+    display: none;
+  }
+
+  .t-proc-col-share {
+    width: 72px;
+  }
+
+  .t-proc-col-end {
+    width: 96px;
+  }
+
+  .t-proc-mark,
+  .t-proc-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.t-proc-part {
+  margin-top: 28px;
+}
+
+.t-proc-part-title {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.t-proc-part .t-subtitle {
+  margin-bottom: 12px;
+}
+
+.t-proc-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

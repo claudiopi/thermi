@@ -1,4 +1,7 @@
+using System.Text.Json.Nodes;
+using Thermi.Core.Bridge;
 using Thermi.Core.Frames;
+using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Tests;
@@ -17,6 +20,23 @@ internal static class TestFiles
     public static IReadOnlyList<Present> Presents(string name) =>
         [.. Lines(name).Select(line => PresentJson.Read(line) ?? throw new InvalidOperationException($"{name} has a line that is not a present."))];
 
+    /// <summary>
+    /// Two listings of the processes a second apart, as .NET read them on <paramref name="os"/>, cut to the programs the
+    /// tests name, with every folder of a user's made one of the system's.
+    /// </summary>
+    public static RecordedProcesses Processes(HostOs os)
+    {
+        var file = os.ToString().ToLowerInvariant();
+        var recorded = JsonNode.Parse(File.ReadAllText(TestRecordings.Path(Path.Combine("Processes", $"{file}.json"))))!;
+        var processors = (int)recorded["processors"]!;
+        ProcessListing Listing(string key)
+        {
+            return new([.. recorded[key]!.AsArray().Select(Listed)], processors);
+        }
+
+        return new RecordedProcesses(Listing("before"), Listing("after"), TimeSpan.FromSeconds((double)recorded["seconds"]!), os);
+    }
+
     /// <summary>The repo's root, the folder above the test output that holds <c>thermi.slnx</c>, for the files the tests read in place.</summary>
     public static string Root { get; } = FindRoot();
 
@@ -33,6 +53,19 @@ internal static class TestFiles
         return directory?.FullName ?? throw new InvalidOperationException("thermi.slnx not found above the test output folder.");
     }
 
+    private static ListedProcess Listed(JsonNode? process) => new(
+        (int)process!["id"]!,
+        (int)process["parent"]!,
+        (long)process["started"]!,
+        (string)process["name"]!,
+        (string?)process["path"],
+        process["cpu"] is { } cpu ? TimeSpan.FromSeconds((double)cpu) : null,
+        (long)process["memory"]!,
+        (bool)process["yours"]! ? EndRight.Yours : EndRight.NotYours);
+
     private static string[] Lines(string name) =>
         File.ReadAllText(TestRecordings.Path(name)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
+
+/// <summary>Two listings of the processes, read <see cref="Between"/> apart on <see cref="Os"/>.</summary>
+internal sealed record RecordedProcesses(ProcessListing Before, ProcessListing After, TimeSpan Between, HostOs Os);

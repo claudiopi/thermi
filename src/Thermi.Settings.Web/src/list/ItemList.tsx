@@ -9,7 +9,7 @@ import { useText, type TextKey } from '../texts/Texts';
 import { ListRow } from './ListRow';
 import { rowKey, type ListMoves } from './listKeys';
 import { rowMenu } from './rowMenus';
-import { afterRemoving, itemKey, itemName, rowsOf, settingsKey, shownRows, type Row } from './rows';
+import { afterRemoving, itemKey, itemName, processesKey, rowsOf, settingsKey, shownRows, type Row } from './rows';
 import './list.css';
 
 export interface ItemListProps {
@@ -283,6 +283,24 @@ export function ItemList({
               onDrop={drop}
             />
           ))}
+        </div>
+        <div
+          role="treeitem"
+          data-row={processesKey}
+          aria-level={1}
+          aria-selected={selected === processesKey}
+          tabIndex={0}
+          className={`t-row t-settings${selected === processesKey ? ' t-selected' : ''}`}
+          onClick={() => onSelect(processesKey, 'pointer')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              onEnter(processesKey);
+            }
+          }}
+        >
+          <Icon name="processes" />
+          <span className="t-name">{t('ProcessText.ProcessesPage')}</span>
         </div>
         <div
           role="treeitem"

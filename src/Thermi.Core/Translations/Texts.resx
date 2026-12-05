@@ -2508,9 +2508,6 @@
   <data name="ChangedField.Fade" xml:space="preserve">
     <value>Fade near the pointer</value>
   </data>
-  <data name="MenuEntry.TaskManager" xml:space="preserve">
-    <value>Open Task Manager</value>
-  </data>
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copy as image</value>
   </data>
@@ -2530,10 +2527,10 @@
     <value>Throttling: {0}, under its {1} base clock, at {2}.</value>
   </data>
   <data name="OverlayText.BusiestCpu" xml:space="preserve">
-    <value>Busiest now: {0}, {1} of the CPU. Open Task Manager from the overlay's menu.</value>
+    <value>Busiest now: {0}, {1} of the CPU. Open Processes… from the overlay's menu.</value>
   </data>
   <data name="OverlayText.BusiestGpu" xml:space="preserve">
-    <value>Busiest now: {0}, {1} of the GPU. Open Task Manager from the overlay's menu.</value>
+    <value>Busiest now: {0}, {1} of the GPU. Open Processes… from the overlay's menu.</value>
   </data>
   <data name="OverlayText.MinTag" xml:space="preserve">
     <value>min</value>
@@ -3233,5 +3230,98 @@
   </data>
   <data name="AgentText.FramesConsoleFix" xml:space="preserve">
     <value>Nothing to fix unless the person wants FPS: then ask them to stop the console, so thermi reads the sensor service.</value>
+  </data>
+  <data name="MenuEntry.Busiest" xml:space="preserve">
+    <value>Processes…</value>
+  </data>
+  <data name="ProcessText.ProcessesPage" xml:space="preserve">
+    <value>Busiest processes</value>
+  </data>
+  <data name="ProcessText.ProcessesHint" xml:space="preserve">
+    <value>What uses the CPU and the memory most right now, read every second while this page is open.</value>
+  </data>
+  <data name="ProcessText.ProcessName" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="ProcessText.ProcessCpu" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ProcessText.ProcessMemory" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="ProcessText.ProcessCount" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="ProcessText.EndProgram" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="ProcessText.EndProgramLabel" xml:space="preserve">
+    <value>End {0}</value>
+  </data>
+  <data name="ProcessText.EndProgramTitle" xml:space="preserve">
+    <value>End {0}?</value>
+  </data>
+  <data name="ProcessText.EndProgramText" xml:space="preserve">
+    <value>{0} and every process it started end now. Unsaved work in them is lost.</value>
+  </data>
+  <data name="ProcessText.Ended" xml:space="preserve">
+    <value>{0} ended.</value>
+  </data>
+  <data name="ProcessText.EndNotAll" xml:space="preserve">
+    <value>thermi could not end {0} of {1}'s processes.</value>
+  </data>
+  <data name="ProcessText.EndGone" xml:space="preserve">
+    <value>{0} is no longer running.</value>
+  </data>
+  <data name="ProcessText.ProcessesOwnOnly" xml:space="preserve">
+    <value>Only your own processes are listed.</value>
+  </data>
+  <data name="ProcessText.ProcessesRaised" xml:space="preserve">
+    <value>thermi runs as administrator or root, so it ends nothing.</value>
+  </data>
+  <data name="ProcessText.ProcessesNone" xml:space="preserve">
+    <value>thermi can't list this system's processes yet.</value>
+  </data>
+  <data name="KeptFromEnd.OsNeeds" xml:space="preserve">
+    <value>The system needs it</value>
+  </data>
+  <data name="KeptFromEnd.Thermi" xml:space="preserve">
+    <value>Exit thermi ends it</value>
+  </data>
+  <data name="KeptFromEnd.NotYours" xml:space="preserve">
+    <value>Another user's or an administrator's</value>
+  </data>
+  <data name="KeptFromEnd.Raised" xml:space="preserve">
+    <value>thermi runs as administrator or root</value>
+  </data>
+  <data name="ProcessText.ProcessesExpand" xml:space="preserve">
+    <value>Show each of {0}'s processes</value>
+  </data>
+  <data name="ProcessText.EndAll" xml:space="preserve">
+    <value>End all</value>
+  </data>
+  <data name="ProcessText.EndAllLabel" xml:space="preserve">
+    <value>End all of {0}</value>
+  </data>
+  <data name="ProcessText.EndAllTitle" xml:space="preserve">
+    <value>End every {0}?</value>
+  </data>
+  <data name="ProcessText.EndAllText" xml:space="preserve">
+    <value>Its {0} processes, and every process they started, end now. Unsaved work in them is lost.</value>
+  </data>
+  <data name="SystemMonitor.TaskManager" xml:space="preserve">
+    <value>Open Task Manager</value>
+  </data>
+  <data name="SystemMonitor.ActivityMonitor" xml:space="preserve">
+    <value>Open Activity Monitor</value>
+  </data>
+  <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
+    <value>Open the system monitor</value>
+  </data>
+  <data name="ProcessText.ProcessesKept" xml:space="preserve">
+    <value>The system's and other users'</value>
+  </data>
+  <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
+    <value>These are the system's, another user's or thermi's own: ending them could break the system or someone's work, so thermi doesn't offer it.</value>
   </data>
 </root>

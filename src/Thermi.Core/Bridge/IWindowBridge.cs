@@ -103,6 +103,29 @@ public interface IWindowBridge
     /// </summary>
     Task<IReadOnlyList<Frames.RunningApp>> RunningApps();
 
+    /// <summary>
+    /// The busiest programs by <paramref name="sort"/>, their CPU measured since the last call, which the page makes each
+    /// second while it shows them; with no sort, what the last call kept is let go, and the answer is null, as where the OS's
+    /// processes are not listed.
+    /// </summary>
+    Task<Processes.ProcessView?> Processes(Processes.ProgramSort? sort);
+
+    /// <summary>
+    /// Ends the program the last answer named <paramref name="name"/>, and every process it started: how many of its
+    /// processes were left running, or null where it is no longer listed or may not be ended. A shell's row passes the
+    /// start it showed, <paramref name="shown"/>, which its process must still have.
+    /// </summary>
+    Task<int?> EndProgram(string name, string? shown);
+
+    /// <summary>The OS's own monitor of its processes, which the busiest page offers to open, or null where none is found.</summary>
+    Task<Processes.SystemMonitor?> SystemMonitor();
+
+    /// <summary>Opens the OS's own monitor of its processes, as the person, where one is found.</summary>
+    Task OpenSystemMonitor();
+
+    /// <summary>The icon and title of the busiest program the page last showed by <paramref name="name"/>, or null for one it did not.</summary>
+    Task<Processes.ProgramFace?> ProgramFace(string name);
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 

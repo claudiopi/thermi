@@ -15,6 +15,7 @@ They never touch the person's desktop: each compositor and process a test starts
 | `Frames` | thermi's Vulkan layer in a game of the tests' own, `presenter.c`, on Mesa's software driver, clients of the frames' socket that are no layer, and the game in front that the overlay and `thermi-cli` read on each compositor of the tests' own. |
 | `Gnome` | What thermi's GNOME Shell extension takes from the session's bus and the pointer, with a stand-in for thermi. |
 | `Hotkeys` | That every key a hotkey takes has its name on the Linux desktops, what a desktop off GNOME gives of them, and that a portal's answer goes on on the GLib main loop. |
+| `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own. |
 | `Readers` | The service's readers over trees made for hardware the recorded PCs lack. |
 | `Scripts` | The CI's plan on Linux, where its job runs it. |
 | `Tray` | What thermi's tray icons take from the session's bus, with a tray of the test's own. |

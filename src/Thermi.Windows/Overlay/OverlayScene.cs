@@ -27,6 +27,18 @@ internal sealed record OverlayActions(
     Action Exit,
     Func<Position> Cursor)
 {
+    /// <summary>
+    /// A click on a pill of a window, by its place, and whether a hold lifted it: on the CPU's or the memory's, unlifted, it
+    /// opens the busiest once no second click comes.
+    /// </summary>
+    public Action<int, OverlayConfig, string?, bool> PillClicked { get; init; } = (_, _, _, _) => { };
+
+    /// <summary>A menu's "Processes…", which opens them by CPU at once, on the overlay of the window it was chosen on, by its place.</summary>
+    public Action<int?> Busiest { get; init; } = _ => { };
+
+    /// <summary>A double-click, which opens no busiest page; set by the host.</summary>
+    public Action DoubleClick { get; init; } = () => { };
+
     /// <summary>Opens the window on an overlay's Size row, by its place.</summary>
     public Action<int> OpenSize { get; init; } = _ => { };
 
@@ -75,6 +87,13 @@ internal sealed record OverlayActions(
 
     /// <summary>The lock in place of a value the driver would read, whose click runs the driver's fix; none runs without the host's.</summary>
     public DriverLock Lock { get; init; } = new(Time, TimeSpan.Zero, _ => Task.FromResult(DriverInstall.NotInstalled), RequestPaint);
+
+    /// <summary>A double-click on an overlay: neither the lock's fix nor the busiest page runs for its first click.</summary>
+    public void DoubleClicked()
+    {
+        Lock.DoubleClicked();
+        DoubleClick();
+    }
 
     /// <summary>
     /// The overlay process's lock: its click runs the fix the window's bar runs, with this process's sensors and log, once

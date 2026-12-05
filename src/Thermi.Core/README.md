@@ -18,6 +18,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Placement` | Where an overlay goes: snaps, the taskbar row, desktop gestures, monitor ids, OLED care, visibility. |
 | `Placement/Mirror` | An overlay's copies on the other monitors of its mirror: what shows on each, and where a copy's drop leaves it. |
 | `Placement/FirstRun` | Where the first overlay goes on thermi's first start, once: on the taskbar clear of everything it holds, or the top right corner. |
+| `Processes` | The busiest programs from two listings of the processes, and which of them the person may end. |
 | `Search` | The window's one search. |
 | `Frames` | Presents counted into frame rates, frame times and their 1 % and 0.1 % lows, and the game in front. |
 | `Ping` | The ping's sensor, why it reads nothing, and the host it pings, only while an item reads it. |

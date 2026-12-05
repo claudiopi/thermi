@@ -1,6 +1,7 @@
 using Thermi.App.SettingsFile;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 using ItemHistory = Thermi.Core.Look.ItemHistory;
 
@@ -19,10 +20,10 @@ internal interface IWindowChannel
     bool Send(WindowMessage message, bool front);
 
     /// <summary>
-    /// Opens the window, or brings it in front, on overlay <paramref name="overlay"/>, from 0, and its item, or its Size row;
-    /// or on the welcome.
+    /// Opens the window, or brings it in front, on overlay <paramref name="overlay"/>, from 0, and its item, its Size row or
+    /// the busiest processes, as <paramref name="how"/> asks; or on the welcome.
     /// </summary>
-    void Open(int overlay, string? item, bool sizeRow, bool welcome);
+    void Open(int overlay, string? item, SelectHow how, bool welcome);
 }
 
 /// <summary>What the open window marks on an overlay: its fade, and on the one it edits the values selected and pointed at.</summary>
@@ -56,7 +57,7 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
         LookForWindow();
         if (firstStart && !sensorsOnly)
         {
-            channel.Open(0, null, sizeRow: false, welcome: true);
+            channel.Open(0, null, SelectHow.DoubleClick, welcome: true);
         }
 
         history.WasReset += (_, _) =>
@@ -152,6 +153,10 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     /// <summary>"Custom…" of an overlay's Size menu: the open window goes to its Size row, or the window opens there.</summary>
     public void OpenSize(int overlay) => Open(overlay, null, SelectHow.Size);
 
+    /// <summary>A click on the CPU's or the memory's pill, or "Processes…": the window goes to the busiest, or opens there.</summary>
+    public void OpenProcesses(int overlay, ProgramSort by) =>
+        Open(overlay, null, by == ProgramSort.Memory ? SelectHow.ProcessesByMemory : SelectHow.ProcessesByCpu);
+
     /// <summary>The place of the overlay the open window edits, or null while it is closed or edits none.</summary>
     public int? Editing(int count) =>
         !WindowOpen ? null
@@ -175,9 +180,9 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
             return;
         }
 
-        channel.Open(overlay, item, sizeRow: how == SelectHow.Size, welcome: false);
+        channel.Open(overlay, item, how ?? SelectHow.DoubleClick, welcome: false);
     }
 
     // A click lets the window take the front. False when no window answers.
-    private bool Tell(Select select) => channel.Send(select, front: select.How is SelectHow.Click or SelectHow.DoubleClick or SelectHow.Size);
+    private bool Tell(Select select) => channel.Send(select, front: select.How is not (SelectHow.PointIn or SelectHow.PointOut));
 }

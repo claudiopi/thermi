@@ -232,6 +232,8 @@ export interface ItemView {
   unreported?: string;
 }
 
+export type KeptFromEnd = 'os-needs' | 'thermi' | 'not-yours' | 'raised';
+
 export interface Language {
   code: string;
   name: string;
@@ -357,6 +359,34 @@ export interface PresetView {
 
 export type Problem = 'broken' | 'newer' | 'locked' | 'missing';
 
+export interface ProcessView {
+  programs: ProgramView[];
+  kept: ProgramView[];
+  sort: ProgramSort;
+  measured: boolean;
+  ownOnly: boolean;
+  raised: boolean;
+}
+
+export interface ProgramFace {
+  icon?: string;
+  title?: string;
+}
+
+export type ProgramSort = 'cpu' | 'memory' | 'name';
+
+export interface ProgramView {
+  name: string;
+  cpu: number;
+  cpuText: string;
+  memory: number;
+  memoryText: string;
+  processes: number;
+  kept?: KeptFromEnd;
+  instances?: ProgramView[];
+  shown?: string;
+}
+
 export interface Rect {
   x: number;
   y: number;
@@ -369,7 +399,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory';
 
 export interface Sensor {
   id: string;
@@ -465,6 +495,8 @@ export interface StyleColors {
 export type StyleFont = 'segoe' | 'bahnschrift' | 'consolas';
 
 export type StylePreset = 'standard' | 'compact' | 'large' | 'custom';
+
+export type SystemMonitor = 'task-manager' | 'activity-monitor' | 'system-monitor';
 
 export type TaskbarFloat = 'side' | 'hides';
 
@@ -577,6 +609,11 @@ export interface Bridge {
   clearHistory(): Promise<boolean>;
   exitThermi(): Promise<void>;
   runningApps(): Promise<RunningApp[]>;
+  processes(sort: ProgramSort | null): Promise<ProcessView | null>;
+  endProgram(name: string, shown: string | null): Promise<number | null>;
+  systemMonitor(): Promise<SystemMonitor | null>;
+  openSystemMonitor(): Promise<void>;
+  programFace(name: string): Promise<ProgramFace | null>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;
