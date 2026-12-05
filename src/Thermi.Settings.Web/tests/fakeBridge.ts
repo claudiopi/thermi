@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Bridge, DesktopPick, Edit, FakeState, Item, OracleCall, Overlay, Settings, Undone, UndoSteps, WindowReadings } from './bridgeTypes';
 import { installFakeCatalog } from './fakes/fakeCatalog';
+import { installFakeFixes } from './fakes/fakeFixes';
 import { installFakeHistory } from './fakes/fakeHistory';
 import { installFakeLooks } from './fakes/fakeLooks';
 import { installFakePictures } from './fakes/fakePictures';
@@ -224,27 +225,8 @@ function installFake(initial: FakeState): void {
       changed(true);
       return true;
     },
-    // An extension of another version takes the Shell's update only at the next sign-in, so it stays as it was, as does one
-    // the Shell has yet to read, whose fix asks GNOME to sign out.
-    installExtension: async () => {
-      if (state.extensionAnswer === 'refused') {
-        return false;
-      }
-      state.signOuts += state.extension === 'next-sign-in' ? 1 : 0;
-      state.extension = state.extension === 'other-version' || state.extension === 'next-sign-in' ? state.extension : 'enabled';
-      changed();
-      return true;
-    },
-    // A Mac's fixes: thermi-cli linked onto the PATH, and the notifications' switch opened, which only the person turns on.
-    fix: async (fix) => {
-      if (fix === 'add-cli-to-path' && state.cliAnswer !== 'done') {
-        return state.cliAnswer;
-      }
-      state.cliOnPath ||= fix === 'add-cli-to-path';
-      state.noticeSettings += fix === 'turn-notices-on' ? 1 : 0;
-      changed();
-      return 'done';
-    },
+    installExtension: notInstalled,
+    fix: notInstalled,
     // The window's own state, which only the maximize button changes in a page; a move or a close is only counted.
     caption: async (action) => {
       state.moves += action === 'move' ? 1 : 0;
@@ -254,14 +236,7 @@ function installFake(initial: FakeState): void {
         changed();
       }
     },
-    startOverlay: async () => {
-      if (state.overlayAnswer === 'refused') {
-        return false;
-      }
-      state.overlayRunning = true;
-      changed();
-      return true;
-    },
+    startOverlay: notInstalled,
     restore: async () => {
       state.problem = null;
       changed();
@@ -341,6 +316,7 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeLooks);
   await page.addInitScript(installFakePictures);
   await page.addInitScript(installFakeCatalog);
+  await page.addInitScript(installFakeFixes);
   await page.addInitScript(installFakeHistory);
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
