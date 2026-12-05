@@ -155,7 +155,8 @@ internal sealed class ProgramEntries
         using var paintable = theme.LookupByGicon(gicon, IconSize, 1, Gtk.TextDirection.None, Gtk.IconLookupFlags.None);
         using var snapshot = Gtk.Snapshot.New();
         paintable.Snapshot(snapshot, IconSize, IconSize);
-        using var node = snapshot.ToNode();
+        // GirCore's render node holds no GObject, and frees itself as .NET collects it.
+        var node = snapshot.ToNode();
         if (node is null)
         {
             return null;
