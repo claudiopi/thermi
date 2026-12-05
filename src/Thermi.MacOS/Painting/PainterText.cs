@@ -1,10 +1,10 @@
 using System.Runtime.InteropServices;
-using CoreFoundation;
 using CoreText;
 using ObjCRuntime;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Settings;
+using Thermi.MacOS.Native;
 
 namespace Thermi.MacOS.Painting;
 
@@ -43,7 +43,6 @@ internal sealed class PainterFont : IDisposable
 /// </summary>
 internal sealed partial class PainterText(StyleFont font, TextStyle label, TextStyle value, double scale) : IDisposable
 {
-    private const string CoreFoundationLibrary = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string CoreTextLibrary = "/System/Library/Frameworks/CoreText.framework/CoreText";
 
     private readonly double _scale = scale;
@@ -121,16 +120,9 @@ internal sealed partial class PainterText(StyleFont font, TextStyle label, TextS
     // CoreFoundation's attributed string, not NSAttributedString: a wrapper per text drawn would keep a GC handle.
     private static CTLine Line(string text, PainterFont font)
     {
-        var characters = CFString.CreateNative(text);
-        var attributed = CreateAttributedString(IntPtr.Zero, characters, font.Attributes.Handle);
-        CFString.ReleaseNative(characters);
-        if (attributed == IntPtr.Zero)
-        {
-            throw new InvalidOperationException("CoreFoundation made no attributed string of a text.");
-        }
-
+        var attributed = CoreFoundationValues.AttributedString(text, font.Attributes.Handle);
         var line = CreateLine(attributed);
-        Release(attributed);
+        CoreFoundationValues.Release(attributed);
         return Runtime.GetINativeObject<CTLine>(line, owns: true) ?? throw new InvalidOperationException("CoreText laid out no line of a text.");
     }
 
@@ -155,12 +147,6 @@ internal sealed partial class PainterText(StyleFont font, TextStyle label, TextS
         };
         return new PainterFont(face ?? throw new InvalidOperationException($"AppKit has no system font of {font}."));
     }
-
-    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFAttributedStringCreate")]
-    private static partial IntPtr CreateAttributedString(IntPtr allocator, IntPtr text, IntPtr attributes);
-
-    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFRelease")]
-    private static partial void Release(IntPtr value);
 
     [LibraryImport(CoreTextLibrary, EntryPoint = "CTLineCreateWithAttributedString")]
     private static partial IntPtr CreateLine(IntPtr attributed);

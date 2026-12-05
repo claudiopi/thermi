@@ -9,26 +9,37 @@ namespace Thermi.MacOS.AppKit.Tests;
 /// </summary>
 internal sealed class GcHandles : EventListener
 {
-    // The runtime's GC keyword, under which each collection ends with its heap's statistics.
+    // The runtime's GC keyword, under which each collection ends, then tells its heap's statistics.
     private const EventKeywords Gc = (EventKeywords)1;
 
+    private readonly Lock _lock = new();
     private readonly SemaphoreSlim _told = new(0);
-    private long _count;
+    private long _ended;
+    private (long Collection, long Handles) _stats;
 
-    /// <summary>The handles after a collection of <paramref name="generation"/>, as the runtime's next statistics tell them.</summary>
+    /// <summary>
+    /// The handles after a collection of <paramref name="generation"/>, as the runtime's statistics of that very collection
+    /// tell them, or of a later one: the events of an earlier one may still be on their way.
+    /// </summary>
     public long After(int generation)
     {
-        // What earlier collections told is gone, so the count read is this one's or a later one's.
-        while (_told.CurrentCount > 0)
-        {
-            _told.Wait(TimeSpan.Zero);
-        }
-
 #pragma warning disable S1215 // The test counts what a collection of this generation leaves, as the overlay's own leave it.
         GC.Collect(generation, GCCollectionMode.Forced, blocking: true);
 #pragma warning restore S1215
-        Assert.True(_told.Wait(Bound.Line), $"The runtime told no statistics in {Bound.Line} after a collection of generation {generation}.");
-        return Interlocked.Read(ref _count);
+        var collection = GC.CollectionCount(0);
+        while (true)
+        {
+            lock (_lock)
+            {
+                if (_stats.Collection >= collection)
+                {
+                    return _stats.Handles;
+                }
+            }
+
+            // Each collection tells its statistics once, in their order, so this waits for one at most.
+            Assert.True(_told.Wait(Bound.Line), $"The runtime told no statistics of collection {collection} in {Bound.Line}.");
+        }
     }
 
     public override void Dispose()
@@ -47,10 +58,25 @@ internal sealed class GcHandles : EventListener
 
     protected override void OnEventWritten(EventWrittenEventArgs eventData)
     {
-        if (eventData.EventName?.StartsWith("GCHeapStats", StringComparison.Ordinal) == true && eventData.Payload is { } payload)
+        if (eventData.Payload is not { } payload || eventData.PayloadNames is not { } names)
         {
-            var at = eventData.PayloadNames!.IndexOf("GCHandleCount");
-            Interlocked.Exchange(ref _count, Convert.ToInt64(payload[at], CultureInfo.InvariantCulture));
+            return;
+        }
+
+        if (eventData.EventName?.StartsWith("GCEnd", StringComparison.Ordinal) == true)
+        {
+            lock (_lock)
+            {
+                _ended = Convert.ToInt64(payload[names.IndexOf("Count")], CultureInfo.InvariantCulture);
+            }
+        }
+        else if (eventData.EventName?.StartsWith("GCHeapStats", StringComparison.Ordinal) == true)
+        {
+            lock (_lock)
+            {
+                _stats = (_ended, Convert.ToInt64(payload[names.IndexOf("GCHandleCount")], CultureInfo.InvariantCulture));
+            }
+
             _told.Release();
         }
     }

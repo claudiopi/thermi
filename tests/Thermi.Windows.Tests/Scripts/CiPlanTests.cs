@@ -26,10 +26,10 @@ public sealed class CiPlanTests : IDisposable
 
     // Docs anywhere but src/, specs and agents' briefs too; the notices, which their own check reads, and a project's
     // README, which a package may carry; the page with docs, whose jobs are all; one OS's code with its tests and the
-    // test count, which the macOS job counts too; the AppKit tests, an app of their own that builds on a Mac; two
-    // OSes'; what the Linux and macOS tests share; one OS's file Thermi.Tests compiles, or another OS's tests read, as
-    // the mark's pictures; a project, whose links say what it compiles; the page with an OS's code; and nothing git
-    // could tell. A file another OS's project compiles, the Linux tests prove, where the CI plans.
+    // test count, which the macOS job counts too; two OSes', the AppKit tests, an app of their own that builds on a
+    // Mac, among them; what the Linux and macOS tests share; one OS's file Thermi.Tests compiles, or another OS's tests
+    // read, as the mark's pictures; a project, whose links say what it compiles; the page with an OS's code; and
+    // nothing git could tell. A file another OS's project compiles, the Linux tests prove, where the CI plans.
     [Theory]
     [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", Docs)]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
@@ -39,8 +39,7 @@ public sealed class CiPlanTests : IDisposable
         "src/Thermi.Linux/Program.cs;src/Thermi.Gnome/extension.js;src/Thermi.Frames.Layer/layer.c;tests/Thermi.Linux.Tests/Program.cs;tests/test-count.json",
         "linux,macos",
         "core,linux-core,linux,macos,macos-app,web,security,stats")]
-    [InlineData("tests/Thermi.MacOS.AppKit.Tests/OverlaySecondsTests.cs", "macos", "core,linux-core,macos,macos-app,web,security,stats")]
-    [InlineData("src/Thermi.Trust/README.md;src/Thermi.MacOS.Cli/Program.cs", "macos,windows",
+    [InlineData("src/Thermi.Trust/README.md;src/Thermi.MacOS.Cli/Program.cs;tests/Thermi.MacOS.AppKit.Tests/OverlaySecondsTests.cs", "macos,windows",
         "core,windows,windows-alone,linux-core,macos,macos-app,web,msi,security,stats")]
     [InlineData("tests/Shared/Bound.cs", "linux,macos", "core,linux-core,linux,macos,macos-app,web,security,stats")]
     [InlineData("tests/Thermi.Windows.Tests/TestRecordings.cs", "all", Every)]

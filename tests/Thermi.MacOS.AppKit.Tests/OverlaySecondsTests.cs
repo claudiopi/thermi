@@ -15,11 +15,15 @@ public sealed class OverlaySecondsTests
 {
     private const int Seconds = 600;
 
+    // A handle every 10 seconds at most, from the runtime's own: one a second left behind is what grew thermi.
+    private const int Slack = Seconds / 10;
+
     // The overlay allocates so little that a collection of the youngest objects comes about every 18 seconds, and a full
     // one hardly ever, so a handle only a full collection frees piles up for as long as thermi runs.
     private const int Young = 18;
 
-    // What the overlay does each second but show its panels: none of it may leave a handle for a full collection to free.
+    // What the overlay does each second but show its panels and menu bar items, which no test may show: none of it may
+    // leave a handle for a full collection to free.
     [Fact]
     public void TheOverlaysSecondsLeaveNoHandleBehind()
     {
@@ -29,6 +33,7 @@ public sealed class OverlaySecondsTests
         using var handles = new GcHandles();
         using var painter = new Painter(Picture.Srgb, reuse: true);
         using var measure = new FitPainter(Picture.Srgb);
+        Assert.True(MacScreens.Read().Monitors.Count > 0, "AppKit tells no monitor: the reads of the screens would go untested.");
         Second(0);
         var before = handles.After(1);
         for (var second = 1; second <= Seconds; second++)
@@ -42,7 +47,7 @@ public sealed class OverlaySecondsTests
 
         var after = handles.After(1);
 
-        Assert.True(after - before < Seconds, $"{Seconds} seconds left {after - before} more GC handles: {before} before, {after} after.");
+        Assert.True(after - before < Slack, $"{Seconds} seconds left {after - before} more GC handles: {before} before, {after} after.");
 
         void Second(int second)
         {

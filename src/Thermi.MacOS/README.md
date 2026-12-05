@@ -11,6 +11,7 @@
 | `Link` | The link between the overlay and its window, over a socket of each in the person's temporary folder, which each end takes only from thermi's own program: what the window edits, what the overlay picks, which hotkeys it could not take and their rest while a hotkey's row records, and a start of `thermi show`, `thermi hide` or `thermi settings`, or the app opened again from the Finder, which the running overlay does as thermi's menu would. |
 | `Logging` | The overlay's events on a Mac. |
 | `MenuBar` | thermi's icon and the items' tray icons as the menu bar's items, and thermi's menu and an overlay's as the Mac's own menus, from the menu bar or a right-click on an overlay. |
+| `Native` | CoreFoundation's values read and made by their handles, for what the overlay reads and draws each second, which no wrapper of .NET's bindings may hold. |
 | `Overlay` | The overlays' panels, each overlay painted and placed in its own, the host on AppKit's main thread, with its watchdog, and its second, which App Nap and timer coalescing never hold back and a wake from sleep reads again; and what macOS asks of the app: to quit, or for the window again. |
 | `Overlay/Pointer` | The pointer's gestures on the panels, its moves anywhere, a drag's ghost and snap marks, Esc while a press holds, and what tells that the system took the pointer away. |
 | `Overlay/Tips` | The values' tooltips, each in a panel of its own above the overlay. |

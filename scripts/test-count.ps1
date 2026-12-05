@@ -349,7 +349,7 @@ function Get-SideRaiseFaults([string]$Root, [string]$Side, [string]$From, [strin
 
 # The AppKit entry's raises are checked with the .NET half's, as the Mac's checkout holds no history to compare with.
 $raised = @(@($cases.Keys) -ne 'appkit') + @(if ($cases.Contains('dotnet')) { 'appkit' })
-$failed += @(Get-RaiseFaults $root $baseline $raised)
+if ($raised) { $failed += @(Get-RaiseFaults $root $baseline $raised) }
 $measured | ForEach-Object { Write-Host $_ }
 foreach ($half in $cases.Keys) {
     $runners = [ordered]@{}

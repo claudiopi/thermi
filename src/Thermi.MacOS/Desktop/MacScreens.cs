@@ -22,8 +22,8 @@ internal sealed class MacScreens
     // the menu bar of macOS before 26, shorter than its own.
     private static readonly Dictionary<uint, int> Bands = [];
 
-    // Held, so no wrapper is made anew each second; a screen's display, which its description tells in a new dictionary, is read once.
-    private static readonly Dictionary<NSScreen, (uint Display, NSColorSpace? Space)> Held = new(ReferenceEqualityComparer.Instance);
+    // Held, so no wrapper is made anew each second; a screen's display, which its description tells in a new dictionary, only as it moves.
+    private static readonly Dictionary<NSScreen, (uint Display, NSColorSpace? Space, CGRect Frame)> Held = new(ReferenceEqualityComparer.Instance);
     private static readonly NSStatusBar StatusBar = NSStatusBar.SystemStatusBar;
 
     // For a menu bar hidden since thermi started, the tallest macOS 26 showed on a monitor with no notch: 30 on the Mac mini
@@ -131,12 +131,14 @@ internal sealed class MacScreens
         return new MacMonitor(placed, screen.BackingScaleFactor, space, display, screen.Frame);
     }
 
-    // CoreGraphics' id of the screen's display, as AppKit tells it on every macOS thermi runs on.
+    // CoreGraphics' id of the screen's display, as AppKit tells it on every macOS thermi runs on: read again where the screen
+    // moved or changed its size, in case AppKit kept its object across the change.
     private static uint Display(NSScreen screen)
     {
-        if (!Held.TryGetValue(screen, out var held))
+        var frame = screen.Frame;
+        if (!Held.TryGetValue(screen, out var held) || held.Frame != frame)
         {
-            held = ((screen.DeviceDescription["NSScreenNumber"] as NSNumber)?.UInt32Value ?? 0, screen.ColorSpace);
+            held = ((screen.DeviceDescription["NSScreenNumber"] as NSNumber)?.UInt32Value ?? 0, screen.ColorSpace, frame);
             Held[screen] = held;
         }
 
@@ -147,7 +149,7 @@ internal sealed class MacScreens
     private static NSColorSpace? SpaceOf(NSScreen screen)
     {
         var space = screen.ColorSpace;
-        Held[screen] = (Display(screen), space);
+        Held[screen] = (Display(screen), space, screen.Frame);
         return space;
     }
 }
