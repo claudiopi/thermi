@@ -15,11 +15,15 @@ internal static class SystemMonitors
     ];
 
     /// <summary>The program of the desktop's system monitor, or null where none is installed.</summary>
-    public static string? Find()
+    public static string? Find() =>
+        Find(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), program => GLib.Functions.FindProgramInPath(program) is not null);
+
+    /// <summary>The system monitor of <paramref name="desktop"/>, as XDG_CURRENT_DESKTOP names it, among those installed.</summary>
+    public static string? Find(string? desktop, Func<string, bool> installed)
     {
-        var desktops = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries);
+        var desktops = (desktop ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries);
         var own = Known.Where(each => desktops.Contains(each.Desktop, StringComparer.OrdinalIgnoreCase));
-        return own.Concat(Known).Select(each => each.Program).FirstOrDefault(program => GLib.Functions.FindProgramInPath(program) is not null);
+        return own.Concat(Known).Select(each => each.Program).FirstOrDefault(installed);
     }
 
     /// <summary>

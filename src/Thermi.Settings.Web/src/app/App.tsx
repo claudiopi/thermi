@@ -207,7 +207,7 @@ function Window({ data }: { data: WindowData }) {
   };
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
-  // A click on the CPU's or the memory's pill, or "Busiest processes", goes to the busiest by that measure.
+  // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
     if (how === 'processes-by-cpu' || how === 'processes-by-memory') {
       askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));

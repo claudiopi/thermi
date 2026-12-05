@@ -14,7 +14,7 @@ public enum SelectHow
     /// <summary>"Custom…" in the overlay's Size menu, which asks for its Size row.</summary>
     Size,
 
-    /// <summary>A click on the CPU's pill, or "Busiest processes" in a menu, which asks for the busiest by CPU.</summary>
+    /// <summary>A click on the CPU's pill, or "Processes…" in a menu, which asks for the busiest by CPU.</summary>
     ProcessesByCpu,
 
     /// <summary>A click on the memory's pill, which asks for the busiest by memory.</summary>

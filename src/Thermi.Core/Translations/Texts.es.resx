@@ -2575,10 +2575,10 @@
     <value>Limitando su velocidad: {0}, bajo su reloj base de {1}, a {2}.</value>
   </data>
   <data name="OverlayText.BusiestCpu" xml:space="preserve">
-    <value>Lo que más la usa ahora: {0}, {1} de la CPU. Abre el Administrador de tareas desde el menú de la superposición.</value>
+    <value>Lo que más la usa ahora: {0}, {1} de la CPU. Abre Procesos… desde el menú de la superposición.</value>
   </data>
   <data name="OverlayText.BusiestGpu" xml:space="preserve">
-    <value>Lo que más la usa ahora: {0}, {1} de la GPU. Abre el Administrador de tareas desde el menú de la superposición.</value>
+    <value>Lo que más la usa ahora: {0}, {1} de la GPU. Abre Procesos… desde el menú de la superposición.</value>
   </data>
   <data name="OverlayText.MinTag" xml:space="preserve">
     <value>mín</value>

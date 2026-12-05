@@ -46,7 +46,7 @@
     {
       "id": "A7",
       "covers": ["R12", "R14"],
-      "description": "Given a session made for tests with the overlay's agent, when the person right-clicks a pill, Control-clicks it, presses Esc, chooses Lock and then Undo, Task Manager, Hide overlays and Show overlays from thermi's menu bar item, thermi is killed, and then the person chooses Exit thermi, then the menu is macOS's own with Core's entries; Undo takes Lock back; Activity Monitor opens; the overlay hides and comes back; launchd starts the killed overlay again, and one overlay shows; and thermi ends with 0 and launchd starts it no more.",
+      "description": "Given a session made for tests with the overlay's agent, when the person right-clicks a pill, Control-clicks it, presses Esc, chooses Lock and then Undo, Task Manager, Hide overlays and Show overlays from thermi's menu bar item, thermi is killed, and then the person chooses Exit thermi, then the menu is macOS's own with Core's entries; Undo takes Lock back; Activity Monitor opens; the overlay hides and comes back; launchd starts the killed overlay again, and one overlay shows; and thermi ends with 0 and launchd starts it no more. Spec 015's R5 since replaced the menus' Task Manager with \"Processes…\", whose page opens the OS's own monitor.",
       "check": "TheOverlaysMenuIsTheMacsOwn",
       "passes": false
     },

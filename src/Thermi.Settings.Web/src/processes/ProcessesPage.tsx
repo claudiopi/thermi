@@ -230,11 +230,6 @@ function ProgramTable(props: {
   );
 }
 
-/**
- * The busiest programs, read again each second while the page shows, by CPU or by memory: the person's, each with its
- * End, which a dialog asks first, and apart those kept from an end. Leaving the page lets go of what C# kept to measure the
- * next second from.
- */
 // Each OS's own monitor, as its OS names it.
 const monitorTexts: Record<SystemMonitor, TextKey> = {
   'task-manager': 'SystemMonitor.TaskManager',
@@ -257,6 +252,11 @@ function useSystemMonitor(): SystemMonitor | null {
   return monitor;
 }
 
+/**
+ * The busiest programs, read again each second while the page shows, by CPU or by memory: the person's, each with its
+ * End, which a dialog asks first, and apart those kept from an end. Leaving the page lets go of what C# kept to measure the
+ * next second from.
+ */
 export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const t = useText();
   const news = useNews();

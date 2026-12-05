@@ -33,7 +33,7 @@ internal sealed record OverlayActions(
     /// </summary>
     public Action<int, OverlayConfig, string?, bool> PillClicked { get; init; } = (_, _, _, _) => { };
 
-    /// <summary>A menu's "Busiest processes", which opens them by CPU at once, on the overlay of the window it was chosen on, by its place.</summary>
+    /// <summary>A menu's "Processes…", which opens them by CPU at once, on the overlay of the window it was chosen on, by its place.</summary>
     public Action<int?> Busiest { get; init; } = _ => { };
 
     /// <summary>A double-click, which opens no busiest page; set by the host.</summary>

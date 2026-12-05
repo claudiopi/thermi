@@ -876,7 +876,7 @@
         "R184",
         "R188"
       ],
-      "description": "Given thermi's menu and an overlay's menu, when they are built, then \"Open Task Manager\" follows \"Settings…\" in thermi's, and \"Copy as image\" is in the overlay's.",
+      "description": "Given thermi's menu and an overlay's menu, when they are built, then \"Open Task Manager\" follows \"Settings…\" in thermi's, and \"Copy as image\" is in the overlay's. Spec 015's R5 since replaced the menus' Task Manager with \"Processes…\", whose page opens the OS's own monitor.",
       "check": "MenusHaveTheirEntriesInOrder",
       "passes": true
     },

@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R1", "R2", "R5", "R6", "R9", "R10", "R15"],
-      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Busiest processes\" chosen, then each single click on the CPU or memory pill opens the settings window on the busiest page after the double-click time, sorted by its measure, the spinning one first by CPU, the double-click opens the window on the item, the other pill nothing, and thermi's menu's entry the page by CPU; and when that program's \"End\" is confirmed, it and its child end and the log says each end; and nothing lists the processes before the page shows or after it closes.",
+      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Processes…\" chosen, then each single click on the CPU or memory pill opens the settings window on the busiest page after the double-click time, sorted by its measure, the spinning one first by CPU, the double-click opens the window on the item, the other pill nothing, and thermi's menu's entry the page by CPU; and when that program's \"End\" is confirmed, it and its child end and the log says each end; and nothing lists the processes before the page shows or after it closes.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnWindows",
       "passes": false
     },

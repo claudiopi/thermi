@@ -166,7 +166,7 @@ internal sealed class WindowLink : IWindowChannel
         _end.OpenSize(overlay);
     }
 
-    /// <summary>A click on the CPU's or the memory's pill, or "Busiest processes": the window opens on the busiest by that measure.</summary>
+    /// <summary>A click on the CPU's or the memory's pill, or "Processes…": the window opens on the busiest by that measure.</summary>
     public void OpenProcesses(int overlay, ProgramSort by)
     {
         _parts.Log.OpeningSettings();

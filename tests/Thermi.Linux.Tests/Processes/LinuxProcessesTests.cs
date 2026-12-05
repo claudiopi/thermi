@@ -30,4 +30,14 @@ public sealed class LinuxProcessesTests
         await sleeping.WaitForExitAsync(cancel);
         Assert.Equal(EndOutcome.Gone, processes.End(listed));
     }
+
+    // The page's button opens the desktop's own system monitor where it is installed, another one found where not, and
+    // none where none is.
+    [Theory]
+    [InlineData("ubuntu:GNOME", "gnome-system-monitor plasma-systemmonitor", "gnome-system-monitor")]
+    [InlineData("KDE", "gnome-system-monitor plasma-systemmonitor", "plasma-systemmonitor")]
+    [InlineData("X-Cinnamon", "resources", "resources")]
+    [InlineData("GNOME", "", null)]
+    public void TheDesktopsSystemMonitorIsFound(string desktop, string installed, string? found) =>
+        Assert.Equal(found, SystemMonitors.Find(desktop, installed.Split(' ').Contains));
 }

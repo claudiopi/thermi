@@ -100,7 +100,6 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         _ = WindowAsync(Environment.ProcessPath ?? "thermi", args);
     }
 
-    /// <summary>Starts a program of the desktop's, as the system monitor, in front as a click on the menu lets it come.</summary>
     public void Dispose() => _owner.Dispose();
 
     private async Task SendAsync(string payload, bool front)

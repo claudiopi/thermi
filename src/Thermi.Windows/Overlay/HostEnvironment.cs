@@ -16,7 +16,7 @@ namespace Thermi.Windows.Overlay;
 /// <summary>
 /// What the host reaches outside its process, which tests replace with their own: the window's single-instance mutex,
 /// the executable's path the tray icons' ids are tied to and the window starts from, the notification area, opening the
-/// window, the cursor, the jump list, starting the sensors, the clipboard and Task Manager.
+/// window, the cursor, the jump list, starting the sensors, and the clipboard.
 /// </summary>
 internal sealed record HostEnvironment(string WindowMutex, string ExePath, NotifyShell Shell)
 {

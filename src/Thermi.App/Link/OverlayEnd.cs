@@ -153,7 +153,7 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     /// <summary>"Custom…" of an overlay's Size menu: the open window goes to its Size row, or the window opens there.</summary>
     public void OpenSize(int overlay) => Open(overlay, null, SelectHow.Size);
 
-    /// <summary>A click on the CPU's or the memory's pill, or "Busiest processes": the window goes to the busiest, or opens there.</summary>
+    /// <summary>A click on the CPU's or the memory's pill, or "Processes…": the window goes to the busiest, or opens there.</summary>
     public void OpenProcesses(int overlay, ProgramSort by) =>
         Open(overlay, null, by == ProgramSort.Memory ? SelectHow.ProcessesByMemory : SelectHow.ProcessesByCpu);
 
