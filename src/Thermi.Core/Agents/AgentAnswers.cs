@@ -107,6 +107,58 @@ public sealed record ReportAnswer(string Path, long Bytes, IReadOnlyList<string>
     public string? DumpsHold { get; init; }
 }
 
+/// <summary>
+/// <c>history</c>'s answer: the span [<see cref="From"/>, <see cref="To"/>) it read, at periods of <see cref="StepSeconds"/>,
+/// each series asked for and the ids that name nothing it keeps; whether the history is on now, the start of the last minute
+/// it recorded and the folder it read, which say why a span holds nothing; with <c>--csv</c>, the file and its rows.
+/// </summary>
+public sealed record HistoryAnswer(DateTimeOffset From, DateTimeOffset To, long StepSeconds, IReadOnlyList<HistorySeries> Series, IReadOnlyList<string> Unknown)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    public bool On { get; init; }
+
+    public DateTimeOffset? LastRecorded { get; init; }
+
+    public string Folder { get; init; } = "";
+
+    public string? Csv { get; init; }
+
+    public int? Rows { get; init; }
+}
+
+/// <summary>
+/// A series of the history over the span, in its type's fixed unit: its lowest, average and highest and when the lowest and
+/// highest were, from <see cref="Readings"/> readings, none where the span holds none; whether the history ever recorded it;
+/// and with a step, its <see cref="Points"/>. An item reads <see cref="Reads"/>, with its offset added. A sensor has no
+/// <see cref="Name"/>: the service names it, and history reads only the files.
+/// </summary>
+public sealed record HistorySeries(string Id, ValueSource Source, SensorKind Type, string Unit)
+{
+    public string? Name { get; init; }
+
+    public string? Reads { get; init; }
+
+    public bool Recorded { get; init; }
+
+    public double? Min { get; init; }
+
+    public double? Average { get; init; }
+
+    public double? Max { get; init; }
+
+    public DateTimeOffset? LowestAt { get; init; }
+
+    public DateTimeOffset? HighestAt { get; init; }
+
+    public int Readings { get; init; }
+
+    public IReadOnlyList<HistoryPoint>? Points { get; init; }
+}
+
+/// <summary>A period of a series from <see cref="At"/>, in UTC: its lowest, average and highest, and how many readings it summarizes.</summary>
+public sealed record HistoryPoint(DateTimeOffset At, double Min, double Average, double Max, int Readings);
+
 /// <summary>A report's own <c>report.json</c>: where it was made, thermi's version and the OS's, and what it could not take.</summary>
 public sealed record ReportAbout(string Thermi, string Os, string Architecture, DateTimeOffset At, IReadOnlyList<ReportGap> Missing)
 {

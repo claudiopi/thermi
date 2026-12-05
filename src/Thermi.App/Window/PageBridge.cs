@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Archive;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.Processes;
@@ -35,6 +36,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     private readonly WindowEditor _editor;
     private readonly WindowViews _views;
     private readonly WindowCharts _charts;
+    private readonly WindowArchive _archive;
     private readonly WindowPreviews _previews;
     private readonly FinderRun _finder;
     private readonly WindowLooks _looks;
@@ -54,6 +56,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         var readings = new Readings(start.Time);
         _views = new WindowViews(editor, _sensors, readings, chart.Items, host);
         _charts = new WindowCharts(editor, chart, _sensors, readings, host);
+        _archive = new WindowArchive(editor, _charts, new ArchiveStore(start.History, start.Time), start.Time, host, start.Raised, start.Log);
         _previews = new WindowPreviews(editor, _sensors, _charts, host);
         _finder = new FinderRun(start.Load, start.Time, onTurn, Tell, start.Log, () => _sensors.State);
         _looks = new WindowLooks(editor, new SavedStyles(ConfigStore.StylesFolder(start.SettingsPath)), host, Tell);
@@ -164,11 +167,15 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task<ChartView?> Chart(string id) => Task.FromResult(_charts.Chart(id, _views.Format(_texts)));
 
-    public Task ExitThermi()
-    {
-        _host.ExitThermi();
-        return Task.CompletedTask;
-    }
+    public Task<ChartView?> SpanChart(string id, SpanAsk ask) => _archive.Chart(id, ask, _views.Format(_texts));
+
+    public Task<string?> ExportSpan(string id, SpanAsk ask) => _archive.Export(id, ask, _texts);
+
+    public Task<string> HistorySize() => Task.FromResult(_archive.Size(_views.Format(_texts)));
+
+    public Task<bool> ClearHistory() => _archive.Clear(Tell);
+
+    public Task ExitThermi() => Done(_host.ExitThermi);
 
     public Task<Undone?> Undo() => Task.FromResult(TakeBack(_editor.UndoName, _editor.Undo));
 
@@ -181,17 +188,9 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task<About> About() => Task.FromResult(
         WindowFacts.About(Version, CultureInfo.CurrentUICulture, _host.Updates(), _views.Format(_texts), _start.Time.LocalTimeZone));
 
-    public Task CheckUpdates()
-    {
-        _host.CheckUpdates();
-        return Task.CompletedTask;
-    }
+    public Task CheckUpdates() => Done(_host.CheckUpdates);
 
-    public Task RestartToUpdate()
-    {
-        _host.RestartToUpdate();
-        return Task.CompletedTask;
-    }
+    public Task RestartToUpdate() => Done(_host.RestartToUpdate);
 
     public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
 
@@ -266,11 +265,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         return Task.CompletedTask;
     }
 
-    public Task CancelFind()
-    {
-        _finder.Cancel();
-        return Task.CompletedTask;
-    }
+    public Task CancelFind() => Done(_finder.Cancel);
 
     public Task<FinderView> Finder()
     {
@@ -286,11 +281,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task<bool> StartOverlay() => _host.StartOverlay();
 
-    public Task Restore()
-    {
-        _editor.Restore();
-        return Task.CompletedTask;
-    }
+    public Task Restore() => Done(_editor.Restore);
 
     public Task<bool> StartWithWindows() => _host.StartsAtSignIn();
 
@@ -351,6 +342,12 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     }
 
     private Task<T> Ready<T>(Func<T> read) => _watch.AfterFirst(read);
+
+    private static Task Done(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
 
     // All a snapshot changes, which Core may fail to read.
     private WindowReadingsEventArgs Read()

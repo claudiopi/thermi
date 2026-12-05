@@ -82,6 +82,9 @@ public static class ThermiEdits
     public static EditResult SetAgents(ThermiConfig config, AgentAccess access) =>
         ConfigEdits.Apply(config, current => current with { Agents = access });
 
+    public static EditResult SetHistory(ThermiConfig config, HistoryMode mode) =>
+        ConfigEdits.Apply(config, current => current with { History = mode });
+
     public static EditResult SetWindowTheme(ThermiConfig config, WindowTheme theme) =>
         ConfigEdits.Apply(config, current => current with { WindowTheme = theme });
 

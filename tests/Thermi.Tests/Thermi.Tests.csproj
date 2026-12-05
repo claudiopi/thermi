@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="..\Thermi.Windows.Tests\TestRecordings.cs" Link="Shared\TestRecordings.cs" />
     <Compile Include="..\Thermi.Windows.Tests\SettingsFolder.cs" Link="Shared\SettingsFolder.cs" />
+    <Compile Include="..\Thermi.Windows.Tests\Archives\RecordedArchive.cs" Link="Shared\RecordedArchive.cs" />
     <Compile Include="..\Thermi.Windows.Tests\ListLogger.cs" Link="Shared\ListLogger.cs" />
   </ItemGroup>
 

@@ -9,7 +9,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | Path | What lives there |
 | --- | --- |
 | `src/Thermi.Core` | Everything that needs no OS: readings, sensor mapping, config and layout. No dependencies. |
-| `src/Thermi.App` | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file, the sensors' client, the window's bridge, the overlay and window's link, the gestures and tooltips a desktop only feeds and draws, the notices' flow, what is busiest while a value is critical, the ping, and the logs, the Windows services' too. `net10.0`. |
+| `src/Thermi.App` | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file, the history's files and its recorder, the sensors' client, the window's bridge, the overlay and window's link, the gestures and tooltips a desktop only feeds and draws, the notices' flow, what is busiest while a value is critical, the ping, and the logs, the Windows services' too. `net10.0`. |
 | `src/Thermi.Cli` | `thermi-cli`'s commands and its MCP server, the same commands over stdio, for any OS: what an OS answers comes in through `IAgentEnvironment`. `net10.0`. |
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe` on Windows, as the user: the overlay and its tray, painting, the sensors' pipe client, the settings window that hosts the page in WebView2, what an agent's command reaches on Windows, and `thermi elevated`, which only `thermi-elevated` runs. |
 | `src/Thermi.Settings.Web` | The settings window's page: React and Fluent, holding no logic, talking to C# only through the bridge. |
@@ -133,7 +133,7 @@ A rule without a check gets forgotten. If you add a rule, add its check in the s
 | Each spec's `spec.md` declares its budget, `**Budget**: <n> .NET and <n> page cases`, and the tests its steps name hold no more cases. | `scripts/test-count.ps1` |
 | A table holds at most 17 rows, and a row kills or runs a mutant no other case does. A table whose rows are each a behavior of their own past that, or that Stryker cannot judge (an operand of `&&` or `\|\|`, a number at a boundary, a static table's entry, a bug), says why on its `[Theory]` line, or on or above the line that opens a page's loop or `.each`, as `// Rows: ...`. | `scripts/test-count.ps1`; `scripts/redundant.ps1` in `scripts/check.ps1 -Mutation`, which fails past 3 % of the cases judged |
 | Inner tests only for pure logic with real decisions. A test that drove a small step goes at the refactor once an edge test covers it and no new mutant survives without it. Characterization tests and oracles go when their spec passes. | the ratchet, `scripts/mutation.ps1` |
-| The page's fake never decides what C# decides: an edit, an undo, a gesture, a saved look or a search is answered from the real bridge's answers to the same calls. | `BridgeOracleTests`, the `oracle` fixture of `src/Thermi.Settings.Web/tests/oracle.ts` |
+| The page's fake never decides what C# decides: an edit, an undo, a gesture, a saved look, a search, or a span of the history, its size or its clearing is answered from the real bridge's answers to the same calls. | `BridgeOracleTests`, the `oracle` fixture of `src/Thermi.Settings.Web/tests/oracle.ts` |
 
 These need judgment, so review enforces them:
 

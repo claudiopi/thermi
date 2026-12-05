@@ -280,6 +280,13 @@ internal sealed partial class AgentCommands
                 if (taken is null && step(config) is { } once)
                 {
                     taken = once;
+
+                    // Only a person turns the history on, so no agent's step back over turning it off does.
+                    if (config.History == HistoryMode.Off && once.Config.History == HistoryMode.On)
+                    {
+                        return new EditResult(config, Refusal.HistoryOnlyByPerson);
+                    }
+
                     replay = ConfigEdits.Replay(config, once.Config);
                     return new EditResult(once.Config);
                 }

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Thermi.Core.Archive;
 using Thermi.Core.Look;
 using Thermi.Core.Search;
 using Thermi.Core.Sensors;
@@ -145,13 +146,32 @@ public sealed record LookSamples(OverlayPicture Default, IReadOnlyDictionary<str
 /// </summary>
 public sealed record PresetView(OverlayPreset Preset, OverlayPicture Picture, IReadOnlyList<string> Items, Orientation Orientation);
 
-/// <summary>Why a chart has no readings to draw: the service stopped, a CPU sensor needs thermi's driver, or none yet.</summary>
+/// <summary>
+/// Why a chart has no readings to draw: the service stopped, a CPU sensor needs thermi's driver, or none yet; on a span of
+/// the history, the history is off, or it holds nothing there.
+/// </summary>
 public enum ChartEmpty
 {
     Stopped,
     Driver,
     None,
+    Off,
+    Unrecorded,
 }
+
+/// <summary>
+/// What the page asks of an item's chart from the history: the span chosen, or with <see cref="From"/> and
+/// <see cref="To"/>, in milliseconds since 1970 in UTC, a zoom within it; and the plot's width in pixels, which holds a
+/// period each two.
+/// </summary>
+public sealed record SpanAsk(ChartSpan Span, double? From, double? To, int Width);
+
+/// <summary>
+/// A span of the history as its chart draws it: the span chosen, when it starts and ends, in milliseconds since 1970 in
+/// UTC, as C# held it within what the history holds; each period's lowest and highest, null in a gap, which the band
+/// spans, its average being the chart's readings; and its end as the axis says it, "now" or a time.
+/// </summary>
+public sealed record SpanView(ChartSpan Span, double From, double To, IReadOnlyList<double?> Lows, IReadOnlyList<double?> Highs, string EndText);
 
 /// <summary>Where the chart's line takes its level's color, in the meter's unit, the level holding up to the next stop.</summary>
 public sealed record ColorStop(double At, Level Level);
@@ -162,8 +182,9 @@ public sealed record ColorStop(double At, Level Level);
 /// its Min · Avg · Max and its summary for Narrator, why it is empty, the message of a line pushed by the other, its title,
 /// the ends of its span as its scale says them, when its lines are not the defaults and the lowest was reached for most of
 /// the ten minutes, what the button that puts the defaults back says, as "Use 90/95 °C", else null; how long ago its
-/// first reading came, as "4 min ago"; and whether it warns low, as a frame rate, whose critical line is under its warning
-/// and whose lines belong to the level under them.
+/// first reading came, as "4 min ago"; its latest reading as its points say it, as "57 %", which the chart pins at its
+/// end, null without a reading to show or on a span of the history, which has no now; and whether it warns low, as a frame
+/// rate, whose critical line is under its warning and whose lines belong to the level under them.
 /// </summary>
 public sealed record ChartView(
     double Max,
@@ -186,4 +207,12 @@ public sealed record ChartView(
     string ToText,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Fires,
     string StartText,
-    bool Low = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? NowText,
+    bool Low = false)
+{
+    /// <summary>Whether the chart reaches back through the history: false for an item whose meter combines sensors.</summary>
+    public bool Spans { get; init; }
+
+    /// <summary>The span of the history it draws, or null for its ten minutes.</summary>
+    public SpanView? Span { get; init; }
+}

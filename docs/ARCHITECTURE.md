@@ -182,6 +182,8 @@ sequenceDiagram
     Mcp-->>Agent: done
 ```
 
+**The history, kept on disk.** Every reading and tick goes to the `ArchiveRecorder`, whether or not an overlay shows: on Windows from the `OverlayHost`'s loop, on Linux from `OverlayStart`, as the feed reads and a timer ticks; a Mac's overlay records none, so its window offers no history and `thermi-cli history` answers that it is off (`on: false`). Its `MinuteBook` adds the reading to the minute in progress; the minute it closes goes to a task of the recorder's own, which appends it to this session's file of the day through `ArchiveStore`, so a slow disk never holds a paint. Each hour, under a lock every thermi of the person's shares, the same task rolls the whole hours up from the minutes on disk, once `ArchiveRollUp` says they settled, and drops what is past its days or size. The window and `thermi-cli` read the files taking no lock, and keep nothing from before a clear. The window's "Clear history…" is the one write outside the recorder: under the same lock it writes the clear's time to `cleared`, then deletes every other file it can. Why the person's own process writes it, and not the service: `docs/adr/0031-the-history-is-the-persons-own.md`.
+
 **A silent update, and its rollback, on Windows.** The service downloads and checks a version, then a watchdog switches to it and goes back if it does not serve. It runs only in a build given an update channel's address, and 0.9's builds have none: they never update themselves (`docs/RELEASES.md`). On a Mac the service checks a new `thermi.app` with `codesign`, thermi's Developer ID and notarized, swaps it whole for the old one in one rename, once its new service served a snapshot, and keeps the old one to go back to when the channel withdraws the new or it ends twice without stopping in its first ten minutes, as on Windows (`docs/adr/0036-mac-updates-that-go-back.md`). On Linux none of this runs: once thermi's signed repositories are live, the system's package manager installs a new version from them, and the package restarts the service on its new files (`docs/adr/0019-linux.md`); until then a person installs the new package over the old one.
 
 ```mermaid
@@ -257,6 +259,7 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | **Snap** | A place on a taskbar or a corner, worked out at every paint, never written as a position. | `Snaps` |
 | **Mirror** | One overlay shown on other monitors too, a copy on each at the overlay's spot or at a place of the copy's own. | `MirrorConfig`, `MirrorCopies` |
 | **Bridge** | All the page may read and ask of C#, one interface whose TypeScript the build writes. | `IWindowBridge` |
+| **Archive** | The history on disk: each minute's and hour's summary of every value, the person's alone. The in-memory `ItemHistory` behind the overlay's graphs is another thing. | `ArchiveRecorder`, `ArchiveStore`, `ArchiveFormat` |
 | **Host** | The overlay process's loop, its tick, the hotkeys and the tray: a hidden window's on Windows, one GLib main loop on Linux, AppKit's main thread on macOS. | `OverlayHost` |
 | **Agent door** | `thermi-cli`: commands that print one JSON document, or an MCP server. | `AgentCommands`, `McpTools` |
 

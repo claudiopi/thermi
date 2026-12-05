@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Archive;
 using Thermi.App.Painting;
 using Thermi.App.Processes;
 using Thermi.Core.Agents;
@@ -132,7 +133,7 @@ internal interface IWindowHost
 
 /// <summary>
 /// What the window opens with on any OS: the overlay asked for, counted from 1 or 0 for none, its texts, the clock, the
-/// sensors, the settings file, the log, and the fan finder's load, which tests replace so they never load the CPU.
+/// sensors, the settings file, the log, the history's folder, and the fan finder's load, which tests replace so they never load the CPU.
 /// </summary>
 internal sealed record PageStart(int Overlay, Texts Texts, TimeProvider Time, ISensorFeed Sensors, string SettingsPath, ILogger Log)
 {
@@ -149,4 +150,10 @@ internal sealed record PageStart(int Overlay, Texts Texts, TimeProvider Time, IS
 
     /// <summary>True with <c>--welcome</c>: the window opens on the welcome, as thermi's first start asks.</summary>
     public bool Welcome { get; init; }
+
+    /// <summary>The folder of the history an item's chart reaches back through, the person's own unless a test gives its own.</summary>
+    public string History { get; init; } = ArchiveFolder.Default;
+
+    /// <summary>Whether the window runs raised, as an administrator or root, which clears no history.</summary>
+    public bool Raised { get; init; }
 }

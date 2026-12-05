@@ -9,6 +9,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Windows.Tests.Archives;
 using Thermi.Windows.Ui;
 using Thermi.Windows.Ui.Web;
 
@@ -43,6 +44,7 @@ internal sealed class OracleReplay : IAsyncDisposable
     private readonly SettingsFolder _folder = new();
     private readonly Settings _settings;
     private readonly WindowBridge _bridge;
+    private readonly TestFeed _feed;
 
     private OracleReplay(JsonObject start)
     {
@@ -64,6 +66,7 @@ internal sealed class OracleReplay : IAsyncDisposable
             _ => ServiceState.Running,
         };
         var feed = new TestFeed { Latest = service == ServiceState.Stopped ? null : SnapshotOf(start["sensors"]), State = service };
+        _feed = feed;
         var turn = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         var editor = new WindowEditor(_settings, turn.Enqueue, _folder.Log, _folder.Clock);
         var environment = _folder.Window(feed) with { AltGrKeys = () => UsKeyboard };
@@ -80,9 +83,14 @@ internal sealed class OracleReplay : IAsyncDisposable
     /// The settings the window shows as it opens on <paramref name="start"/> and the looks they wear, and each call's
     /// answer after it.
     /// </summary>
-    public static async Task<(JsonNode? Shown, JsonNode? Worn, List<JsonObject> Answers)> RunAsync(JsonObject start, JsonArray calls)
+    public static async Task<(JsonNode? Shown, JsonNode? Worn, List<JsonObject> Answers)> RunAsync(JsonObject start, JsonArray calls, bool history = false)
     {
         await using var replay = new OracleReplay(start);
+        if (history)
+        {
+            await RecordedArchive.CopyTo(replay._folder.Window(replay._feed).History, SettingsFolder.Started);
+        }
+
         var (shown, looks, worn) = (await replay.ResultOf("settings"), await replay.ResultOf("looks"), await replay.ResultOf("worn"));
         var (opened, wornFirst) = (shown, worn);
         var answers = new List<JsonObject>();
@@ -158,6 +166,45 @@ internal sealed class OracleReplay : IAsyncDisposable
 
     /// <summary>Whether Core answers <paramref name="call"/> itself, with no bridge: the fake's own calls.</summary>
     public static bool AnsweredByCore(JsonObject call) => call["method"]?.GetValue<string>() is CatalogSearchMethod or DesktopMethod;
+
+    /// <summary>
+    /// Whether <paramref name="call"/> is the fake's on the history, which a replay of its own answers on a copy of the
+    /// recorded history (<see cref="RecordedArchive"/>), as the call names it: a span's chart, by its item and what the page
+    /// asks, the settings, the sensors and the language; the history's size, by the language; and its clearing. A chart or
+    /// a size after the page cleared the history says so.
+    /// </summary>
+    public static bool AnsweredApart(JsonObject call) => call["method"]?.GetValue<string>() is SpanChartMethod or HistorySizeMethod or ClearHistoryMethod;
+
+    public static async Task<JsonNode?> ApartAnswer(JsonObject call)
+    {
+        var method = call["method"]?.GetValue<string>() ?? "";
+        var args = call["args"]?.AsArray() ?? [];
+        var named = method == SpanChartMethod ? args.Skip(2).ToList() : [null, null, .. args];
+        var start = new JsonObject
+        {
+            ["settings"] = named.ElementAtOrDefault(0)?.DeepClone() ?? new JsonObject(),
+            ["looks"] = new JsonObject(),
+            ["sensors"] = named.ElementAtOrDefault(1)?.DeepClone() ?? "admin",
+            ["service"] = "running",
+            ["texts"] = named.ElementAtOrDefault(2)?.DeepClone() ?? "en",
+            ["problem"] = null,
+        };
+        var calls = new JsonArray();
+        if (named.ElementAtOrDefault(3)?.GetValue<bool>() == true)
+        {
+            calls.Add(new JsonObject { ["method"] = ClearHistoryMethod, ["args"] = new JsonArray() });
+        }
+
+        var own = args.Take(method == SpanChartMethod ? 2 : 0).Select(arg => arg?.DeepClone());
+        calls.Add(new JsonObject { ["method"] = method, ["args"] = new JsonArray([.. own]) });
+        var (_, _, answers) = await RunAsync(start, calls, history: true);
+        Assert.Null(answers[^1]["error"]);
+        return answers[^1]["result"]?.DeepClone();
+    }
+
+    private const string SpanChartMethod = "spanChart";
+    private const string HistorySizeMethod = "historySize";
+    private const string ClearHistoryMethod = "clearHistory";
 
     public static JsonNode? CoreAnswer(JsonObject call)
     {

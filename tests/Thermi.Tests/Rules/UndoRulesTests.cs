@@ -137,7 +137,9 @@ public sealed class UndoRulesTests
         var overlay = new OverlayConfig { Items = [item] };
 
         AssertNone(
-            Untracked(new ThermiConfig { Overlays = [overlay] }, everything, config => config, ["Version", "Overlays", "TipsSeen"])
+            Untracked(new ThermiConfig { Overlays = [overlay] }, everything with { History = HistoryMode.Off },
+                config => config,
+                ["Version", "Overlays", "TipsSeen"])
             .Concat(Untracked(
                 overlay,
                 everything.Overlays[0] with { Position = everything.Overlays[1].Position },
