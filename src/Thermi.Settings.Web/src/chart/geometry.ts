@@ -4,8 +4,10 @@ import type { ChartView, Level, Line } from '../bridge/bridge.g';
 // the knobs sit and which second a point across it is. The values, their points' texts, the range and the colors are the
 // C# side's; this only places them.
 
-/** The knobs' column beside the plot, as wide as the widest knob's text. */
-export const knobColumn = 64;
+/** The knobs' column beside the plot, as wide as the now's pill with its longest word and value, "ahora 100 °C" or the pseudo-language's. */
+export const knobColumn = 88;
+/** The gap between the plot and the knobs, which chart.css' `.t-knob-place` leaves, that the now's stroke crosses to its pill. */
+export const knobGap = 8;
 /**
  * Room above and under the line inside the plot, so the line and its dot never touch the edge, and the scale's numbers,
  * 14 px high at the plot's top and bottom (chart.css), sit clear of the line wherever it runs.
@@ -131,11 +133,35 @@ export function levelAt(chart: ChartView, value: number): Level {
 }
 
 /**
+ * The latest second's reading, where the chart pins its now: none where C# gives no text for it, on a span of the history
+ * or without a reading, and none past a gap at its end, where an older reading would look live.
+ */
+export function latest(chart: ChartView): number | undefined {
+  return chart.nowText === null ? undefined : (chart.readings.at(-1) ?? undefined);
+}
+
+/**
  * Where each knob sits: at its line, kept inside the plot and apart from the other knob, the higher line's above. A frame
  * rate's critical is under its warning; at the same value the critical goes where its color is, above the line for a
- * meter that warns high and under it for one that warns low.
+ * meter that warns high and under it for one that warns low. The now's pill sits at the latest reading, moved the least
+ * that keeps it off the knobs and inside the plot; the knobs stay at their lines.
  */
-export function knobTops(plot: Plot): Record<Line, number | null> {
+export function knobTops(plot: Plot): Record<Line | 'now', number | null> {
+  const lines = lineTops(plot);
+  const value = latest(plot.chart);
+  if (value === undefined) {
+    return { ...lines, now: null };
+  }
+  const knobs = [lines.warning, lines.critical].filter((top): top is number => top !== null);
+  const at = yOf(plot, value);
+  const places = [at, ...knobs.flatMap((top) => [top - knobsApart, top + knobsApart])].filter(
+    (y) => y >= 0 && y <= plot.height && knobs.every((top) => Math.abs(y - top) >= knobsApart),
+  );
+  const now = places.reduce<number | null>((best, y) => (best === null || Math.abs(y - at) < Math.abs(best - at) ? y : best), null);
+  return { ...lines, now: now ?? at };
+}
+
+function lineTops(plot: Plot): Record<Line, number | null> {
   const { chart } = plot;
   const place = (value: number | null): number | null => (value === null ? null : Math.min(plot.height, Math.max(0, yOf(plot, value))));
   const warning = place(chart.warning);

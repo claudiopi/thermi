@@ -22,7 +22,10 @@ internal sealed class SettingsFolder : IDisposable
         Directory.CreateDirectory(_folder);
     }
 
-    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 22, 15, 30, 45, TimeSpan.Zero));
+    /// <summary>When every folder's clock starts.</summary>
+    public static DateTimeOffset Started { get; } = new(2026, 11, 22, 15, 30, 45, TimeSpan.Zero);
+
+    public FakeTimeProvider Clock { get; } = new(Started);
 
     public string File => Path.Combine(_folder, "config.json");
 

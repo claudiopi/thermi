@@ -255,8 +255,29 @@ public enum UiText
     /// <summary>The name of the chart's "…" button.</summary>
     ChartActions,
 
-    /// <summary>The chart's axis at its end, and a point of the chart at this second.</summary>
+    /// <summary>The chart's axis at its end, a point of the chart at this second, and the word before the latest reading in its pill.</summary>
     ChartNow,
+
+    /// <summary>The name of an item's chart on a span of the history: the item's name.</summary>
+    ChartSpanOf,
+
+    /// <summary>The name of the chart's choice of the span it shows.</summary>
+    ChartSpans,
+
+    /// <summary>What the chart's place says on a span of the history while the history is off and holds nothing there.</summary>
+    ChartHistoryOff,
+
+    /// <summary>What the chart's place says on a span the history holds nothing of.</summary>
+    ChartNothingRecorded,
+
+    /// <summary>The chart's button that goes back from a zoom to the span chosen.</summary>
+    ZoomOut,
+
+    /// <summary>The chart's button that writes the span it shows to a CSV file.</summary>
+    ExportSpan,
+
+    /// <summary>The kind of file the CSV export's dialog saves.</summary>
+    CsvFiles,
 
     MoveToNewOverlay,
 

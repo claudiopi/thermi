@@ -3123,6 +3123,90 @@
   <data name="ChangedField.Preset" xml:space="preserve">
     <value>What the overlay shows</value>
   </data>
+  <data name="HistoryMode.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="HistoryMode.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="ChangedField.History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
+    <value>Only a person turns the history on, in thermi&apos;s Settings, under History.</value>
+  </data>
+  <data name="UiText.ChartSpanOf" xml:space="preserve">
+    <value>{0}, from the history</value>
+  </data>
+  <data name="UiText.ChartSpans" xml:space="preserve">
+    <value>Span</value>
+  </data>
+  <data name="UiText.ChartHistoryOff" xml:space="preserve">
+    <value>The history is off and holds nothing here. Turn it on in Settings.</value>
+  </data>
+  <data name="UiText.ChartNothingRecorded" xml:space="preserve">
+    <value>The history holds no readings of this here.</value>
+  </data>
+  <data name="UiText.ZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="UiText.ExportSpan" xml:space="preserve">
+    <value>Export…</value>
+  </data>
+  <data name="UiText.CsvFiles" xml:space="preserve">
+    <value>CSV files</value>
+  </data>
+  <data name="WindowText.HistoryField" xml:space="preserve">
+    <value>Keep a history of the readings</value>
+  </data>
+  <data name="WindowText.HistoryKeeps" xml:space="preserve">
+    <value>Each minute&apos;s lowest, average and highest reading of every sensor, for a week, and each hour&apos;s, for a year, in a folder of your own. An item&apos;s chart reaches back through it.</value>
+  </data>
+  <data name="WindowText.HistoryTakes" xml:space="preserve">
+    <value>It takes {0} MB of the disk now.</value>
+  </data>
+  <data name="WindowText.ClearHistory" xml:space="preserve">
+    <value>Clear history…</value>
+  </data>
+  <data name="WindowText.ClearHistoryTitle" xml:space="preserve">
+    <value>Clear the history?</value>
+  </data>
+  <data name="WindowText.ClearHistoryBody" xml:space="preserve">
+    <value>Every reading thermi kept on the disk is deleted. This can&apos;t be undone.</value>
+  </data>
+  <data name="WindowText.ClearHistoryButton" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="WindowText.HistoryNotCleared" xml:space="preserve">
+    <value>Another thermi was writing the history, so it was not cleared. Try again in a moment.</value>
+  </data>
+  <data name="WindowText.HistoryClearFailed" xml:space="preserve">
+    <value>The history couldn&apos;t be cleared: its folder or its files refused it, so nothing was deleted.</value>
+  </data>
+  <data name="WindowText.HistoryExportFailed" xml:space="preserve">
+    <value>The CSV file couldn&apos;t be written: another program may have it open, or its folder refused it. Close it, or pick another file.</value>
+  </data>
+  <data name="ChartText.SpanSummary" xml:space="preserve">
+    <value>From {0} to {1}: lowest {2}, average {3}, highest {4}.</value>
+  </data>
+  <data name="ChartSpan.Minutes" xml:space="preserve">
+    <value>10 min</value>
+  </data>
+  <data name="ChartSpan.Hour" xml:space="preserve">
+    <value>1 h</value>
+  </data>
+  <data name="ChartSpan.Day" xml:space="preserve">
+    <value>1 d</value>
+  </data>
+  <data name="ChartSpan.Week" xml:space="preserve">
+    <value>1 w</value>
+  </data>
+  <data name="ChartSpan.Month" xml:space="preserve">
+    <value>1 mo</value>
+  </data>
+  <data name="ChartSpan.Year" xml:space="preserve">
+    <value>1 y</value>
+    </data>
   <data name="AgentText.FramesNotReadFixLinux" xml:space="preserve">
     <value>Ask the person to update thermi, or to restart the sensor service with sudo systemctl restart thermi-sensors.service.</value>
   </data>

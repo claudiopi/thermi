@@ -63,7 +63,8 @@ public sealed class BridgeContractTests
         await using var settings = folder.Settings();
         Assert.True(folder.Settled(settings.SyncAsync).IsCompletedSuccessfully);
         var turn = new ConcurrentQueue<Action>();
-        var window = folder.Window(new TestFeed { Latest = Recorded });
+        var feed = new TestFeed { Latest = Recorded };
+        var window = folder.Window(feed);
         var start = new WindowStart(1, settings, Texts.English, window, folder.Clock) { Item = Metrics.CpuTemperature.Id };
         var editor = new WindowEditor(settings, turn.Enqueue, folder.Log, folder.Clock);
         using var bridge = new WindowBridge(start, editor, new ChartHistory(folder.Clock), turn.Enqueue);
@@ -104,11 +105,22 @@ public sealed class BridgeContractTests
             Assert.All(new[] { chart.WarningText, chart.CriticalText }.OfType<string>(), line => Assert.EndsWith($" {unit}", line, StringComparison.Ordinal));
             var now = Texts.English.Of(UiText.ChartNow);
             Assert.Equal(Texts.English.Format(CultureInfo.InvariantCulture, ChartText.Point, Said(chart, view.Items[item.Id]), now), chart.Points[^1]);
+            Assert.Equal(Said(chart, view.Items[item.Id]), chart.NowText);
             if (item.Id == Metrics.CpuFan.Id)
             {
                 Assert.Equal((fanUnit, fanTitled), (unit, chart.Title == Texts.English.Of(ChartText.DutyTitle)));
             }
         }
+
+        // Bug: a sensor gone missing, as the overlay shows "–", left the now's pill on its last reading as if live. A latest
+        // second with no reading has no now.
+        feed.Latest = Recorded with
+        {
+            Sensors = [.. Recorded.Sensors.Where(sensor => sensor is not { HardwareType: "Cpu", Type: nameof(SensorKind.Temperature) })],
+        };
+        folder.Clock.Advance(TimeSpan.FromSeconds(1));
+        bridge.Arrived();
+        Assert.True(await bridge.Chart(Metrics.CpuTemperature.Id) is { Readings: [.., not null, null], NowText: null });
 
         var catalog = await bridge.Catalog("", [], all: true);
         Assert.True(catalog.Count > 0);

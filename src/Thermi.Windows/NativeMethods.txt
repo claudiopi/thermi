@@ -75,6 +75,7 @@ WM_MOUSEWHEEL
 MODIFIERKEYS_FLAGS
 TrackMouseEvent
 WM_POWERBROADCAST
+WM_ENDSESSION
 PBT_APMRESUMEAUTOMATIC
 // Nobody sees the overlays while the session is locked or its display is off
 WTSRegisterSessionNotification

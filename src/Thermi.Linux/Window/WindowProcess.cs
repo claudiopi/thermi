@@ -121,6 +121,7 @@ internal static class WindowProcess
             Item = request.Item,
             SizeRow = request.SizeRow,
             Welcome = request.Welcome,
+            Raised = Environment.IsPrivilegedProcess,
         };
 
     // GTK's loop, on the thread that made the window, until it closes or SIGTERM closes it.

@@ -99,22 +99,45 @@ internal static class OverlayStart
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);
-            int code;
-            await using (var settings = new Settings(store, time, logs.CreateLogger<Settings>()))
-            {
-                var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-                using var host = new OverlayHost(bus, settings, sensors, () => games.Game, trace, logs.CreateLogger<OverlayHost>(), start);
-                using var told = FollowGames(games, kind, bus, trace, log);
-                // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
-                sensors.Follow(() => settings.Loaded ? settings.Config : null);
-                code = host.Run();
-                sensors.Follow(null);
-            }
-
+            var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
+            var code = await RunHostAsync(bus, store, (sensors, games), start, trace, logs, log);
             await stop.CancelAsync();
             await reading;
             return code;
         });
+    }
+
+    private static async Task<int> RunHostAsync(
+        Gio.DBusConnection bus,
+        ConfigStore store,
+        (PingFeed Sensors, GameFeed Games) feeds,
+        ThermiStart start,
+        TraceEvents trace,
+        ILoggerFactory logs,
+        ILogger log)
+    {
+        var (sensors, games) = feeds;
+        var time = trace.Time;
+        await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
+        await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
+        using var host = new OverlayHost(bus, settings, sensors, () => games.Game, trace, logs.CreateLogger<OverlayHost>(), start);
+        using var told = FollowGames(games, start.Kind, bus, trace, log);
+
+        // Each reading goes into the history as it comes, whatever the overlays show, and the tick closes a minute no reading did.
+        void Recorded(object? sender, EventArgs e)
+        {
+            archive.Record(settings, sensors.Latest);
+        }
+
+        sensors.Received += Recorded;
+        using var ticks = time.CreateTimer(_ => archive.Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+        // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
+        sensors.Follow(() => settings.Loaded ? settings.Config : null);
+        var code = host.Run();
+        sensors.Follow(null);
+        sensors.Received -= Recorded;
+        return code;
     }
 
     /// <summary>Whether an overlay runs in this session, which holds thermi's name on the session's bus.</summary>

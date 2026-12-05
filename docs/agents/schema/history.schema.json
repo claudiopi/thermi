@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli history, schema 1",
+  "type": "object",
+  "properties": {
+    "from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "to": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "stepSeconds": {
+      "type": "integer"
+    },
+    "series": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "metric",
+              "sensor",
+              "item"
+            ]
+          },
+          "type": {
+            "enum": [
+              "temperature",
+              "load",
+              "clock",
+              "power",
+              "fan",
+              "control",
+              "data",
+              "throughput",
+              "duration",
+              "time",
+              "address",
+              "frame-rate",
+              "frame-time",
+              "voltage",
+              "latency"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reads": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded": {
+            "type": "boolean"
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lowestAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "highestAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "readings": {
+            "type": "integer"
+          },
+          "points": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "average": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "readings": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "at",
+                "min",
+                "average",
+                "max",
+                "readings"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "type",
+          "unit"
+        ]
+      }
+    },
+    "unknown": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema": {
+      "type": "integer"
+    },
+    "on": {
+      "type": "boolean"
+    },
+    "lastRecorded": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "folder": {
+      "type": "string"
+    },
+    "csv": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rows": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "from",
+    "to",
+    "stepSeconds",
+    "series",
+    "unknown"
+  ]
+}

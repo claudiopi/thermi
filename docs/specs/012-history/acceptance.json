@@ -1,0 +1,157 @@
+{
+  "spec": "012-history",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "description": "Given recorded series replayed through thermi's recorder on a fake clock, and a table of stretches (whole minutes past an exit, a recording without admin rights, stale readings, a sleep across a minute then a session's end while another thermi's lock holds back the minutes to write, a folder missing at the start and deleted midway), when it records and thermi starts twice after, then the archive read back holds each minute's lowest, average, highest and readings of every usable sensor and every metric as thermi picks it, with no driver's zeros, address or time of day, no minute without a reading, the minute in progress written at the next tick and at the exit, the session's end writing what the task held back, a tick after it the minute it closes, the next minute written once the folder can be made again, and each whole hour rolled up once from the minutes on disk.",
+      "check": "TheArchiveKeepsEachMinutesSummary",
+      "passes": true
+    },
+    {
+      "id": "A2",
+      "covers": [
+        "R4",
+        "R5"
+      ],
+      "description": "Given a table of archive files (one cut in the middle of a block, a block whose CRC fails, a length or catalog or clear's time or file of minutes crafted past the limits, one of another format version, two sessions' files of the same day), when an hour rolls up while another thermi holds the lock past a second, and they are read while a writer appends, then the hour waits for the next roll-up, a reader keeps what comes before the bad block, skips the unknown version, merges the same minute by its readings, opens nothing that blocks the writer and holds none open that stops its append, writes no block past 1 MB, and the upkeep never holds the crafted file whole.",
+      "check": "AnArchiveCutShortLosesOnlyItsTail",
+      "passes": true
+    },
+    {
+      "id": "A3",
+      "covers": [
+        "R6"
+      ],
+      "description": "Given an archive on a fake clock with minutes older than 7 days, some of whose hours were never rolled up, a day whose minutes cannot be read, two sessions' minutes of a past day, hours older than 400 days, a month of hours cut short, and minutes and hours past their sizes, when a clock a year ahead keeps it once, thermi starts with the history on, turned off before the next hour, a minute lands in an hour already rolled up, of today and of that past day, and an hour passes, and then a month of hours refuses its roll-up, then the clock ahead drops by their age only the oldest day it could read and the oldest month, the hours are rolled up before their minutes go, again where their minutes grew, from every session's, or their file was cut, the unread day stays, the old files are dropped, each kind drops its oldest file first until it fits, the newest stay, and the refused month keeps its day's minutes while the day past its week goes all the same.",
+      "check": "TheArchiveKeepsItsDaysWithinItsSize",
+      "passes": true
+    },
+    {
+      "id": "A4",
+      "covers": [
+        "R8"
+      ],
+      "description": "Given thermi recording as the person on Windows, and raised, when it makes the history's folder under a LOCALAPPDATA whose rules let every user read, keeps its files an hour at a time, and the history is cleared while a backup holds a file open, then the folder's rules are protected and grant only the person, SYSTEM and administrators, as every file thermi writes there does, raised it makes nothing, and once the backup lets go the file keeps nothing from before the clear.",
+      "check": "TheWindowsArchiveIsThePersonsAlone",
+      "passes": true
+    },
+    {
+      "id": "A5",
+      "covers": [
+        "R10",
+        "R11"
+      ],
+      "description": "Given thermi recording, when the settings turn the history off and the edit is undone, the settings are not yet read or broken, an agent turns it off and on, and the history is cleared while a writer holds a minute and while files are held open, then cleared again with a file held, and while another thermi holds the lock, then the window asks to clear it raised, through a link or a file, and as its files refuse, then off records nothing and keeps the files, undo records again, settings unread or broken record nothing, the agent's on is refused, after the clear no reader sees anything from before it, the held files and other versions go at the next drop, after the second clear too, a file with minutes on both sides of the clear is written anew with those after it, the next minute is written after it, the window's refused clears answer an error and delete nothing, one the lock holds off answers false and deletes nothing, and the size the bridge answers after its clear is what the files take.",
+      "check": "TheArchiveTurnsOffAndClears",
+      "passes": true
+    },
+    {
+      "id": "A6",
+      "covers": [
+        "R16",
+        "R1"
+      ],
+      "description": "Given a recorded archive and a table of items (a sensor, a metric as recorded or as its overlay names a sensor for it, a meter with an offset shown in °F, power that no lines judge, combined sensors), and a metric on a Mac, when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item and the Mac's offer the last 10 minutes alone.",
+      "check": "AnItemsChartReadsItsMeterFromTheArchive",
+      "passes": true
+    },
+    {
+      "id": "A7",
+      "covers": [
+        "R13",
+        "R14",
+        "R15",
+        "R18"
+      ],
+      "description": "Given a recorded archive and a table of spans (an hour, a day of kept minutes, a week, a day older than the minutes, a span with nothing recorded), when the window's bridge is asked for each, for a zoom past now, before the oldest record, past any date with and without a record, or under 10 minutes, and for a period pointed at, then it answers at most one period each two pixels at whole minutes or hours, gaps empty, the span's lowest, average and highest, why an empty span is empty, the zoom clamped, to the hours' 400 days at most, the period's texts in the window's language and time zone, and reads the files at most once a minute while a span shows.",
+      "check": "TheChartReachesBackThroughTheArchive",
+      "passes": true
+    },
+    {
+      "id": "A8",
+      "covers": [
+        "R13",
+        "R14",
+        "R15",
+        "R17"
+      ],
+      "description": "Given the page with an item's chart, when a span from the history is chosen, the plot is pressed and dragged across, the keyboard zooms, moves and scrubs it, Zoom out is pressed, an export the file refused is answered, a span with nothing recorded is zoomed and moved, and a press is taken back, then the chart shows what the bridge answers for each span asked, the same place pressed asks the same span in every engine, a knob still moves its line, the refusal says why, a press taken back zooms nothing, every control is reached and named by the keyboard, and axe finds nothing.",
+      "check": "TheChartZoomsThroughTheHistory",
+      "passes": true
+    },
+    {
+      "id": "A9",
+      "covers": [
+        "R11",
+        "R12",
+        "R1"
+      ],
+      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says the files refused it, and after a confirm the card says the size the bridge answers then; and on a Mac neither the card nor an item's spans from the history show.",
+      "check": "TheHistoryCardTurnsItOffAndClears",
+      "passes": true
+    },
+    {
+      "id": "A10",
+      "covers": [
+        "R17"
+      ],
+      "description": "Given an item's chart with an offset on a span from the history, when Export… is chosen and the person picks a file, one another program holds, or cancels the dialog, then the file holds the chart's periods in history --csv's columns under item:<id>, in UTF-8 behind its byte order mark, the held file is left as it was and the page answered why, and a cancel writes nothing.",
+      "check": "TheWindowExportsTheShownSpan",
+      "passes": true
+    },
+    {
+      "id": "A11",
+      "covers": [
+        "R19",
+        "R21"
+      ],
+      "description": "Given a recorded archive and a table of calls (no argument, ids with an item and a step, a span by --last or by --from and --to, a month reaching hours whose minutes are gone, bad arguments), each with neither the sensors nor thermi running, from a raised and a remote caller where agents only read too, when thermi-cli history runs, then each answers the span and step it used, each series' summary, points only with a step, at whole minutes or hours, an hour where only hours are kept, and at most 1000, validates against its schema, makes no folder or file, and bad arguments end with 2.",
+      "check": "TheAgentsReadTheHistory",
+      "passes": true
+    },
+    {
+      "id": "A12",
+      "covers": [
+        "R20",
+        "R1"
+      ],
+      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, a broken settings file, and on a Mac, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never on a Mac or with the file broken, when it last recorded, the folder it read, and whether each series was ever recorded.",
+      "check": "TheHistorySaysWhyItIsEmpty",
+      "passes": true
+    },
+    {
+      "id": "A13",
+      "covers": [
+        "R22",
+        "R21"
+      ],
+      "description": "Given a recorded archive, when history --csv names a new file, one that is there, and a new file from a raised caller, then the new file holds a row per series and period with its UTC start, id, unit, lowest, average, highest and readings, a text starting with =, +, - or @ quoted, in UTF-8 behind its byte order mark, the answer its path and rows, and the file that is there, or the raised call, writes nothing and ends with 1.",
+      "check": "TheHistoryExportsToCsv",
+      "passes": true
+    },
+    {
+      "id": "A14",
+      "covers": [
+        "R23"
+      ],
+      "description": "Given the MCP server, when its tools are listed and history is called with ids and a span, then history is marked read-only, takes no csv, and answers what the command answers.",
+      "check": "TheMcpServerOffersTheHistory",
+      "passes": true
+    },
+    {
+      "id": "A15",
+      "covers": [
+        "R24",
+        "R9"
+      ],
+      "description": "Given thermi on Linux in a session of the test's own reading a recorded tree, when it reads a few seconds and ends, when its history folder is a link, and when it runs as root, then the minute is in the history under the session's state folder, at 0700 with files at 0600, and the link or root records nothing.",
+      "check": "TheLinuxOverlayKeepsAPrivateArchive",
+      "passes": false
+    }
+  ]
+}

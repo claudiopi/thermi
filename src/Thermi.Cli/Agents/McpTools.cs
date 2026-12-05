@@ -22,7 +22,7 @@ internal static class McpTools
         "(°C, %, MHz, W, RPM, GB, B/s, fps, ms, V); a value that cannot be read is null with why, never 0. An item's level is normal, " +
         "warning or critical, by the thresholds the person set. When status names a problem, tell the person its fix: never start the " +
         "service or install the driver yourself. Edits follow the settings window's rules, and undo takes back this session's own; " +
-        "preview shows an overlay as it looks after them. " +
+        "preview shows an overlay as it looks after them. history answers what the readings were over the last minutes to a year. " +
         "find_cpu_fan loads every core for up to 30 s: run it only when the person asks. When the person lets agents only read, in thermi's " +
         "Settings under AI agents, every change is refused: say so, and leave turning it back on to them.";
 
@@ -41,6 +41,11 @@ internal static class McpTools
         "Writes a zip for a bug report, of thermi's logs, status, a snapshot of the sensors and the settings, with every name of the PC, " +
         $"its user and its network replaced, into the reports folder of thermi's logs, which keeps the {AgentCommands.ReportsKept} newest; " +
         "it answers the zip's path. Run it when the person asks for one: they look it over and attach it.";
+
+    private const string HistorySaid =
+        "Reads the history thermi keeps on disk while it runs, each minute for a week and each hour for a year: each series' lowest, " +
+        "average and highest over a span, when the lowest and highest were, and with a step its points. It says whether the history " +
+        "is on and when it last recorded, which tell why a span holds nothing.";
 
     public static async Task<int> ServeAsync(AgentCommands commands, Stream input, Stream output, ILoggerFactory logs, CancellationToken stop)
     {
@@ -64,7 +69,7 @@ internal static class McpTools
             return Result(await commands.RunAsync(request, stop));
         }
 
-        return [.. Reads(Run), Preview(commands), .. Changes(Run),
+        return [.. Reads(Run), History(Run), Preview(commands), .. Changes(Run),
             Stepped("undo", "Takes back this session's last edit, where what it wrote is still there.", commands.UndoAsync),
             Stepped("redo", "Makes again the edit undo took back last.", commands.RedoAsync),
             Stepped("report", ReportSaid, commands.ReportInFolderAsync)];
@@ -103,6 +108,17 @@ internal static class McpTools
             (CancellationToken stop) => run(new AgentRequest(AgentVerb.Looks), stop),
             Reading("looks", "The saved looks' names."));
     }
+
+    // No csv: a file written where the model names it is the shell's to ask for, and the points are in the answer.
+    private static McpServerTool History(Func<AgentRequest, CancellationToken, Task<CallToolResult>> run) => McpServerTool.Create(
+        ([Description("Metrics, sensor ids or item:<id>; every metric when empty.")] string[]? ids = null,
+            [Description("The span up to now, or to 'to', as 90m, 6h or 7d; the last hour when none.")] string? last = null,
+            [Description("Its start, in ISO 8601, as 2026-11-22T15:30; the PC's time when it has no offset.")] string? from = null,
+            [Description("Its end, as from; now when none.")] string? to = null,
+            [Description("Adds each series' points, one each 5m or 1h as asked, or more apart for 1000 at most.")] string? step = null,
+            CancellationToken stop = default) =>
+            run(new AgentRequest(AgentVerb.History) { Ids = ids ?? [], Span = new HistoryAsk(last, from, to, step) }, stop),
+        Reading("history", HistorySaid));
 
     // The model sees the picture as an image, the command's own PNG; an error is text, as the other tools'.
     private static McpServerTool Preview(AgentCommands commands) => McpServerTool.Create(

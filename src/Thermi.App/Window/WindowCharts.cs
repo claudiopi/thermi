@@ -1,4 +1,6 @@
 using System.Globalization;
+using Thermi.App.Archive;
+using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
@@ -75,7 +77,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     private string? PickOf(ItemConfig item, string? metric) =>
         metric is not null
         && sensors.Latest is { } snapshot
-        && editor.Config.Overlays.FirstOrDefault(overlay => overlay.Items.Any(each => each.Id == item.Id)) is { } overlay
+        && Find(editor.Config, item.Id) is var (_, overlay)
         && readings.ChosenOf(snapshot, overlay).GetValueOrDefault(metric) is { } chosen
         && readings.History.TenMinutes(chosen.Id).Any(value => value is not null)
             ? chosen.Id
@@ -87,26 +89,39 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
 
     /// <summary>
     /// The item's chart: its meter's, or without a meter its own reading's with no lines; null for a reading that is no
-    /// number to draw, or a meter of a type that has no chart.
+    /// number to draw, or a meter of a type that has no chart. It reaches back through the history where one is kept: not on
+    /// a Mac, whose overlay records none.
     /// </summary>
-    public ChartView? Chart(string id, ValueFormat format)
+    public ChartView? Chart(string id, ValueFormat format) =>
+        Find(editor.Config, id) is var (item, _) && TenMinutes(item, format) is { } drawn ? drawn with { Spans = Spanned(id) is not null } : null;
+
+    /// <summary>
+    /// The item and its overlay when its chart reaches back through the history: an item with a chart, whose meter the history
+    /// records, not on a Mac, whose overlay records none; else null.
+    /// </summary>
+    public (ItemConfig Item, OverlayConfig Overlay)? Spanned(string id) =>
+        host.Desktop.Os != HostOs.MacOS && Find(editor.Config, id) is var (item, overlay) && ArchiveMeter.Of(item, overlay) is not null
+        && Charted(item) is not null
+            ? (item, overlay)
+            : null;
+
+    private ChartView? TenMinutes(ItemConfig item, ValueFormat format)
     {
-        if (ItemOf(editor.Config, id) is not { } item || Charted(item) is not var (meter, scale))
+        if (Charted(item) is not var (meter, scale))
         {
             return null;
         }
 
-        var history = History(id);
+        var history = History(item.Id);
         var (span, start) = MeterChart.Span(history, format);
         var values = history.OfType<double>().ToList();
         var (warning, critical) = Threshold.Judges(item) ? (item.Threshold?.Warning, item.Threshold?.Critical) : default;
         var (from, to) = MeterChart.Range(scale with { Warning = warning, Critical = critical }, values);
         var summary = MeterChart.Summary(history);
         var defaults = Threshold.Default(item, readings.Known(sensors.Latest));
-        string Said(double value, bool units = true)
-        {
-            return ReadingFormatter.Format(scale.Kind, value, format, units);
-        }
+        var empty = EmptyOf(meter, values.Count);
+        var point = PointOf(item, meter, scale.Kind, format);
+        var said = new Said(scale.Kind, format);
 
         return new ChartView(
             scale.Max,
@@ -114,39 +129,81 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             from,
             to,
             span,
-            PointsOf(item, meter, scale.Kind, span, format),
+            MeterChart.Points(span, point, format),
             warning,
             critical,
-            warning is { } low ? Said(low) : null,
-            critical is { } high ? Said(high) : null,
+            warning is { } low ? said.Of(low) : null,
+            critical is { } high ? said.Of(high) : null,
             [.. MeterChart.Stops(from, to, warning, critical, scale.Low).Select(stop => new ColorStop(stop.At, stop.Level))],
-            summary is (var min, var average, var max)
-                ? format.Texts.Format(format.Numbers, ChartText.Stats, Said(min, units: false), Said(average, units: false), Said(max))
-                : null,
-            summary is (var least, _, var most) ? format.Texts.Format(format.Numbers, ChartText.Summary, Said(least), Said(most), Said(values[^1])) : "",
-            EmptyOf(meter, values.Count),
-            _pushed.GetValueOrDefault(id),
+            summary is (var min, var average, var max) ? said.Stats(new(min, average, max, values.Count)) : null,
+            summary is (var least, _, var most)
+                ? format.Texts.Format(format.Numbers, ChartText.Summary, said.Of(least), said.Of(most), said.Of(values[^1]))
+                : "",
+            empty,
+            _pushed.GetValueOrDefault(item.Id),
             TitleOf(item, meter, scale, format.Texts),
-            Said(from),
-            Said(to),
+            said.Of(from),
+            said.Of(to),
             MeterChart.FiresMostly(history, warning, critical, scale.Low) && item.Threshold != defaults ? DefaultsText(defaults, scale.Kind, format) : null,
             start,
+            // Only this second's reading is now: one before a sensor went missing would look live where the overlay shows none.
+            empty is null && history is [.., { } latest] ? point(latest) : null,
             scale.Low);
     }
 
+    /// <summary>
+    /// The item's chart over a span of the history, with the lines, title and push of its ten minutes: its line each
+    /// period's average and its band each one's lowest to highest, as <paramref name="read"/> gives them for the item and its
+    /// overlay, its range over them; null for an item with no chart, or none from the history.
+    /// </summary>
+    public ChartView? Archived(string id, ValueFormat format, Func<ItemConfig, OverlayConfig, ArchivedSpan?> read) =>
+        Chart(id, format) is { Spans: true } now
+        && Find(editor.Config, id) is var (item, overlay)
+        && Charted(item) is { Scale: var scale }
+        && read(item, overlay) is { } span
+            ? Drawn(now, span, scale, format)
+            : null;
+
+    private static ChartView Drawn(ChartView now, ArchivedSpan span, MeterScale scale, ValueFormat format)
+    {
+        var periods = span.Periods;
+        var (from, to) = MeterChart.Range(scale with { Warning = now.Warning, Critical = now.Critical }, periods.Values);
+        var said = new Said(scale.Kind, format);
+        return now with
+        {
+            From = from,
+            To = to,
+            Readings = [.. periods.Periods.Select(period => period?.Average)],
+            Points = [.. periods.Periods.Select((period, index) => said.Point(period, span.TimeOf(periods.StartOf(index))))],
+            Colors = [.. MeterChart.Stops(from, to, now.Warning, now.Critical, scale.Low).Select(stop => new ColorStop(stop.At, stop.Level))],
+            Stats = periods.Whole is { } whole ? said.Stats(whole) : null,
+            Summary = periods.Whole is { } all ? said.Summary(all, span.StartText, span.EndText) : "",
+            Empty = periods.Whole is null ? span.Empty : null,
+            FromText = said.Of(from),
+            ToText = said.Of(to),
+            Fires = null,
+            StartText = span.StartText,
+            NowText = null,
+            Span = new SpanView(
+                span.Span,
+                periods.From.ToUnixTimeMilliseconds(),
+                periods.To.ToUnixTimeMilliseconds(),
+                [.. periods.Periods.Select(period => period?.Min)],
+                [.. periods.Periods.Select(period => period?.Max)],
+                span.EndText),
+        };
+    }
+
     // A chart of the item's own reading says its points in the item's decimals, as its value does.
-    private static IReadOnlyList<string> PointsOf(ItemConfig item, WarnByConfig meter, SensorKind kind, IReadOnlyList<double?> span, ValueFormat format)
+    private static Func<double, string> PointOf(ItemConfig item, WarnByConfig meter, SensorKind kind, ValueFormat format)
     {
         var decimals = meter == Threshold.Own(item) ? item.Decimals : null;
-        return MeterChart.Points(
-            span,
-            value => ReadingFormatter.Format(
-                new Reading(kind, value),
-                format.Numbers,
-                temperature: format.Temperature,
-                decimals: decimals,
-                texts: format.Texts),
-            format);
+        return value => ReadingFormatter.Format(
+            new Reading(kind, value),
+            format.Numbers,
+            temperature: format.Temperature,
+            decimals: decimals,
+            texts: format.Texts);
     }
 
     // The button of lines that fire most of the time says the defaults it puts back.
@@ -182,7 +239,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             AddLineEdit added => (added.Item, added.Line),
             _ => throw new ArgumentException("Not a line's edit.", nameof(edit)),
         };
-        if (ItemOf(editor.Config, id) is not { } item || !Threshold.Judges(item) || ScaleOf(item.WarnBy ?? Threshold.Own(item)) is not { } scale)
+        if (Find(editor.Config, id) is not var (item, _) || !Threshold.Judges(item) || ScaleOf(item.WarnBy ?? Threshold.Own(item)) is not { } scale)
         {
             return Texts.Key(Refusal.NothingToJudge);
         }
@@ -218,8 +275,18 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
         return null;
     }
 
-    private static ItemConfig? ItemOf(ThermiConfig config, string id) =>
-        config.Overlays.SelectMany(overlay => overlay.Items).FirstOrDefault(item => item.Id == id);
+    private static (ItemConfig Item, OverlayConfig Overlay)? Find(ThermiConfig config, string id)
+    {
+        foreach (var overlay in config.Overlays)
+        {
+            if (overlay.Items.FirstOrDefault(item => item.Id == id) is { } found)
+            {
+                return (found, overlay);
+            }
+        }
+
+        return null;
+    }
 
     // A sensor the service no longer reads is known by the last snapshot the window had.
     private MeterScale? ScaleOf(WarnByConfig meter) => MeterChart.Of(meter.Sensor ?? meter.Metric ?? meter.Auto ?? "", readings.Known(sensors.Latest));
@@ -257,4 +324,19 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     private bool OnCpu(WarnByConfig meter) =>
         Metrics.Find(meter.Metric ?? meter.Auto) is { } metric ? Metrics.DeviceOf(metric) == DeviceKind.Cpu
         : meter.Sensor is { } sensor && SensorMap.Find(readings.Known(sensors.Latest), sensor) is { } read && SensorMap.DeviceOf(read) == DeviceKind.Cpu;
+}
+
+/// <summary>How a span of the history's chart says its values: in the unit shown, a summary as the ten minutes' numbers say theirs.</summary>
+internal readonly record struct Said(SensorKind Kind, ValueFormat Format)
+{
+    public string Of(double value, bool units = true) => ReadingFormatter.Format(Kind, value, Format, units);
+
+    public string Stats(Summary summary) =>
+        Format.Texts.Format(Format.Numbers, ChartText.Stats, Of(summary.Min, units: false), Of(summary.Average, units: false), Of(summary.Max));
+
+    public string Point(Summary? period, string time) =>
+        Format.Texts.Format(Format.Numbers, ChartText.Point, period is { } some ? Stats(some) : Format.Texts.Of(ChartText.NoReading), time);
+
+    public string Summary(Summary whole, string from, string to) =>
+        Format.Texts.Format(Format.Numbers, ChartText.SpanSummary, from, to, Of(whole.Min, units: false), Of(whole.Average, units: false), Of(whole.Max));
 }

@@ -162,6 +162,9 @@ internal sealed class AgentRig : IDisposable
 
     public string UserLogs => Path.Combine(Path.GetDirectoryName(Folder.File)!, "logs");
 
+    /// <summary>The person's history, which no command makes.</summary>
+    public string HistoryFolder => Path.Combine(Path.GetDirectoryName(Folder.File)!, "history");
+
     /// <summary>The PC's log folder, none as on Linux when null.</summary>
     public string? PcLogs { get; set; }
 
@@ -324,6 +327,8 @@ internal sealed class AgentRig : IDisposable
         public string Here => rig.Here;
 
         public string UserLogs => rig.UserLogs;
+
+        public string HistoryFolder => rig.HistoryFolder;
 
         public PcLogFolder? PcLogs => rig.PcLogs is { } folder ? new PcLogFolder(folder, rig.PcLogsUnread) : null;
 

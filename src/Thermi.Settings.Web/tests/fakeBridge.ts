@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Bridge, DesktopPick, Edit, FakeState, Item, OracleCall, Overlay, Settings, Undone, UndoSteps, WindowReadings } from './bridgeTypes';
 import { installFakeCatalog } from './fakes/fakeCatalog';
+import { installFakeHistory } from './fakes/fakeHistory';
 import { installFakeLooks } from './fakes/fakeLooks';
 import { installFakePictures } from './fakes/fakePictures';
 import { fakeState } from './fakes/fakeState';
@@ -114,7 +115,7 @@ function installFake(initial: FakeState): void {
       }),
   };
 
-  // The views, the look files, the pictures, the catalog, the finder and the window's status are each installed apart, after this.
+  // The views, the look files, the pictures, the catalog, the history, the finder and the window's status are each installed apart, after this.
   const notInstalled = async (): Promise<never> => Promise.reject(new Error('A part of the fake is not installed.'));
   window.thermi = {
     settings: async () => {
@@ -136,6 +137,10 @@ function installFake(initial: FakeState): void {
       await ask('tipsSeen');
     },
     chart: async () => null,
+    spanChart: notInstalled,
+    exportSpan: notInstalled,
+    historySize: notInstalled,
+    clearHistory: notInstalled,
     exitThermi: async () => undefined,
     runningApps: async () => state.runningApps,
     undo: async () => (await ask('undo')) as Undone | null,
@@ -289,15 +294,32 @@ function installLateReplies(): void {
     throw new Error('The fake bridge is not installed.');
   }
   const held: (() => void)[] = [];
-  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
+  // A method's answer waits for the test to let it go when it was late as it was asked, or is late once it is answered.
+  const hold = (method: string, late: { asked?: () => boolean; answered?: () => boolean }): void => {
     const answer = bridge[method];
     if (answer === undefined) {
       throw new Error(`The fake has no ${method}.`);
     }
     bridge[method] = async (...args: unknown[]) => {
+      const askedLate = late.asked?.() ?? false;
       const now = await answer(...args);
-      return fake.state.lateReplies ? new Promise((resolve) => held.push(() => resolve(now))) : now;
+      return askedLate || (late.answered?.() ?? false) ? new Promise((resolve) => held.push(() => resolve(now))) : now;
     };
+  };
+  for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
+    hold(method, { answered: () => fake.state.lateReplies });
+  }
+  // Whether the page has heard of the last change: a chart it asks as it hears, with the change's own reads, comes, and one
+  // asked after, as the change's render asks, is held while the state holds charts late. This listener is the first.
+  let heard = false;
+  window.thermi?.changed(() => {
+    heard = false;
+    queueMicrotask(() => {
+      heard = true;
+    });
+  });
+  for (const method of ['chart', 'spanChart']) {
+    hold(method, { asked: () => fake.state.lateCharts && heard });
   }
   fake.release = () => {
     fake.state.lateReplies = false;
@@ -312,6 +334,7 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeLooks);
   await page.addInitScript(installFakePictures);
   await page.addInitScript(installFakeCatalog);
+  await page.addInitScript(installFakeHistory);
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
   await page.goto('/');
