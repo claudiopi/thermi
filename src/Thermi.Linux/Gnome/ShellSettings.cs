@@ -63,6 +63,13 @@ internal static class ShellSettings
     /// </summary>
     public static bool NextSignInShows(bool unread) => unread && !TurnedOff();
 
+    /// <summary>Whether the extension is on in the person's settings, which the Shell follows as they change.</summary>
+    public static bool TurnedOn()
+    {
+        using var settings = Open();
+        return settings is not null && !TurnedOff(settings) && settings.GetStrv(Enabled).Contains(ShellLink.Uuid);
+    }
+
     /// <summary>Whether the person turned every extension of theirs off, a switch of theirs alone.</summary>
     public static bool AllTurnedOff()
     {

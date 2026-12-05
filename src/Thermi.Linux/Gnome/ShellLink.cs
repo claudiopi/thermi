@@ -111,7 +111,7 @@ internal sealed class ShellLink : IDisposable
 
     /// <summary>
     /// Where the extension stands: its running object's protocol and <see cref="Face"/>, or else what the Shell says of it.
-    /// The Shell's states are its own numbers: 1 is on, 6 read and not turned on, 7 and 8 turning off and on.
+    /// The Shell's states are its own numbers, which <see cref="ShellStates"/> reads.
     /// </summary>
     public ShellExtensionState State()
     {
@@ -152,8 +152,7 @@ internal sealed class ShellLink : IDisposable
             return OnDisk() ? ShellExtensionState.Unread : ShellExtensionState.Missing;
         }
 
-        var shell = info.LookupValue("state", GLib.VariantType.New("d"))?.GetDouble();
-        return shell is 6 ? ShellExtensionState.Read : shell is 1 or 8 ? ShellExtensionState.Starting : ShellExtensionState.Off;
+        return ShellStates.Of(info.LookupValue("state", GLib.VariantType.New("d"))?.GetDouble());
     }
 
     /// <summary>
