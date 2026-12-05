@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Archive;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.MacOS.Agents;
@@ -41,7 +42,7 @@ internal static class OverlayStart
 
             var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
             using var stop = new CancellationTokenSource();
-            var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
+            var reading = Read(sensors, time, logs, stop.Token);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
             var archive = ArchiveRecorder.ForPerson(time, logs);
@@ -68,6 +69,13 @@ internal static class OverlayStart
             await EndOnceAsync();
             return code;
         });
+    }
+
+    // The sensors' reads and, in a build that tells releases, the asks of GitHub, until the overlay stops.
+    private static Task Read(MacSocketFeed sensors, TimeProvider time, ILoggerFactory logs, CancellationToken stop)
+    {
+        ReleaseWatch.Start(ReleaseAsk.MacChannel, ReleaseAsk.MacTurnedOff, time, logs, stop);
+        return Task.Run(() => sensors.RunAsync(stop), stop);
     }
 
     // The history's minute in progress is written once no reading or tick is left to come, in the end both ways share: a

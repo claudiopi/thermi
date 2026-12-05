@@ -88,6 +88,17 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
   });
 });
 
+// Spec 016, A5: About tells of a newer release as a link, which opens its page through the bridge.
+test('AboutLinksTheNewVersion', async ({ page }) => {
+  await openWindow(page, fakeState({ released: '0.9.5' }));
+  await list(page).waitFor();
+  await page.keyboard.press('Control+Comma');
+  const pane = page.getByRole('main');
+  await pane.getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false }).click();
+  await pane.getByRole('button', { name: text('WindowText.UpdatesReleased', '0.9.5') }).press('Enter');
+  await expect.poll(async () => (await fakeOf(page)).opened).toEqual(['release']);
+});
+
 // A29: AI agents says how to connect an agent, each setup copied as C# wrote it; its switch is an edit undo takes back;
 // and the last changes agents made show, with a link to their log, only once there are some.
 test('TheAgentsSectionConnectsAndShowsWhatAgentsDid', async ({ page }) => {

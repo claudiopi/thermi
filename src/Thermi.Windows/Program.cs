@@ -6,6 +6,7 @@ using Thermi.App.Finder;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
@@ -196,12 +197,18 @@ internal static class Program
         return builtIn.Parsed.InvokeAsync(new System.CommandLine.InvocationConfiguration { Output = Console.Error });
     }
 
-    private static async Task<int> RunHostAsync(ILoggerFactory logs, TimeProvider time, Mutex single)
+    private static (SensorClient Sensors, PingFeed Feed) Feeds(ILoggerFactory logs, TimeProvider time)
     {
         var sensors = new SensorClient(time, logs.CreateLogger<SensorClient>(), new SensorPipes(time, logs.CreateLogger<SensorPipes>(), starts: true));
-        var feed = new PingFeed(new SystemFeed(sensors, time), new PingReader(new IcmpEcho(), time, logs.CreateLogger<PingReader>()));
+        return (sensors, new PingFeed(new SystemFeed(sensors, time), new PingReader(new IcmpEcho(), time, logs.CreateLogger<PingReader>())));
+    }
+
+    private static async Task<int> RunHostAsync(ILoggerFactory logs, TimeProvider time, Mutex single)
+    {
+        var (sensors, feed) = Feeds(logs, time);
         using var stop = new CancellationTokenSource();
         var reading = Task.Run(() => feed.RunAsync(stop.Token), stop.Token);
+        ReleaseWatch.Start(UpdatesHere.Policy().Built, UpdatesHere.TurnedOff, time, logs, stop.Token);
         // No settings file yet is thermi's first start, which opens the welcome and the values' tooltips speak to.
         var firstStart = !File.Exists(ConfigStore.DefaultPath);
         OverlayHost? running = null;
