@@ -34,7 +34,13 @@ public sealed class BusiestPageTests
         {
             "a shell's processes" => [Row("node (1)", "node"), Row("node (2)", "node"), Row("chrome", "chrome", cpu: 5)],
             "kept rows of one name" => [Row("svchost", "svchost", KeptFromEnd.OsNeeds), Row("svchost", "svchost", KeptFromEnd.NotYours)],
-            _ => [.. Enumerable.Range(0, 20).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at)), Row("chrome", "chrome"), Row("cmd (7)", "cmd"), Row("devenv", "devenv")],
+            _ =>
+            [
+                .. Enumerable.Range(0, 20).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at)),
+                Row("chrome", "chrome"),
+                Row("cmd (7)", "cmd"),
+                Row("devenv", "devenv"),
+            ],
         };
 
         // By name, as each row shows: its maker's title where it has one, a lone shell's process its shell's.
