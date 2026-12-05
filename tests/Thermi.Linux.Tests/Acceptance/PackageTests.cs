@@ -242,6 +242,10 @@ public sealed partial class PackageTests
         await levers.RunAsync(["rollback", "--channel", "beta"], cancel);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
         var rolledBack = await UpdatedAsync(pc, tool, cancel);
+        // The offer before beta's rollback is of a package below the one PCs took, which none would install again.
+        var offered = levers.Served("beta");
+        var refused = await levers.PullAsync(["restore", "--before-last", "--channel", "beta"], cancel);
+        var kept = levers.Served("beta");
         // The version before, published under a higher number, so every PC takes it.
         var runs = await pc.MustAsync("/usr/lib/thermi/thermi-sensors --version", cancel);
         await levers.RunAsync(["disable", "--channel", "stable"], cancel);
@@ -271,6 +275,8 @@ public sealed partial class PackageTests
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(newer, rolledBack);
         Assert.StartsWith(first, runs.Trim(), StringComparison.Ordinal);
+        Assert.NotEqual(0, refused.Exit);
+        Assert.Equal(offered, kept);
         Assert.Equal(rolledBack, disabled);
         Assert.Equal(rolledBack, keptFromForeign);
         Assert.Matches(tool.Unsigned, foreign.Out + foreign.Error);
@@ -293,13 +299,19 @@ public sealed partial class PackageTests
     {
         public async Task RunAsync(IEnumerable<string> args, CancellationToken cancel, string? packages = null)
         {
-            var pulled = await session.RunAsync(
-                "pwsh",
-                ["-NoProfile", "-File", Path.Combine(Built.Root, "scripts", "updates.ps1"), .. args, "--packages", packages ?? Built.Packages,
-                    "--repository", channel],
-                cancel: cancel);
+            var pulled = await PullAsync(args, cancel, packages);
             Assert.True(pulled.Exit == 0, pulled.Error);
         }
+
+        /// <summary>A lever pulled, whether or not it refused.</summary>
+        public Task<Ran> PullAsync(IEnumerable<string> args, CancellationToken cancel, string? packages = null) => session.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-File", Path.Combine(Built.Root, "scripts", "updates.ps1"), .. args, "--packages", packages ?? Built.Packages,
+                "--repository", channel],
+            cancel: cancel);
+
+        /// <summary>The Release a channel's apt suite serves, as signed.</summary>
+        public string Served(string suite) => File.ReadAllText(Path.Combine(channel, "apt", "dists", suite, "InRelease"));
 
         /// <summary>The channel signed by a key that is not thermi's: an OpenPGP key of the test's own, made for it.</summary>
         public async Task ServeForeignAsync(CancellationToken cancel)
