@@ -1,6 +1,7 @@
 #!/bin/sh
-# A channel's apt and dnf indexes, unsigned, by Debian's apt-ftparchive and createrepo_c, over a folder laid out as the
-# repositories are that holds only the packages the channel offers; scripts/repository.ps1 runs it and signs them.
+# A channel's apt and dnf indexes, unsigned, by Debian's apt-ftparchive and createrepo_c, with the stores' AppStream
+# catalog by appstreamcli, over a folder laid out as the repositories are that holds only the packages the channel
+# offers; scripts/repository.ps1 runs it and signs them.
 # Usage: linux-index.sh <folder> <channel> <seconds the Release is valid for>.
 set -eu
 root=$1 channel=$2 valid=$3
@@ -20,7 +21,10 @@ if [ -n "$desktop" ]; then
     # DEP-11's header names the catalog's origin, which AppStream files its icons under; the conversion leaves it out.
     appstreamcli convert --format=yaml "$catalog/xml/thermi-$channel.xml.gz" "$catalog/Components.yml"
     sed -i "/^Version: '1.0'\$/a Origin: thermi-$channel" "$catalog/Components.yml"
+    # compose leaves out, with no failure, a component it refused, as one whose icon it found none of.
     grep -qx "Origin: thermi-$channel" "$catalog/Components.yml"
+    grep -qx "ID: io.github.claudiopi.thermi" "$catalog/Components.yml"
+    [ -d "$catalog/icons/64x64" ]
     mkdir -p "dists/$channel/main/dep11"
     # apt takes a target only when the Release names its file uncompressed, which it then fetches compressed. The same
     # icons make the same bytes, so a lever that offers the same version, as sign's, adds no file by its hash.
