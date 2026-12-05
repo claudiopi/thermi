@@ -106,11 +106,22 @@ public static class UpdateStatus
     /// so no version waits: an app the person may not replace never updates, and a process whose app was swapped under it,
     /// for a version the service installed, restarts into it.
     /// </summary>
-    public static UpdateLine OnMac(UpdatePolicy policy, UpdateState state, MacApp app, DateTimeOffset now, DateTimeOffset? asked = null) =>
-        !policy.Built ? Of(policy, state, now, asked)
-        : !app.Replaceable ? new UpdateLine(UpdateLineKind.CannotReplace, Beta: false)
-        : app.Swapped && state.Installed is { } installed && installed != app.Own ? new UpdateLine(UpdateLineKind.InPlace, Beta: false, installed, Restart: true)
-        : Of(policy, state with { Ready = null }, now, asked);
+    public static UpdateLine OnMac(UpdatePolicy policy, UpdateState state, MacApp app, DateTimeOffset now, DateTimeOffset? asked = null)
+    {
+        if (!policy.Built)
+        {
+            return Of(policy, state, now, asked);
+        }
+
+        if (!app.Replaceable)
+        {
+            return new UpdateLine(UpdateLineKind.CannotReplace, Beta: false);
+        }
+
+        return app.Swapped && state.Installed is { } installed && installed != app.Own
+            ? new UpdateLine(UpdateLineKind.InPlace, Beta: false, installed, Restart: true)
+            : Of(policy, state with { Ready = null }, now, asked);
+    }
 
     public static string Say(UpdateLine line, Texts texts, IFormatProvider numbers, TimeZoneInfo zone)
     {
