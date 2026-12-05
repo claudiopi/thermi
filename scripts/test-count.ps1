@@ -285,6 +285,8 @@ foreach ($half in $cases.Keys) {
 # which that pull request's own run checked one by one, so it passes. With no baseline before, no raise could be seen, so
 # that fails too: main holds the baseline before any branch raises it.
 function Get-RaiseFaults([string]$Root, $Baseline, [string[]]$Halves, [string]$File = 'tests/test-count.json') {
+    # The AppKit entry alone, as the macOS job counts it in a checkout of one commit, is checked with the .NET half.
+    if (-not $Halves) { return }
     $changed = @(git -C $Root status --porcelain 2>$null)
     $from = if ($changed) { 'HEAD' } elseif (git -C $Root rev-parse --verify --quiet 'HEAD~1' 2>$null) { 'HEAD~1' }
     if (-not $from) { return 'git has no commit before this one to compare the baseline with: fetch the whole history (fetch-depth: 0).' }
@@ -349,7 +351,7 @@ function Get-SideRaiseFaults([string]$Root, [string]$Side, [string]$From, [strin
 
 # The AppKit entry's raises are checked with the .NET half's, as the Mac's checkout holds no history to compare with.
 $raised = @(@($cases.Keys) -ne 'appkit') + @(if ($cases.Contains('dotnet')) { 'appkit' })
-if ($raised) { $failed += @(Get-RaiseFaults $root $baseline $raised) }
+$failed += @(Get-RaiseFaults $root $baseline $raised)
 $measured | ForEach-Object { Write-Host $_ }
 foreach ($half in $cases.Keys) {
     $runners = [ordered]@{}

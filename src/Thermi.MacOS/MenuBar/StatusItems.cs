@@ -66,6 +66,9 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
             Tip(icon);
         }
 
+        // Only the colors shown now stay held, so a color dragged across the settings' picker leaves none behind.
+        var shown = icons.Select(icon => icon.Color).ToHashSet();
+        Forget(_attributes.Keys.Where(color => !shown.Contains(color)).ToList());
         _shown = icons;
     }
 
@@ -80,14 +83,20 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
         _items.Clear();
         _refresh = new TrayRefresh();
         _menu?.Dispose();
-        foreach (var (color, attributes) in _attributes.Values)
-        {
-            attributes.Dictionary.Dispose();
-            color.Dispose();
-        }
-
-        _attributes.Clear();
+        Forget([.. _attributes.Keys]);
         _font?.Dispose();
+    }
+
+    private void Forget(List<Rgb> colors)
+    {
+        foreach (var gone in colors)
+        {
+            if (_attributes.Remove(gone, out var held))
+            {
+                held.Attributes.Dictionary.Dispose();
+                held.Color.Dispose();
+            }
+        }
     }
 
     private void Show(TrayIcon icon)

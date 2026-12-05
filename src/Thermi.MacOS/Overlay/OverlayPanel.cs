@@ -118,6 +118,7 @@ internal sealed class OverlayPanel : NSPanel
     {
         if (disposing)
         {
+            _layer?.Dispose();
             _view.Dispose();
         }
 

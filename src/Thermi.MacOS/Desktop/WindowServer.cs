@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
-using CoreFoundation;
 using ObjCRuntime;
 using Thermi.Core.Placement;
-using Thermi.MacOS.Native;
+using CF = Thermi.Sensors.MacOS.Native.CoreFoundation;
 
 namespace Thermi.MacOS.Desktop;
 
@@ -29,16 +28,6 @@ internal static partial class WindowServer
     // kCGMainMenuWindowLevel, the menu bar's own.
     private const int MenuBarLevel = 24;
 
-    private static readonly IntPtr NumberKey = CFString.CreateNative("kCGWindowNumber");
-    private static readonly IntPtr OwnerKey = CFString.CreateNative("kCGWindowOwnerPID");
-    private static readonly IntPtr LayerKey = CFString.CreateNative("kCGWindowLayer");
-    private static readonly IntPtr BoundsKey = CFString.CreateNative("kCGWindowBounds");
-    private static readonly IntPtr OwnerNameKey = CFString.CreateNative("kCGWindowOwnerName");
-    private static readonly IntPtr XKey = CFString.CreateNative("X");
-    private static readonly IntPtr YKey = CFString.CreateNative("Y");
-    private static readonly IntPtr WidthKey = CFString.CreateNative("Width");
-    private static readonly IntPtr HeightKey = CFString.CreateNative("Height");
-
     /// <summary>The windows on the screen, front to back; above window <paramref name="above"/> alone where it is given.</summary>
     public static IReadOnlyList<ListedWindow> Windows(long above = 0)
     {
@@ -52,11 +41,11 @@ internal static partial class WindowServer
         // Through CoreFoundation, not NSArray and NSDictionary: the windows are listed each second, and each wrapper would keep a GC handle.
         try
         {
-            return [.. CoreFoundationValues.Items(listed).Select(Of)];
+            return [.. CF.Items(listed).Select(Of)];
         }
         finally
         {
-            CoreFoundationValues.Release(listed);
+            CF.Release(listed);
         }
     }
 
@@ -99,18 +88,18 @@ internal static partial class WindowServer
 
     private static ListedWindow Of(IntPtr window)
     {
-        var bounds = CoreFoundationValues.Get(window, BoundsKey);
-        var (x, y) = (Number(bounds, XKey), Number(bounds, YKey));
-        var (width, height) = (Number(bounds, WidthKey), Number(bounds, HeightKey));
+        var bounds = CF.Get(window, "kCGWindowBounds");
+        var (x, y) = (Number(bounds, "X"), Number(bounds, "Y"));
+        var (width, height) = (Number(bounds, "Width"), Number(bounds, "Height"));
         return new ListedWindow(
-            (long)Number(window, NumberKey),
-            (int)Number(window, OwnerKey),
-            (int)Number(window, LayerKey),
+            (long)Number(window, "kCGWindowNumber"),
+            (int)Number(window, "kCGWindowOwnerPID"),
+            (int)Number(window, "kCGWindowLayer"),
             new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + width), (int)Math.Round(y + height)),
-            CoreFoundationValues.Text(CoreFoundationValues.Get(window, OwnerNameKey)));
+            CF.Text(CF.Get(window, "kCGWindowOwnerName")) ?? "");
     }
 
-    private static double Number(IntPtr dictionary, IntPtr key) => CoreFoundationValues.Number(CoreFoundationValues.Get(dictionary, key));
+    private static double Number(IntPtr dictionary, string key) => CF.Real(CF.Get(dictionary, key));
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]
     private static partial IntPtr CopyWindowInfo(uint option, uint relativeToWindow);

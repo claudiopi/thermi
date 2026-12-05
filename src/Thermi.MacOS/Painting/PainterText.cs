@@ -4,7 +4,7 @@ using ObjCRuntime;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Settings;
-using Thermi.MacOS.Native;
+using CF = Thermi.Sensors.MacOS.Native.CoreFoundation;
 
 namespace Thermi.MacOS.Painting;
 
@@ -120,9 +120,9 @@ internal sealed partial class PainterText(StyleFont font, TextStyle label, TextS
     // CoreFoundation's attributed string, not NSAttributedString: a wrapper per text drawn would keep a GC handle.
     private static CTLine Line(string text, PainterFont font)
     {
-        var attributed = CoreFoundationValues.AttributedString(text, font.Attributes.Handle);
+        var attributed = CF.AttributedString(text, font.Attributes.Handle);
         var line = CreateLine(attributed);
-        CoreFoundationValues.Release(attributed);
+        CF.Release(attributed);
         return Runtime.GetINativeObject<CTLine>(line, owns: true) ?? throw new InvalidOperationException("CoreText laid out no line of a text.");
     }
 

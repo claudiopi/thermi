@@ -34,6 +34,7 @@
     <Compile Include="..\..\src\Thermi.MacOS\Painting\PainterShapes.cs" Link="Linked\PainterShapes.cs" />
     <Compile Include="..\..\src\Thermi.MacOS\Painting\PainterText.cs" Link="Linked\PainterText.cs" />
     <Compile Include="..\..\src\Thermi.MacOS\Painting\Picture.cs" Link="Linked\Picture.cs" />
+    <Compile Include="..\..\src\Thermi.Sensors.MacOS\Native\CoreFoundation.cs" Link="Linked\CoreFoundation.cs" />
     <EmbeddedResource Include="..\Thermi.Tests\Recordings\Mac\mac-mini-m4-load.json" LogicalName="mac-mini-m4-load.json" />
     <ProjectReference Include="..\..\src\Thermi.App\Thermi.App.csproj" />
     <ProjectReference Include="..\..\src\Thermi.Core\Thermi.Core.csproj" />

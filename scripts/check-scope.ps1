@@ -152,7 +152,7 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
         # The AppKit tests' entry is counted with the macOS tests.
-        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $scope.MacTests = $true }
+        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true; [void]$touched.Add('Thermi.MacOS.AppKit.Tests') }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
     }
 
