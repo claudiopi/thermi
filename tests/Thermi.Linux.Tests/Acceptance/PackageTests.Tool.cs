@@ -206,6 +206,19 @@ public sealed partial class PackageTests
 
         public string Update() => Format == "deb" ? "apt-get update && apt-get upgrade -y" : "dnf upgrade -y --refresh";
 
+        /// <summary>What updates the PC with no one to answer it, beside the tool: dnf-automatic, on Fedora.</summary>
+        public string Unattended => Format == "deb" ? "" : "dnf5-plugin-automatic";
+
+        // Whether the PC, updated with no one to answer it, has <paramref name="version"/> of thermi-sensors: dnf-automatic
+        // installs it. unattended-upgrades takes only the distribution's own, and apt's update after reads the indexes
+        // anew, which an update here would leave it nothing to fetch of. The container has no network for dnf-automatic to
+        // wait on.
+        public string UpdateUnattended(string version) => Format == "deb"
+            ? "true"
+            : "printf '[commands]\nnetwork_online_timeout = 0\n' > /etc/dnf/automatic.conf"
+                + " && { dnf --refresh automatic --installupdates < /dev/null || true; }"
+                + $" && case \"$({Version("thermi-sensors")})\" in {version}*) ;; *) exit 1 ;; esac";
+
         /// <summary>What the system's updater says of a repository whose signature it refused.</summary>
         public string Unsigned => Format == "deb" ? "NO_PUBKEY|is not signed" : "(?i)signature";
 
@@ -214,7 +227,7 @@ public sealed partial class PackageTests
 
         // The repository the package added, pointed at the levers' channel the test serves.
         public string Served() => Format == "deb"
-            ? $"sed -i 's|^URIs:.*|URIs: file://{Container.Work}/channel/apt|' /etc/apt/sources.list.d/thermi.sources"
-            : $"sed -i 's|^baseurl=.*|baseurl=file://{Container.Work}/channel/rpm/stable|' /etc/yum.repos.d/thermi.repo";
+            ? $"sed -i 's|^URIs:.*|URIs: http://127.0.0.1:{ChannelPort}/apt|' /etc/apt/sources.list.d/thermi.sources"
+            : $"sed -i 's|^baseurl=.*|baseurl=http://127.0.0.1:{ChannelPort}/rpm/stable|' /etc/yum.repos.d/thermi.repo";
     }
 }
