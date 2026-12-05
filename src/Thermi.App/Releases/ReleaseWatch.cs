@@ -45,7 +45,7 @@ internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, 
 
     /// <summary>The version About tells of, read from the file the overlay keeps, on a PC with <paramref name="channel"/> or none.</summary>
     public static ReleaseVersion? Newer(bool channel, bool turnedOff) =>
-        ReleaseNotice.Newer(ReleaseNotice.Asks(Tells, channel, turnedOff), ReleaseFile.Read(FileOf()), Version);
+        ReleaseNotice.Asks(Tells, channel, turnedOff) ? ReleaseNotice.Newer(asks: true, ReleaseFile.Read(FileOf()), Version) : null;
 }
 
 /// <summary>The file of the asks, which a reader that fails to read takes for no ask.</summary>
@@ -106,21 +106,40 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
         {
             while (true)
             {
-                var now = time.GetUtcNow();
-                var wait = ReleaseNotice.Next(asks: true, _started, _news.LastAsk, now)!.Value - now;
-                await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.Zero, time, stop);
+                await Task.Delay(NextWait(), time, stop);
                 await AskIfDueAsync(stop);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
+            // The overlay stops, which is how the asks end.
         }
     }
 
-    /// <summary>Asks once if an ask is due now, and keeps when it asked and what it found in the file.</summary>
+    /// <summary>
+    /// How long the loop waits before it looks again: until the next ask, or a day while asks are off, so a choice turned off
+    /// costs nothing and one turned back on is heard within a day.
+    /// </summary>
+    public TimeSpan NextWait()
+    {
+        if (!ask.Asks())
+        {
+            return ReleaseNotice.Every;
+        }
+
+        var now = time.GetUtcNow();
+        var wait = ReleaseNotice.Next(asks: true, _started, _news.LastAsk, now)!.Value - now;
+        return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// Asks once if an ask is due now, and keeps when it asked and what it found in the file, read again first, as another
+    /// overlay of the person's may have asked meanwhile.
+    /// </summary>
     public async Task AskIfDueAsync(CancellationToken stop)
     {
         var now = time.GetUtcNow();
+        _news = ReleaseFile.Read(ask.File);
         if (!ask.Asks() || ReleaseNotice.Next(asks: true, _started, _news.LastAsk, now) > now)
         {
             return;

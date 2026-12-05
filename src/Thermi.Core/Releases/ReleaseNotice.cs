@@ -33,7 +33,7 @@ public static class ReleaseNotice
     /// <summary>The metadata a release build carries, set by the release workflow alone, so no other build ever asks.</summary>
     public const string Metadata = "ThermiTellsReleases";
 
-    /// <summary>The environment's switch on Linux, and the defaults' key on a Mac, as Windows' <see cref="UpdatePolicy.UpdatesValue"/>.</summary>
+    /// <summary>The environment's switch on Linux, as Windows' <see cref="UpdatePolicy.UpdatesValue"/>.</summary>
     public const string LinuxSwitch = "THERMI_UPDATES";
 
     /// <summary>

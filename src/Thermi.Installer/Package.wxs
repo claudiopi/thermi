@@ -66,7 +66,8 @@
     </StandardDirectory>
 <?endif?>
 
-    <!-- Whether the service, or a per-user install's own host, checks thermi's update server: AUTOUPDATES=0 or the first
+    <!-- Whether the service, or a per-user install's own host, checks thermi's update server, and a build with no channel's
+         overlay asks GitHub for a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): AUTOUPDATES=0 or the first
          page's box unchecked writes 0 under the scope's own key, read beneath the policy's (docs/adr/0008-updates.md).
          Secure, so a standard user's answer reaches the elevated part; an install that says nothing keeps the value the
          install before wrote, which About's "Turn on updates" may have set to 1 since, or where the machine holds none, the

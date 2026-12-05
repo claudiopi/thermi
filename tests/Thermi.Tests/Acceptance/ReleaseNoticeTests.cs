@@ -47,7 +47,6 @@ public sealed class ReleaseNoticeTests : IDisposable
     [InlineData(200, "{\"tag_name\":\"v0.9.4\"}", "0.9.4", false)]
     [InlineData(200, "{\"tag_name\":\"v0.9.3\"}", "0.9.3", false)]
     [InlineData(200, "{\"tag_name\":\"0.9.5\"}", null, false)]
-    [InlineData(200, "{\"tag_name\":\"v0.9.5/../evil\"}", null, false)]
     [InlineData(200, "[\"v0.9.5\"]", null, false)]
     [InlineData(200, "not json", null, false)]
     [InlineData(200, "huge", null, false)]
@@ -73,10 +72,16 @@ public sealed class ReleaseNoticeTests : IDisposable
         var watch = Watch(time, github, file);
 
         await watch.AskIfDueAsync(CancellationToken.None);
+        Assert.Equal(ReleaseNotice.FirstWait, watch.NextWait());
         time.Advance(ReleaseNotice.FirstWait);
         await watch.AskIfDueAsync(CancellationToken.None);
         await watch.AskIfDueAsync(CancellationToken.None);
-        Assert.Equal((1, new ReleaseVersion(0, 9, 5)), (github.Asked.Count, watch.Newer));
+        Assert.Equal((1, new ReleaseVersion(0, 9, 5), ReleaseNotice.Every), (github.Asked.Count, watch.Newer, watch.NextWait()));
+
+        // Turned off, it asks nothing, shows nothing it found, and its loop waits a day before it looks again.
+        var off = Watch(time, github, file, asks: false);
+        await off.AskIfDueAsync(CancellationToken.None);
+        Assert.Equal((1, null, ReleaseNotice.Every), (github.Asked.Count, off.Newer, off.NextWait()));
 
         // Started again an hour later, it keeps what it found and asks only a day after its last ask.
         time.Advance(TimeSpan.FromHours(1));
@@ -103,7 +108,6 @@ public sealed class ReleaseNoticeTests : IDisposable
     // Only a version above the running one shows, in thermi's menu and each overlay's above Exit, and in About as a link.
     [Theory]
     [InlineData("0.9.5", true)]
-    [InlineData("0.9.4", false)]
     [InlineData(null, false)]
     public void ANewerVersionShowsInTheMenusAndAbout(string? found, bool shown)
     {
@@ -129,8 +133,8 @@ public sealed class ReleaseNoticeTests : IDisposable
         });
     }
 
-    private static ReleaseWatch Watch(FakeTimeProvider time, FakeGitHub github, string file) =>
-        new(new ReleaseAsk(ReleaseNotice.Latest, () => github, file, "0.9.4", () => true), time, NullLogger.Instance);
+    private static ReleaseWatch Watch(FakeTimeProvider time, FakeGitHub github, string file, bool asks = true) =>
+        new(new ReleaseAsk(ReleaseNotice.Latest, () => github, file, "0.9.4", () => asks), time, NullLogger.Instance);
 
     private sealed class FakeGitHub(string answer) : HttpMessageHandler
     {

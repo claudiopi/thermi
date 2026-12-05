@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 20 .NET and 1 page cases
+**Budget**: 18 .NET and 1 page cases
 
 thermi 0.9 updates nothing by itself: its builds name no update channel (spec 004), and the Linux repositories are not turned on yet. Whoever installs it never learns that a newer version came out. Its owner asked on 2026-12-05 for thermi to "say there is a new version and that it is on GitHub" ("que diga que hay una nueva versión y que está en GitHub"). This spec makes a release build with no channel ask GitHub once a day for thermi's latest release, and, when it is newer than the one running, say so in thermi's menus and in About as a link to its release page. It downloads and installs nothing. Its owner approved it on 2026-12-05, first for 0.9.4: "el aviso de versión nueva tenemos que sacarlo ya. Lo antes posible ... porque la versión nueva, si uno la ve, puede bajársela ya" (the notice must ship as soon as possible, since whoever sees the new version can download it right away). Once a PC has a channel, the channel wins and this stays quiet, as `docs/adr/0040-a-new-version-is-told-from-githubs-releases.md` decides.
 
