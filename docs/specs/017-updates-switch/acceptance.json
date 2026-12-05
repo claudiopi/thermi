@@ -53,14 +53,14 @@
     {
       "id": "A8",
       "covers": ["R4", "R11"],
-      "description": "Given a stand-in pkexec in the test's own session, for a table of prompts (a password given; a cancelled prompt; a refusal), when the Linux window turns the switch off, then the verb ran with off alone on the first, and the other two put the switch back with their reason; and thermi-sensors updates with any other argument writes nothing and fails.",
+      "description": "Given a stand-in pkexec in the test's own session, for a table of prompts (a password given; a cancelled prompt; a refusal; no polkit agent), when the Linux window turns the switch off, then the verb ran with off alone on the first, and the others put the switch back, each with its reason, the last told from a refusal by pkexec's stderr; and thermi-sensors updates with any other argument writes nothing and fails with a code other than 126 or 127.",
       "check": "TheUpdatesVerbRunsBehindPkexec",
       "passes": false
     },
     {
       "id": "A9",
       "covers": ["R10", "R12"],
-      "description": "Given Debian, Ubuntu and Fedora containers with thermi's package installed from a repository of the test's own, when updates are turned off, the next version is installed by hand, and they are turned on again, then the first install wrote the repository on with Debian's and Ubuntu's drop-in, the upgrade left it off with no drop-in, the system's updater took no version while it was off and took the next once on, and removing the package removed the drop-in and the polkit action.",
+      "description": "Given Debian, Ubuntu and Fedora containers with thermi's package installed from a repository of the test's own, and on Debian and Ubuntu one more with 0.9.4's repository on and no drop-in, when the package is upgraded, updates are turned off, the next version is installed by hand, they are turned on again and the package is removed, then the first install wrote the repository on with Debian's and Ubuntu's drop-in, the upgrade from 0.9.4 added the drop-in, the upgrade while off left the repository off with no drop-in, the system's updater, probed with unattended-upgrade --dry-run -d on Debian and Ubuntu and dnf check-upgrade on Fedora, offered no version while off and the next once on, and the removal deleted the drop-in.",
       "check": "TheUpdatesSwitchSurvivesAnUpgrade",
       "passes": false
     },

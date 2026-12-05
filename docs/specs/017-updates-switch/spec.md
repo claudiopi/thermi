@@ -2,9 +2,9 @@
 
 **Status**: draft
 
-**Budget**: 36 .NET and 3 page cases
+**Budget**: 38 .NET and 3 page cases
 
-Today a person can turn thermi's updates off only as they install it, and back on only from About, on Windows alone (spec 004, R36 and R37). Its owner asked on 2026-12-05 for an option in the settings window to turn automatic updates on or off, on every OS, with a good dialog, the Mac and Linux behaving as Windows does. This spec puts one switch, "Automatic updates", in General beside the start at sign-in. Turning it off says first what the person loses and how to update by hand. Each OS keeps the choice where its updates already look: Windows' install value, the Mac service's state, Linux's repository file. `docs/adr/0041-one-switch-turns-updates-on-and-off.md` decides how each window asks.
+Today a person can turn thermi's updates off only as they install it, and back on only from About, on Windows alone (spec 004, R36 and R37). Its owner asked on 2026-12-05 for an option in the settings window to turn automatic updates on or off, on every OS, with a good dialog, the Mac and Linux behaving as Windows does. This spec puts one switch, "Automatic updates", in General beside the start at sign-in. Turning it off says first what the person loses and how to update by hand. Each OS keeps the choice where its updates already look: Windows' install value, the Mac service's state, Linux's repository file. `docs/adr/0042-one-switch-turns-updates-on-and-off.md` decides how each window asks.
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Today a person can turn thermi's updates off only as they install it, and back o
 - R1. General shows "Automatic updates" right after "Start at sign-in", "Open at login" on a Mac, on every OS: a switch that reads whether thermi's updates come by themselves. About keeps the version, its line on updates, the check and Restart to update. About's "Turn on updates" (spec 004, R37) goes, as the switch takes its place.
 - R2. Turning the switch off first opens a dialog, Cancel its default. It says what the person loses, the security and bug fixes thermi no longer gets by itself, and how to update by hand on that OS. On Windows, download the new version from thermi's releases page and install it over this one. On a Mac, download the new `.dmg` and drag thermi to Applications. On Linux, turn the switch back on and update with the system's updater, or install the new package from the releases page. Cancel, or Esc, leaves the switch on and changes nothing.
 - R3. Turning the switch on asks no question of thermi's own. On Windows and a Mac, thermi then checks for updates, as About's check does, within its once-a-minute limit (spec 004, R25). On Linux it checks nothing: the row's line says that the system's updater offers or installs the next version at its own next check.
-- R4. A change the OS's prompt cancels or refuses, or that fails, puts the switch back where it was, with one line under it saying why, until the next change.
+- R4. A change the OS's prompt cancels or refuses, or that fails, puts the switch back where it was, with one line under it saying why, until the next change. On Linux, where pkexec exits 127 for a refusal and for a session with no polkit agent alike, as Sway or Hyprland without one, or no desktop, its stderr's "No authentication agent found" tells them apart, and the line says that no agent runs to ask for the password.
   Release check: The updates switch.
 - R5. Where the choice cannot change, the switch shows its state grayed out, with the reason as its line:
 
@@ -38,10 +38,10 @@ Today a person can turn thermi's updates off only as they install it, and back o
 
 ### Linux
 
-- R10. On means thermi's repository is enabled: `/etc/apt/sources.list.d/thermi.sources` without `Enabled: no`, or `/etc/yum.repos.d/thermi.repo` with `enabled=1`. On Debian and Ubuntu, on also means the drop-in `/etc/apt/apt.conf.d/52thermi-unattended`, whose `Unattended-Upgrade::Origins-Pattern` names `origin=thermi`, so unattended-upgrades installs thermi's versions as it does the system's. Off sets `Enabled: no` or `enabled=0` and deletes the drop-in; nothing else in either file changes. On Fedora, the row's line says that updates install by themselves where dnf-automatic runs, and that GNOME Software or Discover offer them otherwise.
-- R11. The window changes it by running `/usr/lib/thermi/thermi-sensors updates on` or `off` through pkexec, under a polkit action the package ships, `io.github.claudiopi.thermi.updates`, with `auth_admin`: one password prompt. The verb takes `on` or `off` and nothing else, and writes only R10's files.
+- R10. On means thermi's repository is enabled: `/etc/apt/sources.list.d/thermi.sources` without `Enabled: no`, or `/etc/yum.repos.d/thermi.repo` with `enabled=1`. The switch reads that file alone. On Debian and Ubuntu, on also means the drop-in `/etc/apt/apt.conf.d/52thermi-unattended`, whose `Unattended-Upgrade::Origins-Pattern` names `origin=thermi`, so unattended-upgrades installs thermi's versions as it does the system's. Off sets `Enabled: no` or `enabled=0` and deletes the drop-in; nothing else in either file changes. On Fedora, the row's line says that updates install by themselves where dnf-automatic is set to apply them (`apply_updates=yes`; by default it only downloads), and that GNOME Software or Discover offer them otherwise.
+- R11. The window changes it by running `/usr/lib/thermi/thermi-sensors updates on` or `off` through pkexec, under a polkit action the package ships, `io.github.claudiopi.thermi.updates`, with `auth_admin`: one password prompt. The action names `org.freedesktop.policykit.exec.path` = `/usr/lib/thermi/thermi-sensors` and `org.freedesktop.policykit.exec.argv1` = `updates`. The verb takes `on` or `off` and nothing else, writes only R10's files, and never exits 126 or 127, the codes pkexec keeps for its prompt.
   Release check: The updates switch.
-- R12. The package's first install writes the repository enabled, with the drop-in on Debian and Ubuntu. An upgrade never rewrites the repository file nor adds the drop-in, so an off choice survives every upgrade. Removing the package removes the drop-in and the polkit action.
+- R12. The package's first install writes the repository enabled, and an upgrade never rewrites the repository file, so an off choice survives every upgrade. On Debian and Ubuntu, every install and upgrade keeps the drop-in in step with that file: written when missing and the file has no `Enabled: no`, deleted when it has, so an install of 0.9.4, its repository on with no drop-in, gains it with its next upgrade. Removing the package, never an upgrade, deletes the drop-in; the polkit action is a file of the package, which dpkg and rpm remove themselves.
 
 ### Agents
 
@@ -57,7 +57,7 @@ Today a person can turn thermi's updates off only as they install it, and back o
 | `src/Thermi.Windows` | `InstallChoice` writes off too; `Elevated` knows `updates-off` beside `updates-on` (R7). |
 | `src/Thermi.Sensors.Windows/Updates` | `Updater` reads the policy before each step, as the user's host does (R8). |
 | `src/Thermi.Sensors.MacOS/Updates`, `src/Thermi.MacOS` | The state's `AutoUpdates`, read by the updater and written by the window under the check's lock (R9). |
-| `src/Thermi.Sensors.Linux`, its `Packaging` | The `updates` verb; the polkit action; `postinstall.sh` writes the drop-in with a new repository file, `postremove.sh` deletes it (R10 to R12). `src/Thermi.Linux` runs pkexec and reads its exit code: 126 cancelled, 127 refused. |
+| `src/Thermi.Sensors.Linux`, its `Packaging` | The `updates` verb; the polkit action; `postinstall.sh` keeps the drop-in in step with the repository file, `postremove.sh` deletes it on a removal (R10 to R12). `src/Thermi.Linux` runs pkexec and reads its exit code, 126 cancelled and 127 refused, and its stderr for a missing agent (R4). |
 | `src/Thermi.Cli`, `docs/agents` | `status`'s `autoUpdates`, its schema and the contract's line (R13). |
 
 **Texts.** Every new text is a member of `WindowText`, in English and every translation, as `AGENTS.md` asks: the row, its lines for R3 and R5, the dialog with each OS's way to update by hand, and R4's reasons.
