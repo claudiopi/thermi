@@ -27,18 +27,24 @@ public sealed class BusiestPageTests
     [Theory]
     [InlineData("a shell's processes")]
     [InlineData("kept rows of one name")]
-    [InlineData("by name")]
+    [InlineData("every program, by name as shown")]
     public void ThePageJoinsRowsOfOneProgram(string kind)
     {
         IReadOnlyList<BusyProgram> rows = kind switch
         {
             "a shell's processes" => [Row("node (1)", "node"), Row("node (2)", "node"), Row("chrome", "chrome", cpu: 5)],
             "kept rows of one name" => [Row("svchost", "svchost", KeptFromEnd.OsNeeds), Row("svchost", "svchost", KeptFromEnd.NotYours)],
-            _ => [.. Enumerable.Range(0, ProcessView.Shown + 5).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at))],
+            _ => [.. Enumerable.Range(0, 20).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at)), Row("chrome", "chrome"), Row("claude", "claude")],
         };
 
+        // By name, as each row shows: its maker's title where it has one.
+        static string? Title(string name)
+        {
+            return name == "chrome" ? "Google Chrome" : name == "claude" ? "Claude Code" : null;
+        }
+
         var byCpu = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Cpu, true, false, 8L << 30, Format);
-        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, true, false, 8L << 30, Format);
+        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, true, false, 8L << 30, Format, Title);
 
         switch (kind)
         {
@@ -53,9 +59,8 @@ public sealed class BusiestPageTests
                 Assert.Null(kept.Instances);
                 break;
             default:
-                Assert.Equal(ProcessView.Shown, byCpu.Programs.Count);
-                Assert.Equal($"app{ProcessView.Shown + 4:D2}", byCpu.Programs[0].Name);
-                Assert.Equal(rows.Select(row => row.Name), byName.Programs.Select(program => program.Name));
+                Assert.Equal((rows.Count, "app19"), (byCpu.Programs.Count, byCpu.Programs[0].Name));
+                Assert.Equal(["app19", "claude", "chrome"], byName.Programs.Skip(19).Select(program => program.Name));
                 break;
         }
     }
@@ -93,7 +98,8 @@ public sealed class BusiestPageTests
         var name = $"cmd ({WindowsShell})";
         var seen = page.View(ProgramSort.Cpu, Format)!.Programs.SelectMany(program => program.Instances ?? [program]).Single(program => program.Name == name);
         time.Advance(Second);
-        var polled = page.View(ProgramSort.Cpu, Format);
+        _ = page.Face(name);
+        var polled = page.View(ProgramSort.Name, Format);
 
         var left = page.End(name, seen.Shown);
 

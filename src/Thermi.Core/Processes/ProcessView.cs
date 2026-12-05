@@ -4,20 +4,14 @@ using Thermi.Core.Sensors;
 namespace Thermi.Core.Processes;
 
 /// <summary>
-/// The busiest programs as the settings window's page shows them, read again each second while it does: those the person
-/// may end, and apart those kept from an end, the system's, thermi's and other users', each by <see cref="Sort"/>; with
+/// Every program as the settings window's page shows it, read again each second while it does: those the person may end,
+/// and on a tab apart those kept from an end, the system's, thermi's and other users', each by <see cref="Sort"/>; with
 /// their CPU only once two reads are apart (<see cref="Measured"/>), and whether only the person's own processes are read,
 /// as on a Mac, or thermi runs raised, which ends nothing.
 /// </summary>
 public sealed record ProcessView(
     IReadOnlyList<ProgramView> Programs, IReadOnlyList<ProgramView> Kept, ProgramSort Sort, bool Measured, bool OwnOnly, bool Raised)
 {
-    /// <summary>How many programs the person may end the page lists by a measure.</summary>
-    public const int Shown = 15;
-
-    /// <summary>How many kept from an end it lists below them.</summary>
-    public const int KeptShown = 8;
-
     private const double Gigabyte = 1024d * 1024 * 1024;
 
     // Under 10 %, a tenth: on a PC of many logical processors a busy program's share is often under one.
@@ -25,13 +19,13 @@ public sealed record ProcessView(
 
     /// <summary>
     /// The view of <paramref name="count"/>, every program counted, sorted by <paramref name="sort"/>, with each one's share of
-    /// the PC's <paramref name="memory"/> in bytes, none where it is unknown.
+    /// the PC's <paramref name="memory"/> in bytes, none where it is unknown; by name, by the title each row shows, which
+    /// <paramref name="titleOf"/> knows once read, or else its name.
     /// </summary>
-    public static ProcessView Of(ProgramCount count, ProgramSort sort, bool measured, bool raised, long memory, ValueFormat format)
+    public static ProcessView Of(
+        ProgramCount count, ProgramSort sort, bool measured, bool raised, long memory, ValueFormat format, Func<string, string?>? titleOf = null)
     {
-        // By name, every program, as the person looks for one; by a measure, the busiest.
-        var (yours, kept) = sort == ProgramSort.Name ? (int.MaxValue, int.MaxValue) : (ProcessView.Shown, KeptShown);
-        IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs, int take)
+        IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs)
         {
             // A shell's rows join under the shell; any other program's rows of one name, the person's and another user's
             // kept alike, are one.
@@ -40,13 +34,13 @@ public sealed record ProcessView(
                 .Select(same => GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format));
             var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(view => view.Cpu)
                 : sort == ProgramSort.Memory ? views.OrderByDescending(view => view.Memory)
-                : views.OrderBy(view => view.Name, StringComparer.OrdinalIgnoreCase);
-            return [.. sorted.Take(take)];
+                : views.OrderBy(view => titleOf?.Invoke(view.Name) ?? view.Name, StringComparer.OrdinalIgnoreCase);
+            return [.. sorted];
         }
 
         return new(
-            Part(count.Programs.Where(program => program.Kept is null), yours),
-            Part(count.Programs.Where(program => program.Kept is not null), kept),
+            Part(count.Programs.Where(program => program.Kept is null)),
+            Part(count.Programs.Where(program => program.Kept is not null)),
             sort,
             measured,
             count.OwnOnly,

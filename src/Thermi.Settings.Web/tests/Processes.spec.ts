@@ -12,8 +12,8 @@ const program = (name: string, cpu: number, more: Partial<ProgramView> = {}): Pr
 });
 
 // The busiest page as C# answers it: a browser, a shell's two processes joined in a row that opens, and the system's kept
-// apart. Its rows read, sort by a header's click, open the shell's, and an End asks first and says how it went; axe finds
-// nothing wrong.
+// apart on a tab of their own. Its rows read, sort by a header's click, open the shell's, and an End asks first and says
+// how it went; axe finds nothing wrong.
 test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   const shells = [program('node (1)', 2, { shown: '1' }), program('node (2)', 1, { shown: '2' })];
   const state = fakeState({
@@ -31,9 +31,13 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   const main = page.getByRole('main');
 
   const busiest = main.getByRole('table', { name: text('ProcessText.ProcessesPage') });
+  const kept = main.getByRole('table', { name: text('ProcessText.ProcessesKept') });
   await expect(busiest.getByRole('row', { name: /chrome/ })).toBeVisible();
-  await expect(main.getByRole('table', { name: text('ProcessText.ProcessesKept') }).getByRole('row', { name: /svchost/ })).toBeVisible();
+  await expect(kept).toHaveCount(0);
+  await main.getByRole('tab', { name: text('ProcessText.ProcessesKept') }).click();
+  await expect(kept.getByRole('row', { name: /svchost/ })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
+  await main.getByRole('tab', { name: text('ProcessText.ProcessesYours') }).click();
 
   await busiest.getByRole('button', { name: text('ProcessText.ProcessName') }).click();
   await expect(busiest.getByRole('columnheader', { name: text('ProcessText.ProcessName') })).toHaveAttribute('aria-sort', 'ascending');

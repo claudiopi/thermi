@@ -38,7 +38,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var at = time.GetTimestamp();
         if (_count is { } counted && _last is { } shown && time.GetElapsedTime(shown.At, at) < Soonest)
         {
-            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, TitleOf);
         }
 
         var now = processes.List();
@@ -53,8 +53,11 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var between = time.GetElapsedTime(from, at);
         _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
         _measured = between > TimeSpan.Zero;
-        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, TitleOf);
     }
+
+    // The title a row shows, once the page asked its face, as it does for each row it draws.
+    private string? TitleOf(string program) => _faces.TryGetValue(program, out var face) ? face.Title : null;
 
     /// <summary>
     /// Ends the program the last view named <paramref name="name"/> and what it started, from a fresh listing, or each of a
