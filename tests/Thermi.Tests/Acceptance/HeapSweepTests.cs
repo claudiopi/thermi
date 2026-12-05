@@ -9,7 +9,8 @@ namespace Thermi.Tests.Acceptance;
 public sealed class WholeHeap;
 
 /// <summary>
-/// The Mac overlay's memory stays flat however long it runs.
+/// The dead entries of a table of weak entries, as .NET's bindings for macOS leave each second in thermi's processes, are
+/// freed within minutes, so the heap stays flat however long a process runs.
 /// </summary>
 [Collection(nameof(WholeHeap))]
 public sealed class HeapSweepTests
@@ -23,7 +24,7 @@ public sealed class HeapSweepTests
 
 #pragma warning disable S1215 // The runtime's own collections of the young generations, as an overlay's allocations bring them.
     [Fact]
-    public void AnHourOfTheMacsOverlayLeavesItsHeapAsItWas()
+    public void AnHourOfDeadWeakEntriesLeavesTheHeapAsItWas()
     {
         var time = new FakeTimeProvider();
         var table = new ConditionalWeakTable<object, object>();

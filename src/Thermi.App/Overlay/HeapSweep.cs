@@ -2,9 +2,9 @@ namespace Thermi.App.Overlay;
 
 /// <summary>
 /// Full collections every <see cref="Interval"/>: .NET's bindings for macOS keep a table of weak entries whose dead
-/// entries, and the copies it leaves when it compacts, only full collections free, and an overlay allocates too little for
-/// the runtime to run one (the Mac's overlay grew some 25 MB an hour). The timer runs on the pool, never on the host's
-/// main loop, so the finalizers it waits for never wait on it.
+/// entries, and the copies it leaves when it compacts, only full collections free, and thermi's processes on a Mac
+/// allocate too little for the runtime to run one often enough. The timer runs on the pool, never on the host's main
+/// loop, so the finalizers it waits for never wait on it.
 /// </summary>
 internal sealed class HeapSweep(TimeProvider time) : IDisposable
 {
