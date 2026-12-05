@@ -218,10 +218,10 @@ public sealed partial class PackageTests
         await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [.. overlays.Select(at => OverlayConfig.First with { Position = at })] }, cancel);
         var first = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["--trace"]);
         await Traced.FirstAsync(first.Error, Traced.Shown, cancel);
-        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
-        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
         var area = (main.X + 100, main.Y + 100, 300, 340);
         var shown = await Screen.CaptureAsync(session, area, cancel);
+        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
+        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
         // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
         // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
