@@ -4,8 +4,9 @@ using Thermi.Core.Archive;
 namespace Thermi.App.Archive;
 
 /// <summary>
-/// The archive's files by name, the day or month each holds by its name, and how each is read and written: read whole
-/// sharing reads, writes and deletes; appended through the OS's cache; written anew beside and moved over; on Unix, made 0600.
+/// The archive's files by name, the day or month each holds by its name, and how each is read and written: read a block at
+/// a time sharing reads, writes and deletes; appended through the OS's cache; written anew beside and moved over; on Unix,
+/// made 0600.
 /// </summary>
 internal static class ArchiveFiles
 {
@@ -43,27 +44,34 @@ internal static class ArchiveFiles
             && (prefix == MinutesPrefix ? DayOf(file) : MonthOf(file)) is not null)];
 
     /// <summary>
-    /// A kept file read, with only the series <paramref name="wanted"/> takes and the records of its own day or month, or
-    /// null when it could not be read now.
+    /// A kept file read, sharing reads, writes and deletes, with the records of its own day or month that
+    /// <paramref name="when"/> takes by their start, of only the series <paramref name="wanted"/> takes, and the marks of
+    /// every record of its own; or null when it could not be read now.
     /// </summary>
-    public static ArchiveRead? Read(string file, ArchivePeriod period, Func<Series, bool>? wanted = null)
+    public static ArchiveRead? Read(string file, ArchivePeriod period, Func<Series, bool>? wanted = null, Func<DateTimeOffset, bool>? when = null)
     {
-        if (ReadShared(file) is not { } bytes)
+        var own = period == ArchivePeriod.Minute ? DayOf(file) : MonthOf(file);
+        bool Within(DateTimeOffset start)
+        {
+            return (period == ArchivePeriod.Minute ? DayOf(start) : FirstOfMonth(start)) == own;
+        }
+
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var read = ArchiveFormat.Read(stream, period, wanted, start => Within(start) && when?.Invoke(start) != false);
+            return read.Marks.All(mark => Within(mark.Start)) ? read : read with { Marks = [.. read.Marks.Where(mark => Within(mark.Start))] };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }
-
-        var read = ArchiveFormat.Read(bytes, period, wanted);
-        var own = period == ArchivePeriod.Minute ? DayOf(file) : MonthOf(file);
-        bool Within(ArchiveRecord record)
-        {
-            return (period == ArchivePeriod.Minute ? DayOf(record.Start) : FirstOfMonth(record.Start)) == own;
-        }
-
-        return read.Records.All(Within) ? read : read with { Records = [.. read.Records.Where(Within)] };
     }
 
-    public static byte[]? ReadShared(string path, long most = ArchiveFormat.LongestFile)
+    /// <summary>A kept file's catalog, how much of it holds and its records' marks, with none of its records: null when it could not be read now.</summary>
+    public static ArchiveRead? Marks(string file, ArchivePeriod period) => Read(file, period, when: _ => false);
+
+    public static byte[]? ReadShared(string path, long most)
     {
         try
         {

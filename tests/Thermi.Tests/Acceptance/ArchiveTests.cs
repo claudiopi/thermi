@@ -185,14 +185,15 @@ public sealed partial class ArchiveTests : IDisposable
     }
 
     // A clear half a minute into a minute, as a reader holds the files it would delete: the oldest minutes, another version's of
-    // the day, one a write cut short left beside, and a session's that gains a minute after the clear, which a drop writes anew.
-    // Then a second clear, that file held again: the next drop of a thermi that found it clean of the first takes it.
+    // the day, one a write cut short left beside, and a session's that gains a minute after the clear, which a drop writes anew
+    // naming no sensor read only before it. Then a second clear, that file held again: a drop that found it clean of the first takes it.
     private async Task ClearsWhileHeldAsync(IReadOnlyList<Snapshot> series, ThermiConfig on)
     {
         string[] left = [Directory.GetFiles(_folder, "minutes-*")[0], Planted("minutes-2026-12-01-zzzz.v2"), Planted("new-hours-2026-12.v1")];
         var store = Store();
         var session = new SessionFile();
-        store.AppendMinute(Minute(-2), "both", session);
+        const string before = "before.clear";
+        store.AppendMinute(Minute(-2, before), "both", session);
         var both = session.Path!;
         using (Held([.. left, both]))
         {
@@ -205,11 +206,13 @@ public sealed partial class ArchiveTests : IDisposable
         }
 
         Assert.Equal("21 1", Readings(TenFiftyEight));
+        Assert.DoesNotContain(store.Catalogued(), each => each.Id == before);
         await using (Recorder())
         {
             // Its start drops what the clear left, and writes anew the file with minutes on both sides of it.
         }
 
+        Assert.DoesNotContain(Directory.GetFiles(_folder), file => File.ReadAllText(file).Contains(before, StringComparison.Ordinal));
         Assert.DoesNotContain(left, File.Exists);
         Assert.All(ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records, minute => Assert.True(minute.Start >= store.ClearedAt()));
         Assert.Equal("21 1", Readings(TenFiftyEight));
@@ -236,10 +239,10 @@ public sealed partial class ArchiveTests : IDisposable
         return path;
     }
 
-    // A minute of the CPU's load, one reading, that many minutes from the one in progress.
-    private ArchiveRecord Minute(int from) => new(
+    // A minute of the CPU's load, one reading, that many minutes from the one in progress, and of another series when asked.
+    private ArchiveRecord Minute(int from, string also = Cpu) => new(
         ArchiveSpan.StartOf(_clock.GetUtcNow(), ArchiveSpan.Minute).AddMinutes(from),
-        new Dictionary<Series, Summary> { [new(Cpu, SensorKind.Load)] = Summary.Of(50) });
+        new Dictionary<Series, Summary> { [new(Cpu, SensorKind.Load)] = Summary.Of(50), [new(also, SensorKind.Load)] = Summary.Of(50) });
 
     // The recorder's own roll-up may hold the lock a moment: its waits are on the fake clock, which moves until it lets go.
     private async Task<bool> LockedAsync(ArchiveStore store, Action action)

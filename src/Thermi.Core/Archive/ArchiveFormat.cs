@@ -47,26 +47,31 @@ public static class ArchiveFormat
     private static ReadOnlySpan<byte> Magic => "THMA"u8;
 
     /// <summary>
-    /// Every record of <paramref name="file"/>, with only the series <paramref name="wanted"/> takes, a record with none left
-    /// out, and how many of its bytes hold, up to the first block that does not.
+    /// Every record of <paramref name="file"/>, read from where it stands and no further than <see cref="LongestFile"/>, that
+    /// <paramref name="when"/> takes by its start, with only the series <paramref name="wanted"/> takes, a record with none
+    /// left out; the start and readings of every record, taken or not; and how many of its bytes hold, up to the first block
+    /// that does not. It reads a block at a time, so neither the file nor a record it leaves is ever held whole.
     /// </summary>
-    public static ArchiveRead Read(ReadOnlySpan<byte> file, ArchivePeriod period, Func<Series, bool>? wanted = null)
+    /// <exception cref="IOException">When the file ends before its length said, as one cut meanwhile.</exception>
+    public static ArchiveRead Read(Stream file, ArchivePeriod period, Func<Series, bool>? wanted = null, Func<DateTimeOffset, bool>? when = null)
     {
-        var records = new List<ArchiveRecord>();
-        var catalog = new List<Series>();
-        if (file.Length < HeaderLength || !file[..4].SequenceEqual(Magic) || file[4] != Version || file[5] != (byte)period)
+        var taken = new Taken(wanted, when);
+        var end = Math.Min(file.Length - file.Position, LongestFile);
+        Span<byte> header = stackalloc byte[HeaderLength];
+        if (end < HeaderLength || file.ReadAtLeast(header, HeaderLength, throwOnEndOfStream: false) < HeaderLength
+            || !header[..4].SequenceEqual(Magic) || header[4] != Version || header[5] != (byte)period)
         {
-            return new ArchiveRead(records, catalog, 0);
+            return taken.Result(0);
         }
 
-        var at = HeaderLength;
-        var taken = new Taken(catalog, [], records, wanted);
-        while (BodyLength(file, at) is { } length && Took(file[at + 4], file.Slice(at + 5, length - 1), taken))
+        long at = HeaderLength;
+        var blocks = new Blocks(file);
+        while (blocks.Next(end - at) is > 0 and var length && Took(blocks.Body[0], blocks.Body[1..length], taken))
         {
             at += 8 + length;
         }
 
-        return new ArchiveRead(records, catalog, at);
+        return taken.Result((int)at);
     }
 
     /// <summary>
@@ -170,24 +175,6 @@ public static class ArchiveFormat
         return payload;
     }
 
-    // The length of the block at at, its type and payload, or null where none holds there.
-    private static int? BodyLength(ReadOnlySpan<byte> file, int at)
-    {
-        if (file.Length - at < 9)
-        {
-            return null;
-        }
-
-        var length = BinaryPrimitives.ReadUInt32LittleEndian(file[at..]);
-        if (length < 1 || length > MostBlock || length > file.Length - at - 8)
-        {
-            return null;
-        }
-
-        var body = file.Slice(at + 4, (int)length);
-        return Crc32.Of(body) == BinaryPrimitives.ReadUInt32LittleEndian(file[(at + 4 + (int)length)..]) ? (int)length : null;
-    }
-
     private static bool Took(byte type, ReadOnlySpan<byte> payload, Taken taken) => type switch
     {
         CatalogBlock => TookCatalog(payload, taken),
@@ -233,12 +220,10 @@ public static class ArchiveFormat
     private static bool TookRecord(ReadOnlySpan<byte> payload, Taken taken)
     {
         if (payload.Length < 10 || payload.Length != 10 + (BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]) * EntryLength)
-            || ++taken.Count > MostRecords)
+            || taken.Marks.Count >= MostRecords)
         {
             return false;
         }
-
-        var count = BinaryPrimitives.ReadUInt16LittleEndian(payload[8..]);
 
         var seconds = BinaryPrimitives.ReadInt64LittleEndian(payload);
         if (seconds < 0 || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
@@ -246,35 +231,53 @@ public static class ArchiveFormat
             return false;
         }
 
+        // A record left is checked all the same, so where a read stops never hangs on what it was asked to take.
+        var start = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        var kept = taken.When?.Invoke(start) != false;
         Dictionary<Series, Summary>? summaries = null;
-        for (var each = 0; each < count; each++)
+        var readings = 0L;
+        for (var at = 10; at < payload.Length; at += EntryLength)
         {
-            var entry = payload.Slice(10 + (each * EntryLength), EntryLength);
-            var place = BinaryPrimitives.ReadUInt16LittleEndian(entry);
-            var summary = new Summary(
-                BinaryPrimitives.ReadSingleLittleEndian(entry[4..]),
-                BinaryPrimitives.ReadSingleLittleEndian(entry[8..]),
-                BinaryPrimitives.ReadSingleLittleEndian(entry[12..]),
-                BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]));
-            if (place >= taken.Catalog.Count || summary.Readings == 0 || !double.IsFinite(summary.Min + summary.Average + summary.Max))
+            if (Entry(payload.Slice(at, EntryLength), taken.Catalog) is not var (series, summary))
             {
                 return false;
             }
 
-            var series = taken.Catalog[place];
-            if (taken.Wanted?.Invoke(series) != false)
+            readings += summary.Readings;
+            if (kept && taken.Wanted?.Invoke(series) != false)
             {
-                summaries ??= [];
-                summaries[series] = summaries.TryGetValue(series, out var was) ? was.Merge(summary) : summary;
+                summaries = Merged(summaries, series, summary);
             }
         }
 
-        if (summaries is not null || taken.Wanted is null)
+        taken.Marks.Add(new ArchiveMark(start, readings));
+        if (kept && (summaries is not null || taken.Wanted is null))
         {
-            taken.Records.Add(new ArchiveRecord(DateTimeOffset.FromUnixTimeSeconds(seconds), summaries ?? new Dictionary<Series, Summary>()));
+            taken.Records.Add(new ArchiveRecord(start, summaries ?? new Dictionary<Series, Summary>()));
         }
 
         return true;
+    }
+
+    // An entry's series and summary, or null for one that names no series of the catalog, or holds no reading a meter makes.
+    private static (Series Series, Summary Summary)? Entry(ReadOnlySpan<byte> entry, List<Series> catalog)
+    {
+        var place = BinaryPrimitives.ReadUInt16LittleEndian(entry);
+        var summary = new Summary(
+            BinaryPrimitives.ReadSingleLittleEndian(entry[4..]),
+            BinaryPrimitives.ReadSingleLittleEndian(entry[8..]),
+            BinaryPrimitives.ReadSingleLittleEndian(entry[12..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]));
+        return place >= catalog.Count || summary.Readings == 0 || !double.IsFinite(summary.Min + summary.Average + summary.Max)
+            ? null
+            : (catalog[place], summary);
+    }
+
+    private static Dictionary<Series, Summary> Merged(Dictionary<Series, Summary>? summaries, Series series, Summary summary)
+    {
+        summaries ??= [];
+        summaries[series] = summaries.TryGetValue(series, out var was) ? was.Merge(summary) : summary;
+        return summaries;
     }
 
     private static byte[] CatalogPayload(List<Series> added)
@@ -309,11 +312,63 @@ public static class ArchiveFormat
     }
 
     // What a read has taken so far, and what it is asked to take.
-    private sealed record Taken(List<Series> Catalog, HashSet<Series> Named, List<ArchiveRecord> Records, Func<Series, bool>? Wanted)
+    private sealed class Taken(Func<Series, bool>? wanted, Func<DateTimeOffset, bool>? when)
     {
-        public int Count { get; set; }
+        public List<Series> Catalog { get; } = [];
+
+        public HashSet<Series> Named { get; } = [];
+
+        public List<ArchiveRecord> Records { get; } = [];
+
+        public List<ArchiveMark> Marks { get; } = [];
+
+        public Func<Series, bool>? Wanted => wanted;
+
+        public Func<DateTimeOffset, bool>? When => when;
+
+        public ArchiveRead Result(int holds) => new(Records, Catalog, holds) { Marks = Marks };
+    }
+
+    // A file's blocks one at a time, each read whole into a buffer that grows to the longest block so far.
+    private sealed class Blocks(Stream file)
+    {
+        private byte[] _buffer = new byte[4096];
+
+        public ReadOnlySpan<byte> Body => _buffer;
+
+        // The length of the next block's type and payload, read into Body; 0 where no block holds within the left bytes.
+        public int Next(long left)
+        {
+            if (left < 9)
+            {
+                return 0;
+            }
+
+            Span<byte> four = stackalloc byte[4];
+            file.ReadExactly(four);
+            var length = BinaryPrimitives.ReadUInt32LittleEndian(four);
+            if (length < 1 || length > MostBlock || length > left - 8)
+            {
+                return 0;
+            }
+
+            var whole = (int)length + 4;
+            if (_buffer.Length < whole)
+            {
+                _buffer = new byte[Math.Max(whole, Math.Min(2 * _buffer.Length, MostBlock + 4))];
+            }
+
+            file.ReadExactly(_buffer, 0, whole);
+            return Crc32.Of(_buffer.AsSpan(0, (int)length)) == BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan((int)length)) ? (int)length : 0;
+        }
     }
 }
 
-/// <summary>What a file of the archive holds: its records, its catalog, and how many of its bytes hold, before any torn tail.</summary>
-public sealed record ArchiveRead(IReadOnlyList<ArchiveRecord> Records, List<Series> Catalog, int Holds);
+/// <summary>
+/// What a file of the archive holds: the records a read took, its catalog, how many of its bytes hold, before any torn tail,
+/// and the start and readings of each record, taken or not.
+/// </summary>
+public sealed record ArchiveRead(IReadOnlyList<ArchiveRecord> Records, List<Series> Catalog, int Holds)
+{
+    public IReadOnlyList<ArchiveMark> Marks { get; init; } = [];
+}

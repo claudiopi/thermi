@@ -46,16 +46,28 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
     /// The minutes and hours whose files may hold [<paramref name="from"/>, <paramref name="to"/>), with nothing from before a
     /// clear, and of each record only the series <paramref name="wanted"/> takes, a record with none left out.
     /// </summary>
-    public (List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours) Read(DateTimeOffset from, DateTimeOffset to, Func<Series, bool>? wanted = null)
+    public (List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours) Read(DateTimeOffset from, DateTimeOffset to, Func<Series, bool>? wanted = null) =>
+        (Minutes(from, to, wanted), Hours(from, to, wanted));
+
+    /// <summary>
+    /// The minutes whose files may hold [<paramref name="from"/>, <paramref name="to"/>), with nothing from before a clear,
+    /// only those <paramref name="when"/> takes by their start, of only the series <paramref name="wanted"/> takes.
+    /// </summary>
+    public List<ArchiveRecord> Minutes(DateTimeOffset from, DateTimeOffset to, Func<Series, bool>? wanted = null, Func<DateTimeOffset, bool>? when = null)
     {
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
-        var minutes = Kept(folder, MinutesPrefix)
+        return [.. Kept(folder, MinutesPrefix)
             .Where(file => DayOf(file) is { } day && day >= DayOf(from) && day <= DayOf(to))
-            .SelectMany(file => Records(file, ArchivePeriod.Minute, wanted));
-        var hours = Kept(folder, HoursPrefix)
+            .SelectMany(file => Records(file, ArchivePeriod.Minute, wanted, start => start >= cleared && when?.Invoke(start) != false))];
+    }
+
+    /// <summary>The hours whose files may hold [<paramref name="from"/>, <paramref name="to"/>), as <see cref="Minutes"/> reads minutes.</summary>
+    public List<ArchiveRecord> Hours(DateTimeOffset from, DateTimeOffset to, Func<Series, bool>? wanted = null)
+    {
+        var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
+        return [.. Kept(folder, HoursPrefix)
             .Where(file => MonthOf(file) is { } month && month >= FirstOfMonth(from) && month <= FirstOfMonth(to))
-            .SelectMany(file => Records(file, ArchivePeriod.Hour, wanted));
-        return ([.. minutes.Where(record => record.Start >= cleared)], [.. hours.Where(record => record.Start >= cleared)]);
+            .SelectMany(file => Records(file, ArchivePeriod.Hour, wanted, start => start >= cleared))];
     }
 
     /// <summary>The start of the newest minute kept, or null when none is: a minute dated after now, by a clock that ran ahead, is not.</summary>
@@ -64,21 +76,44 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         var cleared = ClearedAt() ?? DateTimeOffset.MinValue;
         var now = time.GetUtcNow();
         return Kept(folder, MinutesPrefix).GroupBy(file => DayOf(file)!.Value).Where(day => day.Key <= DayOf(now)).OrderByDescending(day => day.Key)
-            .Select(day => day.SelectMany(file => Records(file, ArchivePeriod.Minute))
-                .Select(record => (DateTimeOffset?)record.Start).Where(start => start >= cleared && start <= now).Max())
+            .Select(day => Starts(day, ArchivePeriod.Minute).Where(start => start >= cleared && start <= now).Max())
             .FirstOrDefault(last => last is not null);
     }
 
-    /// <summary>Every series a kept file names, which says whether the archive ever recorded one, of files from the clear's day on.</summary>
+    /// <summary>
+    /// Every series a kept file names, which says whether the archive ever recorded one, of files from the clear's day on: of
+    /// a file of the clear's own day or month, one a clear could not take or write anew yet, those its records after it name.
+    /// </summary>
     public HashSet<Series> Catalogued()
     {
-        var cleared = DayOf(ClearedAt() ?? DateTimeOffset.MinValue);
+        var at = ClearedAt();
+        var cleared = DayOf(at ?? DateTimeOffset.MinValue);
         var minutes = Kept(folder, MinutesPrefix).Where(file => DayOf(file) >= cleared).Select(file => (File: file, Period: ArchivePeriod.Minute));
-        var hours = Kept(folder, HoursPrefix).Where(file => MonthOf(file) >= new DateOnly(cleared.Year, cleared.Month, 1))
+        var hours = Kept(folder, HoursPrefix).Where(file => MonthOf(file) >= FirstOfMonth(at ?? DateTimeOffset.MinValue))
             .Select(file => (File: file, Period: ArchivePeriod.Hour));
+        var named = new HashSet<Series>();
+        foreach (var (file, period) in minutes.Concat(hours))
+        {
+            if (at is { } clear && (period == ArchivePeriod.Minute ? DayOf(file) == cleared : MonthOf(file) == FirstOfMonth(clear)))
+            {
+                // A read that takes no series of a record only names them.
+                ArchiveFiles.Read(
+                    file,
+                    period,
+                    series =>
+                    {
+                        named.Add(series);
+                        return false;
+                    },
+                    start => start >= clear);
+            }
+            else
+            {
+                named.UnionWith(ArchiveFiles.Marks(file, period)?.Catalog ?? []);
+            }
+        }
 
-        // A read that wants no series keeps no record, only the catalog.
-        return [.. minutes.Concat(hours).SelectMany(each => ArchiveFiles.Read(each.File, each.Period, _ => false)?.Catalog ?? [])];
+        return named;
     }
 
     /// <summary>The start of the oldest minute or hour kept, or null when none is: only the oldest day's and month's files are read.</summary>
@@ -88,10 +123,7 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         DateTimeOffset? First(string prefix, Func<string, DateOnly?> of, ArchivePeriod period)
         {
             return Kept(folder, prefix).GroupBy(of).OrderBy(group => group.Key)
-                .Select(group => group.SelectMany(file => Records(file, period))
-                    .Select(record => (DateTimeOffset?)record.Start)
-                    .Where(start => start >= cleared)
-                    .Min())
+                .Select(group => Starts(group, period).Where(start => start >= cleared).Min())
                 .FirstOrDefault(first => first is not null);
         }
 
@@ -184,8 +216,11 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
         }
     }
 
-    private static IReadOnlyList<ArchiveRecord> Records(string file, ArchivePeriod period, Func<Series, bool>? wanted = null) =>
-        ArchiveFiles.Read(file, period, wanted)?.Records ?? [];
+    private static IReadOnlyList<ArchiveRecord> Records(string file, ArchivePeriod period, Func<Series, bool>? wanted, Func<DateTimeOffset, bool> when) =>
+        ArchiveFiles.Read(file, period, wanted, when)?.Records ?? [];
+
+    private static IEnumerable<DateTimeOffset?> Starts(IEnumerable<string> files, ArchivePeriod period) =>
+        files.SelectMany(file => ArchiveFiles.Marks(file, period)?.Marks ?? []).Select(mark => (DateTimeOffset?)mark.Start);
 
     // A file that cannot be read now is kept for the next minute, never taken for an empty one.
     private static void Resume(string path, SessionFile file)
@@ -196,7 +231,7 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
             return;
         }
 
-        var read = ArchiveFiles.Read(path, ArchivePeriod.Minute) ?? throw new IOException($"{path} could not be read to append to it.");
+        var read = ArchiveFiles.Marks(path, ArchivePeriod.Minute) ?? throw new IOException($"{path} could not be read to append to it.");
         if (read.Holds == 0)
         {
             File.Delete(path);

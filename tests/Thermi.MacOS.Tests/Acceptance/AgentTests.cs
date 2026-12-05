@@ -31,6 +31,7 @@ public sealed partial class AgentTests
         ("look save mine --overlay 0", null, 0, true),
         ($"edit '{Resize}'", null, 0, true),
         ($"history {Metrics.CpuTemperature.Id} --last 3h --step 1h", "history", 0, false),
+        ($"history {Metrics.CpuTemperature.Id} {Metrics.CpuLoad.Id} --last 400d", "history", 0, false),
         ("read no.such.metric", null, 2, false),
     ];
 
@@ -71,7 +72,7 @@ public sealed partial class AgentTests
         await Launchd.StopServiceAsync(session, cancel);
         await SensorFeed.ServeAsync(session, SensorFeed.MacMini, cancel);
         File.CreateSymbolicLink(Path.Combine(Directory.CreateDirectory(Links(session)).FullName, "thermi-cli"), Built.Program("thermi-cli"));
-        WriteHistory(session);
+        await WriteHistoryAsync(session, cancel);
 
         // Each command by the name thermi-cli has on the PATH, a link into the build as the cask's in Homebrew's bin is one
         // into the app; over SSH, in a login of the person's, which macOS gives no window server. The test's user stays

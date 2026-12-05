@@ -17,21 +17,29 @@ internal sealed record ArchivedSpan(
     ChartSpan Span, ChartPeriods Periods, ChartEmpty Empty, string StartText, string EndText, Func<DateTimeOffset, string> TimeOf);
 
 /// <summary>
-/// The window's reads of the history: an item's chart over a span, its
-/// export, the size of the history and its clear. It reads the files only when asked for a span, and the same meter's at
-/// most once a minute, from the earliest it was asked for then: the page asks each second while a span shows, and a zoom
-/// within it reads nothing new. Used on the window's thread alone.
+/// The window's reads of the history: an item's chart over a span, its export, the size of the history and its clear. It
+/// reads the files only when asked for a span, off the window's thread, and the same meter's at most once a minute, from the
+/// earliest it was asked for then: the page asks each second while a span shows, and a zoom within it reads nothing new. A
+/// span drawn a period of an hour or more reads only the minutes its hours lack. Called on the window's thread, which a
+/// read leaves free; what a read took is swapped in whole once it ends.
 /// </summary>
 internal sealed partial class WindowArchive(
     WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host, bool raised, ILogger log)
 {
     private static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(1);
 
-    private Read? _read;
+    private volatile Read? _read;
+
+    // Counted so that a read begun before a clear is never kept, nor answered.
+    private int _clears;
 
     /// <summary>The item's chart over the span asked, or null for an item whose chart the history cannot draw.</summary>
-    public ChartView? Chart(string id, SpanAsk ask, ValueFormat format) =>
-        charts.Archived(id, format, (item, overlay) => Span(item, overlay, ask, format));
+    public async Task<ChartView?> Chart(string id, SpanAsk ask, ValueFormat format)
+    {
+        var now = time.GetUtcNow();
+        var read = ItemOf(id) is var (item, overlay) ? await ReadOf(item, overlay, ask, now) : null;
+        return read is null ? null : charts.Archived(id, format, (each, on) => Span(each, on, ask, format, now, read));
+    }
 
     /// <summary>
     /// Writes the span the chart shows, its periods as it draws them, to a CSV file the person picks: nothing when the dialog
@@ -41,15 +49,14 @@ internal sealed partial class WindowArchive(
     {
         // A dialog runs once the page's message has been answered, never inside the web view's own event.
         await Task.Yield();
-        var item = editor.Config.Overlays
-            .SelectMany(overlay => overlay.Items.Select(each => (Item: each, Overlay: overlay)))
-            .FirstOrDefault(each => each.Item.Id == id);
-        if (item.Item is null || Span(item.Item, item.Overlay, ask, null) is not { } span)
+        var now = time.GetUtcNow();
+        if (ItemOf(id) is not var (item, overlay) || await ReadOf(item, overlay, ask, now) is not { } read
+            || Span(item, overlay, ask, null, now, read) is not { } span)
         {
             return null;
         }
 
-        var kind = _read?.Kind ?? Threshold.KindOf(item.Item) ?? Core.Sensors.SensorKind.Load;
+        var kind = read.Kind ?? Threshold.KindOf(item) ?? Core.Sensors.SensorKind.Load;
         if (await host.SaveFile(texts.Of(UiText.CsvFiles), "csv", "thermi-history") is not { } path)
         {
             return null;
@@ -81,7 +88,6 @@ internal sealed partial class WindowArchive(
     /// <exception cref="BridgeCallException">When the folder is not the person's own, or the clear could not be written.</exception>
     public async Task<bool> Clear(Action told)
     {
-        _read = null;
         try
         {
             if (!Directory.Exists(store.Folder) && !File.Exists(store.Folder))
@@ -102,30 +108,81 @@ internal sealed partial class WindowArchive(
         }
         finally
         {
+            // Once the clear is done, so no read that ended meanwhile is kept past it.
+            Interlocked.Increment(ref _clears);
+            _read = null;
             told();
         }
     }
 
-    // The periods of the item's meter over the span asked, held to the history's, from what was read of it within a minute.
-    private ArchivedSpan? Span(ItemConfig item, OverlayConfig overlay, SpanAsk ask, ValueFormat? format)
+    // What the history holds of the item's meter for the span asked: what was read of it within a minute, when that holds the
+    // span, or else what is read anew off the window's thread; null for an item the history cannot chart.
+    private async Task<Read?> ReadOf(ItemConfig item, OverlayConfig overlay, SpanAsk ask, DateTimeOffset now)
     {
-        if (ArchiveMeter.Of(item, overlay) is not var (series, offset))
+        if (ArchiveMeter.Of(item, overlay) is not var (series, _))
         {
             return null;
         }
 
-        var now = time.GetUtcNow();
-        var fresh = Fresh(series);
-        var oldest = fresh ? _read!.Oldest : store.Oldest();
-        var (from, to) = ArchiveChart.Held(ask, now, oldest);
-        if (!fresh || from < _read!.From)
+        // On the clock's timestamp, so a clock set back never holds an old read past its minute.
+        Read? fresh = null;
+        if (_read is { } last && last.Series == series && time.GetElapsedTime(last.Taken) < ReadEvery)
         {
-            _read = Load(series, from, now, oldest);
+            if (Holds(last, ask, now))
+            {
+                return last;
+            }
+
+            fresh = last;
         }
 
-        var step = ArchiveChart.StepOf(from, to, ask.Width, _read.Minutes, _read.Hours);
-        var read = ArchiveSpan.Read(_read.Minutes, _read.Hours, ArchiveSpan.StartOf(from, step), to, step, [series]) is [var one, ..] ? one : null;
-        var periods = ArchiveChart.Periods(read, from, to, step, offset);
+        var clears = Volatile.Read(ref _clears);
+        var read = await Task.Run(() => Load(series, ask, now, fresh));
+        if (Volatile.Read(ref _clears) != clears)
+        {
+            return await ReadOf(item, overlay, ask, now);
+        }
+
+        _read = read;
+        return read;
+    }
+
+    // Whether a read holds the span asked: from its start, and every minute of it where the chart draws a period under an hour.
+    private static bool Holds(Read read, SpanAsk ask, DateTimeOffset now)
+    {
+        var (from, to) = ArchiveChart.Held(ask, now, read.Oldest);
+        return from >= read.From && (read.AllMinutes || !EveryMinute(from, to, ask));
+    }
+
+    // As the chart's step is under an hour, which then reads each minute kept, never an hour's record.
+    private static bool EveryMinute(DateTimeOffset from, DateTimeOffset to, SpanAsk ask) =>
+        ArchiveSpan.StepFor(from, to, null, Math.Max(1, ask.Width / 2)) < ArchiveSpan.Hour;
+
+    private (ItemConfig Item, OverlayConfig Overlay)? ItemOf(string id)
+    {
+        foreach (var overlay in editor.Config.Overlays)
+        {
+            if (overlay.Items.FirstOrDefault(item => item.Id == id) is { } found)
+            {
+                return (found, overlay);
+            }
+        }
+
+        return null;
+    }
+
+    // The periods of the item's meter over the span asked, held to the history's, from what was read of it.
+    private ArchivedSpan? Span(ItemConfig item, OverlayConfig overlay, SpanAsk ask, ValueFormat? format, DateTimeOffset now, Read read)
+    {
+        if (ArchiveMeter.Of(item, overlay) is not var (series, offset) || series != read.Series)
+        {
+            return null;
+        }
+
+        var (from, to) = ArchiveChart.Held(ask, now, read.Oldest);
+        var step = ArchiveChart.StepOf(from, to, ask.Width, read.Minutes, read.Hours);
+        var span = ArchiveSpan.Read(read.Minutes, read.Hours, ArchiveSpan.StartOf(from, step), to, step, [series]) is [var one, ..] ? one : null;
+        var periods = ArchiveChart.Periods(span, from, to, step, offset);
         string Time(DateTimeOffset at)
         {
             return format is null ? "" : ArchiveChart.TimeText(at, format, time.LocalTimeZone);
@@ -139,27 +196,41 @@ internal sealed partial class WindowArchive(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The history's span could not be written to the CSV file picked")]
     private static partial void ExportFailed(ILogger logger, Exception exception);
 
-    // On the clock's timestamp, so a clock set back never holds an old read past its minute.
-    private bool Fresh(string series) => _read is { } read && read.Series == series && time.GetElapsedTime(read.Taken) < ReadEvery;
-
-    // The records of one series alone, so a year's hours of every sensor never stay in memory.
-    private Read Load(string series, DateTimeOffset from, DateTimeOffset now, DateTimeOffset? oldest)
+    // Off the window's thread, touching nothing of the window's: the records of one series alone, so a year's hours of every
+    // sensor never stay in memory, and for a span drawn a period of an hour or more, only the minutes of the hours it lacks.
+    // A read within its minute keeps the oldest it found.
+    private Read Load(string series, SpanAsk ask, DateTimeOffset now, Read? fresh)
     {
-        var (minutes, hours) = store.Read(from - ArchiveSpan.Hour, now, each => each.Id == series);
-        List<ArchiveRecord> Only(List<ArchiveRecord> records)
+        var oldest = fresh is null ? store.Oldest() : fresh.Oldest;
+        var (from, to) = ArchiveChart.Held(ask, now, oldest);
+        bool Wanted(Series each)
         {
-            return [.. records.Select(record => (record.Start, Found: record.Summaries.FirstOrDefault(each => each.Key.Id == series)))
-                .Where(each => each.Found.Key.Id is not null)
-                .Select(each => new ArchiveRecord(each.Start, new Dictionary<Series, Summary> { [each.Found.Key] = each.Found.Value }))];
+            return each.Id == series;
         }
 
-        var (keptMinutes, keptHours) = (Only(minutes), Only(hours));
-        var kind = keptMinutes.Concat(keptHours).Select(record => (Core.Sensors.SensorKind?)record.Summaries.Keys.First().Kind).FirstOrDefault();
-        return new Read(series, time.GetTimestamp(), from, oldest, keptMinutes, keptHours) { Kind = kind };
+        var hours = Only(store.Hours(from - ArchiveSpan.Hour, now, Wanted), series);
+        var everyMinute = EveryMinute(from, to, ask);
+        var rolled = hours.Select(hour => hour.Start).ToHashSet();
+        var minutes = Only(
+            store.Minutes(from - ArchiveSpan.Hour, now, Wanted, everyMinute ? null : start => !rolled.Contains(ArchiveSpan.StartOf(start, ArchiveSpan.Hour))),
+            series);
+        var kind = minutes.Concat(hours).Select(record => (Core.Sensors.SensorKind?)record.Summaries.Keys.First().Kind).FirstOrDefault();
+        return new Read(series, time.GetTimestamp(), from, oldest, minutes, hours, everyMinute) { Kind = kind };
     }
 
+    private static List<ArchiveRecord> Only(List<ArchiveRecord> records, string series) =>
+        [.. records.Select(record => (record.Start, Found: record.Summaries.FirstOrDefault(each => each.Key.Id == series)))
+            .Where(each => each.Found.Key.Id is not null)
+            .Select(each => new ArchiveRecord(each.Start, new Dictionary<Series, Summary> { [each.Found.Key] = each.Found.Value }))];
+
     private sealed record Read(
-        string Series, long Taken, DateTimeOffset From, DateTimeOffset? Oldest, List<ArchiveRecord> Minutes, List<ArchiveRecord> Hours)
+        string Series,
+        long Taken,
+        DateTimeOffset From,
+        DateTimeOffset? Oldest,
+        List<ArchiveRecord> Minutes,
+        List<ArchiveRecord> Hours,
+        bool AllMinutes)
     {
         /// <summary>What the series measures, as the history recorded it, which its unit in a CSV says; null when it holds none.</summary>
         public Core.Sensors.SensorKind? Kind { get; init; }

@@ -34,7 +34,7 @@ public sealed class ArchiveFileTests : IDisposable
     // A day's file of three minutes, then what is done to it, and the minutes a reader takes from it once the next hour's
     // upkeep has run, after one that waited out another thermi's lock and rolled nothing up. Appended by a writer, a write
     // cut short or refused costs only its own minute, and a value past a float's range only itself; a file a writer holds
-    // open is read whole; and the upkeep never holds a crafted file whole.
+    // open is read whole; and the upkeep never holds a crafted file whole, nor a day's minutes to roll up an hour.
     [Theory] // Rows: a kind of damage each, a file a second session wrote beside it, a writer's, an append torn and refused, and crafted files.
     [InlineData("cut", "60 61")]
     [InlineData("crc", "60")]
@@ -77,7 +77,9 @@ public sealed class ArchiveFileTests : IDisposable
                 allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             },
             TestContext.Current.CancellationToken));
-        Assert.InRange(allocated, 0, ArchiveFormat.LongestFile);
+        // Room to roll up an hour of the most series with the longest ids, the refused append's, and none for a day of a PC's
+        // minutes read whole, the second session's yesterday, to roll up no hour, nor for its month's hours.
+        Assert.InRange(allocated, 0, 32L << 20);
 
         var (minutes, hours) = store.Read(Noon, Noon.AddHours(1));
         var spans = ArchiveSpan.Read(minutes, [], Noon, Noon.AddHours(1), ArchiveSpan.Minute);
@@ -238,12 +240,18 @@ public sealed class ArchiveFileTests : IDisposable
     }
 
     // What is beside the file: another session's minute of the same time, which the reader merges with the first by their
-    // readings, or files a person or a program could leave.
+    // readings, beside its whole day of yesterday, of as many series as a PC has, whose hours are rolled up already in a month
+    // of hours full up to then; or files a person or a program could leave.
     private void Beside(string damage)
     {
         if (damage == "session")
         {
             File.WriteAllBytes(Path.Combine(_folder, "minutes-2026-12-01-bbbb.v1"), Minutes([90]));
+            var yesterday = Enumerable.Range(0, 24 * 60).Select(minute => Many(Noon.AddHours(-36).AddMinutes(minute), 189, 32)).ToList();
+            var before = Enumerable.Range(0, 29 * 24).Select(hour => Many(Noon.AddHours(-36 - (29 * 24) + hour), 189, 32));
+            File.WriteAllBytes(Path.Combine(_folder, "minutes-2026-11-30-bbbb.v1"), ArchiveFormat.Rewritten(ArchivePeriod.Minute, [], yesterday));
+            var month = ArchiveFormat.Rewritten(ArchivePeriod.Hour, [], [.. before, .. ArchiveRollUp.Due(yesterday, Noon)]);
+            File.WriteAllBytes(Path.Combine(_folder, "hours-2026-11.v1"), month);
         }
         else if (damage is "crafted" or "cleared")
         {
