@@ -93,7 +93,7 @@ sudo apt install ./artifacts/linux/thermi_0.9.0_amd64.deb   # the service too; t
 pwsh scripts/updates.ps1 serve --folder <a folder holding <repositories> as linux>
 ```
 
-Given a build's packages, the levers sign with its own key, which those packages trust. Removing the `.rpm` leaves its key in rpm's own database, as every repository's does; `rpm -e gpg-pubkey-<id>` takes it out.
+Given a build's packages, the levers sign with its own key, which those packages trust. A virtual machine reaches the server on its host's address on the machines' network, given as `serve --bind <address>`, as the packages' `-UpdatesFrom` names it: `serve` answers on `127.0.0.1` alone unless given one. On Windows, another address takes an administrator's `netsh http add urlacl url=http://<address>:8765/v1/ user=<you>` first, and the firewall letting the port in. Removing the `.rpm` leaves its key in rpm's own database, as every repository's does; `rpm -e gpg-pubkey-<id>` takes it out.
 
 ### Trying it on this PC
 

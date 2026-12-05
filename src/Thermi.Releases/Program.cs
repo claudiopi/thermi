@@ -1,5 +1,7 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using Thermi.Core.Updates;
 
@@ -27,7 +29,7 @@ internal static class Program
 
     private static int Main(string[] args) => Root().Parse(args).Invoke();
 
-    private static RootCommand Root()
+    internal static RootCommand Root()
     {
         var root = new RootCommand("thermi-releases: the levers on thermi's update channels (docs/adr/0008-updates.md).");
         root.Subcommands.Add(Keys());
@@ -182,11 +184,32 @@ internal static class Program
         return command;
     }
 
+    // One address of this PC, as written: the listener answers only requests that name the address it was given, so a
+    // wildcard's would answer none, and a port given here would read as an address.
+    private static IPAddress? BoundAddress(ArgumentResult result)
+    {
+        var text = result.Tokens.Single().Value;
+        if (IPAddress.TryParse(text, out var address) && address.ToString() == text && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
+        {
+            return address;
+        }
+
+        result.AddError($"--bind takes one of this PC's addresses, not {text}.");
+        return null;
+    }
+
     private static Command Serve()
     {
         var port = new Option<int>("--port") { DefaultValueFactory = _ => 8765 };
-        var command = new Command("serve", "Answers the channels folder on this PC, for a test build.") { Folder, port };
-        command.SetAction((parsed, stop) => Server.RunAsync(parsed.GetValue(Folder)!.FullName, parsed.GetValue(port), Console.Out, stop));
+        var bind = new Option<IPAddress>("--bind")
+        {
+            Description = "The address it listens on: this PC's alone, unless a test's virtual machines reach it on another.",
+            DefaultValueFactory = _ => IPAddress.Loopback,
+            CustomParser = BoundAddress,
+        };
+        var command = new Command("serve", "Answers the channels folder, for a test build.") { Folder, port, bind };
+        command.SetAction((parsed, stop) =>
+            Server.RunAsync(parsed.GetValue(Folder)!.FullName, parsed.GetValue(bind)!, parsed.GetValue(port), Console.Out, stop));
         return command;
     }
 
