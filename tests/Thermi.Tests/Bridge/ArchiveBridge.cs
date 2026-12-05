@@ -13,8 +13,8 @@ namespace Thermi.Tests.Bridge;
 
 /// <summary>
 /// The window's bridge on a settings file of the test's own, the recorded snapshot as administrator, and a history in a
-/// folder given, on Windows' desktop unless asked, whose save dialog answers as the test says; on the settings folder's clock, which a
-/// test moves.
+/// folder given, on Windows' desktop, whose save dialog answers as the test says; on the settings folder's clock, which a test
+/// moves.
 /// </summary>
 internal sealed class ArchiveBridge : IAsyncDisposable
 {
@@ -22,7 +22,7 @@ internal sealed class ArchiveBridge : IAsyncDisposable
     private readonly Settings _settings;
     private readonly CancellationTokenSource _stop = new();
 
-    private ArchiveBridge(SettingsFolder folder, Settings settings, string history, Func<string?>? saves, bool raised, HostOs os)
+    private ArchiveBridge(SettingsFolder folder, Settings settings, string history, Func<string, string?>? saves, bool raised)
     {
         (_folder, _settings) = (folder, settings);
         var feed = new RecordedFeed([TestRecordings.Read(TestRecordings.Admin)]);
@@ -35,7 +35,7 @@ internal sealed class ArchiveBridge : IAsyncDisposable
         };
         var turn = new ConcurrentQueue<Action>();
         Bridge = new PageBridge(
-            new DesktopHost(new HostDesktop(os)) { Saves = saves }, start, new WindowEditor(settings, turn.Enqueue, folder.Log, folder.Clock),
+            new DesktopHost(HostDesktop.Windows) { Saves = saves }, start, new WindowEditor(settings, turn.Enqueue, folder.Log, folder.Clock),
             new ChartHistory(folder.Clock), turn.Enqueue);
         Bridge.Arrived();
         while (turn.TryDequeue(out var action))
@@ -50,11 +50,11 @@ internal sealed class ArchiveBridge : IAsyncDisposable
 
     /// <summary>
     /// The bridge on <paramref name="folder"/>'s settings, written as <paramref name="config"/>, of a window run raised where
-    /// <paramref name="raised"/>, on <paramref name="os"/>'s desktop; the folder stays the caller's.
+    /// <paramref name="raised"/>; the folder stays the caller's.
     /// </summary>
     public static async Task<ArchiveBridge> OpenAsync(
-        SettingsFolder folder, ThermiConfig config, string history, Func<string?>? saves = null, bool raised = false, HostOs os = HostOs.Windows) =>
-        new(folder, await folder.LoadedAsync(config), history, saves, raised, os);
+        SettingsFolder folder, ThermiConfig config, string history, Func<string, string?>? saves = null, bool raised = false) =>
+        new(folder, await folder.LoadedAsync(config), history, saves, raised);
 
     public async ValueTask DisposeAsync()
     {

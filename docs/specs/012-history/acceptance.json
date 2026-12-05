@@ -53,10 +53,9 @@
     {
       "id": "A6",
       "covers": [
-        "R16",
-        "R1"
+        "R16"
       ],
-      "description": "Given a recorded archive and a table of items (a sensor, a metric as recorded or as its overlay names a sensor for it, a meter with an offset shown in °F, power that no lines judge, combined sensors), and a metric on a Mac, when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item and the Mac's offer the last 10 minutes alone.",
+      "description": "Given a recorded archive and a table of items (a sensor, a metric as recorded or as its overlay names a sensor for it, a meter with an offset shown in °F, power that no lines judge, combined sensors), when the window's bridge charts each from the history, then each reads what its ten-minute chart reads, with its offset where it meters itself, in the unit shown, and the combined item offers the last 10 minutes alone.",
       "check": "AnItemsChartReadsItsMeterFromTheArchive",
       "passes": true
     },
@@ -88,10 +87,9 @@
       "id": "A9",
       "covers": [
         "R11",
-        "R12",
-        "R1"
+        "R12"
       ],
-      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says the files refused it, and after a confirm the card says the size the bridge answers then; and on a Mac neither the card nor an item's spans from the history show.",
+      "description": "Given the Settings page, when the history's switch is turned off and on and Clear history… is chosen, cancelled, confirmed as C# fails and confirmed, then each change shows the switch as the bridge answers, Cancel is the dialog's default and the card still says the size it said, a failed clear says the files refused it, and after a confirm the card says the size the bridge answers then.",
       "check": "TheHistoryCardTurnsItOffAndClears",
       "passes": true
     },
@@ -117,10 +115,9 @@
     {
       "id": "A12",
       "covers": [
-        "R20",
-        "R1"
+        "R20"
       ],
-      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, a broken settings file, and on a Mac, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never on a Mac or with the file broken, when it last recorded, the folder it read, and whether each series was ever recorded.",
+      "description": "Given an archive that recorded until an hour ago and settings with the history on and off, and a broken settings file, when history asks for the last 10 minutes, for a sensor recorded before and for an address, then it answers no points, whether the history is on, never with the file broken, when it last recorded, the folder it read, and whether each series was ever recorded.",
       "check": "TheHistorySaysWhyItIsEmpty",
       "passes": true
     },
@@ -151,6 +148,15 @@
       ],
       "description": "Given thermi on Linux in a session of the test's own reading a recorded tree, when it reads a few seconds and ends, when its history folder is a link, and when it runs as root, then the minute is in the history under the session's state folder, at 0700 with files at 0600, and the link or root records nothing.",
       "check": "TheLinuxOverlayKeepsAPrivateArchive",
+      "passes": false
+    },
+    {
+      "id": "A16",
+      "covers": [
+        "R25"
+      ],
+      "description": "Given thermi on a Mac in a session of the test's own, the service replaying a recorded Mac, when it reads a few seconds and is asked to end by the Quit Apple Event, as loginwindow sends it at logout, and by SIGTERM, as launchd sends it, then it ends with 0, the last minute recorded is the one in progress as it was asked to end, which only its end writes, and the history is under the session's ~/Library/Application Support/thermi/history, at 0700 with every file at 0600.",
+      "check": "TheMacOverlayKeepsAPrivateArchive",
       "passes": false
     }
   ]

@@ -97,7 +97,7 @@ internal interface IAgentEnvironment
     /// <summary>The folder of the person's own logs, thermi's, the window's, the agents' and a per-user host's.</summary>
     string UserLogs => ThermiLog.Folder;
 
-    /// <summary>The folder of the person's history, which <c>history</c> only reads, beside their logs on each OS.</summary>
+    /// <summary>The folder of the person's history, which <c>history</c> only reads, where their overlay records it.</summary>
     string HistoryFolder => ArchiveFolder.Default;
 
     /// <summary>

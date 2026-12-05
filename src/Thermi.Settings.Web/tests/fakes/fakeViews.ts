@@ -336,8 +336,8 @@ export function installFakeViews(): void {
       // As Core's WindowCharts: the latest second's reading, none when it holds none or the chart says why it is empty.
       nowText: empty === null && typeof now === 'number' ? format(meter.type, now) : null,
       low: meter.type === 'FrameRate',
-      // As WindowCharts: sensors combined have no history to reach back through, as ArchiveMeter says, and a Mac keeps none.
-      spans: item.sensors === undefined && state.os !== 'macos',
+      // As WindowCharts: sensors combined have no history to reach back through, as ArchiveMeter says.
+      spans: item.sensors === undefined,
     };
   };
 }
