@@ -215,7 +215,7 @@ public sealed partial class PackageTests
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
         // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
         await pc.MustAsync(
-            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Unattended}")}"
+            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Stores} {tool.Unattended}")}"
                 + $" && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
             cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
@@ -234,6 +234,7 @@ public sealed partial class PackageTests
         var looked = await pc.RunAsync(tool.UpdateUnattended(next), cancel);
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
+        var catalog = await pc.RunAsync(tool.Catalog(), cancel);
         // The old service is gone, though a client held it, and the process that serves now is the new version's.
         var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
         var serves = await pc.MustAsync($"/proc/{serving}/exe --version", cancel);
@@ -271,6 +272,7 @@ public sealed partial class PackageTests
         // apt found each of thermi's indexes by the hash the Release names, so a PC that read the offer before finds its own
         // still: it fell back from none. dnf has no such fallback to say.
         Assert.DoesNotMatch($@"(?m)^Ign:.*127\.0\.0\.1:{ChannelPort}", updated);
+        Assert.True(catalog.Exit == 0, $"The stores' catalog of thermi's repository: {catalog.Out}{catalog.Error}");
         Assert.NotEqual(before, serving);
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(newer, rolledBack);

@@ -112,6 +112,24 @@ public sealed partial class PackageTests
         /// </summary>
         public string Sessions() => Format == "deb" ? Container.Installs(Image, Prepared.Sessions) : "true";
 
+        /// <summary>
+        /// What the stores read a repository's catalog through: AppStream, with the desktops' apt-config-icons, without
+        /// which apt fetches no icons, and on Fedora dnf's plugin that installs the catalog.
+        /// </summary>
+        public string Stores => Format == "deb" ? "appstream apt-config-icons" : "appstream libdnf5-plugin-appstream";
+
+        /// <summary>
+        /// Whether, refreshed as the stores refresh the repositories, AppStream knows thermi as an app with the icon its
+        /// repository's catalog brings, as GNOME Software, Discover and App Center show it. dnf fetches a catalog only when
+        /// asked, as PackageKit asks for GNOME Software.
+        /// </summary>
+        public string Catalog() =>
+            (Format == "deb" ? "apt-get update > /dev/null" : "dnf makecache --refresh --setopt=optional_metadata_types=appstream > /dev/null")
+            + " && appstreamcli refresh-cache --force > /dev/null"
+            + " && appstreamcli get --details io.github.claudiopi.thermi | grep -x 'Icon: io.github.claudiopi.thermi.png' > /dev/null"
+            + " && test -n \"$(find /var/lib/swcatalog /var/cache/swcatalog -path '*/64x64/io.github.claudiopi.thermi.png' 2>/dev/null)\""
+            + " || { find /var/lib/swcatalog /var/cache/swcatalog 2>/dev/null; exit 1; }";
+
         /// <summary>The distribution's package of Python, which a test's own client runs on.</summary>
         public string Python => Format == "deb" ? "python3-minimal" : "python3";
 
