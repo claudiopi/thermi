@@ -152,7 +152,13 @@ internal sealed partial class OverlayHost : IDisposable
     }
 
     // AppKit runs it on the main thread once it is free, and only once.
-    private void Post(Action action) => DispatchQueue.MainQueue.DispatchAsync(() =>
+    private void Post(Action action)
+    {
+        var watched = _held.Watched(action);
+        DispatchQueue.MainQueue.DispatchAsync(() => Run(watched));
+    }
+
+    private void Run(Action action)
     {
         try
         {
@@ -164,7 +170,7 @@ internal sealed partial class OverlayHost : IDisposable
         {
             Log.PaintFailed(ex);
         }
-    });
+    }
 
     // The monitors, the Spaces and the display's options each paint again at once, as they change. What macOS tells every
     // app of the appearance and the menu bar's hiding AppKit holds back while its app is not active, which thermi never
@@ -226,7 +232,6 @@ internal sealed partial class OverlayHost : IDisposable
     // The menu bar's hiding, the look and an app going full screen, which reach thermi as no news, read each second.
     private void Tick()
     {
-        var began = _parts.Time.GetTimestamp();
         // A move the pointer's watch was never told of is heard at the next second, or the overlay would let a press through.
         if (_screens.Thermi(NSEvent.CurrentMouseLocation) != _parts.Cursor)
         {
@@ -242,9 +247,7 @@ internal sealed partial class OverlayHost : IDisposable
             WriteState();
         }
 
-        var reading = _parts.Time.GetTimestamp();
         var full = FullScreenRead();
-        var asked = _parts.Time.GetElapsedTime(reading);
         var changed = moved || full || look != _parts.Look;
         _parts.Look = look;
         if (_readAt is not { } read || _parts.Time.GetElapsedTime(read) >= Late)
@@ -254,12 +257,6 @@ internal sealed partial class OverlayHost : IDisposable
         else if (changed)
         {
             Repaint();
-        }
-
-        // A second that held AppKit's thread past half of it holds the next paint back: which of it says why.
-        if (_parts.Time.GetElapsedTime(began) is { TotalMilliseconds: > 500 } took)
-        {
-            Log.SecondHeld(took.TotalMilliseconds, asked.TotalMilliseconds);
         }
     }
 

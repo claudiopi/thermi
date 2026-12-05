@@ -75,6 +75,9 @@ internal static partial class MacLog
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "A second held the main thread {Took:0} ms, {FullScreen:0} ms of it asking the window server which apps are full screen")]
-    public static partial void SecondHeld(this ILogger logger, double took, double fullScreen);
+        Message = "The main thread ran {What} {Waited:0} ms after it was posted, for {Took:0} ms, the garbage collector pausing {Paused:0} ms meanwhile")]
+    public static partial void MainThreadHeld(this ILogger logger, string what, double waited, double took, double paused);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A reading reached thermi {Gap:0} ms after the last")]
+    public static partial void ReadingLate(this ILogger logger, double gap);
 }

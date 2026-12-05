@@ -185,10 +185,12 @@ public sealed partial class OverlayTests
 
         Assert.All(Gaps(seen), gap => Assert.True(gap < 2, $"The service served {gap:0.0} s after its last second."));
         // The gaps around a late paint tell a held main thread, which paints what it held back at once after, from a lost second.
+        // Said on the failure's first line, which is all the CI's log keeps of a failure inside Assert.All.
         var painted = Gaps(paints.Select(paint => paint.At));
-        Assert.All(painted.Index(), each => Assert.True(
-            each.Item < 2,
-            $"thermi painted {each.Item:0.0} s after its last second, its gaps then {Around(painted, each.Index)}; thermi's log says what held it."));
+        if (painted.FindIndex(gap => gap >= 2) is var late and >= 0)
+        {
+            Assert.Fail($"thermi painted {painted[late]:0.00} s after its last second, its gaps then {Around(painted, late)}; thermi's log says what held it.");
+        }
     }
 
     private static string Around(List<double> gaps, int at) =>
