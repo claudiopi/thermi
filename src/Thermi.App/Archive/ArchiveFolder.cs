@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Thermi.App.Logging;
+using Thermi.App.SettingsFile;
 
 namespace Thermi.App.Archive;
 
@@ -14,7 +15,8 @@ namespace Thermi.App.Archive;
 internal static class ArchiveFolder
 {
     /// <summary>On a Mac beside the settings rather than the logs, as a person empties <c>~/Library/Logs</c> as logs.</summary>
-    public static string Default { get; } = Path.Combine(OperatingSystem.IsMacOS() ? Path.Combine(UserFolders.Local, "thermi") : ThermiLog.Folder, "history");
+    public static string Default { get; } =
+        Path.Combine(OperatingSystem.IsMacOS() ? Path.GetDirectoryName(ConfigStore.DefaultPath)! : ThermiLog.Folder, "history");
 
     /// <summary>
     /// Makes <paramref name="folder"/>, or takes it as it is when it is the person's, and says whether thermi may write in

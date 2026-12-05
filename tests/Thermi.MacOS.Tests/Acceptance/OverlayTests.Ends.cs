@@ -74,24 +74,35 @@ public sealed partial class OverlayTests
     {
         await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);
         var pid = await Launchd.PidAsync(mac.Session, Launchd.OverlayLabel, 0, cancel);
-        // Once AppKit runs, as a person's thermi does long before they quit it or log out.
-        var script = Path.Combine(mac.Session.Temporary, "quit.js");
-        await File.WriteAllTextAsync(script, Quit, cancel);
-        var asked = await mac.Session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}", quitEvent ? "quit" : "wait"], cancel: cancel);
-        if (!quitEvent)
-        {
-            await mac.Session.RunAsync("kill", ["-TERM", $"{pid}"], cancel: cancel);
-        }
+        var asked = await AskToEndAsync(mac.Session, pid, quitEvent, cancel);
 
         var (gui, _) = await mac.Session.DomainsAsync(cancel);
         await Launchd.EndedAsync(mac.Session, gui, Launchd.OverlayLabel, cancel);
         var ended = await Launchd.PrintAsync(mac.Session, gui, Launchd.OverlayLabel, cancel);
 
-        Assert.Equal("true", asked.Out.Trim());
+        Assert.True(asked, "thermi's app never finished launching.");
         Assert.Contains("last exit code = 0", ended, StringComparison.Ordinal);
         Assert.DoesNotContain("pid = ", ended, StringComparison.Ordinal);
         // thermi-cli's monitors then tell of no overlay running.
         Assert.False(File.Exists(Path.Combine(mac.Session.Home, "Library", "Application Support", "thermi", "overlay.json")));
+    }
+
+    /// <summary>
+    /// Ends the thermi of <paramref name="pid"/> once AppKit runs, as a person's thermi does long before they quit it or log
+    /// out: by the Quit Apple Event where <paramref name="quitEvent"/>, as loginwindow sends it at logout, else by SIGTERM, as
+    /// launchd sends it; false where its app never finished launching. It returns once asked, before thermi ends.
+    /// </summary>
+    internal static async Task<bool> AskToEndAsync(OwnSession session, int pid, bool quitEvent, CancellationToken cancel)
+    {
+        var script = Path.Combine(session.Temporary, "quit.js");
+        await File.WriteAllTextAsync(script, Quit, cancel);
+        var asked = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}", quitEvent ? "quit" : "wait"], cancel: cancel);
+        if (!quitEvent)
+        {
+            await session.RunAsync("kill", ["-TERM", $"{pid}"], cancel: cancel);
+        }
+
+        return asked.Out.Trim() == "true";
     }
 
     // Over SSH, where no window server is, and as root, thermi says why once and ends with 2, before writing anything.

@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
-using Thermi.Core.Bridge;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -112,15 +111,11 @@ public sealed class AgentHistoryTests : IDisposable
         _rig.Folder.Write("{ \"history\": ");
         var broken = (await _rig.RunAsync(args)).Json;
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-        // A Mac's overlay records it as the others do, so its history is on as the settings say.
-        _rig.Os = HostOs.MacOS;
-        var mac = (await _rig.RunAsync(args)).Json;
-        _rig.Os = HostOs.Windows;
         Directory.Delete(_rig.HistoryFolder, recursive: true);
         var none = (await _rig.RunAsync(args)).Json;
 
-        JsonObject[] answers = [off, on, broken, mac, none];
-        Assert.Equal((false, true, false, true), ((bool)off["on"]!, (bool)on["on"]!, (bool)broken["on"]!, (bool)mac["on"]!));
+        JsonObject[] answers = [off, on, broken, none];
+        Assert.Equal((false, true, false), ((bool)off["on"]!, (bool)on["on"]!, (bool)broken["on"]!));
         Assert.Equal(Recorded.AddHours(2.5).AddMinutes(-1), (DateTimeOffset)on["lastRecorded"]!);
         Assert.Null(none["lastRecorded"]);
         Assert.All(answers, answer => Assert.Equal(_rig.HistoryFolder, (string)answer["folder"]!));

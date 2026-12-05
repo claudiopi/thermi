@@ -61,7 +61,7 @@ internal sealed partial class WindowArchive(
         }
 
         var kind = read.Kind ?? Threshold.KindOf(item) ?? Core.Sensors.SensorKind.Load;
-        if (await host.SaveFile(texts.Of(UiText.CsvFiles), "csv", "thermi-history") is not { } path)
+        if (await host.SaveFile(texts.Of(UiText.CsvFiles), ".csv", "thermi-history") is not { } path)
         {
             return null;
         }

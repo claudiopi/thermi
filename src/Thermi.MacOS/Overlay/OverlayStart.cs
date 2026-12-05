@@ -45,7 +45,8 @@ internal static class OverlayStart
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
             var archive = ArchiveRecorder.ForPerson(time, logs);
-            using var ticks = Record(sensors, settings, archive, time);
+            // The tick is posted to AppKit's thread, as every timer of the overlay's is.
+            using var recorded = new ArchiveFeed(sensors, settings, archive, time, static tick => DispatchQueue.MainQueue.DispatchAsync(tick));
             // Once, whether AppKit's loop ended or macOS asked to quit: every caller waits for the same writes, as a logout's quit must.
             Task<Task>? ending = null;
 #pragma warning disable VSTHRD003 // The end this process starts once, on the pool or once AppKit's loop ended, so it never waits on AppKit's thread.
@@ -79,14 +80,6 @@ internal static class OverlayStart
         await reading;
 #pragma warning restore VSTHRD003
         await archive.DisposeAsync();
-    }
-
-    // Recorded whatever the overlays show; the tick closes a minute no reading did. The recorder takes both from any thread,
-    // yet the tick is posted to AppKit's, as every timer of the overlay's is.
-    private static ITimer Record(MacSocketFeed sensors, Settings settings, ArchiveRecorder archive, TimeProvider time)
-    {
-        sensors.Received += (_, _) => archive.Record(settings, sensors.Latest);
-        return time.CreateTimer(_ => DispatchQueue.MainQueue.DispatchAsync(archive.Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
     // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.

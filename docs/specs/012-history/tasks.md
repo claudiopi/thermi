@@ -1,6 +1,6 @@
 # 012-history: Tasks
 
-**Status**: approved. Progress: 12 of 13 tasks. Current block: B5.
+**Status**: approved; R25, the Mac's history, approved by a person on 2026-12-05. Progress: 12 of 13 tasks. Current block: B5.
 
 ## B1. Acceptance tests
 
@@ -31,4 +31,4 @@
 
 ## B6. The Mac
 
-- [x] T13. Changed on 2026-12-05: the Mac's folder in `~/Library/Application Support/thermi/history`, the recorder fed by the Mac's overlay, and neither the window nor `history` holding the Mac apart (R25).
+- [x] T13. Changed on 2026-12-05: the Mac's folder in `~/Library/Application Support/thermi/history`, the recorder fed by the Mac's overlay, neither the window nor `history` holding the Mac apart, and the release check "A day of history on macOS" in `docs/RELEASES.md` (R25).

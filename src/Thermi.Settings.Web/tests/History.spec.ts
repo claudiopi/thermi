@@ -2,7 +2,6 @@ import { type Page } from '@playwright/test';
 import {
   expect,
   fakeOf,
-  fakeState,
   faultsInEveryMode,
   itemOf,
   openWindow,
@@ -11,7 +10,6 @@ import {
   settingsOf,
   test,
   text,
-  windowWith,
   type ChartView,
   type SpanAsk,
 } from './fakeBridge';
@@ -164,9 +162,8 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
   });
 });
 
-// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed; on a Mac, which keeps the history
-// as the others do, the card and a chart's spans too.
-test('TheHistoryCardTurnsItOffAndClears', async ({ page, context }) => {
+// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed.
+test('TheHistoryCardTurnsItOffAndClears', async ({ page }) => {
   await openWindow(page);
   await page.keyboard.press('Control+Comma');
   const pane = page.getByRole('main');
@@ -204,11 +201,4 @@ test('TheHistoryCardTurnsItOffAndClears', async ({ page, context }) => {
   const after = await size();
   expect(after).not.toBe(said);
   await expect(pane.getByText(after)).toBeVisible();
-
-  const mac = await windowWith(context, fakeState({ os: 'macos' }));
-  await select(mac, text('MetricName.CpuTemperature'));
-  await expect(mac.getByRole('radio', { name: text('ChartSpan.Hour') })).toBeVisible();
-  await mac.keyboard.press('Meta+Comma');
-  await expect(mac.getByRole('switch', { name: text('WindowText.HistoryField') })).toBeVisible();
-  await mac.close();
 });

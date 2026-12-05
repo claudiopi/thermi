@@ -11,7 +11,6 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 ### Recording
 
 - R1. While `thermi` runs as the person, shown or hidden, locked too, it records each minute, for every sensor's usable reading, as `SensorMap.ReadingOf` gives it, under the id an item names it by, and every metric as thermi picks its sensor by itself, the lowest, the average and the highest, in the agents' fixed units, and how many readings it summarizes. No address or time of day is recorded, and a minute with no reading is not written.
-  Changed on 2026-12-05, approved by Claudio ("dale para adelante"): a Mac keeps the history as Windows and Linux do (R25), where until then it kept none, and neither the window nor `thermi-cli` offered it as on.
 - R2. Each whole hour's summary is rolled up from the minutes on disk, of every session, 2 minutes after its end, under the history's lock, each hour once, and again when its minutes later hold more readings, as a session's minutes that landed late. At start and each hour, `thermi` rolls up the hours its minutes hold that the hours lack, before any minute is dropped.
 - R3. The minute in progress is written when a reading or tick falls in a later minute, and as `thermi` ends, at sign-out and shutdown too; a power cut loses at most that minute and what the OS had not yet written.
   Release check: A day of history.
@@ -57,7 +56,8 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 
 ### macOS
 
-- R25. On a Mac, `thermi` records the history as on Windows, at logout too, into `~/Library/Application Support/thermi/history`, at mode 0700 with its files at 0600, writing only into a folder that is its user's and no link, as on Linux. The Settings page's History card, an item's spans and `history` answer as on the others.
+- R25. On a Mac, `thermi` records the history as on Windows, at logout too, beside its settings in `~/Library/Application Support/thermi/history`, at mode 0700 with its files at 0600, writing only into a folder that is its user's and no link, as on Linux. The Settings page's History card, an item's spans and `history` answer as on the others.
+  Release check: A day of history on macOS.
 
 ## Design
 
