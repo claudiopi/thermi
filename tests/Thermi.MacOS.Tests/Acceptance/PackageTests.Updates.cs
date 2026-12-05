@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
@@ -38,7 +37,7 @@ public sealed partial class PackageTests
     [InlineData(Offered.SignedByThermi, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
     [InlineData(Offered.OtherTeam, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
     [InlineData(Offered.NotNotarized, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
-    [InlineData(Offered.CannotWrite, Skip = "Waiting for About's line (T31)")]
+    [InlineData(Offered.CannotWrite, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
     [InlineData(Offered.FailsAtStart, Skip = "Waiting for the Developer ID's signed and notarized apps (T29)")]
     public async Task UpdatesReplaceTheAppOnlyWhenTrusted(Offered row)
     {
@@ -49,23 +48,22 @@ public sealed partial class PackageTests
         var levers = new Levers(session);
         var app = Path.Combine(AppOf(row), "thermi.app.zip");
         await levers.PullAsync(["publish", "--channel", "stable", "--version", "1.1.0", "--app", app, "--base-url", Levers.Url], cancel);
-        var (checkedIt, before, after, status) = await CheckAsync(session, installed, Levers.Url, row == Offered.CannotWrite, cancel);
+        var (checkedIt, before, after) = await CheckAsync(session, installed, Levers.Url, row == Offered.CannotWrite, cancel);
         var previous = Path.Combine(session.Home, "Library", "Application Support", "thermi", "previous", "thermi.app");
         var log = string.Concat(Directory.EnumerateFiles(Path.Combine(session.Home, "Library", "Logs", "thermi")).Select(File.ReadAllText));
 
         // Only thermi's own newer app, notarized, replaces it, whole, with the previous kept; one that fails at start is
-        // taken back; the rest leave it as it was and say why in the log, or in About when the app cannot be written.
+        // taken back; the rest leave it as it was and say why in the log. About's line for an app the person cannot
+        // write is Core's, which AboutOnAMacSaysWhatItsAppIs proves.
         Assert.Equal(0, checkedIt.Exit);
         Assert.Equal(row == Offered.SignedByThermi ? "1.1.0" : before, after);
         Assert.Equal(row == Offered.SignedByThermi, Directory.Exists(previous));
         Assert.Equal(0, (await session.RunAsync("codesign", ["--verify", "--deep", "--strict", installed], cancel: cancel)).Exit);
         Assert.Contains("1.1.0", log, StringComparison.Ordinal);
-        Assert.Equal(row == Offered.CannotWrite, status["updates"]?["problem"] is not null);
     }
 
-    // The service checks the channel for the installed app, and what status says after, in an Applications its user may
-    // not write when the row says so.
-    private static async Task<(Ran Checked, string Before, string After, JsonNode Status)> CheckAsync(
+    // The service checks the channel for the installed app, in an Applications its user may not write when the row says so.
+    private static async Task<(Ran Checked, string Before, string After)> CheckAsync(
         OwnSession session, string installed, string channels, bool cannotWrite, CancellationToken cancel)
     {
         var applications = Path.GetDirectoryName(installed)!;
@@ -80,8 +78,7 @@ public sealed partial class PackageTests
             var before = await VersionAsync(session, installed, cancel);
             var service = Path.Combine(installed, "Contents", "MacOS", "thermi-sensors");
             var checkedIt = await session.RunAsync(service, ["--check-updates", "--from", channels], cancel: cancel);
-            var status = JsonNode.Parse((await session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
-            return (checkedIt, before, await VersionAsync(session, installed, cancel), status);
+            return (checkedIt, before, await VersionAsync(session, installed, cancel));
         }
         finally
         {
@@ -209,7 +206,7 @@ public sealed partial class PackageTests
         return zipped;
     }
 
-    [Fact(Skip = "Waiting for the hand-over at the quiet moment (T31)", Timeout = Bound.Test)]
+    [Fact(Timeout = Bound.Test)]
     public async Task TheOverlayHandsOverAfterAnUpdateOnMacOS()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -226,14 +223,16 @@ public sealed partial class PackageTests
         var area = (main.X + 100, main.Y + 100, 300, 340);
         var shown = await Screen.CaptureAsync(session, area, cancel);
 
-        // The service replaced the app, as it does, whole; the overlay waits for the window to close, then for a quiet
-        // moment, with no input and nothing changing on screen, and hands over to the new version.
-        Replace(installed, Path.Combine(Packed, "newer", "thermi.app"));
+        // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
+        // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
+        // changing on screen, and hands over to the app in place, which writes its lines where the first wrote.
+        Replace(installed, Built.App);
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
         window.Kill();
         await first.WaitForExitAsync(cancel);
         var handedOver = await PidsAsync(session, installed, cancel);
+        await Traced.NextAsync(first.Error, Traced.Shown, cancel);
         var after = await Screen.CaptureAsync(session, area, cancel);
 
         Assert.Contains(first.Id, whileOpen);

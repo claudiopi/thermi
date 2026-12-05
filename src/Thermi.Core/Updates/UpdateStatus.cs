@@ -30,6 +30,12 @@ public enum UpdateLineKind
 
     /// <summary>The system's package manager updates thermi, as on Linux, from thermi's repository or the AUR.</summary>
     FromSystem,
+
+    /// <summary>A Mac's app is in place in <see cref="UpdateLine.Version"/>, which this process restarts into at a quiet moment.</summary>
+    InPlace,
+
+    /// <summary>The person may not replace a Mac's app, which the service then never updates.</summary>
+    CannotReplace,
 }
 
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
@@ -95,6 +101,28 @@ public static class UpdateStatus
             : new UpdateLine(UpdateLineKind.NotChecked, beta);
     }
 
+    /// <summary>
+    /// The line on a Mac, whose service swaps the app in as soon as a version passes (docs/adr/0036-mac-updates-that-go-back.md),
+    /// so no version waits: an app the person may not replace never updates, and a process whose app was swapped under it,
+    /// for a version the service installed, restarts into it.
+    /// </summary>
+    public static UpdateLine OnMac(UpdatePolicy policy, UpdateState state, MacApp app, DateTimeOffset now, DateTimeOffset? asked = null)
+    {
+        if (!policy.Built)
+        {
+            return Of(policy, state, now, asked);
+        }
+
+        if (!app.Replaceable)
+        {
+            return new UpdateLine(UpdateLineKind.CannotReplace, Beta: false);
+        }
+
+        return app.Swapped && state.Installed is { } installed && installed != app.Own
+            ? new UpdateLine(UpdateLineKind.InPlace, Beta: false, installed, Restart: true)
+            : Of(policy, state with { Ready = null }, now, asked);
+    }
+
     public static string Say(UpdateLine line, Texts texts, IFormatProvider numbers, TimeZoneInfo zone)
     {
         var date = line.At is { } at ? TimeZoneInfo.ConvertTime(at, zone).ToString("d", numbers) : "";
@@ -110,8 +138,16 @@ public static class UpdateStatus
             UpdateLineKind.Checking => texts.Of(WindowText.UpdatesChecking),
             UpdateLineKind.CheckedNow => texts.Of(WindowText.UpdatesCheckedNow),
             UpdateLineKind.FromSystem => texts.Of(WindowText.UpdatesFromSystem),
+            UpdateLineKind.InPlace => texts.Format(numbers, WindowText.UpdatesInPlace, line.Version),
+            UpdateLineKind.CannotReplace => texts.Of(WindowText.UpdatesCannotReplace),
             _ => throw new ArgumentOutOfRangeException(nameof(line), line.Kind, null),
         };
         return line.Beta ? texts.Format(numbers, WindowText.UpdatesBeta, said) : said;
     }
 }
+
+/// <summary>
+/// A Mac's app as one of its processes sees it: the version it runs, whether the app in place is no longer the one it
+/// started from, and whether the person may replace it.
+/// </summary>
+public sealed record MacApp(ReleaseVersion Own, bool Swapped, bool Replaceable);

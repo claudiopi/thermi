@@ -16,6 +16,7 @@ using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Link;
 using Thermi.MacOS.Painting;
 using Thermi.MacOS.Processes;
+using Thermi.MacOS.Updates;
 
 namespace Thermi.MacOS.Window;
 
@@ -29,6 +30,7 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
     private readonly ILogger _log;
     private readonly OpenAtLogin _openAtLogin = new();
     private readonly MacFixes _fixes;
+    private readonly AboutUpdates _updates;
     private readonly List<NSObject> _heard = [];
     private WindowEnd? _windowEnd;
 
@@ -37,6 +39,7 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
     public MacHost(OverlayLink overlay, ILogger log, TimeProvider time)
     {
         (_overlay, _log, _fixes) = (overlay, log, new MacFixes(log, time, () => DesktopChanged?.Invoke()));
+        _updates = new AboutUpdates(time, log);
         var center = NSNotificationCenter.DefaultCenter;
         _heard.Add(center.AddObserver(NSApplication.DidChangeScreenParametersNotification, _ => DesktopChanged?.Invoke()));
         _heard.Add(center.AddObserver(NSApplication.DidBecomeActiveNotification, _ => _fixes.Refresh()));
@@ -201,16 +204,16 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public Task<FixAnswer> Fix(HostFix fix) => _fixes.Take(fix);
 
-    public UpdateLine Updates() => new(UpdateLineKind.NotUpdating, Beta: false);
+    public UpdateLine Updates() => _updates.Line();
 
-    public void CheckUpdates()
-    {
-        // The service's updates come to the Mac with its updater.
-    }
+    public void CheckUpdates() => _updates.Ask();
 
     public void RestartToUpdate()
     {
-        // No update waits until the service updates the Mac's app.
+        if (_updates.Restart())
+        {
+            Window?.PerformClose(null);
+        }
     }
 
     // Beside thermi in the app, by its name where a client finds it on the PATH.
