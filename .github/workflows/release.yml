@@ -390,7 +390,7 @@ jobs:
       # layer is built with for 32-bit x86 and arm64.
       - if: steps.ready.outputs.ready == 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common \
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils appstream-compose createrepo-c rpm-common \
             libvulkan-dev gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # A version the bucket has published already, by a run whose AUR push failed, is only pushed to the AUR now.
       - id: sync
@@ -554,7 +554,7 @@ jobs:
           global-json-file: global.json
       # The tools the repositories' indexes are written with (scripts/linux-index.sh).
       - if: steps.ready.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils appstream-compose createrepo-c rpm-common
       - if: steps.ready.outputs.ready == 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 down -Linux

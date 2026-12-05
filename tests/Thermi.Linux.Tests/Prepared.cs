@@ -41,7 +41,7 @@ internal static class Prepared
         + $" && su builder -c 'cd {Aur} && makepkg --nodeps --noconfirm'";
 
     // Every package a test installs from Debian or Ubuntu: one missing here fails its test, with no network to fetch it.
-    private const string Debs = $"appstream {Sessions} apparmor python3-minimal";
+    private const string Debs = $"appstream apt-config-icons {Sessions} apparmor python3-minimal";
 
     // On main, where .github/workflows/ci.yml sets THERMI_PREPARED_REFRESH, an image a week old is made again, so the tests
     // follow the distribution as it moves; one a mirror then fails to make again stays as it was.
@@ -77,7 +77,7 @@ internal static class Prepared
 
     private static string Recipe(string image) => image switch
     {
-        Container.Fedora => Dnf("appstream dnf5-plugin-automatic util-linux python3"),
+        Container.Fedora => Dnf("appstream libdnf5-plugin-appstream dnf5-plugin-automatic util-linux python3"),
         Container.Arch => Pacman("appstream"),
         // The Vulkan layer's test runs on the oldest distribution alone.
         Container.Ubuntu2404 => Apt($"{Debs} {Vulkan}"),
