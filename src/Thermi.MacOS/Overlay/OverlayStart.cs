@@ -68,12 +68,8 @@ internal static class OverlayStart
             return shown;
         });
 
-        // Once this overlay let go of its lock, its link and its state, the app in place starts as the overlay.
-        if (updates.StartsSuccessor)
-        {
-            updates.StartSuccessor();
-        }
-
+        // Once this overlay let go of its lock, its link and its state.
+        updates.StartSuccessor();
         return code;
     }
 

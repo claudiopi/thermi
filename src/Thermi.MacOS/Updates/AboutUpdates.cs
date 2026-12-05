@@ -56,7 +56,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         return UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
     }
 
-    private UpdateState State()
+    private static UpdateState State()
     {
         try
         {

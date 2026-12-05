@@ -27,6 +27,9 @@ internal sealed partial class OverlayUpdates
     private readonly OverlayHandOver _handOver;
     private readonly ILogger _log;
 
+    // Whether this process starts the program in place as it ends, which launchd does for its agent.
+    private bool _startsSuccessor;
+
     public OverlayUpdates(TimeProvider time, ILogger log)
     {
         _app = AppInPlace.OfThisProcess(time);
@@ -34,15 +37,21 @@ internal sealed partial class OverlayUpdates
         _handOver = new OverlayHandOver(() => _app.SinceSwap, () => (SinceInput(), WindowServer.Locked()), HandOver, log);
     }
 
-    /// <summary>Whether this process starts the program in place as it ends, which launchd does for its agent.</summary>
-    public bool StartsSuccessor { get; private set; }
 
     /// <summary>The overlay's second, on AppKit's thread, with what holds its hand-over back.</summary>
     public void Tick(bool windowOpen, bool pressed, bool allHidden) => _handOver.Tick(windowOpen, pressed, allHidden);
 
-    /// <summary>Starts the program in place with this process's arguments, once this overlay let go of what one overlay holds.</summary>
+    /// <summary>
+    /// Starts the program in place with this process's arguments, where this overlay ended to hand over to it, once it let
+    /// go of what one overlay holds.
+    /// </summary>
     public void StartSuccessor()
     {
+        if (!_startsSuccessor)
+        {
+            return;
+        }
+
         var start = new ProcessStartInfo(_app.Program) { UseShellExecute = false };
         foreach (var arg in Environment.GetCommandLineArgs().Skip(1))
         {
@@ -87,7 +96,7 @@ internal sealed partial class OverlayUpdates
             return;
         }
 
-        StartsSuccessor = true;
+        _startsSuccessor = true;
         OverlayHost.Stop();
     }
 
