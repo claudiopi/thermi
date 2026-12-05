@@ -28,9 +28,9 @@ function Get-Processor {
 
 # Self-contained, with ReadyToRun for the processor, so both start with little left to compile. A build given a
 # channel's address and keys checks it for updates; one given signers, SHA-256 certificate thumbprints separated by
-# semicolons, takes only versions whose catalog one of them signed. -TellsReleases makes the release workflow's, which asks
-# GitHub for thermi's latest release. -CrashTest makes one that can be made to crash, for the release check "A crash
-# report", which Assert-NoCrashTest keeps out of every release and update.
+# semicolons, takes only versions whose catalog one of them signed. -TellsReleases makes a release's, as the
+# workflows that build a release make it, which asks GitHub for thermi's latest release. -CrashTest makes one that
+# can be made to crash, for the release check "A crash report", which Assert-NoCrashTest keeps out of every release and update.
 function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$Signers,
     [switch]$TellsReleases, [switch]$CrashTest) {
     $root = Split-Path $PSScriptRoot -Parent

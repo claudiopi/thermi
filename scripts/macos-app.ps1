@@ -40,7 +40,7 @@ takes only apps of the Developer ID's team, which it names as ThermiUpdatesTeam 
 The folder with the channels' public keys, release.pub.pem and backup.pub.pem.
 
 .PARAMETER TellsReleases
-A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the release workflow's alone.
+A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the workflows' that build a release alone.
 
 .PARAMETER Output
 Where the .dmg, the zip and the tap go.

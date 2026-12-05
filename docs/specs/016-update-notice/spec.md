@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 18 .NET and 1 page cases
+**Budget**: 19 .NET and 1 page cases
 
 thermi 0.9 updates nothing by itself: its builds name no update channel (spec 004), and the Linux repositories are not turned on yet. Whoever installs it never learns that a newer version came out. Its owner asked on 2026-12-05 for thermi to "say there is a new version and that it is on GitHub" ("que diga que hay una nueva versión y que está en GitHub"). This spec makes a release build with no channel ask GitHub once a day for thermi's latest release, and, when it is newer than the one running, say so in thermi's menus and in About as a link to its release page. It downloads and installs nothing. Its owner approved it on 2026-12-05, first for 0.9.4: "el aviso de versión nueva tenemos que sacarlo ya. Lo antes posible ... porque la versión nueva, si uno la ve, puede bajársela ya" (the notice must ship as soon as possible, since whoever sees the new version can download it right away). Once a PC has a channel, the channel wins and this stays quiet, as `docs/adr/0040-a-new-version-is-told-from-githubs-releases.md` decides.
 
@@ -10,7 +10,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
 
 ### When thermi asks
 
-- R1. Only a release build asks: one built from a tag by `.github/workflows/preview.yml` or `release.yml`, which say so in its metadata. A build from source, the CI's and `scripts/install.ps1`'s never ask.
+- R1. Only a release build asks: one built by `.github/workflows/preview.yml` from a tag, or by `release.yml`, which say so in its metadata. A build from source, the CI's and `scripts/install.ps1`'s never ask.
 - R2. The overlay's process asks, never the sensor service, the settings window or `thermi-cli`: 5 minutes after it starts, then at most once every 24 hours, timed from the last ask whether it worked or not. The time of the last ask and the version it found are kept in a file in the person's own folder, so a restart or a second overlay process asks no sooner.
 - R3. A PC whose updates come from a channel never asks: on Windows a build given an update channel (spec 004), on Linux a package whose repository file is there or one from the AUR, on a Mac a build signed for updates. About's line there stays as spec 004 says.
 - R4. The choice that turns update checks off turns the asks off: on Windows the policy's `Updates` = 0, or the install's (spec 004, R7 and R36), and About's "Turn on updates" turns them back on (spec 004, R37); on Linux `THERMI_UPDATES=0` in the overlay's environment; on a Mac `autoUpdates` = false in the service's `update/state.json`, where spec 017's switch keeps it. Turned off, thermi asks nothing and shows nothing it found before.
@@ -29,7 +29,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
 
 | Where | What |
 | --- | --- |
-| `src/Thermi.Core/Updates` | Pure and table-tested: whether to ask now, from the build, the channel, the choice and the last ask; what an answer of GitHub's says, read with a size cap; the release page's address made from a version. |
+| `src/Thermi.Core/Releases` | Pure and table-tested: whether to ask now, from the build, the channel, the choice and the last ask; what an answer of GitHub's says, read with a size cap; the release page's address made from a version. |
 | `src/Thermi.App` | The ask, the only new file listed in `RepoRulesTests`' network rule and in `docs/PRIVACY.md`; the file of the last ask, written as the person; the timer, on the injected `TimeProvider`. |
 | Each host | Reads its choice and its channel, as About reads them today: `UpdatePolicy` on Windows, `THERMI_UPDATES` and `SystemRepository` on Linux, the service's `update/state.json` and the build's channel on a Mac. Its menus take the version found as `MenuState`'s, which replaces `UpdateReady`, always false today; About takes the page's address through `WindowFacts`. |
 | `Directory.Build.props`, `.github/workflows/release.yml` | `ThermiTellsReleases`, empty by default, named in the metadata only by the tag's builds of every OS, in `preview.yml` and `release.yml`; the CI's MSI is checked to name none, as it is for `ThermiUpdatesFrom`. |

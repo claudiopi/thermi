@@ -54,7 +54,7 @@
   </ItemGroup>
 
   <!-- Whether thermi asks GitHub once a day for its latest release, to tell a newer one
-       (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): only the release workflow sets it, so the tests, the
+       (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): only the workflows that build a release set it, so the tests, the
        CI and a build from source never reach GitHub. -->
   <ItemGroup Condition="'$(ThermiTellsReleases)' == 'true'">
     <AssemblyMetadata Include="ThermiTellsReleases" Value="true" />

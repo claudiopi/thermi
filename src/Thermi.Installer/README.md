@@ -11,7 +11,7 @@ The MSI owns almost nothing. It carries a bootstrap, the version it ships with `
 | Prompt | one UAC prompt | none |
 | Sensors | the `thermi-sensors` service, as SYSTEM | the user's own host, without admin rights (`docs/adr/0016-admin-on-demand.md`) |
 | Start at sign-in | Active Setup, once in each profile | the first install's `--adopt --user` |
-| First page | the mark, Install with the administrator's shield, the box that brings the driver, checked, on a first install with no driver there, and, in a build given an update channel, the box of updates | the mark, Install and, in a build given an update channel, the box of updates |
+| First page | the mark, Install with the administrator's shield, the box that brings the driver, checked, on a first install with no driver there, and, in a release, the box of updates, of the update server's checks with a channel or of GitHub's daily ask without | the mark, Install and, in a release, the box of updates, of the update server's checks with a channel or of GitHub's daily ask without |
 | Options | `ADDDRIVER=1` installs the driver, as the box does; `SENSORSONLY=1` the sensors and `thermi-cli` alone, with the driver; `AUTOUPDATES=0` turns update checks off | `AUTOUPDATES=0` |
 
 Both put `thermi-cli` on `PATH`. Every program they run goes through WiX's util extension, so no console window shows, and the overlay after an install by hand starts unelevated through Explorer.

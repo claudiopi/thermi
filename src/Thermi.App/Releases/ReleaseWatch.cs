@@ -13,7 +13,7 @@ namespace Thermi.App.Releases;
 /// </summary>
 internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, string File, string Running, Func<bool> Asks)
 {
-    /// <summary>Whether this build tells releases: only the release workflow's names it.</summary>
+    /// <summary>Whether this build tells releases: only the workflows that build a release name it.</summary>
     public static bool Tells { get; } =
         UpdateCheck.Metadata(typeof(ReleaseAsk).Assembly).TryGetValue(ReleaseNotice.Metadata, out var tells) && tells == "true";
 
@@ -23,8 +23,11 @@ internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, 
     public static string FileOf() => Path.Combine(OperatingSystem.IsLinux() ? UserFolders.State : UserFolders.Local, "thermi", "release.json");
 
     /// <summary>The real ask, over a handler made for it alone, so nothing of it stays between asks a day apart.</summary>
-    public static ReleaseAsk Of(Func<bool> asks) =>
-        new(ReleaseNotice.Latest, () => new SocketsHttpHandler { UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }, FileOf(), Version, asks);
+    public static ReleaseAsk Of(Func<bool> asks) => new(ReleaseNotice.Latest, OwnHandler, FileOf(), Version, asks);
+
+    // A redirect is not followed: the ask reaches the one address, or tells nothing.
+    private static SocketsHttpHandler OwnHandler() =>
+        new() { UseCookies = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.Zero };
 
     /// <summary>Whether this build names an update channel, which on a Mac brings a version itself.</summary>
     public static bool MacChannel => UpdateCheck.From(UpdateCheck.Metadata(typeof(ReleaseAsk).Assembly)) is not null;
@@ -45,13 +48,13 @@ internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, 
 
     /// <summary>The version About tells of, read from the file the overlay keeps, on a PC with <paramref name="channel"/> or none.</summary>
     public static ReleaseVersion? Newer(bool channel, bool turnedOff) =>
-        ReleaseNotice.Asks(Tells, channel, turnedOff) ? ReleaseNotice.Newer(asks: true, ReleaseFile.Read(FileOf()), Version) : null;
+        ReleaseNotice.Asks(Tells, channel, turnedOff) ? ReleaseNotice.Newer(asks: true, ReleaseFile.Read(FileOf()) ?? new(), Version) : null;
 }
 
-/// <summary>The file of the asks, which a reader that fails to read takes for no ask.</summary>
+/// <summary>The file of the asks: none is no ask, and one that cannot be read now, as another overlay writes it, is null.</summary>
 internal static class ReleaseFile
 {
-    public static ReleaseNews Read(string path)
+    public static ReleaseNews? Read(string path)
     {
         try
         {
@@ -59,7 +62,7 @@ internal static class ReleaseFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new();
+            return null;
         }
     }
 }
@@ -75,7 +78,7 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
     private static volatile ReleaseWatch? _shown;
 
     private readonly DateTimeOffset _started = time.GetUtcNow();
-    private volatile ReleaseNews _news = ReleaseFile.Read(ask.File);
+    private volatile ReleaseNews _news = ReleaseFile.Read(ask.File) ?? new();
 
     /// <summary>The release above the running version that the last ask found, or null.</summary>
     public ReleaseVersion? Newer => ReleaseNotice.Newer(ask.Asks(), _news, ask.Running);
@@ -139,7 +142,7 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
     public async Task AskIfDueAsync(CancellationToken stop)
     {
         var now = time.GetUtcNow();
-        _news = ReleaseFile.Read(ask.File);
+        _news = ReleaseFile.Read(ask.File) ?? _news;
         if (!ask.Asks() || ReleaseNotice.Next(asks: true, _started, _news.LastAsk, now) > now)
         {
             return;

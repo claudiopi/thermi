@@ -136,7 +136,10 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
     public void Open(Uri page)
     {
         using var url = new NSUrl(page.AbsoluteUri);
-        _ = NSWorkspace.SharedWorkspace.OpenUrl(url);
+        if (!NSWorkspace.SharedWorkspace.OpenUrl(url))
+        {
+            NotOpened(parts.Log, page);
+        }
     }
 
     public void Dispose() => _shown?.Dispose();
@@ -204,4 +207,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Program} did not start to register the sensors' service again")]
     private static partial void NotRegistered(ILogger logger, string program, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "macOS opened nothing for {Page}")]
+    private static partial void NotOpened(ILogger logger, Uri page);
 }

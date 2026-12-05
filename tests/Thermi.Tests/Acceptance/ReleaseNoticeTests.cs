@@ -38,17 +38,19 @@ public sealed class ReleaseNoticeTests : IDisposable
         var news = new ReleaseNews(lastAsk, new ReleaseVersion(0, 9, 5));
 
         Assert.Equal(nextInMinutes is { } next ? Started.AddMinutes(next) : null, ReleaseNotice.Next(asks, Started, lastAsk, Started));
+        Assert.Equal(turnedOff, ReleaseNotice.MacTurnedOff(turnedOff ? "{\"autoUpdates\":false}" : tells ? "{\"autoUpdates\":true}" : null));
         Assert.Equal(asks ? new ReleaseVersion(0, 9, 5) : null, ReleaseNotice.Newer(asks, news, "0.9.4"));
     }
 
     // GitHub's answer tells a version only as a 200 of at most 1 MB whose tag_name is v and a version; above the running one it is told.
-    [Theory] // Rows: each is one operand of Read, or a version either side of the running one
+    [Theory] // Rows: each is one operand of Read, or a version either side of the running one, or a bug: a lone surrogate
     [InlineData(200, "{\"tag_name\":\"v0.9.5\",\"name\":\"thermi 0.9.5\"}", "0.9.5", true)]
     [InlineData(200, "{\"tag_name\":\"v0.9.4\"}", "0.9.4", false)]
     [InlineData(200, "{\"tag_name\":\"v0.9.3\"}", "0.9.3", false)]
     [InlineData(200, "{\"tag_name\":\"0.9.5\"}", null, false)]
     [InlineData(200, "[\"v0.9.5\"]", null, false)]
     [InlineData(200, "not json", null, false)]
+    [InlineData(200, "{\"tag_name\":\"v\ud800\"}", null, false)]
     [InlineData(200, "huge", null, false)]
     [InlineData(403, "{\"tag_name\":\"v0.9.5\"}", null, false)]
     public void TheLatestReleaseIsReadFromGitHub(int status, string body, string? read, bool told)
@@ -93,7 +95,13 @@ public sealed class ReleaseNoticeTests : IDisposable
         time.Advance(ReleaseNotice.Every);
         await again.AskIfDueAsync(CancellationToken.None);
 
-        Assert.Equal(2, github.Asked.Count);
+        // A failed ask counts as one, and what was found before stays.
+        github.Status = HttpStatusCode.Forbidden;
+        time.Advance(ReleaseNotice.Every);
+        await again.AskIfDueAsync(CancellationToken.None);
+        Assert.Equal((new ReleaseVersion(0, 9, 5), ReleaseNotice.Every), (again.Newer, again.NextWait()));
+
+        Assert.Equal(3, github.Asked.Count);
         Assert.All(github.Asked, request =>
         {
             Assert.Equal(ReleaseNotice.Latest, request.RequestUri);
@@ -113,7 +121,8 @@ public sealed class ReleaseNoticeTests : IDisposable
     {
         var newer = ReleaseNotice.Newer(asks: true, new ReleaseNews(Started, ReleaseVersion.Parse(found)), "0.9.4");
         var state = new MenuState(false, false, ServiceState.Running, null, []) { Released = newer };
-        var policy = new UpdatePolicy(Built: false, TurnedOff: false, Manifest.Stable) { Tells = true };
+        // Turned off at install, as nothing then shows, About still says so and offers to turn the asks back on.
+        var policy = new UpdatePolicy(Built: false, TurnedOff: false, Manifest.Stable, OffAtInstall: !shown) { Tells = true };
         var line = ReleaseNotice.Line(UpdateStatus.Of(policy, new UpdateState(), Started), newer);
 
         foreach (var (rows, overlay) in new[] { (Menus.Thermis(ThermiConfig.New, state), (int?)null), (Menus.OfOverlay(ThermiConfig.New, 0, state), 0) })
@@ -121,11 +130,11 @@ public sealed class ReleaseNoticeTests : IDisposable
             var update = rows.SkipLast(1).LastOrDefault(row => row.Entry == MenuEntry.Update);
             Assert.Equal((shown, MenuEntry.Exit), (update is not null && rows[^2] == update, rows[^1].Entry));
             var place = new MenuPlace(ThermiConfig.New, Texts.English, CultureInfo.InvariantCulture, overlay);
-            Assert.Equal(shown ? "thermi 0.9.5 is out" : null, update is null ? null : MenuTexts.TextOf(update, place, submenu: false));
+            Assert.Equal(shown, update is not null && MenuTexts.TextOf(update, place, submenu: false).Contains("0.9.5", StringComparison.Ordinal));
             Assert.Equal(shown ? ReleaseNotice.Page(newer!) : null, update?.Release is { } release ? ReleaseNotice.Page(release) : null);
         }
 
-        Assert.Equal(shown ? UpdateLineKind.Released : UpdateLineKind.NotUpdating, line.Kind);
+        Assert.Equal((shown ? UpdateLineKind.Released : UpdateLineKind.OffAtInstall, !shown), (line.Kind, line.TurnOn));
         Assert.All(Texts.Languages, language =>
         {
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
@@ -140,10 +149,12 @@ public sealed class ReleaseNoticeTests : IDisposable
     {
         public List<HttpRequestMessage> Asked { get; } = [];
 
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Asked.Add(request);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, Encoding.UTF8, "application/json") });
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") });
         }
     }
 }

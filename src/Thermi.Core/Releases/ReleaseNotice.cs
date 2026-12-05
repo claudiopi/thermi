@@ -30,7 +30,7 @@ public sealed record ReleaseNews(DateTimeOffset? LastAsk = null, ReleaseVersion?
 /// </summary>
 public static class ReleaseNotice
 {
-    /// <summary>The metadata a release build carries, set by the release workflow alone, so no other build ever asks.</summary>
+    /// <summary>The metadata a release build carries, set only by the workflows that build a release, so no other build ever asks.</summary>
     public const string Metadata = "ThermiTellsReleases";
 
     /// <summary>The environment's switch on Linux, as Windows' <see cref="UpdatePolicy.UpdatesValue"/>.</summary>
@@ -104,8 +104,9 @@ public static class ReleaseNotice
                 ? ReleaseVersion.Parse(version)
                 : null;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
+            // Text JSON parses but no string holds, as a lone surrogate, tells nothing either.
             return null;
         }
     }

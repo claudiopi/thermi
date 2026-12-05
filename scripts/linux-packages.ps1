@@ -36,7 +36,7 @@ Where the update channels are served, ending in /v1/, as the Windows build's -Up
 its linux/. Without one, the repository the packages add is the one scripts/updates.ps1 serve answers on this PC.
 
 .PARAMETER TellsReleases
-A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the release workflow's alone. Packing
+A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the workflows' that build a release alone. Packing
 again From tarballs builds nothing, so it keeps what their build was.
 
 .PARAMETER NoRepository
