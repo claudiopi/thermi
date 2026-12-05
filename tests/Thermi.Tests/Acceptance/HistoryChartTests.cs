@@ -28,16 +28,16 @@ public sealed class HistoryChartTests
 
     // A6: an item, the series its chart reads from the history and the offset added: a sensor by its id, a metric as the
     // history recorded it, a metric its overlay names a sensor for, a meter with an offset shown in °F, power, which no lines
-    // judge and whose chart draws its own reading, and sensors combined, which offer the last 10 minutes alone, as a metric
-    // does on a Mac, which keeps no history.
-    [Theory] // Rows: each a way an item names what it meters, and the one OS that keeps no history.
+    // judge and whose chart draws its own reading, sensors combined, which offer the last 10 minutes alone, and a metric on
+    // a Mac, which keeps the history as Windows and Linux do.
+    [Theory] // Rows: each a way an item names what it meters, and a Mac's window, which reads it as the others do.
     [InlineData("sensor", Package, 0.0)]
     [InlineData("metric", "cpu.temperature", 0.0)]
     [InlineData("named", Ccd1, 0.0)]
     [InlineData("offset", "cpu.temperature", 2.0)]
     [InlineData("power", "cpu.power", 0.0)]
     [InlineData("combined", null, 0.0)]
-    [InlineData("mac", null, 0.0)]
+    [InlineData("mac", "cpu.temperature", 0.0)]
     public async Task AnItemsChartReadsItsMeterFromTheArchive(string kind, string? series, double offset)
     {
         var item = kind switch

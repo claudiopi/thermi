@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 51 .NET and 2 page cases
+**Budget**: 52 .NET and 2 page cases
 
 thermi keeps what the sensors read on disk, each minute's lowest, average and highest, for a week by the minute and a year by the hour, so a person sees what the CPU reached last night and an agent answers "how hot did the CPU get in the last hour?". The item's chart in the settings window reaches back through it with a zoom, a span exports to CSV, and `thermi-cli history` and its MCP tool read it with no overlay running. `docs/adr/0031-the-history-is-the-persons-own.md` decides who writes it, where, in what format and for how long.
 
@@ -11,7 +11,7 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 ### Recording
 
 - R1. While `thermi` runs as the person, shown or hidden, locked too, it records each minute, for every sensor's usable reading, as `SensorMap.ReadingOf` gives it, under the id an item names it by, and every metric as thermi picks its sensor by itself, the lowest, the average and the highest, in the agents' fixed units, and how many readings it summarizes. No address or time of day is recorded, and a minute with no reading is not written.
-  Exception: On a Mac (spec 008) the history is not kept yet, and neither the window nor `thermi-cli` offers it as on: the Settings page shows no History card, an item's chart offers the last 10 minutes alone, and `history` answers that it is off, whatever the settings say.
+  Changed on 2026-12-05, approved by Claudio ("dale para adelante"): a Mac keeps the history as Windows and Linux do (R25), where until then it kept none, and neither the window nor `thermi-cli` offered it as on.
 - R2. Each whole hour's summary is rolled up from the minutes on disk, of every session, 2 minutes after its end, under the history's lock, each hour once, and again when its minutes later hold more readings, as a session's minutes that landed late. At start and each hour, `thermi` rolls up the hours its minutes hold that the hours lack, before any minute is dropped.
 - R3. The minute in progress is written when a reading or tick falls in a later minute, and as `thermi` ends, at sign-out and shutdown too; a power cut loses at most that minute and what the OS had not yet written.
   Release check: A day of history.
@@ -55,10 +55,14 @@ thermi keeps what the sensors read on disk, each minute's lowest, average and hi
 
 - R24. On Linux, `thermi` records the history as on Windows, into its folder of R9.
 
+### macOS
+
+- R25. On a Mac, `thermi` records the history as on Windows, at logout too, into `~/Library/Application Support/thermi/history`, at mode 0700 with its files at 0600, writing only into a folder that is its user's and no link, as on Linux. The Settings page's History card, an item's spans and `history` answer as on the others.
+
 ## Design
 
 - **Core** holds every decision, under names of their own beside the ten minutes in memory: the archive's minute and hour summaries on the injected clock; its format, catalog, CRC, limits and merge; a span read back as periods from the finest records; the item's meter through `OverlayLayout.MeterOf`; the CSV; and `history`'s answer, whose summary is `read --seconds`'s. It is tested from the recordings, on a fake clock.
-- **`Thermi.App`** holds the files: the folder and its rules, the lock and the clear's time, the session's appends off the overlay's loop, the hours' roll-up, the drops, and the recorder Windows' and Linux's overlay hosts feed from the `Record` it runs each second, its tick and its end, Windows' `WM_ENDSESSION` included. The window's bridge reads the archive through it, and `IWindowHost.SaveFile` picks the CSV's file.
+- **`Thermi.App`** holds the files: the folder and its rules, the lock and the clear's time, the session's appends off the overlay's loop, the hours' roll-up, the drops, and the recorder each OS's overlay host feeds from each reading, its tick and its end, Windows' `WM_ENDSESSION` and a Mac's quit at logout included. The window's bridge reads the archive through it, and `IWindowHost.SaveFile` picks the CSV's file.
 - **`Thermi.Cli`** adds `history` and its MCP tool, which read the person's folder through `IAgentEnvironment`, and write the CSV as `report` writes its zip.
 - **The page** adds the spans, the zoom and Export… to the item's chart, and the History card to the Settings page. It decides nothing: C# answers each span asked with the periods to draw, their texts and the span it clamped to, and the fake answers from the oracle.
 - **The settings** gain `history`, in `ConfigFields` for undo, written only when off, as `agents` is.

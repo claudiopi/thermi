@@ -164,8 +164,8 @@ test('TheChartZoomsThroughTheHistory', async ({ page, browserName }) => {
   });
 });
 
-// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed; on a Mac, which keeps no history,
-// neither the card nor a chart's spans.
+// A9: the History card's switch off and on, and Clear history… cancelled, then confirmed; on a Mac, which keeps the history
+// as the others do, the card and a chart's spans too.
 test('TheHistoryCardTurnsItOffAndClears', async ({ page, context }) => {
   await openWindow(page);
   await page.keyboard.press('Control+Comma');
@@ -207,10 +207,8 @@ test('TheHistoryCardTurnsItOffAndClears', async ({ page, context }) => {
 
   const mac = await windowWith(context, fakeState({ os: 'macos' }));
   await select(mac, text('MetricName.CpuTemperature'));
-  await expect(mac.getByRole('slider', { name: text('UiText.WarningFrom') })).toBeVisible();
-  await expect(mac.getByRole('radio', { name: text('ChartSpan.Hour') })).toHaveCount(0);
+  await expect(mac.getByRole('radio', { name: text('ChartSpan.Hour') })).toBeVisible();
   await mac.keyboard.press('Meta+Comma');
-  await expect(mac.getByRole('heading', { name: text('UiText.SettingsPage') })).toBeVisible();
-  await expect(mac.getByRole('switch', { name: text('WindowText.HistoryField') })).toHaveCount(0);
+  await expect(mac.getByRole('switch', { name: text('WindowText.HistoryField') })).toBeVisible();
   await mac.close();
 });
