@@ -11,8 +11,9 @@ using System.Runtime.Versioning;
 namespace Thermi.MacOS.Tests;
 
 /// <summary>
-/// The tests' program, xunit's own entry point but for one more use: started in a test's session, it is a program of the
-/// person's that reads thermi through the SDK (<see cref="OwnSession.SdkStatusAsync"/>).
+/// The tests' program, xunit's own entry point but for more uses: started in a test's session, it is a program of the
+/// person's that reads thermi through the SDK (<see cref="OwnSession.SdkStatusAsync"/>), or the busiest's spinner and its
+/// child (<see cref="Spinner"/>).
 /// </summary>
 [ExcludeFromCodeCoverage(Justification = "The entry point, which xunit would generate")]
 internal static class Program
@@ -22,6 +23,16 @@ internal static class Program
         if (args is [TheSdk.Status])
         {
             return await TheSdk.AnswerAsync().ConfigureAwait(false);
+        }
+
+        if (args is [Spinner.Spin, var child])
+        {
+            return await Spinner.SpinAsync(child).ConfigureAwait(false);
+        }
+
+        if (args is [Spinner.Wait])
+        {
+            return await Spinner.WaitAsync().ConfigureAwait(false);
         }
 
         return args.Any(arg => arg is "--server" or "--internal-msbuild-node")

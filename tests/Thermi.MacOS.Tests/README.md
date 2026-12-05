@@ -12,7 +12,7 @@ A Mac has one screen and one launchd for its user, which no session of a test's 
 
 | Folder | What lives there |
 | --- | --- |
-| `Acceptance` | The tests spec 008's acceptance steps name. |
+| `Acceptance` | The tests the specs' acceptance steps name: spec 008's, and spec 015's busiest processes. |
 | `Desktop` | The Mac's screen, pointer, keyboard, menus, notifications and launchd, as a session made for tests drives and reads them. |
 
 Entry points worth knowing:
