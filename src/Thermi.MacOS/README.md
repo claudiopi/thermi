@@ -20,4 +20,4 @@
 
 Points are thermi's pixels on a Mac, from the main monitor's top left, as the window server lists windows; each monitor's backing scale is the painter's, so a Retina monitor shows the overlay sharp. One overlay runs per person: it holds a lock beside the settings, and writes there the monitors it places the overlays on, which `thermi-cli monitors` reads.
 
-It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`.
+It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`, and those that run its AppKit code in their own process, as for the GC handles it leaves, in `tests/Thermi.MacOS.AppKit.Tests`.

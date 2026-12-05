@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests that run thermi's own AppKit code in their process, for what only that process shows, as the GC handles .NET's
+       bindings leave: an app of .NET for macOS, whose bundle's program is xunit's runner. Tests of what thermi shows run it
+       as a program of its own, in tests/Thermi.MacOS.Tests. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>io.github.claudiopi.thermi.appkit-tests</ApplicationId>
+    <!-- LibraryImport's generated marshalling, in the window server's calls linked below. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- .NET for macOS turns EventSource off, and with it the runtime's events, which tell the tests the GC handles. -->
+    <EventSourceSupport>true</EventSourceSupport>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <Using Include="Thermi.Tests.Shared" />
+    <Using Include="Xunit" />
+    <PackageReference Include="xunit.v3" />
+    <Compile Include="..\Shared\Bound.cs" Link="Shared\Bound.cs" />
+    <!-- What the overlay reads and paints each second, from thermi's project, which no project references as it is an app. -->
+    <Compile Include="..\..\src\Thermi.MacOS\Desktop\FullScreen.cs" Link="Linked\FullScreen.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Desktop\MacLook.cs" Link="Linked\MacLook.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Desktop\MacScreens.cs" Link="Linked\MacScreens.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Desktop\WindowServer.cs" Link="Linked\WindowServer.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Painting\FitPainter.cs" Link="Linked\FitPainter.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Painting\Painter.cs" Link="Linked\Painter.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Painting\PainterShapes.cs" Link="Linked\PainterShapes.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Painting\PainterText.cs" Link="Linked\PainterText.cs" />
+    <Compile Include="..\..\src\Thermi.MacOS\Painting\Picture.cs" Link="Linked\Picture.cs" />
+    <Compile Include="..\..\src\Thermi.Sensors.MacOS\Native\CoreFoundation.cs" Link="Linked\CoreFoundation.cs" />
+    <EmbeddedResource Include="..\Thermi.Tests\Recordings\Mac\mac-mini-m4-load.json" LogicalName="mac-mini-m4-load.json" />
+    <ProjectReference Include="..\..\src\Thermi.App\Thermi.App.csproj" />
+    <ProjectReference Include="..\..\src\Thermi.Core\Thermi.Core.csproj" />
+  </ItemGroup>
+
+  <!-- xunit checks for .NET's app host, which .NET for macOS turns off as it builds the bundle's own program. -->
+  <Target Name="AppHostForXunit" BeforeTargets="_XunitValidateBuild" Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PropertyGroup>
+      <AppHostWas>$(UseAppHost)</AppHostWas>
+      <UseAppHost>true</UseAppHost>
+    </PropertyGroup>
+  </Target>
+  <Target Name="AppHostAfterXunit" AfterTargets="_XunitValidateBuild" Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PropertyGroup>
+      <UseAppHost>$(AppHostWas)</UseAppHost>
+    </PropertyGroup>
+  </Target>
+
+  <!-- .NET for macOS builds only on a Mac with Xcode: elsewhere this project is plain net10.0 with no code and no package,
+       as src/Thermi.MacOS is. The lock file beside it is the Mac's. -->
+  <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('OSX'))">
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectExtensionsPath)off-macos.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('OSX'))">
+    <PackageReference Remove="@(PackageReference)" />
+  </ItemGroup>
+
+</Project>

@@ -16,6 +16,8 @@ $coverageMeasured = [ordered]@{
     'Thermi.MacOS.Tests' = [ordered]@{
         thermi = 'Thermi.MacOS'; 'thermi-cli' = 'Thermi.MacOS.Cli'; 'thermi-sensors' = 'Thermi.Sensors.MacOS'; 'Thermi.App' = 'Thermi.App'
     }
+    # Thermi.MacOS.AppKit.Tests measures nothing and has no floor: it runs a few files of thermi's in its own process for
+    # what only that process shows, as the GC handles, and Thermi.MacOS.Tests measures the Mac app's coverage.
 }
 
 # The code no test process measures, and why, so the dashboard's coverage lists every project its code table does.

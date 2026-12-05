@@ -1,3 +1,4 @@
+using CoreFoundation;
 using Microsoft.Extensions.Logging;
 
 namespace Thermi.MacOS.Overlay;
@@ -36,7 +37,8 @@ internal sealed partial class MainLoopWatch : IDisposable
 #pragma warning restore RS0030
         }
 
-        NSRunLoop.Main.BeginInvokeOnMainThread(() => Volatile.Write(ref _unanswered, 0));
+        // Through the main queue, which AppKit's loop drains: NSRunLoop's would make an object of Objective-C's each second.
+        DispatchQueue.MainQueue.DispatchAsync(() => Volatile.Write(ref _unanswered, 0));
     }
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "AppKit's main loop answered nothing for {Seconds} s: the overlay ends, and launchd starts it again")]

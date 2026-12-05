@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Archive;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
 using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
@@ -42,6 +43,8 @@ internal static class OverlayStart
 
             var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
             using var stop = new CancellationTokenSource();
+            // AppKit hands each move of the pointer over in an NSEvent, a wrapper no code of thermi's can spare.
+            using var sweep = new HeapSweep(time);
             var reading = Read(sensors, time, logs, stop.Token);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
