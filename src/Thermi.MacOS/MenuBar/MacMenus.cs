@@ -25,9 +25,6 @@ namespace Thermi.MacOS.MenuBar;
 /// </summary>
 internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<DesktopOverlay> overlays, ISensorFeed feed) : IMenuHost, IDisposable
 {
-    // Where macOS keeps Activity Monitor, which "Open Activity Monitor" opens as the person.
-    private const string ActivityMonitor = "/System/Applications/Utilities/Activity Monitor.app";
-
     // The overlay's menu last shown, kept until the next: AppKit sends a chosen row's action as the menu closes.
     private NSMenu? _shown;
 
@@ -102,12 +99,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
     // menu starts its service; launchd then starts it at the overlay's next read of its socket.
     public void Reach(MenuEntry entry, int overlay)
     {
-        if (entry == MenuEntry.TaskManager)
-        {
-            using var monitor = NSUrl.FromFilename(ActivityMonitor);
-            _ = NSWorkspace.SharedWorkspace.OpenUrl(monitor);
-        }
-        else if (entry == MenuEntry.CopyImage && overlay < overlays.Count && overlays[overlay].Png() is { } png)
+        if (entry == MenuEntry.CopyImage && overlay < overlays.Count && overlays[overlay].Png() is { } png)
         {
             var board = NSPasteboard.GeneralPasteboard;
             _ = board.ClearContents();

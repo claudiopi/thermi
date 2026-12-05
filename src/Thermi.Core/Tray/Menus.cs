@@ -23,7 +23,6 @@ public enum MenuEntry
     ShowHiddenOverlays,
     UndoGesture,
     Settings,
-    TaskManager,
     CopyImage,
     Look,
     Vertical,
@@ -57,7 +56,10 @@ public enum MenuEntry
     /// <summary>Closing the Size submenu, grayed, while a taskbar keeps the overlay from showing bigger.</summary>
     SizeOnTaskbar,
 
-    /// <summary>The way to the busiest programs by CPU in the settings window, as a click on an overlay's CPU pill opens them.</summary>
+    /// <summary>
+    /// "Processes…": the busiest programs by CPU in the settings window, as a click on an overlay's CPU pill opens them,
+    /// whose page opens the OS's own monitor too.
+    /// </summary>
     Busiest,
 }
 
@@ -102,7 +104,6 @@ public static class Menus
         }
 
         rows.Add(new MenuRow(MenuEntry.Settings, Default: back is null) { Starts = true });
-        rows.Add(new MenuRow(MenuEntry.TaskManager));
         rows.Add(new MenuRow(MenuEntry.Busiest));
 
         if (overlays.Count == 1)
@@ -158,7 +159,7 @@ public static class Menus
             [.. Problems(state, startSensors: false), .. undo],
             [.. edit, new MenuRow(MenuEntry.Settings, Default: on is null)],
             ChangeRows(config, overlay, on is not null && shows ? on : null, state, fromTray),
-            [.. copy, new MenuRow(MenuEntry.TaskManager), new MenuRow(MenuEntry.Busiest), .. reset],
+            [.. copy, new MenuRow(MenuEntry.Busiest), .. reset],
             HideRows(config, overlay, state),
             [new MenuRow(MenuEntry.Exit)],
         ]);

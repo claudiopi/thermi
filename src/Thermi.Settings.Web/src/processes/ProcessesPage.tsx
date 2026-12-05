@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from 'react';
-import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView } from '../bridge/bridge.g';
+import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView, SystemMonitor } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, Dialog, Icon } from '../kit';
 import { useNews } from '../status/useNews';
@@ -235,6 +235,28 @@ function ProgramTable(props: {
  * End, which a dialog asks first, and apart those kept from an end. Leaving the page lets go of what C# kept to measure the
  * next second from.
  */
+// Each OS's own monitor, as its OS names it.
+const monitorTexts: Record<SystemMonitor, TextKey> = {
+  'task-manager': 'SystemMonitor.TaskManager',
+  'activity-monitor': 'SystemMonitor.ActivityMonitor',
+  'system-monitor': 'SystemMonitor.SystemMonitor',
+};
+
+/** The OS's own monitor, which the page offers beside its own list: none until C# answers, or where it finds none. */
+function useSystemMonitor(): SystemMonitor | null {
+  const [monitor, setMonitor] = useState<SystemMonitor | null>(null);
+  useEffect(() => {
+    let live = true;
+    void bridge()
+      ?.systemMonitor()
+      .then((found) => live && setMonitor(found));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return monitor;
+}
+
 export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const t = useText();
   const news = useNews();
@@ -243,6 +265,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const sort = picked ?? asked;
   const [ending, setEnding] = useState<ProgramView | null>(null);
   const view = useProcesses(sort);
+  const monitor = useSystemMonitor();
   useEffect(
     () => () => {
       faces.clear();
@@ -276,6 +299,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
           </h2>
           <p className="t-subtitle">{t('ProcessText.ProcessesHint')}</p>
         </div>
+        {monitor !== null && <Button onClick={() => void bridge()?.openSystemMonitor()}>{t(monitorTexts[monitor])}</Button>}
       </div>
       {view === undefined ? null : view === null ? (
         <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>

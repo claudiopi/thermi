@@ -29,17 +29,6 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     /// <summary>The desktop's present time, for a choice that tells none, as a menu's, whose click came before it closed.</summary>
     public const uint Now = 0;
 
-    // The system monitor each desktop ships, by the name XDG_CURRENT_DESKTOP gives the desktop; on another, as Cinnamon
-    // or a session started by hand, the first of them found, the newer GNOME apps' last.
-    private static readonly (string Desktop, string Program)[] TaskManagers =
-    [
-        ("GNOME", "gnome-system-monitor"),
-        ("KDE", "plasma-systemmonitor"),
-        ("XFCE", "xfce4-taskmanager"),
-        ("MATE", "mate-system-monitor"),
-        ("", "resources"),
-    ];
-
     private ShownMenu _shown = new([], [], null);
 
     // The surface of the menu whose row is being chosen, while it is.
@@ -155,14 +144,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
     // The sensors' service is the system's, which its package starts.
     public void Reach(MenuEntry entry, int overlay)
     {
-        if (entry == MenuEntry.TaskManager)
-        {
-            var desktops = (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries);
-            var own = TaskManagers.Where(each => desktops.Contains(each.Desktop, StringComparer.OrdinalIgnoreCase));
-            parts.Channel.Click = Now;
-            parts.Channel.Start(own.Concat(TaskManagers).Select(each => each.Program).FirstOrDefault(Installed) ?? TaskManagers[0].Program);
-        }
-        else if (entry == MenuEntry.Busiest)
+        if (entry == MenuEntry.Busiest)
         {
             parts.Channel.Click = Now;
             parts.Window.OpenProcesses(overlay, ProgramSort.Cpu);
@@ -209,6 +191,4 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
             }
         }
     }
-
-    private static bool Installed(string program) => GLib.Functions.FindProgramInPath(program) is not null;
 }

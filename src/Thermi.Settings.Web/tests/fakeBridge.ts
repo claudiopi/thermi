@@ -141,6 +141,10 @@ function installFake(initial: FakeState): void {
     processes: async (sort) => (sort === null ? null : state.processes),
     endProgram: async () => null,
     programFace: async () => null,
+    systemMonitor: async () => state.systemMonitor,
+    openSystemMonitor: async () => {
+      state.monitorOpened += 1;
+    },
     undo: async () => (await ask('undo')) as Undone | null,
     redo: async () => (await ask('redo')) as Undone | null,
     status: notInstalled,

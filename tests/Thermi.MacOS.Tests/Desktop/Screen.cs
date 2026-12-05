@@ -243,14 +243,6 @@ internal static class Screen
         return info.Out.Split('=', 2) is [_, var pid] ? int.Parse(pid, CultureInfo.InvariantCulture) : 0;
     }
 
-    /// <summary>Once an app of <paramref name="bundle"/> runs, as Launch Services knows it, within a line's bound; false past it.</summary>
-    public static async Task<bool> RunsAsync(OwnSession session, string bundle, CancellationToken cancel)
-    {
-        // Launch Services tells a program of plain .NET of no app's start, so the shell looks every tenth of a second, for a line's bound.
-        string[] wait = ["-c", $"for i in $(seq {Bound.LineSeconds}0); do lsappinfo find bundleid={bundle} | grep -q . && exit 0; sleep 0.1; done; exit 1"];
-        return (await session.RunAsync("/bin/sh", wait, cancel: cancel).ConfigureAwait(false)).Exit == 0;
-    }
-
     /// <summary>
     /// What macOS takes the app of <paramref name="pid"/> for, as <c>lsappinfo</c> says it: <c>UIElement</c> for an agent
     /// app, off the Dock and the app switcher, and <c>Foreground</c> for one in both.

@@ -70,6 +70,13 @@ internal sealed class WindowsProcesses : IProcesses
 
     public void Forget() => _mayEnd = [];
 
+    public SystemMonitor? Monitor => SystemMonitor.TaskManager;
+
+    // Started directly rather than through the shell, whose reading of its manifest would raise it to administrator
+    // without asking.
+    public void OpenMonitor() =>
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")) { UseShellExecute = false })?.Dispose();
+
     public EndOutcome End(ListedProcess process)
     {
         using var handle = PInvoke.OpenProcess_SafeHandle(

@@ -2,7 +2,7 @@
 
 **Status**: approved by a person on 2026-12-04. Progress: 3 of 9 tasks. Current block: B3, B4 and B5. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
 
-Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 in the page's Playwright tests.
+Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests.
 
 ## B1. Red first
 
@@ -18,8 +18,8 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B4. The page
 
-- [ ] T4. The settings window's "Busiest processes" page, its texts in English and Spanish, sorted by a column's header, the person's apart from what they may not end, a shell's processes joined in a row that opens, End and End all with a dialog; `BusiestClick`'s wait for the double-click time; "Busiest processes" in thermi's menu and each overlay's; `thermi settings --processes` (R1, R2, R5, R6, R9). Left: A3's test, past its skip.
-- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). Left: A4's and A5's tests, past their skips.
+- [ ] T4. The settings window's "Busiest processes" page, its texts in English and Spanish, sorted by a column's header, the person's apart from what they may not end, a shell's processes joined in a row that opens, End and End all with a dialog; `BusiestClick`'s wait for the double-click time; "Processes…" in thermi's menu and each overlay's, and the page's button to the OS's own monitor; `thermi settings --processes` (R1, R2, R5, R6, R9). Left: A3's test, past its skip.
+- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). Left: A4's and A5's tests, past their skips, each opening the OS's monitor from the page.
 
 ## B5. The agents
 

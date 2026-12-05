@@ -90,11 +90,10 @@ internal sealed partial class UserUnits
             throw new InvalidOperationException($"The tests' user manager ended with {started.ExitCode} before it was ready: {said}");
         }
 
-        // A manager sets its units' PATH itself; a desktop's session hands it its own, as here, the tests' programs first,
-        // and a unit finds a program as a person's does.
-        var programs = Directory.CreateDirectory(ProgramsOf(session)).FullName;
+        // A manager sets its units' PATH itself; a desktop's session hands it its own, as here, and a unit finds a program as
+        // a person's does.
         var userUnits = new UserUnits(session, trace.Out);
-        await userUnits.SystemctlAsync(["set-environment", $"PATH={programs}:{Environment.GetEnvironmentVariable("PATH")}"], cancel).ConfigureAwait(false);
+        await userUnits.SystemctlAsync(["set-environment", $"PATH={Environment.GetEnvironmentVariable("PATH")}"], cancel).ConfigureAwait(false);
         // A manager joins the session's bus once its bus units run, as a person's does with the bus's own: the tests' stand
         // for them, the session's bus being the test's. On the bus, it tells systemctl --wait when a unit ends.
         await userUnits.SystemctlAsync(["start", "dbus.socket", "dbus.service"], cancel).ConfigureAwait(false);
@@ -147,22 +146,6 @@ internal sealed partial class UserUnits
         _ = said?.StartsWith("done", StringComparison.Ordinal) == true
             ? 0
             : throw new InvalidOperationException($"The manager's jobs ended before thermi.service's start did: {jobs.Error.Text}");
-
-    /// <summary>
-    /// A program of the desktop's, as its system monitor, that the units find first on their PATH: once started, it takes its
-    /// name on the session's bus, as the real one does, and holds it until the session ends; but it ends at once where it
-    /// was handed what systemd hands thermi's unit alone, whose notices systemd would refuse and log (the final pass on
-    /// GNOME 46, 2026-11-27). Nothing is installed.
-    /// </summary>
-    public async Task AddProgramAsync(string program, string busName, CancellationToken cancel)
-    {
-        var path = Path.Combine(ProgramsOf(_session), program);
-        var code = "#!/usr/bin/env python3\nimport os, sys\nfrom gi.repository import Gio, GLib\n"
-            + "if any(name in os.environ for name in ('NOTIFY_SOCKET', 'WATCHDOG_PID', 'WATCHDOG_USEC')): sys.exit('The unit\\'s own.')\n"
-            + $"Gio.bus_own_name(Gio.BusType.SESSION, '{busName}', Gio.BusNameOwnerFlags.NONE, None, None, None)\nGLib.MainLoop().run()\n";
-        await File.WriteAllTextAsync(path, code, cancel).ConfigureAwait(false);
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
 
     /// <summary>The processes of the overlay's unit, by their ids.</summary>
     public async Task<IReadOnlyList<string>> ProcessesAsync(CancellationToken cancel)
@@ -217,7 +200,6 @@ internal sealed partial class UserUnits
         }
     }
 
-    private static string ProgramsOf(OwnSession session) => Path.Combine(session.Home, "programs");
 
     [GeneratedRegex(@"^thermi-tests-(?<test>\d+)-[0-9a-f]{32}\.scope$", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Left();

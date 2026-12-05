@@ -75,6 +75,8 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     clipboard: null,
     runningApps: [],
     processes: null,
+    systemMonitor: null,
+    monitorOpened: 0,
     startWithWindows: false,
     updatesOff: false,
     repository: false,

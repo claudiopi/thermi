@@ -64,7 +64,7 @@ internal static class MenuChoices
             case MenuEntry.SizeCustom:
                 host.OpenSize(target ?? 0);
                 break;
-            case MenuEntry.StartSensors or MenuEntry.TaskManager or MenuEntry.CopyImage or MenuEntry.Busiest:
+            case MenuEntry.StartSensors or MenuEntry.CopyImage or MenuEntry.Busiest:
                 host.Reach(row.Entry, target ?? 0);
                 break;
             case MenuEntry.ShowOverlays or MenuEntry.HideOverlays:

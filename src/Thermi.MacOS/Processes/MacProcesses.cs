@@ -53,10 +53,17 @@ internal sealed partial class MacProcesses : IProcesses
 
     public HostOs Os => HostOs.MacOS;
 
+    public SystemMonitor? Monitor => OpensMonitor is null ? null : SystemMonitor.ActivityMonitor;
+
+    public void OpenMonitor() => OpensMonitor?.Invoke();
+
     public bool Raised { get; } = User.Id == 0;
 
     /// <summary>The icon and title of a process's program, which only AppKit reads; none where it is not set.</summary>
     public Func<ListedProcess, ProgramFile?> Files { get; init; } = _ => null;
+
+    /// <summary>Opens Activity Monitor, which only AppKit does; none where it is not set.</summary>
+    public Action? OpensMonitor { get; init; }
 
     public ProcessListing List()
     {

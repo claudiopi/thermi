@@ -99,6 +99,12 @@ public interface IWindowBridge
     /// </summary>
     Task<int?> EndProgram(string name, string? shown);
 
+    /// <summary>The OS's own monitor of its processes, which the busiest page offers to open, or null where none is found.</summary>
+    Task<Processes.SystemMonitor?> SystemMonitor();
+
+    /// <summary>Opens the OS's own monitor of its processes, as the person, where one is found.</summary>
+    Task OpenSystemMonitor();
+
     /// <summary>The icon and title of the busiest program the page last showed by <paramref name="name"/>, or null for one it did not.</summary>
     Task<Processes.ProgramFace?> ProgramFace(string name);
 

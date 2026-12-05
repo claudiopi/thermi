@@ -2508,9 +2508,6 @@
   <data name="ChangedField.Fade" xml:space="preserve">
     <value>Fade near the pointer</value>
   </data>
-  <data name="MenuEntry.TaskManager" xml:space="preserve">
-    <value>Open Task Manager</value>
-  </data>
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copy as image</value>
   </data>
@@ -3151,7 +3148,7 @@
     <value>Nothing to fix unless the person wants FPS: then ask them to stop the console, so thermi reads the sensor service.</value>
   </data>
   <data name="MenuEntry.Busiest" xml:space="preserve">
-    <value>Busiest processes</value>
+    <value>Processes…</value>
   </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Busiest processes</value>
@@ -3227,6 +3224,15 @@
   </data>
   <data name="ProcessText.EndAllText" xml:space="preserve">
     <value>Its {0} processes, and every process they started, end now. Unsaved work in them is lost.</value>
+  </data>
+  <data name="SystemMonitor.TaskManager" xml:space="preserve">
+    <value>Open Task Manager</value>
+  </data>
+  <data name="SystemMonitor.ActivityMonitor" xml:space="preserve">
+    <value>Open Activity Monitor</value>
+  </data>
+  <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
+    <value>Open the system monitor</value>
   </data>
   <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>The system's and other users'</value>

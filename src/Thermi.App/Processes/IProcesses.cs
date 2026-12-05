@@ -23,6 +23,14 @@ public interface IProcesses
     /// <summary>What <paramref name="process"/>'s program calls itself and shows, or null where the OS will not say.</summary>
     ProgramFile? FileOf(ListedProcess process) => null;
 
+    /// <summary>The OS's own monitor of its processes, or null where none is found.</summary>
+    SystemMonitor? Monitor => null;
+
+    /// <summary>Opens <see cref="Monitor"/>, as the person.</summary>
+    void OpenMonitor()
+    {
+    }
+
     /// <summary>Lets go of what was kept between two listings, as the page that read them is done.</summary>
     void Forget()
     {

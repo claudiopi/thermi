@@ -40,11 +40,22 @@ internal sealed partial class LinuxProcesses : IProcesses
     // start of every process already listed.
     private readonly long _boot = Boot();
     private readonly int _person = Owners(Read("self", "status", new byte[Room]) ?? "").Real;
+    private readonly Lazy<string?> _monitor = new(SystemMonitors.Find);
     private ProgramEntries _entries = new();
 
     public HostOs Os => HostOs.Linux;
 
     public void Forget() => _entries = new();
+
+    public SystemMonitor? Monitor => _monitor.Value is null ? null : SystemMonitor.SystemMonitor;
+
+    public void OpenMonitor()
+    {
+        if (_monitor.Value is { } program)
+        {
+            SystemMonitors.Open(program);
+        }
+    }
 
     public bool Raised { get; } = Environment.IsPrivilegedProcess;
 

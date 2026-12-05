@@ -472,6 +472,8 @@ export type StyleFont = 'segoe' | 'bahnschrift' | 'consolas';
 
 export type StylePreset = 'standard' | 'compact' | 'large' | 'custom';
 
+export type SystemMonitor = 'task-manager' | 'activity-monitor' | 'system-monitor';
+
 export type TaskbarFloat = 'side' | 'hides';
 
 export type TemperatureUnit = 'c' | 'f';
@@ -581,6 +583,8 @@ export interface Bridge {
   runningApps(): Promise<RunningApp[]>;
   processes(sort: ProgramSort | null): Promise<ProcessView | null>;
   endProgram(name: string, shown: string | null): Promise<number | null>;
+  systemMonitor(): Promise<SystemMonitor | null>;
+  openSystemMonitor(): Promise<void>;
   programFace(name: string): Promise<ProgramFace | null>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;

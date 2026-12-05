@@ -103,6 +103,11 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         return ProgramEnd.NotEnded(plan, outcomes);
     }
 
+    /// <summary>The OS's own monitor of its processes, none where thermi lists none or the OS has none.</summary>
+    public SystemMonitor? Monitor => processes?.Monitor;
+
+    public void OpenMonitor() => processes?.OpenMonitor();
+
     /// <summary>The icon and title of the program the last view named <paramref name="name"/>, or null for one it did not.</summary>
     public ProgramFace? Face(string name)
     {

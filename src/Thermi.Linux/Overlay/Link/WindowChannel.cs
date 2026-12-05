@@ -101,8 +101,6 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     }
 
     /// <summary>Starts a program of the desktop's, as the system monitor, in front as a click on the menu lets it come.</summary>
-    public void Start(string program) => _ = StartedAsync(program);
-
     public void Dispose() => _owner.Dispose();
 
     private async Task SendAsync(string payload, bool front)
@@ -125,7 +123,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
     // names.
     private async Task WindowAsync(string program, IEnumerable<string> args)
     {
-        using var window = await StartAsync(program, args, isWindow: true).ConfigureAwait(false);
+        using var window = await StartAsync(program, args).ConfigureAwait(false);
         if (window is null)
         {
             Post(Failed);
@@ -154,16 +152,11 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         }
     }
 
-    private async Task StartedAsync(string program)
+    // The window comes in front with the desktop's token for the click, and never with the one thermi was started with,
+    // long spent. Its standard error comes to thermi, which passes it on as its own.
+    private async Task<Process?> StartAsync(string program, IEnumerable<string> args)
     {
-        using var started = await StartAsync(program, [], isWindow: false).ConfigureAwait(false);
-    }
-
-    // The program comes in front with the desktop's token for the click, and never with the one thermi was started with,
-    // long spent. The window's standard error comes to thermi, which passes it on as its own.
-    private async Task<Process?> StartAsync(string program, IEnumerable<string> args, bool isWindow)
-    {
-        var start = new ProcessStartInfo(program, args) { UseShellExecute = false, RedirectStandardError = isWindow };
+        var start = new ProcessStartInfo(program, args) { UseShellExecute = false, RedirectStandardError = true };
         LaunchTokens.Set(start.Environment, await TokenAsync().ConfigureAwait(false));
         try
         {
@@ -172,10 +165,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             _log.StartFailed(program, ex);
-            if (isWindow)
-            {
-                InWindowLog(log => log.StartFailed(program, ex));
-            }
+            InWindowLog(log => log.StartFailed(program, ex));
 
             return null;
         }

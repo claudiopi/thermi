@@ -16,6 +16,7 @@ import type {
   Problem,
   ProcessView,
   RunningApp,
+  SystemMonitor,
   Sensor,
   Service,
   Settings,
@@ -63,6 +64,9 @@ export interface FakeState {
   runningApps: RunningApp[];
   /** The busiest programs C# lists; null where it lists none. */
   processes: ProcessView | null;
+  /** The OS's own monitor the busiest page offers, null where none is found; and how often the page opened it. */
+  systemMonitor: SystemMonitor | null;
+  monitorOpened: number;
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;

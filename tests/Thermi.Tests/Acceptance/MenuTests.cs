@@ -31,130 +31,130 @@ public sealed class MenuTests
     [InlineData(
         "{}",
         "flag",
-        "ShowOverlays* | Settings TaskManager Busiest CopyImage Vertical ClickThrough Lock | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | TaskManager Busiest | ShowOverlays | Exit")]
+        "ShowOverlays* | Settings Busiest CopyImage Vertical ClickThrough Lock | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | Busiest | ShowOverlays | Exit")]
     [InlineData(
         "{}|{'hidden':true}",
         "",
-        "ShowOverlay* | Settings TaskManager Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] "
+        "ShowOverlay* | Settings Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] "
             + "Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideThisOverlay HideOverlays | Exit")]
+        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideThisOverlay HideOverlays | Exit")]
     [InlineData(
         "{'hidden':true}|{'hidden':true}",
         "",
-        "ShowHiddenOverlays* | Settings TaskManager Busiest ClickThrough Lock | Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] "
+        "ShowHiddenOverlays* | Settings Busiest ClickThrough Lock | Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] "
             + "Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | TaskManager Busiest | ShowOverlay | Exit")]
+        $"Settings* | {Graph} Vertical {Size} Lock | Busiest | ShowOverlay | Exit")]
     [InlineData(
         "{}",
         "broken",
-        "SettingsBroken | Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"SettingsBroken | Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "SettingsBroken | Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"SettingsBroken | Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{}",
         "stopped",
-        "StartSensors | Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "StartSensors | Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'clickThrough':true,'locked':true,'style':{'orientation':'vertical'}}",
         "",
-        "Settings* TaskManager Busiest CopyImage Vertical+ ClickThrough+ Lock+ HideOverlays | Exit",
-        $"Settings* | {Graph} Vertical+ {Size} Lock+ | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical+ ClickThrough+ Lock+ HideOverlays | Exit",
+        $"Settings* | {Graph} Vertical+ {Size} Lock+ | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'items':[{'id':'cpu.temperature','metric':'cpu.temperature','stat':'max'}]}",
         "",
-        "Settings* TaskManager Busiest CopyImage ClickThrough Lock ResetMinMax HideOverlays | Exit",
-        $"Settings* | {Graph} {Size} Lock | CopyImage TaskManager Busiest ResetMinMax | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage ClickThrough Lock ResetMinMax HideOverlays | Exit",
+        $"Settings* | {Graph} {Size} Lock | CopyImage Busiest ResetMinMax | HideOverlays | Exit")]
     [InlineData(
         "{}",
         "hotkeys",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough@ Lock ResetMinMax@ HideOverlays@ | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays@ | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough@ Lock ResetMinMax@ HideOverlays@ | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays@ | Exit")]
     [InlineData(
         "{}",
         "gesture10",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"UndoGesture | Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"UndoGesture | Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{}",
         "gesture31",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'style':{'name':'Night'}}",
         "looks",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Look Look+ Look Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Look Look+ Look Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     // The look worn is the one the overlay draws as, as the window's tile checks it: Ocean, just saved from it, unnamed.
     [InlineData(
         "{'style':{'gap':2}}",
         "looks",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Look Look Look+ Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Look Look Look+ Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     // An update ready; and a desktop whose overlay cannot reach the clipboard offers no copy of it.
     [InlineData(
         "{}",
         "update nocopy",
-        "Settings* TaskManager Busiest Vertical ClickThrough Lock HideOverlays Update | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest Vertical ClickThrough Lock HideOverlays Update | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | Busiest | HideOverlays | Exit")]
     // On a pill: of several, on the taskbar or the desktop, it can be separated; not the overlay's only pill, nor while the
     // overlay is hidden or locked, which a hold to lift the pill is not either; once no other overlay fits, grayed with why.
     [InlineData(
         "{}",
         "on:gpu.load",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'position':{'x':100,'y':100}}",
         "on:gpu.load",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'locked':true,'position':{'x':100,'y':100}}",
         "on:gpu.load",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock+ HideOverlays | Exit",
-        $"EditItem* Settings | {Graph} Vertical {Size} Lock+ | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock+ HideOverlays | Exit",
+        $"EditItem* Settings | {Graph} Vertical {Size} Lock+ | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'items':[{'id':'cpu.temperature','metric':'cpu.temperature'},{'id':'cpu.load','metric':'cpu.load'}]}",
         "on:cpu.load",
-        "Settings* TaskManager Busiest CopyImage ClickThrough Lock HideOverlays | Exit",
-        $"EditItem* Settings | {Graph} {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage ClickThrough Lock HideOverlays | Exit",
+        $"EditItem* Settings | {Graph} {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{}|{}|{}|{}",
         "on:gpu.load",
-        "Settings* TaskManager Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] "
+        "Settings* Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] "
             + "Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] "
             + "Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] | Exit",
-        $"EditItem* Settings | Separate-(SeparateFull) {Graph} Vertical {Size} Lock | CopyImage TaskManager Busiest | HideThisOverlay HideOverlays | Exit")]
+        $"EditItem* Settings | Separate-(SeparateFull) {Graph} Vertical {Size} Lock | CopyImage Busiest | HideThisOverlay HideOverlays | Exit")]
     [InlineData(
         "{'hidden':true}|{}",
         "on:gpu.load",
-        "ShowOverlay* | Settings TaskManager Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] "
+        "ShowOverlay* | Settings Busiest ClickThrough Lock HideOverlays | Overlay[CopyImage Vertical ClickThrough Lock ShowOverlay] "
             + "Overlay[CopyImage Vertical ClickThrough Lock HideThisOverlay] | Exit",
-        $"EditItem* Settings | {Graph} Vertical {Size} Lock | TaskManager Busiest | ShowOverlay HideOverlays | Exit")]
+        $"EditItem* Settings | {Graph} Vertical {Size} Lock | Busiest | ShowOverlay HideOverlays | Exit")]
     // The overlay's graph, while an item it judges follows it, says when some items keep their own.
     [InlineData(
         "{'graph':'line','items':[{'id':'cpu.temperature','metric':'cpu.temperature','graph':'bars'},{'id':'gpu.load','metric':'gpu.load'}]}",
         "",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | Graph[Auto None Bars Line+ | GraphOwn-] Vertical {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | Graph[Auto None Bars Line+ | GraphOwn-] Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
         "{'items':[{'id':'cpu.temperature','metric':'cpu.temperature','graph':'none'},{'id':'cpu.power','metric':'cpu.power'}]}",
         "",
-        "Settings* TaskManager Busiest CopyImage ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     // Vertical is offered while it stacks pills, or while it is on, so it can be turned off; one bar of one run stacks nothing.
     [InlineData(
         "{'style':{'layout':'one','orientation':'vertical'},'items':[{'id':'cpu.temperature','metric':'cpu.temperature'}]}",
         "",
-        "Settings* TaskManager Busiest CopyImage Vertical+ ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Vertical+ {Size} Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical+ ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Vertical+ {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     // At 200 % on a taskbar that caps it at 126 %, no size would show bigger: the submenu offers what would, and says why.
     [InlineData(
         "{'size':2}",
         "taskbar",
-        "Settings* TaskManager Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"Settings* | {Graph} Vertical Size[Smaller | 75 100 125 | SizeCustom | SizeOnTaskbar-] Lock | CopyImage TaskManager Busiest | HideOverlays | Exit")]
+        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"Settings* | {Graph} Vertical Size[Smaller | 75 100 125 | SizeCustom | SizeOnTaskbar-] Lock | CopyImage Busiest | HideOverlays | Exit")]
     public void MenusHaveTheirEntriesInOrder(string overlays, string state, string thermis, string overlaysMenu)
     {
         var words = state.Split(' ', StringSplitOptions.RemoveEmptyEntries);

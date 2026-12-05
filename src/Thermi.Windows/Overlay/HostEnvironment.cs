@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using Thermi.Core.Messages;
@@ -68,13 +67,6 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
 
     /// <summary>Puts an overlay's picture on the clipboard, for the window that owns it; tests keep it, and never touch the real one.</summary>
     public Action<HWND, Bitmap> CopyImage { get; init; } = ClipboardImage.Write;
-
-    /// <summary>
-    /// Opens Windows' Task Manager, which shows what keeps the PC busy, as the user: started directly rather than through
-    /// the shell, whose reading of its manifest would raise it to administrator without asking.
-    /// </summary>
-    public Action TaskManager { get; init; } = () =>
-        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")) { UseShellExecute = false })?.Dispose();
 
     // The window holds its mutex while it is open. The overlay only looks for it, never holds it, so a window that closes
     // or crashes takes it away. Any program in the session can make one of the name too: the overlay then believes the

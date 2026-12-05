@@ -2556,9 +2556,6 @@
   <data name="ChangedField.Fade" xml:space="preserve">
     <value>Atenuar cerca del puntero</value>
   </data>
-  <data name="MenuEntry.TaskManager" xml:space="preserve">
-    <value>Abrir el Administrador de tareas</value>
-  </data>
   <data name="MenuEntry.CopyImage" xml:space="preserve">
     <value>Copiar como imagen</value>
   </data>
@@ -3203,7 +3200,7 @@
     <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que pare la consola, para que thermi lea el servicio de sensores.</value>
   </data>
   <data name="MenuEntry.Busiest" xml:space="preserve">
-    <value>Procesos más ocupados</value>
+    <value>Procesos…</value>
   </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
@@ -3280,6 +3277,15 @@
   </data>
   <data name="ProcessText.EndAllText" xml:space="preserve">
     <value>Sus {0} procesos, y todo lo que iniciaron, terminan ahora. Se pierde lo que no esté guardado.</value>
+  </data>
+  <data name="SystemMonitor.TaskManager" xml:space="preserve">
+    <value>Abrir el Administrador de tareas</value>
+  </data>
+  <data name="SystemMonitor.ActivityMonitor" xml:space="preserve">
+    <value>Abrir el Monitor de Actividad</value>
+  </data>
+  <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
+    <value>Abrir el monitor del sistema</value>
   </data>
   <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>Del sistema y de otros usuarios</value>

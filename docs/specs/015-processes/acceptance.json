@@ -70,6 +70,13 @@
       "description": "Given the settings window's AI agents section, when agents may change settings and then only read, then \"Let agents end processes\" is off at first, turns on and off, and is grayed while agents only read.",
       "check": "AgentsEndProcessesOnlyOnceThePersonLetsThem",
       "passes": false
+    },
+    {
+      "id": "A11",
+      "covers": ["R5"],
+      "description": "Given the busiest page, when C# names the OS's own monitor and when it names none, then the page offers a button by the monitor's name that opens it, and none where none is found.",
+      "check": "ThePageOpensTheOsMonitor",
+      "passes": true
     }
   ]
 }

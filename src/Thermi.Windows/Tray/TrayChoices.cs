@@ -48,10 +48,6 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
         {
             _ = Task.Run(StartSensorsAsync, CancellationToken.None);
         }
-        else if (entry == MenuEntry.TaskManager)
-        {
-            parts.Environment.TaskManager();
-        }
         else if (entry == MenuEntry.Busiest)
         {
             parts.Actions.Busiest(Window);

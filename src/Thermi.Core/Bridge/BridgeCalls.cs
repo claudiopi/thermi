@@ -223,6 +223,7 @@ internal sealed class BridgeEnums : JsonConverterFactory
 [JsonSerializable(typeof(Processes.ProgramSort?))]
 [JsonSerializable(typeof(Processes.ProcessView))]
 [JsonSerializable(typeof(Processes.ProgramFace))]
+[JsonSerializable(typeof(Processes.SystemMonitor?))]
 [JsonSerializable(typeof(DesktopPickEventArgs))]
 [JsonSerializable(typeof(WindowChangeEventArgs))]
 [JsonSerializable(typeof(WindowReadingsEventArgs))]

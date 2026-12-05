@@ -222,7 +222,7 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
         format,
         zone);
 
-    public IProcesses? Processes() => new MacProcesses { Files = ProgramFiles.Of };
+    public IProcesses? Processes() => new MacProcesses { Files = ProgramFiles.Of, OpensMonitor = ActivityMonitor.Open };
 
     public void Dispose()
     {
