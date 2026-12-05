@@ -65,8 +65,11 @@ function Get-AppKitCases {
     $folder = Join-Path $root 'tests' $appKit
     $exe = Join-Path $folder 'bin' $Configuration 'net10.0-macos' 'osx-arm64' "$appKit.app" 'Contents' 'MacOS' $appKit
     if (-not (Test-Path $exe)) { throw "$appKit is not built: build $Configuration first." }
-    $listed = & $exe -list full/json -preEnumerateTheories | Out-String
+    # xunit's runner in an app colors what it writes, the list too, so only the list's line is read, without its colors.
+    $said = @(& $exe -list full/json -preEnumerateTheories | ForEach-Object { $_ -replace '\e\[[0-9;]*m', '' })
     if ($LASTEXITCODE -ne 0) { throw "$exe could not list its tests." }
+    $listed = $said | Where-Object { $_.StartsWith('[{') } | Select-Object -Last 1
+    if (-not $listed) { throw "$exe listed no tests: it said $($said -join ' / ')" }
     Get-ListedCases $listed $folder $appKit
 }
 
