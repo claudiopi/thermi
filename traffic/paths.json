@@ -1,0 +1,64 @@
+{
+  "2026-12-05": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 47,
+      "uniques": 18
+    },
+    {
+      "path": "/claudiopi/thermi/actions",
+      "title": "/actions",
+      "count": 14,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 9,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/images/gestures-settings.gif",
+      "title": "/blob/main/docs/images/gestures-settings.gif",
+      "count": 7,
+      "uniques": 7
+    },
+    {
+      "path": "/claudiopi/thermi/blob/d9f966e81fc617f3abbc26feca82178a1f903d27/src/Thermi.Settings.Web/src/settings/HotkeysCard.tsx",
+      "title": "/blob/d9f966e81fc617f3abbc26feca82178a1f903d27/src/Thermi.Settings.Web/src/settings/HotkeysCard.tsx",
+      "count": 6,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/tree/main/src",
+      "title": "/tree/main/src",
+      "count": 5,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.9.2",
+      "title": "/releases/tag/v0.9.2",
+      "count": 4,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.9.0",
+      "title": "/releases/tag/v0.9.0",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/tree/main",
+      "title": "/tree/main",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/actions/runs/47110393595",
+      "title": "/actions/runs/47110393595",
+      "count": 3,
+      "uniques": 1
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "2026-12-05": [
+    {
+      "referrer": "thermi.app",
+      "count": 8,
+      "uniques": 6
+    },
+    {
+      "referrer": "reddit.com",
+      "count": 6,
+      "uniques": 4
+    },
+    {
+      "referrer": "com.reddit.frontpage",
+      "count": 4,
+      "uniques": 4
+    },
+    {
+      "referrer": "github.com",
+      "count": 2,
+      "uniques": 1
+    },
+    {
+      "referrer": "old.reddit.com",
+      "count": 1,
+      "uniques": 1
+    },
+    {
+      "referrer": "thermi.pages.dev",
+      "count": 1,
+      "uniques": 1
+    }
+  ]
+}
