@@ -213,11 +213,15 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", first, "--channel", "beta"], cancel);
         levers.Snapshot();
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
-        await pc.MustAsync($"{tool.Prepare()} && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}", cancel);
+        // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
+        await pc.MustAsync(
+            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Unattended}")}"
+                + $" && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
+            cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
         // The server and the holder alone run in the background, each's output to a pipe the shell reads once, so the shell ends.
         await pc.MustAsync(
-            $"{Container.Installs(tool.Image, tool.Python)} && mkfifo /tmp/served /tmp/held"
+            "mkfifo /tmp/served /tmp/held"
                 + $" && (python3 {Container.Work}/serve.py > /tmp/served 2>/dev/null < /dev/null &) && read -r _ < /tmp/served"
                 + $" && (python3 {Container.Work}/hold.py > /tmp/held 2>/dev/null < /dev/null &) && read -r _ < /tmp/held",
             cancel);
@@ -226,6 +230,8 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", next, "--channel", "beta"], cancel, Built.Newer);
         levers.Unfetched(next);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
+        // Updated unattended, as by dnf-automatic, with no one to confirm the repository's key, the PC takes the update.
+        var looked = await pc.RunAsync(tool.UpdateUnattended(next), cancel);
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         // The old service is gone, though a client held it, and the process that serves now is the new version's.
@@ -256,6 +262,7 @@ public sealed partial class PackageTests
         var keptFromOlder = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var heldOlder = tool.HeldRelease is { } again ? (await pc.MustAsync(again, cancel)).Trim() : null;
 
+        Assert.True(looked.Exit == 0, $"An unattended update: {looked.Out}{looked.Error}");
         Assert.StartsWith(next, newer, StringComparison.Ordinal);
         // apt found each of thermi's indexes by the hash the Release names, so a PC that read the offer before finds its own
         // still: it fell back from none. dnf has no such fallback to say.
