@@ -9,8 +9,7 @@ namespace Thermi.Tests.Acceptance;
 public sealed class WholeHeap;
 
 /// <summary>
-/// What .NET's bindings for macOS leave behind each second of the Mac's overlay, which only a full collection frees, is freed
-/// within minutes, so the overlay's memory stays flat however long it runs.
+/// The Mac overlay's memory stays flat however long it runs.
 /// </summary>
 [Collection(nameof(WholeHeap))]
 public sealed class HeapSweepTests
