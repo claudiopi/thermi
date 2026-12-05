@@ -25,7 +25,7 @@
     {
       "id": "A4",
       "covers": ["R1", "R2", "R5", "R6", "R9", "R15"],
-      "description": "Given thermi on Linux in a session of the test's own, under GNOME's Shell and under a wlroots compositor, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked, that program's \"End\" confirmed and the page's button to the system monitor pressed, with GNOME's System Monitor installed, which GNOME's Shell names its own and the wlroots compositor, naming no desktop, finds first, then the settings window opens on the busiest page with it first, it and its child end, and the desktop's system monitor starts.",
+      "description": "Given thermi on Linux as its user unit runs it, with systemd's watchdog, under GNOME's Shell in a session of the test's own, a system monitor of the test's own under the name of GNOME's, and a program of the test's own that runs a child and spins a core, when the CPU pill is clicked, the page's button to the system monitor pressed, and that program's \"End\" confirmed as the page asks it, then the settings window opens on the busiest page by CPU, its button starts the monitor GNOME's Shell names its own, neither the window nor the monitor gets the unit's notify socket or watchdog, the program is first by CPU among the test's own at a core's share, and it and its child end, the log saying each end; the page drawn, a desktop off GNOME and a real monitor in front are the release check's.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnLinux",
       "passes": false
     },

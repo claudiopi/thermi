@@ -8,14 +8,14 @@ They never touch the person's desktop: each compositor and process a test starts
 
 | Folder | What lives there |
 | --- | --- |
-| `Acceptance` | The tests spec 006's acceptance steps name, and spec 007's for the layer in the packages. |
+| `Acceptance` | The tests spec 006's acceptance steps name, spec 007's for the layer in the packages, and spec 015's for the busiest processes. |
 | `Desktops` | A headless desktop of the test's own, and what a person and the desktop do on it. |
 | `Desktops/Surfaces` | What a desktop off GNOME changes under a running overlay: a panel that starts later, a window gone full screen, a panel raised over it, the window manager's close, and overlays hidden and shown often; the overlay's menu there as GTK draws it; KDE Plasma's panel, what it holds and the colour it is painted in; and the room a compositor's answers to the panels' probe say they keep. |
 | `Desktops/X11` | The X servers the desktops run on, Xvfb and Xorg on its dummy driver, Xfce's desktop, and the pixel that tells when its screen shows what was drawn. |
 | `Frames` | thermi's Vulkan layer in a game of the tests' own, `presenter.c`, on Mesa's software driver, clients of the frames' socket that are no layer, and the game in front that the overlay and `thermi-cli` read on each compositor of the tests' own. |
 | `Gnome` | What thermi's GNOME Shell extension takes from the session's bus and the pointer, with a stand-in for thermi. |
 | `Hotkeys` | That every key a hotkey takes has its name on the Linux desktops, what a desktop off GNOME gives of them, and that a portal's answer goes on on the GLib main loop. |
-| `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own. |
+| `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own, and a program of the test's own that spins a core. |
 | `Readers` | The service's readers over trees made for hardware the recorded PCs lack. |
 | `Scripts` | The CI's plan on Linux, where its job runs it. |
 | `Tray` | What thermi's tray icons take from the session's bus, with a tray of the test's own. |
