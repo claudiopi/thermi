@@ -30,6 +30,9 @@ public enum UpdateLineKind
 
     /// <summary>The system's package manager updates thermi, as on Linux, from thermi's repository or the AUR.</summary>
     FromSystem,
+
+    /// <summary>A build with no channel found a newer release on GitHub, <see cref="UpdateLine.Version"/>, which About links to.</summary>
+    Released,
 }
 
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
@@ -44,7 +47,10 @@ public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? 
     public bool Repository { get; init; }
 }
 
-/// <summary>The one line About shows on updates; nothing else ever shows one, since an update is meant to go unseen.</summary>
+/// <summary>
+/// The one line About shows on updates; nothing else ever shows one, since an update is meant to go unseen, but the menus'
+/// row of a newer release in a build with no channel (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+/// </summary>
 public static class UpdateStatus
 {
     /// <summary>How long checks may fail before About says so: long enough for a trip, short enough to notice a proxy.</summary>
@@ -60,7 +66,7 @@ public static class UpdateStatus
     public static UpdateLine Of(UpdatePolicy policy, UpdateState state, DateTimeOffset now, DateTimeOffset? asked = null)
     {
         var beta = policy.Channel == Manifest.Beta;
-        if (!policy.Built)
+        if (!policy.Built && !policy.Tells)
         {
             return new UpdateLine(UpdateLineKind.NotUpdating, Beta: false);
         }
@@ -73,6 +79,11 @@ public static class UpdateStatus
         if (policy.OffAtInstall)
         {
             return new UpdateLine(UpdateLineKind.OffAtInstall, beta);
+        }
+
+        if (!policy.Built)
+        {
+            return new UpdateLine(UpdateLineKind.NotUpdating, Beta: false);
         }
 
         if (asked is { } ask && now >= ask && now - ask < CheckWait && (state.LastCheck is not { } check || check < ask - UpdateSchedule.AskEvery))
@@ -110,6 +121,7 @@ public static class UpdateStatus
             UpdateLineKind.Checking => texts.Of(WindowText.UpdatesChecking),
             UpdateLineKind.CheckedNow => texts.Of(WindowText.UpdatesCheckedNow),
             UpdateLineKind.FromSystem => texts.Of(WindowText.UpdatesFromSystem),
+            UpdateLineKind.Released => texts.Format(numbers, WindowText.UpdatesReleased, line.Version),
             _ => throw new ArgumentOutOfRangeException(nameof(line), line.Kind, null),
         };
         return line.Beta ? texts.Format(numbers, WindowText.UpdatesBeta, said) : said;

@@ -53,6 +53,13 @@
     <AssemblyMetadata Include="ThermiUpdatesTeam" Value="$(ThermiUpdatesTeam)" />
   </ItemGroup>
 
+  <!-- Whether thermi asks GitHub once a day for its latest release, to tell a newer one
+       (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): only the release workflow sets it, so the tests, the
+       CI and a build from source never reach GitHub. -->
+  <ItemGroup Condition="'$(ThermiTellsReleases)' == 'true'">
+    <AssemblyMetadata Include="ThermiTellsReleases" Value="true" />
+  </ItemGroup>
+
   <!-- A build that can be made to crash, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md):
        thermi, given crash-test, throws, and the service faults in native code on control code 200, which any
        interactive user may send. The CrashTest switch of scripts/install.ps1 builds one; every publish that ships, the

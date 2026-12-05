@@ -4,11 +4,13 @@ using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Painting;
 using Thermi.App.Processes;
+using Thermi.App.Releases;
 using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
+using Thermi.Core.Releases;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Cli.Agents;
@@ -201,7 +203,8 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public Task<FixAnswer> Fix(HostFix fix) => _fixes.Take(fix);
 
-    public UpdateLine Updates() => new(UpdateLineKind.NotUpdating, Beta: false);
+    public UpdateLine Updates() =>
+        ReleaseNotice.Line(new(UpdateLineKind.NotUpdating, Beta: false), ReleaseAsk.Newer(ReleaseAsk.MacChannel, ReleaseAsk.MacTurnedOff()));
 
     public void CheckUpdates()
     {

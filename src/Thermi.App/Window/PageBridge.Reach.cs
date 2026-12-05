@@ -2,6 +2,7 @@ using Thermi.App.Logging;
 using Thermi.Core.Bridge;
 using Thermi.Core.Frames;
 using Thermi.Core.Processes;
+using Thermi.Core.Releases;
 
 namespace Thermi.App.Window;
 
@@ -31,7 +32,12 @@ internal partial class PageBridge
 
     public Task Open(Opened what)
     {
-        var target = LinkOf(what, _start.SettingsPath, _host.Desktop.Os == HostOs.Linux);
+        var target = LinkOf(what, _start.SettingsPath, _host.Desktop.Os == HostOs.Linux, Released);
+        if (target is null)
+        {
+            return Task.CompletedTask;
+        }
+
         if (what == Opened.Notices && File.Exists(target))
         {
             _host.OpenText(target, NoticesOnline(Version), _start.Log);
@@ -58,8 +64,12 @@ internal partial class PageBridge
 
     private static string NoticesOnline(string version) => $"{Repository}/blob/{(Tagged(version) ? "v" + version : "main")}/{Notices}";
 
-    private static string LinkOf(Opened what, string settingsPath, bool linux) => what switch
+    // The newer release About tells of now, whose page alone its link opens; none once the line no longer tells one.
+    private Uri? Released() => _host.Updates() is { Kind: Core.Updates.UpdateLineKind.Released, Version: { } newer } ? ReleaseNotice.Page(newer) : null;
+
+    private static string? LinkOf(Opened what, string settingsPath, bool linux, Func<Uri?> released) => what switch
     {
+        Opened.Release => released()?.AbsoluteUri,
         Opened.SettingsFile => settingsPath,
         Opened.AgentsLog => AgentsLog.Newest(ThermiLog.AgentsPath),
         Opened.Source => Repository,

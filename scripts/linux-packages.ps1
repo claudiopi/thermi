@@ -35,6 +35,10 @@ levers (scripts/updates.ps1) given its packages sign with it.
 Where the update channels are served, ending in /v1/, as the Windows build's -UpdatesFrom: the repositories are under
 its linux/. Without one, the repository the packages add is the one scripts/updates.ps1 serve answers on this PC.
 
+.PARAMETER TellsReleases
+A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the release workflow's alone. Packing
+again From tarballs builds nothing, so it keeps what their build was.
+
 .PARAMETER NoRepository
 Packages that add no repository, for a preview a person installs by hand: their updates come from no channel, and the
 AUR's PKGBUILD takes the tarballs beside it. A repository of 127.0.0.1 would fail every apt update on a PC that serves none.
@@ -52,6 +56,7 @@ param(
     [string]$From,
     [string]$Key,
     [string]$UpdatesFrom = 'http://127.0.0.1:8765/v1/',
+    [switch]$TellsReleases,
     [switch]$NoRepository,
     [ValidateSet('stable', 'beta')]
     [string]$Channel = 'stable',
@@ -87,12 +92,13 @@ function Write-Text([string]$Text, [string]$Path, [string]$Mode = '644') {
 function Copy-Text([string]$From, [string]$To, [string]$Mode = '644') { Write-Text (Get-Content $From -Raw) $To $Mode }
 
 function Publish-Build([string]$Rid, [string]$Lib) {
+    $told = @(if ($TellsReleases) { '-p:ThermiTellsReleases=true' })
     foreach ($project in 'Thermi.Sensors.Linux', 'Thermi.Linux') {
         # The packages' versions as the lock file holds them, as the Windows build's are.
         dotnet restore (Join-Path $root 'src' $project) --locked-mode -p:SelfContained=true --nologo -v quiet
         if ($LASTEXITCODE -ne 0) { throw "Restoring $project failed." }
         dotnet publish (Join-Path $root 'src' $project) -c Release -r $Rid --self-contained --no-restore -o $Lib -p:Version=$Version -p:DebugType=none `
-            --nologo -v quiet
+            --nologo -v quiet @told
         if ($LASTEXITCODE -ne 0) { throw "Publishing $project for $Rid failed." }
     }
     # What a build leaves beside the programs, which runs nothing.

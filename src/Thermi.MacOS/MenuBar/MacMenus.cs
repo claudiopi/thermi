@@ -133,6 +133,12 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
 
     public void RequestPaint() => parts.RequestPaint();
 
+    public void Open(Uri page)
+    {
+        using var url = new NSUrl(page.AbsoluteUri);
+        _ = NSWorkspace.SharedWorkspace.OpenUrl(url);
+    }
+
     public void Dispose() => _shown?.Dispose();
 
     private NSMenu Built(IReadOnlyList<MenuRow> rows, MenuPlace place, int? overlay, bool submenu)

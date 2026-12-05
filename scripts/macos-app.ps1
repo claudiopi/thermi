@@ -39,6 +39,9 @@ takes only apps of the Developer ID's team, which it names as ThermiUpdatesTeam 
 .PARAMETER UpdatesKeys
 The folder with the channels' public keys, release.pub.pem and backup.pub.pem.
 
+.PARAMETER TellsReleases
+A build that asks GitHub for thermi's latest release, as scripts/publish.ps1's: the release workflow's alone.
+
 .PARAMETER Output
 Where the .dmg, the zip and the tap go.
 #>
@@ -48,6 +51,7 @@ param(
     [switch]$DeveloperId,
     [string]$UpdatesFrom,
     [string]$UpdatesKeys,
+    [switch]$TellsReleases,
     [string]$Output = (Join-Path $PSScriptRoot '..' 'artifacts' 'macos')
 )
 
@@ -62,13 +66,14 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Version) {
     $Version = @(([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
 }
-$channel = @()
+$metadata = @()
 if ($UpdatesFrom) {
     if (-not $DeveloperId) { throw 'A build that updates itself takes only apps of its Developer ID''s team: give -DeveloperId.' }
     if (-not $UpdatesKeys) { throw 'A build that checks for updates needs the folder with the channel''s public keys.' }
-    $channel = "-p:ThermiUpdatesFrom=$UpdatesFrom", "-p:ThermiUpdatesKey=$(Get-PublicKey $UpdatesKeys release.pub.pem)",
+    $metadata = "-p:ThermiUpdatesFrom=$UpdatesFrom", "-p:ThermiUpdatesKey=$(Get-PublicKey $UpdatesKeys release.pub.pem)",
         "-p:ThermiUpdatesBackupKey=$(Get-PublicKey $UpdatesKeys backup.pub.pem)", "-p:ThermiUpdatesTeam=$($secrets.APPLE_TEAM_ID)"
 }
+if ($TellsReleases) { $metadata += '-p:ThermiTellsReleases=true' }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
 $stage = Join-Path $root 'artifacts' 'macos-build' $Version
@@ -85,7 +90,7 @@ function Build-App {
     # (scripts/macos-coverage.ps1), which an incremental build would keep.
     Remove-Item $built -Recurse -Force -ErrorAction Ignore
     Invoke-Native 'Restoring Thermi.MacOS' { dotnet restore $project @locked }
-    Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @channel }
+    Invoke-Native 'Building thermi.app' { dotnet build $project -c Release --no-restore --nologo -v quiet "-p:Version=$Version" @metadata }
     # ditto keeps the bundle's links, modes and extended attributes, which cp does not all keep.
     Invoke-Native 'Copying thermi.app' { ditto $built $app }
     # What ships is never the tests' measured build, by its metadata, nor holds what their measured runs put in the bundle:
@@ -104,7 +109,7 @@ function Build-App {
 function Publish-Helpers {
     $properties = "-p:Version=$Version", '-p:PublishSingleFile=true', '-p:DebugType=none', '-p:PublishDocumentationFile=false',
         '-p:PublishReferencesDocumentationFiles=false'
-    $properties += $channel
+    $properties += $metadata
     foreach ($project in 'Thermi.Sensors.MacOS', 'Thermi.MacOS.Cli') {
         $path = Join-Path $root 'src' $project
         $published = Join-Path $stage $project

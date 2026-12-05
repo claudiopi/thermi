@@ -1,19 +1,19 @@
 # 016. A new version is out
 
-**Status**: draft
+**Status**: approved
 
 **Budget**: 20 .NET and 1 page cases
 
-thermi 0.9 updates nothing by itself: its builds name no update channel (spec 004), and the Linux repositories are not turned on yet. Whoever installs it never learns that a newer version came out. Its owner asked on 2026-12-05 for thermi to "say there is a new version and that it is on GitHub" ("que diga que hay una nueva versión y que está en GitHub"). This spec makes a release build with no channel ask GitHub once a day for thermi's latest release, and, when it is newer than the one running, say so in thermi's menus and in About as a link to its release page. It downloads and installs nothing. Once a PC has a channel, the channel wins and this stays quiet, as `docs/adr/0040-a-new-version-is-told-from-githubs-releases.md` decides.
+thermi 0.9 updates nothing by itself: its builds name no update channel (spec 004), and the Linux repositories are not turned on yet. Whoever installs it never learns that a newer version came out. Its owner asked on 2026-12-05 for thermi to "say there is a new version and that it is on GitHub" ("que diga que hay una nueva versión y que está en GitHub"). This spec makes a release build with no channel ask GitHub once a day for thermi's latest release, and, when it is newer than the one running, say so in thermi's menus and in About as a link to its release page. It downloads and installs nothing. Its owner approved it on 2026-12-05, first for 0.9.4: "el aviso de versión nueva tenemos que sacarlo ya. Lo antes posible ... porque la versión nueva, si uno la ve, puede bajársela ya" (the notice must ship as soon as possible, since whoever sees the new version can download it right away). Once a PC has a channel, the channel wins and this stays quiet, as `docs/adr/0040-a-new-version-is-told-from-githubs-releases.md` decides.
 
 ## Requirements
 
 ### When thermi asks
 
-- R1. Only a release build asks: one built by the release workflow, which names GitHub's repository of thermi's releases in its metadata. A build from source, the CI's and `scripts/install.ps1`'s never ask.
+- R1. Only a release build asks: one built from a tag by `.github/workflows/preview.yml` or `release.yml`, which say so in its metadata. A build from source, the CI's and `scripts/install.ps1`'s never ask.
 - R2. The overlay's process asks, never the sensor service, the settings window or `thermi-cli`: 5 minutes after it starts, then at most once every 24 hours, timed from the last ask whether it worked or not. The time of the last ask and the version it found are kept in a file in the person's own folder, so a restart or a second overlay process asks no sooner.
 - R3. A PC whose updates come from a channel never asks: on Windows a build given an update channel (spec 004), on Linux a package whose repository file is there or one from the AUR, on a Mac a build signed for updates. About's line there stays as spec 004 says.
-- R4. The choice that turns update checks off turns the asks off: on Windows the policy's `Updates` = 0, or the install's (spec 004, R7 and R36), and About's "Turn on updates" turns them back on (spec 004, R37); on Linux `THERMI_UPDATES=0` in the overlay's environment; on a Mac `Updates` = 0 in thermi's defaults. Turned off, thermi asks nothing and shows nothing it found before.
+- R4. The choice that turns update checks off turns the asks off: on Windows the policy's `Updates` = 0, or the install's (spec 004, R7 and R36), and About's "Turn on updates" turns them back on (spec 004, R37); on Linux `THERMI_UPDATES=0` in the overlay's environment; on a Mac `autoUpdates` = false in the service's `update/state.json`, where spec 017's switch keeps it. Turned off, thermi asks nothing and shows nothing it found before.
 - R5. An ask is one HTTPS GET of `https://api.github.com/repos/claudiopi/thermi/releases/latest`, with no query, cookie, token or identifier, `thermi` as the whole User-Agent and GitHub's JSON as its Accept, given 30 seconds. An answer that is not a 200, is longer than 1 MB, is not JSON, or whose `tag_name` is no version tells nothing, and what was found before stays.
 
 ### What the person sees
@@ -31,8 +31,8 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
 | --- | --- |
 | `src/Thermi.Core/Updates` | Pure and table-tested: whether to ask now, from the build, the channel, the choice and the last ask; what an answer of GitHub's says, read with a size cap; the release page's address made from a version. |
 | `src/Thermi.App` | The ask, the only new file listed in `RepoRulesTests`' network rule and in `docs/PRIVACY.md`; the file of the last ask, written as the person; the timer, on the injected `TimeProvider`. |
-| Each host | Reads its choice and its channel, as About reads them today: `UpdatePolicy` on Windows, `THERMI_UPDATES` and `SystemRepository` on Linux, thermi's defaults and the build's signing on a Mac. Its menus take the version found as `MenuState`'s, which replaces `UpdateReady`, always false today; About takes the page's address through `WindowFacts`. |
-| `Directory.Build.props`, `.github/workflows/release.yml` | `ThermiReleasesFrom`, empty by default, named in the metadata only by the release workflow's builds of every OS; the CI's MSI is checked to name none, as it is for `ThermiUpdatesFrom`. |
+| Each host | Reads its choice and its channel, as About reads them today: `UpdatePolicy` on Windows, `THERMI_UPDATES` and `SystemRepository` on Linux, the service's `update/state.json` and the build's channel on a Mac. Its menus take the version found as `MenuState`'s, which replaces `UpdateReady`, always false today; About takes the page's address through `WindowFacts`. |
+| `Directory.Build.props`, `.github/workflows/release.yml` | `ThermiTellsReleases`, empty by default, named in the metadata only by the tag's builds of every OS, in `preview.yml` and `release.yml`; the CI's MSI is checked to name none, as it is for `ThermiUpdatesFrom`. |
 | `src/Thermi.Installer` | The first page's box shown in a build that names the releases too, with its line. |
 
 **The file.** `release.json`, in `%LOCALAPPDATA%\thermi` on Windows, `~/.local/state/thermi` on Linux and `~/Library/Application Support/thermi` on a Mac. About, in the window's process, reads it as it opens.

@@ -100,7 +100,9 @@ jobs:
           PROCESSOR: ${{ matrix.processor }}
         run: |
           . ./scripts/publish.ps1
-          Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION
+          # Every tag's build tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+          Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION -TellsReleases
+          if (-not (Test-Metadata "artifacts/preview-$env:PROCESSOR" 'ThermiTellsReleases')) { throw 'The release build does not tell of newer releases.' }
           Assert-NoCrashTest "artifacts/preview-$env:PROCESSOR"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -186,7 +188,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -NoRepository -Output out
+          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -NoRepository -TellsReleases -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # The packages alone: out/key holds the run's secret key too.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -233,7 +235,7 @@ jobs:
           if (-not $signed -and $env:STABLE -eq 'true') { '::error::A release''s Mac app goes out notarized: the repository has no MACOS_CERT_P12.'; exit 1 }
           if (-not $signed) { '::notice::The Mac''s app goes out signed ad hoc: the repository has no MACOS_CERT_P12.' }
           "signed=$signed".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out @(if ($signed) { '-DeveloperId' })
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out -TellsReleases @(if ($signed) { '-DeveloperId' })
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh

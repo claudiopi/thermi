@@ -47,6 +47,7 @@ public enum WindowText
     AboutVersion,
     UpdatesNotUpdating,
     UpdatesFromSystem,
+    UpdatesReleased,
     UpdatesTurnedOff,
     UpdatesOffAtInstall,
     TurnUpdatesOn,

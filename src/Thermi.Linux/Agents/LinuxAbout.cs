@@ -1,5 +1,7 @@
+using Thermi.App.Releases;
 using Thermi.Core.Agents;
 using Thermi.Core.Install;
+using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 
 namespace Thermi.Linux.Agents;
@@ -25,10 +27,17 @@ internal static class LinuxAbout
 
     public static bool Installed => AppContext.BaseDirectory.StartsWith(InstallFolder, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Whether the person turned off the asks of GitHub for a newer release, which a PC with no repository of thermi's makes
+    /// (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+    /// </summary>
+    public static bool NoticeOff() => Environment.GetEnvironmentVariable(ReleaseNotice.LinuxSwitch) == "0";
+
     public static UpdateLine Updates()
     {
         var (apt, dnf) = (Text(AptSources), Text(DnfRepo));
-        return SystemRepository.Line(Read(apt, dnf), apt, dnf);
+        var about = Read(apt, dnf);
+        return ReleaseNotice.Line(SystemRepository.Line(about, apt, dnf), ReleaseAsk.Newer(channel: about.Updates is not null, NoticeOff()));
     }
 
     public static AboutFacts Read() => Read(Text(AptSources), Text(DnfRepo));

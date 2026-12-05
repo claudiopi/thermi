@@ -91,11 +91,11 @@ public sealed class MenuTests
         "looks",
         "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
         $"Settings* | {Graph} Look Look Look+ Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
-    // An update ready; and a desktop whose overlay cannot reach the clipboard offers no copy of it.
+    // A desktop whose overlay cannot reach the clipboard offers no copy of it.
     [InlineData(
         "{}",
-        "update nocopy",
-        "Settings* Busiest Vertical ClickThrough Lock HideOverlays Update | Exit",
+        "nocopy",
+        "Settings* Busiest Vertical ClickThrough Lock HideOverlays | Exit",
         $"Settings* | {Graph} Vertical {Size} Lock | Busiest | HideOverlays | Exit")]
     // On a pill: of several, on the taskbar or the desktop, it can be separated; not the overlay's only pill, nor while the
     // overlay is hidden or locked, which a hold to lift the pill is not either; once no other overlay fits, grayed with why.
@@ -169,8 +169,7 @@ public sealed class MenuTests
             FileBroken: words.Contains("broken"),
             Service: words.Contains("stopped") ? ServiceState.Stopped : ServiceState.Running,
             SinceGesture: gesture,
-            SavedLooks: words.Contains("looks") ? [new StyleConfig { Name = "Night" }, new StyleConfig(Gap: 2) { Name = "Ocean" }] : [],
-            UpdateReady: words.Contains("update"))
+            SavedLooks: words.Contains("looks") ? [new StyleConfig { Name = "Night" }, new StyleConfig(Gap: 2) { Name = "Ocean" }] : [])
         {
             Screens = words.Contains("taskbar") ? [Pc] : [],
             CanCopy = !words.Contains("nocopy"),
@@ -252,7 +251,7 @@ public sealed class MenuTests
     [Fact]
     public void GraphsAndSizesChoicesAreRadios()
     {
-        var rows = Menus.OfOverlay(ThermiConfig.New, 0, new MenuState(false, false, ServiceState.Running, null, [], false), null);
+        var rows = Menus.OfOverlay(ThermiConfig.New, 0, new MenuState(false, false, ServiceState.Running, null, []), null);
         Assert.Equal("Auto+ None Bars Line | 75 100+ 125 150 200", Describe([.. rows.SelectMany(row => row.Entries.Prepend(row)).Where(row => row.Radio)]));
     }
 

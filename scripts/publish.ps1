@@ -28,13 +28,15 @@ function Get-Processor {
 
 # Self-contained, with ReadyToRun for the processor, so both start with little left to compile. A build given a
 # channel's address and keys checks it for updates; one given signers, SHA-256 certificate thumbprints separated by
-# semicolons, takes only versions whose catalog one of them signed. -CrashTest makes one that can be made to crash, for
-# the release check "A crash report", which Assert-NoCrashTest keeps out of every release and update.
+# semicolons, takes only versions whose catalog one of them signed. -TellsReleases makes the release workflow's, which asks
+# GitHub for thermi's latest release. -CrashTest makes one that can be made to crash, for the release check "A crash
+# report", which Assert-NoCrashTest keeps out of every release and update.
 function Publish-Thermi([string]$Out, [string]$Processor, [string]$Version, [string]$UpdatesFrom, [string]$UpdatesKeys, [string]$Signers,
-    [switch]$CrashTest) {
+    [switch]$TellsReleases, [switch]$CrashTest) {
     $root = Split-Path $PSScriptRoot -Parent
     $properties = @('-p:DebugType=none', '-p:PublishDocumentationFile=false', '-p:PublishReferencesDocumentationFiles=false')
     if ($Version) { $properties += "-p:Version=$Version" }
+    if ($TellsReleases) { $properties += '-p:ThermiTellsReleases=true' }
     if ($CrashTest) { $properties += '-p:ThermiCrashTest=true' }
     if ($UpdatesFrom) {
         if (-not $UpdatesKeys) { throw 'A build that checks for updates needs the folder with the channel''s public keys.' }
@@ -121,11 +123,18 @@ function Assert-NoCrashTest([string]$Folder) {
     if (Test-CrashTest $Folder) { throw "The build in $Folder can be made to crash (ThermiCrashTest), so it never ships." }
 }
 
+# What the first page's box of updates turns off in the build in $Folder: the checks of the channel it names, or with
+# none the asks of GitHub's releases it tells; with neither, no box shows, as nothing is there to turn off.
+function Get-UpdatesBox([string]$Folder) {
+    if (Test-Metadata $Folder 'ThermiUpdatesFrom') { 'channel' } elseif (Test-Metadata $Folder 'ThermiTellsReleases') { 'releases' } else { 'no' }
+}
+
 # The MSI of the version published in $Folder, which Windows Installer takes only with a version of numbers alone:
-# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md). A build given a channel gets the
-# box of updates on its first page, which -Updates $true forces, for the CI to build it from a build with none.
+# per machine, or with -PerUser the per-user one (docs/adr/0016-admin-on-demand.md). Its first page has the box of
+# updates that Get-UpdatesBox finds, which -Updates channel or releases forces, for the CI to build each from a build with
+# neither.
 function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [string]$Out, [switch]$PerUser,
-    [bool]$Updates = (Test-Metadata $Folder 'ThermiUpdatesFrom')) {
+    [ValidateSet('channel', 'releases', 'no')][string]$Updates = (Get-UpdatesBox $Folder)) {
     Assert-Notices $Folder
     $root = Split-Path $PSScriptRoot -Parent
     $numbers = ($Version -split '-')[0]
@@ -137,7 +146,7 @@ function Build-Msi([string]$Folder, [string]$Processor, [string]$Version, [strin
     # Built whole each time, so the other scope's build in obj\ is never taken for this one's.
     dotnet build $project -c Release -o $built --no-incremental --no-restore --nologo -v quiet "-p:Platform=$Processor" `
         "-p:ThermiVersion=$Version" "-p:ThermiMsiVersion=$numbers" "-p:ThermiPublishDir=$([IO.Path]::GetFullPath($Folder))\" "-p:ThermiScope=$scope" `
-        "-p:ThermiUpdates=$(if ($Updates) { 'yes' } else { 'no' })"
+        "-p:ThermiUpdates=$Updates"
     if ($LASTEXITCODE -ne 0) { throw "Building the $scope MSI of $Version for $Processor failed." }
     Copy-Item (Join-Path $built "thermi-$Version-$Processor$suffix.msi") $Out -Force
 }

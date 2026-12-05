@@ -74,6 +74,9 @@ export interface FakeState {
   updatesOff: boolean;
   /** Whether the system's package manager brings the updates, from the repository thermi's package added. */
   repository: boolean;
+  /** The newer release C# found on GitHub, which About links to, or null; and each link the page opened. */
+  released: string | null;
+  opened: string[];
   /** The AI agents section as C# words it: the setups for thermi-cli, and the last changes agents made. */
   agents: AgentsView;
   heldHotkeys: string[];

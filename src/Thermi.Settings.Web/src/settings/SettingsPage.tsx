@@ -132,7 +132,13 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
           <LinkButton onClick={() => void bridge()?.open('notices')}>{t('WindowText.ThirdPartyNotices')}</LinkButton>
           <LinkButton onClick={showTips}>{t('WindowText.ShowTipsAgain')}</LinkButton>
         </div>
-        <div className="t-about-license">{about?.updates}</div>
+        {about?.release === true ? (
+          <div>
+            <LinkButton onClick={() => void bridge()?.open('release')}>{about.updates}</LinkButton>
+          </div>
+        ) : (
+          <div className="t-about-license">{about?.updates}</div>
+        )}
         {about?.restart === true && (
           <div>
             <Button kind="accent" onClick={() => void bridge()?.restartToUpdate()}>
