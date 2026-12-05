@@ -12,7 +12,8 @@ internal static class Screen
     // A plain window of its own app, which says "shown" once the window server shows it, in front and focused, or once it
     // is full screen, in a Space of its own, as an app's full screen is; "click" for each click it gets, and "key" and the
     // key's code for each key. At a level above the overlays' it lets the pointer through, as a notification or a cursor
-    // highlighter does.
+    // highlighter does. Going full screen, it says each step AppKit tells it, "visible" or "occluded", "focused", "entering" and
+    // "refused", for a wait that runs out to say how far it got.
     private const string Window = """
         ObjC.import('Cocoa');
         function run(argv) {
@@ -25,8 +26,13 @@ internal static class Screen
             'mouseDown:': { types: ['void', ['id']], implementation: () => console.log('click') },
             'acceptsFirstResponder': { types: ['bool', []], implementation: () => true },
             'keyDown:': { types: ['void', ['id']], implementation: key => console.log(`key ${key.keyCode}`) } } });
+          const step = what => { if (full) { console.log(what); } };
+          const occlusion = n => { const on = n.object.occlusionState & 2; if (!full && on) { say(); } else { step(on ? 'visible' : 'occluded'); } };
           ObjC.registerSubclass({ name: 'Seen', superclass: 'NSObject', protocols: ['NSWindowDelegate'], methods: {
-            'windowDidChangeOcclusionState:': { types: ['void', ['id']], implementation: n => { if (!full && (n.object.occlusionState & 2)) { say(); } } },
+            'windowDidChangeOcclusionState:': { types: ['void', ['id']], implementation: occlusion },
+            'windowDidBecomeKey:': { types: ['void', ['id']], implementation: () => step('focused') },
+            'windowWillEnterFullScreen:': { types: ['void', ['id']], implementation: () => step('entering') },
+            'windowDidFailToEnterFullScreen:': { types: ['void', ['id']], implementation: () => step('refused') },
             'windowDidEnterFullScreen:': { types: ['void', ['id']], implementation: () => say() } } });
           const top = $.NSScreen.mainScreen.frame.size.height;
           const window = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(x, top - y - height, width, height), 15, 2, false);
@@ -231,8 +237,19 @@ internal static class Screen
         await File.WriteAllTextAsync(script, Window, cancel).ConfigureAwait(false);
         string[] args = [script, .. new[] { area.X, area.Y, area.Width, area.Height, fullScreen ? 1 : 0, level }.Select(each => $"{each}")];
         var window = session.Start("osascript", ["-l", "JavaScript", .. args]);
-        await window.Error.NextAsync(line => line == "shown", cancel).ConfigureAwait(false);
-        return window;
+        string said;
+        try
+        {
+            said = await window.Error.FirstAsync(line => line is "shown" or "refused", cancel).ConfigureAwait(false);
+        }
+        catch (TimeoutException late)
+        {
+            // The CI's summary keeps only a failure's first line, so what the window said goes on it.
+            var steps = window.Error.Text is { Length: > 0 } text ? text.ReplaceLineEndings(", ") : "nothing";
+            throw new TimeoutException($"The window was never shown; it said {steps}.", late);
+        }
+
+        return said == "shown" ? window : throw new InvalidOperationException("AppKit refused the window full screen.");
     }
 
     /// <summary>The pid of the app in front, which has the keyboard's focus, as <c>lsappinfo</c> says it.</summary>
