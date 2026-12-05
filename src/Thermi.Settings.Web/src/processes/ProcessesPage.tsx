@@ -299,7 +299,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
           </h2>
           <p className="t-subtitle">{t('ProcessText.ProcessesHint')}</p>
         </div>
-        {monitor !== null && <Button onClick={() => void bridge()?.openSystemMonitor()}>{t(monitorTexts[monitor])}</Button>}
+        {monitor !== null && <Button id="t-system-monitor" onClick={() => void bridge()?.openSystemMonitor()}>{t(monitorTexts[monitor])}</Button>}
       </div>
       {view === undefined ? null : view === null ? (
         <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>

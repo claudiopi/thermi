@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.Versioning;
 
 // What these tests start, compositors, sockets and the service's files, is Linux's alone.
@@ -12,8 +13,8 @@ namespace Thermi.Linux.Tests;
 /// desktop's look (<see cref="Window.PortalTests.WatchAsync"/>), its link to the overlay
 /// (<see cref="Window.OverlayLinkTests.AnswerAsTheWindowAsync"/>, <see cref="Window.OverlayLinkTests.SendAsTheWindow"/>), its
 /// map's monitors (<see cref="Acceptance.GestureTests.SayWindowMap"/>), thermi's notices with a choice that fails
-/// (<see cref="Tray.NoticeClickTests.ClickTwice"/>), or the window asking the overlay for its hotkeys
-/// (<see cref="Acceptance.DesktopTests.AskHotkeyStatus"/>).
+/// (<see cref="Tray.NoticeClickTests.ClickTwice"/>), the window asking the overlay for its hotkeys
+/// (<see cref="Acceptance.DesktopTests.AskHotkeyStatus"/>), or a busy program of the test's own (<see cref="Processes.Spinner.Run"/>).
 /// </summary>
 [ExcludeFromCodeCoverage(Justification = "The entry point, which xunit would generate")]
 internal static class Program
@@ -25,34 +26,14 @@ internal static class Program
             return await TheSdk.AnswerAsync().ConfigureAwait(false);
         }
 
-        if (args is [Window.PortalTests.Watch])
-        {
-            return Window.PortalTests.WatchAsync();
-        }
-
         if (args is [Window.OverlayLinkTests.Linked, var what, .. var thermi] && thermi.Length < 2)
         {
             return await Window.OverlayLinkTests.AnswerAsTheWindowAsync(what, thermi.FirstOrDefault()).ConfigureAwait(false);
         }
 
-        if (args is [Window.OverlayLinkTests.Sends, var count])
+        if (Run(args) is { } ran)
         {
-            return Window.OverlayLinkTests.SendAsTheWindow(int.Parse(count, System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        if (args is [Tray.NoticeClickTests.Clicks])
-        {
-            return Tray.NoticeClickTests.ClickTwice();
-        }
-
-        if (args is [Acceptance.GestureTests.WindowMap])
-        {
-            return Acceptance.GestureTests.SayWindowMap();
-        }
-
-        if (args is [Acceptance.DesktopTests.HotkeyStatus])
-        {
-            return Acceptance.DesktopTests.AskHotkeyStatus();
+            return ran;
         }
 
         return args.Any(arg => arg is "--server" or "--internal-msbuild-node")
@@ -60,4 +41,16 @@ internal static class Program
                 .ConfigureAwait(false)
             : await Xunit.Runner.InProc.SystemConsole.ConsoleRunner.Run(args).ConfigureAwait(false);
     }
+
+    // Each use that runs to its end on this thread, or null for none.
+    private static int? Run(string[] args) => args switch
+    {
+        [Window.PortalTests.Watch] => Window.PortalTests.WatchAsync(),
+        [Window.OverlayLinkTests.Sends, var count] => Window.OverlayLinkTests.SendAsTheWindow(int.Parse(count, CultureInfo.InvariantCulture)),
+        [Tray.NoticeClickTests.Clicks] => Tray.NoticeClickTests.ClickTwice(),
+        [Acceptance.GestureTests.WindowMap] => Acceptance.GestureTests.SayWindowMap(),
+        [Acceptance.DesktopTests.HotkeyStatus] => Acceptance.DesktopTests.AskHotkeyStatus(),
+        [Processes.Spinner.Spin] => Processes.Spinner.Run(),
+        _ => null,
+    };
 }

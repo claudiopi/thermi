@@ -19,7 +19,7 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 ## B4. The page
 
 - [ ] T4. The settings window's "Busiest processes" page, its texts in English and Spanish, sorted by a column's header, the person's apart from what they may not end, a shell's processes joined in a row that opens, End and End all with a dialog; `BusiestClick`'s wait for the double-click time; "Processes…" in thermi's menu and each overlay's, and the page's button to the OS's own monitor; `thermi settings --processes` (R1, R2, R5, R6, R9). Left: A3's test, past its skip.
-- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). Left: A4's and A5's tests, past their skips, each opening the OS's monitor from the page; A4's also proves the window the overlay's unit starts gets none of the unit's `NOTIFY_SOCKET` or watchdog variables, which the menu's monitor proved before.
+- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). A4 proves it on Linux under GNOME's Shell, with thermi run by its user unit, from the CPU pill's click to the window on the busiest page and the system monitor its button starts, neither of which gets the unit's `NOTIFY_SOCKET` or watchdog variables; the page drawn, a desktop off GNOME and a real monitor in front are left to `docs/RELEASES.md`'s "The busiest processes". Left: A5's test, past its skip, opening Activity Monitor from the page.
 
 ## B5. The agents
 
