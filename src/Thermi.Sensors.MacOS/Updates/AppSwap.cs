@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Thermi.Core.Updates;
-using Thermi.MacOS.Cli.Native;
 using Thermi.Sensors.MacOS.Native;
 
 namespace Thermi.Sensors.MacOS.Updates;

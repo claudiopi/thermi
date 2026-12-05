@@ -5,7 +5,6 @@ using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Releases;
 using Thermi.Core.Updates;
-using Thermi.MacOS.Cli.Native;
 using Thermi.Sensors.MacOS.Updates;
 
 namespace Thermi.MacOS.Updates;

@@ -36,7 +36,7 @@
     <Compile Include="..\Thermi.MacOS.Cli\Native\Paths.cs" Link="Native\Paths.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Native\User.cs" Link="Native\User.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Sensors\MacSocketFeed.cs" Link="Sensors\MacSocketFeed.cs" />
-    <Compile Include="..\Thermi.MacOS.Cli\Native\AppOwner.cs" Link="Native\AppOwner.cs" />
+    <Compile Include="..\Thermi.Sensors.MacOS\Updates\AppOwner.cs" Link="Updates\AppOwner.cs" />
     <Compile Include="..\Thermi.Sensors.MacOS\Updates\MacUpdateBuild.cs" Link="Updates\MacUpdateBuild.cs" />
     <BundleResource Include="thermi.icns" />
     <ProjectReference Include="..\Thermi.App\Thermi.App.csproj" />

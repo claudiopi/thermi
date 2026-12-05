@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
 using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
@@ -229,13 +230,20 @@ public sealed partial class PackageTests
         Replace(installed, Built.App);
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
-        window.Kill();
+
+        // The window, run from the app swapped away, still shows a page it had not shown, About's among it, and ends as it
+        // closes; the keys go to its process, which leaves the session's input quiet.
+        await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
+        await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
+        await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
+        await window.WaitForExitAsync(cancel);
         await first.WaitForExitAsync(cancel);
         var handedOver = await PidsAsync(session, installed, cancel);
         await Traced.NextAsync(first.Error, Traced.Shown, cancel);
         var after = await Screen.CaptureAsync(session, area, cancel);
 
         Assert.Contains(first.Id, whileOpen);
+        Assert.Equal(0, window.ExitCode);
         Assert.Equal(0, first.ExitCode);
         Assert.NotEqual(first.Id, Assert.Single(handedOver));
         Assert.Equal(0, after.Differing(shown));
