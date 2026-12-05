@@ -28,10 +28,7 @@ internal static class OverlayStart
     {
         using var logs = ThermiLog.Create(ThermiLog.OverlayPath, time, request.Trace, request.Trace ? Console.Error : null);
         var log = logs.CreateLogger("thermi");
-        if (FirstStart.OpenedAsApp && FirstStart.Passing)
-        {
-            log.NotInstalled(Environment.ProcessPath ?? "");
-        }
+        SayIfNotInstalled(log);
 
         // The app as the overlay starts, which an app the service swaps in after is told apart from.
         var updates = new OverlayUpdates(time, logs.CreateLogger<OverlayUpdates>());
@@ -78,6 +75,14 @@ internal static class OverlayStart
         // Once this overlay let go of its lock, its link and its state.
         updates.StartSuccessor();
         return code;
+    }
+
+    private static void SayIfNotInstalled(ILogger log)
+    {
+        if (FirstStart.OpenedAsApp && FirstStart.Passing)
+        {
+            log.NotInstalled(Environment.ProcessPath ?? "");
+        }
     }
 
     // The sensors' reads and, in a build that tells releases, the asks of GitHub, until the overlay stops.
