@@ -2966,16 +2966,16 @@
     },
     {
       "commit": "9fa78ff",
-      "date": "2026-12-05T16:54:21.2594051Z",
+      "date": "2026-12-05T17:38:57.9048100Z",
       "dotnet": 2368,
       "web": 289,
       "tests": 2657,
       "coreLines": 96.13,
       "coreBranches": 90.18,
-      "coverage": 79.71636276963413,
+      "coverage": 79.70146585627458,
       "bugsCaught": 80.09194910723832,
       "doctor": 100,
-      "ciSeconds": 1293.0,
+      "ciSeconds": 3975.0,
       "msiX64": 47.18477916717529,
       "debX64": 39.45158767700195,
       "rpmX64": 40.54081058502197,
@@ -2983,7 +2983,7 @@
       "codeProduct": 76605.0,
       "codeTests": 48537.0,
       "code": 125142.0,
-      "passed": false
+      "passed": true
     }
   ]
 }
