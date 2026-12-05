@@ -70,6 +70,13 @@
       "description": "Given the switch on, off, under a policy and with nothing to turn, when an agent asks status, then autoUpdates says on, off, the policy's word or null, the answer validates against the grown schema, and no command or tool sets it.",
       "check": "StatusSaysWhetherUpdatesAreAutomatic",
       "passes": false
+    },
+    {
+      "id": "A11",
+      "covers": ["R14"],
+      "description": "Given a build with no update channel that names thermi's releases, for a table of sources (Windows' install value; a Mac's state; Linux's updates.json), when the switch is off and then on, then spec 016's notice asks nothing and hides what it found while off, and asks at its next time once on, with no environment variable or default deciding it.",
+      "check": "TheSwitchTurnsTheNewVersionNoticeOff",
+      "passes": false
     }
   ]
 }
