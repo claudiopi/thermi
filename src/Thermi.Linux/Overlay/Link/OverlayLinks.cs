@@ -117,7 +117,7 @@ internal sealed partial class OverlayLinks : IDisposable
     public void Tick()
     {
         _watchdog.Tell();
-        _handOver?.Tick(_dragging(), _parts.Visibility.HideOverlays);
+        _handOver?.Tick(windowOpen: false, _dragging(), _parts.Visibility.HideOverlays);
     }
 
     /// <summary>

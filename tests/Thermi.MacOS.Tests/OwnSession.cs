@@ -197,12 +197,13 @@ internal sealed class OwnSession : IAsyncDisposable
         _folder.Delete(recursive: true);
     }
 
-    // The window an overlay started outlives it, in a session of its own, and would hear the next test's overlay: what of
-    // this build's thermi still runs, which never names the person's own, is sent SIGTERM and killed once it outlived
-    // Patience, before the session's folders go, which its end may still write in.
+    // The window an overlay started outlives it, in a session of its own, and would hear the next test's overlay, as the
+    // overlay a copy of the app in the session's home starts as it hands over holds the next test's lock: what of this
+    // build's thermi or of the session's own copies still runs, which never names the person's own, is sent SIGTERM and
+    // killed once it outlived Patience, before the session's folders go, which its end may still write in.
     private async Task EndThermiAsync()
     {
-        var thermi = $"^{Built.Thermi}";
+        var thermi = $"^({Built.Thermi}|{_folder.FullName}/)";
         await RunAsync("pkill", ["-f", thermi]).ConfigureAwait(false);
         var since = TimeProvider.System.GetTimestamp();
         while ((await RunAsync("pgrep", ["-f", thermi]).ConfigureAwait(false)).Exit == 0 && TimeProvider.System.GetElapsedTime(since) < Patience)

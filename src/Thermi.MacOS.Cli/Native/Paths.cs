@@ -17,17 +17,20 @@ internal enum PathKind
 internal sealed record PathStatus(uint Owner, PathKind Kind, UnixFileMode Mode, uint Group);
 
 /// <summary>
-/// Who owns a path, by libSystem's <c>lstat</c>, which tells a link apart from where it leads, where a path leads with
-/// every link followed, by <c>realpath</c>, and the program a process runs as the kernel names it, by libproc's
-/// <c>proc_pidpath</c>: .NET tells none.
+/// Who owns a path and which file it is, by libSystem's <c>lstat</c>, which tells a link apart from where it leads, where
+/// a path leads with every link followed, by <c>realpath</c>, and the program a process runs as the kernel names it, by
+/// libproc's <c>proc_pidpath</c>: .NET tells none.
 /// </summary>
 internal static partial class Paths
 {
     private const string Library = "/usr/lib/libSystem.B.dylib";
 
-    // struct stat on Apple silicon, 144 bytes: st_mode, 16 bits, at 4, then st_uid and st_gid, 32 bits each, at 16 and 20.
+    // struct stat on Apple silicon, 144 bytes: st_dev, 32 bits, at 0, st_mode, 16 bits, at 4, st_ino, 64 bits, at 8, then
+    // st_uid and st_gid, 32 bits each, at 16 and 20.
     private const int StatSize = 144;
+    private const int DeviceAt = 0;
     private const int ModeAt = 4;
+    private const int NodeAt = 8;
     private const int OwnerAt = 16;
     private const int GroupAt = 20;
 
@@ -60,6 +63,22 @@ internal static partial class Paths
         };
         var owner = BinaryPrimitives.ReadUInt32LittleEndian(fields[OwnerAt..]);
         return new PathStatus(owner, kind, (UnixFileMode)(mode & PermissionBits), BinaryPrimitives.ReadUInt32LittleEndian(fields[GroupAt..]));
+    }
+
+    /// <summary>
+    /// Which file is at <paramref name="path"/> itself, by its volume and its inode, which a rename keeps and a file written
+    /// anew never shares, or null where nothing is.
+    /// </summary>
+    public static unsafe (int Device, ulong Node)? Identity(string path)
+    {
+        var stat = stackalloc byte[StatSize];
+        if (LinkStatus(path, stat) != 0)
+        {
+            return null;
+        }
+
+        var fields = new ReadOnlySpan<byte>(stat, StatSize);
+        return (BinaryPrimitives.ReadInt32LittleEndian(fields[DeviceAt..]), BinaryPrimitives.ReadUInt64LittleEndian(fields[NodeAt..]));
     }
 
     /// <summary>Where <paramref name="path"/> leads, with every link on its way followed, or null where any of it is missing.</summary>

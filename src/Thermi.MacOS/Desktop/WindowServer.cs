@@ -13,7 +13,7 @@ internal readonly record struct ListedWindow(long Number, int Owner, int Level, 
 /// <summary>
 /// What only CoreGraphics' C functions tell, which .NET's bindings leave out: the windows on the screen, with no permission
 /// asked, each monitor's maker, model and serial numbers, the one switch that lets an app that is never active set the
-/// pointer's shape, and whether there is a window server to show in at all.
+/// pointer's shape, and whether there is a window server to show in at all, and the screen locked.
 /// </summary>
 internal static partial class WindowServer
 {
@@ -76,6 +76,19 @@ internal static partial class WindowServer
 
         Runtime.GetNSObject<NSDictionary>(session, owns: true)?.Dispose();
         return true;
+    }
+
+    /// <summary>Whether the person's screen is locked, as the window server tells its session's own processes.</summary>
+    public static bool Locked()
+    {
+        var session = CopySession();
+        if (session == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        using var facts = Runtime.GetNSObject<NSDictionary>(session, owns: true);
+        return facts?["CGSSessionScreenIsLocked"] is NSNumber { BoolValue: true };
     }
 
     private static ListedWindow Of(NSDictionary window)

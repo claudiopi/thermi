@@ -2769,6 +2769,12 @@
   <data name="WindowText.UpdatesCheckedNow" xml:space="preserve">
     <value>Up to date, checked just now</value>
   </data>
+  <data name="WindowText.UpdatesInPlace" xml:space="preserve">
+    <value>Version {0} is installed, and thermi restarts into it when the Mac is quiet</value>
+  </data>
+  <data name="WindowText.UpdatesCannotReplace" xml:space="preserve">
+    <value>thermi cannot update itself here: another account installed it, or this one may not change it</value>
+  </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Restart to update</value>
   </data>

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Thermi.Core.Updates;
+using Thermi.MacOS.Cli.Native;
 using Thermi.Sensors.MacOS.Native;
 
 namespace Thermi.Sensors.MacOS.Updates;
@@ -28,7 +29,7 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
     /// both write Applications never swap it at once, nor delete each other's stage.
     /// </summary>
     public string? Blocked() =>
-        SystemLibrary.Writable(app) && SystemLibrary.Writable(Parent) && Owned(app)
+        AppOwner.MayReplace(app)
             ? null
             : $"{app} is not the person's to replace, as when another account installed it";
 
@@ -172,20 +173,6 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
         }
 
         return null;
-    }
-
-    // Only a file's owner, or root, may change its mode, which this sets to what it is, changing nothing.
-    private static bool Owned(string path)
-    {
-        try
-        {
-            File.SetUnixFileMode(path, File.GetUnixFileMode(path));
-            return true;
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            return false;
-        }
     }
 
     // Applications and the person's Library share a volume on every Mac since APFS; anywhere else, the app before is let go.
