@@ -19,11 +19,17 @@ public sealed record ProcessView(
 
     /// <summary>
     /// The view of <paramref name="count"/>, every program counted, sorted by <paramref name="sort"/>, with each one's share of
-    /// the PC's <paramref name="memory"/> in bytes, none where it is unknown; by name, by the title each row shows, which
-    /// <paramref name="titleOf"/> knows once read, or else its name.
+    /// the PC's <paramref name="memory"/> in bytes, none where it is unknown; by name, by the title each row shows, its
+    /// program's in <paramref name="faces"/> once read, a shell's under the shell, or else its name.
     /// </summary>
     public static ProcessView Of(
-        ProgramCount count, ProgramSort sort, bool measured, bool raised, long memory, ValueFormat format, Func<string, string?>? titleOf = null)
+        ProgramCount count,
+        ProgramSort sort,
+        bool measured,
+        bool raised,
+        long memory,
+        ValueFormat format,
+        IReadOnlyDictionary<string, ProgramFace>? faces = null)
     {
         IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs)
         {
@@ -31,11 +37,11 @@ public sealed record ProcessView(
             // kept alike, are one.
             var views = programs
                 .GroupBy(program => program.Program is { } shell && OsPrograms.IsHost(shell) ? shell : program.Name, StringComparer.Ordinal)
-                .Select(same => GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format));
-            var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(view => view.Cpu)
-                : sort == ProgramSort.Memory ? views.OrderByDescending(view => view.Memory)
-                : views.OrderBy(view => titleOf?.Invoke(view.Name) ?? view.Name, StringComparer.OrdinalIgnoreCase);
-            return [.. sorted];
+                .Select(same => (same.Key, View: GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format)));
+            var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(each => each.View.Cpu)
+                : sort == ProgramSort.Memory ? views.OrderByDescending(each => each.View.Memory)
+                : views.OrderBy(each => faces?.GetValueOrDefault(each.Key)?.Title ?? each.View.Name, StringComparer.OrdinalIgnoreCase);
+            return [.. sorted.Select(each => each.View)];
         }
 
         return new(
@@ -87,7 +93,7 @@ public sealed record ProcessView(
 }
 
 /// <summary>
-/// One of the busiest programs: its name, which any program chooses, its share of the whole PC's CPU in % for its bar and as
+/// One program as the page shows it: its name, which any program chooses, its share of the whole PC's CPU in % for its bar and as
 /// text, its share of the PC's memory in % for its bar and its memory as text, how many processes it runs, and why it is
 /// not offered to end, if so.
 /// </summary>

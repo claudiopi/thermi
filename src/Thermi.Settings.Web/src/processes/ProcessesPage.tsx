@@ -230,15 +230,19 @@ function ProgramTable(props: {
   );
 }
 
-/** The person's programs, and on a tab beside them, where there are any, those kept from an end, with why. */
+/**
+ * The person's programs, and on a tab beside them those kept from an end, with why; one list without tabs where the other is
+ * empty, as every program is kept while thermi runs raised.
+ */
 function ProgramTabs(props: { view: ProcessView; sort: ProgramSort; onSort: (sort: ProgramSort) => void; onEnd: (program: ProgramView) => void }) {
   const t = useText();
   const { view, sort, onSort, onEnd } = props;
   const [tab, setTab] = useState<'yours' | 'kept'>('yours');
-  const kept = tab === 'kept' && view.kept.length > 0;
+  const both = view.programs.length > 0 && view.kept.length > 0;
+  const kept = view.programs.length === 0 || (both && tab === 'kept');
   return (
     <>
-      {view.kept.length > 0 && (
+      {both && (
         <div className="t-proc-tabs">
           <Tabs
             label={t('ProcessText.ProcessesPage')}
@@ -260,7 +264,7 @@ function ProgramTabs(props: { view: ProcessView; sort: ProgramSort; onSort: (sor
         onEnd={onEnd}
       />
       {!kept && view.ownOnly && <p className="t-subtitle">{t('ProcessText.ProcessesOwnOnly')}</p>}
-      {!kept && view.raised && <p className="t-subtitle">{t('ProcessText.ProcessesRaised')}</p>}
+      {view.raised && <p className="t-subtitle">{t('ProcessText.ProcessesRaised')}</p>}
     </>
   );
 }
