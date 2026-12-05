@@ -77,7 +77,7 @@ internal static class Prepared
 
     private static string Recipe(string image) => image switch
     {
-        Container.Fedora => Dnf("appstream util-linux python3"),
+        Container.Fedora => Dnf("appstream dnf5-plugin-automatic util-linux python3"),
         Container.Arch => Pacman("appstream"),
         // The Vulkan layer's test runs on the oldest distribution alone.
         Container.Ubuntu2404 => Apt($"{Debs} {Vulkan}"),
