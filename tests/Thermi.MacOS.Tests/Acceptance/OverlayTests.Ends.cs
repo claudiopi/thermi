@@ -69,7 +69,7 @@ public sealed partial class OverlayTests
         await end();
     }
 
-    // Asked to quit, or sent SIGTERM as at logout, the overlay of thermi's agent ends with 0, and launchd leaves it ended.
+    // Asked to quit, as at logout, or sent SIGTERM, as launchd ends it, the overlay of thermi's agent ends with 0, and launchd leaves it ended.
     private static async Task QuitsAsExitDoesAsync(TestMac mac, bool quitEvent, CancellationToken cancel)
     {
         await mac.Session.RunAsync(Built.Thermi, ["register"], cancel: cancel);

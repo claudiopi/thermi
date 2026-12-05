@@ -46,13 +46,13 @@ internal static class OverlayStart
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
             var archive = ArchiveRecorder.ForPerson(time, logs);
             // The tick is posted to AppKit's thread, as every timer of the overlay's is.
-            using var recorded = new ArchiveFeed(sensors, settings, archive, time, static tick => DispatchQueue.MainQueue.DispatchAsync(tick));
+            using var recorded = new RecorderFeed(sensors, settings, archive, time, static tick => DispatchQueue.MainQueue.DispatchAsync(tick));
             // Once, whether AppKit's loop ended or macOS asked to quit: every caller waits for the same writes, as a logout's quit must.
             Task<Task>? ending = null;
 #pragma warning disable VSTHRD003 // The end this process starts once, on the pool or once AppKit's loop ended, so it never waits on AppKit's thread.
             Task EndOnceAsync()
             {
-                var mine = new Task<Task>(() => EndAsync(settings, archive, stop, reading));
+                var mine = new Task<Task>(() => EndAsync(settings, (recorded, archive), stop, reading));
                 if (Interlocked.CompareExchange(ref ending, mine, null) is { } first)
                 {
                     return first.Unwrap();
@@ -70,16 +70,17 @@ internal static class OverlayStart
         });
     }
 
-    // The history's minute in progress is written once no reading is left to come: at logout AppKit ends the process as
-    // soon as this ends, so it is written here, never after AppKit's loop.
-    private static async Task EndAsync(Settings settings, ArchiveRecorder archive, CancellationTokenSource stop, Task reading)
+    // The history's minute in progress is written once no reading or tick is left to come, in the end both ways share: a
+    // logout's quit runs it before AppKit ends the process, which nothing after AppKit's loop would outlive.
+    private static async Task EndAsync(Settings settings, (RecorderFeed Feed, ArchiveRecorder Recorder) history, CancellationTokenSource stop, Task reading)
     {
         await settings.DisposeAsync();
         await stop.CancelAsync();
 #pragma warning disable VSTHRD003 // The reader this process started, on the pool, which never comes back to AppKit's thread.
         await reading;
 #pragma warning restore VSTHRD003
-        await archive.DisposeAsync();
+        history.Feed.Dispose();
+        await history.Recorder.DisposeAsync();
     }
 
     // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.
