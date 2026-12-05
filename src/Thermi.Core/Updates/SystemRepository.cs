@@ -20,10 +20,13 @@ public static class SystemRepository
 
     /// <summary>
     /// What About and status say on Linux: a build the packages installed updates with the system, on the channel its
-    /// repository names; one run from anywhere else, as from the repo, updates from nothing and follows no channel.
+    /// repository names, or from the AUR, whose helper updates it with none; a .deb or .rpm that added no repository, and
+    /// a build run from anywhere else, as from the repo, update from nothing and follow no channel.
     /// </summary>
-    public static AboutFacts About(string? version, bool installed, string? aptSources, string? dnfRepo) =>
-        installed ? new(version, Channel(aptSources, dnfRepo), "system") : new(version, Channel: null, Updates: null);
+    public static AboutFacts About(string? version, bool installed, string? aptSources, string? dnfRepo, bool aur) =>
+        installed && (aur || (aptSources ?? dnfRepo) is not null)
+            ? new(version, Channel(aptSources, dnfRepo), "system")
+            : new(version, Channel: null, Updates: null);
 
     /// <summary>What About's line says of <paramref name="about"/>, and whether thermi's repository file is there.</summary>
     public static UpdateLine Line(AboutFacts about, string? aptSources, string? dnfRepo) =>

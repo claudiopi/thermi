@@ -14,8 +14,8 @@ and, for the levers alone, history/<channel>.json, signed, with each offer the c
 Each lever checks the history's signature, and the hash of each file it may read against it, before it signs anything,
 so whoever can write the folder cannot have a lever sign what they put there. A channel offers one version at a time; a
 PC never takes an older one, so a rollback packs the version before as a higher one, "<highest>.really<version>",
-which apt, dnf and pacman all sort above every version published. The indexes are apt-ftparchive's and createrepo_c's
-(scripts/linux-index.sh), run from a Debian container where this PC has neither.
+which apt, dnf and pacman all sort above every version published. The indexes are apt-ftparchive's and createrepo_c's,
+with AppStream's catalog for the stores (scripts/linux-index.sh), run from a Debian container where this PC lacks one.
 #>
 
 . (Join-Path $PSScriptRoot 'gpg.ps1')
@@ -26,7 +26,7 @@ $Lifetime = [TimeSpan]::FromDays(45)
 # The index tools' image, pinned, from which a PC without the tools runs them.
 $IndexImage = 'debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2'
 # createrepo_c reads rpm's own rpmrc, which librpm only recommends.
-$IndexTools = 'apt-utils', 'createrepo-c', 'rpm-common'
+$IndexTools = 'apt-utils', 'appstream-compose', 'createrepo-c', 'rpm-common'
 
 # The lever's options, --name value, with a version alone as publish's first word.
 function Read-LeverOptions([string[]]$Arguments) {
@@ -163,11 +163,17 @@ function Write-Index([hashtable]$Lever, [pscustomobject]$State, [string]$Folder)
     Invoke-Signing $Lever.Key $repomd "$repomd.asc"
 }
 
-# scripts/linux-index.sh with this PC's apt-ftparchive and createrepo_c, else in an image of its own with both, made once
+# Whether this PC's appstreamcli composes: a desktop's has no compose without its own package.
+function Test-Compose {
+    appstreamcli compose --help *> $null
+    $LASTEXITCODE -eq 0
+}
+
+# scripts/linux-index.sh with this PC's apt-ftparchive, appstreamcli and createrepo_c, else in an image of its own with all three, made once
 # from the pinned Debian, as this user, so what it writes is this user's.
 function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
     $script = Join-Path $PSScriptRoot 'linux-index.sh'
-    if ((Get-Command apt-ftparchive -ErrorAction SilentlyContinue) -and (Get-Command createrepo_c -ErrorAction SilentlyContinue)) {
+    if (@(Get-Command apt-ftparchive, appstreamcli, createrepo_c -ErrorAction SilentlyContinue).Count -eq 3 -and (Test-Compose)) {
         sh $script $Stage $Channel $Seconds
     }
     else {
@@ -192,7 +198,8 @@ function Invoke-IndexTools([string]$Stage, [string]$Channel, [int]$Seconds) {
 # cache's copy of it, still finds by that offer's hashes, then the indexes the signed ones name, and the signed ones last.
 function Show-Offer([string]$Repository, [string]$Folder) {
     $signed = 'InRelease', 'Release', 'Release.gpg', 'Packages', 'Packages.gz', 'repomd.xml', 'repomd.xml.asc'
-    $files = Get-ChildItem $Folder -Recurse -File | Sort-Object { $_.Name -in $signed }, { $_.Name -in 'InRelease', 'repomd.xml.asc' }
+    $named = { $_.Name -in $signed -or $_.Name -like 'Components-*' -or $_.Name -like 'icons-*' }
+    $files = Get-ChildItem $Folder -Recurse -File | Sort-Object $named, { $_.Name -in 'InRelease', 'repomd.xml.asc' }
     foreach ($file in $files) {
         $target = Join-Path $Repository ([IO.Path]::GetRelativePath($Folder, $file.FullName))
         New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
@@ -256,10 +263,15 @@ function Undo-Promoted([hashtable]$Lever, [pscustomobject]$History, [pscustomobj
 }
 
 # The offer before the current one, offered again: the same packages, indexed and signed anew, as apt takes no Release
-# older than the one it holds.
+# older than the one it holds. Refused when its package is below one the channel offered since, which no PC that took
+# that one installs again.
 function Restore-Offer([hashtable]$Lever, [pscustomobject]$History) {
     $states = @($History.states)
     if ($states.Count -lt 2) { throw "$($Lever.Channel) has no offer before its current one." }
+    $before = $states[-2].package
+    if ($before -and $before -ne $History.highest) {
+        throw "$before is below $($History.highest), which $($Lever.Channel) offered since, which PCs keep: roll back, or publish."
+    }
     $restored = $states[-2] | Select-Object * -ExcludeProperty lever
     $restored | Add-Member -NotePropertyName lever -NotePropertyValue 'restore'
     Write-Offer $Lever $History $restored

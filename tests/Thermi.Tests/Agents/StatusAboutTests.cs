@@ -21,7 +21,7 @@ public sealed class StatusAboutTests
         var facts = new AgentFacts(ServiceState.Running, Installed: true, Taken: false, Latest: null, Settings: null)
         {
             Os = HostOs.Linux,
-            About = SystemRepository.About("1.2.3", installed: true, aptSources, dnfRepo),
+            About = SystemRepository.About("1.2.3", installed: true, aptSources, dnfRepo, aur: false),
         };
 
         var answer = AgentStatus.Of(facts);
@@ -30,17 +30,19 @@ public sealed class StatusAboutTests
     }
 
     // About on Linux says what status says: a build the packages installed updates with the system's, on the channel the
-    // repository names, or with none, as from the AUR; one run from the repo updates from nothing and names no channel,
-    // whatever repository the PC has. Each language says it, and the window's welcome names the repository where it is.
-    [Theory] // Rows: installed from apt's beta, from dnf's stable, with no repository, and a build from the repo with one.
-    [InlineData(true, "Suites: beta\n", false, UpdateLineKind.FromSystem, true)]
-    [InlineData(true, "baseurl=https://u/v1/linux/rpm/stable/\n", true, UpdateLineKind.FromSystem, false)]
-    [InlineData(true, null, false, UpdateLineKind.FromSystem, false)]
-    [InlineData(false, "Suites: beta\n", false, UpdateLineKind.NotUpdating, false)]
-    public void AboutOnLinuxSaysWhatStatusSays(bool installed, string? repository, bool dnf, UpdateLineKind kind, bool beta)
+    // repository names, or with none, as from the AUR, whose helper updates it; a .deb or .rpm that added no repository,
+    // and a build run from the repo, update from nothing and name no channel, whatever repository the PC has. Each
+    // language says it, and the window's welcome names the repository where it is.
+    [Theory] // Rows: installed from apt's beta, from dnf's stable, from the AUR, by a package with no repository, and from the repo.
+    [InlineData(true, "Suites: beta\n", false, false, UpdateLineKind.FromSystem, true)]
+    [InlineData(true, "baseurl=https://u/v1/linux/rpm/stable/\n", true, false, UpdateLineKind.FromSystem, false)]
+    [InlineData(true, null, false, true, UpdateLineKind.FromSystem, false)]
+    [InlineData(true, null, false, false, UpdateLineKind.NotUpdating, false)]
+    [InlineData(false, "Suites: beta\n", false, false, UpdateLineKind.NotUpdating, false)]
+    public void AboutOnLinuxSaysWhatStatusSays(bool installed, string? repository, bool dnf, bool aur, UpdateLineKind kind, bool beta)
     {
         var (aptSources, dnfRepo) = dnf ? ((string?)null, repository) : (repository, null);
-        var about = SystemRepository.About("1.2.3", installed, aptSources, dnfRepo);
+        var about = SystemRepository.About("1.2.3", installed, aptSources, dnfRepo, aur);
         var line = SystemRepository.Line(about, aptSources, dnfRepo);
         var status = AgentStatus.Of(new AgentFacts(ServiceState.Running, Installed: true, Taken: false, Latest: null, Settings: null)
         {
