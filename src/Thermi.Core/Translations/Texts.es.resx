@@ -3273,7 +3273,7 @@
     <value>Terminar todos</value>
   </data>
   <data name="ProcessText.EndAllLabel" xml:space="preserve">
-    <value>Terminar todos los {0}</value>
+    <value>Terminar todos los de {0}</value>
   </data>
   <data name="ProcessText.EndAllTitle" xml:space="preserve">
     <value>¿Terminar todos los {0}?</value>

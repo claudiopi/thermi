@@ -3220,7 +3220,7 @@
     <value>End all</value>
   </data>
   <data name="ProcessText.EndAllLabel" xml:space="preserve">
-    <value>End every {0}</value>
+    <value>End all of {0}</value>
   </data>
   <data name="ProcessText.EndAllTitle" xml:space="preserve">
     <value>End every {0}?</value>
