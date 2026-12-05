@@ -29,7 +29,7 @@ The first preview on a real Mac showed the overlay's drags doing nothing with a 
 | The app's icon and the name "thermi", and the `.dmg` signed with the Developer ID and notarized, with its window and icons | done; the CI checks the app's icon (`ProgramIconTests`), the `.dmg`'s background and window, and its file's and volume's icons, and captures them |
 | Signing and notarizing with the Developer ID (T29) | done in the CI, the preview and the release workflow; the tap's update missing |
 | The Homebrew cask (T28) | built, with its `binary` stanza, as the person; installed by the CI's job |
-| The updater, the hand-over and the levers (T30 to T32) | built; the release build names no channel and no team until after 0.9.4, so a Mac updates by its new `.dmg` until then (`docs/RELEASES.md`) |
+| The updater, the hand-over and the levers (T30 to T32) | done; the release workflow's app names the channel and the team, and a tag's `.dmg` none (`docs/RELEASES.md`) |
 | The release checks on the owner's Mac, with real input, Retina and two monitors (T33) | missing |
 
 ## B1. The ground

@@ -222,9 +222,9 @@ jobs:
 
   # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
   # (scripts/macos-app.ps1): its zip goes to the channel beside Windows' zips, for the levers, and a release's .dmg on its
-  # GitHub release. It names no channel, so no team, and never updates itself: a Mac's service swaps the app under the
-  # running overlay, which loads what it opens next from the new bundle until it can hand over at a quiet moment (spec
-  # 008's T31, docs/adr/0036-mac-updates-that-go-back.md). Once that ships, -UpdatesFrom and -UpdatesKeys turn it on.
+  # GitHub release. Built pointed at the channel, trusting its two public keys and only apps of the Developer ID's team,
+  # so a Mac's service swaps the app as soon as a version passes and each thermi hands over to it at a quiet moment
+  # (docs/adr/0036-mac-updates-that-go-back.md).
   macos:
     needs: [ready, build]
     if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
@@ -252,8 +252,14 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
+          BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -Output out
+          $keys = New-Item (Join-Path $env:RUNNER_TEMP keys) -ItemType Directory -Force
+          Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
+          Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -UpdatesFrom $env:FROM -UpdatesKeys $keys -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh
