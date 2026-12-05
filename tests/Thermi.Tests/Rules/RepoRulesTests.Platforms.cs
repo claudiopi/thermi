@@ -350,7 +350,8 @@ public sealed partial class RepoRulesTests
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxApi();
 
-    // .NET's bindings of the Mac's frameworks by their namespaces, the platform's attribute, and launchd's command.
+    // .NET's bindings of the Mac's frameworks by their namespaces, thermi's own CoreFoundation calls among them, the
+    // platform's attribute, and launchd's command.
     [GeneratedRegex(
         @"\b(AppKit|Foundation|CoreFoundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)"
             + @"|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",

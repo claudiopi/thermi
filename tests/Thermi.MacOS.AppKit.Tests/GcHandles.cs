@@ -37,7 +37,7 @@ internal sealed class GcHandles : EventListener
                 }
             }
 
-            // Each collection tells its statistics once, in their order, so this waits for one at most.
+            // Statistics of earlier collections, told late, only bring the next look.
             Assert.True(_told.Wait(Bound.Line), $"The runtime told no statistics of collection {collection} in {Bound.Line}.");
         }
     }

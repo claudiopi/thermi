@@ -51,8 +51,7 @@ internal static partial class WindowStart
 
             var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
             using var stop = new CancellationTokenSource();
-            // WebKit hands each call of the page in a WKScriptMessage, a wrapper no code of thermi's can spare, and the
-            // window's handles were never measured without the sweep, as the overlay's were.
+            // WebKit hands each call of the page in a WKScriptMessage, a wrapper no code of thermi's can spare.
             using var sweep = new HeapSweep(time);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             await using var settings = new Settings(store, time, log);
