@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.Versioning;
 
 // What these tests start, compositors, sockets and the service's files, is Linux's alone.
@@ -45,7 +46,7 @@ internal static class Program
     private static int? Run(string[] args) => args switch
     {
         [Window.PortalTests.Watch] => Window.PortalTests.WatchAsync(),
-        [Window.OverlayLinkTests.Sends, var count] => Window.OverlayLinkTests.SendAsTheWindow(int.Parse(count, System.Globalization.CultureInfo.InvariantCulture)),
+        [Window.OverlayLinkTests.Sends, var count] => Window.OverlayLinkTests.SendAsTheWindow(int.Parse(count, CultureInfo.InvariantCulture)),
         [Tray.NoticeClickTests.Clicks] => Tray.NoticeClickTests.ClickTwice(),
         [Acceptance.GestureTests.WindowMap] => Acceptance.GestureTests.SayWindowMap(),
         [Acceptance.DesktopTests.HotkeyStatus] => Acceptance.DesktopTests.AskHotkeyStatus(),

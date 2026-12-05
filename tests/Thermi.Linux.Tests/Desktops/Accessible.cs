@@ -42,6 +42,10 @@ internal static class Accessible
         def has(node, state):
             return alive(lambda: node.get_state_set().contains(state), False)
 
+        # A node a page lets go of as it is read, as a row of a list that changes each second, tells none.
+        def attributes(node):
+            return alive(node.get_attributes, None) or {}
+
         def entries(node):
             for child in children(node):
                 if not has(child, Atspi.StateType.SHOWING): continue
@@ -82,7 +86,7 @@ internal static class Accessible
                 found = open_menus()
         # A line's knob: the chart's plot is a slider too, an svg's, whose drag reads a point and changes nothing.
         def sliders(node):
-            if role(node) == Atspi.Role.SLIDER and alive(node.get_attributes, {}).get('tag') != 'svg': yield node
+            if role(node) == Atspi.Role.SLIDER and attributes(node).get('tag') != 'svg': yield node
             for child in children(node):
                 yield from sliders(child)
 
@@ -136,11 +140,11 @@ internal static class Accessible
             def found():
                 return [button for app in children(desktop) if alive(app.get_name, None) == 'thermi' for button in buttons(app)]
             def pressed():
-                named = [button for button in found() if alive(button.get_attributes, {}).get('id') == sys.argv[2]]
+                named = [button for button in found() if attributes(button).get('id') == sys.argv[2]]
                 if named: named[0].get_action_iface().do_action(0)
                 return bool(named)
             def late():
-                print([alive(button.get_attributes, {}) for button in found()], file=sys.stderr, flush=True)
+                print([attributes(button) for button in found()], file=sys.stderr, flush=True)
                 # An exception in a GLib callback would only be printed: the process ends at once.
                 os._exit(1)
             loop = GLib.MainLoop()
