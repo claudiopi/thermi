@@ -23,10 +23,10 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B5. The agents
 
-- [ ] T6. `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
+- [ ] T6. After 0.9.4, as the owner decided on 2026-12-05 (spec's "The agents"). `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
 
 ## B6. Checks and docs
 
 - [ ] T7. `docs/RELEASES.md`'s "The busiest processes" run on each OS, with a screen reader, and "Costs at rest" with the page opened and closed (R2, R10, R15).
-- [ ] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map.
+- [ ] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map. Left: `docs/agents/README.md`'s `top`, `end` and the switch, with T6; the page's in `docs/PRIVACY.md`, `docs/ARCHITECTURE.md` and `AGENTS.md`'s map are done.
 - [x] T9. ADR 0039 accepted, this spec `approved` with T1's tests, and its budget set.
