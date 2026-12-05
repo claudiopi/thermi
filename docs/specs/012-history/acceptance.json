@@ -36,7 +36,7 @@
       "covers": [
         "R8"
       ],
-      "description": "Given thermi recording as the person on Windows, when it makes the history's folder under a LOCALAPPDATA whose rules let every user read, then the folder's rules are protected and grant only the person, SYSTEM and administrators.",
+      "description": "Given thermi recording as the person on Windows, and raised, when it makes the history's folder under a LOCALAPPDATA whose rules let every user read, keeps its files an hour at a time, and the history is cleared while a backup holds a file open, then the folder's rules are protected and grant only the person, SYSTEM and administrators, as every file thermi writes there does, raised it makes nothing, and once the backup lets go the file keeps nothing from before the clear.",
       "check": "TheWindowsArchiveIsThePersonsAlone",
       "passes": true
     },
