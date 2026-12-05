@@ -23,7 +23,7 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B5. The agents
 
-- [ ] T6. `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
+- [ ] T6. After 0.9.4, as the owner decided on 2026-12-05 (spec's "The agents"). `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
 
 ## B6. Checks and docs
 
