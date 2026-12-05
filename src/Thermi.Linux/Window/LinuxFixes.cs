@@ -18,11 +18,11 @@ internal static class LinuxFixes
     // What a desktop hands its programs to show on it, which a user manager that no graphical session started may not have.
     private static readonly string[] Shown = ["WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"];
 
-    // thermi.service's own: back after a crash, a few times a minute at most, never after a desktop it cannot show on, which
+    // thermi.service's own: back at once after a crash, a few times a minute at most, never after a desktop it cannot show on, which
     // every start would find the same, and after a package's hand-over.
     private static readonly string[] Restarts =
     [
-        "Restart=on-failure", "RestartSec=2", "RestartPreventExitStatus=6", "SuccessExitStatus=75", "RestartForceExitStatus=75",
+        "Restart=on-failure", "RestartSec=0", "RestartPreventExitStatus=6", "SuccessExitStatus=75", "RestartForceExitStatus=75",
         "StartLimitIntervalSec=60", "StartLimitBurst=5",
     ];
 
@@ -57,21 +57,27 @@ internal static class LinuxFixes
     /// The extension's fix the window offers where the Shell says it stands, as the person's GNOME settings have it now.
     /// </summary>
     public static ExtensionState? ExtensionFix(Gnome.ShellExtensionState state) => ExtensionFix(
-        state, Gnome.ShellSettings.NextSignInShows(state == Gnome.ShellExtensionState.Unread), Gnome.ShellSettings.AllTurnedOff());
+        state,
+        Gnome.ShellSettings.NextSignInShows(state == Gnome.ShellExtensionState.Unread),
+        Gnome.ShellSettings.AllTurnedOff(),
+        Gnome.ShellSettings.TurnedOn());
 
     /// <summary>
     /// The extension's fix the window offers where the Shell says it stands, or none. The package's copy, which the Shell
     /// has yet to read, shows at the next sign-in, unless the person turned it off: then it is off, which the window turns
     /// on for that sign-in. Off with every extension of theirs, read or not, it is a switch of theirs that no fix of
-    /// thermi's turns, which the window only explains.
+    /// thermi's turns, which the window only explains. One the Shell read and left off is off too, which the Shell's own
+    /// switch turns on, unless the person's settings turn it on already, as the overlay's first start does: the Shell then
+    /// turns it on at once.
     /// </summary>
-    public static ExtensionState? ExtensionFix(Gnome.ShellExtensionState state, bool nextSignInShows, bool allOff) => state switch
+    public static ExtensionState? ExtensionFix(Gnome.ShellExtensionState state, bool nextSignInShows, bool allOff, bool turnedOn) => state switch
     {
         Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
         // A sign-in, not an install: a copy from extensions.gnome.org would be a second.
         Gnome.ShellExtensionState.Unread when nextSignInShows => ExtensionState.NextSignIn,
-        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off when allOff => ExtensionState.AllOff,
-        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
+        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off or Gnome.ShellExtensionState.Read when allOff => ExtensionState.AllOff,
+        Gnome.ShellExtensionState.Read when turnedOn => ExtensionState.Enabled,
+        Gnome.ShellExtensionState.Unread or Gnome.ShellExtensionState.Off or Gnome.ShellExtensionState.Read => ExtensionState.Disabled,
         Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
         // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
         Gnome.ShellExtensionState.Ours or Gnome.ShellExtensionState.Earlier or Gnome.ShellExtensionState.Starting => ExtensionState.Enabled,

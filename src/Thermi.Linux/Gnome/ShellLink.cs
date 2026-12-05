@@ -111,7 +111,7 @@ internal sealed class ShellLink : IDisposable
 
     /// <summary>
     /// Where the extension stands: its running object's protocol and <see cref="Face"/>, or else what the Shell says of it.
-    /// The Shell's states are its own numbers: 1 is on, 6 installed and waiting to start, 7 and 8 turning off and on.
+    /// The Shell's states are its own numbers, which <see cref="ShellStates"/> reads.
     /// </summary>
     public ShellExtensionState State()
     {
@@ -152,7 +152,7 @@ internal sealed class ShellLink : IDisposable
             return OnDisk() ? ShellExtensionState.Unread : ShellExtensionState.Missing;
         }
 
-        return info.LookupValue("state", GLib.VariantType.New("d"))?.GetDouble() is 1 or 6 or 8 ? ShellExtensionState.Starting : ShellExtensionState.Off;
+        return ShellStates.Of(info.LookupValue("state", GLib.VariantType.New("d"))?.GetDouble());
     }
 
     /// <summary>
@@ -241,9 +241,10 @@ internal sealed class ShellLink : IDisposable
     /// <summary>Has the extension tell the pointer anywhere while <paramref name="on"/>, as a Pointer of kind <c>near</c>.</summary>
     public Task Watch(bool on) => Own("Watch", GLib.Variant.NewBoolean(on));
 
-    /// <summary>The token that lets the window it opens take the focus; GDK's where the extension has no such call, which may be empty.</summary>
+    /// <summary>The token that lets the window it opens take the focus; GDK's, which may be empty, where the extension lacks it.</summary>
     public async Task<string> ActivationAsync(uint time) =>
-        Lacks("Activation", "(u)") ? await LaunchTokens.Of(time) : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
+        !Face.Runs || Lacks("Activation", "(u)") ? await LaunchTokens.Of(time)
+            : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
 
     /// <summary>
     /// The Shell's monitors, from an extension the overlays show through alone: another's may answer in another shape, so

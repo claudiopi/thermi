@@ -215,7 +215,7 @@ public sealed partial class PackageTests
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
         // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
         await pc.MustAsync(
-            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Stores}")}"
+            $"{tool.Prepare()} && {Container.Installs(tool.Image, $"{tool.Python} {tool.Stores} {tool.Unattended}")}"
                 + $" && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
             cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
@@ -230,6 +230,8 @@ public sealed partial class PackageTests
         await levers.RunAsync(["publish", next, "--channel", "beta"], cancel, Built.Newer);
         levers.Unfetched(next);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
+        // Updated unattended, as by dnf-automatic, with no one to confirm the repository's key, the PC takes the update.
+        var looked = await pc.RunAsync(tool.UpdateUnattended(next), cancel);
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var catalog = await pc.RunAsync(tool.Catalog(), cancel);
@@ -241,6 +243,10 @@ public sealed partial class PackageTests
         await levers.RunAsync(["rollback", "--channel", "beta"], cancel);
         await levers.RunAsync(["promote", "--from", "beta", "--to", "stable"], cancel);
         var rolledBack = await UpdatedAsync(pc, tool, cancel);
+        // The offer before beta's rollback is of a package below the one PCs took, which none would install again.
+        var offered = levers.Served("beta");
+        var refused = await levers.PullAsync(["restore", "--before-last", "--channel", "beta"], cancel);
+        var kept = levers.Served("beta");
         // The version before, published under a higher number, so every PC takes it.
         var runs = await pc.MustAsync("/usr/lib/thermi/thermi-sensors --version", cancel);
         await levers.RunAsync(["disable", "--channel", "stable"], cancel);
@@ -261,6 +267,7 @@ public sealed partial class PackageTests
         var keptFromOlder = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var heldOlder = tool.HeldRelease is { } again ? (await pc.MustAsync(again, cancel)).Trim() : null;
 
+        Assert.True(looked.Exit == 0, $"An unattended update: {looked.Out}{looked.Error}");
         Assert.StartsWith(next, newer, StringComparison.Ordinal);
         // apt found each of thermi's indexes by the hash the Release names, so a PC that read the offer before finds its own
         // still: it fell back from none. dnf has no such fallback to say.
@@ -270,6 +277,8 @@ public sealed partial class PackageTests
         Assert.StartsWith(next, serves.Trim(), StringComparison.Ordinal);
         Assert.NotEqual(newer, rolledBack);
         Assert.StartsWith(first, runs.Trim(), StringComparison.Ordinal);
+        Assert.NotEqual(0, refused.Exit);
+        Assert.Equal(offered, kept);
         Assert.Equal(rolledBack, disabled);
         Assert.Equal(rolledBack, keptFromForeign);
         Assert.Matches(tool.Unsigned, foreign.Out + foreign.Error);
@@ -292,13 +301,19 @@ public sealed partial class PackageTests
     {
         public async Task RunAsync(IEnumerable<string> args, CancellationToken cancel, string? packages = null)
         {
-            var pulled = await session.RunAsync(
-                "pwsh",
-                ["-NoProfile", "-File", Path.Combine(Built.Root, "scripts", "updates.ps1"), .. args, "--packages", packages ?? Built.Packages,
-                    "--repository", channel],
-                cancel: cancel);
+            var pulled = await PullAsync(args, cancel, packages);
             Assert.True(pulled.Exit == 0, pulled.Error);
         }
+
+        /// <summary>A lever pulled, whether or not it refused.</summary>
+        public Task<Ran> PullAsync(IEnumerable<string> args, CancellationToken cancel, string? packages = null) => session.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-File", Path.Combine(Built.Root, "scripts", "updates.ps1"), .. args, "--packages", packages ?? Built.Packages,
+                "--repository", channel],
+            cancel: cancel);
+
+        /// <summary>The Release a channel's apt suite serves, as signed.</summary>
+        public string Served(string suite) => File.ReadAllText(Path.Combine(channel, "apt", "dists", suite, "InRelease"));
 
         /// <summary>The channel signed by a key that is not thermi's: an OpenPGP key of the test's own, made for it.</summary>
         public async Task ServeForeignAsync(CancellationToken cancel)
