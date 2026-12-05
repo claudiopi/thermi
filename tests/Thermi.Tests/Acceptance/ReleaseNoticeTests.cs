@@ -50,7 +50,7 @@ public sealed class ReleaseNoticeTests : IDisposable
     [InlineData(200, "{\"tag_name\":\"0.9.5\"}", null, false)]
     [InlineData(200, "[\"v0.9.5\"]", null, false)]
     [InlineData(200, "not json", null, false)]
-    [InlineData(200, "{\"tag_name\":\"v\ud800\"}", null, false)]
+    [InlineData(200, "{\"tag_name\":\"v\\ud800\"}", null, false)]
     [InlineData(200, "huge", null, false)]
     [InlineData(403, "{\"tag_name\":\"v0.9.5\"}", null, false)]
     public void TheLatestReleaseIsReadFromGitHub(int status, string body, string? read, bool told)
@@ -71,29 +71,32 @@ public sealed class ReleaseNoticeTests : IDisposable
         var time = new FakeTimeProvider(Started);
         using var github = new FakeGitHub("{\"tag_name\":\"v0.9.5\"}");
         var file = Path.Combine(_folder, "release.json");
-        var watch = Watch(time, github, file);
+        var (watch, other, off) = (Watch(time, github, file), Watch(time, github, file), Watch(time, github, file, asks: false));
 
         await watch.AskIfDueAsync(CancellationToken.None);
         Assert.Equal(ReleaseNotice.FirstWait, watch.NextWait());
         time.Advance(ReleaseNotice.FirstWait);
         await watch.AskIfDueAsync(CancellationToken.None);
         await watch.AskIfDueAsync(CancellationToken.None);
-        Assert.Equal((1, new ReleaseVersion(0, 9, 5), ReleaseNotice.Every), (github.Asked.Count, watch.Newer, watch.NextWait()));
+        await other.AskIfDueAsync(CancellationToken.None);
+        Assert.Equal((1, new ReleaseVersion(0, 9, 5), ReleaseNotice.Every), (github.Asked.Count, other.Newer, watch.NextWait()));
 
-        // Turned off, it asks nothing, shows nothing it found, and its loop waits a day before it looks again.
-        var off = Watch(time, github, file, asks: false);
+        // A day on, one turned off asks nothing and shows nothing, though due, and its loop waits a day before it looks again.
+        time.Advance(ReleaseNotice.Every);
         await off.AskIfDueAsync(CancellationToken.None);
         Assert.Equal((1, null, ReleaseNotice.Every), (github.Asked.Count, off.Newer, off.NextWait()));
 
-        // Started again an hour later, it keeps what it found and asks only a day after its last ask.
-        time.Advance(TimeSpan.FromHours(1));
+        // Started again, it keeps what it found; a file it cannot read now leaves what it had, so it asks no sooner.
         var again = Watch(time, github, file);
         Assert.Equal(new ReleaseVersion(0, 9, 5), again.Newer);
         time.Advance(ReleaseNotice.FirstWait);
         await again.AskIfDueAsync(CancellationToken.None);
-        Assert.Single(github.Asked);
-        time.Advance(ReleaseNotice.Every);
-        await again.AskIfDueAsync(CancellationToken.None);
+        using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await again.AskIfDueAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(2, github.Asked.Count);
 
         // A failed ask counts as one, and what was found before stays.
         github.Status = HttpStatusCode.Forbidden;

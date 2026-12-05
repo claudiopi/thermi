@@ -51,7 +51,7 @@ internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, 
         ReleaseNotice.Asks(Tells, channel, turnedOff) ? ReleaseNotice.Newer(asks: true, ReleaseFile.Read(FileOf()) ?? new(), Version) : null;
 }
 
-/// <summary>The file of the asks: none is no ask, and one that cannot be read now, as another overlay writes it, is null.</summary>
+/// <summary>The file of the asks: none is no ask, and one that cannot be read now, as another overlay moves it in, is null.</summary>
 internal static class ReleaseFile
 {
     public static ReleaseNews? Read(string path)
@@ -152,8 +152,11 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
         _news = new ReleaseNews(now, found ?? _news.Latest);
         try
         {
+            // Written aside and moved in whole, so another overlay never reads half of it.
             Directory.CreateDirectory(Path.GetDirectoryName(ask.File)!);
-            await File.WriteAllTextAsync(ask.File, _news.Write(), stop);
+            var aside = ask.File + ".new";
+            await File.WriteAllTextAsync(aside, _news.Write(), stop);
+            File.Move(aside, ask.File, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

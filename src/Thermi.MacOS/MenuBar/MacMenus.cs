@@ -14,6 +14,7 @@ using Thermi.Core.Tray;
 using Thermi.MacOS.Hotkeys;
 using Thermi.MacOS.Logging;
 using Thermi.MacOS.Overlay;
+using Thermi.MacOS.Window;
 
 namespace Thermi.MacOS.MenuBar;
 
@@ -133,14 +134,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
 
     public void RequestPaint() => parts.RequestPaint();
 
-    public void Open(Uri page)
-    {
-        using var url = new NSUrl(page.AbsoluteUri);
-        if (!NSWorkspace.SharedWorkspace.OpenUrl(url))
-        {
-            NotOpened(parts.Log, page);
-        }
-    }
+    public void Open(Uri page) => MacHost.OpenTarget(page.AbsoluteUri, parts.Log);
 
     public void Dispose() => _shown?.Dispose();
 
@@ -207,7 +201,4 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Program} did not start to register the sensors' service again")]
     private static partial void NotRegistered(ILogger logger, string program, Exception error);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "macOS opened nothing for {Page}")]
-    private static partial void NotOpened(ILogger logger, Uri page);
 }

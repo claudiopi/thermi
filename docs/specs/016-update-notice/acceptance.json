@@ -17,15 +17,15 @@
     },
     {
       "id": "A3",
-      "covers": ["R2", "R5"],
-      "description": "Given a fake GitHub behind the asker's HTTP handler, answering a newer version, and a clock of the test's, when the overlay's asker runs for two days and is started again within them, then GitHub got one GET a day with no query, cookie or token, `thermi` as its User-Agent, and the restart asked no sooner, from the file it kept.",
+      "covers": ["R2", "R4", "R5"],
+      "description": "Given a fake GitHub behind the asker's HTTP handler, answering a newer version, and a clock of the test's, when the overlay's asker runs for three days beside a second overlay's, one turned off and a restart, and one ask fails, then GitHub got one GET a day with no query, cookie or token, `thermi` as its User-Agent, the second overlay and the restart asked no sooner, from the file kept, the one turned off asked nothing and waits a day, and a failed ask kept what was found.",
       "check": "TheNoticeAsksGitHubOnceADay",
       "passes": true
     },
     {
       "id": "A4",
       "covers": ["R6", "R7"],
-      "description": "Given a version found above the running one, the same, or none, when thermi's menu, an overlay's menu and About are made, then only the newer shows \"thermi X.Y.Z is out\" above Exit in both menus, its row names its release page, and About's line is that link in place of its line on updates.",
+      "description": "Given a version found above the running one, or none as asks turned off at install leave, when thermi's menu, an overlay's menu and About are made, then only the newer shows \"thermi X.Y.Z is out\" above Exit in both menus, its row names its release page, and About's line is that link in place of its line on updates, which with none offers to turn the asks back on.",
       "check": "ANewerVersionShowsInTheMenusAndAbout",
       "passes": true
     },

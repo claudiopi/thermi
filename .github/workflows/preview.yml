@@ -100,7 +100,7 @@ jobs:
           PROCESSOR: ${{ matrix.processor }}
         run: |
           . ./scripts/publish.ps1
-          # Every tag's build tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+          # Every build here, a tag's or one run by hand to test it, tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
           Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION -TellsReleases
           if (-not (Test-Metadata "artifacts/preview-$env:PROCESSOR" 'ThermiTellsReleases')) { throw 'The release build does not tell of newer releases.' }
           Assert-NoCrashTest "artifacts/preview-$env:PROCESSOR"
