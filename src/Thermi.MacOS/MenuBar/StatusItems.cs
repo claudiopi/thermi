@@ -68,7 +68,7 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
 
         // Only the colors shown now stay held, so a color dragged across the settings' picker leaves none behind.
         var shown = icons.Select(icon => icon.Color).ToHashSet();
-        Forget(_attributes.Keys.Where(color => !shown.Contains(color)).ToList());
+        Forget([.. _attributes.Keys.Where(color => !shown.Contains(color))]);
         _shown = icons;
     }
 
