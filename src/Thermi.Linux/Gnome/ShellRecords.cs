@@ -81,6 +81,20 @@ internal enum ShellExtensionState
     Unread,
     Off,
 
+    /// <summary>
+    /// Read at sign-in and left off: by the person's settings, thermi's alone or every extension, or until the overlay's
+    /// switch turns it on.
+    /// </summary>
+    Read,
+
     /// <summary>Installed and on, but not up yet, as while the Shell starts: its Ready signal says when.</summary>
     Starting,
+}
+
+/// <summary>Where a copy the Shell knows of stands, by the Shell's own number for it.</summary>
+internal static class ShellStates
+{
+    /// <summary>1 is on, 8 turning on, 6 read and not turned on, and the rest off or turning off.</summary>
+    public static ShellExtensionState Of(double? shell) =>
+        shell is 6 ? ShellExtensionState.Read : shell is 1 or 8 ? ShellExtensionState.Starting : ShellExtensionState.Off;
 }

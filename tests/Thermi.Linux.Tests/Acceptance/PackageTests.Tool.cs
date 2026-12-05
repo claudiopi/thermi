@@ -227,7 +227,7 @@ public sealed partial class PackageTests
 
         // The repository the package added, pointed at the levers' channel the test serves.
         public string Served() => Format == "deb"
-            ? $"sed -i 's|^URIs:.*|URIs: file://{Container.Work}/channel/apt|' /etc/apt/sources.list.d/thermi.sources"
-            : $"sed -i 's|^baseurl=.*|baseurl=file://{Container.Work}/channel/rpm/stable|' /etc/yum.repos.d/thermi.repo";
+            ? $"sed -i 's|^URIs:.*|URIs: http://127.0.0.1:{ChannelPort}/apt|' /etc/apt/sources.list.d/thermi.sources"
+            : $"sed -i 's|^baseurl=.*|baseurl=http://127.0.0.1:{ChannelPort}/rpm/stable|' /etc/yum.repos.d/thermi.repo";
     }
 }

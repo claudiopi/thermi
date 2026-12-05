@@ -14,8 +14,12 @@ for arch in amd64 arm64; do
     apt-ftparchive --arch "$arch" packages "pool/$channel" > "$dir/Packages"
     gzip -9 -n -k -f "$dir/Packages"
     # Each by its hash too, as the Release says apt may fetch it: a PC that read the offer before finds its own still.
-    mkdir -p "$dir/by-hash/SHA256"
-    for file in "$dir/Packages" "$dir/Packages.gz"; do cp "$file" "$dir/by-hash/SHA256/$(sha256sum "$file" | cut -d ' ' -f 1)"; done
+    # apt fetches by the strongest hash the Release names, SHA512 where it can, and an older one by SHA256.
+    for sum in sha256 sha512; do
+        named="$dir/by-hash/$(echo "$sum" | tr '[:lower:]' '[:upper:]')"
+        mkdir -p "$named"
+        for file in "$dir/Packages" "$dir/Packages.gz"; do cp "$file" "$named/$(${sum}sum "$file" | cut -d ' ' -f 1)"; done
+    done
 done
 # Its Date is now and its Valid-Until that much later, which apt compares: a PC refuses a Release past its Valid-Until,
 # or older than the one it holds.

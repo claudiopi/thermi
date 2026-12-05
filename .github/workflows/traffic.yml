@@ -1,0 +1,72 @@
+name: "📈 Traffic · daily archive"
+
+# GitHub keeps a repository's traffic for 14 days only. Each day this adds it to the stats branch's traffic folder:
+# views.json and clones.json by day, referrers.json and paths.json as each day's snapshot of the 14-day top 10.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: traffic
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: 📈 Traffic
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Pushing to the stats branch.
+      contents: write
+    steps:
+      - name: Fetch the last 14 days
+        env:
+          # The traffic API answers only a token with push access, which Actions' own token lacks: TRAFFIC_TOKEN is a
+          # fine-grained token that reads this repository's administration, and nothing else.
+          GH_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir now
+          for kind in views clones; do gh api "repos/${REPO}/traffic/${kind}" --jq ".${kind}" > "now/${kind}.json"; done
+          for kind in referrers paths; do gh api "repos/${REPO}/traffic/popular/${kind}" > "now/${kind}.json"; done
+      - name: Add them to the stats branch
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+          day=$(date -u +%F)
+          git init -q branch
+          # CI's stats job pushes to the same branch: a push that lost the race fetches the new tip and adds again.
+          for attempt in 1 2 3; do
+            git -C branch fetch -q --depth 1 "https://github.com/${REPO}.git" stats
+            git -C branch checkout -q -B stats FETCH_HEAD
+            mkdir -p branch/traffic
+            # Views and clones come by day: a day already archived takes the newer count, as today's keeps growing.
+            for kind in views clones; do
+              file="branch/traffic/${kind}.json"
+              [ -f "$file" ] || echo '[]' > "$file"
+              jq -s '.[0] + .[1] | group_by(.timestamp) | map(.[-1])' "$file" "now/${kind}.json" > merged.json
+              mv merged.json "$file"
+            done
+            # Referrers and paths come as a 14-day total: each day keeps its own.
+            for kind in referrers paths; do
+              file="branch/traffic/${kind}.json"
+              [ -f "$file" ] || echo '{}' > "$file"
+              jq --arg day "$day" --slurpfile now "now/${kind}.json" '. + {($day): $now[0]}' "$file" > merged.json
+              mv merged.json "$file"
+            done
+            git -C branch add traffic
+            if git -C branch diff --cached --quiet; then exit 0; fi
+            git -C branch -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "traffic: ${day}"
+            if git -C branch -c "http.extraheader=AUTHORIZATION: basic ${auth}" push -q "https://github.com/${REPO}.git" stats; then exit 0; fi
+            echo "The stats branch moved; attempt ${attempt} of 3."
+          done
+          exit 1
