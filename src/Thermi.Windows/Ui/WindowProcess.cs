@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Archive;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
@@ -23,7 +24,7 @@ namespace Thermi.Windows.Ui;
 /// What the window reaches outside its process, which tests replace: its single-instance mutex, the settings file, the
 /// executable the overlay starts from, the log, its debug events with <c>--trace</c>, when it was asked for, which is when
 /// its process started, the sensors, read from the pipe as the overlay reads them, the start-up entry that "Start with
-/// Windows" switches, the overlay's "hotkey status" and its hotkeys' rest, the elevated mode and the monitors.
+/// Windows" switches, the history's folder, the overlay's "hotkey status" and its hotkeys' rest, the elevated mode and the monitors.
 /// </summary>
 internal sealed record WindowEnvironment(
     string Mutex,
@@ -39,6 +40,11 @@ internal sealed record WindowEnvironment(
 
     /// <summary>Where WebView2's runtime is looked for: null for the one installed, wherever Windows has it.</summary>
     public string? BrowserFolder { get; init; }
+
+    public string History { get; init; } = ArchiveFolder.Default;
+
+    /// <summary>Whether the window runs raised, which clears no history.</summary>
+    public bool Raised { get; init; } = System.Environment.IsPrivilegedProcess;
 
     /// <summary>Loads WebView2's library, which Windows may refuse.</summary>
     public Action LoadWebView { get; init; } = WebPage.Load;
@@ -114,6 +120,8 @@ internal sealed record WindowStart(int Overlay, Settings Settings, Texts Texts, 
         Item = Item,
         SizeRow = SizeRow,
         Welcome = Welcome,
+        History = Environment.History,
+        Raised = Environment.Raised,
     };
 
     private void StartLoad(CancellationToken stop) =>

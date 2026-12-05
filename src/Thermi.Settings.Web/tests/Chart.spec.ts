@@ -37,6 +37,13 @@ test('TheChartsKnobsWorkByPointerAndKeys', async ({ page }) => {
   const warning = page.getByRole('slider', { name: text('UiText.WarningFrom') });
   const critical = page.getByRole('slider', { name: text('UiText.CriticalFrom') });
   const lines = async (): Promise<unknown> => (await itemIn(page, 'cpu.temperature')).threshold;
+  // The now's pill, at the latest reading, 77 °C, moves off a knob near it, as the warning's at 75, and covers none.
+  const nowPill = page.locator('.t-now-pill');
+  const coversAKnob = async (): Promise<boolean> => {
+    const pill = await nowPill.boundingBox();
+    const knobs = await Promise.all([warning.boundingBox(), critical.boundingBox()]);
+    return pill === null || knobs.some((knob) => knob !== null && pill.y < knob.y + knob.height && knob.y < pill.y + pill.height);
+  };
 
   const keys: { keys: string[]; type?: string; expected: { warning?: number; critical?: number } }[] = [
     { keys: ['ArrowUp'], expected: { warning: 71, critical: 84 } },
@@ -63,6 +70,7 @@ test('TheChartsKnobsWorkByPointerAndKeys', async ({ page }) => {
         await page.keyboard.press(row.keys[0] === 'F2' ? 'Escape' : 'Enter');
       }
       expect(await lines()).toEqual(row.expected);
+      expect(await coversAKnob()).toBe(false);
     });
   }
 
@@ -101,10 +109,12 @@ test('TheChartsKnobsWorkByPointerAndKeys', async ({ page }) => {
     await expect(page.getByRole('button', { name: text('UiText.AddCriticalLine') })).toBeFocused();
   });
 
+  // A chart asked only once the stop's render committed would wait behind that render's layout, as Edge's can.
   await test.step('without readings the chart keeps its lines, and is no slider with nothing to move along', async () => {
-    await setFake(page, { service: 'stopped' });
+    await setFake(page, { service: 'stopped', lateCharts: true });
     await expect(warning).toBeVisible();
     await expect(page.getByRole('slider', { name: text('UiText.ChartOf', text('MetricName.CpuTemperature')) })).toHaveCount(0);
+    await expect(nowPill).toHaveCount(0);
   });
 });
 

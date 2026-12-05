@@ -37,6 +37,10 @@ public sealed record ThermiConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public AgentAccess Agents { get; init; }
 
+    /// <summary>Whether thermi keeps the readings' history on disk, which an agent may stop but only the person starts again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public HistoryMode History { get; init; }
+
     /// <summary>The names the user gave sensors, by the id an item names each by; null while none has one.</summary>
     public IReadOnlyDictionary<string, string>? SensorNames { get; init; }
 

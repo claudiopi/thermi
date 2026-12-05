@@ -1,0 +1,269 @@
+using System.Security.Cryptography;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Thermi.App.SettingsFile;
+using Thermi.Core.Archive;
+using Thermi.Core.Sensors;
+using Thermi.Core.Settings;
+
+namespace Thermi.App.Archive;
+
+/// <summary>
+/// What the overlay feeds the archive (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): each reading and tick, from
+/// any thread, which only add to the minute in progress, and the minutes they close, which a task of its own appends, so a
+/// slow disk never holds a paint or a reading. As the recording starts and each hour, the same task rolls hours up and drops old
+/// files, with the history on or off.
+/// </summary>
+internal sealed partial class ArchiveRecorder : IAsyncDisposable
+{
+    private static readonly TimeSpan Maintained = TimeSpan.FromHours(1);
+
+    private readonly ArchiveStore _store;
+    private readonly TimeProvider _time;
+    private readonly ILogger _log;
+    private readonly MinuteBook _book;
+
+    // Read by the task, and by the end of a session, which writes what the task has not taken yet.
+    private readonly Channel<ArchiveRecord?> _work = Channel.CreateUnbounded<ArchiveRecord?>();
+    private readonly string _session = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
+    private readonly SessionFile _file = new();
+    private readonly Task _writing;
+    private readonly bool _raised;
+
+    // The session's file is written by the task, and by the end of a session on the loop, never both at once.
+    private readonly Lock _writes = new();
+
+    // The minute in progress, which a reading and a tick may reach from threads of their own.
+    private readonly Lock _minute = new();
+
+    // On the clock's timestamp, which a clock set back leaves alone.
+    private long _maintained;
+
+    // Under _writes: whether the folder was found the person's own. A write that fails makes the folder be found again before
+    // the next, as one deleted meanwhile; while it is not, each minute looks again, so an error as a session starts loses only
+    // the minutes until it clears.
+    private bool _ready;
+
+    private bool _failing;
+
+    public ArchiveRecorder(ArchiveStore store, TimeProvider time, ILogger log, bool raised)
+    {
+        (_store, _time, _log, _raised) = (store, time, log, raised);
+        _book = new MinuteBook(time);
+        _ready = ArchiveFolder.Ready(store.Folder, raised);
+        if (!_ready)
+        {
+            NotReady(_log, store.Folder);
+            _failing = true;
+        }
+
+        _maintained = time.GetTimestamp();
+        _writing = Task.Run(WriteAsync);
+        _work.Writer.TryWrite(null);
+    }
+
+    public static ArchiveRecorder ForPerson(TimeProvider time, ILoggerFactory logs) =>
+        new(new ArchiveStore(ArchiveFolder.Default, time), time, logs.CreateLogger<ArchiveRecorder>(), Environment.IsPrivilegedProcess);
+
+    /// <summary>
+    /// One reading of the overlay's, with the settings it showed it by: nothing is kept while the history is off, or while
+    /// the settings are not known, <paramref name="config"/> null, as before the file is first read or while it is broken.
+    /// </summary>
+    public void Record(ThermiConfig? config, Snapshot? snapshot)
+    {
+        lock (_minute)
+        {
+            if (config is not { History: HistoryMode.On })
+            {
+                _book.Forget();
+                Hand(null);
+                return;
+            }
+
+            Hand(snapshot is null ? _book.Tick() : _book.Add(MinuteBook.ReadingsOf(snapshot)));
+        }
+    }
+
+    /// <summary>One reading, with the settings as the overlay holds them, known once read and while they hold no problem.</summary>
+    public void Record(Settings settings, Snapshot? snapshot) =>
+        Record(settings.Loaded && settings.Problem is null ? settings.Config : null, snapshot);
+
+    /// <summary>The overlay's tick: a minute the clock has left is written though no reading came, as after a sleep.</summary>
+    public void Tick()
+    {
+        lock (_minute)
+        {
+            Hand(_book.Tick());
+        }
+    }
+
+    /// <summary>
+    /// Writes the minutes the task has not taken yet and the minute in progress at once, on the caller's thread, as Windows
+    /// ends the session: the process is ended as soon as the overlay's loop answers, with no time for the task.
+    /// </summary>
+    public void End()
+    {
+        ArchiveRecord? minute;
+        lock (_minute)
+        {
+            minute = _book.End();
+        }
+
+        lock (_writes)
+        {
+            while (_work.Reader.TryRead(out var queued))
+            {
+                if (queued is not null)
+                {
+                    Guarded(() => Append(queued));
+                }
+            }
+
+            if (minute is not null)
+            {
+                Guarded(() => Append(minute));
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _work.Writer.TryComplete();
+#pragma warning disable VSTHRD003 // The writing task is this recorder's own, started in its constructor, and ends once its queue is complete.
+        await _writing.ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+        End();
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The history is not kept: {Folder} is not the person's own folder, or thermi runs raised")]
+    private static partial void NotReady(ILogger logger, string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The history could not write a minute or keep its files")]
+    private static partial void WriteFailed(ILogger logger, Exception exception);
+
+    private void Hand(ArchiveRecord? minute)
+    {
+        // Once the recording ends the task takes nothing: a tick in flight as it does writes the minute it closed itself.
+        if (minute is not null && !_work.Writer.TryWrite(minute))
+        {
+            Guarded(() => Append(minute));
+        }
+
+        if (_time.GetElapsedTime(_maintained) >= Maintained)
+        {
+            _maintained = _time.GetTimestamp();
+            _work.Writer.TryWrite(null);
+        }
+    }
+
+    // A null is the hourly roll-up and drop; anything else, a minute to append, unless a clear came after it began.
+    private async Task WriteAsync()
+    {
+        await foreach (var minute in _work.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            if (minute is null)
+            {
+                await GuardedAsync(MaintainAsync).ConfigureAwait(false);
+            }
+            else
+            {
+                Guarded(() => Append(minute));
+            }
+        }
+    }
+
+    private async Task MaintainAsync()
+    {
+        if (Ready())
+        {
+            // The drops run though a roll-up failed, which is logged, so a file that refuses it never keeps the old ones for good.
+            await _store.UnderLockAsync(
+                () =>
+                {
+                    try
+                    {
+                        _store.RollUp();
+                    }
+                    finally
+                    {
+                        _store.Drop();
+                    }
+                },
+                CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private bool Ready()
+    {
+        lock (_writes)
+        {
+            _ready = _ready || ArchiveFolder.Ready(_store.Folder, _raised);
+            return _ready;
+        }
+    }
+
+    private void Append(ArchiveRecord minute)
+    {
+        lock (_writes)
+        {
+            if (!Ready())
+            {
+                throw new IOException($"{_store.Folder} is not the person's own folder.");
+            }
+
+            try
+            {
+                if (_store.ClearedAt() is not { } cleared || minute.Start >= cleared)
+                {
+                    _store.AppendMinute(minute, _session, _file);
+                }
+            }
+            catch
+            {
+                _ready = false;
+                throw;
+            }
+        }
+    }
+
+    // Whatever a minute or the upkeep throws, as a file a person or a program made there, ends neither the task nor the
+    // recording: it is logged once, and the next minute tries again.
+    private void Guarded(Action work)
+    {
+        try
+        {
+            work();
+            _failing = false;
+        }
+#pragma warning disable CA1031 // A failed minute ends no recording: it is logged once, and the next tries again.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Failed(ex);
+        }
+    }
+
+    private async Task GuardedAsync(Func<Task> work)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // A failed upkeep ends no recording: it is logged once, and the next hour tries again.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Failed(ex);
+        }
+    }
+
+    private void Failed(Exception ex)
+    {
+        if (!_failing)
+        {
+            WriteFailed(_log, ex);
+        }
+
+        _failing = true;
+    }
+}

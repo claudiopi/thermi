@@ -46,7 +46,7 @@ export function ChartFoot({ chart, width, metered, options, onReset, onAdd, onAd
       {chart.empty === null && (
         <div className="t-axis" aria-hidden="true">
           <span>{chart.startText}</span>
-          <span>{t('UiText.ChartNow')}</span>
+          <span>{chart.span?.endText ?? t('UiText.ChartNow')}</span>
         </div>
       )}
       {(chart.stats !== null || options !== undefined) && (

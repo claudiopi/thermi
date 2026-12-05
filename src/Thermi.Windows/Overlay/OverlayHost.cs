@@ -273,6 +273,10 @@ internal sealed partial class OverlayHost : IDisposable
                 Resumed();
                 RequestPaint();
                 return true;
+            // Windows ends the process as soon as this returns, at sign-out and shutdown, so the minute is written now.
+            case PInvoke.WM_ENDSESSION when wParam != 0:
+                Archive?.End();
+                return true;
             case PInvoke.WM_DESTROY:
                 PInvoke.PostQuitMessage(0);
                 return true;
@@ -283,6 +287,7 @@ internal sealed partial class OverlayHost : IDisposable
 
     private void Tick()
     {
+        Archive?.Tick();
         _link.LookForWindow();
 
         // A window that closed or crashed while a row recorded leaves no hotkey resting.
@@ -326,6 +331,7 @@ internal sealed partial class OverlayHost : IDisposable
 
     private void Record()
     {
+        Archive?.Record(_settings, Recorded());
         if (_latest() is not { } snapshot)
         {
             return;

@@ -2,6 +2,7 @@
 
 import type {
   AgentsView,
+  ChartView,
   DesktopBar,
   DesktopPick,
   ExtensionState,
@@ -18,6 +19,7 @@ import type {
   Sensor,
   Service,
   Settings,
+  SpanAsk,
   Style,
   UndoSteps,
   WindowCaption,
@@ -89,6 +91,11 @@ export interface FakeState {
   editing: { overlay: number | null; selected: string | null; pointed: string | null } | null;
   /** While true, every read is answered with what C# held when asked, but only once a test lets the answers go. */
   lateReplies: boolean;
+  /**
+   * While true, a chart asked once the page has heard of a change, as the render that change commits asks it, is answered
+   * only once a test lets it go: as Edge holds a commit's layout behind a font it looks up for the first time.
+   */
+  lateCharts: boolean;
   /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
   startLate: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
@@ -111,6 +118,14 @@ export interface FakeState {
   extensionAnswer: 'accepted' | 'refused';
   /** How many times the page asked GNOME to sign out, which leaves the extension unread until the next sign-in. */
   signOuts: number;
+  /** Whether the page cleared the history, after which C# answers its charts and size from none. */
+  historyCleared: boolean;
+  /** Whether the clear fails, as an exception on the C# side rejects it, and clears nothing. */
+  clearFails: boolean;
+  /** What C# answers an export: null when written, else the key of why the file refused it, as `HistoryChartTests` proves it answers. */
+  exportRefused: string | null;
+  /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
+  span: { ask: SpanAsk; chart: ChartView | null } | null;
   /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
   cliOnPath: boolean;
   /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
@@ -129,11 +144,12 @@ export interface OracleCall {
 
 /**
  * A call whose answer holds whatever came before it, which the oracle keeps apart from any start: the bridge's search;
- * the fake catalog's, which Core answers from the sensors, the language and the names it gives; and the fake window's
- * desktop, which Core answers from what the host says of it and the language.
+ * the fake catalog's, which Core answers from the sensors, the language and the names it gives; the fake window's
+ * desktop, which Core answers from what the host says of it and the language; and the history's calls, which C#
+ * answers on a recorded history from the settings, sensors and language they name, and whether the page cleared it.
  */
 export interface PureCall {
-  method: 'search' | 'catalogSearch' | 'desktop';
+  method: 'search' | 'catalogSearch' | 'desktop' | 'spanChart' | 'historySize' | 'clearHistory';
   args: unknown[];
 }
 

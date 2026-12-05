@@ -58,6 +58,7 @@ public static class PageEdits
         "temperature" => ThermiEdits.SetTemperature(config, Read<TemperatureUnit>(value)),
         "windowTheme" => ThermiEdits.SetWindowTheme(config, Read<WindowTheme>(value)),
         "agents" => ThermiEdits.SetAgents(config, Read<AgentAccess>(value)),
+        "history" => ThermiEdits.SetHistory(config, Read<HistoryMode>(value)),
         "pingHost" => ThermiEdits.SetPingHost(config, Text(value)),
         "fpsAnyApp" => ThermiEdits.SetFpsAnyApp(config, Flag(value)),
         "fpsApps" => ThermiEdits.SetFpsApps(config, Names(value)),
