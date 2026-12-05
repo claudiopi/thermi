@@ -13,16 +13,13 @@ namespace Thermi.MacOS.AppKit.Tests;
 
 public sealed class OverlaySecondsTests
 {
-    // Ten minutes of the overlay's seconds.
     private const int Seconds = 600;
 
     // The overlay allocates so little that a collection of the youngest objects comes about every 18 seconds, and a full
     // one hardly ever, so a handle only a full collection frees piles up for as long as thermi runs.
     private const int Young = 18;
 
-    // What the overlay does each second but show its panels: it reads the look, the monitors and the apps full screen, and
-    // measures and paints the items of the second's readings. None of it leaves a handle behind for a full collection to
-    // free, as each object of Objective-C's it wraps a second would.
+    // What the overlay does each second but show its panels: none of it may leave a handle for a full collection to free.
     [Fact]
     public void TheOverlaysSecondsLeaveNoHandleBehind()
     {

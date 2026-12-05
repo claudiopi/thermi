@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CoreFoundation;
 using ObjCRuntime;
 using Thermi.Core.Placement;
 
@@ -18,6 +19,10 @@ internal readonly record struct ListedWindow(long Number, int Owner, int Level, 
 internal static partial class WindowServer
 {
     private const string Library = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+    private const string CoreFoundationLibrary = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+
+    // CFNumberType's kCFNumberDoubleType.
+    private const int DoubleNumber = 13;
 
     // CGWindowListOption: the windows on screen, those above one, and none of the desktop's own.
     private const uint OnScreenOnly = 1 << 0;
@@ -26,6 +31,16 @@ internal static partial class WindowServer
 
     // kCGMainMenuWindowLevel, the menu bar's own.
     private const int MenuBarLevel = 24;
+
+    private static readonly IntPtr NumberKey = CFString.CreateNative("kCGWindowNumber");
+    private static readonly IntPtr OwnerKey = CFString.CreateNative("kCGWindowOwnerPID");
+    private static readonly IntPtr LayerKey = CFString.CreateNative("kCGWindowLayer");
+    private static readonly IntPtr BoundsKey = CFString.CreateNative("kCGWindowBounds");
+    private static readonly IntPtr OwnerNameKey = CFString.CreateNative("kCGWindowOwnerName");
+    private static readonly IntPtr XKey = CFString.CreateNative("X");
+    private static readonly IntPtr YKey = CFString.CreateNative("Y");
+    private static readonly IntPtr WidthKey = CFString.CreateNative("Width");
+    private static readonly IntPtr HeightKey = CFString.CreateNative("Height");
 
     /// <summary>The windows on the screen, front to back; above window <paramref name="above"/> alone where it is given.</summary>
     public static IReadOnlyList<ListedWindow> Windows(long above = 0)
@@ -37,8 +52,15 @@ internal static partial class WindowServer
             return [];
         }
 
-        using var windows = Runtime.GetNSObject<NSArray>(listed, owns: true);
-        return [.. (NSArray.FromArray<NSDictionary>(windows) ?? []).Select(Of)];
+        // Through CoreFoundation, not NSArray and NSDictionary: the windows are listed each second, and each wrapper would keep a GC handle.
+        try
+        {
+            return [.. Enumerable.Range(0, (int)ArrayCount(listed)).Select(at => Of(ArrayValue(listed, at)))];
+        }
+        finally
+        {
+            Release(listed);
+        }
     }
 
     /// <summary>
@@ -78,21 +100,25 @@ internal static partial class WindowServer
         return true;
     }
 
-    private static ListedWindow Of(NSDictionary window)
+    private static ListedWindow Of(IntPtr window)
     {
-        static double Number(NSDictionary? from, string key)
-        {
-            return from?[key] is NSNumber number ? number.DoubleValue : 0;
-        }
-
-        var bounds = window["kCGWindowBounds"] as NSDictionary;
-        var (x, y) = (Number(bounds, "X"), Number(bounds, "Y"));
+        var bounds = DictionaryValue(window, BoundsKey);
+        var (x, y) = (Number(bounds, XKey), Number(bounds, YKey));
+        var (width, height) = (Number(bounds, WidthKey), Number(bounds, HeightKey));
+        var owner = DictionaryValue(window, OwnerNameKey);
         return new ListedWindow(
-            (long)Number(window, "kCGWindowNumber"),
-            (int)Number(window, "kCGWindowOwnerPID"),
-            (int)Number(window, "kCGWindowLayer"),
-            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + Number(bounds, "Width")), (int)Math.Round(y + Number(bounds, "Height"))),
-            window["kCGWindowOwnerName"]?.ToString() ?? "");
+            (long)Number(window, NumberKey),
+            (int)Number(window, OwnerKey),
+            (int)Number(window, LayerKey),
+            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + width), (int)Math.Round(y + height)),
+            owner == IntPtr.Zero ? "" : CFString.FromHandle(owner) ?? "");
+    }
+
+    // A number of the dictionary, 0 where it has none.
+    private static double Number(IntPtr dictionary, IntPtr key)
+    {
+        var number = dictionary == IntPtr.Zero ? IntPtr.Zero : DictionaryValue(dictionary, key);
+        return number != IntPtr.Zero && NumberValue(number, DoubleNumber, out var value) ? value : 0;
     }
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]
@@ -115,4 +141,20 @@ internal static partial class WindowServer
 
     [LibraryImport(Library, EntryPoint = "CGSSetConnectionProperty")]
     private static partial int SetConnectionProperty(int connection, int target, IntPtr key, IntPtr value);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFArrayGetCount")]
+    private static partial nint ArrayCount(IntPtr array);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFArrayGetValueAtIndex")]
+    private static partial IntPtr ArrayValue(IntPtr array, nint index);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFDictionaryGetValue")]
+    private static partial IntPtr DictionaryValue(IntPtr dictionary, IntPtr key);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFNumberGetValue")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool NumberValue(IntPtr number, int type, out double value);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFRelease")]
+    private static partial void Release(IntPtr value);
 }

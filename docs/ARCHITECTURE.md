@@ -239,6 +239,7 @@ sequenceDiagram
 | `tests/Thermi.Tests` | the test runner | Behavior from recordings, file formats, the agents' commands and MCP server, and the repo rules. |
 | `tests/Thermi.Windows.Tests` | the test runner | Real pipes, the service, the painter, the settings file and the window. |
 | `tests/Thermi.MacOS.Tests` | the test runner, on macOS | The service on recordings of a Mac and its socket, launchd's agents, `thermi-cli` from zsh, bash and SSH, and thermi on the screen of a session made for tests. |
+| `tests/Thermi.MacOS.AppKit.Tests` | its own app bundle, on macOS | thermi's AppKit code run in the tests' own process, for what only that process shows, like the GC handles .NET's bindings leave. |
 | `tests/Thermi.Linux.Tests` | the test runner, on Linux | The service on recorded trees and its socket, `thermi-cli` from each shell, the overlay and the window against headless GNOME Shell, KWin, Sway and X11 desktops of the tests' own, and the packages installed in containers. |
 
 Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-windows-projects.md`; how Linux plugs in: `docs/adr/0019-linux.md`, and macOS: `docs/adr/0021-macos.md`. Why these packages and no others: `docs/adr/0006-proven-libraries-for-logging-and-win32.md`.

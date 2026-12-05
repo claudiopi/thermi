@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CoreFoundation;
 using CoreText;
 using ObjCRuntime;
 using Thermi.Core.Look;
@@ -11,17 +12,27 @@ namespace Thermi.MacOS.Painting;
 internal readonly record struct TextSize(double Width, double Height, double Baseline);
 
 /// <summary>A font the painter draws with: AppKit's, which CoreText draws as its own, as the two are one object.</summary>
-internal sealed class PainterFont(NSFont font) : IDisposable
+internal sealed class PainterFont : IDisposable
 {
-    public NSFont Font => font;
+    public PainterFont(NSFont font)
+    {
+        Font = font;
+        Text = Runtime.GetINativeObject<CTFont>(font.Handle, owns: false) ?? throw new InvalidOperationException("AppKit's font is no font of CoreText's.");
+        Attributes = new CTStringAttributes { Font = Text, ForegroundColorFromContext = true }.Dictionary;
+    }
 
-    public CTFont Text { get; } = Runtime.GetINativeObject<CTFont>(font.Handle, owns: false)
-        ?? throw new InvalidOperationException("AppKit's font is no font of CoreText's.");
+    public NSFont Font { get; }
+
+    public CTFont Text { get; }
+
+    /// <summary>What a text is laid out in: the font, in the context's fill, so one line draws in every color an effect needs.</summary>
+    public NSDictionary Attributes { get; }
 
     public void Dispose()
     {
+        Attributes.Dispose();
         Text.Dispose();
-        font.Dispose();
+        Font.Dispose();
     }
 }
 
@@ -30,8 +41,11 @@ internal sealed class PainterFont(NSFont font) : IDisposable
 /// measures and draws text with them on a CoreGraphics context. CoreText neither hints nor smooths onto a picture with no
 /// background, so a text measures in step with the scale and draws alike on the screen's picture and the preview's.
 /// </summary>
-internal sealed class PainterText(StyleFont font, TextStyle label, TextStyle value, double scale) : IDisposable
+internal sealed partial class PainterText(StyleFont font, TextStyle label, TextStyle value, double scale) : IDisposable
 {
+    private const string CoreFoundationLibrary = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    private const string CoreTextLibrary = "/System/Library/Frameworks/CoreText.framework/CoreText";
+
     private readonly double _scale = scale;
 
 
@@ -104,12 +118,20 @@ internal sealed class PainterText(StyleFont font, TextStyle label, TextStyle val
         line.Draw(cr);
     }
 
-    // The color is the context's fill, so one line draws in every color an effect needs.
+    // CoreFoundation's attributed string, not NSAttributedString: a wrapper per text drawn would keep a GC handle.
     private static CTLine Line(string text, PainterFont font)
     {
-        var attributes = new CTStringAttributes { Font = font.Text, ForegroundColorFromContext = true };
-        using var attributed = new NSAttributedString(text, attributes);
-        return new CTLine(attributed);
+        var characters = CFString.CreateNative(text);
+        var attributed = CreateAttributedString(IntPtr.Zero, characters, font.Attributes.Handle);
+        CFString.ReleaseNative(characters);
+        if (attributed == IntPtr.Zero)
+        {
+            throw new InvalidOperationException("CoreFoundation made no attributed string of a text.");
+        }
+
+        var line = CreateLine(attributed);
+        Release(attributed);
+        return Runtime.GetINativeObject<CTLine>(line, owns: true) ?? throw new InvalidOperationException("CoreText laid out no line of a text.");
     }
 
     // Segoe UI, Bahnschrift and Consolas are Windows' faces, which a Mac has only when someone installed them: each is the
@@ -133,4 +155,13 @@ internal sealed class PainterText(StyleFont font, TextStyle label, TextStyle val
         };
         return new PainterFont(face ?? throw new InvalidOperationException($"AppKit has no system font of {font}."));
     }
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFAttributedStringCreate")]
+    private static partial IntPtr CreateAttributedString(IntPtr allocator, IntPtr text, IntPtr attributes);
+
+    [LibraryImport(CoreFoundationLibrary, EntryPoint = "CFRelease")]
+    private static partial void Release(IntPtr value);
+
+    [LibraryImport(CoreTextLibrary, EntryPoint = "CTLineCreateWithAttributedString")]
+    private static partial IntPtr CreateLine(IntPtr attributed);
 }

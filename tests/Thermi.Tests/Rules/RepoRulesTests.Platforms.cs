@@ -144,7 +144,11 @@ public sealed partial class RepoRulesTests
         ["/System/Library/Frameworks/IOKit.framework/IOKit"] =
             "the registry, the SMC's user client and the HID event system's sensors, for the service, which is plain .NET with no bindings",
         ["/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] =
-            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings",
+            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings; "
+            + "and in thermi the window server's list of windows and the attributed strings a text is laid out from, read each second, "
+            + "which .NET's bindings would wrap anew each time, each wrapper holding a GC handle until a full collection",
+        ["/System/Library/Frameworks/CoreText.framework/CoreText"] =
+            "a text's line laid out from CoreFoundation's attributed string, which .NET's bindings take only as their own NSAttributedString",
         ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
             "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
             + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",

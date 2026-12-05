@@ -38,6 +38,9 @@ internal sealed class OverlayPanel : NSPanel
 
     private readonly PanelView _view;
 
+    // The view's layer, held: a new wrapper at each paint would keep a GC handle.
+    private CALayer? _layer;
+
     public OverlayPanel(IPanelInput? input)
         : base(new CGRect(0, 0, 1, 1), NSWindowStyle.Borderless | NSWindowStyle.NonactivatingPanel, NSBackingStore.Buffered, false)
     {
@@ -73,7 +76,7 @@ internal sealed class OverlayPanel : NSPanel
     {
         CATransaction.Begin();
         CATransaction.DisableActions = true;
-        var layer = _view.Layer!;
+        var layer = _layer ??= _view.Layer!;
         layer.ContentsScale = (NFloat)backing;
         layer.Contents = picture;
         if (Frame != frame)

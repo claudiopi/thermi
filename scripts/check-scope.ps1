@@ -151,7 +151,8 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         if ($owners -or $linuxRead -or $macRead -or $windowsRead) { continue }
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
-        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true }
+        # The AppKit tests' entry is counted with the macOS tests.
+        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $scope.MacTests = $true }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
     }
 
@@ -170,8 +171,9 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
     $scope.CoreReached = $affected.Contains('Thermi.Tests')
     $scope.WindowsTests = $affected.Contains('Thermi.Windows.Tests') -or $pageChanged
     $scope.LinuxTests = $affected.Contains('Thermi.Linux.Tests')
-    # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too.
-    $scope.MacTests = $affected.Contains('Thermi.MacOS.Tests') -or $affected.Contains('Thermi.MacOS')
+    # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too; and
+    # the AppKit tests, an app of their own, run with the macOS tests.
+    $scope.MacTests = $affected.Contains('Thermi.MacOS.Tests') -or $affected.Contains('Thermi.MacOS') -or $affected.Contains('Thermi.MacOS.AppKit.Tests')
     if (-not $affected.Contains('Thermi.Windows.Tests') -and $pageChanged) { $scope.WindowsFilter = $pageTests }
     $scope.Pack = $affected.Contains('Thermi.Client')
     $scope

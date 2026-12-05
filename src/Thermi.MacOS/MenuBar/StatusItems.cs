@@ -36,7 +36,8 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
     // The menu last shown, which AppKit holds no longer than its items' clicks need it.
     private NSMenu? _menu;
 
-    // The values' font, made once: an item's text changes as often as its value.
+    // The values' font and their attributes in each color, held: an item's text changes as often as its value.
+    private readonly Dictionary<Rgb, (NSColor Color, NSStringAttributes Attributes)> _attributes = [];
     private NSFont? _font;
 
     public void Refresh(ThermiConfig config, TrayInput input)
@@ -79,6 +80,13 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
         _items.Clear();
         _refresh = new TrayRefresh();
         _menu?.Dispose();
+        foreach (var (color, attributes) in _attributes.Values)
+        {
+            attributes.Dictionary.Dispose();
+            color.Dispose();
+        }
+
+        _attributes.Clear();
         _font?.Dispose();
     }
 
@@ -114,12 +122,7 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
         }
         else
         {
-            // Semibold, as Windows' Bahnschrift, at the size of the menu bar's own text.
-            using var color = Color(icon.Color);
-            _font ??= NSFont.SystemFontOfSize(NSFont.SystemFontSize, NSFontWeight.Semibold)
-                ?? throw new InvalidOperationException("AppKit has no system font.");
-            var attributes = new NSStringAttributes { Font = _font, ForegroundColor = color };
-            using var title = new NSAttributedString(icon.Text ?? "", attributes);
+            using var title = new NSAttributedString(icon.Text ?? "", Attributes(icon.Color));
             button.Image = null;
             button.AttributedTitle = title;
         }
@@ -190,6 +193,21 @@ internal sealed class StatusItems(OverlayParts parts, MacMenus menus) : IDisposa
         MarkPainter.Draw(picture, mark, template ? new Rgb(0, 0, 0) : color, pixels);
         using var image = picture.Image();
         return new NSImage(image, new CGSize(Side, Side)) { Template = template };
+    }
+
+    // Semibold, as Windows' Bahnschrift, at the size of the menu bar's own text.
+    private NSStringAttributes Attributes(Rgb color)
+    {
+        if (!_attributes.TryGetValue(color, out var held))
+        {
+            _font ??= NSFont.SystemFontOfSize(NSFont.SystemFontSize, NSFontWeight.Semibold)
+                ?? throw new InvalidOperationException("AppKit has no system font.");
+            var drawn = Color(color);
+            held = (drawn, new NSStringAttributes { Font = _font, ForegroundColor = drawn });
+            _attributes[color] = held;
+        }
+
+        return held.Attributes;
     }
 
     private static NSColor Color(Rgb color)
