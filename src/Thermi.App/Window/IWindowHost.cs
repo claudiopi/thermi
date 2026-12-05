@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Painting;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Frames;
 using Thermi.Core.Look;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -71,6 +72,12 @@ internal interface IWindowHost
     /// <summary>Opens a file or a link in the desktop's own program for it; one it cannot open is logged.</summary>
     void Open(string target, ILogger log);
 
+    /// <summary>
+    /// Opens a text file thermi installed, where the desktop may have no program for its kind, as Windows for a <c>.md</c>;
+    /// <paramref name="online"/> is the same text's link, for a desktop that cannot open the file.
+    /// </summary>
+    void OpenText(string path, string online, ILogger log) => Open(path, log);
+
     /// <summary>Puts <paramref name="text"/> on the clipboard: false when the desktop refused it.</summary>
     bool Copy(string text);
 
@@ -86,11 +93,14 @@ internal interface IWindowHost
     /// <summary>The fixes of a CPU sensor that reads nothing without the driver, where the OS has one.</summary>
     Task<DriverInstall> InstallDriver();
 
-    /// <summary>Starts the stopped sensor service, behind the desktop's own prompt for administrator rights.</summary>
+    /// <summary>Starts the stopped sensor service, behind the desktop's own prompt for administrator rights where it needs them.</summary>
     Task<bool> StartService();
 
     /// <summary>Installs or turns on the desktop's extension the overlay needs, where it needs one.</summary>
     Task<bool> InstallExtension();
+
+    /// <summary>Takes one of a Mac's fixes, which no other OS offers.</summary>
+    Task<FixAnswer> Fix(HostFix fix) => Task.FromResult(FixAnswer.Failed);
 
     UpdateLine Updates();
 
@@ -98,6 +108,18 @@ internal interface IWindowHost
 
     /// <summary>Restarts thermi into the update that waits, and closes the window, when one waits.</summary>
     void RestartToUpdate();
+
+    /// <summary>
+    /// The processes running with a window, each named by its program and whether the OS knows it as a game; none where the
+    /// window's process cannot list them.
+    /// </summary>
+    IReadOnlyList<AppName> RunningApps() => [];
+
+    /// <summary>
+    /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no
+    /// install of thermi's turns them off, as on Linux, whose package manager updates it.
+    /// </summary>
+    Task TurnUpdatesOn() => Task.CompletedTask;
 
     /// <summary>The AI agents section: where thermi-cli is, the PATH, and the agents' log.</summary>
     AgentsView Agents(ValueFormat format, TimeZoneInfo zone);

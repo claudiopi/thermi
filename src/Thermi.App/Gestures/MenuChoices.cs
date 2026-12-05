@@ -1,8 +1,11 @@
+using System.Globalization;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using ItemHistory = Thermi.Core.Look.ItemHistory;
 
@@ -80,7 +83,7 @@ internal static class MenuChoices
                 host.Exit();
                 break;
             case MenuEntry.ShowHiddenOverlays or MenuEntry.ShowOverlay or MenuEntry.HideThisOverlay or MenuEntry.ClickThrough or MenuEntry.Lock
-                or MenuEntry.Graph or MenuEntry.Vertical or MenuEntry.Look or MenuEntry.Size or MenuEntry.Bigger or MenuEntry.Smaller:
+                or MenuEntry.Graph or MenuEntry.Vertical or MenuEntry.Look or MenuEntry.Size or MenuEntry.Bigger or MenuEntry.Smaller or MenuEntry.Mirror:
                 Write(host, row, MenuEdits.EditOf(row, On(host, target), target ?? 0, Looks(host.Settings)));
                 break;
             case MenuEntry.Separate or MenuEntry.GraphOwn or MenuEntry.SeparateFull or MenuEntry.Overlay or MenuEntry.Update or MenuEntry.SizeOnTaskbar:
@@ -93,6 +96,22 @@ internal static class MenuChoices
 
     /// <summary>The looks saved beside the settings, which the menus offer to wear.</summary>
     public static IReadOnlyList<StyleConfig> Looks(Settings settings) => new SavedStyles(ConfigStore.StylesFolder(settings.FilePath)).List();
+
+    /// <summary>
+    /// What a menu shows now, as every desktop's host reads it for overlay <paramref name="overlay"/>, or for thermi's own
+    /// menu where it is null: the overlays hidden or not, the settings' problem, the service, the gesture undo offers and
+    /// the saved looks, and the texts in the settings' language with numbers as <paramref name="culture"/> writes them.
+    /// </summary>
+    public static (MenuState State, MenuPlace Place) Now(
+        Settings settings, GestureUndo? gestures, bool hidden, ServiceState service, IFormatProvider culture, Snapshot? known, int? overlay)
+    {
+        var config = settings.Config;
+        var undo = gestures?.Offered(config);
+        var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings), false);
+        var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);
+        var place = new MenuPlace(config, texts, culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
+        return (state, place);
+    }
 
     private static IReadOnlyList<int> On(IMenuHost host, int? target) =>
         MenuEdits.On(target, Math.Min(host.Settings.Config.Overlays.Count, host.Overlays));

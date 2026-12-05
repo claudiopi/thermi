@@ -82,8 +82,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             HostDesktop.BarOf(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), _gnome),
             Window?.IsMaximized() ?? false);
 
-    // Linux's packages install the sensors for everyone, and starting them asks through polkit's own prompt.
-    public bool ForEveryone => true;
+    // Linux's packages install the sensors for everyone already.
+    public bool ForEveryone => false;
 
     // GTK's loop turns on while systemctl answers, and GLib's context brings the answer back to it.
     public async Task<bool> StartsAtSignIn() => _signIn ??= await _signInUnit.OnAsync(CancellationToken.None);
@@ -183,8 +183,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         _overlay.Send(new HistoryAsked());
     }
 
-    /// <summary>What the page edits, selects and points at, told to the running overlay, which marks it.</summary>
-    public void Tell(Edited edited) => _overlay.Send(edited);
+    /// <summary>What the page edits, selects and points at, which the running overlay marks, and the settings it shows.</summary>
+    public void Tell(WindowMessage message) => _overlay.Send(message);
 
     public void ExitThermi()
     {
@@ -268,12 +268,13 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     public Task<bool> StartService() => LinuxFixes.StartService();
 
     /// <summary>
-    /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, where the Shell has yet to read the
-    /// package's copy, signs out behind GNOME's own dialog: true once it runs or was asked; false when declined or failed.
+    /// Installs the extension behind GNOME's prompt, turns it on, asks for its update, or, for the package's copy the Shell has
+    /// yet to read, signs out behind GNOME's dialog or turns it on in the person's settings where they turned it off; with
+    /// every extension of theirs off, a switch of theirs, nothing: true once it runs or was asked; false otherwise.
     /// </summary>
     public async Task<bool> InstallExtension()
     {
-        if (_link is null || _extension is not { } fix)
+        if (_link is null || _extension is not { } fix || fix == ExtensionState.AllOff)
         {
             return false;
         }
@@ -283,14 +284,25 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
             return await LinuxFixes.SignOut();
         }
 
+        // The Shell's own switch knows nothing of a copy it has yet to read: the person's settings turn it on for the next
+        // sign-in, which the window then offers.
+        if (fix == ExtensionState.Disabled && _link.State() == Gnome.ShellExtensionState.Unread)
+        {
+            var on = Gnome.ShellSettings.TurnOnTurnedOff();
+            _extension = ExtensionOf();
+            return on;
+        }
+
         try
         {
             using var answer = await (fix switch
             {
                 ExtensionState.Missing => _link.InstallAsync(),
                 ExtensionState.Disabled => _link.EnableAsync(),
-                ExtensionState.OtherVersion or ExtensionState.Enabled or ExtensionState.NextSignIn => _link.CheckForUpdatesAsync(),
-                _ => _link.CheckForUpdatesAsync(),
+                ExtensionState.OtherVersion or ExtensionState.Enabled => _link.CheckForUpdatesAsync(),
+                // Answered above: a lookup would send the person's extensions to extensions.gnome.org for nothing.
+                ExtensionState.NextSignIn or ExtensionState.AllOff => throw new System.Diagnostics.UnreachableException(),
+                _ => throw new System.Diagnostics.UnreachableException(),
             });
         }
         catch (GLib.GException)
@@ -376,19 +388,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The desktop did not open {Target}")]
     private static partial void OpenRefused(ILogger logger, string target, Exception error);
 
-    private ExtensionState? ExtensionOf() =>
-        _link is null || !_gnome ? null
-        : _link.State() switch
-        {
-            Gnome.ShellExtensionState.Missing => ExtensionState.Missing,
-            // The package's copy, which the Shell reads at the next sign-in: a copy from extensions.gnome.org would be a second.
-            Gnome.ShellExtensionState.Unread => ExtensionState.NextSignIn,
-            Gnome.ShellExtensionState.Off => ExtensionState.Disabled,
-            Gnome.ShellExtensionState.OtherVersion => ExtensionState.OtherVersion,
-            // An earlier protocol's shows the overlays until the next sign-in, which the overlay's notice asks for.
-            Gnome.ShellExtensionState.Ours or Gnome.ShellExtensionState.Earlier or Gnome.ShellExtensionState.Starting => ExtensionState.Enabled,
-            _ => null,
-        };
+    private ExtensionState? ExtensionOf() => _link is null || !_gnome ? null : LinuxFixes.ExtensionFix(_link.State());
 
     // The desktop's look or the extension changed: the extension is asked again, as a sign-in or the Shell may have changed it.
     private void Changed()

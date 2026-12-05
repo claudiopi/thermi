@@ -198,7 +198,8 @@ public sealed class SettingsFileTests
 
     // The owner, 2026-11-24: version 6 splits the meter in two, what an item warns by and what it draws beside its value,
     // and a version 5 file draws and warns as it did. The everything file of version 6 is this one migrated, with its
-    // first overlay's bars chosen, which draw what it drew already, and the window's theme and the agents' switch, which version 6 brought.
+    // first overlay's bars chosen, which draw what it drew already, and the window's theme, the agents' switch, the ping's host,
+    // FPS's apps and the mirror, which version 6 brought.
     [Fact]
     public void AVersionFiveFileMigratesToVersionSix()
     {
@@ -209,7 +210,9 @@ public sealed class SettingsFileTests
             WindowTheme = WindowTheme.System,
             Agents = AgentAccess.Change,
             PingHost = null,
-            Overlays = [six.Overlays[0] with { Graph = GraphStyle.Auto }, six.Overlays[1]],
+            FpsAnyApp = false,
+            FpsApps = null,
+            Overlays = [six.Overlays[0] with { Graph = GraphStyle.Auto, Mirror = null }, six.Overlays[1]],
         };
 
         Assert.Null(problem);
@@ -258,7 +261,8 @@ public sealed class SettingsFileTests
     {
         string[] places =
         [
-            "", "hotkeys", "overlays/0", "overlays/0/snap", "overlays/0/style", "overlays/0/style/label", "overlays/0/style/opacity",
+            "", "hotkeys", "overlays/0", "overlays/0/snap", "overlays/0/mirror", "overlays/0/mirror/places/SAM-0F9C-30303031", "overlays/0/style",
+            "overlays/0/style/label", "overlays/0/style/opacity",
             "overlays/0/style/colors", "overlays/0/items/0", "overlays/0/items/0/warnBy", "overlays/0/items/0/threshold",
         ];
         var file = JsonNode.Parse(TestFiles.Config("v6.json"))!;
@@ -300,7 +304,9 @@ public sealed class SettingsFileTests
             _ => null,
         };
 
-        var result = edit is null ? StyleEdits.Import(config, 0, value) : PageEdits.Of(edit, Desktop, Texts.English, () => new HashSet<int>())(config);
+        var result = edit is null
+            ? StyleEdits.Import(config, 0, value)
+            : PageEdits.Of(edit, Desktop, Texts.English, () => new HashSet<int>(), HostOs.Windows)(config);
 
         Assert.Equal(kept, string.Join(' ', Later(JsonNode.Parse(ThermiConfigJson.Write(Edited.Done(result))))));
     }

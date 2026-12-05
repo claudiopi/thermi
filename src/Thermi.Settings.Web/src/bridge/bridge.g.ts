@@ -8,6 +8,8 @@ export interface About {
   windows: string;
   updates: string;
   restart: boolean;
+  turnOn: boolean;
+  repository: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -95,7 +97,7 @@ export type Combine = 'max' | 'average' | 'sum';
 
 export type CornerStyle = 'round' | 'soft' | 'square';
 
-export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none';
+export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none' | 'menu-bar';
 
 export interface DesktopPick {
   overlay: number;
@@ -133,7 +135,7 @@ export type Edit =
   | { kind: 'resetLines'; item: string }
   | { kind: 'sensorName'; sensor: string; name: string };
 
-export type ExtensionState = 'missing' | 'disabled' | 'other-version' | 'next-sign-in' | 'enabled';
+export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
@@ -155,6 +157,8 @@ export interface FinderView {
   refusal?: FanFinderRefusal;
 }
 
+export type FixAnswer = 'done' | 'refused' | 'failed';
+
 export interface Found {
   index: number;
   title: Mark[];
@@ -164,6 +168,8 @@ export interface Found {
 }
 
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
+
+export type HostFix = 'add-cli-to-path' | 'turn-notices-on';
 
 export type HostOs = 'windows' | 'linux' | 'macos';
 
@@ -249,6 +255,16 @@ export interface Mark {
 
 export type MarkState = 'calm' | 'warm' | 'hot' | 'stopped' | 'high-contrast' | 'app';
 
+export interface Mirror {
+  monitors?: string[];
+  places?: Record<string, MirrorPlace>;
+}
+
+export interface MirrorPlace {
+  snap?: Snap;
+  position?: Position;
+}
+
 export interface Monitor {
   id: string;
   primary: boolean;
@@ -262,7 +278,9 @@ export interface Monitor {
 
 export type NameFrom = 'library' | 'likely' | 'own';
 
-export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+
+export type NoticeState = 'allowed' | 'declined';
 
 export interface Opacity {
   background?: number;
@@ -278,6 +296,7 @@ export interface Overlay {
   name: string;
   snap?: Snap;
   position?: Position;
+  mirror?: Mirror;
   visibility?: Visibility;
   clickThrough?: boolean;
   locked?: boolean;
@@ -302,6 +321,8 @@ export interface OverlayPlace {
   width: number;
   height: number;
   beside?: boolean;
+  copyOf?: number;
+  monitor?: string;
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
@@ -334,6 +355,11 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+export interface RunningApp {
+  name: string;
+  knownGame: boolean;
 }
 
 export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size';
@@ -371,6 +397,8 @@ export interface Settings {
   agents?: AgentAccess;
   sensorNames?: Record<string, string>;
   pingHost?: string;
+  fpsAnyApp?: boolean;
+  fpsApps?: string[];
   tipsSeen?: boolean;
   overlays: Overlay[];
 }
@@ -460,6 +488,7 @@ export interface WarnByChoice {
 
 export interface WindowCaption {
   maximized: boolean;
+  buttons: boolean;
 }
 
 export interface WindowChange {
@@ -481,11 +510,14 @@ export interface WindowStatus {
   lightTaskbar: boolean;
   forEveryone: boolean;
   os: HostOs;
+  startElevates: boolean;
   accent: string | null;
   extension: ExtensionState | null;
   contrast: boolean;
   bar: DesktopBar;
   caption: WindowCaption | null;
+  cliOnPath: boolean;
+  notices: NoticeState;
 }
 
 export type WindowTheme = 'system' | 'light' | 'dark';
@@ -516,6 +548,7 @@ export interface Bridge {
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   exitThermi(): Promise<void>;
+  runningApps(): Promise<RunningApp[]>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;
@@ -523,6 +556,7 @@ export interface Bridge {
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
   restartToUpdate(): Promise<void>;
+  turnUpdatesOn(): Promise<void>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;
   copy(text: string): Promise<boolean>;
@@ -549,6 +583,7 @@ export interface Bridge {
   installDriver(): Promise<DriverInstall>;
   startService(): Promise<boolean>;
   installExtension(): Promise<boolean>;
+  fix(fix: HostFix): Promise<FixAnswer>;
   startOverlay(): Promise<boolean>;
   caption(action: CaptionAction): Promise<void>;
   restore(): Promise<void>;

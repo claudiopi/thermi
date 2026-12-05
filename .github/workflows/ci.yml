@@ -1,21 +1,30 @@
-name: "✅ CI · every PR and push"
+name: "✅ CI · PRs and pushes to main"
 
-# Every step of scripts/check.ps1 on every PR and push to main, split in jobs that run side by side; the one required
-# check, CI gate, needs them all, so nothing merges red. A check on a PC runs only what a change can affect; this never.
+# The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
+# request that changes docs, the page or some OSes' own code alone runs only the jobs that read them, a push to main whose tree a pull
+# request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
+# anything else, a Stress round among them, runs every job.
+# The one required check, CI gate, passes only when each job the plan ran passed and every other was skipped.
 on:
   pull_request:
     # "edited" re-checks the title after it changes.
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+  # A round of the Stress workflow: the test jobs alone, again on the same commit, to find the tests that fail now and then.
+  workflow_call:
+    inputs:
+      round:
+        type: number
+        required: true
 
 permissions:
   contents: read
 
 # A new push to a PR cancels its previous run. On main every run has its own group,
-# because GitHub cancels a pending run in the same group even without cancel-in-progress.
+# because GitHub cancels a pending run in the same group even without cancel-in-progress; and so does each Stress round.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.run_id, inputs.round) }}
   cancel-in-progress: true
 
 env:
@@ -23,10 +32,52 @@ env:
   TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
 
 jobs:
-  # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with Core's coverage gate.
+  # What this run must check, which every other job waits for: the jobs a pull request's change can affect, or none on a
+  # push to main whose tree its pull request's run checked green, whose results then stand for this run's.
+  plan:
+    name: 🧭 Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The green run of the pull request a push merged, and its plan.
+      actions: read
+      pull-requests: read
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      source: ${{ steps.plan.outputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request's run checks out GitHub's merge of it into its base, whose two parents tell what it changes; a
+          # push to main, its commit and the one before, whose run a narrowed pull request's run stands on.
+          fetch-depth: 2
+      # A pull request plans with its base's scripts, never its own: one that edited them could plan its jobs away and
+      # still pass CI gate. A plan broken on main is mended by a pull request that also drops this step and its pin in
+      # CiPlanTests.EveryJobOfTheCiIsPlanned, and a later one restores both.
+      - if: github.event_name == 'pull_request'
+        run: git checkout --no-overlay HEAD^1 -- scripts
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ inputs.round }}
+        run: pwsh -NoProfile -File scripts/ci-plan.ps1
+      # The scope, the tree checked and its base, which a later push to main reads of the run that stands for it.
+      - if: ${{ !inputs.round }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-plan
+          path: TestResults/plan
+
+  # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with its projects' coverage
+  # floors.
   # Each .NET job builds for itself: the build of thermi builds the settings window's page, which needs Node 22.12 or later.
   core:
     name: 🧱 Core · build, format, tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'core')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -45,7 +96,7 @@ jobs:
           node-version: 22
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Core
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-core
@@ -55,6 +106,8 @@ jobs:
   # The Windows tests that run in parallel.
   windows:
     name: 🪟 Windows tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -71,14 +124,14 @@ jobs:
       - run: pwsh -NoProfile -File scripts/webview2.ps1
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Windows
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-windows
           path: TestResults/stats
           if-no-files-found: ignore
       # The app's coverage of each test process, which the dashboard merges with the other Windows job's.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-windows
@@ -89,6 +142,8 @@ jobs:
   # LeakTests' ten thousand rounds, then FullLoadTests, which loads the CPU.
   windows-alone:
     name: 🐢 Windows tests, one at a time
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'windows-alone')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -105,14 +160,14 @@ jobs:
       - run: pwsh -NoProfile -File scripts/webview2.ps1
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part WindowsAlone
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-windows-alone
           path: TestResults/stats
           if-no-files-found: ignore
       # The app's coverage of each test process, which the dashboard merges with the other Windows job's.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-windows-alone
@@ -123,6 +178,8 @@ jobs:
   # paths, cultures and files its own way.
   linux-core:
     name: 🐧 Thermi.Tests on Linux
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux-core')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -134,7 +191,7 @@ jobs:
           global-json-file: global.json
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part LinuxCore
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-linux-core
@@ -145,9 +202,17 @@ jobs:
   # packages installed and updated in containers of each distribution, which take the most of its time.
   linux:
     name: 🐧 Linux tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'linux')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # A deadline 2 minutes before the job's hour ends, which the test platform reads: 5 minutes before it, a run still
+      # going dumps the test host and writes the tests still running (scripts/check.ps1), and the job has the time left to
+      # print and upload them; in its last minute, the platform starts no new test.
+      - run: |
+          echo "TESTINGPLATFORM_DEADLINE=$(date -u -d '+58 minutes' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          echo "TESTINGPLATFORM_DEADLINE_DUMP_MARGIN=300" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -162,8 +227,7 @@ jobs:
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
       # The packages below come from a cache: a slow Ubuntu mirror can take most of the job's hour on them. apt trusts a
       # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
-      # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that. The
-      # containers' check, in tests/Thermi.Linux.Tests/Container.cs, is its twin: a fix to one goes to both.
+      # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that.
       - id: apt-image
         run: echo "os=apt-$ImageOS-" >> "$GITHUB_OUTPUT"
       - id: apt-cache
@@ -205,66 +269,534 @@ jobs:
           xdg-desktop-portal-kde qml6-module-org-kde-kquickcontrols
       # The shells thermi-cli is run from in the tests, beside bash, and the tools the repositories' indexes are written with.
       - run: sudo apt-get install -y --no-install-recommends zsh fish apt-utils createrepo-c rpm-common
-      # Saved as soon as the packages are in, so a run whose tests fail or time out still saves them. The name is what the
-      # folder holds, so a package the mirror updated since is saved once and then comes from the cache too. What no index
-      # lists any more is dropped first.
+      # The Vulkan loader's headers, XCB's and Wayland's with its xdg-shell protocol, which thermi's layer and the tests'
+      # presenter build against, the loader's tools, MangoHud, the layer that most often shares a game with thermi's, and
+      # the compilers the package's layer is built with for 32-bit x86 and arm64, and bubblewrap, which makes a game's
+      # user namespace as Steam's container does.
+      - run: |
+          sudo apt-get install -y --no-install-recommends libvulkan-dev libxcb1-dev libwayland-dev wayland-protocols vulkan-tools mangohud bubblewrap \
+            gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      # Saved as soon as the packages are in, so a run of main whose tests fail or time out still saves them; only main
+      # saves (below, at the prepared images). The name is what the folder holds, so a package the mirror updated since
+      # is saved once and then comes from the cache too. What no index lists any more is dropped first.
       - id: apt-save
         run: |
           sudo apt-get autoclean
           rm -rf ~/apt-archives && mkdir ~/apt-archives && find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-archives {} +
           echo "key=${{ steps.apt-image.outputs.os }}$(ls ~/apt-archives | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
+      - if: github.ref == 'refs/heads/main' && steps.apt-save.outputs.key != steps.apt-cache.outputs.cache-matched-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
           key: ${{ steps.apt-save.outputs.key }}
       # The tests' own user manager runs in a scope the runner's own delegates, which only a lingering user has.
       - run: sudo loginctl enable-linger "$(id -un)"
-      # The package tests' containers install from the same mirrors, so what their apt downloads is kept too, a folder per
-      # distribution, which each container checks against its signed index before it takes a file (tests/Thermi.Linux.Tests/Container.cs).
-      - id: container-apt
+      # A game in Steam's container runs in a user namespace of its own, which Ubuntu 24.04 lets only programs AppArmor names
+      # make, bubblewrap not among them; the tests would prove only that refusal.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # The distributions' images the prepared images are made from, each a constant of tests/Thermi.Linux.Tests/Container.cs,
+      # read from there, and kept: a run pulls none the runner already holds, so once main kept them, whether Docker Hub
+      # answers reaches no test. Each is pulled first for its newest, and one Docker Hub refuses stays as kept.
+      # Only main saves, before the tests, under a name of the images' ids, when they changed or a kept file would not load,
+      # and only when it holds them all, so a cache that lacks one never outlives the next whole set; one the save fails
+      # leaves the last cache as it was.
+      - id: container-images
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/container-apt
-          key: container-apt-
-          restore-keys: container-apt-
-      - run: |
-          mkdir -p ~/container-apt && touch ~/container-apt.before
-          THERMI_APT_CACHE="$HOME/container-apt" pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
-      # Saved whatever the tests ended with, under a name of what it holds, when that differs from what was restored.
-      - id: container-apt-key
-        if: always()
+          path: ~/container-images
+          key: container-images-
+          restore-keys: container-images-
+      - id: container-images-held
+        env:
+          RESTORED: ${{ steps.container-images.outputs.cache-matched-key }}
         run: |
-          for folder in ~/container-apt/*/; do
-            [ -d "$folder" ] || continue
-            new=$(find "$folder" -name '*.deb' -newer ~/container-apt.before | wc -l)
-            echo "$(basename "$folder"): $(find "$folder" -name '*.deb' | wc -l) kept, $new of them new"
+          images=$(grep -oP 'public const string \w+ = "\K[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+(?=")' tests/Thermi.Linux.Tests/Container.cs | paste -sd ' ')
+          [ -n "$images" ] || { echo "::error::tests/Thermi.Linux.Tests/Container.cs names no image as a constant."; exit 1; }
+          echo "CONTAINER_IMAGES=$images" >> "$GITHUB_ENV"
+          broken=""
+          for file in ~/container-images/*.tar; do
+            if [ -e "$file" ] && ! docker load --quiet --input "$file"; then
+              echo "::warning::$file would not load; its image is pulled instead."
+              broken="-$GITHUB_RUN_ID"
+            fi
           done
-          echo "key=container-apt-$(find ~/container-apt -name '*.deb' -printf '%P\n' | sort | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: always() && steps.container-apt-key.outputs.key != steps.container-apt.outputs.cache-matched-key
+          rm -rf ~/container-images
+          missing=""
+          for image in $images; do
+            if ! docker pull --quiet "$image"; then
+              docker image inspect "$image" > /dev/null 2>&1 && kept="the kept one stays" || kept="none is kept, so its tests pull it"
+              echo "::warning::Docker Hub refused $image: $kept."
+            fi
+            docker image inspect "$image" > /dev/null 2>&1 || missing="$missing $image"
+          done
+          ids=$(for image in $images; do docker image inspect --format '{{.Id}}' "$image" 2>/dev/null || true; done)
+          base="container-images-$(echo "$ids" | sha256sum | cut -c1-16)"
+          echo "key=$base$broken" >> "$GITHUB_OUTPUT"
+          # A name the last save gave these images, the run's number after it or not, is theirs: no need to save them again.
+          [ -z "$missing" ] && { [ -n "$broken" ] || [ "${RESTORED#"$base"}" = "$RESTORED" ]; } && echo "save=true" >> "$GITHUB_OUTPUT" || true
+      - id: container-images-saved
+        if: github.ref == 'refs/heads/main' && steps.container-images-held.outputs.save == 'true'
+        run: |
+          mkdir ~/container-images
+          for image in $CONTAINER_IMAGES; do
+            if ! docker save --output ~/container-images/"${image//[:\/]/-}".tar "$image"; then
+              echo "::warning::$image could not be saved; the last kept images stay."
+              rm -rf ~/container-images
+              exit 0
+            fi
+          done
+          echo "saved=true" >> "$GITHUB_OUTPUT"
+      - if: steps.container-images-saved.outputs.saved == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/container-apt
-          key: ${{ steps.container-apt-key.outputs.key }}
+          path: ~/container-images
+          key: ${{ steps.container-images-held.outputs.key }}
+      # The images the tests' containers boot from, which reach no network (tests/Thermi.Linux.Tests/Prepared.cs): made
+      # once from the distributions' mirrors, under a name of what they hold, so a run that loads its own asks no mirror.
+      # One that would not load is made again by the tests.
+      - id: prepared-images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/prepared-images
+          key: prepared-images-
+          restore-keys: prepared-images-
+      - run: |
+          for file in ~/prepared-images/*.tar; do
+            [ -e "$file" ] || continue
+            docker load --quiet --input "$file" || echo "::warning::$file did not load: the tests prepare its image again."
+            rm -f "$file"
+          done
+          rm -rf ~/prepared-images
+      # On main, an image a week old is made again, which its run then saves.
+      - env:
+          THERMI_PREPARED_REFRESH: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+        run: >-
+          pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Linux
+          ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
+      # What a hung run left (scripts/check.ps1): the tests still running, in the log, and the dumps, kept a week; first,
+      # before the caches are saved, as after the deadline's dump the job has only minutes left.
+      - if: failure() || cancelled()
+        run: |
+          [ -d TestResults/app ] || exit 0
+          find TestResults/app -name 'Thermi.Linux.Tests_*_hang.log' -exec sh -c 'echo "Still running in $1:"; cat "$1"' sh {} \;
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: |
+            TestResults/app/**/*.dmp
+            TestResults/app/**/*_hang.log
+          retention-days: 7
+          if-no-files-found: ignore
+      # The prepared images the tests ended with, under a name of theirs and their ids, when the tests made one: each of
+      # an older recipe went, and one a run failed to make stays as restored. The stress rounds, which run on main, save
+      # as main does, the first alone, as each round makes its own. Only main saves: a pull request restores its own merge
+      # ref's cache before main's, so one it saved would hold it back from main's newer one, and the copies of every
+      # branch would push main's out of the repository's 10 GB. One the save fails leaves the last cache as it was.
+      - id: prepared-held
+        if: always() && github.ref == 'refs/heads/main' && (!inputs.round || inputs.round == 1)
+        env:
+          RESTORED: ${{ steps.prepared-images.outputs.cache-matched-key }}
+        run: |
+          held=$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E '^thermi-tests/[a-z0-9.-]+-prepared:[0-9a-f]{16} ' | sort || true)
+          [ -n "$held" ] || exit 0
+          # One a week old is made again on main: one two weeks old says its remake failed, which no test does.
+          now=$(date +%s)
+          for image in $(echo "$held" | cut -d' ' -f1); do
+            made=$(docker image inspect --format '{{index .Config.Labels "thermi.prepared"}}' "$image")
+            days=$(( (now - ${made:-0}) / 86400 ))
+            [ "$days" -lt 14 ] || echo "::warning::$image is $days days old: its weekly remake failed, as the run's summary says."
+          done
+          key="prepared-images-$(echo "$held" | sha256sum | cut -c1-16)"
+          images=$(echo "$held" | cut -d' ' -f1)
+          [ "$key" != "$RESTORED" ] || exit 0
+          mkdir ~/prepared-images
+          for image in $images; do
+            if ! docker save --output ~/prepared-images/"${image//[:\/]/-}".tar "$image"; then
+              echo "::warning::$image could not be saved: the cache stays as it was."
+              exit 0
+            fi
+          done
+          du -sh ~/prepared-images
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.prepared-held.outputs.key
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/prepared-images
+          key: ${{ steps.prepared-held.outputs.key }}
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-linux
           path: TestResults/stats
           if-no-files-found: ignore
-      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'.
-      - if: always()
+      # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-linux
           path: TestResults/app/*.json
+          if-no-files-found: ignore
+      # A Stress round's too, the one run made to catch a failure that does not come back.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scenes-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: TestResults/scenes
+          if-no-files-found: ignore
+
+  # The tests that need macOS, and the build of thermi.app with .NET for macOS, which needs Xcode. The runner is a session
+  # made for tests: a user of its own, whose screen and launchd no person uses, as THERMI_TEST_SESSION tells the tests.
+  # Thermi.Tests runs here too, last, rather than in a job of its own: GitHub's Apple silicon runners are few, and a job
+  # that waits too long for one is cancelled.
+  macos:
+    name: 🍎 macOS tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # The workload set 10.0.401 pins .NET for macOS 26.5.10318, which builds only with Xcode 26.6: both are pinned together,
+      # as the image's default Xcode moves on, and the workload's later sets need an Xcode the image does not have yet.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      # thermi's build builds the settings window's page, with the Node the page's own jobs use.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - run: echo "THERMI_TEST_SESSION=$(id -un)" >> "$GITHUB_ENV"
+      # The rows over SSH log in to this Mac as its user, as a person reaches a Mac with no one signed in: Remote Login on,
+      # with a key of the job's own.
+      - name: SSH to this Mac
+        run: |
+          sudo launchctl enable system/com.openssh.sshd
+          sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+          # Remote Login admits only the members of this group, where it is set to some users alone.
+          if dscl . -read /Groups/com.apple.access_ssh > /dev/null 2>&1; then
+            sudo dseditgroup -o edit -a "$USER" -t user com.apple.access_ssh
+          fi
+          # sshd reads a key only from a home and a folder no one else may write.
+          chmod go-w ~
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
+          chmod 600 ~/.ssh/authorized_keys
+          for _ in $(seq 20); do ssh-keyscan -t ed25519 localhost >> ~/.ssh/known_hosts 2>/dev/null && break; sleep 1; done
+          ssh -o BatchMode=yes localhost true || { ssh -v -o BatchMode=yes localhost true; exit 1; }
+      # macOS asks once, partway through the tests, whether the runner's agent may reach the local network, in a dialog that
+      # takes the keys and the clicks the tests post: a watcher answers Don't Allow as it shows, all through the tests, and
+      # says when, which names what asked.
+      - name: The local network's question
+        run: nohup osascript -l JavaScript scripts/macos-local-network.js 3600 > "$RUNNER_TEMP/local-network.log" 2>&1 &
+      # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
+      - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
+      # When the watcher answered, and whether a dialog is still on the screen, past its answer.
+      - name: No question of the local network
+        if: always()
+        run: |
+          cat "$RUNNER_TEMP/local-network.log" || true
+          osascript -l JavaScript scripts/macos-local-network.js 0
+      # The page's tests in WebKit on a Mac, the engine its window shows the page in, as Linux's job runs them in WebKitGTK's.
+      - name: The page in WebKit
+        working-directory: src/Thermi.Settings.Web
+        env:
+          CI: 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npx playwright install webkit
+          npx playwright test --project webkit
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-captures${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+      # What the job measured, for the 📊 Stats dashboard.
+      - if: always() && !inputs.round
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-macos
+          path: TestResults/stats
+          if-no-files-found: ignore
+      # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'; none when
+      # the plan ran only the tests that show the page, which measure part of it.
+      - if: always() && !inputs.round && needs.plan.outputs.scope != 'page'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-macos
+          path: TestResults/app/*.json
+          if-no-files-found: ignore
+      # Thermi.Tests on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths, cultures
+      # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
+      # kept, as the check starts from an empty TestResults. A change of the page alone runs no differently on a Mac than
+      # on Windows and Linux, which run them all the same.
+      - name: Thermi.Tests on macOS
+        if: ${{ !cancelled() && needs.plan.outputs.scope != 'page' }}
+        run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore
+      - if: ${{ !cancelled() && !inputs.round && needs.plan.outputs.scope != 'page' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-macos-core
+          path: TestResults/stats
+          if-no-files-found: ignore
+
+  # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed with thermi's Developer ID and
+  # notarized, or ad hoc where the secrets do not reach the run, then opened and copied out as a person would, and each
+  # program started from the copy. The test Mac runs only the .dmg the CI built. A job of its own, beside the macOS tests,
+  # whose failures it never waits on.
+  macos-app:
+    name: 🍎 macOS app · .dmg
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'macos-app') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Xcode and the workload set pinned together, as the macOS tests' job says why.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: dotnet workload install macos --version 10.0.401
+      # thermi's build builds the settings window's page, with the Node the page's own jobs use.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      # Signed with thermi's Developer ID and notarized where the repository's secrets reach the run, so a pull request
+      # proves it; ad hoc where none do, as from a fork. The script takes them out of its environment before it builds.
+      - name: Pack thermi.app
+        id: pack
+        shell: pwsh
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          $signing = @(if ($env:MACOS_CERT_P12) { '-DeveloperId' } else { '::notice::The Mac''s app is signed ad hoc: no MACOS_CERT_P12 reaches this run.' | Write-Host })
+          "signed=$([bool]$env:MACOS_CERT_P12)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Output artifacts/macos @signing
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - if: always()
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/macos-signing.ps1 -Remove
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thermi-macos-arm64
+          path: |
+            artifacts/macos/*.dmg
+            artifacts/macos/*.zip
+          if-no-files-found: ignore
+      - name: Open the .dmg and start thermi
+        shell: pwsh
+        run: |
+          $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          # Under /Volumes, as a person's Mac mounts it, which is how thermi knows it runs from the .dmg.
+          $attached = hdiutil attach -nobrowse -readonly "artifacts/macos/thermi-$version-macos-arm64.dmg"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+          if (-not (Test-Path "$mounted/Applications")) { '::error::The .dmg has no link to /Applications.'; exit 1 }
+          # Its look: the background, the window Finder laid out, and the volume's icon with the mark that shows it.
+          foreach ($part in '.background/background.tiff', '.DS_Store', '.VolumeIcon.icns') {
+            if (-not (Test-Path "$mounted/$part")) { "::error::The .dmg has no $part."; exit 1 }
+          }
+          if ("$(GetFileInfo -aC $mounted)".Trim() -ne '1') { '::error::The .dmg''s volume is not marked to show its icon.'; exit 1 }
+          if ("$(GetFileInfo -aC "artifacts/macos/thermi-$version-macos-arm64.dmg")".Trim() -ne '1') { '::error::The .dmg file has no icon of its own.'; exit 1 }
+          # Opened from the .dmg, as a person may before dragging it out, thermi runs the overlay itself and registers no
+          # agent, which would start nothing once the .dmg is ejected.
+          $agent = "$HOME/Library/LaunchAgents/io.github.claudiopi.thermi.plist"
+          $own = "$mounted/thermi.app/Contents/MacOS/thermi"
+          open "$mounted/thermi.app"
+          $ran = $false
+          foreach ($try in 1..40) { pgrep -f $own > $null; if ($LASTEXITCODE -eq 0) { $ran = $true; break }; Start-Sleep -Milliseconds 500 }
+          pkill -f $own
+          foreach ($try in 1..40) { pgrep -f $own > $null; if ($LASTEXITCODE -ne 0) { break }; Start-Sleep -Milliseconds 500 }
+          if (-not $ran -or (Test-Path $agent)) { "::error::Opened from the .dmg, thermi ran: $ran; it registered an agent: $(Test-Path $agent)."; exit 1 }
+          $app = Join-Path (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'Applications')) 'thermi.app'
+          ditto "$mounted/thermi.app" $app
+          hdiutil detach $mounted
+          codesign --verify --deep --strict --verbose=2 $app
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $icon = "$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")".Trim()
+          if (-not (Test-Path "$app/Contents/Resources/$icon.icns")) { "::error::thermi.app has no icon '$icon.icns'."; exit 1 }
+          # thermi-cli writes its version on stderr, as its stdout carries JSON alone.
+          foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
+            $said = "$(& "$app/Contents/MacOS/$program" --version 2>&1)".Trim()
+            if ($LASTEXITCODE -ne 0 -or $said -ne $version) { "::error::$program --version said '$said' and exited with $LASTEXITCODE."; exit 1 }
+          }
+          $png = Join-Path $env:RUNNER_TEMP 'preview.png'
+          # .NET for macOS's launcher leaves the shell's folder before Main runs, so thermi reads no relative path as the shell meant it.
+          & "$app/Contents/MacOS/thermi" preview (Resolve-Path tests/Thermi.Tests/Recordings/Mac/macos-vm.json).Path $png
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $png)) { "::error::thermi preview exited with $LASTEXITCODE."; exit 1 }
+          # What thermi-sensors reads on this virtual Mac, which tests/Thermi.Tests/Recordings/Mac keeps as the macOS VM's
+          # recording, scrubbed as every recording is.
+          New-Item -ItemType Directory artifacts/mac-recording | Out-Null
+          $read = 'artifacts/mac-recording/macos-vm.json'
+          & "$app/Contents/MacOS/thermi-sensors" --raw artifacts/mac-recording/macos-vm --dump $read --seconds 5
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $read)) { "::error::thermi-sensors --raw exited with $LASTEXITCODE."; exit 1 }
+          # Opened through Launch Services, as a person opens it from Applications, thermi registers its agents and leaves the
+          # overlay to its own, which thermi-cli finds running beside the service; unregister leaves this Mac as it was.
+          open -W $app
+          if ($LASTEXITCODE -ne 0) { "::error::open exited with $LASTEXITCODE."; exit 1 }
+          $status = $null
+          foreach ($try in 1..40) {
+            $status = & "$app/Contents/MacOS/thermi-cli" status 2>$null | ConvertFrom-Json
+            if ($status.overlay -and $status.service -eq 'running') { break }
+            Start-Sleep -Milliseconds 500
+          }
+          & "$app/Contents/MacOS/thermi" unregister
+          if (-not ($status.overlay -and $status.service -eq 'running')) {
+            "::error::After the first start, status said $($status | ConvertTo-Json -Compress)."
+            exit 1
+          }
+      # The cask as Homebrew installs it, from a tap of the job's own: the app in Applications, thermi-cli linked onto the
+      # PATH and thermi register run; a reinstall, which unregisters and registers again, keeps Open at login off as the
+      # person left it; and the uninstall takes both agents out. Quarantined, as Homebrew leaves what it downloads, so only
+      # a notarized app passes Gatekeeper: a run the secrets do not reach signs ad hoc, and installs no cask.
+      - name: Install thermi with its cask
+        if: steps.pack.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_ANALYTICS: '1'
+        run: |
+          brew tap-new --no-git thermi/ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $casks = New-Item -ItemType Directory -Force (Join-Path "$(brew --repository thermi/ci)".Trim() 'Casks')
+          Copy-Item artifacts/macos/tap/Casks/thermi.rb $casks
+          brew install --cask thermi/ci/thermi
+          if ($LASTEXITCODE -ne 0) { '::error::brew install --cask failed.'; exit 1 }
+          $cli = (Get-Command thermi-cli -ErrorAction SilentlyContinue).Source
+          $linked = if ($cli) { "$((Get-Item $cli).ResolvedTarget)" } else { '' }
+          $agents = "$HOME/Library/LaunchAgents"
+          $overlay = "$agents/io.github.claudiopi.thermi.plist"
+          $first = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
+          $status = $null
+          foreach ($try in 1..40) {
+            $status = & thermi-cli status 2>$null | ConvertFrom-Json
+            if ($status.service -eq 'running') { break }
+            Start-Sleep -Milliseconds 500
+          }
+          & thermi-cli start-with-windows off
+          brew reinstall --cask thermi/ci/thermi
+          $reinstalled = $LASTEXITCODE
+          $kept = "$(plutil -extract RunAtLoad raw $overlay)".Trim()
+          brew uninstall --cask thermi/ci/thermi
+          $removed = $LASTEXITCODE
+          $left = foreach ($label in 'io.github.claudiopi.thermi', 'io.github.claudiopi.thermi.sensors') {
+            launchctl print "gui/$(id -u)/$label" *> $null
+            if ($LASTEXITCODE -eq 0 -or (Test-Path "$agents/$label.plist")) { $label }
+          }
+          brew untap thermi/ci
+          if ($linked -notlike '/Applications/thermi.app/*') { "::error::thermi-cli on the PATH, '$cli', leads to '$linked'."; exit 1 }
+          if ($first -ne 'true') { "::error::The cask's first install left Open at login '$first'."; exit 1 }
+          if ($status.service -ne 'running') { "::error::After the cask's install, status said $($status | ConvertTo-Json -Compress)."; exit 1 }
+          if ($reinstalled -ne 0 -or $kept -ne 'false') { "::error::The reinstall exited with $reinstalled and left Open at login '$kept'."; exit 1 }
+          if ($removed -ne 0 -or $left) { "::error::The uninstall exited with $removed and left the agents $($left -join ', ')."; exit 1 }
+      # A11 on the app this job packed and signed with the Developer ID, in this runner's session made for tests, after the
+      # cask's install above has taken its agents out again.
+      - name: The packed app's acceptance step
+        if: steps.pack.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          THERMI_TEST_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          $env:THERMI_TEST_SESSION = "$(id -un)".Trim()
+          pwsh -NoProfile -File scripts/test.ps1 --project tests/Thermi.MacOS.Tests --filter-method '*TheAppIsPackedAsItSays'
+          exit $LASTEXITCODE
+      # What a person sees, to look at with no Mac at hand: the .dmg in the Finder, beside the same file served over HTTP
+      # and fetched back, as a browser fetches a release's, which shows whether its icon outlives a download; its window
+      # once opened, and thermi.app's Get Info; thermi.app in the Finder and in the Dock, with its settings window open; and
+      # the frames of its icon. Pictures alone, which a slow Finder may miss: the steps before check the .dmg itself, so
+      # this one fails nothing.
+      - name: Capture the .dmg and thermi.app
+        if: always() && steps.pack.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          $out = (New-Item -ItemType Directory -Force artifacts/dmg-captures).FullName
+          $dmg = (Resolve-Path "artifacts/macos/thermi-$version-macos-arm64.dmg").Path
+          function Show-Big([string]$Folder) {
+            open $Folder
+            Start-Sleep -Seconds 3
+            osascript -e 'tell application "Finder" to set current view of front window to icon view' `
+              -e 'tell application "Finder" to set icon size of icon view options of front window to 128' | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          function Close-Finder { osascript -e 'tell application "Finder" to close every window' | Out-Null }
+          $downloads = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'Downloads')
+          ditto $dmg (Join-Path $downloads 'built.dmg')
+          $server = Start-Process python3 -ArgumentList '-m', 'http.server', '8731', '--bind', '127.0.0.1', '--directory', (Split-Path $dmg) -PassThru
+          Start-Sleep -Seconds 2
+          curl -sSf -o (Join-Path $downloads 'downloaded.dmg') "http://127.0.0.1:8731/$(Split-Path $dmg -Leaf)"
+          Stop-Process $server
+          $said = foreach ($file in 'built.dmg', 'downloaded.dmg') { "$file`: $((xattr (Join-Path $downloads $file)) -join ', ')" }
+          $said | Set-Content "$out/dmg-attributes.txt"
+          $said
+          Show-Big $downloads
+          screencapture -x "$out/dmg-file.png"
+          Close-Finder
+          $attached = hdiutil attach -readonly -noautoopen $dmg
+          $mounted = [regex]::Match(($attached -join "`n"), '/Volumes/.+$', 'Multiline').Value.Trim()
+          open $mounted
+          Start-Sleep -Seconds 5
+          screencapture -x "$out/dmg-window.png"
+          osascript -e "tell application `"Finder`" to open information window of (POSIX file `"$mounted/thermi.app`" as alias)"
+          Start-Sleep -Seconds 3
+          screencapture -x "$out/get-info.png"
+          Close-Finder
+          hdiutil detach $mounted
+          $app = Join-Path $env:RUNNER_TEMP 'Applications' 'thermi.app'
+          Show-Big (Split-Path $app)
+          $window = Start-Process "$app/Contents/MacOS/thermi" -ArgumentList 'settings' -PassThru
+          Start-Sleep -Seconds 10
+          screencapture -x "$out/app-and-dock.png"
+          Stop-Process $window
+          Close-Finder
+          iconutil -c iconset -o "$out/thermi.iconset" "$app/Contents/Resources/thermi.icns"
+          $frames = Get-ChildItem "$out/thermi.iconset" | ForEach-Object { "$($_.Name): $("$(sips -g pixelWidth $_.FullName)" -replace '.*pixelWidth: ', '') px" }
+          $frames | Set-Content "$out/icon-frames.txt"
+          $frames
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg-captures
+          path: artifacts/dmg-captures
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-recording
+          path: artifacts/mac-recording
           if-no-files-found: ignore
 
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
   # and the page's tests with axe in the Edge that Windows ships, so no browser is downloaded.
   web:
     name: 🎨 Settings page · Playwright + axe
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -282,7 +814,7 @@ jobs:
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Web
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-web
@@ -293,6 +825,8 @@ jobs:
   # image, whose browsers and the libraries they need match the version the page pins.
   web-linux:
     name: 🎨 Settings page on Linux · WebKit + Chromium
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'web-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -316,6 +850,8 @@ jobs:
   # not at a release: each carries the custom actions' DLL of its own processor.
   msi:
     name: 📦 Installers · x64 + Arm64
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'msi') }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -343,8 +879,13 @@ jobs:
               $files += @{ name = $msi; processor = $processor; perUser = $msi -like '*-user.msi'; megabytes = (Get-Item $msi).Length / 1MB }
             }
           }
+          # The first page's box of updates, which only a build given a channel shows, built so it never breaks unseen.
+          # Deleted once built, as no PR's download may offer updates its build never checks, which names no channel.
+          if (Test-Metadata "artifacts/ci-msi-x64" 'ThermiUpdatesFrom') { throw 'The CI build names an update channel.' }
+          Build-Msi "artifacts/ci-msi-x64" x64 $version "artifacts/updates-box.msi" -Updates $true
+          Remove-Item "artifacts/updates-box.msi"
           Save-Stats 'msi' @{ files = $files }
-      # The crash-test build of the release check "A crash report", built on each run so it never breaks unseen, and
+      # The crash-test build of the release check "A crash report", built on each run of the MSIs so it never breaks unseen, and
       # proved to carry the mark the release and the pack refuse.
       - shell: pwsh
         run: |
@@ -364,7 +905,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
       # What the job measured, for the 📊 Stats dashboard.
-      - if: always()
+      - if: always() && !inputs.round
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-msi
@@ -390,16 +931,20 @@ jobs:
 
   # Secrets in the history and known vulnerable packages; it also runs each day on its own.
   security:
+    needs: plan
+    if: ${{ !inputs.round && contains(fromJSON(needs.plan.outputs.jobs), 'security') }}
     uses: ./.github/workflows/security.yml
 
   # The run's dashboard, the only summary of a run that passes, as the other jobs write theirs only when they fail:
-  # scripts/stats.ps1, from what each job measured, whichever failed. On a push to main it also adds the run to the stats
-  # branch's history, which the README's badges read. Data a job left missing shows as missing; a broken script fails
-  # it, and so the gate.
+  # scripts/stats.ps1, from what each job measured, whichever failed, or from the pull request's run that stands for a
+  # push to main the plan skipped. On a push to main it also adds the run to the stats branch's history, which the README's
+  # badges read, what it did not measure carried from main's last. Data a job left missing, or the plan skipped,
+  # shows as missing. A broken script fails it, and so the gate, as a project under its coverage floor does, once the
+  # history has the run.
   stats:
     name: 📊 Stats dashboard
-    if: ${{ !cancelled() }}
-    needs: [core, windows, windows-alone, linux-core, linux, web, web-linux, msi, pr-title, security]
+    if: ${{ !cancelled() && !inputs.round }}
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -411,21 +956,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit before, whose coverage floors this one's may not go under.
+          fetch-depth: 2
+      # The run's own, or the standing run's, with what GitHub knew of that one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stats-*
           path: TestResults/stats
           merge-multiple: true
+          run-id: ${{ needs.plan.outputs.source }}
+          github-token: ${{ needs.plan.outputs.source && github.token || '' }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-*
           path: TestResults/app
           merge-multiple: true
+          run-id: ${{ needs.plan.outputs.source }}
+          github-token: ${{ needs.plan.outputs.source && github.token || '' }}
       - name: What GitHub knows of the run
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_RUN: ${{ needs.plan.outputs.source }}
+          PLAN: ${{ needs.plan.outputs.scope }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1
       - name: The dashboard
         shell: pwsh
@@ -433,34 +987,68 @@ jobs:
           pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/dashboard.md
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Get-Content TestResults/dashboard.md -Raw | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+      # What GitHub knew of this run, for a push to main that this run stands for.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-github
+          path: TestResults/stats/github.json
+          overwrite: true
       - name: The stats branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}
         run: pwsh -NoProfile -File scripts/stats-github.ps1 -Push
+      # Last, so a red run still reaches the history and the badges.
+      - name: The coverage floors
+        run: pwsh -NoProfile -File scripts/stats.ps1 -History TestResults/stats-history.json -Out TestResults/floors.md -Floors
 
-  # The only required check on main (docs/RELEASES.md): jobs can change without touching branch protection, and one that
-  # failed, was cancelled or was skipped fails it.
+  # The only required check on main (docs/RELEASES.md): jobs can change without touching branch protection. It passes
+  # when the plan passed, each job it planned passed, and every other was skipped; one that failed or was cancelled fails it.
   ci-gate:
     name: CI gate
-    if: always()
-    needs: [core, windows, windows-alone, linux-core, linux, web, web-linux, msi, pr-title, security, stats]
+    if: ${{ always() && !inputs.round }}
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     steps:
-      # Only when it fails, its own table of each job's result, as the dashboard may be the job that failed.
-      - if: >-
-          needs.core.result != 'success' || needs.windows.result != 'success' || needs.windows-alone.result != 'success' ||
-          needs.linux-core.result != 'success' || needs.linux.result != 'success' || needs.web.result != 'success' ||
-          needs.web-linux.result != 'success' ||
-          needs.msi.result != 'success' || needs.security.result != 'success' || needs.stats.result != 'success' ||
-          (github.event_name == 'pull_request' && needs.pr-title.result != 'success')
+      # A later attempt says which jobs its first found no runner for, as .github/workflows/runner-loss.yml reruns them;
+      # what it cannot tell never fails the gate.
+      - if: github.run_attempt > 1
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - if: github.run_attempt > 1
+        continue-on-error: true
+        timeout-minutes: 1
         shell: pwsh
         env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File scripts/runner-loss.ps1 -Run ${{ github.run_id }} -Explain
+      # When it fails, its own table of each job's result, as the dashboard may be the job that failed.
+      - shell: pwsh
+        env:
           NEEDS: ${{ toJSON(needs) }}
+          PLANNED: ${{ needs.plan.outputs.jobs }}
         run: |
+          $needs = ConvertFrom-Json $env:NEEDS -AsHashtable
+          $planned = @(if ($env:PLANNED) { ConvertFrom-Json $env:PLANNED })
+          $wrong = @($needs.Keys | Where-Object {
+              $result = $needs[$_].result
+              if ($_ -eq 'plan' -or $_ -in $planned) { $result -ne 'success' } else { $result -notin 'success', 'skipped' }
+            })
+          if (-not $wrong) { exit 0 }
           $icons = @{ success = '✅'; failure = '❌'; cancelled = '🚫'; skipped = '⏭️' }
-          $rows = (ConvertFrom-Json $env:NEEDS).PSObject.Properties | ForEach-Object { "| $($icons[$_.Value.result]) | $($_.Name) | $($_.Value.result) |" }
-          @('### ❌ CI gate', '', '| | Job | Result |', '| :-: | --- | --- |') + $rows + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          $rows = $needs.Keys | Sort-Object | ForEach-Object {
+            $planning = if ($_ -eq 'plan' -or $_ -in $planned) { 'planned' } else { 'skipped by the plan' }
+            "| $($icons[$needs[$_].result]) | $_ | $($needs[$_].result) | $planning |"
+          }
+          @('### ❌ CI gate', '', '| | Job | Result | Plan |', '| :-: | --- | --- | --- |') + $rows + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
           exit 1

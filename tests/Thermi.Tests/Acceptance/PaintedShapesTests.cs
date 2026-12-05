@@ -170,4 +170,25 @@ public sealed class PaintedShapesTests
             expected,
             string.Join(' ', PaintLayout.Taking(new PillBox(0, 0, width, 24), radius).Select(box => string.Create(
                 CultureInfo.InvariantCulture, $"{box.Left:0.#},{box.Top:0.#},{box.Width:0.#},{box.Height:0.#}"))));
+
+    // The open window's bar under a value from 40 to 60 in a pill from 0 to 20 high, item a normal and w warning: centered
+    // under the value, stepping down from a level's underline, at the overlay's scale; none for no item or one not drawn.
+    [Theory] // Rows: normal, leveled, scaled, no item, an item not drawn
+    [InlineData("a", 1, "42,11,16,3")]
+    [InlineData("w", 1, "42,12.5,16,3")]
+    [InlineData("a", 2, "34,2,32,6")]
+    [InlineData(null, 1, "-")]
+    [InlineData("z", 1, "-")]
+    public void TheWindowsBarSitsUnderTheValueItMarks(string? id, double scale, string expected)
+    {
+        PaintedItem[] places = [.. new[] { "a", "w" }.Select(each =>
+            new PaintedItem(each, new PillBox(0, 0, 100, 20), new PillBox(40, 4, 20, 12)) { Pill = new PillBox(0, 0, 100, 20) })];
+        OverlayItem[] items = [new("A", "1", Level.Normal, "1") { Id = "a" }, new("W", "1", Level.Warning, "1") { Id = "w" }];
+
+        var bar = EditBarShapes.Bar(places, items, id, scale);
+
+        Assert.Equal(expected, bar is { } box
+            ? string.Create(CultureInfo.InvariantCulture, $"{box.Left:0.#},{box.Top:0.#},{box.Width:0.#},{box.Height:0.#}")
+            : "-");
+    }
 }

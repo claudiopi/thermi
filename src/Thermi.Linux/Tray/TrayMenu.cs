@@ -39,7 +39,7 @@ internal sealed class TrayMenu(Func<IReadOnlyList<ShellRow>> rowsNow, Action<int
         _ => GLib.Variant.NewStrv([]),
     };
 
-    public GLib.Variant? Call(string method, GLib.Variant args)
+    public GLib.Variant? Call(string method, GLib.Variant args, string caller)
     {
         var first = args.GetChildValue(0);
         return method switch

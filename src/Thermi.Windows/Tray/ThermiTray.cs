@@ -47,6 +47,9 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     private readonly Lock _jumpGate = new();
 
     private Snapshot? _known;
+
+    // The monitors of the last paint, which the overlay's menu offers sizes and the mirror by.
+    private IReadOnlyList<Screen> _screens = [];
     private string? _jumpLanguage;
     private string? _jumpWanted;
     private bool _jumpWriting;
@@ -67,6 +70,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     {
         var scene = state.Scene;
         _known = scene.Snapshot ?? _known;
+        _screens = scene.Screens;
         var input = new TrayInput(scene.Snapshot, parts.Service(), Actions.Culture, Translations, scene.LightTaskbar, parts.Environment.ExePath)
         {
             History = Actions.History,
@@ -154,19 +158,27 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
 
     /// <summary>
     /// Shows thermi's menu, or with <paramref name="overlay"/> that overlay's, on <paramref name="item"/> when one is named,
-    /// and does what is chosen.
+    /// and does what is chosen; beside <paramref name="window"/>, the one pressed, a copy's too, when one was.
     /// </summary>
-    public void Menu(int? overlay, bool fromTray = false, string? item = null)
+    public void Menu(int? overlay, bool fromTray = false, string? item = null, int? window = null)
     {
-        if (overlay >= Math.Min(Settings.Config.Overlays.Count, parts.Overlays.Count))
+        if (overlay >= Math.Min(Settings.Config.Overlays.Count, parts.Overlays.Count) || window >= parts.Overlays.Count)
         {
             return;
         }
 
         var (rows, place) = RowsOf(overlay, fromTray, item);
-        if (ThermiMenus.Show(rows, place, overlay is { } owner ? parts.Overlays[owner].Hwnd : parts.Hwnd) is { } chosen)
+        if (ThermiMenus.Show(rows, place, (window ?? overlay) is { } owner ? parts.Overlays[owner].Hwnd : parts.Hwnd) is { } chosen)
         {
-            Choose(chosen, overlay);
+            _choices.Window = window;
+            try
+            {
+                Choose(chosen, overlay);
+            }
+            finally
+            {
+                _choices.Window = null;
+            }
         }
     }
 
@@ -175,18 +187,10 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     /// <summary>The rows of thermi's menu, or with <paramref name="overlay"/> that overlay's, and where they show.</summary>
     internal (IReadOnlyList<MenuRow> Rows, MenuPlace Place) RowsOf(int? overlay, bool fromTray = false, string? item = null)
     {
-        var config = Settings.Config;
-        var undo = Actions.Gestures?.Offered(config);
-        var state = new MenuState(
-            parts.Visibility.HideOverlays,
-            Settings.Problem is not null,
-            parts.Service(),
-            undo is null ? null : TimeSpan.Zero,
-            _choices.Looks(),
-            UpdateReady: false);
-        var texts = Translations;
-        var rows = overlay is { } shown ? Menus.OfOverlay(config, shown, state, item, fromTray) : Menus.Thermis(config, state);
-        return (rows, new MenuPlace(config, texts, Actions.Culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = _known });
+        var (now, place) = MenuChoices.Now(Settings, Actions.Gestures, parts.Visibility.HideOverlays, parts.Service(), Actions.Culture, _known, overlay);
+        var state = now with { Screens = _screens };
+        var rows = overlay is { } shown ? Menus.OfOverlay(place.Config, shown, state, item, fromTray) : Menus.Thermis(place.Config, state);
+        return (rows, place);
     }
 
     /// <summary>A row chosen: in an overlay's menu, or an overlay's submenu, it acts on that overlay; in thermi's menu, on all.</summary>

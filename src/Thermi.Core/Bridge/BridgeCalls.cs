@@ -13,6 +13,17 @@ namespace Thermi.Core.Bridge;
 public sealed class BridgeCallException(string message) : Exception(message);
 
 /// <summary>
+/// A call of the page that failed, by its method, when it names one, and its id, never its arguments, which may hold an
+/// imported look's text. <see cref="Refused"/> when the bridge or the host refused it as sent, which the page then says;
+/// otherwise the host met what it did not expect.
+/// </summary>
+public sealed record FailedCall(string? Method, string? Id, Exception Error)
+{
+    public bool Refused => Error is JsonException or BridgeCallException or InvalidOperationException or FormatException
+        or ArgumentException or KeyNotFoundException;
+}
+
+/// <summary>
 /// The bridge's wire, as JSON messages: the page sends <c>{"id", "method", "args"}</c>, and C# answers
 /// <c>{"id", "result"}</c> or <c>{"id", "error"}</c>, and raises <c>{"event", "value"}</c>. A method or event is its C#
 /// name in camel case, as the page's generated types name it.
@@ -99,42 +110,31 @@ public static class BridgeCalls
     public static string NameOf(string member) => JsonNamingPolicy.CamelCase.ConvertName(member);
 
     /// <summary>
-    /// Runs the call a message names on <paramref name="bridge"/> and gives the answer to post back; a call that fails answers
-    /// its error.
+    /// Runs the call a message names on <paramref name="bridge"/> and gives the answer to post back. A call that fails, as one
+    /// the bridge itself refuses, answers its error and is handed to <paramref name="failed"/>, as the page's rejected
+    /// promise tells the person to look for why in thermi's log.
     /// </summary>
-    public static async Task<string> AnswerAsync(IWindowBridge bridge, string message)
+    public static async Task<string> AnswerAsync(IWindowBridge bridge, string message, Action<FailedCall> failed)
     {
         JsonNode? id = null;
+        MethodInfo? method = null;
         try
         {
             var call = JsonNode.Parse(message) as JsonObject ?? throw new BridgeCallException("A call is a JSON object.");
             id = call["id"]?.DeepClone();
-            var method = call["method"]?.GetValue<string>() is { } name && ByName.TryGetValue(name, out var found)
+            method = call["method"]?.GetValue<string>() is { } name && ByName.TryGetValue(name, out var found)
                 ? found
                 : throw new BridgeCallException("No such method.");
             var result = await InvokeAsync(bridge, method, ArgumentsOf(method, call["args"] as JsonArray ?? []));
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString();
         }
-        catch (Exception ex) when (ex is JsonException or BridgeCallException or InvalidOperationException or FormatException
-            or ArgumentException or KeyNotFoundException)
+#pragma warning disable CA1031 // Answered and handed on: a fault in one call never takes the window down.
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
+            failed(new FailedCall(method is null ? null : NameOf(method.Name), id?.ToJsonString(), ex));
             return new JsonObject { ["id"] = id, ["error"] = ex.Message }.ToJsonString();
         }
-    }
-
-    public static string Failed(string message, string error)
-    {
-        JsonNode? id;
-        try
-        {
-            id = (JsonNode.Parse(message) as JsonObject)?["id"]?.DeepClone();
-        }
-        catch (JsonException)
-        {
-            id = null;
-        }
-
-        return new JsonObject { ["id"] = id, ["error"] = error }.ToJsonString();
     }
 
     public static string EventOf(string name, object? value) =>
@@ -219,10 +219,13 @@ internal sealed class BridgeEnums : JsonConverterFactory
 [JsonSerializable(typeof(OverlayPicture))]
 [JsonSerializable(typeof(LookSamples))]
 [JsonSerializable(typeof(IReadOnlyList<PresetView>))]
+[JsonSerializable(typeof(IReadOnlyList<Frames.RunningApp>))]
 [JsonSerializable(typeof(DesktopPickEventArgs))]
 [JsonSerializable(typeof(WindowChangeEventArgs))]
 [JsonSerializable(typeof(WindowReadingsEventArgs))]
 [JsonSerializable(typeof(DriverInstall))]
+[JsonSerializable(typeof(HostFix))]
+[JsonSerializable(typeof(FixAnswer))]
 [JsonSerializable(typeof(Undone))]
 [JsonSerializable(typeof(WindowStatus))]
 [JsonSerializable(typeof(UndoSteps))]

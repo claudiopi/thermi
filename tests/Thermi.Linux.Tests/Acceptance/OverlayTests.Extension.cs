@@ -1,5 +1,8 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Thermi.Core.Agents;
+using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
@@ -54,18 +57,22 @@ public sealed partial class OverlayTests
     public async Task AnEarlierExtensionStillShowsTheOverlays()
     {
         var cancel = TestContext.Current.CancellationToken;
+        const string Kept = "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox, Main.panel._leftBox];";
         var earlier = await ExtensionBeforeAsync(
             code =>
             {
-                const string Kept = "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox, Main.panel._leftBox];";
                 const string Parts = "ddddddbbdddddd";
-                Assert.All([Kept, Parts], part => Assert.Contains(part, code, StringComparison.Ordinal));
+                Assert.Contains(Parts, code, StringComparison.Ordinal);
                 var floor = FloorOnly().Replace(code, "");
-                Assert.DoesNotContain("<method name=\"Menu\">", floor, StringComparison.Ordinal);
-                return floor.Replace(Kept, "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox];", StringComparison.Ordinal)
-                    .Replace(Parts, "ddddddbbdddd", StringComparison.Ordinal);
+                Assert.All(["<method name=\"Menu\">", "<method name=\"Windows\">"], call => Assert.DoesNotContain(call, floor, StringComparison.Ordinal));
+                return floor.Replace(Parts, "ddddddbbdddd", StringComparison.Ordinal);
             },
-            cancel);
+            cancel,
+            screens =>
+            {
+                Assert.Contains(Kept, screens, StringComparison.Ordinal);
+                return screens.Replace(Kept, "const keptBoxes = () => [Main.panel._centerBox, Main.panel._rightBox];", StringComparison.Ordinal);
+            });
         try
         {
             await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [Monitor], earlier, cancel);
@@ -100,14 +107,15 @@ public sealed partial class OverlayTests
         var thermi = await desktop.StartThermiAsync(["--trace"], cancel);
         Task shown = Traced.FirstAsync(thermi.Error, Traced.Shown, cancel);
         var first = await Task.WhenAny(shown, off);
-        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
 
         Assert.Equal(shows, first == shown);
-        Assert.Equal(shows, enabled.Out.Contains(ShellLink.Uuid, StringComparison.Ordinal));
+        Assert.Equal(shows, enabled.Contains(ShellLink.Uuid, StringComparison.Ordinal));
     }
 
     // A copy of thermi's extension that says the protocol before its own, with its code changed as the test says.
-    private static async Task<string> ExtensionBeforeAsync(Func<string, string> change, CancellationToken cancel)
+    private static async Task<string> ExtensionBeforeAsync(
+        Func<string, string> change, CancellationToken cancel, Func<string, string>? screensChange = null)
     {
         var copy = Directory.CreateTempSubdirectory("thermi-extension-").FullName;
         foreach (var file in Directory.EnumerateFiles(TestShell.Thermi))
@@ -120,12 +128,14 @@ public sealed partial class OverlayTests
         await File.WriteAllTextAsync(Path.Combine(copy, "metadata.json"), metadata.ToJsonString(), cancel);
         var code = Path.Combine(copy, "extension.js");
         await File.WriteAllTextAsync(code, change(await File.ReadAllTextAsync(code, cancel)), cancel);
+        var screens = Path.Combine(copy, "screens.js");
+        await File.WriteAllTextAsync(screens, (screensChange ?? (same => same))(await File.ReadAllTextAsync(screens, cancel)), cancel);
         return copy;
     }
 
     // What the Shell's interface declares past the overlay's own calls, which an extension before them lacks.
     [GeneratedRegex(
-        @"<method name=""(Fade|Menu|Cursor|Copy|Watch|Activation)"">.*?</method>|<signal name=""(Key|Chosen)"">.*?</signal>",
+        @"<method name=""(Fade|Menu|Cursor|Copy|Watch|Activation|Windows)"">.*?</method>|<signal name=""(Key|Chosen)"">.*?</signal>",
         RegexOptions.Singleline | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex FloorOnly();
@@ -189,7 +199,7 @@ public sealed partial class OverlayTests
         await told;
         unread.Kill();
         await unread.WaitForExitAsync(cancel);
-        var enabled = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", "enabled-extensions"], cancel: cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
 
         // The first start, as right after the package, which put the overlay's unit, opens the settings window on that
         // sign-in, which no notice repeats.
@@ -197,14 +207,113 @@ public sealed partial class OverlayTests
         File.Copy(UserUnits.Unit, Path.Combine(units, UserUnit.Name));
         File.Delete(Settings.PathOf(desktop.Session));
         var repeated = notices.NextAsync(notice => notice.Actions.Count == 0, cancel);
+        var logged = Path.Combine(desktop.Session.Variables["XDG_STATE_HOME"], "thermi", "thermi.log");
+        var before = new FileInfo(logged).Length;
         var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
         var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
         var where = await Traced.FirstAsync(first.Error, Traced.ExtensionUnread, cancel);
         await notices.SyncAsync(cancel);
-        Assert.Contains($"'{uuid}'", enabled.Out, StringComparison.Ordinal);
+        Assert.Contains($"'{uuid}'", enabled, StringComparison.Ordinal);
         Assert.Equal("next-sign-in", fix.About);
         Assert.Equal("window", where.About);
         Assert.False(repeated.IsCompleted, first.Error.Text);
+        // The window opens with no call to an extension the Shell has yet to run, as at each sign-in before GNOME loads it.
+        await Traced.FirstAsync(first.Error, Traced.WindowShown, cancel);
+        var log = Encoding.UTF8.GetString((await File.ReadAllBytesAsync(logged, cancel))[(int)before..]);
+        Assert.DoesNotContain(" ERR ", log, StringComparison.Ordinal);
+        first.Kill();
+        await first.WaitForExitAsync(cancel);
+        await TurnedOffIsNotLookedUpAsync(desktop, notices, uuid, cancel);
+    }
+
+    // What the person turned off thermi never asks GNOME to install on its own: GNOME would look it up on extensions.gnome.org
+    // before it asks anything. The copy the Shell has yet to read, turned off itself, gets a notice with no button; a missing
+    // one, with every extension of theirs off, one whose button asks GNOME, which is the person's own asking.
+    private static async Task TurnedOffIsNotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, string uuid, CancellationToken cancel)
+    {
+        await ShellSetAsync(desktop, "disabled-extensions", $"['{uuid}']", cancel);
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Count == 0, cancel);
+        await OffEverywhereAsync(desktop, cancel);
+        await TurnedOnByTheWindowAsync(desktop, uuid, cancel);
+        Directory.Delete(Path.Combine(desktop.Session.Variables["XDG_DATA_HOME"], "gnome-shell", "extensions", uuid), recursive: true);
+        await NotLookedUpAsync(desktop, notices, notice => notice.Actions.Contains(ExtensionArrival.InstallAction), cancel);
+    }
+
+    // A sign-in would not show the overlays of a copy turned off, so nothing says to sign in again: a first start keeps no
+    // welcome for after one, its window offers to turn the copy on, and an agent hears that the desktop shows no overlay.
+    private static async Task OffEverywhereAsync(TestDesktop desktop, CancellationToken cancel)
+    {
+        File.Delete(Settings.PathOf(desktop.Session));
+        var first = await desktop.StartFirstThermiAsync(["--trace"], cancel);
+        var fix = await Traced.FirstAsync(first.Error, Traced.ExtensionFix, cancel);
+        var owed = File.Exists(Path.Combine(desktop.Session.Variables["XDG_STATE_HOME"], "thermi", "welcome-owed"));
+        var status = JsonNode.Parse((await desktop.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
+        first.Kill();
+        await first.WaitForExitAsync(cancel);
+        var problems = status["problems"]!.AsArray();
+        var said = AgentStatus.Said(AgentProblem.OverlayCannotShow, os: HostOs.Linux, noOverlay: NoOverlayCause.Desktop).Fix;
+        Assert.Multiple(
+            () => Assert.Equal("disabled", fix.About),
+            () => Assert.False(owed, "The first start held the welcome back for a sign-in that shows no overlay."),
+            () => Assert.Equal(said, (string?)Assert.Single(problems, problem => (string?)problem!["code"] == "overlay-cannot-show")!["fix"]));
+    }
+
+    // The window's button turns the copy on in the person's settings, for the next sign-in, which the window offers then.
+    // With every extension of theirs off, a switch of theirs that nothing of thermi's turns on, its bar says so, with no
+    // button. The extensions on start empty, so only the press can add thermi's.
+    private static async Task TurnedOnByTheWindowAsync(TestDesktop desktop, string uuid, CancellationToken cancel)
+    {
+        await ShellSetAsync(desktop, "enabled-extensions", "[]", cancel);
+        var (window, _) = await WindowAsync(desktop, cancel);
+        var turned = Traced.NextAsync(window.Error, Traced.ExtensionFix, cancel);
+        await Accessible.PressExtensionFixAsync(desktop.Session, cancel);
+        var fix = await turned;
+        window.Kill();
+        await window.WaitForExitAsync(cancel);
+        var disabled = await ShellGetAsync(desktop, "disabled-extensions", cancel);
+        var enabled = await ShellGetAsync(desktop, "enabled-extensions", cancel);
+        await ShellSetAsync(desktop, "disable-user-extensions", "true", cancel);
+        var (allOff, explained) = await WindowAsync(desktop, cancel);
+        allOff.Kill();
+        await allOff.WaitForExitAsync(cancel);
+        Assert.Multiple(
+            () => Assert.Equal("next-sign-in", fix.About),
+            () => Assert.DoesNotContain($"'{uuid}'", disabled, StringComparison.Ordinal),
+            () => Assert.Contains($"'{uuid}'", enabled, StringComparison.Ordinal),
+            () => Assert.Equal("all-off", explained.About));
+    }
+
+    // A settings window of its own, once it said the extension's fix it offers.
+    private static async Task<(SessionProcess Window, Traced Fix)> WindowAsync(TestDesktop desktop, CancellationToken cancel)
+    {
+        var window = await desktop.Session.StartAsync(Built.Program("thermi"), ["settings", "--trace"], cancel: cancel);
+        return (window, await Traced.FirstAsync(window.Error, Traced.ExtensionFix, cancel));
+    }
+
+    private static async Task ShellSetAsync(TestDesktop desktop, string key, string value, CancellationToken cancel)
+    {
+        var set = await desktop.Session.RunAsync("gsettings", ["set", "org.gnome.shell", key, value], cancel: cancel);
+        Assert.True(set.Exit == 0, set.Error);
+    }
+
+    // An empty answer would pass for a list without thermi's extension, so a read that failed fails the test.
+    private static async Task<string> ShellGetAsync(TestDesktop desktop, string key, CancellationToken cancel)
+    {
+        var got = await desktop.Session.RunAsync("gsettings", ["get", "org.gnome.shell", key], cancel: cancel);
+        Assert.True(got.Exit == 0, got.Error);
+        return got.Out;
+    }
+
+    private static async Task NotLookedUpAsync(TestDesktop desktop, NoticeWatch notices, Func<SentNotice, bool> told, CancellationToken cancel)
+    {
+        var lookedUp = notices.NextInstallAsync(cancel);
+        var notice = notices.NextAsync(told, cancel);
+        var thermi = await desktop.StartThermiAsync([], cancel);
+        await notice;
+        await notices.SyncAsync(cancel);
+        thermi.Kill();
+        await thermi.WaitForExitAsync(cancel);
+        Assert.False(lookedUp.IsCompleted, $"GNOME was asked to install a turned-off extension. {thermi.Error.Text}");
     }
 
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again

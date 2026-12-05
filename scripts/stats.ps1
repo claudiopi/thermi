@@ -4,8 +4,9 @@
     The CI's dashboard, in GitHub-flavored Markdown: what a check's run measured, each number against the previous main's,
     with the trend over the last pushes to main. The CI's 📊 Stats dashboard job writes it into its run's summary; here it
     renders the same from the last `pwsh scripts/check.ps1` (or `-Mutation`), and prints it, or writes it to -Out.
-    The history comes from the repo's `stats` branch, which only the CI and the daily traffic archive write. -Publish writes into a folder that branch's
-    files with this run added: stats.json and the README's badges, as shields.io endpoints.
+    The history comes from the repo's `stats` branch, which only the CI and the daily traffic archive write. -Publish writes into
+    a folder that branch's files with this run added: stats.json and the README's badges, as shields.io endpoints. -Floors then
+    fails when a project the run measured is under its coverage floor, or a floor went down (tests/coverage-floors.json).
 #>
 param(
     # Where the check left what it measured.
@@ -13,7 +14,8 @@ param(
     # The history, a stats.json; by default the stats branch's, when git has fetched it.
     [string]$History,
     [string]$Out,
-    [string]$Publish
+    [string]$Publish,
+    [switch]$Floors
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +53,7 @@ function Get-Entry {
         tests = if ($dotnet -and $web) { $dotnet.cases + $web.cases }
         coreLines = $run.Coverage.'Thermi.Core'.lines
         coreBranches = $run.Coverage.'Thermi.Core'.branches
+        coverage = Get-TotalCoverage $run -Complete:($github.checked -eq 'all')
         bugsCaught = if ($caught + $missed) { 100 * $caught / ($caught + $missed) } else { $before.bugsCaught }
         doctor = (Get-DoctorScore $run).Score
         ciSeconds = if ($github) { $github.wallSeconds } else { @($run.Steps | ForEach-Object { $_.seconds } | Sort-Object)[-1] }
@@ -81,7 +84,6 @@ $now = Get-Entry
 
 function Write-Kpis {
     $dotnet = $now.dotnet; $web = $now.web
-    $core = $run.Coverage.'Thermi.Core'
     $doctor = Get-DoctorScore $run
     $slowest = $github.jobs | Sort-Object { $_.seconds } -Descending | Select-Object -First 1
     $arm = $run.Msi.files | Where-Object { $_.processor -eq 'arm64' -and -not $_.perUser } | Select-Object -First 1
@@ -90,8 +92,9 @@ function Write-Kpis {
     $security = $github.results.security
     $first = @(
         ,@('🧪 Test cases', (Format-Count $now.tests), "$(Format-Count $dotnet) .NET · $(Format-Count $web) page · $(Format-Delta $now.tests $before.tests)")
-        ,@('📏 Core coverage', (Format-Percent $now.coreLines),
-            "branches $(Format-Percent $now.coreBranches) · floor $($core.floor ?? 90) % · $(Format-Delta $now.coreLines $before.coreLines -Decimals 1)")
+        ,@('📏 Coverage', (Format-Percent $now.coverage),
+            ("Core $(Format-Percent $now.coreLines -Decimals 0) · floor $($coverageFloors['Thermi.Tests']['Thermi.Core']) % · " +
+                (Format-Delta $now.coverage $before.coverage -Decimals 1)))
         ,@('🐛 Bugs caught', (Format-Percent $now.bugsCaught -Decimals 0),
             "of the bugs planted each night · $(Format-Delta $now.bugsCaught $before.bugsCaught -Decimals 1)")
         ,@('⚛️ React Doctor', "$($now.doctor ?? '–')",
@@ -129,9 +132,9 @@ function Write-Coverage {
     ''
     '| Project | Lines | Branches | | Measured by |'
     '| --- | --: | --: | --- | --- |'
-    $rows = @(Get-CoverageRows) + [pscustomobject]@{
-        Project = 'Thermi.Settings.Web'; Lines = $run.Web.lines; Branches = $run.Web.branches
-        By = 'Vitest unit tests, not the Playwright tests · shown, not gated'
+    $rows = foreach ($row in Get-CoverageRows $run) {
+        $tests = if ($row.Tests -eq 'Settings page') { 'Vitest unit tests and Playwright in Edge' } else { $row.Tests }
+        [pscustomobject]@{ Project = $row.Project; Lines = $row.Lines; Branches = $row.Branches; By = "$tests · floor $($row.Floor) %" }
     }
     $rows += foreach ($each in $coverageUnmeasured.GetEnumerator()) { [pscustomobject]@{ Project = $each.Key; By = $each.Value } }
     foreach ($row in $rows | Sort-Object Project -Stable) { Format-CoverageRow $row.Project $row.Lines $row.Branches $row.By }
@@ -147,27 +150,6 @@ function Write-Coverage {
     $baseline = Get-Sum $run.Tests baseline
     "| **Total** | **$(Format-Count $now.tests)** of the ratchet's $(Format-Count $baseline) |"
     ''
-}
-
-# Each project a test project measures, by the project's name: Thermi.Tests' against its floor, the app's as each OS's
-# tests ran it, shown, not gated.
-function Get-CoverageRows {
-    foreach ($tests in $coverageMeasured.Keys) {
-        foreach ($assembly in $coverageMeasured[$tests].GetEnumerator()) {
-            $row = [pscustomobject]@{ Project = $assembly.Value; Lines = $null; Branches = $null; By = "$tests · shown, not gated" }
-            if ($tests -eq 'Thermi.Tests') {
-                $rates = $run.Coverage.($assembly.Value)
-                $row.Lines = $rates.lines
-                $row.Branches = $rates.branches
-                $row.By = if ($rates.floor) { "$tests · floor $($rates.floor) %" } elseif (-not $rates) { $tests } else { $row.By }
-            }
-            elseif ($run.App[$tests][$assembly.Key]) {
-                $row.Lines = Get-Rate $run.App[$tests][$assembly.Key].Lines
-                $row.Branches = Get-Rate $run.App[$tests][$assembly.Key].Branches
-            }
-            $row
-        }
-    }
 }
 
 # Non-blank lines by project and language, the product's and the tests' apart.
@@ -247,6 +229,7 @@ function Write-Trend {
     '| --- | --- | --: |'
     $metrics = @(
         ,@('Test cases', 'tests', { Format-Count $args[0] })
+        ,@('Coverage', 'coverage', { Format-Percent $args[0] })
         ,@('Core coverage', 'coreLines', { Format-Percent $args[0] })
         ,@('Bugs caught', 'bugsCaught', { Format-Percent $args[0] -Decimals 0 })
         ,@('React Doctor', 'doctor', { "$($args[0] ?? '–')" })
@@ -308,10 +291,19 @@ function Write-Doctor {
 
 $compared = if ($before) { "compared with the previous ``main`` (``$($before.commit)``)" } else { 'no earlier `main` to compare with yet' }
 $where = if ($github.runUrl) { "[run]($($github.runUrl))" } else { 'this PC' }
+# What the run's plan skipped, which leaves those jobs' parts missing; a run another stands for shows that one's.
+$planned = switch ($github.plan) {
+    'docs' { ' · docs alone changed, so only the jobs that read them ran' }
+    'page' { ' · the page alone changed, so only the jobs that show it ran' }
+    'none' { " · the same tree its pull request's run checked green, whose results these are" }
+    { $_ -match '^(linux|macos|windows)(,(linux|macos|windows))*$' } {
+        " · code of $($_ -replace ',', ' and ') alone changed, so only their jobs and those that read docs ran"
+    }
+}
 $markdown = @(
     '# 🌡️ thermi · CI dashboard'
     ''
-    "> commit ``$commit`` · $where · $compared"
+    "> commit ``$commit`` · $where · $compared$planned"
     ''
     '## 🎯 At a glance'
     ''
@@ -328,6 +320,17 @@ $markdown = @(
 
 if ($Out) { Set-Content $Out $markdown -Encoding utf8 } else { $markdown }
 
+# The base's floors: the commit before, which on a pull request is GitHub's merge's base, none when it has no floors yet.
+# Every project is measured when the results came from a run of every test.
+$base = if ($Floors -and (git -C $root rev-parse --verify --quiet 'HEAD^1' 2>$null)) {
+    (git -C $root show 'HEAD^1:tests/coverage-floors.json' 2>$null | Out-String | ConvertFrom-Json -AsHashtable -ErrorAction Ignore) ?? @{}
+}
+$faults = if ($Floors) { @(Get-FloorFaults $run $coverageFloors $base -Complete:($github.checked -eq 'all')) }
+if ($faults) {
+    Write-Host 'FAIL coverage floors'
+    $faults | ForEach-Object { Write-Host "  $_" }
+}
+
 if ($Publish) {
     $latest = [ordered]@{}
     foreach ($key in $now.Keys) { $latest[$key] = $now[$key] ?? $before.$key }
@@ -339,7 +342,7 @@ if ($Publish) {
     $caught = "$(Format-Percent $latest.bugsCaught -Decimals 0) caught"
     $badges = @{
         ci = @{ label = 'CI'; message = $(if ($passing) { 'passing' } else { 'failing' }); color = $(if ($passing) { 'brightgreen' } else { 'red' }) }
-        coverage = @{ label = 'coverage'; message = (Format-Percent $latest.coreLines -Decimals 0); color = (Get-BadgeColor $latest.coreLines 90 80) }
+        coverage = @{ label = 'Core coverage'; message = (Format-Percent $latest.coreLines -Decimals 0); color = (Get-BadgeColor $latest.coreLines 90 80) }
         bughunt = @{ label = 'Bug hunt'; message = $caught; color = (Get-BadgeColor $latest.bugsCaught 78 70) }
         tests = @{ label = 'tests'; message = (Format-Count $latest.tests); color = 'blue' }
         'react-doctor' = @{ label = 'React Doctor'; message = "$($latest.doctor ?? '–')"; color = (Get-BadgeColor $latest.doctor 100 90) }
@@ -349,3 +352,4 @@ if ($Publish) {
         @{ schemaVersion = 1 } + $badges[$name] | ConvertTo-Json | Set-Content (Join-Path $Publish 'badges' "$name.json") -Encoding utf8
     }
 }
+if ($faults) { exit 1 }

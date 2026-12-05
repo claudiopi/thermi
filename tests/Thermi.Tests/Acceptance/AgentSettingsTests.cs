@@ -128,6 +128,35 @@ public sealed class AgentSettingsTests : IDisposable
         Assert.Equal(ThermiConfigJson.Write(OverlayEdits.Drop(config, 1, new Position(2400, 300)).Config), ThermiConfigJson.Write(_rig.Folder.Read()));
     }
 
+    // An agent's mirror is the window's own field (docs/specs/014-mirror/spec.md): every monitor, one, then off, each written as
+    // the window's edit writes it, what a later version added to the mirror kept, and config shows it.
+    [Fact]
+    public async Task AnAgentMirrorsAnOverlay()
+    {
+        var config = OverlayEdits.Add(new ThermiConfig()).Config;
+        _rig.Folder.Write(ThermiConfigJson.Write(config));
+        var written = new List<string>();
+        var shown = new List<JsonNode?>();
+        foreach (var value in new[] { "{}", """{"monitors":["DISPLAY2"]}""", "null" })
+        {
+            var edit = await _rig.RunAsync("edit", $$"""{"kind":"overlay","overlay":1,"field":"mirror","value":{{value}}}""");
+            Assert.Equal((0, ""), (edit.Exit, edit.Error));
+            written.Add(ThermiConfigJson.Write(_rig.Folder.Read()));
+            shown.Add((await _rig.RunAsync("config")).Json["settings"]!["overlays"]![1]!["mirror"]?.DeepClone());
+        }
+
+        var every = OverlayEdits.SetMirror(config, 1, new MirrorConfig()).Config;
+        var one = OverlayEdits.SetMirror(every, 1, new MirrorConfig { Monitors = ["DISPLAY2"] }).Config;
+        Assert.Equal([ThermiConfigJson.Write(every), ThermiConfigJson.Write(one), ThermiConfigJson.Write(config)], written);
+        Assert.Equal(["{}", """{"monitors":["DISPLAY2"]}""", null], shown.Select(node => node?.ToJsonString()));
+
+        _rig.Folder.Write("""{"version":6,"overlays":[{"mirror":{"later":true}}]}""");
+        Assert.Equal(0, (await _rig.RunAsync("edit", """{"kind":"overlay","overlay":0,"field":"mirror","value":{"monitors":["DISPLAY2"]}}""")).Exit);
+        var kept = _rig.Folder.Read().Overlays[0].Mirror!;
+        Assert.Equal(["DISPLAY2"], kept.Monitors!);
+        Assert.True(kept.Unknown!.ContainsKey("later"));
+    }
+
     // The Intel desktop's board fan answers its load; the Ryzen's, its fans held where they were before it, answers nothing.
     [Theory]
     [InlineData(TestRecordings.IntelCpuLoad, true)]
@@ -242,7 +271,7 @@ public sealed class AgentSettingsTests : IDisposable
         OperatingSystem.IsWindows() ? File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read) : Unwritable(file);
 
     // A file the OS will not let anyone write or replace: read-only on Windows; on Linux, one of a folder that grants no writing.
-    private static Restored Unwritable(string file)
+    internal static IDisposable Unwritable(string file)
     {
         if (OperatingSystem.IsWindows())
         {

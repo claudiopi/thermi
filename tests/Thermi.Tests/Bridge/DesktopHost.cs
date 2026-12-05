@@ -1,4 +1,3 @@
-using System.Drawing;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Painting;
 using Thermi.App.Window;
@@ -13,7 +12,8 @@ namespace Thermi.Tests.Bridge;
 
 /// <summary>
 /// A window's host that is only its desktop, so a test asks the window's bridge what the page reads on any OS from any OS;
-/// it has no monitors, no overlay and no hotkeys, and refuses what reaches the desktop itself.
+/// it has no monitors and no overlay, unless a test tells the hotkeys' status a running one would, and refuses what reaches
+/// the desktop itself.
 /// </summary>
 internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 {
@@ -40,7 +40,8 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
     /// <summary>The items of each picture its painters painted, as a preview shows them, the last last.</summary>
     public List<IReadOnlyList<OverlayItem>> Painted { get; } = [];
 
-    public IOverlayPainter Painter() => new Measuring(Painted);
+    // An item 40 px wide and 20 high, for an overlay no monitor shows.
+    public IOverlayPainter Painter() => new MeasuringPainter((items, _, scale) => new((int)(items.Count * 40 * scale), (int)(20 * scale)), Painted);
 
     public double? BaseClock() => null;
 
@@ -48,9 +49,12 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public bool HotkeyHeld(string combination, HotkeysConfig? own) => false;
 
-    public long? HotkeyStatus() => null;
+    /// <summary>Which hotkeys a running overlay could not take, as <c>Hotkeys.Status</c> says it; null while none runs.</summary>
+    public long? Hotkeys { get; set; }
 
-    public bool OverlayRunning() => false;
+    public long? HotkeyStatus() => Hotkeys;
+
+    public bool OverlayRunning() => Hotkeys is not null;
 
     public void RestHotkeys(bool rest)
     {
@@ -93,27 +97,4 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => new("", "", []);
 
     private static NotSupportedException Refused() => new("A test's desktop host reaches no desktop.");
-
-    /// <summary>A painter that only measures, an item 40 px wide and 20 high, for an overlay no monitor shows, and paints no pixel.</summary>
-    private sealed class Measuring(List<IReadOnlyList<OverlayItem>> painted) : IOverlayPainter
-    {
-        public ((float Scale, (int Width, int Height)? Most, OverlayLook Look, string Items) Measured, float Scale)? Fitted { get; set; }
-
-        public Size Measure(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale) =>
-            new((int)(items.Count * 40 * scale), (int)(20 * scale));
-
-        public PaintedPicture Picture(IReadOnlyList<OverlayItem> items, OverlayLook look, float scale)
-        {
-            painted.Add(items);
-            var size = Measure(items, look, scale);
-            return new PaintedPicture([], size.Width, size.Height);
-        }
-
-        public PaintedPicture Stopped(string text, OverlayLook look, float scale, IReadOnlyList<OverlayItem> beside) => throw Refused();
-
-        public void Dispose()
-        {
-            // It holds nothing.
-        }
-    }
 }

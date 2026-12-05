@@ -12,6 +12,7 @@ namespace Thermi.Linux.Tests.Acceptance;
 /// <c>thermi-sensors</c> on Linux (<c>docs/specs/006-linux/spec.md</c>, R3 to R7): what it reads from recorded trees of
 /// <c>/sys</c> and <c>/proc</c>, what its recordings hold, its socket, and the rights it runs with.
 /// </summary>
+[Trait("Page", "None")]
 public sealed partial class ServiceTests
 {
     private static readonly Metric[] Rates =

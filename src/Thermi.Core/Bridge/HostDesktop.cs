@@ -25,6 +25,12 @@ public enum ExtensionState
     Missing,
     Disabled,
 
+    /// <summary>
+    /// Off with every extension of the person's, by GNOME's setting that only they turn back on, in GNOME's Extensions app:
+    /// nothing of thermi's can turn it on, so the window says why with no button.
+    /// </summary>
+    AllOff,
+
     /// <summary>Installed for another version of thermi, whose protocol this one does not speak: an update fixes it.</summary>
     OtherVersion,
 
@@ -45,6 +51,38 @@ public enum DesktopBar
 
     /// <summary>No bar, as on Sway or Hyprland: the overlay sits on the screen's bottom edge.</summary>
     None,
+
+    /// <summary>A Mac's menu bar, with no room for an overlay: one snapped to it shows below it.</summary>
+    MenuBar,
+}
+
+/// <summary>Whether the person let thermi show its notifications, which a Mac asks once.</summary>
+public enum NoticeState
+{
+    Allowed,
+    Declined,
+}
+
+/// <summary>The fixes of a Mac's window beside the service's and the overlay's start.</summary>
+public enum HostFix
+{
+    /// <summary>Links <c>thermi-cli</c> onto the PATH, behind macOS's prompt for an administrator.</summary>
+    AddCliToPath,
+
+    /// <summary>Opens thermi's notifications in System Settings, where the person turns them on.</summary>
+    TurnNoticesOn,
+}
+
+/// <summary>How a fix of a Mac's window ended.</summary>
+public enum FixAnswer
+{
+    Done,
+
+    /// <summary>The person refused or cancelled macOS's prompt, or left it open: nothing changed, and the fix is offered again.</summary>
+    Refused,
+
+    /// <summary>macOS could not take it, as thermi's log says why: nothing changed.</summary>
+    Failed,
 }
 
 /// <summary>What the page's own caption asks of the window, where the OS draws none.</summary>
@@ -63,7 +101,11 @@ public enum CaptionAction
     Close,
 }
 
-public sealed record WindowCaption(bool Maximized);
+/// <summary>
+/// The page's caption: whether the window is maximized, and whether the page draws the caption buttons, where a Mac's title
+/// bar draws its own three at the row's start, over the page, which leaves them room.
+/// </summary>
+public sealed record WindowCaption(bool Maximized, bool Buttons);
 
 /// <summary>
 /// What the window's host says of its desktop: its OS; its accent as <c>#rrggbb</c>, or null where the page keeps its own;
@@ -73,6 +115,11 @@ public sealed record WindowCaption(bool Maximized);
 public sealed record HostDesktop(
     HostOs Os, string? Accent = null, ExtensionState? Extension = null, bool Contrast = false, DesktopBar Bar = DesktopBar.Taskbar, bool Maximized = false)
 {
+    /// <summary>Whether a shell finds <c>thermi-cli</c>, which only a Mac's app may leave off the PATH.</summary>
+    public bool CliOnPath { get; init; } = true;
+
+    public NoticeState Notices { get; init; }
+
     public static HostDesktop Windows { get; } = new(HostOs.Windows);
 
     // Desktops with no bar of their own to snap onto, by the names XDG_CURRENT_DESKTOP gives them.
@@ -98,6 +145,23 @@ public sealed record HostDesktop(
                 [Texts.Key(HotkeyRefusal.WithWin)] = Texts.Key(WindowText.HotkeyWithSuper),
                 [Texts.Key(HotkeyRefusal.SystemKeys)] = Texts.Key(WindowText.HotkeyKeptByDesktop),
             },
+            [HostOs.MacOS] = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [Texts.Key(UiText.StartWithWindows)] = Texts.Key(UiText.OpenAtLogin),
+                [Texts.Key(UiText.LanguageFromWindows)] = Texts.Key(UiText.LanguageFromMac),
+                [Texts.Key(CatalogText.CatalogEmptyHint)] = Texts.Key(CatalogText.CatalogEmptyHintOnMac),
+                [Texts.Key(SheetText.AnywhereInWindows)] = Texts.Key(SheetText.AnywhereOnTheMac),
+                [Texts.Key(WindowText.HotkeysSet)] = Texts.Key(WindowText.HotkeysSetOnMac),
+                [Texts.Key(WindowText.HotkeysOff)] = Texts.Key(WindowText.HotkeysOffOnMac),
+                [Texts.Key(WindowTheme.System)] = Texts.Key(WindowText.ThemeFromMac),
+                [Texts.Key(Refusal.PasteFailed)] = Texts.Key(WindowText.PasteFailedOnMac),
+                [Texts.Key(HotkeyRefusal.SystemKeys)] = Texts.Key(WindowText.HotkeyKeptByMac),
+                [Texts.Key(UiText.Undo)] = Texts.Key(WindowText.UndoOnMac),
+                [Texts.Key(UiText.Redo)] = Texts.Key(WindowText.RedoOnMac),
+                [Texts.Key(WindowText.UndoStep)] = Texts.Key(WindowText.UndoStepOnMac),
+                [Texts.Key(WindowText.RedoStep)] = Texts.Key(WindowText.RedoStepOnMac),
+                [Texts.Key(OverlayPageText.OverlayDeleted)] = Texts.Key(WindowText.OverlayDeletedOnMac),
+            },
         };
 
     /// <summary>The texts that name the taskbar, in the words of each other bar, as <see cref="OwnTexts"/> holds an OS's.</summary>
@@ -115,6 +179,11 @@ public sealed record HostDesktop(
             [DesktopBar.None] = BarWords(
                 NameText.BottomEdge, PlaceText.AtBottomEdge, OverlayPageText.BottomEdgeHint, OverlayPageText.MatchDesktop,
                 OverlayPageText.SizeAtBottomEdge, (OverlayPageText.NoRoomAtBottomEdge, OverlayPageText.BottomEdgeHint), OverlayPageText.VerticalAtBottomEdge),
+
+            // The menu bar has room for none, so an overlay snapped to it, vertical or not, shows below it.
+            [DesktopBar.MenuBar] = BarWords(
+                NameText.MenuBar, PlaceText.BelowMenuBar, OverlayPageText.MenuBarHint, OverlayPageText.MatchMenuBar,
+                OverlayPageText.SizeBelowMenuBar, (OverlayPageText.NoRoomOnMenuBar, OverlayPageText.BelowMenuBar), OverlayPageText.BelowMenuBar),
         };
 
     /// <summary>
@@ -125,12 +194,16 @@ public sealed record HostDesktop(
 
     /// <summary>
     /// The extension's fix: installing it while it is missing, turning it on while it is off, updating one of another version,
-    /// signing out and back in while the Shell has not read it, which GNOME's own dialog confirms, or none.
+    /// signing out and back in while the Shell has not read it, which GNOME's own dialog confirms, or none; with every
+    /// extension of the person's off, only why, as <see cref="ExtensionState.AllOff"/>.
     /// </summary>
     public ExtensionState? ExtensionFix => Os == HostOs.Linux && Extension is not (null or ExtensionState.Enabled) ? Extension : null;
 
-    /// <summary>The caption buttons the page draws: none on Windows, which draws its own over the page.</summary>
-    public WindowCaption? Caption => Os == HostOs.Windows ? null : new WindowCaption(Maximized);
+    /// <summary>
+    /// The caption the page draws: none on Windows, which draws its own over the page, and only the row that moves the window
+    /// on a Mac, whose title bar draws its buttons.
+    /// </summary>
+    public WindowCaption? Caption => Os == HostOs.Windows ? null : new WindowCaption(Maximized, Buttons: Os != HostOs.MacOS);
 
     /// <summary>Why a sensor reads nothing, as this desktop says it: where no driver is offered, a zero is nothing read.</summary>
     public NoValue? Why(NoValue? why) => why == NoValue.DriverMayBeMissing && !OffersDriver ? NoValue.ReadsNothing : why;
@@ -160,6 +233,8 @@ public sealed record HostDesktop(
             Contrast = Contrast,
             Bar = Bar,
             Caption = Caption,
+            CliOnPath = CliOnPath,
+            Notices = Notices,
         };
 
     /// <summary>

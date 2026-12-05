@@ -3,11 +3,10 @@ namespace Thermi.Linux.Tests;
 /// <summary>
 /// A clean container of a distribution, root inside it and no one on the PC, for what a test cannot do as the person:
 /// other users, systemd, installing a package. The packages the build packed are in it, read only, at <see cref="Packages"/>,
-/// and a folder of the test's at <see cref="Work"/>; with THERMI_APT_CACHE set, a Debian or Ubuntu container keeps apt's
-/// downloads in that folder of the PC's too. Ending it removes it, the image it booted from, and the distribution's image
-/// when the test pulled it.
+/// and a folder of the test's at <see cref="Work"/>. It reaches no network: it boots from the distribution's
+/// <see cref="Prepared"/> image, which holds every package a test installs, so no mirror decides a test. Ending it removes it.
 /// </summary>
-internal sealed class Container(OwnSession session, string id, IReadOnlyList<string> images) : IAsyncDisposable
+internal sealed class Container(OwnSession session, string id) : IAsyncDisposable
 {
     public const string Packages = "/packages";
 
@@ -25,95 +24,31 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
 
     private static readonly string[] Idle = ["sleep", "infinity"];
 
-    // A folder of the PC's where apt's downloads outlast the containers, as the CI's cache restores and saves them.
-    private static readonly string? AptCache = Environment.GetEnvironmentVariable("THERMI_APT_CACHE") is { Length: > 0 } folder ? folder : null;
-
-    private const string AptKept = "/thermi-apt";
-
-    // apt keeps what it downloads, which Debian's and Ubuntu's images delete after each install. After each update, a kept
-    // file is taken where its hash is the one the signed index gives for the package and version its name says, as apt
-    // itself trusts a file in its folder by its size; only a name of apt's own form is looked at, so none reaches apt-cache as
-    // an option, and only sha256sum reads a file before that; the runner's own check in .github/workflows/ci.yml is its
-    // twin, and a fix to one goes to both. A file whose package the
-    // index lists without that hash, as one the mirror replaced since, is dropped; one whose index did not come stays. After
-    // each install, what apt downloaded is kept, each file moved in whole, as containers side by side share the folder; a
-    // move a killed container left half done goes after a while.
-    private const string KeepsDebs = """
-        rm -f /etc/apt/apt.conf.d/docker-clean
-        cat > /usr/local/sbin/thermi-apt-in <<'EOF'
-        #!/bin/sh
-        cd /thermi-apt || exit 0
-        find . -maxdepth 1 -name '.*.deb.*' -mmin +10 -delete
-        debs=$(ls -1 | grep -E '^[a-z0-9][a-z0-9+.-]*_[^_/]+_[a-z0-9]+\.deb$')
-        name() { printf '%s\n' "$1" | sed 's/_.*//'; }
-        ref() { printf '%s\n' "$1" | sed -E 's/^([^_]+)_([^_]+)_.*$/\1=\2/; s/%3a/:/g'; }
-        signed=$(for deb in $debs; do name "$deb"; done | sort -u | xargs -r apt-cache show 2>/dev/null \
-            | awk '/^Package: /{p=$2} /^Version: /{v=$2} /^SHA256: /{print p "=" v " " $2}')
-        for deb in $debs; do
-            [ ! -e "/var/cache/apt/archives/$deb" ] || continue
-            if printf '%s\n' "$signed" | grep -qxF "$(ref "$deb") $(sha256sum "$deb" | cut -d' ' -f1)"; then
-                cp "$deb" /var/cache/apt/archives/
-            elif printf '%s\n' "$signed" | awk -v n="$(name "$deb")=" 'index($0, n) == 1 { f = 1 } END { exit !f }'; then
-                rm -f "$deb"
-            fi
-        done
-        exit 0
-        EOF
-        cat > /usr/local/sbin/thermi-apt-out <<'EOF'
-        #!/bin/sh
-        for deb in /var/cache/apt/archives/*.deb; do
-            [ -e "$deb" ] && [ ! -e "/thermi-apt/${deb##*/}" ] || continue
-            part=$(mktemp -p /thermi-apt ".${deb##*/}.XXXXXX") && chmod 644 "$part" && cp "$deb" "$part" && mv "$part" "/thermi-apt/${deb##*/}"
-        done
-        exit 0
-        EOF
-        chmod +x /usr/local/sbin/thermi-apt-in /usr/local/sbin/thermi-apt-out
-        cat > /etc/apt/apt.conf.d/81thermi-tests-cache <<'EOF'
-        APT::Update::Post-Invoke { "/usr/local/sbin/thermi-apt-in"; };
-        DPkg::Post-Invoke { "/usr/local/sbin/thermi-apt-out"; };
-        EOF
-        """;
-
     private string Id { get; } = id;
 
     /// <summary>
-    /// A container of <paramref name="image"/> with systemd as its first process, as a PC boots, once systemd says the boot
-    /// is done. The distribution's images ship no systemd, so it is installed first, from the distribution's own packages,
-    /// through the <see cref="Mirrors"/> the image keeps after.
+    /// A container of <paramref name="image"/>'s <see cref="Prepared"/> image with systemd as its first process, as a PC
+    /// boots, once systemd says the boot is done.
     /// </summary>
     public static async Task<Container> BootAsync(OwnSession session, string image, string work, CancellationToken cancel)
     {
-        // An image of the test's own, which no other run shares, and which goes with the container, as does the
-        // distribution's when the test pulled it; they go too when the boot fails.
-        var booting = $"thermi-tests/{image.Replace(':', '-')}-systemd:{Guid.NewGuid():N}";
-        string[] owned = [booting, .. await PulledAsync(session, image, cancel).ConfigureAwait(false)];
-        try
-        {
-            await using (var plain = await RunAsync(session, image, work, Kept(image), Idle, [], cancel).ConfigureAwait(false))
-            {
-                // The test's image keeps none of what apt took from the cache: the booted container takes it again.
-                var (keeps, emptied) = AptCache is not null && Debs(image)
-                    ? ($"{KeepsDebs.ReplaceLineEndings("\n")}\n", " && rm -f /var/cache/apt/archives/*.deb")
-                    : ("", "");
-                await plain.MustAsync($"{keeps}{Mirrors.Of(image)} && {Installs(image, "systemd")}{emptied}", cancel).ConfigureAwait(false);
-                await plain.CommitAsync(booting, cancel).ConfigureAwait(false);
-            }
-
-            return await BootedAsync(session, image, booting, work, owned, cancel).ConfigureAwait(false);
-        }
-        catch
-        {
-            await RemoveAsync(session, owned).ConfigureAwait(false);
-            throw;
-        }
+        var prepared = await Prepared.OfAsync(image, cancel).ConfigureAwait(false);
+        return await BootedAsync(session, prepared, work, cancel).ConfigureAwait(false);
     }
 
-    /// <summary>The distribution's own command that installs <paramref name="packages"/> from its repositories.</summary>
+    /// <summary>A container of <paramref name="image"/> that runs nothing, on the network, as an image is prepared in.</summary>
+    public static Task<Container> IdleAsync(OwnSession session, string image, string work, CancellationToken cancel) =>
+        RunAsync(session, image, work, [], Idle, cancel);
+
+    /// <summary>
+    /// The distribution's own command that installs <paramref name="packages"/> from its repositories, as the indexes and
+    /// downloads of the <see cref="Prepared"/> image hold them.
+    /// </summary>
     public static string Installs(string image, string packages) => image switch
     {
         _ when image.StartsWith("fedora", StringComparison.Ordinal) => $"dnf install -y {packages}",
-        _ when image.StartsWith("archlinux", StringComparison.Ordinal) => $"pacman -Sy --noconfirm {packages}",
-        _ => $"apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y {packages}",
+        _ when image.StartsWith("archlinux", StringComparison.Ordinal) => $"pacman -S --needed --noconfirm {packages}",
+        _ => $"DEBIAN_FRONTEND=noninteractive apt-get install -y {packages}",
     };
 
     /// <summary>Runs <paramref name="script"/> with bash as root in the container: its exit code, and what it wrote.</summary>
@@ -130,41 +65,28 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         return ran.Exit == 0 ? ran.Out : throw new InvalidOperationException($"'{script}' ended with {ran.Exit}: {ran.Error}");
     }
 
-    /// <summary>Cuts the container off every network, so what it installs next comes from its own files alone.</summary>
-    public async Task OfflineAsync(CancellationToken cancel)
-    {
-        // What apt kept is not on the PC either, so an install offline proves what is installed, not what was downloaded.
-        await MustAsync("rm -f /etc/apt/apt.conf.d/81thermi-tests-cache /var/cache/apt/archives/*.deb", cancel).ConfigureAwait(false);
-        var cut = await session.RunAsync("docker", ["network", "disconnect", "bridge", Id], cancel: cancel).ConfigureAwait(false);
-        if (cut.Exit != 0)
-        {
-            throw new InvalidOperationException($"The container stayed on its network: {cut.Error}");
-        }
-    }
+    /// <summary>Takes away what the package tool downloaded, so what it installs next comes from what is installed alone.</summary>
+    public Task ForgetDownloadsAsync(CancellationToken cancel) =>
+        MustAsync("rm -rf /var/cache/apt/archives/*.deb /var/cache/libdnf5/*/packages /var/cache/pacman/pkg/*", cancel);
 
-    public async ValueTask DisposeAsync()
-    {
-        await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
-        await RemoveAsync(session, images).ConfigureAwait(false);
-    }
+    public async ValueTask DisposeAsync() => await session.RunAsync("docker", ["rm", "--force", Id]).ConfigureAwait(false);
 
     // systemd runs in a container with a cgroup namespace of its own and /run in memory. Docker mounts that namespace's
     // cgroups read only, where systemd cannot make its units' groups, so the container mounts them again writable: only
     // its own groups, never the PC's, with no device or other privilege of the PC's. Its root reads which file a service's
     // process runs, as a PC's root does, which takes the right to trace the container's own processes. Booted, systemd says
     // READY=1 on the socket its environment names, as it tells any container manager.
-    private static async Task<Container> BootedAsync(
-        OwnSession session, string distribution, string booting, string work, string[] owned, CancellationToken cancel)
+    private static async Task<Container> BootedAsync(OwnSession session, string booting, string work, CancellationToken cancel)
     {
         var socket = $"ready-{Guid.NewGuid():N}";
         var ready = await Readiness.ListenAsync(session, Path.Combine(work, socket), cancel).ConfigureAwait(false);
         string[] options =
         [
-            "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--cap-add", "SYS_ADMIN", "--cap-add", "SYS_PTRACE",
-            "--security-opt", "apparmor=unconfined", "--env", $"NOTIFY_SOCKET={Work}/{socket}", .. Kept(distribution),
+            "--network", "none", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--cap-add", "SYS_ADMIN",
+            "--cap-add", "SYS_PTRACE", "--security-opt", "apparmor=unconfined", "--env", $"NOTIFY_SOCKET={Work}/{socket}",
         ];
         string[] boot = ["/bin/sh", "-c", "mount -o remount,rw /sys/fs/cgroup && exec /lib/systemd/systemd"];
-        var booted = await RunAsync(session, booting, work, options, boot, owned, cancel).ConfigureAwait(false);
+        var booted = await RunAsync(session, booting, work, options, boot, cancel).ConfigureAwait(false);
         var ended = session.RunAsync("docker", ["wait", booted.Id], cancel: cancel);
         var came = await Readiness.BeforeEndAsync(ready, ended).ConfigureAwait(false);
         // Booted is running, or degraded when a unit a container has no use for failed; any other state, or a container
@@ -180,53 +102,25 @@ internal sealed class Container(OwnSession session, string id, IReadOnlyList<str
         return booted;
     }
 
-    // The distribution's image, when the PC holds none yet: the test pulls it, and removes it after.
-    private static async Task<string[]> PulledAsync(OwnSession session, string image, CancellationToken cancel)
-    {
-        var held = await session.RunAsync("docker", ["image", "inspect", image], cancel: cancel).ConfigureAwait(false);
-        if (held.Exit == 0)
-        {
-            return [];
-        }
-
-        var pulled = await session.RunAsync("docker", ["pull", "--quiet", image], cancel: cancel).ConfigureAwait(false);
-        return pulled.Exit == 0 ? [image] : throw new InvalidOperationException($"{image} could not be pulled: {pulled.Error}");
-    }
-
-    // An image another run's container still uses stays: docker refuses to remove it, and that run removes it after.
-    private static async Task RemoveAsync(OwnSession session, IReadOnlyList<string> images)
-    {
-        foreach (var image in images)
-        {
-            await session.RunAsync("docker", ["rmi", image]).ConfigureAwait(false);
-        }
-    }
-
     // Docker's --mount, not -v, which makes a missing folder instead of failing.
     private static string Mount(string from, string to) => $"--mount=type=bind,source={from},target={to},readonly";
 
-    private static bool Debs(string image) => image.StartsWith("ubuntu", StringComparison.Ordinal) || image.StartsWith("debian", StringComparison.Ordinal);
-
-    // A distribution's kept downloads in a folder of its own, as two releases' packages of one name differ; --volume, as the
-    // first run makes the folder.
-    private static string[] Kept(string distribution) =>
-        AptCache is not null && Debs(distribution) ? ["--volume", $"{Path.Combine(AptCache, distribution.Replace(':', '-'))}:{AptKept}"] : [];
-
     private static async Task<Container> RunAsync(
-        OwnSession session, string image, string work, string[] options, string[] command, IReadOnlyList<string> images, CancellationToken cancel)
+        OwnSession session, string image, string work, string[] options, string[] command, CancellationToken cancel)
     {
         var started = await session.RunAsync(
             "docker",
             ["run", "--detach", "--rm", .. options, Mount(Built.Packages, Packages), "--volume", $"{work}:{Work}", image, .. command],
             cancel: cancel).ConfigureAwait(false);
         return started.Exit == 0
-            ? new Container(session, started.Out.Trim(), images)
+            ? new Container(session, started.Out.Trim())
             : throw new InvalidOperationException($"{image} did not start: {started.Error}");
     }
 
-    private async Task CommitAsync(string tag, CancellationToken cancel)
+    /// <summary>Keeps what the container holds now as the image <paramref name="tag"/>, with Dockerfile's <paramref name="change"/>.</summary>
+    public async Task CommitAsync(string tag, string change, CancellationToken cancel)
     {
-        var committed = await session.RunAsync("docker", ["commit", Id, tag], cancel: cancel).ConfigureAwait(false);
+        var committed = await session.RunAsync("docker", ["commit", "--change", change, Id, tag], cancel: cancel).ConfigureAwait(false);
         if (committed.Exit != 0)
         {
             throw new InvalidOperationException($"The container was not kept as {tag}: {committed.Error}");

@@ -23,10 +23,10 @@ public sealed partial class RepoRulesTests
     private static readonly string[] SkippedFolders =
         ["bin", "obj", ".git", ".vs", "TestResults", "artifacts", "worktrees", "node_modules", "dist", "test-results", "playwright-report"];
 
-    private static readonly string[] CodeExtensions = [".cs", ".ps1", ".ts", ".tsx", ".js", ".mjs"];
+    private static readonly string[] CodeExtensions = [".cs", ".ps1", ".ts", ".tsx", ".js", ".mjs", ".c", ".h"];
 
     private static readonly string[] TextExtensions =
-        [".cs", ".ps1", ".ts", ".tsx", ".html", ".md", ".json", ".yml", ".props", ".csproj", ".xml", ".resx", ".txt", ".globalconfig"];
+        [".cs", ".ps1", ".ts", ".tsx", ".html", ".md", ".json", ".yml", ".props", ".csproj", ".xml", ".resx", ".txt", ".globalconfig", ".c", ".h"];
 
     // A line past what a side-by-side diff shows is read by scrolling, and a long one hides a second thought in its end.
     [Fact]
@@ -79,7 +79,7 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void ProductionCommentsHoldNoHistoryAndNoLongBlocks()
     {
-        var findings = RepoFiles([".cs", ".js"])
+        var findings = RepoFiles([".cs", ".js", ".c", ".h"])
             .Where(path => Relative(path).StartsWith("src", StringComparison.Ordinal))
             .SelectMany(path => CommentFindings(Relative(path), File.ReadAllLines(path)));
 
@@ -133,7 +133,6 @@ public sealed partial class RepoRulesTests
     public void DocsOnlyCitePathsThatExist()
     {
         var broken = RepoFiles([".md"])
-            .Where(doc => !CodeOutOfTheRepo.Keys.Any(spec => Relative(doc).StartsWith(Path.Combine("docs", "specs", spec), StringComparison.Ordinal)))
             .SelectMany(doc => CitedPath().Matches(File.ReadAllText(doc))
                 .Select(match => match.Groups["path"].Value)
                 .Where(cited => !Exists(Root, cited) && !Exists(Path.GetDirectoryName(doc)!, cited))
@@ -244,12 +243,39 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void AgentsPinTheirModel()
     {
-        var unpinned = Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md")
-            .Where(file => !File.ReadLines(file).Any(line => line.StartsWith("model:", StringComparison.Ordinal)))
-            .Select(file => $"{Relative(file)} has no model: line");
+        var unpinned = Briefs()
+            .Where(brief => !brief.Lines.Any(line => line.StartsWith("model:", StringComparison.Ordinal)))
+            .Select(brief => $"{brief.Path} has no model: line");
 
         AssertNone(unpinned, "add one to its front matter, as the other briefs there have");
     }
+
+    // An agent that edits leaves the checks to its author, who runs them once for the whole change: one that could also run
+    // a command, itself or through an agent it starts, would build and test on the PC it was called on, which may be busy
+    // with other work. So a brief that edits names, on one tools line, only tools that read and edit. One with no tools line
+    // or *, which gets every tool, or with its tools as a list, which this does not read, fails too.
+    [Fact]
+    public void AnAgentThatEditsRunsNoShell()
+    {
+        string[] edits = ["Edit", "Write", "NotebookEdit", "MultiEdit"];
+        string[] mayJoin = [.. edits, "Read", "Grep", "Glob"];
+        var both = Briefs()
+            .Select(brief => (brief.Path, Tools: (brief.Lines.FirstOrDefault(line => line.StartsWith("tools:", StringComparison.Ordinal))?[6..] ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(tool => tool.Trim('\'', '"', '[', ']')).ToArray()))
+            .Where(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*") || (brief.Tools.Intersect(edits).Any() && brief.Tools.Except(mayJoin).Any()))
+            .Select(brief => brief.Tools.Length == 0 || brief.Tools.Contains("*")
+                ? $"{brief.Path} names its tools on no one line, so they may be every tool"
+                : $"{brief.Path} may edit and run {string.Join(", ", brief.Tools.Except(mayJoin))}");
+
+        AssertNone(both, "give it the files to edit and leave the checks to its author");
+    }
+
+    // Each agent's brief, its front matter alone, in any folder under .claude/agents, as Claude Code loads them; a brief
+    // that opens with none has none.
+    private static IEnumerable<(string Path, string[] Lines)> Briefs() =>
+        Directory.EnumerateFiles(Path.Combine(Root, ".claude", "agents"), "*.md", SearchOption.AllDirectories)
+            .Select(file => (Relative(file), File.ReadAllLines(file)))
+            .Select(brief => (brief.Item1, brief.Item2.FirstOrDefault() == "---" ? brief.Item2.Skip(1).TakeWhile(line => line != "---").ToArray() : []));
 
     [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NuGetWarning();

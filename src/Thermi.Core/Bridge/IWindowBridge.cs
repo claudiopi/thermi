@@ -79,6 +79,12 @@ public interface IWindowBridge
     /// <summary>Ends thermi: the overlay, and then the window.</summary>
     Task ExitThermi();
 
+    /// <summary>
+    /// The apps running with a window, to mark one so FPS reads it as a game, each once by its program's name; none where
+    /// the OS's window cannot list them.
+    /// </summary>
+    Task<IReadOnlyList<Frames.RunningApp>> RunningApps();
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 
@@ -96,6 +102,9 @@ public interface IWindowBridge
 
     /// <summary>Switches to the version ready now when About offers it, which closes the window.</summary>
     Task RestartToUpdate();
+
+    /// <summary>Turns updates back on when About offers it, where the install turned them off.</summary>
+    Task TurnUpdatesOn();
 
     /// <summary>Opens the settings file in its editor, the agents' log, or one of About's pages in the browser.</summary>
     Task Open(Opened what);
@@ -121,7 +130,8 @@ public interface IWindowBridge
 
     /// <summary>
     /// Where each overlay shows on the desktop, in Windows' pixels, as its own window places it with its settings now, and
-    /// whether beside its taskbar for want of room on it: null for one with no monitor to show on.
+    /// whether beside its taskbar for want of room on it: null for one hidden or with no monitor to show on; then each copy of a
+    /// mirror, after the overlays.
     /// </summary>
     Task<IReadOnlyList<OverlayPlace?>> Places();
 
@@ -182,6 +192,9 @@ public interface IWindowBridge
     /// turned on; false when it was refused or failed, or where no fix is offered.
     /// </summary>
     Task<bool> InstallExtension();
+
+    /// <summary>Takes one of a Mac's fixes; failed where it is not offered.</summary>
+    Task<FixAnswer> Fix(HostFix fix);
 
     /// <summary>Starts the overlay: false when it did not start, which the page then says.</summary>
     Task<bool> StartOverlay();

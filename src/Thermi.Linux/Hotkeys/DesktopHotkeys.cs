@@ -166,7 +166,7 @@ internal sealed class DesktopHotkeys : IDisposable
             var role = Core.Hotkeys.Roles[at];
             if (Core.Hotkeys.Of(hotkeys, role) is { } written && (parsed[at] is null || at >= taken.Count || !taken[at]))
             {
-                failures |= (HotkeyFailures)(1 << at);
+                failures |= Core.Hotkeys.FailureOf(role);
                 _host.Log.HotkeyRefused(role, written);
                 if (!refused)
                 {

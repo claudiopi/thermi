@@ -50,6 +50,7 @@ public enum OverlayText
     UndoGraph,
     UndoOrientation,
     UndoLock,
+    UndoMirror,
     UndoClickThrough,
     UndoLook,
     UndoHide,

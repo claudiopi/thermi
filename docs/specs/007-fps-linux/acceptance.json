@@ -1,0 +1,54 @@
+{
+  "spec": "007-fps-linux",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R6", "R9"],
+      "description": "Given a Vulkan program of the tests' own on lavapipe presenting to a headless surface at a set rate through the layer built from source, as the package installs it, serving the service's own name in a network namespace of the test's with the file beside the library saying whom to trust, or beside MangoHud's layer, which the loader says it loaded, on a socket of the test's own name, when it presents for 8 s, then the service's frame slots hold its process, by the id the kernel gives, with FPS within 1 of its rate, its frame time and its lows, and every present it made succeeded.",
+      "check": "TheLayerTellsTheServiceEveryPresent",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R6", "R7", "R8"],
+      "description": "Given the same program presenting at a set rate, when a table of cases meets it: a service that is missing, stops reading or drops it mid-game; a process of the person's own holding the socket's name; the loader's switch, and the layer's own exclusions (a program in its folder, a compositor); the program's own ways, two threads presenting at once, a fork, instances made again and again, and a sandbox's seccomp filter put on after its first instance; and a user namespace as Steam's container makes, then the program presents at its rate as without the layer, never stalls or dies, the squatter receives nothing, the service counts no frame where the layer is off, and counts them in the user namespace.",
+      "check": "TheLayerNeverHoldsAGameBack",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R10"],
+      "description": "Given the service serving a recorded tree, when a table of clients connect to the frames' socket: one that sends what is no message and one that sends nothing, one that sends times ahead of the clock, one that floods it, more connections in a second than one user may make, and one whose process ends while another holds its connection, then each is dropped, paced or refused as the requirement says, the flooder counts no more than its pace lets, the game's frames still count for the process the kernel names, and the sensors' snapshots still come every second.",
+      "check": "TheFramesSocketTakesOnlyWellFormedFrames",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R2"],
+      "description": "Given a compositor of the test's own, GNOME Shell, KWin, Sway and an X11 desktop, with the Vulkan program filling its monitor, full screen or, on Sway, as its workspace's only tiled window, and a second one presenting faster in a window, and thermi running with an FPS item, when it is in front, then the window in front loses the focus to the second, then the overlay, the settings window and thermi-cli read its FPS throughout, and thermi-cli with no overlay running reads no game.",
+      "check": "TheOverlayShowsTheFpsOfTheGameInFront",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R3", "R4"],
+      "description": "Given Linux snapshots with frame slots and a front app that presents through no layer, and a table of services that cannot read frames: of an earlier version, with the socket's name held, on a kernel without pidfds, with no layer installed, and a GNOME extension of an earlier protocol, when the default overlay and the window's items are laid out and status answers, then FPS items take no room in the overlay, the window shows them as missing and never 0, and the catalog and status say why.",
+      "check": "LinuxSaysWhyFpsIsMissing",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R5"],
+      "description": "Given a clean container of the oldest Ubuntu with the Vulkan loader and lavapipe, when thermi-sensors is installed alone, then the built thermi package, then removed, then the loader loads thermi's amd64 layer into vulkaninfo with thermi installed, and none with thermi-sensors alone or after the removal; the 32-bit x86 library beside it is x86's, its manifest says so, and the arm64 package holds arm64's alone. Every distribution's package installs the same files, the file beside the library given to the service's user, as ThePackagesInstallWhatTheySay checks.",
+      "check": "ThePackageBringsTheLayer",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R11"],
+      "description": "Given the Vulkan program presenting through the layer, when thermi-sensors --frames records it for 3 s, then each line holds its process id and a time, the count is within one batch of what it presented, and no line names a program.",
+      "check": "TheServiceRecordsTheLayersFrames",
+      "passes": false
+    }
+  ]
+}

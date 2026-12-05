@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { useCommandHeld } from '../app/onMac';
 import type { CatalogGroup, CatalogRow, NoValue } from '../bridge/bridge.g';
 import { HighlightedText, Icon, Tooltip } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
@@ -26,6 +27,10 @@ const reasons: Record<NoValue, TextKey> = {
   'no-frames': 'CatalogText.RowNoFrames',
   'frames-unread': 'CatalogText.RowFramesUnread',
   'frames-need-install-for-everyone': 'CatalogText.RowFramesNeedInstallForEveryone',
+  'frames-name-held': 'CatalogText.RowFramesNameHeld',
+  'frames-need-newer-kernel': 'CatalogText.RowFramesNeedNewerKernel',
+  'frames-need-layer': 'CatalogText.RowFramesNeedLayer',
+  'frames-from-console': 'CatalogText.RowFramesFromConsole',
   'no-lows': 'CatalogText.RowNoLows',
   'ping-off': 'CatalogText.RowPingOff',
   'ping-timed-out': 'CatalogText.RowPingTimedOut',
@@ -127,6 +132,7 @@ function NameBox({ row, onDone }: { row: CatalogRow; onDone: (name: string | nul
  */
 export function CatalogRows({ groups, shownBy, onPick, onRename, onLeaveUp, ref }: CatalogRowsProps) {
   const t = useText();
+  const commandHeld = useCommandHeld();
   const [renaming, setRenaming] = useState<string | null>(null);
   const focusRow = (sensor: string): void => {
     queueMicrotask(() => document.querySelector<HTMLElement>(`.t-cat-list [role="option"][data-sensor="${CSS.escape(sensor)}"]`)?.focus());
@@ -139,10 +145,10 @@ export function CatalogRows({ groups, shownBy, onPick, onRename, onLeaveUp, ref 
       setRenaming(sensor);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      onPick(sensor, event.ctrlKey);
+      onPick(sensor, commandHeld(event));
     }
   };
-  const handleClick = (event: MouseEvent<HTMLDivElement>, sensor: string): void => onPick(sensor, event.ctrlKey);
+  const handleClick = (event: MouseEvent<HTMLDivElement>, sensor: string): void => onPick(sensor, commandHeld(event));
   const handlePencil = (event: MouseEvent<HTMLSpanElement>, sensor: string): void => {
     event.stopPropagation();
     setRenaming(sensor);

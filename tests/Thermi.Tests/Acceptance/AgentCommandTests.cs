@@ -147,14 +147,15 @@ public sealed partial class AgentCommandTests : IDisposable
         }
     }
 
-    // On Linux and macOS no frame is read, and with no overlay running no monitor is measured. On Linux a CPU with no
-    // temperature lacks the kernel's module for it, as a virtual machine's always does, and a session the overlay cannot
-    // show in says so, in status and in monitors; the missing module's cause and fix are Linux's own, as are GNOME's when its
-    // Shell reads thermi's extension only at the next sign-in. An overlay that ended where gtk4-layer-shell is missing, so
-    // none runs to measure the monitors, has a cause and fix of its own: the desktop could show it once the library is there.
-    // A Mac's virtual machine gives no CPU temperature, and the Mac needs no driver for one; the Mac says each problem of its
-    // service, its frames and its monitors in words of its own, never Windows' or Linux's. The Mac's rows, spec 008's R22,
-    // sit in no step's budget: A9 runs its commands end to end with its service serving, where no such problem is staged.
+    // On macOS no frame is read, nor on Linux from a service that sends no frame slots, and with no overlay running no
+    // monitor is measured. On Linux a CPU with no temperature lacks the kernel's module for it, as a virtual machine's
+    // always does, and a session the overlay cannot show in says so, in status and in monitors; the missing module's cause
+    // and fix are Linux's own, as are GNOME's when its Shell reads thermi's extension only at the next sign-in. An overlay
+    // that ended where gtk4-layer-shell is missing, so none runs to measure the monitors, has a cause and fix of its own:
+    // the desktop could show it once the library is there. A Mac's virtual machine gives no CPU temperature, and the Mac
+    // needs no driver for one; the Mac says each problem of its service, its frames and its monitors in words of its own,
+    // never Windows' or Linux's. The Mac's rows, spec 008's R22, sit in no step's budget: A9 runs its commands end to end
+    // with its service serving, where no such problem is staged.
     [Theory] // Rows: Linux's desktops, which show, show none, lack the library or sign in again; a Mac's VM, and each problem of its service.
     [InlineData(HostOs.Linux, true, null, null)]
     [InlineData(HostOs.Linux, false, NoOverlayCause.Desktop, null)]
@@ -288,7 +289,7 @@ public sealed partial class AgentCommandTests : IDisposable
         var snapshot = TestRecordings.Read(TestRecordings.Admin);
         var clock = snapshot.Sensors.First(sensor => sensor.Type == "Clock").Id;
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
-        var added = PageEdits.Of(new AddItemEdit(0, clock), snapshot, Texts.English, () => new HashSet<int>())(new ThermiConfig()).Config;
+        var added = PageEdits.Of(new AddItemEdit(0, clock), snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows)(new ThermiConfig()).Config;
 
         Assert.Equal(0, (await _rig.RunAsync("edit", $$"""{"kind":"addItem","overlay":0,"sensor":"{{clock}}"}""")).Exit);
         Assert.Equal(ThermiConfigJson.Write(added), ThermiConfigJson.Write(_rig.Folder.Read()));

@@ -85,5 +85,5 @@ internal static class WindowSession
             HWND.Null, texts.Of(why), texts.Of(WindowText.WebViewMissingTitle), answers | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
 
     // Off the window's thread, so a busy overlay never holds the page.
-    private static void Tell(Edited edited) => _ = Task.Run(() => HiddenWindow.Send(HiddenWindow.HostClass, edited));
+    private static void Tell(WindowMessage message) => _ = Task.Run(() => HiddenWindow.Send(HiddenWindow.HostClass, message));
 }

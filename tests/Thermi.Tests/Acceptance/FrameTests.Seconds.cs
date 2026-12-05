@@ -8,14 +8,15 @@ namespace Thermi.Tests.Acceptance;
 public sealed partial class FrameTests
 {
     // What the overlay shows for FPS and frame time each second, from the presents the service traced, through the slots
-    // its snapshot carries. A second's FPS is its presents over its length; its frame time the longest wait for a frame that
-    // ended in it, or the one still going; a process that stops presenting reads 0 FPS for 5 s, then takes no room; a
-    // present the trace delivers after its second closed is not counted in the next; presents delivered out of order are
-    // counted in order. The kernel's presents, marked k, and its detailed ones, marked d, repeat the runtime's, so a second
-    // counts the source that told of most, the runtime's on a tie. Each row comes after 3 s of
-    // steady presents of its first source, so the app counts as presenting, and its times from half a millisecond after.
+    // its snapshot carries. A second's FPS is its presents over its length, and one shorter than half a second, as a read
+    // late after a stall and the next on time make, stays open and shows the last again; its frame time the longest wait
+    // for a frame that ended in it, or the one still going; a process that stops presenting reads 0 FPS for 5 s, then takes
+    // no room; a present the trace delivers after its second closed is not counted in the next; presents delivered out of
+    // order are counted in order. The kernel's presents, marked k, and its detailed ones, marked d, repeat the runtime's, so
+    // a second counts the source that told of most, the runtime's on a tie. Each row comes after 3 s of steady presents of
+    // its first source, so the app counts as presenting, and its times from half a millisecond after.
     [Theory] // Rows: each a rule the comment states, or the change of source a fix reproduced.
-    [InlineData("0 100 200 300 400 500 600 700 800 900 1000", "1000", "11 100.0 ms")]
+    [InlineData("0 100 200 300 400 500 600 700 800 900 1000 1010", "1000 1020 2000", "11 100.0 ms|11 100.0 ms|1 990.0 ms")]
     [InlineData("0 100", "1000 2000 3000 4000 5000 6000 7000", "2 900.0 ms|0 999.9 ms|0 999.9 ms|0 999.9 ms|0 999.9 ms||")]
     [InlineData("100 1050 950", "1000 2000", "1 900.0 ms|1 950.0 ms")]
     [InlineData("100 900 700 1200", "1000 2000", "3 600.0 ms|1 800.0 ms")]

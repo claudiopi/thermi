@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Thermi.Linux.Gnome;
+using Thermi.Linux.Sensors;
 
 namespace Thermi.Linux.Tests;
 
@@ -12,7 +15,7 @@ namespace Thermi.Linux.Tests;
 /// several sessions at once fit in the inotify instances their user has. Ending the session ends all it started and deletes
 /// its folders.
 /// </summary>
-internal sealed class OwnSession : IAsyncDisposable
+internal sealed partial class OwnSession : IAsyncDisposable
 {
     /// <summary>The Wayland display's name, a socket in <see cref="RuntimeFolder"/> that the session's compositor makes.</summary>
     public const string WaylandDisplay = "wayland-thermi";
@@ -53,6 +56,10 @@ internal sealed class OwnSession : IAsyncDisposable
     // in its place, a program of the same name that ends at once.
     private static readonly string[] StandIns = ["ibus-daemon"];
 
+    // A process stays in the cgroup of the logind session its run was started in, and thermi takes one in a remote session,
+    // as over SSH, for an agent from elsewhere, which only reads: so each starts in a scope of its own.
+    private static readonly bool InLogindSession = SessionScope().IsMatch(File.ReadAllText("/proc/self/cgroup"));
+
     private readonly DirectoryInfo _folder;
     private readonly string _services;
     private readonly string _standIns;
@@ -78,6 +85,9 @@ internal sealed class OwnSession : IAsyncDisposable
         _dataDirs = DataWithoutExtensions(_folder.CreateSubdirectory("data").FullName);
         Activates(Always);
     }
+
+    public static string PersonsRuntimeFolder { get; } =
+        $"/run/user/{SocketFeed.OwnUserId() ?? throw new InvalidOperationException("The test's own user id cannot be read.")}";
 
     public string Home { get; }
 
@@ -135,13 +145,13 @@ internal sealed class OwnSession : IAsyncDisposable
             var text = BusConfig.Replace("LISTEN", BusAddress, StringComparison.Ordinal).Replace("SERVICES", _services, StringComparison.Ordinal);
             await File.WriteAllTextAsync(config, text, cancel).ConfigureAwait(false);
             string[] daemon = [$"--config-file={config}", "--nofork", "--nopidfile", "--print-address"];
-            var bus = new SessionProcess(Launch("dbus-daemon", daemon, null));
+            var bus = new SessionProcess(Launch("dbus-daemon", daemon, null), "dbus-daemon");
             // It prints its address once it listens.
             await bus.ReadyAsync(cancel).ConfigureAwait(false);
             _busListens = true;
         }
 
-        return new SessionProcess(Launch(program, args, environment));
+        return new SessionProcess(Launch(program, args, environment), program);
     }
 
     /// <summary>
@@ -198,6 +208,23 @@ internal sealed class OwnSession : IAsyncDisposable
     public async Task<Ran> RunAsync(
         string program, IEnumerable<string> args, IReadOnlyDictionary<string, string>? environment = null, CancellationToken cancel = default) =>
         await (await StartAsync(program, args, environment, cancel).ConfigureAwait(false)).ToEndAsync(cancel).ConfigureAwait(false);
+
+    /// <summary>Ends the running overlay as the settings window's "Exit thermi" does, through its quit on the session's bus.</summary>
+    public async Task QuitThermiAsync(CancellationToken cancel)
+    {
+        string[] quit =
+            ["call", "--session", "--dest", ShellLink.Name, "--object-path", ShellLink.ObjectPath, "--method", "org.gtk.Actions.Activate", "quit", "[]", "{}"];
+        var ran = await RunAsync("gdbus", quit, cancel: cancel).ConfigureAwait(false);
+        Assert.True(ran.Exit == 0, ran.Error);
+    }
+
+    /// <summary>Runs <paramref name="command"/> in the session's Sway, through its own socket, as its config would.</summary>
+    public async Task SwayAsync(string command, CancellationToken cancel)
+    {
+        var socket = Directory.GetFiles(RuntimeFolder, "sway-ipc.*.sock").Single();
+        var ran = await RunAsync("swaymsg", [command], new Dictionary<string, string> { ["SWAYSOCK"] = socket }, cancel).ConfigureAwait(false);
+        Assert.True(ran.Exit == 0, ran.Error + ran.Out);
+    }
 
     /// <summary>What a program of the person's reads through the SDK, as the tests' own program in the session says it (<see cref="TheSdk"/>).</summary>
     public async Task<(string Service, bool Overlay)> SdkStatusAsync(CancellationToken cancel) =>
@@ -286,7 +313,12 @@ internal sealed class OwnSession : IAsyncDisposable
 
     private static void Openable(DirectoryInfo folder)
     {
-        folder.UnixFileMode |= OwnerOnly;
+        // Only one that needs it: a folder another user made, which the session may open, refuses a chmod even to its own mode.
+        if ((folder.UnixFileMode & OwnerOnly) != OwnerOnly)
+        {
+            folder.UnixFileMode |= OwnerOnly;
+        }
+
         foreach (var inner in folder.EnumerateDirectories().Where(inner => !inner.Attributes.HasFlag(FileAttributes.ReparsePoint)))
         {
             Openable(inner);
@@ -295,7 +327,7 @@ internal sealed class OwnSession : IAsyncDisposable
 
     private Process Launch(string program, IEnumerable<string> args, IReadOnlyDictionary<string, string>? environment)
     {
-        var start = new ProcessStartInfo(program)
+        var start = new ProcessStartInfo(InLogindSession ? "systemd-run" : program)
         {
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -303,11 +335,6 @@ internal sealed class OwnSession : IAsyncDisposable
             RedirectStandardError = true,
             WorkingDirectory = Home,
         };
-        foreach (var arg in args)
-        {
-            start.ArgumentList.Add(arg);
-        }
-
         start.Environment.Clear();
         foreach (var (name, value) in Variables.Concat(environment ?? new Dictionary<string, string>()))
         {
@@ -319,8 +346,26 @@ internal sealed class OwnSession : IAsyncDisposable
             start.Environment.Remove(name);
         }
 
+        // systemd-run finds the person's manager by the runtime folder; env hands the program the session's, and drops the
+        // variable systemd-run adds. Both run it in their own process, so the process started is the program's.
+        IEnumerable<string> command = args;
+        if (InLogindSession)
+        {
+            string[] scope = ["--user", "--scope", "--quiet", "--collect", "--"];
+            command = [.. scope, "env", "-u", "INVOCATION_ID", $"XDG_RUNTIME_DIR={start.Environment["XDG_RUNTIME_DIR"]}", program, .. args];
+            start.Environment["XDG_RUNTIME_DIR"] = PersonsRuntimeFolder;
+        }
+
+        foreach (var arg in command)
+        {
+            start.ArgumentList.Add(arg);
+        }
+
         var process = Process.Start(start) ?? throw new InvalidOperationException($"{program} did not start.");
         _started.Add(process);
         return process;
     }
+
+    [GeneratedRegex(@"/session-[^/]+\.scope$", RegexOptions.Multiline | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SessionScope();
 }

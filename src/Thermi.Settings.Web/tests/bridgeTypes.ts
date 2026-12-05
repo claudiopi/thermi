@@ -14,6 +14,7 @@ import type {
   OverlayPlace,
   PresetView,
   Problem,
+  RunningApp,
   Sensor,
   Service,
   Settings,
@@ -57,7 +58,13 @@ export interface FakeState {
   importFile: string | null;
   /** The text Windows' clipboard holds for a paste, or a copy put there, or null while another app holds the clipboard. */
   clipboard: string | null;
+  /** The apps running with a window, as C# lists them for the person to mark one. */
+  runningApps: RunningApp[];
   startWithWindows: boolean;
+  /** Whether the install turned updates off, which About offers to turn back on. */
+  updatesOff: boolean;
+  /** Whether the system's package manager brings the updates, from the repository thermi's package added. */
+  repository: boolean;
   /** The AI agents section as C# words it: the setups for thermi-cli, and the last changes agents made. */
   agents: AgentsView;
   heldHotkeys: string[];
@@ -82,6 +89,8 @@ export interface FakeState {
   editing: { overlay: number | null; selected: string | null; pointed: string | null } | null;
   /** While true, every read is answered with what C# held when asked, but only once a test lets the answers go. */
   lateReplies: boolean;
+  /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
+  startLate: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */
@@ -102,6 +111,14 @@ export interface FakeState {
   extensionAnswer: 'accepted' | 'refused';
   /** How many times the page asked GNOME to sign out, which leaves the extension unread until the next sign-in. */
   signOuts: number;
+  /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
+  cliOnPath: boolean;
+  /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
+  cliAnswer: 'done' | 'refused' | 'failed';
+  /** Whether the person let thermi show its notifications, as macOS says. */
+  notices: 'allowed' | 'declined';
+  /** How many times the page opened thermi's notifications in System Settings, where only the person turns them on. */
+  noticeSettings: number;
 }
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */

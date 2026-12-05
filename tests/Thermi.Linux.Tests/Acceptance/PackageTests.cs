@@ -6,11 +6,12 @@ namespace Thermi.Linux.Tests.Acceptance;
 /// thermi's packages and their updates (<c>docs/specs/006-linux/spec.md</c>, R1, R25 and R26), in clean containers of each
 /// distribution, from the packages one build packed, in <see cref="Built.Packages"/>.
 /// </summary>
+[Trait("Page", "None")]
 public sealed partial class PackageTests
 {
     // What each package puts on the PC, as spec.md lists it: the sensors' service, its units and rule, and thermi-cli on
-    // every PATH; then the overlay, its window, its user unit, its launcher's entry, the GNOME extension, and what starts it
-    // at sign-in where the desktop brings no graphical session for systemd.
+    // every PATH; then the overlay, its window, its user unit, its launcher's entry, the GNOME extension, what starts it
+    // at sign-in where the desktop brings no graphical session for systemd, and the Vulkan layer, amd64's and 32-bit x86's.
     private static readonly string[] SensorsFiles =
     [
         "/usr/bin/thermi-cli", "/usr/lib/thermi/thermi-sensors", "/usr/lib/systemd/system/thermi-sensors.service",
@@ -25,7 +26,9 @@ public sealed partial class PackageTests
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/metadata.json",
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/pointerWatch.js",
         "/usr/share/gnome-shell/extensions/thermi@claudiopi.github.io/protocol.js",
-        SignInEntry, SwaySignIn,
+        SignInEntry, SwaySignIn, "/usr/lib/thermi/libthermi_frames.so", "/usr/lib/thermi/libthermi_frames_32.so",
+        "/usr/lib/thermi/thermi-frames.owner", "/usr/share/vulkan/implicit_layer.d/thermi_frames.json",
+        "/usr/share/vulkan/implicit_layer.d/thermi_frames_32.json",
     ];
 
     private const string Metainfo = "/usr/share/metainfo/io.github.claudiopi.thermi.metainfo.xml";
@@ -84,6 +87,8 @@ public sealed partial class PackageTests
         await using var session = new OwnSession();
         var tool = Tool.Of(row);
         await using var pc = await Container.BootAsync(session, tool.Image, session.Home, cancel);
+        // No network, so no mirror decides what installs.
+        var reached = await pc.RunAsync("ls /sys/class/net", cancel);
         await pc.MustAsync(tool.Prepare(), cancel);
         // What reads the metainfo, from the distribution alone, before the package adds thermi's repository.
         await pc.MustAsync(Container.Installs(tool.Image, "appstream"), cancel);
@@ -124,14 +129,17 @@ public sealed partial class PackageTests
         // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
         await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
+        // install, as a reinstall lays the file down as root's again.
+        var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
-        // Installed again with the network cut, once its libraries are on the PC, it downloads nothing.
+        // Installed again once what the package tool downloaded is gone, from the libraries on the PC alone.
         await pc.MustAsync(tool.Remove(), cancel);
         var left = await pc.RunAsync("systemctl is-active thermi-sensors.socket thermi-sensors.service || true; pgrep -x thermi-sensors || true", cancel);
         var fallback = await pc.RunAsync($"systemctl --user --machine=person@ is-active {Fallback}", cancel);
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
         var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension} 2>/dev/null || true", cancel);
-        await pc.OfflineAsync(cancel);
+        await pc.ForgetDownloadsAsync(cancel);
         await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
@@ -140,6 +148,7 @@ public sealed partial class PackageTests
         var kept = await pc.RunAsync("cat /home/person/.config/thermi/config.json", cancel);
         var linked = await pc.RunAsync("ls /etc/systemd/system/sockets.target.wants/thermi-sensors.socket", cancel);
 
+        Assert.Equal("lo", reached.Out.Trim());
         Assert.Equal(0, cli.Exit);
         // Installed by a package, thermi updates with the system, on the stable channel the package added.
         var about = JsonNode.Parse(cli.Out)!;
@@ -153,6 +162,7 @@ public sealed partial class PackageTests
         // Each file spec.md lists is among the package's; the rest, the libraries it holds and the docs a distribution
         // asks of every package, may be there too.
         Assert.Empty(SensorsFiles.Concat(ThermiFiles).Except(files, StringComparer.Ordinal));
+        Assert.Equal("thermi", trusted.Out.Trim());
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal("inactive", fallback.Out.Trim());

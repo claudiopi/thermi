@@ -1,14 +1,11 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
-using Thermi.Core.Translations;
 using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Acceptance;
 
 /// <summary>What spec 004's updates decide without Windows: what a PC takes, when it switches, if that worked, the levers, About.</summary>
-public sealed class UpdateTests
+public sealed partial class UpdateTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 21, 0, 0, TimeSpan.Zero);
 
@@ -22,9 +19,9 @@ public sealed class UpdateTests
 
     // The state as "installed previous ready failed bucket sequence", "-" for none, "refused" for the offered zip refused; the
     // manifest as "channel sequence version rollout expiry", its withdrawn versions and whether it is off; the expiry is in
-    // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past. The
-    // answer: kind and version.
-    [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence or expiry at its edge
+    // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past; "mac"
+    // last makes the state a Mac's and the manifest one that offers the Mac's app. The answer: kind and version.
+    [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence, expiry or platform at its edge
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "", false, "Nothing")]
     [InlineData("1.2.0 - - 1.3.0 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
@@ -52,6 +49,8 @@ public sealed class UpdateTests
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 now", "", false, "Download 1.3.0")]
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 far", "", false, "Refuse")]
     [InlineData("1.2.0 - - - 10 1", "stable 2 1.3.0 100 near", "", false, "Download 1.3.0")]
+    [InlineData("1.2.0 - - - 10 1 mac", "stable 2 1.3.0 100 mac", "", false, "Download 1.3.0")]
+    [InlineData("1.2.0 - - - 10 1 mac", "stable 2 1.3.0 100", "", false, "Nothing")]
     public void TheUpdaterNeverGoesBackButToItsOwnPrevious(string state, string manifest, string withdrawn, bool disabled, string plan)
     {
         var s = state.Split(' ');
@@ -71,10 +70,11 @@ public sealed class UpdateTests
             Sequence = long.Parse(m[1], System.Globalization.CultureInfo.InvariantCulture),
             Version = V(m[2]),
             Packages = new Dictionary<string, Package>(StringComparer.Ordinal) { ["x64"] = Zip },
+            Mac = m[^1] == "mac" ? Zip : null,
             Rollout = int.Parse(m[3], System.Globalization.CultureInfo.InvariantCulture),
             Withdrawn = [.. withdrawn.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(V)],
             Disabled = disabled,
-            Expires = m.Length < 5 ? Now.AddDays(30) : m[4] switch
+            Expires = m.Length < 5 || m[4] == "mac" ? Now.AddDays(30) : m[4] switch
             {
                 "far" => Now.AddDays(46).AddMinutes(1),
                 "near" => Now.AddDays(46),
@@ -83,7 +83,7 @@ public sealed class UpdateTests
             },
         };
 
-        var decided = UpdatePlan.Decide(before, new ManifestRead(offered, null), Manifest.Stable, "x64", Now);
+        var decided = UpdatePlan.Decide(before, new ManifestRead(offered, null), Manifest.Stable, s.Length > 6 ? Manifest.MacApp : "x64", Now);
 
         Assert.Equal(plan, decided.Version is { } version ? $"{decided.Kind} {version}" : decided.Kind.ToString());
     }
@@ -193,10 +193,23 @@ public sealed class UpdateTests
         channels = Done(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), zips, 100, urgent: false, Now));
         Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.0.5"), zips, 100, urgent: false, Now).Refused);
         Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), other, 100, urgent: false, Now).Refused);
+        Assert.NotNull(Levers.Publish(channels, Manifest.Beta, V("1.1.0-beta.1"), zips with { Mac = Zip }, 100, urgent: false, Now).Refused);
 
         channels = Done(Levers.Promote(channels, Manifest.Beta, Manifest.Stable, rollout: 10, urgent: null, Now));
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
+
+        // A new Mac takes stable's newest app not taken back; a version without a build the channel offers is refused.
+        Assert.Null(channels[Manifest.Stable].MacApp);
+        var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
+        Assert.Equal((V("1.2.0"), Zip), macs[Manifest.Stable].MacApp);
+        Assert.All((VersionFiles[])[zips, zips with { Zips = Zips("arm64", Zip), Mac = Zip }], dropped =>
+            Assert.NotNull(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), dropped, 100, urgent: false, Now).Refused));
+        macs = Done(Levers.Publish(macs, Manifest.Stable, V("1.3.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
+        var back = Done(Levers.RollBack(macs, Manifest.Stable, Now));
+        Assert.Equal((V("1.2.0"), Zip), back[Manifest.Stable].MacApp);
+        Assert.Null(Done(Levers.RollBack(back, Manifest.Stable, Now))[Manifest.Stable].MacApp);
+        Assert.Null(Done(Levers.Disable(macs, Manifest.Stable, Now))[Manifest.Stable].MacApp);
 
         // A rollback withdraws the version and offers the one before it; a channel off keeps its version.
         channels = Done(Levers.RollBack(channels, Manifest.Stable, Now));
@@ -234,6 +247,12 @@ public sealed class UpdateTests
         Assert.NotEqual(PlanKind.Refuse, UpdatePlan.Decide(ahead, revocation, Manifest.Stable, "x64", Now, releaseHash).Kind);
         Assert.Equal(PlanKind.Refuse, UpdatePlan.Decide(ahead, revocation, Manifest.Stable, "x64", Now, new string('0', 64)).Kind);
         Assert.Equal(PlanKind.Refuse, UpdatePlan.Decide(ahead with { RevokedKey = releaseHash }, revocation, Manifest.Stable, "x64", Now, releaseHash).Kind);
+
+        // Every OS's check keeps the key a revocation names and its rollout number, and says each refusal apart.
+        Assert.Equal(releaseHash, UpdateCheck.Taken(ahead, revocation, Manifest.Stable, releaseHash, Now).RevokedKey);
+        Assert.Equal((7, Now), (UpdateCheck.Begun(new UpdateState(), Now, () => 7).Bucket, UpdateCheck.Begun(ahead, Now, () => 7).LastCheck!.Value));
+        ManifestRead?[] reads = [null, .. Enum.GetValues<ManifestProblem>().Select(problem => new ManifestRead(null, problem))];
+        Assert.Equal(reads.Length, reads.Select(read => UpdateCheck.Refusal(read is null ? null : [], read, null)).Distinct().Count());
 
         // What a server or a cache could serve instead of an envelope, and a history read back as the levers wrote it.
         var sealedOne = ManifestEnvelope.Seal(rolledBack, key);
@@ -289,10 +308,13 @@ public sealed class UpdateTests
             good with { Packages = Zips("x64", Zip with { Size = ManifestEnvelope.MaxPackage + 1 }) },
             good with { Packages = Zips("x64", Zip with { Sha256 = new string('A', 64) }) },
             good with { Packages = Zips("x64", Zip with { Sha256 = "ab" }) },
+            good with { Mac = Zip with { Url = new Uri("http://updates.thermi.app/z.zip") } },
         ];
 
         Assert.All(refused, manifest =>
             Assert.Equal(ManifestProblem.Invalid, ManifestEnvelope.Open(ManifestEnvelope.Seal(manifest, key), release, release).Problem));
+        // A Mac's app beside Windows' zips opens on every PC.
+        Assert.Equal(Zip, ManifestEnvelope.Open(ManifestEnvelope.Seal(good with { Mac = Zip }, key), release, release).Manifest!.Mac);
         var local = good with { Packages = Zips("arm64", Zip with { Url = new Uri("http://127.0.0.1:8765/v1/z.zip") }) };
         Assert.Null(ManifestEnvelope.Open(ManifestEnvelope.Seal(local, key), release, release).Problem);
         // A package signed without its hash or its address is no package either.
@@ -340,60 +362,5 @@ public sealed class UpdateTests
         Assert.Equal((7L, 0L), (read.SequenceOf(Manifest.Beta), read.SequenceOf(Manifest.Stable)));
         Assert.Equal(state.Failed, read.Failed);
         Assert.All((string?[])[null, "", "{", "null", """{ "installed": "../x" }"""], text => Assert.Null(UpdateState.Read(text).Installed));
-    }
-
-    // A build's address and signers (a release one without them never updates), the policy, a ready version, the last checks, beta.
-    [Theory] // Rows: each is one operand of a build that updates, or a line A13 states; 13 and 14 days sit either side of stale
-    [InlineData(null, false, null, 1, null, false, UpdateLineKind.NotUpdating)]
-    [InlineData("https://u/v1/", false, null, 1, null, false, UpdateLineKind.NotUpdating)]
-    [InlineData("http://127.0.0.1:8765/v1/", false, null, 1, null, false, UpdateLineKind.UpToDate)]
-    [InlineData("https://u/v1/ AB", true, null, 1, null, false, UpdateLineKind.TurnedOff)]
-    [InlineData("https://u/v1/ AB", false, "1.3.0", 20, null, false, UpdateLineKind.Ready)]
-    [InlineData("https://u/v1/ AB", false, null, 13, null, true, UpdateLineKind.UpToDate)]
-    [InlineData("https://u/v1/ AB", false, null, 14, null, false, UpdateLineKind.Unreached)]
-    [InlineData("https://u/v1/ AB", false, null, null, 15, false, UpdateLineKind.Unreached)]
-    [InlineData("https://u/v1/ AB", false, null, null, 2, false, UpdateLineKind.NotChecked)]
-    public void TheUpdateLineSaysWhatThisPcDoes(string? build, bool off, string? ready, int? success, int? first, bool beta, UpdateLineKind kind)
-    {
-        var parts = build?.Split(' ');
-        var policy = UpdatePolicy.Of(UpdatePolicy.Updates(parts?[0], parts?.ElementAtOrDefault(1)), off ? 0 : null, beta ? " Beta " : "stable");
-        var state = new UpdateState
-        {
-            Ready = Maybe(ready),
-            LastSuccess = success is { } days ? Now.AddDays(-days) : null,
-            FirstCheck = first is { } since ? Now.AddDays(-since) : null,
-        };
-
-        var line = UpdateStatus.Of(policy, state, Now);
-
-        Assert.Equal(kind, line.Kind);
-        Assert.Equal(policy.Built && !off, policy.Checks);
-        Assert.Equal(beta, line.Beta);
-        Assert.All(Texts.Languages, language =>
-        {
-            var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
-            Assert.Equal(ready is not null, said.Contains(ready ?? "-", StringComparison.Ordinal));
-        });
-    }
-
-    private static string? None(string text) => text == "-" ? null : text;
-
-    private static IReadOnlyDictionary<string, ChannelHistory> Done(LeverResult result)
-    {
-        Assert.Null(result.Refused);
-        return result.Channels;
-    }
-
-    private static string Offers(IReadOnlyDictionary<string, ChannelHistory> channels) =>
-        $"{channels[Manifest.Stable].Current?.Version} {channels[Manifest.Beta].Current?.Version}";
-
-    // The envelope of the manifest's JSON without its x64 package's field, signed by the key all the same.
-    private static byte[] Without(Manifest manifest, string field, ECDsa key)
-    {
-        var body = JsonNode.Parse(Convert.FromBase64String((string)JsonNode.Parse(ManifestEnvelope.Seal(manifest, key))!["manifest"]!))!;
-        body["packages"]!["x64"]!.AsObject().Remove(field);
-        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
-        var signature = Convert.ToBase64String(key.SignData(bytes, HashAlgorithmName.SHA256));
-        return Encoding.UTF8.GetBytes(new JsonObject { ["manifest"] = Convert.ToBase64String(bytes), ["signature"] = signature }.ToJsonString());
     }
 }

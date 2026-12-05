@@ -15,7 +15,6 @@ import {
   text,
   welcomed,
   windowWith,
-  type WindowStatus,
 } from './fakeBridge';
 
 // Spec 009's welcome and tips: the window as thermi's first start opens it, and its presets offered again.
@@ -38,6 +37,7 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   const welcome = page.getByRole('dialog', { name: text('WindowText.WelcomeTitle') });
   await expect(page.getByRole('radio', { name: text('OverlayPreset.Standard') })).toBeFocused();
   await expect(welcome.getByRole('radio', { name: text('Orientation.Horizontal') })).toBeChecked();
+  await expect(welcome).toHaveAccessibleDescription('');
   expect(await faultsInEveryMode(page, browserName)).toEqual([]);
   const picture = page.getByRole('radio', { name: text('OverlayPreset.Standard') }).locator('img');
   const drawn = (await picture.getAttribute('src')) ?? '';
@@ -53,7 +53,9 @@ test('TheWelcomeAppliesAChoiceAsOneStep', async ({ page, context, browserName })
   await page.keyboard.press('Control+Z');
   await expect.poll(() => metricsOf(page)).toEqual(standard);
 
-  const again = await windowWith(context, start);
+  // On Linux, where the system's packages bring the updates from thermi's repository, the welcome says so (spec 004, A48).
+  const again = await windowWith(context, { ...start, os: 'linux', extension: 'disabled', repository: true });
+  await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toHaveAccessibleDescription(text('WindowText.WelcomeUpdates'));
   await again.keyboard.press('Escape');
   await expect(again.getByRole('dialog', { name: text('WindowText.WelcomeTitle') })).toBeHidden();
   await expect(tip(again, 'WindowText.TipDrag')).toBeVisible();
@@ -109,6 +111,9 @@ test('StartFromAPresetBringsTheChoicesBack', async ({ page }) => {
 // A8. Each tip takes the focus with its line and a drawing that moves, still with reduced motion, and the focus goes back
 // once they end. They show once: a window opened later shows none by itself, and About shows them from the first.
 test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName }) => {
+  // WebKit on a Mac, as Safari, gives a clicked button no focus, so About's Show tips again has none to get back once the
+  // tips end; the window's own WKWebView is checked by hand, by the release check of VoiceOver on macOS.
+  test.fixme(process.platform === 'darwin', 'WebKit on a Mac focuses no clicked button');
   await openWindow(page, fakeState({ welcome: welcomed }));
   await page.keyboard.press('Escape');
   const home = selectedRow(page);
@@ -122,19 +127,12 @@ test('TheTipsShowOnceAndComeBackFromAbout', async ({ page, context, browserName 
   await expect(home).toBeFocused();
   expect((await settingsOf(page)).tipsSeen).toBe(true);
 
-  // Opened later, as any start after the first, on macOS's host, which its status names, with reduced motion.
-  const later = await windowWith(context, fakeState());
+  // Opened later, as any start after the first, on macOS's host from its first status, as ⌘, is the Mac's alone, with
+  // reduced motion.
+  const later = await windowWith(context, fakeState({ os: 'macos' }));
   await later.emulateMedia({ reducedMotion: 'reduce' });
-  await later.evaluate(() => {
-    const bridge = window.thermi;
-    if (bridge !== undefined) {
-      const status = bridge.status;
-      bridge.status = async () => ({ ...(await status()), os: 'macos' as WindowStatus['os'] });
-      window.thermiFake?.set({});
-    }
-  });
   await expect(later.getByRole('dialog')).toHaveCount(0);
-  await later.keyboard.press('Control+Comma');
+  await later.keyboard.press('Meta+Comma');
   await later.getByRole('main').getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false }).click();
   const again = later.getByRole('button', { name: text('WindowText.ShowTipsAgain') });
   await again.click();

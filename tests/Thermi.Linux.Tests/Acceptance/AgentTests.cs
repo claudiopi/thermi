@@ -139,7 +139,7 @@ public sealed class AgentTests
         Assert.True(JsonNode.DeepEquals(expected, written), $"The file lost or changed what it held:\n{written}");
         Assert.Null(ThermiConfigJson.Read(written.ToJsonString()).Problem);
         Assert.Contains(status["problems"]!.AsArray(), problem => (string?)problem!["code"] == "frames-not-read");
-        Assert.Equal("frames-unread", (string?)Assert.Single(fps["values"]!.AsArray())!["why"]);
+        Assert.Equal("frames-from-console", (string?)Assert.Single(fps["values"]!.AsArray())!["why"]);
         Assert.Equal(0, await FpsTakesRoomAsync(desktop, written, feed.Snapshot, cancel));
     }
 

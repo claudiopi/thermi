@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Look;
 using Thermi.Core.Tray;
 using Thermi.Core.Translations;
 using Thermi.Core.Updates;
@@ -29,16 +30,18 @@ public sealed class StatusAboutTests
     }
 
     // About on Linux says what status says: a build the packages installed updates with the system's, on the channel the
-    // repository names; one run from the repo updates from nothing and names no channel, whatever repository the PC has.
-    // Each language says it.
-    [Theory] // Rows: installed on beta, installed on stable, and a build from the repo on a PC with thermi's beta repository.
-    [InlineData(true, "Suites: beta\n", UpdateLineKind.FromSystem, true)]
-    [InlineData(true, null, UpdateLineKind.FromSystem, false)]
-    [InlineData(false, "Suites: beta\n", UpdateLineKind.NotUpdating, false)]
-    public void AboutOnLinuxSaysWhatStatusSays(bool installed, string? aptSources, UpdateLineKind kind, bool beta)
+    // repository names, or with none, as from the AUR; one run from the repo updates from nothing and names no channel,
+    // whatever repository the PC has. Each language says it, and the window's welcome names the repository where it is.
+    [Theory] // Rows: installed from apt's beta, from dnf's stable, with no repository, and a build from the repo with one.
+    [InlineData(true, "Suites: beta\n", false, UpdateLineKind.FromSystem, true)]
+    [InlineData(true, "baseurl=https://u/v1/linux/rpm/stable/\n", true, UpdateLineKind.FromSystem, false)]
+    [InlineData(true, null, false, UpdateLineKind.FromSystem, false)]
+    [InlineData(false, "Suites: beta\n", false, UpdateLineKind.NotUpdating, false)]
+    public void AboutOnLinuxSaysWhatStatusSays(bool installed, string? repository, bool dnf, UpdateLineKind kind, bool beta)
     {
-        var about = SystemRepository.About("1.2.3", installed, aptSources, dnfRepo: null);
-        var line = SystemRepository.Line(about);
+        var (aptSources, dnfRepo) = dnf ? ((string?)null, repository) : (repository, null);
+        var about = SystemRepository.About("1.2.3", installed, aptSources, dnfRepo);
+        var line = SystemRepository.Line(about, aptSources, dnfRepo);
         var status = AgentStatus.Of(new AgentFacts(ServiceState.Running, Installed: true, Taken: false, Latest: null, Settings: null)
         {
             Os = HostOs.Linux,
@@ -48,6 +51,10 @@ public sealed class StatusAboutTests
         Assert.Equal((kind, beta), (line.Kind, line.Beta));
         Assert.Equal((line.Kind == UpdateLineKind.FromSystem, line.Beta), (status.Updates == "system", status.Channel == "beta"));
         Assert.All(Texts.Languages, language =>
-            Assert.NotEmpty(UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc)));
+        {
+            var format = new ValueFormat(Texts.Of(language), CultureInfo.GetCultureInfo(language));
+            var shown = WindowFacts.About("1.2.3", CultureInfo.InvariantCulture, line, format, TimeZoneInfo.Utc);
+            Assert.Equal((true, installed && repository is not null), (shown.Updates.Length > 0, shown.Repository));
+        });
     }
 }

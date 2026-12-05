@@ -10,12 +10,6 @@ public enum TaskbarFloat
     Hides,
 }
 
-/// <summary>A press on an overlay: where the cursor went down, and where the overlay's top-left corner was then.</summary>
-public sealed record Press(Position Cursor, Position Overlay);
-
-/// <summary>How far, in pixels on each axis, the cursor may move before a press is a drag: the system's drag distance.</summary>
-public readonly record struct DragDistance(int Width, int Height);
-
 /// <summary>
 /// Where an overlay sits, worked out again from the screens each time. A corner's snap keeps its edges as the overlay, the
 /// taskbar or the monitors change, and is never written as a position. On the taskbar, an overlay sits where it was
@@ -47,7 +41,7 @@ public static class Snaps
 
     private static readonly SnapSpot[] Corners = [SnapSpot.TopLeft, SnapSpot.TopRight, SnapSpot.BottomLeft, SnapSpot.BottomRight];
 
-    private static readonly SnapConfig Default = new(SnapSpot.Taskbar);
+    internal static readonly SnapConfig Default = new(SnapSpot.Taskbar);
 
     /// <summary>
     /// The top-left corner of an overlay of that size: at its snap, or at its free position while that still touches a
@@ -160,7 +154,7 @@ public static class Snaps
         var marks = new List<(SnapConfig Snap, Position At)>();
         foreach (var screen in screens)
         {
-            var monitor = screen.Primary ? null : screen.Id;
+            var monitor = screen.SnapName;
             var offered = (orientation == Orientation.Horizontal ? TaskbarMarks(screen, width, height) : [])
                 .Concat(Corners.Select(corner => new SnapConfig(corner, monitor)).Select(snap => (snap, At(screen, snap, orientation, width, height))));
             foreach (var (snap, at) in offered)
@@ -182,7 +176,7 @@ public static class Snaps
             yield break;
         }
 
-        var monitor = screen.Primary ? null : screen.Id;
+        var monitor = screen.SnapName;
 
         // The mark beside the notification area keeps no offset, so the overlay follows the notification area as it grows.
         foreach (var offset in new int?[] { null, Scaled(Margin, screen) })
@@ -195,9 +189,10 @@ public static class Snaps
     /// <summary>
     /// Where an overlay dragged to <paramref name="at"/> drops. With its middle on a horizontal taskbar, onto that taskbar,
     /// wherever along it; else onto the nearest mark within <see cref="Reach"/> at its monitor's scale, counting a top
-    /// corner's as reaching up to the work area's top; else, with its edge facing a taskbar within that reach of it, onto
-    /// that taskbar; or null, for a free drop. On a taskbar it goes to a mark of that taskbar within reach along it, or
-    /// stays where it was dropped along it. <paramref name="magnets"/> off, as with Alt held, no mark and no reach pulls it.
+    /// corner's as reaching up to the work area's top, but below a menu bar (<see cref="Screen.MenuBar"/>); else, with its
+    /// edge facing a taskbar within that reach of it, onto that taskbar, but a menu bar; or
+    /// null, for a free drop. On a taskbar it goes to a mark of that taskbar within reach along it, or stays where it was
+    /// dropped along it. <paramref name="magnets"/> off, as with Alt held, no mark and no reach pulls it.
     /// </summary>
     public static SnapConfig? Near(IReadOnlyList<Screen> screens, Orientation orientation, int width, int height, Position at, bool magnets = true)
     {
@@ -226,7 +221,9 @@ public static class Snaps
                 .OrderBy(mark => mark.Distance)
                 .Select(mark => mark.Snap)
                 .FirstOrDefault()
-            ?? (bars.FirstOrDefault(each => InBand(box, each.Bar, each.Screen)) is { Screen: { } near } ? Onto(near, at, width, height, magnets) : null);
+            ?? (bars.FirstOrDefault(each => InBand(box, each.Bar, each.Screen) && !each.Screen.MenuBar) is { Screen: { } near }
+                ? Onto(near, at, width, height, magnets)
+                : null);
     }
 
     private static List<(Screen Screen, PixelRect Bar)> Bars(IReadOnlyList<Screen> screens) =>
@@ -248,7 +245,7 @@ public static class Snaps
             : null;
         var along = bar.Left + Along(screen, bar, at.X - bar.Left, width);
         var offset = (BarParts.Beside(screen, bar, along, width) ?? along) - bar.Left;
-        return mark ?? new SnapConfig(SnapSpot.Taskbar, screen.Primary ? null : screen.Id) { Offset = offset };
+        return mark ?? new SnapConfig(SnapSpot.Taskbar, screen.SnapName) { Offset = offset };
     }
 
     /// <summary>Whether an overlay that wide fits on the taskbar between its start and a margin before its notification area or clock.</summary>
@@ -275,11 +272,12 @@ public static class Snaps
     }
 
     // A top corner's mark sits below a maximized window's caption buttons, so a drop between it and the work area's top,
-    // toward the corner itself, counts as on it.
+    // toward the corner itself, counts as on it; below a menu bar, which takes none, the person put it by the bar, so it
+    // stays where it was let go.
     private static int Distance((SnapConfig Snap, Position At) mark, Position at, Screen screen)
     {
         var above = mark.Snap.Spot is SnapSpot.TopLeft or SnapSpot.TopRight && at.Y < mark.At.Y && at.Y >= mark.At.Y - Scaled(BelowTop, screen);
-        return Math.Max(Math.Abs(mark.At.X - at.X), above ? 0 : Math.Abs(mark.At.Y - at.Y));
+        return above && screen.MenuBar ? int.MaxValue : Math.Max(Math.Abs(mark.At.X - at.X), above ? 0 : Math.Abs(mark.At.Y - at.Y));
     }
 
     /// <summary>

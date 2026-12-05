@@ -1,6 +1,7 @@
 using System.Globalization;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
+using Thermi.App.Notifications;
 using Thermi.Core.Pipe;
 using Thermi.Core.Translations;
 using Thermi.Linux.Desktop;
@@ -56,7 +57,8 @@ internal sealed class ThermiDesk : IDisposable
         }
 #pragma warning restore CA2000
         var hotkeys = Hotkeys;
-        var answers = new OverlayAnswers(() => hotkeys.Status, () => State(), payload => Heard(payload), (token, ask) => Launch(token, ask));
+        var answers = new OverlayAnswers(
+            () => hotkeys.Status, () => State(), (payload, caller) => Heard(payload, caller), (token, ask) => Launch(token, ask), () => Game());
         _objects.Serve(ShellLink.Name, OverlayObject.Path, new OverlayObject(answers));
         var told = new NoticeHost(parts.Settings, parts.Visibility, parts.Culture, parts.RequestPaint)
         {
@@ -76,7 +78,10 @@ internal sealed class ThermiDesk : IDisposable
     public Func<OverlayState> State { get; init; } = () => new OverlayState(false, []);
 
     /// <summary>A message of the settings window's, as <see cref="OverlayObject"/> takes it.</summary>
-    public Action<string> Heard { get; init; } = _ => { };
+    public Action<string, string> Heard { get; init; } = (_, _) => { };
+
+    /// <summary>The game the overlay picked, which <see cref="OverlayObject"/> answers its other programs.</summary>
+    public Func<int?> Game { get; init; } = () => null;
 
     /// <summary>Another start of thermi's ask, with the desktop's token for a window it opens.</summary>
     public Action<string, LaunchAsk> Launch { get; init; } = (_, _) => { };

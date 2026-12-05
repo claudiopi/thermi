@@ -1,4 +1,6 @@
+using Thermi.App.Overlay;
 using Thermi.Core.Placement;
+using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Settings;
 using Thermi.Windows.Win32;
 using Windows.Win32;
@@ -10,7 +12,8 @@ namespace Thermi.Windows.Overlay;
 
 // Nobody sees the overlays while the session is away, as Desktop.UserState says, or its display is off: they draw nothing and
 // their own frames rest, while the sensors are still read, so the history, the notices and the agents stay right. Windows
-// tells at once; the tick asks again, which sees a screen saver Windows never tells of, and heals a word missed.
+// tells at once; the tick asks again, which sees a screen saver Windows never tells of, and heals a word missed. Which
+// windows there are to show, one per overlay and copy, is kept here too, as the same paint decides it.
 internal sealed partial class OverlayHost
 {
     // The display's state as Windows gives it: off, on, or dimmed, which still shows.
@@ -58,7 +61,8 @@ internal sealed partial class OverlayHost
         SightChanged(seen);
         if (!Seen)
         {
-            FullScreen(_settings.Config, _desktop.Screens(), _environment.Foreground());
+            var screens = _desktop.Screens();
+            FullScreen(MirrorCopies.Expand(_settings.Config, screens).Config, screens, _environment.Foreground());
         }
         else if (seen)
         {
@@ -123,6 +127,9 @@ internal sealed partial class OverlayHost
             _overlays.ForEach(overlay => overlay.Rest());
         }
     }
+
+    private void OnePerWindow(MirrorView windows) => MirrorWindows.Keep(
+        _overlays, windows, window => window.Shown, (at, shown) => new OverlayWindow(at, shown, _settings, _actions, _log), window => window.Dispose());
 }
 
 /// <summary>

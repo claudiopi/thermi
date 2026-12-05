@@ -73,6 +73,11 @@
       "rebaseWhen": "conflicted"
     },
     {
+      "description": "The actions the signing job runs on Living, as the account that holds SimplySign's seed: a person reads each update before it merges (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md).",
+      "matchFileNames": [".github/workflows/sign.yml"],
+      "automerge": false
+    },
+    {
       "description": "Major updates: one PR each, outside the weekly schedule once the 7-day wait is over, reviewed by a person.",
       "matchUpdateTypes": ["major"],
       "schedule": ["at any time"],

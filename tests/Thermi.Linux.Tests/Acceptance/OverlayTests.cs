@@ -1,11 +1,10 @@
 using System.Globalization;
+using Thermi.App.Notifications;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
-using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
 using Thermi.Linux.Tests.Desktops.X11;
-using Thermi.Linux.Tray;
 using Thermi.Linux.Window;
 
 namespace Thermi.Linux.Tests.Acceptance;
@@ -144,8 +143,7 @@ public sealed partial class OverlayTests
         }
         else if (row == LayerCase.KWinBottomPanel)
         {
-            // The menu of an overlay on a panel along the bottom opens above it, where it fits, as KWin keeps it where told,
-            // and whole, every entry in it.
+            // The menu of an overlay on a bottom panel opens above it, where it fits, as KWin keeps it where told, and whole.
             await desktop.Input.ClickAsync(onPanel.X + 8, onPanel.Y + (height / 2), cancel, button: 3);
             _ = Assert.Single(await Accessible.OpenMenusAsync(desktop.Session, cancel));
             var opened = await desktop.ScreenshotAsync(cancel);
@@ -155,10 +153,14 @@ public sealed partial class OverlayTests
             await Accessible.ClosedAsync(desktop.Session, cancel);
             await DroppedWhereLetGoAsync(scene, onPanel, height, cancel);
         }
+        else if (row == LayerCase.SwayLeftPanel)
+        {
+            await DroppedWhereLetGoAsync(scene, onPanel, height, cancel);
+        }
     }
 
-    // Dragged off the panel by its first pill, it stays where the pointer let it go, though the pointer stood still on it a
-    // while as the overlay moved under it, as KWin tells no motion for that.
+    // Dragged off its panel by its first pill, halfway and on after thermi's next second, it stays where the pointer let it go:
+    // the compositor tells the pointer from where it has the surface, and KWin tells no motion as it moves under a still pointer.
     private static async Task DroppedWhereLetGoAsync(Scene scene, Position onPanel, int height, CancellationToken cancel)
     {
         var dropped = Traced.NextAsync(scene.Thermi.Error, Traced.Dropped, cancel);
@@ -167,7 +169,7 @@ public sealed partial class OverlayTests
             (Free.X + 16, Free.Y + (height / 2)),
             _ => Task.CompletedTask,
             there => Traced.NextAsync(scene.Thermi.Error, Traced.Paint, there),
-            cancel);
+            cancel, midway: halfway => Traced.NextAsync(scene.Thermi.Error, Traced.Paint, halfway));
         await dropped;
         Assert.Equal<Position?>(Free, (await Settings.ReadAsync(scene.Desktop.Session, cancel)).Overlays[0].Position);
     }
@@ -331,9 +333,7 @@ public sealed partial class OverlayTests
 
         // The settings window's "Exit thermi" ends it as the menu's does, through the overlay's quit on the session's bus.
         var quitting = await units.StartWaitingAsync(cancel);
-        string[] quit =
-            ["call", "--session", "--dest", ShellLink.Name, "--object-path", ShellLink.ObjectPath, "--method", "org.gtk.Actions.Activate", "quit", "[]", "{}"];
-        Assert.Equal(0, (await desktop.Session.RunAsync("gdbus", quit, cancel: cancel)).Exit);
+        await desktop.Session.QuitThermiAsync(cancel);
         await quitting.WaitForExitAsync(cancel);
         Assert.Equal(0, quitting.ExitCode);
         Assert.Equal("dead", await units.SystemctlAsync(["show", "-p", "SubState", "--value", "thermi.service"], cancel));
@@ -367,7 +367,7 @@ public sealed partial class OverlayTests
         await units.SystemctlAsync(["stop", "graphical-session.target"], cancel);
         await running.WaitForExitAsync(cancel);
 
-        Assert.Equal(0, notices.Count(ThermiNotices.OpenAgain));
+        Assert.Equal(0, notices.Count(NoticeFlow.OpenAgain));
         Assert.Equal(
             ("0", "success"),
             (await units.SystemctlAsync(["show", "-p", "ExecMainStatus", "--value", "thermi.service"], cancel),

@@ -186,6 +186,16 @@ public enum UiText
     /// <summary>A ping item's box for the host every ping item pings, and what an empty one pings.</summary>
     PingHost,
     PingHostHint,
+
+    FpsOnlyWhilePlaying,
+    FpsOnlyWhilePlayingHint,
+
+    FpsApps,
+    FpsAppsHint,
+    FpsAppName,
+    FpsAppRunning,
+    FpsAppGame,
+    FpsAppRemove,
     CombineField,
 
     /// <summary>The Combine dialog's button, which makes the item read the sensors checked in place of its own.</summary>
@@ -337,4 +347,10 @@ public enum UiText
 
     /// <summary>What Only on alert does, under its name.</summary>
     AlertOnlyHint,
+
+    /// <summary>The Mac's words for <see cref="StartWithWindows"/>, as its own Login Items name it.</summary>
+    OpenAtLogin,
+
+    /// <summary>The Mac's words for <see cref="LanguageFromWindows"/>.</summary>
+    LanguageFromMac,
 }

@@ -35,7 +35,7 @@ internal sealed class ShellLink : IDisposable
     /// The protocol's version, which the extension's metadata.json says as <c>thermi-protocol</c>: each one keeps every call
     /// and signal of the last in its shape, and may add others (<see cref="ShellFace"/>).
     /// </summary>
-    public const uint Protocol = 4;
+    public const uint Protocol = 5;
 
     public const string Shell = "org.gnome.Shell";
     public const string Interface = "io.github.claudiopi.thermi.Shell";
@@ -241,9 +241,10 @@ internal sealed class ShellLink : IDisposable
     /// <summary>Has the extension tell the pointer anywhere while <paramref name="on"/>, as a Pointer of kind <c>near</c>.</summary>
     public Task Watch(bool on) => Own("Watch", GLib.Variant.NewBoolean(on));
 
-    /// <summary>The token that lets the window it opens take the focus; GDK's where the extension has no such call, which may be empty.</summary>
+    /// <summary>The token that lets the window it opens take the focus; GDK's, which may be empty, where the extension lacks it.</summary>
     public async Task<string> ActivationAsync(uint time) =>
-        Lacks("Activation", "(u)") ? await LaunchTokens.Of(time) : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
+        !Face.Runs || Lacks("Activation", "(u)") ? await LaunchTokens.Of(time)
+            : (await Own("Activation", GLib.Variant.NewUint32(time))).GetChildValue(0).GetString(out _);
 
     /// <summary>
     /// The Shell's monitors, from an extension the overlays show through alone: another's may answer in another shape, so

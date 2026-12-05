@@ -81,6 +81,8 @@ function installFake(initial: FakeState): void {
     return answer.result ?? null;
   };
 
+  // What the window opened on, held while the state holds it late, as a busy C# side answers it after the settings.
+  const startsHeld: (() => void)[] = [];
   window.thermiFake = {
     state,
     // New values of the same sensors are a second's readings, as C# raises them; anything else is a change.
@@ -88,6 +90,9 @@ function installFake(initial: FakeState): void {
       const ids = (sensors: FakeState['sensors']): string => sensors.map((sensor) => sensor.id).join('\n');
       const readings = Object.keys(change).every((key) => key === 'sensors') && change.sensors !== undefined && ids(change.sensors) === ids(state.sensors);
       Object.assign(state, change);
+      if (!state.startLate) {
+        startsHeld.splice(0).forEach((answer) => answer());
+      }
       if (readings) {
         // With the view and the status they give, as C# sends them.
         const bridge = window.thermi;
@@ -132,6 +137,7 @@ function installFake(initial: FakeState): void {
     },
     chart: async () => null,
     exitThermi: async () => undefined,
+    runningApps: async () => state.runningApps,
     undo: async () => (await ask('undo')) as Undone | null,
     redo: async () => (await ask('redo')) as Undone | null,
     status: notInstalled,
@@ -139,6 +145,7 @@ function installFake(initial: FakeState): void {
     about: notInstalled,
     checkUpdates: async () => undefined,
     restartToUpdate: async () => undefined,
+    turnUpdatesOn: notInstalled,
     open: notInstalled,
     agents: notInstalled,
     copy: notInstalled,
@@ -216,6 +223,16 @@ function installFake(initial: FakeState): void {
       changed();
       return true;
     },
+    // A Mac's fixes: thermi-cli linked onto the PATH, and the notifications' switch opened, which only the person turns on.
+    fix: async (fix) => {
+      if (fix === 'add-cli-to-path' && state.cliAnswer !== 'done') {
+        return state.cliAnswer;
+      }
+      state.cliOnPath ||= fix === 'add-cli-to-path';
+      state.noticeSettings += fix === 'turn-notices-on' ? 1 : 0;
+      changed();
+      return 'done';
+    },
     // The window's own state, which only the maximize button changes in a page; a move or a close is only counted.
     caption: async (action) => {
       state.moves += action === 'move' ? 1 : 0;
@@ -259,7 +276,7 @@ function installFake(initial: FakeState): void {
       state.editing = { overlay, selected, pointed };
     },
     picked: (listener) => listen(pickers, listener),
-    start: async () => state.start,
+    start: async () => (state.startLate ? new Promise((resolve) => startsHeld.push(() => resolve(state.start))) : state.start),
   };
 }
 

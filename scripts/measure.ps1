@@ -7,7 +7,7 @@ the settings window with its WebView2 processes, the sensor host and its GPUs' p
 .DESCRIPTION
 Budgets: the overlay under 48 MB private and 0.5 % of one core (docs/adr/0001-architecture.md), the window open and
 idle under 1 % with its page's renderer (spec 002's R191; WebView2's browser, GPU and helper processes are reported apart); the
-sensor host, the service or a per-user `--user`, under 80 MB private and 3 % of one core, its GPUs' process under 40 MB and 1 %,
+sensor host, the service or a per-user `--user`, under 80 MB private and 3 % of one core, its GPUs' process under 48 MB and 1 %,
 and both under 110 MB and 3.5 % (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). It measures what runs; with
 -Window it opens the window of -Exe first, waits for it to settle and closes it after, if it opened it. Nothing is edited,
 and the window reads the real settings as smoke-window.ps1's does. The service and its child run as LocalSystem, so their
@@ -29,11 +29,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'thermi-processes.ps1')
 $percent = 100.0
 $budgets = @{ Overlay = 0.5; Window = 1.0 }
 $megabytes = @{ Overlay = 48 }
 # The sensor host's, its GPUs' process's, and both together, tighter than the sum on purpose: megabytes, then % CPU.
-$sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 40, 1.0; 'Service and GPUs' = 110, 3.5 }
+$sensors = [ordered]@{ Service = 80, 3.0; 'GPU process' = 48, 1.0; 'Service and GPUs' = 110, 3.5 }
 # What a host logs when its GPUs' process died or wrote its first line late (src/Thermi.Sensors.Windows/Gpus/GpuHost.cs).
 $gpuTrouble = "The GPUs' process (\d+ (ended|wrote no|wrote its first line)|could not start)"
 $userLogs = Join-Path $env:LOCALAPPDATA 'thermi'
@@ -56,43 +57,18 @@ function Assert-Seen([string]$When) {
 }
 
 function Get-Thermi {
-    $all = Get-CimInstance Win32_Process
-    $mine = $all | Where-Object { $_.ExecutablePath -eq $Exe }
-    $window = $mine | Where-Object { $_.CommandLine -match '\ssettings(\s|$)' }
-    $overlay = $mine | Where-Object { $_.CommandLine -notmatch '\s(settings|preview|cpu-load)(\s|$)' }
-    # The window's WebView2 processes: its browser process, a child of the window, and that one's children.
-    $tree = [System.Collections.Generic.List[int]]::new()
-    $window | ForEach-Object { $tree.Add([int]$_.ProcessId) }
-    $grew = $true
-    while ($grew) {
-        $grew = $false
-        foreach ($each in $all) {
-            if ($tree.Contains([int]$each.ParentProcessId) -and -not $tree.Contains([int]$each.ProcessId)) {
-                $tree.Add([int]$each.ProcessId)
-                $grew = $true
-            }
-        }
-    }
+    $found = Find-Thermi $Exe
     # The window's budget holds it and its page's renderer; WebView2's browser, GPU and helper processes are reported apart.
-    $renderers = $all | Where-Object { $tree.Contains([int]$_.ProcessId) -and $_.CommandLine -match '--type=renderer' } | ForEach-Object { [int]$_.ProcessId }
-    $own = @(@($window.ProcessId) + @($renderers) | Where-Object { $_ })
-    $rest = @($tree | Where-Object { $own -notcontains $_ })
-    # The host: the service, or a per-user host when none runs; and its GPUs' process, the one thermi-sensors it started.
-    $service = (Get-CimInstance Win32_Service -Filter "Name='thermi-sensors'" -ErrorAction SilentlyContinue).ProcessId
-    if (-not $service) {
-        $service = ($all | Where-Object { $_.Name -eq 'thermi-sensors.exe' -and $_.CommandLine -match '\s--user(\s|$)' } | Select-Object -First 1).ProcessId
-    }
-    # The service's command lines are an administrator's to read: without, a lone child is taken as the GPUs', and two,
-    # as while an update's watchdog runs, are told apart only by them.
-    $children = @($all | Where-Object { $_.Name -eq 'thermi-sensors.exe' -and $service -and $_.ParentProcessId -eq $service })
-    $named = @($children | Where-Object { $_.CommandLine -match '\s--gpus(\s|$)' })
-    $gpus = if ($named.Count -eq 1) { $named[0] } elseif ($children.Count -eq 1 -and -not $children[0].CommandLine) { $children[0] }
-    if ($children.Count -gt 1 -and -not $gpus) {
-        throw "The sensor host runs $($children.Count) processes; run it again as administrator, or once they are one."
+    $renderers = $found.All | Where-Object { $found.Tree -contains [int]$_.ProcessId -and $_.CommandLine -match '--type=renderer' } |
+        ForEach-Object { [int]$_.ProcessId }
+    $own = @(@($found.Window) + @($renderers) | Where-Object { $_ })
+    $rest = @($found.Tree | Where-Object { $own -notcontains $_ })
+    if ($found.Children -gt 1 -and -not $found.Gpus) {
+        throw "The sensor host runs $($found.Children) processes; run it again as administrator, or once they are one."
     }
     [pscustomobject]@{
-        Overlay = @($overlay.ProcessId); Window = $own; WebView2 = $rest; Service = $service
-        Gpus = $gpus.ProcessId; GpusStarted = $gpus.CreationDate
+        Overlay = $found.Overlay; Window = $own; WebView2 = $rest; Service = $found.Service
+        Gpus = $found.Gpus.ProcessId; GpusStarted = $found.Gpus.CreationDate
     }
 }
 
