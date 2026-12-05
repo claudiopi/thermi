@@ -87,7 +87,10 @@ internal interface IWindowHost
     /// <summary>The clipboard's text, null when it holds none or the desktop refused it.</summary>
     Task<string?> Paste();
 
-    /// <summary>The path a file is saved to, from the desktop's own dialog over the window: null when cancelled.</summary>
+    /// <summary>
+    /// The path a file is saved to, from the desktop's own dialog over the window, which proposes <paramref name="name"/>
+    /// followed by <paramref name="extension"/>, its dot included, as <c>.csv</c>: null when cancelled.
+    /// </summary>
     Task<string?> SaveFile(string kind, string extension, string name);
 
     /// <summary>The path of the file picked in the desktop's own dialog over the window: null when cancelled.</summary>

@@ -3377,6 +3377,9 @@
   <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
     <value>Abrir el monitor del sistema</value>
   </data>
+  <data name="ProcessText.ProcessesYours" xml:space="preserve">
+    <value>Tus programas</value>
+  </data>
   <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>Del sistema y de otros usuarios</value>
   </data>
