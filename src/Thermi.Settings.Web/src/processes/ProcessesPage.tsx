@@ -240,6 +240,8 @@ function ProgramTabs(props: { view: ProcessView; sort: ProgramSort; onSort: (sor
   const [tab, setTab] = useState<'yours' | 'kept'>('yours');
   const both = view.programs.length > 0 && view.kept.length > 0;
   const kept = view.programs.length === 0 || (both && tab === 'kept');
+  // Raised, every program is kept for that alone, which the raised line says, not the kept ones' why.
+  const apart = kept && !view.raised;
   return (
     <>
       {both && (
@@ -255,9 +257,9 @@ function ProgramTabs(props: { view: ProcessView; sort: ProgramSort; onSort: (sor
           />
         </div>
       )}
-      {kept && <p className="t-subtitle">{t('ProcessText.ProcessesKeptHint')}</p>}
+      {apart && <p className="t-subtitle">{t('ProcessText.ProcessesKeptHint')}</p>}
       <ProgramTable
-        label={t(kept ? 'ProcessText.ProcessesKept' : 'ProcessText.ProcessesPage')}
+        label={t(apart ? 'ProcessText.ProcessesKept' : 'ProcessText.ProcessesPage')}
         programs={kept ? view.kept : view.programs}
         sort={sort}
         onSort={onSort}

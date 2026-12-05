@@ -53,7 +53,7 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
 
   // Raised, every program is kept: they show at once, with no tab of the person's left empty.
   await setFake(page, { processes: { ...listed, programs: [], kept: [program('chrome', 30, { kept: 'raised' })], raised: true } });
-  await expect(kept.getByRole('row', { name: /chrome/ })).toBeVisible();
+  await expect(busiest.getByRole('row', { name: /chrome/ })).toBeVisible();
   await expect(main.getByRole('tab')).toHaveCount(0);
 });
 
