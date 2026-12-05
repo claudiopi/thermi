@@ -299,6 +299,7 @@ public sealed partial class OverlayTests
         await showing;
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel);
         // Back under the pointer, which rests where the menu was opened and never moved: a right-click there is on the pill.
+        // An entry that closes the menu and opens no window, which would cover the overlay's next shot.
         await ChooseAsync(desktop, rows, MenuEntry.CopyImage, cancel);
         // With the pointer off it since the menu, it shows no value's tooltip, as when it was first drawn.
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel);
