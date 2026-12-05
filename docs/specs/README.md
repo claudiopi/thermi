@@ -23,6 +23,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [013. The CPU's own process](013-cpu-process/spec.md) | `draft` | Approved, to turn `approved` with its acceptance tests once ADR 0029 lands: the CPU read in a child of the host beside the GPUs', so a starved or stuck CPU read blanks only the CPU (ADR 0030). |
 | [014. The mirror](014-mirror/spec.md) | `done` | Built and tested: one overlay shown on many monitors, on Windows and Linux, chosen in the window or turned on from the overlay's menu (ADR 0033). A Mac shows no copies yet. |
 | [015. The busiest processes](015-processes/spec.md) | `approved` | Approved on 04/12/2026, in progress: a click on the CPU or memory pill lists the busiest programs and ends one, and agents read them with `thermi-cli top` and end one only once the person lets them (ADR 0039). |
+| [016. A new version is out](016-update-notice/spec.md) | `draft` | Waiting for approval: a release build with no update channel asks GitHub once a day for the latest release, and says in the menus and About that a newer one is out, as a link to its page (ADR 0040). |
 
 ## The folder
 
