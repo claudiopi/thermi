@@ -19,12 +19,15 @@ internal static class WindowPage
         """;
 
     // The middle of the first button of the app of a pid's front window whose name starts with the one given, in the screen's
-    // points, looked at every tenth of a second until the page shows it, as a click of the page's draws it a moment later.
+    // points, looked at every tenth of a second until the page shows it, as a click of the page's draws it a moment later,
+    // and a window just opened reaches System Events a moment after it is key.
     private const string Find = """
         function run([pid, name, tries]) {
-          const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
+          const apps = Application('System Events').processes.whose({ unixId: Number(pid) });
           for (let left = Number(tries); left > 0; left--) {
-            const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && String(each.name()).startsWith(name));
+            const window = apps.length > 0 && apps[0].windows.length > 0 ? apps[0].windows[0] : undefined;
+            const button = window === undefined ? undefined
+              : window.entireContents().find(each => each.role() === 'AXButton' && String(each.name()).startsWith(name));
             if (button !== undefined) {
               const [[x, y], [width, height]] = [button.position(), button.size()];
               return `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
