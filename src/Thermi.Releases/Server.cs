@@ -4,16 +4,17 @@ using Thermi.Core.Install;
 namespace Thermi.Releases;
 
 /// <summary>
-/// Answers a channels folder over HTTP on this PC only, for a build installed with <c>scripts/install.ps1 -UpdatesFrom</c>:
+/// Answers a channels folder over HTTP, on this PC only unless given another of its addresses, for a build installed with
+/// <c>scripts/install.ps1 -UpdatesFrom</c> or a test's virtual machines:
 /// the envelopes as the server does, with a 60-second cache, and the zips as immutable. Read only, and only what is
 /// inside the folder.
 /// </summary>
 internal static class Server
 {
-    public static async Task<int> RunAsync(string root, int port, TextWriter output, CancellationToken stop)
+    public static async Task<int> RunAsync(string root, IPAddress address, int port, TextWriter output, CancellationToken stop)
     {
         using var listener = new HttpListener();
-        var prefix = $"http://127.0.0.1:{port}/v1/";
+        var prefix = new UriBuilder(Uri.UriSchemeHttp, address.ToString(), port, "/v1/").Uri.ToString();
         listener.Prefixes.Add(prefix);
         listener.Start();
         await output.WriteLineAsync($"Serving {root} at {prefix}. Ctrl+C stops it.");

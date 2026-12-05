@@ -18,7 +18,7 @@ a channels folder laid out as the server is:
   revoke --folder <channels> --channel stable --release-key <release.pub.pem> --backup-key <backup.key.pem>
   status --folder <channels>
   cask --version <version> --app <the Mac's thermi.app, zipped> --url <where the cask downloads it> --tap <folder>
-  serve --folder <channels> [--port 8765]
+  serve --folder <channels> [--port 8765] [--bind <an address of this PC, 127.0.0.1 unless given>]
 The levers sign with --key <private PEM>, or the PEM in THERMI_UPDATES_KEY, and open the signed histories with the public
 keys in --trust <folder>, release.pub.pem and backup.pub.pem, or THERMI_UPDATES_RELEASE_PUB and THERMI_UPDATES_BACKUP_PUB.
 Given --tap <folder>, a lever also writes the Homebrew tap's Casks/thermi.rb for the Mac's app stable then offers.
