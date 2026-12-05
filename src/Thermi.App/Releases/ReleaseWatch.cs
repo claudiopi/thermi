@@ -150,17 +150,30 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
 
         var found = await AskAsync(stop);
         _news = new ReleaseNews(now, found ?? _news.Latest);
+        await KeepAsync(stop);
+    }
+
+    // Written aside, under a name of this write's own, and moved in whole, so another overlay never reads half of it.
+    private async Task KeepAsync(CancellationToken stop)
+    {
+        var aside = $"{ask.File}.{Guid.NewGuid():N}";
         try
         {
-            // Written aside and moved in whole, so another overlay never reads half of it.
             Directory.CreateDirectory(Path.GetDirectoryName(ask.File)!);
-            var aside = ask.File + ".new";
             await File.WriteAllTextAsync(aside, _news.Write(), stop);
             File.Move(aside, ask.File, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             NotKept(log, ask.File, ex);
+            try
+            {
+                File.Delete(aside);
+            }
+            catch (Exception left) when (left is IOException or UnauthorizedAccessException)
+            {
+                NotKept(log, aside, left);
+            }
         }
     }
 

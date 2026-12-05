@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R2", "R4", "R5"],
-      "description": "Given a fake GitHub behind the asker's HTTP handler, answering a newer version, and a clock of the test's, when the overlay's asker runs for three days beside a second overlay's, one turned off and a restart, and one ask fails, then GitHub got one GET a day with no query, cookie or token, `thermi` as its User-Agent, the second overlay and the restart asked no sooner, from the file kept, the one turned off asked nothing and waits a day, and a failed ask kept what was found.",
+      "description": "Given a fake GitHub behind the asker's HTTP handler, answering a newer version, and a clock of the test's, when the overlay's asker runs for three days beside a second overlay's, one turned off and a restart, and one ask fails, then GitHub got one GET a day with no query, cookie or token, `thermi` as its User-Agent, the second overlay asked no sooner, from the file kept, the restart kept what was found and asked no sooner while the file could not be read, the one turned off asked nothing and waits a day, and a failed ask kept what was found.",
       "check": "TheNoticeAsksGitHubOnceADay",
       "passes": true
     },
