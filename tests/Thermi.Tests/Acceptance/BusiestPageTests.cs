@@ -27,18 +27,31 @@ public sealed class BusiestPageTests
     [Theory]
     [InlineData("a shell's processes")]
     [InlineData("kept rows of one name")]
-    [InlineData("by name")]
+    [InlineData("every program, by name as shown")]
     public void ThePageJoinsRowsOfOneProgram(string kind)
     {
         IReadOnlyList<BusyProgram> rows = kind switch
         {
             "a shell's processes" => [Row("node (1)", "node"), Row("node (2)", "node"), Row("chrome", "chrome", cpu: 5)],
             "kept rows of one name" => [Row("svchost", "svchost", KeptFromEnd.OsNeeds), Row("svchost", "svchost", KeptFromEnd.NotYours)],
-            _ => [.. Enumerable.Range(0, ProcessView.Shown + 5).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at))],
+            _ =>
+            [
+                .. Enumerable.Range(0, 20).Select(at => Row($"app{at:D2}", $"app{at:D2}", cpu: at)),
+                Row("chrome", "chrome"),
+                Row("cmd (7)", "cmd"),
+                Row("devenv", "devenv"),
+            ],
         };
 
+        // By name, as each row shows: its maker's title where it has one, a lone shell's process its shell's.
+        var faces = new Dictionary<string, ProgramFace>
+        {
+            ["chrome"] = new(null, "Google Chrome"),
+            ["cmd"] = new(null, "Windows Command Processor"),
+            ["devenv"] = new(null, "Microsoft Visual Studio"),
+        };
         var byCpu = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Cpu, true, false, 8L << 30, Format);
-        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, true, false, 8L << 30, Format);
+        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, true, false, 8L << 30, Format, faces);
 
         switch (kind)
         {
@@ -53,9 +66,8 @@ public sealed class BusiestPageTests
                 Assert.Null(kept.Instances);
                 break;
             default:
-                Assert.Equal(ProcessView.Shown, byCpu.Programs.Count);
-                Assert.Equal($"app{ProcessView.Shown + 4:D2}", byCpu.Programs[0].Name);
-                Assert.Equal(rows.Select(row => row.Name), byName.Programs.Select(program => program.Name));
+                Assert.Equal((rows.Count, "app19"), (byCpu.Programs.Count, byCpu.Programs[0].Name));
+                Assert.Equal(["app19", "chrome", "devenv", "cmd (7)"], byName.Programs.Skip(19).Select(program => program.Name));
                 break;
         }
     }

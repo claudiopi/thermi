@@ -293,19 +293,13 @@
   }
 }
 
-.t-proc-part {
-  margin-top: 28px;
+/* The two tabs, the person's programs and those kept from an end, above the one table that shows. */
+.t-proc-tabs {
+  margin: -8px 0 12px;
 }
 
-.t-proc-part-title {
-  margin: 0 0 2px;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 22px;
-}
-
-.t-proc-part .t-subtitle {
-  margin-bottom: 12px;
+.t-proc-tabs + .t-subtitle {
+  margin: 0 0 12px;
 }
 
 .t-proc-hidden {

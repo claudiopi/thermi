@@ -59,8 +59,8 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | **Sensors** | Read as you, with no driver, no root and no privacy permission, from the SMC, the HID sensors and IOReport, the Mac's own sensor interfaces. |
 | **Over SSH** | `thermi-cli` reads every sensor and refuses every change: changes are made at the Mac. |
 | **Logs** | In `~/Library/Logs/thermi`, which Console shows under Log Reports. `thermi-cli report` zips them for a bug report. |
-| **Uninstall** | Run `/Applications/thermi.app/Contents/MacOS/thermi unregister`, then move thermi to the Trash. What stays: `/usr/local/bin/thermi-cli`, if you pressed Add to PATH, which `sudo rm /usr/local/bin/thermi-cli` removes; your settings, in `~/Library/Application Support/thermi`; and the logs, in `~/Library/Logs/thermi`. |
-| **Not yet** | FPS, as macOS lets no program count another's frames; Mirror, a copy of an overlay on each monitor; the history, which a Mac's overlay does not record; and Intel Macs. |
+| **Uninstall** | Run `/Applications/thermi.app/Contents/MacOS/thermi unregister`, then move thermi to the Trash. What stays: `/usr/local/bin/thermi-cli`, if you pressed Add to PATH, which `sudo rm /usr/local/bin/thermi-cli` removes; your settings and history, in `~/Library/Application Support/thermi`; and the logs, in `~/Library/Logs/thermi`. |
+| **Not yet** | FPS, as macOS lets no program count another's frames; Mirror, a copy of an overlay on each monitor; and Intel Macs. |
 
 ## What it shows
 
@@ -71,7 +71,7 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
-| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. Not on a Mac yet. |
+| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z, or ⌘Z on a Mac, takes it back. In English and Spanish. |
 
 ## For AI agents
@@ -117,7 +117,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 - On Windows and Linux, the overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
 - On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - On a Mac, everything runs as you, the sensor service too, which needs no driver and no root. thermi asks for no privacy permission but notifications, and runs one thing as root only when you ask: Add to PATH's link of `thermi-cli` into `/usr/local/bin`, behind macOS's own password prompt.
-- On Windows and Linux, the history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
+- The history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
 - What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy

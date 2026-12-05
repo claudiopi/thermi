@@ -122,21 +122,12 @@ internal static class OverlayStart
         await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
         using var host = new OverlayHost(bus, settings, sensors, () => games.Game, trace, logs.CreateLogger<OverlayHost>(), start);
         using var told = FollowGames(games, start.Kind, bus, trace, log);
-
-        // Each reading goes into the history as it comes, whatever the overlays show, and the tick closes a minute no reading did.
-        void Recorded(object? sender, EventArgs e)
-        {
-            archive.Record(settings, sensors.Latest);
-        }
-
-        sensors.Received += Recorded;
-        using var ticks = time.CreateTimer(_ => archive.Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        using var recorded = new App.Archive.RecorderFeed(sensors, settings, archive, time, static tick => tick());
 
         // The ping and the apps that count as games follow the settings this overlay holds, and stop with it.
         sensors.Follow(() => settings.Loaded ? settings.Config : null);
         var code = host.Run();
         sensors.Follow(null);
-        sensors.Received -= Recorded;
         return code;
     }
 

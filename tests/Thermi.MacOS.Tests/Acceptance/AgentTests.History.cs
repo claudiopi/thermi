@@ -7,20 +7,20 @@ using Thermi.Core.Sensors;
 namespace Thermi.MacOS.Tests.Acceptance;
 
 /// <summary>
-/// The history on a Mac (<c>docs/specs/012-history/spec.md</c>, R1): a Mac's overlay records none, so <c>history</c> answers
-/// that it is off, whatever the settings say, and still reads what a folder holds, as one copied from another PC would.
+/// The history on a Mac (<c>docs/specs/012-history/spec.md</c>, R25): <c>history</c> reads what the person's folder
+/// holds, in <c>~/Library/Application Support/thermi/history</c>, and answers that it is on, as the settings say.
 /// </summary>
 public sealed partial class AgentTests
 {
     private static readonly Series CpuTemperature = new(Metrics.CpuTemperature.Id, SensorKind.Temperature);
 
-    // Two hours of minutes and their hours, in the session's own folder, as thermi writes them on Windows and Linux: one
+    // Two hours of minutes and their hours, in the session's own folder, as thermi writes them on every OS: one
     // session's, then a minute another wrote late in an hour already rolled up, a write a crash cut short and the minute
     // after it, a file that holds nothing, a day past its week and one past the hours' 400 days, and a file a write cut short
     // left beside. Each of the two upkeeps drops one day of each kind past its days, oldest first.
     private static async Task WriteHistoryAsync(OwnSession session, CancellationToken cancel)
     {
-        var store = new ArchiveStore(Path.Combine(session.Home, "Library", "Logs", "thermi", "history"), TimeProvider.System);
+        var store = new ArchiveStore(Path.Combine(session.Home, "Library", "Application Support", "thermi", "history"), TimeProvider.System);
         Directory.CreateDirectory(store.Folder);
         var start = ArchiveSpan.StartOf(TimeProvider.System.GetUtcNow(), ArchiveSpan.Hour) - (2 * ArchiveSpan.Hour);
         var file = new SessionFile();
@@ -104,7 +104,7 @@ public sealed partial class AgentTests
     private static async Task ReadsTheHistoryAsync(OwnSession session, Cli row, CancellationToken cancel)
     {
         var history = JsonNode.Parse((await RunAsync(session, row, $"thermi-cli history {Metrics.CpuTemperature.Id} --last 3h", cancel)).Out)!;
-        Assert.False((bool)history["on"]!);
+        Assert.True((bool)history["on"]!);
         Assert.True((int)history["series"]![0]!["readings"]! > 0, history.ToJsonString());
     }
 }

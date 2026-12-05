@@ -78,10 +78,14 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public Task<string?> Paste() => throw Refused();
 
-    /// <summary>The path the save dialog answers, null as cancelled; with none, the dialog is refused.</summary>
-    public Func<string?>? Saves { get; init; }
+    /// <summary>
+    /// The path the save dialog answers for the file name it proposes, the name and extension it was given, as a real save
+    /// panel proposes them, null as cancelled; with none, the dialog is refused.
+    /// </summary>
+    public Func<string, string?>? Saves { get; init; }
 
-    public Task<string?> SaveFile(string kind, string extension, string name) => Saves is { } saves ? Task.FromResult(saves()) : throw Refused();
+    public Task<string?> SaveFile(string kind, string extension, string name) =>
+        Saves is { } saves ? Task.FromResult(saves(name + extension)) : throw Refused();
 
     public Task<string?> OpenFile(string kind, string extension) => throw Refused();
 

@@ -2,15 +2,13 @@ using Thermi.App.Archive;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
-using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 
 namespace Thermi.Cli.Agents;
 
 /// <summary>
-/// <c>history</c>: the person's history read from its files alone, with
-/// neither the sensors nor thermi running, which makes no folder or file of it; and with <c>--csv</c>, its points written to
-/// a new file as <c>report</c> writes its zip, which a raised caller is refused.
+/// <c>history</c>: the person's history read from its files alone, needing neither the sensors nor thermi and making no
+/// folder or file of it; with <c>--csv</c>, written to a new file as <c>report</c> writes its zip, refused to a raised caller.
 /// </summary>
 internal sealed partial class AgentCommands
 {
@@ -41,8 +39,8 @@ internal sealed partial class AgentCommands
                 Error: $"The history keeps no metric, sensor or item named {string.Join(", ", history.Answer.Unknown)}, or the item combines sensors.");
         }
 
-        // A Mac's overlay records no history, whatever the settings say, and no overlay records any while its settings are broken.
-        var on = read.Problem is null && settings.History == HistoryMode.On && environment.Os != HostOs.MacOS;
+        // No overlay records any while its settings are broken, though their fields read as the defaults.
+        var on = read.Problem is null && settings.History == HistoryMode.On;
         var answer = history.Answer with { On = on, LastRecorded = store.LastRecorded(), Folder = store.Folder };
         return request.Csv is { } csv ? await CsvAsync(csv, answer, history.Spans, stop) : new AgentReply(AgentExit.Done, AgentJson.Write(answer));
     }

@@ -1,4 +1,4 @@
-import type { ProgramView, SystemMonitor } from '../src/bridge/bridge.g';
+import type { ProcessView, ProgramView, SystemMonitor } from '../src/bridge/bridge.g';
 import { axeViolations, expect, fakeOf, fakeState, openWindow, setFake, test, text } from './fakeBridge';
 
 const program = (name: string, cpu: number, more: Partial<ProgramView> = {}): ProgramView => ({
@@ -12,28 +12,31 @@ const program = (name: string, cpu: number, more: Partial<ProgramView> = {}): Pr
 });
 
 // The busiest page as C# answers it: a browser, a shell's two processes joined in a row that opens, and the system's kept
-// apart. Its rows read, sort by a header's click, open the shell's, and an End asks first and says how it went; axe finds
-// nothing wrong.
+// apart on a tab of their own. Its rows read, sort by a header's click, open the shell's, and an End asks first and says
+// how it went; axe finds nothing wrong.
 test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   const shells = [program('node (1)', 2, { shown: '1' }), program('node (2)', 1, { shown: '2' })];
-  const state = fakeState({
-    processes: {
-      programs: [program('chrome', 30, { processes: 12 }), program('node', 3, { processes: 2, instances: shells })],
-      kept: [program('svchost', 4, { kept: 'os-needs', processes: 40 })],
-      sort: 'cpu',
-      measured: true,
-      ownOnly: false,
-      raised: false,
-    },
-  });
+  const listed: ProcessView = {
+    programs: [program('chrome', 30, { processes: 12 }), program('node', 3, { processes: 2, instances: shells })],
+    kept: [program('svchost', 4, { kept: 'os-needs', processes: 40 })],
+    sort: 'cpu',
+    measured: true,
+    ownOnly: false,
+    raised: false,
+  };
+  const state = fakeState({ processes: listed });
   await openWindow(page, state);
   await page.getByRole('navigation').getByRole('treeitem', { name: text('ProcessText.ProcessesPage') }).click();
   const main = page.getByRole('main');
 
   const busiest = main.getByRole('table', { name: text('ProcessText.ProcessesPage') });
+  const kept = main.getByRole('table', { name: text('ProcessText.ProcessesKept') });
   await expect(busiest.getByRole('row', { name: /chrome/ })).toBeVisible();
-  await expect(main.getByRole('table', { name: text('ProcessText.ProcessesKept') }).getByRole('row', { name: /svchost/ })).toBeVisible();
+  await expect(kept).toHaveCount(0);
+  await main.getByRole('tab', { name: text('ProcessText.ProcessesKept') }).click();
+  await expect(kept.getByRole('row', { name: /svchost/ })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
+  await main.getByRole('tab', { name: text('ProcessText.ProcessesYours') }).click();
 
   await busiest.getByRole('button', { name: text('ProcessText.ProcessName') }).click();
   await expect(busiest.getByRole('columnheader', { name: text('ProcessText.ProcessName') })).toHaveAttribute('aria-sort', 'ascending');
@@ -47,6 +50,11 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   const asked = page.getByRole('alertdialog', { name: text('ProcessText.EndProgramTitle', 'chrome') });
   await asked.getByRole('button', { name: text('ProcessText.EndProgram') }).click();
   await expect(page.getByText(text('ProcessText.EndGone', 'chrome'))).toBeVisible();
+
+  // Raised, every program is kept: they show at once, with no tab of the person's left empty.
+  await setFake(page, { processes: { ...listed, programs: [], kept: [program('chrome', 30, { kept: 'raised' })], raised: true } });
+  await expect(busiest.getByRole('row', { name: /chrome/ })).toBeVisible();
+  await expect(main.getByRole('tab')).toHaveCount(0);
 });
 
 // The OS's own monitor opens from the page by its OS's name for it, where C# finds one; where it finds none, the page offers
