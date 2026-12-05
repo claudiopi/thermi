@@ -1,7 +1,7 @@
 namespace Thermi.App.Overlay;
 
 /// <summary>
-/// Full collections every <see cref="Interval"/>, for the Mac's settings window: .NET's bindings for macOS keep a table
+/// Full collections every <see cref="Interval"/>, for thermi's processes on a Mac: .NET's bindings for macOS keep a table
 /// of weak entries whose dead entries, and the copies it leaves when it compacts, only full collections free, and a
 /// process that allocates little may run none for hours. The timer runs on the pool, never on the host's main loop, so
 /// the finalizers it waits for never wait on it.

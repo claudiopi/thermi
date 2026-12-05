@@ -74,7 +74,11 @@ internal sealed class GcHandles : EventListener
         {
             lock (_lock)
             {
-                _stats = (_ended, Convert.ToInt64(payload[names.IndexOf("GCHandleCount")], CultureInfo.InvariantCulture));
+                // A background collection may end after a later one, and its statistics would read as the latest.
+                if (_ended >= _stats.Collection)
+                {
+                    _stats = (_ended, Convert.ToInt64(payload[names.IndexOf("GCHandleCount")], CultureInfo.InvariantCulture));
+                }
             }
 
             _told.Release();

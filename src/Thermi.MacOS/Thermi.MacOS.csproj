@@ -25,7 +25,7 @@
   <!-- thermi register writes the agents' plists as thermi-cli writes and reads them, and loads them as the person whose id
        thermi-cli asks; the window sets Open at login as thermi-cli does; the overlay reads the person's service's socket as thermi-cli does, with the same checks of who
        serves it, and writes what thermi-cli reads of its monitors: the files are thermi-cli's, built into both, so neither
-       program loads the other. -->
+       program loads the other; and the overlay reads and draws with the sensor service's CoreFoundation calls. -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <Compile Include="..\Thermi.MacOS.Cli\Agents\LaunchAgents.cs" Link="Agents\LaunchAgents.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Agents\Launchctl.cs" Link="Agents\Launchctl.cs" />
