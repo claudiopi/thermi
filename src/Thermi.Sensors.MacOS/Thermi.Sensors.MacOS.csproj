@@ -37,4 +37,9 @@
     <Compile Include="..\Thermi.Sensors.Windows\Updates\ManifestClient.cs" Link="Updates\ManifestClient.cs" />
   </ItemGroup>
 
+  <!-- Whether the person may replace the app, which About tells from thermi's own copy of the file. -->
+  <ItemGroup>
+    <Compile Include="..\Thermi.MacOS.Cli\Native\AppOwner.cs" Link="Native\AppOwner.cs" />
+  </ItemGroup>
+
 </Project>

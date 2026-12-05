@@ -8,6 +8,7 @@ using Thermi.MacOS.Agents;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Cli.Sensors;
 using Thermi.MacOS.Logging;
+using Thermi.MacOS.Updates;
 
 namespace Thermi.MacOS.Overlay;
 
@@ -28,7 +29,9 @@ internal static class OverlayStart
             log.NotInstalled(Environment.ProcessPath ?? "");
         }
 
-        return await ThermiLog.RunLoggedAsync(log, async () =>
+        // The app as the overlay starts, which an app the service swaps in after is told apart from.
+        var updates = new OverlayUpdates(time, logs.CreateLogger<OverlayUpdates>());
+        var code = await ThermiLog.RunLoggedAsync(log, async () =>
         {
             using var held = Hold();
             if (held is null)
@@ -60,10 +63,18 @@ internal static class OverlayStart
 #pragma warning restore VSTHRD003
 
             var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-            var code = Show(request.Ask, trace, settings, sensors, logs, EndOnceAsync);
+            var shown = Show(request.Ask, trace, settings, sensors, logs, updates, EndOnceAsync);
             await EndOnceAsync();
-            return code;
+            return shown;
         });
+
+        // Once this overlay let go of its lock, its link and its state, the app in place starts as the overlay.
+        if (updates.StartsSuccessor)
+        {
+            updates.StartSuccessor();
+        }
+
+        return code;
     }
 
     private static async Task EndAsync(Settings settings, CancellationTokenSource stop, Task reading)
@@ -76,13 +87,15 @@ internal static class OverlayStart
     }
 
     // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.
-    private static int Show(LaunchAsk ask, TraceEvents trace, Settings settings, MacSocketFeed sensors, ILoggerFactory logs, Func<Task> end)
+    private static int Show(
+        LaunchAsk ask, TraceEvents trace, Settings settings, MacSocketFeed sensors, ILoggerFactory logs, OverlayUpdates updates, Func<Task> end)
     {
         try
         {
             NSApplication.Init();
             using var ending = Ending();
             using var host = new OverlayHost(settings, sensors, trace, logs.CreateLogger<OverlayHost>(), ask);
+            using var handOver = host.Follow(updates);
             // A wake reads the service again at once; the monitors it wakes with, the host's tick reads within a second.
             using var beat = new Beat(sensors.Resume);
             using var watch = new MainLoopWatch(trace.Time, logs.CreateLogger<MainLoopWatch>());
