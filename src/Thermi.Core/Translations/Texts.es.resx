@@ -1477,7 +1477,7 @@
     <value>{0}</value>
   </data>
   <data name="MenuEntry.Update" xml:space="preserve">
-    <value>Instalar la actualización</value>
+    <value>Salió thermi {0}</value>
   </data>
   <data name="MenuEntry.Exit" xml:space="preserve">
     <value>Salir de thermi</value>
@@ -2835,6 +2835,9 @@
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Se actualiza con las actualizaciones del sistema</value>
   </data>
+  <data name="WindowText.UpdatesReleased" xml:space="preserve">
+    <value>Salió thermi {0}</value>
+  </data>
   <data name="WindowText.UpdatesBeta" xml:space="preserve">
     <value>{0} · Canal beta</value>
   </data>
@@ -3379,6 +3382,9 @@
   </data>
   <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
     <value>Abrir el monitor del sistema</value>
+  </data>
+  <data name="ProcessText.ProcessesYours" xml:space="preserve">
+    <value>Tus programas</value>
   </data>
   <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>Del sistema y de otros usuarios</value>

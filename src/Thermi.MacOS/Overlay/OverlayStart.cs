@@ -1,7 +1,11 @@
 using System.Runtime.InteropServices;
+using CoreFoundation;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Archive;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
+using Thermi.App.Overlay;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.MacOS.Agents;
@@ -42,16 +46,19 @@ internal static class OverlayStart
 
             var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
             using var stop = new CancellationTokenSource();
-            var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
+            using var sweep = new HeapSweep(time);
+            var reading = Read(sensors, time, logs, stop.Token);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
-            // Once, whether AppKit's loop ended or macOS asked thermi to quit: the first caller starts it, and every caller
-            // waits for the same writes, as a logout's quit must.
+            var archive = ArchiveRecorder.ForPerson(time, logs);
+            // The tick is posted to AppKit's thread, as every timer of the overlay's is.
+            using var recorded = new RecorderFeed(sensors, settings, archive, time, static tick => DispatchQueue.MainQueue.DispatchAsync(tick));
+            // Once, whether AppKit's loop ended or macOS asked to quit: every caller waits for the same writes, as a logout's quit must.
             Task<Task>? ending = null;
 #pragma warning disable VSTHRD003 // The end this process starts once, on the pool or once AppKit's loop ended, so it never waits on AppKit's thread.
             Task EndOnceAsync()
             {
-                var mine = new Task<Task>(() => EndAsync(settings, stop, reading));
+                var mine = new Task<Task>(() => EndAsync(settings, (recorded, archive), stop, reading));
                 if (Interlocked.CompareExchange(ref ending, mine, null) is { } first)
                 {
                     return first.Unwrap();
@@ -73,13 +80,24 @@ internal static class OverlayStart
         return code;
     }
 
-    private static async Task EndAsync(Settings settings, CancellationTokenSource stop, Task reading)
+    // The sensors' reads and, in a build that tells releases, the asks of GitHub, until the overlay stops.
+    private static Task Read(MacSocketFeed sensors, TimeProvider time, ILoggerFactory logs, CancellationToken stop)
+    {
+        ReleaseWatch.Start(ReleaseAsk.MacChannel, ReleaseAsk.MacTurnedOff, time, logs, stop);
+        return Task.Run(() => sensors.RunAsync(stop), stop);
+    }
+
+    // The history's minute in progress is written once no reading or tick is left to come, in the end both ways share: a
+    // logout's quit runs it before AppKit ends the process, which nothing after AppKit's loop would outlive.
+    private static async Task EndAsync(Settings settings, (RecorderFeed Feed, ArchiveRecorder Recorder) history, CancellationTokenSource stop, Task reading)
     {
         await settings.DisposeAsync();
         await stop.CancelAsync();
 #pragma warning disable VSTHRD003 // The reader this process started, on the pool, which never comes back to AppKit's thread.
         await reading;
 #pragma warning restore VSTHRD003
+        history.Feed.Dispose();
+        await history.Recorder.DisposeAsync();
     }
 
     // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.

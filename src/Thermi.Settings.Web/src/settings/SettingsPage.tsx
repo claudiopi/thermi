@@ -132,7 +132,13 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
           <LinkButton onClick={() => void bridge()?.open('notices')}>{t('WindowText.ThirdPartyNotices')}</LinkButton>
           <LinkButton onClick={showTips}>{t('WindowText.ShowTipsAgain')}</LinkButton>
         </div>
-        <div className="t-about-license">{about?.updates}</div>
+        {about?.release === true ? (
+          <div>
+            <LinkButton onClick={() => void bridge()?.open('release')}>{about.updates}</LinkButton>
+          </div>
+        ) : (
+          <div className="t-about-license">{about?.updates}</div>
+        )}
         {about?.restart === true && (
           <div>
             <Button kind="accent" onClick={() => void bridge()?.restartToUpdate()}>
@@ -169,8 +175,7 @@ export function SettingsPage({ data }: { data: WindowData }) {
         <section className="t-col" aria-label={t('UiText.GeneralTab')}>
           <h3 className="t-pane-h">{t('UiText.GeneralTab')}</h3>
           <General data={data} about={about} />
-          {/* A Mac's overlay records no history yet, so there is nothing to turn on or clear. */}
-          {data.status.os !== 'macos' && <HistoryCard data={data} />}
+          <HistoryCard data={data} />
           <HotkeysCard data={data} open={hotkeysOpen} onOpen={setHotkeysOpen} />
           <FileCard open={fileOpen} onOpen={setFileOpen} />
         </section>

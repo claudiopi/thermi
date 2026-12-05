@@ -42,14 +42,20 @@ public sealed class ArchiveLinuxTests
         await Traced.NextAsync(thermi.Error, Traced.Paint, cancel, count: 3);
         Assert.Equal(0, (await desktop.Session.RunAsync("python3", ["-c", Terminate, $"{thermi.Id}"], cancel: cancel)).Exit);
 
+        // A session's minutes go to a file for each UTC day, so a run across midnight leaves two.
         var files = Directory.GetFiles(linked ? elsewhere : history, "minutes-*");
-        Assert.Equal(linked ? 0 : 1, files.Length);
-        if (!linked)
+        if (linked)
         {
-            // The lock and the clear's time are the person's alone as the minutes are.
+            Assert.Empty(files);
+        }
+        else
+        {
+            Assert.NotEmpty(files);
             Assert.Equal(Private, File.GetUnixFileMode(history));
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(files[0]));
+            Assert.All(files, file => Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file)));
             var store = new ArchiveStore(history, TimeProvider.System);
+            Assert.NotNull(store.LastRecorded());
+            // The lock and the clear's time are the person's alone as the minutes are.
             Assert.True(await store.UnderLockAsync(store.Clear, cancel));
             string[] own = [Path.Combine(history, "history.lock"), Path.Combine(history, "cleared")];
             Assert.All(own, file => Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file)));

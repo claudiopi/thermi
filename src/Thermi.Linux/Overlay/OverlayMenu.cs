@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Thermi.App.Gestures;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
@@ -24,7 +25,7 @@ internal sealed record ShownMenu(IReadOnlyList<MenuRow> All, IReadOnlyList<Shell
 /// access key, as Windows' menus mark them; shown beside the overlay where Core's <see cref="MenuSpots"/> says, and the
 /// row chosen done by <see cref="MenuChoices"/>, as on every OS.
 /// </summary>
-internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList<DesktopOverlay> overlays, Func<ShellScreens> screens) : IMenuHost
+internal sealed partial class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList<DesktopOverlay> overlays, Func<ShellScreens> screens) : IMenuHost
 {
     /// <summary>The desktop's present time, for a choice that tells none, as a menu's, whose click came before it closed.</summary>
     public const uint Now = 0;
@@ -171,6 +172,20 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
 
     public void RequestPaint() => parts.RequestPaint();
 
+    // Through GIO with the display's launch context, which hands the browser the desktop's token, so it comes in front.
+    public void Open(Uri page)
+    {
+        using var context = Gdk.Display.GetDefault()?.GetAppLaunchContext();
+        try
+        {
+            _ = Gio.Functions.AppInfoLaunchDefaultForUri(page.AbsoluteUri, context);
+        }
+        catch (GLib.GException ex)
+        {
+            OpenRefused(parts.Log, page, ex);
+        }
+    }
+
     // The Shell's menu and the tray's mark no access keys, and take each text as it reads.
     private static void Flatten(IReadOnlyList<MenuRow> rows, int parent, MenuPlace place, (List<MenuRow> All, List<ShellRow> Shown) to, bool keys)
     {
@@ -191,4 +206,7 @@ internal sealed class OverlayMenu(OverlayParts parts, Action exit, IReadOnlyList
             }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The desktop did not open {Page}")]
+    private static partial void OpenRefused(ILogger logger, Uri page, Exception error);
 }

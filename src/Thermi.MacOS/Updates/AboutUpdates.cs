@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Cli.Native;
 using Thermi.Sensors.MacOS.Updates;
@@ -32,7 +34,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (Line(now, asked: null).Kind is UpdateLineKind.NotUpdating or UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
+        if (!Build.Built || Line(now, asked: null).Kind is UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
         {
             return;
         }
@@ -57,7 +59,10 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     {
         _replaceable ??= AppOwner.MayReplace(_app.Bundle);
         var app = new MacApp(Build.Version, _app.Swapped, _replaceable.Value);
-        return UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
+        var line = UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
+
+        // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, ReleaseAsk.MacTurnedOff()));
     }
 
     private static UpdateState State()

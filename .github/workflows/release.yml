@@ -114,7 +114,8 @@ jobs:
           $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
           if ($env:EVENT -eq 'push') { $version = "$version-beta.$env:RUN" }
           "version=$version" >> $env:GITHUB_OUTPUT
-      # Built pointed at the channel, trusting its two public keys and only catalogs thermi's certificates signed.
+      # Built pointed at the channel, trusting its two public keys and only catalogs thermi's certificates signed, and
+      # telling GitHub's releases, as only a tag's builds do (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
       - shell: pwsh
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -128,8 +129,9 @@ jobs:
           Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
           Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
           . ./scripts/publish.ps1
-          Publish-Thermi "artifacts/release/$env:PROCESSOR" $env:PROCESSOR $env:VERSION $env:FROM $keys $env:SIGNERS
+          Publish-Thermi "artifacts/release/$env:PROCESSOR" $env:PROCESSOR $env:VERSION $env:FROM $keys $env:SIGNERS -TellsReleases
           Assert-NoCrashTest "artifacts/release/$env:PROCESSOR"
+          if (-not (Test-Metadata "artifacts/release/$env:PROCESSOR" 'ThermiTellsReleases')) { throw 'The release build does not tell GitHub''s releases.' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-${{ matrix.processor }}
@@ -253,7 +255,7 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -Output out
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -TellsReleases -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh
@@ -422,7 +424,7 @@ jobs:
             }
             $served = '-From', 'served'
           }
-          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -Key $key -UpdatesFrom $env:FROM -Output out @served
+          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -Key $key -UpdatesFrom $env:FROM -TellsReleases -Output out @served
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: steps.ready.outputs.ready == 'true' && steps.sync.outputs.published != 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

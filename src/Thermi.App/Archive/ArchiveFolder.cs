@@ -2,18 +2,21 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Thermi.App.Logging;
+using Thermi.App.SettingsFile;
 
 namespace Thermi.App.Archive;
 
 /// <summary>
 /// The archive's folder, the person's alone (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): on Windows, rules that
 /// grant only the person, SYSTEM and administrators, set on the folder and protected from what its parent would hand down;
-/// on Linux, mode 0700, on a folder that is no link and whose mode only its owner could set. A raised process never writes it.
+/// on Linux and macOS, mode 0700, on a folder that is no link and whose mode only its owner could set. A raised process never
+/// writes it.
 /// </summary>
 internal static class ArchiveFolder
 {
-    /// <summary>Where the person's archive is: beside thermi's logs, in <c>history</c>.</summary>
-    public static string Default { get; } = Path.Combine(ThermiLog.Folder, "history");
+    /// <summary>On a Mac beside the settings rather than the logs, as a person empties <c>~/Library/Logs</c> as logs.</summary>
+    public static string Default { get; } =
+        Path.Combine(OperatingSystem.IsMacOS() ? Path.GetDirectoryName(ConfigStore.DefaultPath)! : ThermiLog.Folder, "history");
 
     /// <summary>
     /// Makes <paramref name="folder"/>, or takes it as it is when it is the person's, and says whether thermi may write in
