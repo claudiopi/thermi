@@ -58,7 +58,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Logging/LinuxLog.cs"] = "the overlay's log events on Linux, which only its host raises",
         ["Thermi.Linux/Overlay/DragShow.cs"] = "a drag as Linux's surfaces show it, its pill and marks each a picture of its own over the windows",
         ["Thermi.Linux/Overlay/IOverlaySurfaces.cs"] = "where a Linux desktop shows thermi's pictures: GNOME's extension, layer surfaces or X11 windows",
-        ["Thermi.Linux/Overlay/OverlayMenu.cs"] = "an overlay's menu as the desktop's own, the Shell's popup menu on GNOME and GTK's elsewhere",
         ["Thermi.Linux/Overlay/OverlayParts.cs"] = "what the overlays on Linux share on the host's GLib main loop, the desktop's surfaces among it",
         ["Thermi.Linux/Overlay/OverlayPointer.cs"] = "the pointer on an overlay as Linux's surfaces tell it, each event by the kind the extension names",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping over the datagram ICMP socket and IP_RECVERR, as only Linux gives them a user",

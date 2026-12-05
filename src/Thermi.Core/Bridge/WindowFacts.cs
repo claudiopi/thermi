@@ -86,9 +86,11 @@ public sealed record Language(string Code, string Name);
 /// <summary>
 /// <see cref="Restart"/>: About offers to switch to the version ready now; <see cref="TurnOn"/>: to turn updates back on,
 /// which the install turned off; <see cref="Repository"/>: the system's package manager brings the updates, from the
-/// repository thermi's package added, which the welcome says.
+/// repository thermi's package added, which the welcome says; <see cref="Release"/>: the line tells of a newer release, and
+/// opens its page.
 /// </summary>
-public sealed record About(string Version, IReadOnlyList<Language> Languages, string Windows, string Updates, bool Restart, bool TurnOn, bool Repository);
+public sealed record About(
+    string Version, IReadOnlyList<Language> Languages, string Windows, string Updates, bool Restart, bool TurnOn, bool Repository, bool Release);
 
 /// <summary>What an undo or a redo changed back: the toast's words, and the item, or else the overlay, to show.</summary>
 public sealed record Undone(
@@ -118,6 +120,9 @@ public enum Opened
     Source,
     Report,
     Notices,
+
+    /// <summary>The page of the newer release About tells of.</summary>
+    Release,
 }
 
 /// <summary>The window's status, its undo steps, About and an undo's outcome, as the page reads them.</summary>
@@ -170,7 +175,8 @@ public static class WindowFacts
             UpdateStatus.Say(updates, format.Texts, format.Numbers, zone),
             updates.Restart,
             updates.TurnOn,
-            updates.Repository);
+            updates.Repository,
+            updates.Kind == UpdateLineKind.Released);
 
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from

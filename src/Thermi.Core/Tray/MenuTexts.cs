@@ -1,5 +1,6 @@
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
+using Thermi.Core.Updates;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 
@@ -39,6 +40,9 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 
     public IReadOnlyList<MenuRow> Entries { get; init; } = [];
 
+    /// <summary>The newer release <see cref="MenuEntry.Update"/> names and opens the page of.</summary>
+    public ReleaseVersion? Release { get; init; }
+
     /// <summary>Whether the row is one choice of a group, Graph's or Size's presets, of which the checked one is chosen: a radio.</summary>
     public bool Radio => Graph is not null || (Entry == MenuEntry.Size && Entries.Count == 0);
 }
@@ -55,16 +59,18 @@ public sealed record MenuPlace(ThermiConfig Config, Texts Texts, IFormatProvider
 
 /// <summary>
 /// What the menus show besides the settings: the hide flag, the file's and the service's state, the last desktop gesture's age,
-/// the saved looks and an update; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
+/// the saved looks; and the monitors, whose taskbars cap the sizes offered and whose count offers the mirror.
 /// </summary>
 public sealed record MenuState(
     bool HideOverlays,
     bool FileBroken,
     ServiceState Service,
     TimeSpan? SinceGesture,
-    IReadOnlyList<StyleConfig> SavedLooks,
-    bool UpdateReady)
+    IReadOnlyList<StyleConfig> SavedLooks)
 {
+    /// <summary>A release above the running version, which the menus tell of, or null.</summary>
+    public ReleaseVersion? Released { get; init; }
+
     public IReadOnlyList<Screen> Screens { get; init; } = [];
 
     /// <summary>Whether the host can put an overlay's picture on the clipboard, which its menu offers only then.</summary>
@@ -99,6 +105,11 @@ public static class MenuTexts
         if (entry is MenuEntry.ShowOverlay or MenuEntry.Overlay)
         {
             return texts.Format(place.Numbers, entry, NameOf(config, row.Overlay ?? 0, texts));
+        }
+
+        if (entry == MenuEntry.Update)
+        {
+            return texts.Format(place.Numbers, entry, row.Release);
         }
 
         if (entry is MenuEntry.EditItem or MenuEntry.Separate)

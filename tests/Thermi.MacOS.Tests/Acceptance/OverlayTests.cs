@@ -174,7 +174,7 @@ public sealed partial class OverlayTests
         var pill = (X: main.X + 208, Y: main.Y + 208);
         await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [OverlayConfig.First with { Position = new(main.X + 200, main.Y + 200) }] }, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var state = new MenuState(false, false, ServiceState.Running, null, []);
         var entries = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
 
         // A right-click and a Control-click open AppKit's own menu, with Core's entries; Esc closes it.

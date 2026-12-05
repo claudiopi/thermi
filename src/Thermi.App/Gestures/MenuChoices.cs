@@ -1,8 +1,10 @@
 using System.Globalization;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
+using Thermi.Core.Releases;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -45,6 +47,9 @@ internal interface IMenuHost
     void Exit();
 
     void RequestPaint();
+
+    /// <summary>Opens a web page in the person's browser, as a newer release's.</summary>
+    void Open(Uri page);
 }
 
 /// <summary>
@@ -82,6 +87,9 @@ internal static class MenuChoices
             case MenuEntry.Exit:
                 host.Exit();
                 break;
+            case MenuEntry.Update when row.Release is { } release:
+                host.Open(ReleaseNotice.Page(release));
+                break;
             case MenuEntry.ShowHiddenOverlays or MenuEntry.ShowOverlay or MenuEntry.HideThisOverlay or MenuEntry.ClickThrough or MenuEntry.Lock
                 or MenuEntry.Graph or MenuEntry.Vertical or MenuEntry.Look or MenuEntry.Size or MenuEntry.Bigger or MenuEntry.Smaller or MenuEntry.Mirror:
                 Write(host, row, MenuEdits.EditOf(row, On(host, target), target ?? 0, Looks(host.Settings)));
@@ -107,7 +115,10 @@ internal static class MenuChoices
     {
         var config = settings.Config;
         var undo = gestures?.Offered(config);
-        var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings), false);
+        var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings))
+        {
+            Released = ReleaseWatch.Shown,
+        };
         var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);
         var place = new MenuPlace(config, texts, culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
         return (state, place);

@@ -1,0 +1,40 @@
+{
+  "spec": "016-update-notice",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R2", "R3", "R4"],
+      "description": "Given a build, its channel, the update choice and the last ask, when thermi decides whether to ask GitHub now, for a table of: a build that names no releases, a PC with a channel on each OS, checks turned off by a policy, an install or the OS's own switch, a last ask under a day ago, and none or one a day ago, then it asks only in the last, 5 minutes after the overlay starts, and a choice turned off also hides what was found before.",
+      "check": "TheNoticeAsksOnceADayWithNoChannel",
+      "passes": true
+    },
+    {
+      "id": "A2",
+      "covers": ["R5", "R6"],
+      "description": "Given answers of GitHub's latest release, when thermi reads one against the running version, for a table of: a newer version, the same or an older one, a tag that is no version, an answer over 1 MB or no JSON, and a status other than 200, then only the newer tells a version, with its page on github.com made from the version, and the rest keep what was found before.",
+      "check": "TheLatestReleaseIsReadFromGitHub",
+      "passes": true
+    },
+    {
+      "id": "A3",
+      "covers": ["R2", "R4", "R5"],
+      "description": "Given a fake GitHub behind the asker's HTTP handler, answering a newer version, and a clock of the test's, when the overlay's asker runs for three days beside a second overlay's, one turned off and a restart, and one ask fails, then GitHub got one GET a day with no query, cookie or token, `thermi` as its User-Agent, the second overlay asked no sooner, from the file kept, the restart kept what was found and asked no sooner while the file could not be read, the one turned off asked nothing and waits a day, and a failed ask kept what was found.",
+      "check": "TheNoticeAsksGitHubOnceADay",
+      "passes": true
+    },
+    {
+      "id": "A4",
+      "covers": ["R6", "R7"],
+      "description": "Given a version found above the running one, or none as asks turned off at install leave, when thermi's menu, an overlay's menu and About are made, then only the newer shows \"thermi X.Y.Z is out\" above Exit in both menus, its row names its release page, and About's line is that link in place of its line on updates, which with none offers to turn the asks back on.",
+      "check": "ANewerVersionShowsInTheMenusAndAbout",
+      "passes": true
+    },
+    {
+      "id": "A5",
+      "covers": ["R7"],
+      "description": "Given About with a newer version found, when the person clicks its line, then the release page opens through the bridge.",
+      "check": "AboutLinksTheNewVersion",
+      "passes": true
+    }
+  ]
+}

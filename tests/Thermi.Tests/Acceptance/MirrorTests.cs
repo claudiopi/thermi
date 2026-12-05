@@ -263,7 +263,7 @@ public sealed class MirrorTests
     [Fact]
     public void TheOverlaysMenuTurnsItsMirrorOnAndOff()
     {
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var state = new MenuState(false, false, ServiceState.Running, null, []);
         MenuRow? Row(ThermiConfig config, IReadOnlyList<Screen> screens)
         {
             return Menus.OfOverlay(config, 0, state with { Screens = screens }).SingleOrDefault(row => row.Entry == MenuEntry.Mirror);

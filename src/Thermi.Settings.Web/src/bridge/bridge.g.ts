@@ -10,6 +10,7 @@ export interface About {
   restart: boolean;
   turnOn: boolean;
   repository: boolean;
+  release: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -296,7 +297,7 @@ export interface Opacity {
   overlay?: number;
 }
 
-export type Opened = 'settings-file' | 'agents-log' | 'source' | 'report' | 'notices';
+export type Opened = 'settings-file' | 'agents-log' | 'source' | 'report' | 'notices' | 'release';
 
 export type Orientation = 'horizontal' | 'vertical';
 

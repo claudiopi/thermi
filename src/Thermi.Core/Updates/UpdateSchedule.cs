@@ -22,6 +22,12 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
     public bool Checks => Built && !TurnedOff && !OffAtInstall;
 
     /// <summary>
+    /// A build with no channel that tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md),
+    /// which the same choices turn off.
+    /// </summary>
+    public bool Tells { get; init; }
+
+    /// <summary>
     /// Whether a build pointed at <paramref name="from"/>, with the certificates' thumbprints <paramref name="signers"/>
     /// names, updates itself: only a test channel on this PC goes without the catalog, so a release whose signers went
     /// missing never updates rather than take any zip the manifest key alone signed.

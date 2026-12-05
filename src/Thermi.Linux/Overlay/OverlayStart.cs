@@ -4,6 +4,7 @@ using Thermi.App.Gestures;
 using Thermi.App.Logging;
 using Thermi.App.Overlay;
 using Thermi.App.Ping;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.Core.Translations;
@@ -96,6 +97,7 @@ internal static class OverlayStart
             var (sensors, games) = SensorsOf(time, logs);
             using var stop = new CancellationTokenSource();
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
+            ReleaseWatch.Start(channel: LinuxAbout.Read().Updates is not null, LinuxAbout.NoticeOff, time, logs, stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);

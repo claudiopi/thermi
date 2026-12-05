@@ -1459,7 +1459,7 @@
     <value>{0}</value>
   </data>
   <data name="MenuEntry.Update" xml:space="preserve">
-    <value>Install the update</value>
+    <value>thermi {0} is out</value>
   </data>
   <data name="MenuEntry.Exit" xml:space="preserve">
     <value>Exit thermi</value>
@@ -2780,6 +2780,9 @@
   </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Updates come with the system's updates</value>
+  </data>
+  <data name="WindowText.UpdatesReleased" xml:space="preserve">
+    <value>thermi {0} is out</value>
   </data>
   <data name="WindowText.UpdatesBeta" xml:space="preserve">
     <value>{0} · Beta channel</value>

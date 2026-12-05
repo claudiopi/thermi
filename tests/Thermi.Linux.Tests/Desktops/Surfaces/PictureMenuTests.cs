@@ -72,7 +72,7 @@ public sealed class PictureMenuTests
         var first = OverlayConfig.First;
         var config = ThermiConfig.New with { Overlays = [first with { Items = [first.Items[0] with { Name = "R&D_1" }, .. first.Items.Skip(1)] }] };
         var place = new MenuPlace(config, Texts.For(config.Language, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, 0);
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var state = new MenuState(false, false, ServiceState.Running, null, []);
         var menu = Menus.OfOverlay(config, 0, state, first.Items[0].Id, fromTray: row == Shows.Tray);
 
         var (all, rows) = OverlayMenu.Flattened(menu, place, keys: row == Shows.Overlay);
