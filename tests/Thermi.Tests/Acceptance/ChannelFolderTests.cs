@@ -26,12 +26,15 @@ public sealed class ChannelFolderTests : IDisposable
         Assert.Null(folder.Refuses(after, after, _release));
     }
 
-    // serve answers on this PC alone unless given another of its addresses; never on a wildcard, as the listener would
-    // answer no request named by a real address.
+    // serve answers on this PC alone unless given another of its addresses, as written; never on a wildcard, as the
+    // listener would answer no request named by a real address, nor a name or a port in an address's place.
     [Theory]
     [InlineData(null, "127.0.0.1")]
     [InlineData("192.168.122.1", "192.168.122.1")]
     [InlineData("0.0.0.0", null)]
+    [InlineData("::", null)]
+    [InlineData("localhost", null)]
+    [InlineData("8765", null)]
     public void ServeListensOnAnAddressOfThisPc(string? bind, string? listens)
     {
         string[] args = ["serve", "--folder", _root, .. bind is null ? Array.Empty<string>() : ["--bind", bind]];

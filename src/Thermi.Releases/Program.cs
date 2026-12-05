@@ -184,12 +184,12 @@ internal static class Program
         return command;
     }
 
-    // One address of this PC: the listener answers only requests that name the address it was given, so a wildcard's
-    // would answer none.
+    // One address of this PC, as written: the listener answers only requests that name the address it was given, so a
+    // wildcard's would answer none, and a port given here would read as an address.
     private static IPAddress? BoundAddress(ArgumentResult result)
     {
         var text = result.Tokens.Single().Value;
-        if (IPAddress.TryParse(text, out var address) && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
+        if (IPAddress.TryParse(text, out var address) && address.ToString() == text && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
         {
             return address;
         }
