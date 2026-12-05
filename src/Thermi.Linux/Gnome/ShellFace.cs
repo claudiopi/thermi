@@ -18,7 +18,10 @@ internal sealed partial record ShellFace(IReadOnlySet<string> Calls, int Monitor
 
     private const string Prefix = "io.github.claudiopi.thermi.";
 
-    /// <summary>No extension runs, or none answers: every call goes, and fails as the bus says.</summary>
+    /// <summary>
+    /// No extension runs, or none answers: every call goes, and fails as the bus says, but the window's token, which GDK
+    /// gives, as at a sign-in before the Shell started the extension.
+    /// </summary>
     public static readonly ShellFace None = new(new HashSet<string>(StringComparer.Ordinal), 0);
 
     // The overlay's own calls and signals, in the shape each protocol has had.
@@ -27,8 +30,11 @@ internal sealed partial record ShellFace(IReadOnlySet<string> Calls, int Monitor
 
     public bool Shows => MonitorParts >= FewestMonitorParts && Floor.All(Calls.Contains);
 
+    /// <summary>Whether an extension was read running, which declares its calls.</summary>
+    public bool Runs => Calls.Count > 0;
+
     /// <summary>Whether a running extension lacks the method in <paramref name="call"/>'s shape, as <c>(udd)</c>; none declared means none lacks.</summary>
-    public bool Lacks(string face, string method, string call) => Calls.Count > 0 && !Calls.Contains($"{face}.{method}{call}");
+    public bool Lacks(string face, string method, string call) => Runs && !Calls.Contains($"{face}.{method}{call}");
 
     public static ShellFace Of(string xml)
     {

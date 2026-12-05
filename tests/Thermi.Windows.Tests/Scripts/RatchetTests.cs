@@ -5,7 +5,7 @@ namespace Thermi.Windows.Tests.Scripts;
 /// <summary>
 /// The test-case ratchet's rule that its baseline is raised in a commit of its own, and its -Raise that makes that commit,
 /// run by PowerShell 7 on a git repository of the test's own; that the count is its baseline exactly; and how it counts a
-/// skipped theory's rows, from a listing and a source of the test's own.
+/// theory's rows when xUnit lists it once, from a listing and a source of the test's own.
 /// </summary>
 public sealed class RatchetTests : IDisposable
 {
@@ -69,19 +69,22 @@ public sealed class RatchetTests : IDisposable
     }
 
     // xUnit lists a test skipped as a whole once, whatever its name, even a theory, whose rows count as cases all the same;
-    // it enumerates a theory skipped row by row, or unless something holds. A skipped theory whose rows its source cannot
-    // tell exactly fails the count rather than count low. The listing is as xUnit's, and the exit code the cases counted,
-    // 0 the count refused.
-    // Rows: each a way xUnit lists a skipped theory, then each way its source cannot tell its rows.
+    // it enumerates a theory skipped row by row, or unless something holds. It lists once a theory it cannot enumerate at
+    // discovery too. A theory listed once whose rows its source cannot tell exactly fails the count rather than count low.
+    // The listing is as xUnit's, and the exit code the cases counted, 0 the count refused.
+    // Rows: each a way xUnit lists a theory, then each way its source cannot tell its rows.
     [Theory]
     [InlineData("skipped as a whole, beside a skipped fact", 4)]
     [InlineData("skipped as a whole, named with parentheses", 2)]
     [InlineData("skipped row by row", 2)]
     [InlineData("skipped unless something holds", 3)]
-    [InlineData("skipped as a whole, with member data", 0)]
+    [InlineData("not enumerated at discovery", 2)]
+    [InlineData("enumerated, of one row, declared in two namespaces", 1)]
+    [InlineData("not enumerated at discovery, with member data", 0)]
     [InlineData("skipped as a whole, two rows on a line", 0)]
     [InlineData("skipped as a whole, declared in two namespaces", 0)]
-    public async Task ASkippedTheoryCountsEachOfItsRows(string theory, int cases)
+    [InlineData("not enumerated at discovery, of an attribute of its own", 0)]
+    public async Task ATheoryListedOnceCountsEachOfItsRows(string theory, int cases)
     {
         await File.WriteAllTextAsync(Path.Combine(_folder, "Waiting.cs"), """
             public sealed class Whole
@@ -113,7 +116,7 @@ public sealed class RatchetTests : IDisposable
 
             public sealed class ByRow
             {
-                [Theory]
+                [Theory(DisplayName = "a (b)")]
                 [InlineData(1, Skip = "Waiting for its code")]
                 [InlineData(2)]
                 public void Rows(int row) => Assert.True(row > 0);
@@ -130,14 +133,30 @@ public sealed class RatchetTests : IDisposable
                 public void Rows(int row) => Assert.True(row > 0);
             }
 
+            public sealed class Late
+            {
+                [Xunit.TheoryAttribute(DisableDiscoveryEnumeration = true)]
+                [InlineData(1)]
+                [InlineData(2)]
+                public void Spelled(int row) => Assert.True(row > 0);
+            }
+
+            public sealed class Own
+            {
+                [StaTheory(DisableDiscoveryEnumeration = true)]
+                [InlineData(1)]
+                [InlineData(2)]
+                public void Sta(int row) => Assert.True(row > 0);
+            }
+
             public sealed class Members
             {
                 public static TheoryData<int> Data => [1, 2];
 
-                [Theory(Skip = "Waiting for its code")]
+                [Theory(DisableDiscoveryEnumeration = true)]
                 [MemberData(nameof(Data))]
                 [InlineData(3)]
-                public void Rows(int row) => Assert.Fail($"{row}");
+                public void Rows(int row) => Assert.True(row > 0);
             }
 
             namespace First
@@ -163,10 +182,14 @@ public sealed class RatchetTests : IDisposable
         var listed = theory switch
         {
             "skipped as a whole, beside a skipped fact" => Listed("Whole", "Rows", "Waiting", null) + ", " + Listed("Whole", "One", "Waiting", null),
-            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", "b"),
-            "skipped row by row" => Listed("ByRow", "Rows", "Waiting", "row: 1") + ", " + Listed("ByRow", "Rows", null, "row: 2"),
+            "skipped as a whole, named with parentheses" => Listed("Named", "Rows", "Waiting", null, "a (b)"),
+            "skipped row by row" => Listed("ByRow", "Rows", "Waiting", null, "a (b)(row: 1)") + ", " + Listed("ByRow", "Rows", null, null, "a (b)(row: 2)"),
             "skipped unless something holds" => string.Join(", ", Enumerable.Range(1, 3).Select(row => Listed("Unless", "Rows", "Off here", $"row: {row}"))),
-            "skipped as a whole, with member data" => Listed("Members", "Rows", "Waiting", null),
+            "not enumerated at discovery" => Listed("Late", "Spelled", null, null),
+            // xUnit lists one row of either Twice named with its data, unskipped; no source can tell the two apart.
+            "enumerated, of one row, declared in two namespaces" => Listed("Twice", "Rows", null, "row: 1"),
+            "not enumerated at discovery, of an attribute of its own" => Listed("Own", "Sta", null, null),
+            "not enumerated at discovery, with member data" => Listed("Members", "Rows", null, null),
             "skipped as a whole, two rows on a line" => Listed("Paired", "Rows", "Waiting", null),
             _ => Listed("Twice", "Rows", "Waiting", null),
         };
@@ -175,8 +198,8 @@ public sealed class RatchetTests : IDisposable
             $"try {{ exit @(Get-ListedCases '[{listed}]' '{_folder}' 'Tests').Count }} catch {{ if (\"$_\" -match 'cannot count') {{ exit 0 }}; throw }}"));
     }
 
-    private static string Listed(string type, string method, string? skip, string? row) =>
-        $"{{\"Class\": \"Tests.{type}\", \"Method\": \"{method}\", \"DisplayName\": \"Tests.{type}.{method}{(row is null ? "" : $"({row})")}\""
+    private static string Listed(string type, string method, string? skip, string? row, string? name = null) =>
+        $"{{\"Class\": \"Tests.{type}\", \"Method\": \"{method}\", \"DisplayName\": \"{name ?? $"Tests.{type}.{method}{(row is null ? "" : $"({row})")}"}\""
         + (skip is null ? "" : $", \"Skip\": \"{skip}\"") + "}";
 
     public void Dispose()

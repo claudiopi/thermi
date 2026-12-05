@@ -108,9 +108,10 @@ public sealed class OverlayLinkTests
             }
         }
 
-        // Either starts again as thermi.service does: after a crash, a few times a minute at most, never after a desktop it
+        // Either starts again as thermi.service does: at once after a crash, a few times a minute at most, never after a desktop it
         // cannot show on, and after a package's hand-over; and keeps its two malloc arenas.
-        string[] restart = ["Restart", "RestartPreventExitStatus", "RestartForceExitStatus", "SuccessExitStatus", "StartLimitIntervalUSec", "StartLimitBurst"];
+        string[] restart =
+            ["Restart", "RestartUSec", "RestartPreventExitStatus", "RestartForceExitStatus", "SuccessExitStatus", "StartLimitIntervalUSec", "StartLimitBurst"];
         var shown = await units.SystemctlAsync(["show", .. restart.SelectMany(name => new[] { "-p", name }), .. ran], cancel);
         var restarts = string.Join(' ', shown.Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
         var environment = await units.SystemctlAsync(["show", "-p", "Environment", "--value", .. ran], cancel);
@@ -118,7 +119,8 @@ public sealed class OverlayLinkTests
         var ended = !await LinkAsync(session, "quit", cancel);
 
         const string AsTheUserUnit =
-            "Restart=on-failure RestartForceExitStatus=75 RestartPreventExitStatus=6 StartLimitBurst=5 StartLimitIntervalUSec=1min SuccessExitStatus=75";
+            "Restart=on-failure RestartForceExitStatus=75 RestartPreventExitStatus=6 RestartUSec=0 StartLimitBurst=5 StartLimitIntervalUSec=1min "
+            + "SuccessExitStatus=75";
         Assert.Equal((true, both[graphical ? 0 : 1], AsTheUserUnit, true, true), (started, string.Join(' ', ran), restarts, arenas, ended));
     }
 
