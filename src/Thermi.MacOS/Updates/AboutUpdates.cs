@@ -20,6 +20,9 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     private readonly AppInPlace _app = AppInPlace.OfThisProcess(time);
     private DateTimeOffset? _asked;
 
+    // Asked once a window, as the rule sets the app's mode to what it is, which each read of About would do again.
+    private bool? _replaceable;
+
     // The state the service writes beside the settings, in the person's Application Support.
     private static string StatePath => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "update", UpdateState.FileName);
 
@@ -52,7 +55,8 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 
     private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
     {
-        var app = new MacApp(Build.Version, _app.Swapped, AppOwner.MayReplace(_app.Bundle));
+        _replaceable ??= AppOwner.MayReplace(_app.Bundle);
+        var app = new MacApp(Build.Version, _app.Swapped, _replaceable.Value);
         return UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
     }
 
