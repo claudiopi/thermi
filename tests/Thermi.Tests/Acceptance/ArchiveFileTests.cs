@@ -240,15 +240,15 @@ public sealed class ArchiveFileTests : IDisposable
     }
 
     // What is beside the file: another session's minute of the same time, which the reader merges with the first by their
-    // readings, beside its whole day of yesterday, of as many series as a PC has, whose hours are rolled up already in a month
-    // of hours full up to then; or files a person or a program could leave.
+    // readings, beside its whole day of yesterday, of 400 series, which read whole takes twice the upkeep's room, whose hours
+    // are rolled up already in a month of hours full up to then; or files a person or a program could leave.
     private void Beside(string damage)
     {
         if (damage == "session")
         {
             File.WriteAllBytes(Path.Combine(_folder, "minutes-2026-12-01-bbbb.v1"), Minutes([90]));
-            var yesterday = Enumerable.Range(0, 24 * 60).Select(minute => Many(Noon.AddHours(-36).AddMinutes(minute), 189, 32)).ToList();
-            var before = Enumerable.Range(0, 29 * 24).Select(hour => Many(Noon.AddHours(-36 - (29 * 24) + hour), 189, 32));
+            var yesterday = Enumerable.Range(0, 24 * 60).Select(minute => Many(Noon.AddHours(-36).AddMinutes(minute), 399, 32)).ToList();
+            var before = Enumerable.Range(0, 29 * 24).Select(hour => Many(Noon.AddHours(-36 - (29 * 24) + hour), 399, 32));
             File.WriteAllBytes(Path.Combine(_folder, "minutes-2026-11-30-bbbb.v1"), ArchiveFormat.Rewritten(ArchivePeriod.Minute, [], yesterday));
             var month = ArchiveFormat.Rewritten(ArchivePeriod.Hour, [], [.. before, .. ArchiveRollUp.Due(yesterday, Noon)]);
             File.WriteAllBytes(Path.Combine(_folder, "hours-2026-11.v1"), month);

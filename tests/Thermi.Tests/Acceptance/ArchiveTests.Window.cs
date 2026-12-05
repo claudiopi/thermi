@@ -72,4 +72,13 @@ public sealed partial class ArchiveTests
             return false;
         }
     }
+
+    // A reader holding each file, sharing reads and writes but not deletes: where the OS has deletes wait, as Windows does,
+    // none goes.
+    private static Holding Held(string[] files) => new([.. files.Select(file => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))]);
+
+    private sealed class Holding(List<FileStream> files) : IDisposable
+    {
+        public void Dispose() => files.ForEach(file => file.Dispose());
+    }
 }

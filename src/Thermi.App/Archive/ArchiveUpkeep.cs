@@ -36,7 +36,8 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
     {
         var now = time.GetUtcNow();
 
-        // A file longer than thermi writes is left unread for the drops, so a crafted one is never held whole each hour.
+        // A file longer than thermi writes is none of its own, and is left unread for the drops: each hour's roll-up would
+        // otherwise spend on it the time a ~95 MB parse takes, the most a read takes of a file.
         var files = Kept(folder, MinutesPrefix).Where(file => LengthOf(file) <= ArchiveFormat.LongestFile).ToList();
         Forget(_rolled, files);
         foreach (var month in _months.Where(month => LengthOf(month.Key) != month.Value).Select(month => month.Key).ToList())
@@ -295,9 +296,10 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
         return false;
     }
 
-    // The file written anew with its records from the clear on alone, and in its catalog, in the order it has them, only the
-    // series they name, so no sensor read only before the clear is left named on disk; false when it could not be read or
-    // written now, as a file held open, which the next drop writes anew.
+    // The file written anew with its records from the clear on alone, and its catalog with every series they do not name
+    // blanked in its place, so no sensor read only before the clear is left named on disk, while a writer that appends as
+    // the drop writes it still names each series right; false when it could not be read or written now, as a file held open,
+    // which the next drop writes anew.
     private static bool WrittenAfter(string file, ArchivePeriod period, DateTimeOffset at)
     {
         try
@@ -308,7 +310,7 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
             }
 
             var named = read.Records.SelectMany(record => record.Summaries.Keys).ToHashSet();
-            Replace(file, ArchiveFormat.Rewritten(period, [.. read.Catalog.Where(named.Contains)], read.Records));
+            Replace(file, ArchiveFormat.Rewritten(period, ArchiveFormat.Blanked(read.Catalog, named), read.Records));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

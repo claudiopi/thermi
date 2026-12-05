@@ -41,6 +41,9 @@ public static class ArchiveFormat
     private const byte RecordBlock = 2;
     private const int HeaderLength = 6;
 
+    // No sensor's id holds a NUL, and the place after it keeps each blank of a catalog apart.
+    private const char BlankMark = '\0';
+
     // A catalog block of the most series with the longest ids would pass the longest block.
     private const int SeriesPerBlock = 1024;
 
@@ -77,7 +80,7 @@ public static class ArchiveFormat
     /// <summary>
     /// A whole file of <paramref name="period"/> holding <paramref name="records"/> under <paramref name="catalog"/>, its series
     /// in the same places, so a writer appending to it with that catalog still names each series right; a series the records
-    /// name that it lacks goes after them.
+    /// name that it lacks goes after them. A catalog <see cref="Blanked"/> keeps those places too.
     /// </summary>
     public static byte[] Rewritten(ArchivePeriod period, List<Series> catalog, IEnumerable<ArchiveRecord> records)
     {
@@ -99,6 +102,17 @@ public static class ArchiveFormat
 
         return output.ToArray();
     }
+
+    /// <summary>
+    /// <paramref name="catalog"/> with each series <paramref name="kept"/> lacks in its place replaced by a blank, which names no
+    /// sensor and which no read takes: a writer appending with the catalog as it was still names each series kept right, and
+    /// a minute it names a blank by loses only what it held of that series.
+    /// </summary>
+    public static List<Series> Blanked(List<Series> catalog, IReadOnlySet<Series> kept) =>
+        [.. catalog.Select((series, place) => kept.Contains(series) ? series : new Series($"{BlankMark}{place}", default))];
+
+    /// <summary>Whether <paramref name="series"/> is a blank <see cref="Blanked"/> left, which names no sensor.</summary>
+    public static bool IsBlank(Series series) => series.Id.StartsWith(BlankMark);
 
     /// <summary>The bytes that start a new file of <paramref name="period"/>.</summary>
     public static byte[] Header(ArchivePeriod period) => [.. Magic, Version, (byte)period];
@@ -241,6 +255,12 @@ public static class ArchiveFormat
             if (Entry(payload.Slice(at, EntryLength), taken.Catalog) is not var (series, summary))
             {
                 return false;
+            }
+
+            // A blank's readings go uncounted too, or a roll-up would find its hour short of them each time.
+            if (IsBlank(series))
+            {
+                continue;
             }
 
             readings += summary.Readings;

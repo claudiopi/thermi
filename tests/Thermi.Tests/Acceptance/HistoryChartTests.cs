@@ -73,9 +73,10 @@ public sealed class HistoryChartTests
     }
 
     // A7: spans of the history, each asked as the page asks it, and the span C# holds it to: an hour, asked as a zoom past
-    // now; a day of the kept minutes; the week chosen; a day older than the minutes, asked from before the oldest record; and
-    // 5 minutes of an afternoon the PC was off, held to 10, with the history on and then off; and a zoom out past any date,
-    // held to the history, and with nothing recorded to the hours' 400 days up to now.
+    // now; a day of the kept minutes, asked after the year drawn by the hour within the minute; the week chosen; a day older
+    // than the minutes, asked from before the oldest record; and 5 minutes of an afternoon the PC was off, held to 10, with
+    // the history on and then off; and a zoom out past any date, held to the history, and with nothing recorded to the hours'
+    // 400 days up to now.
     [Theory] // Rows: each a kind of span A7 names.
     [InlineData("hour")]
     [InlineData("kept day")]
@@ -103,6 +104,12 @@ public sealed class HistoryChartTests
         var item = new ItemConfig { Id = "it", Metric = Cpu };
         await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig { Overlays = [new OverlayConfig { Items = [item] }] }, history);
         window.Clock.SetLocalTimeZone(Montevideo);
+        if (kind == "kept day")
+        {
+            // The year read within the minute, in a window narrow enough to draw it by the hour, holds the day, but only the
+            // minutes its hours lack, never the day's each 5 minutes.
+            await window.Bridge.SpanChart("it", new SpanAsk(ChartSpan.Year, null, null, Width / 4));
+        }
 
         var chart = await window.Bridge.SpanChart("it", asked) ?? throw new InvalidOperationException("The item has no chart.");
 

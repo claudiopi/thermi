@@ -77,7 +77,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     private string? PickOf(ItemConfig item, string? metric) =>
         metric is not null
         && sensors.Latest is { } snapshot
-        && editor.Config.Overlays.FirstOrDefault(overlay => overlay.Items.Any(each => each.Id == item.Id)) is { } overlay
+        && Find(editor.Config, item.Id) is var (_, overlay)
         && readings.ChosenOf(snapshot, overlay).GetValueOrDefault(metric) is { } chosen
         && readings.History.TenMinutes(chosen.Id).Any(value => value is not null)
             ? chosen.Id
@@ -93,11 +93,16 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     /// a Mac, whose overlay records none.
     /// </summary>
     public ChartView? Chart(string id, ValueFormat format) =>
-        ItemOf(editor.Config, id) is { } item && TenMinutes(item, format) is { } drawn
-            ? drawn with
-            {
-                Spans = host.Desktop.Os != HostOs.MacOS && OverlayOf(item) is { } overlay && ArchiveMeter.Of(item, overlay) is not null,
-            }
+        Find(editor.Config, id) is var (item, _) && TenMinutes(item, format) is { } drawn ? drawn with { Spans = Spanned(id) is not null } : null;
+
+    /// <summary>
+    /// The item and its overlay when its chart reaches back through the history: an item with a chart, whose meter the history
+    /// records, not on a Mac, whose overlay records none; else null.
+    /// </summary>
+    public (ItemConfig Item, OverlayConfig Overlay)? Spanned(string id) =>
+        host.Desktop.Os != HostOs.MacOS && Find(editor.Config, id) is var (item, overlay) && ArchiveMeter.Of(item, overlay) is not null
+        && Charted(item) is not null
+            ? (item, overlay)
             : null;
 
     private ChartView? TenMinutes(ItemConfig item, ValueFormat format)
@@ -153,9 +158,9 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
     /// </summary>
     public ChartView? Archived(string id, ValueFormat format, Func<ItemConfig, OverlayConfig, ArchivedSpan?> read) =>
         Chart(id, format) is { Spans: true } now
-        && ItemOf(editor.Config, id) is { } item
+        && Find(editor.Config, id) is var (item, overlay)
         && Charted(item) is { Scale: var scale }
-        && read(item, OverlayOf(item)!) is { } span
+        && read(item, overlay) is { } span
             ? Drawn(now, span, scale, format)
             : null;
 
@@ -188,8 +193,6 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
                 span.EndText),
         };
     }
-
-    private OverlayConfig? OverlayOf(ItemConfig item) => editor.Config.Overlays.FirstOrDefault(overlay => overlay.Items.Any(each => each.Id == item.Id));
 
     // A chart of the item's own reading says its points in the item's decimals, as its value does.
     private static Func<double, string> PointOf(ItemConfig item, WarnByConfig meter, SensorKind kind, ValueFormat format)
@@ -236,7 +239,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
             AddLineEdit added => (added.Item, added.Line),
             _ => throw new ArgumentException("Not a line's edit.", nameof(edit)),
         };
-        if (ItemOf(editor.Config, id) is not { } item || !Threshold.Judges(item) || ScaleOf(item.WarnBy ?? Threshold.Own(item)) is not { } scale)
+        if (Find(editor.Config, id) is not var (item, _) || !Threshold.Judges(item) || ScaleOf(item.WarnBy ?? Threshold.Own(item)) is not { } scale)
         {
             return Texts.Key(Refusal.NothingToJudge);
         }
@@ -272,8 +275,18 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
         return null;
     }
 
-    private static ItemConfig? ItemOf(ThermiConfig config, string id) =>
-        config.Overlays.SelectMany(overlay => overlay.Items).FirstOrDefault(item => item.Id == id);
+    private static (ItemConfig Item, OverlayConfig Overlay)? Find(ThermiConfig config, string id)
+    {
+        foreach (var overlay in config.Overlays)
+        {
+            if (overlay.Items.FirstOrDefault(item => item.Id == id) is { } found)
+            {
+                return (found, overlay);
+            }
+        }
+
+        return null;
+    }
 
     // A sensor the service no longer reads is known by the last snapshot the window had.
     private MeterScale? ScaleOf(WarnByConfig meter) => MeterChart.Of(meter.Sensor ?? meter.Metric ?? meter.Auto ?? "", readings.Known(sensors.Latest));

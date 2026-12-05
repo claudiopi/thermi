@@ -19,9 +19,10 @@ internal sealed record ArchivedSpan(
 /// <summary>
 /// The window's reads of the history: an item's chart over a span, its export, the size of the history and its clear. It
 /// reads the files only when asked for a span, off the window's thread, and the same meter's at most once a minute, from the
-/// earliest it was asked for then: the page asks each second while a span shows, and a zoom within it reads nothing new. A
-/// span drawn a period of an hour or more reads only the minutes its hours lack. Called on the window's thread, which a
-/// read leaves free; what a read took is swapped in whole once it ends.
+/// earliest it was asked for then, and every minute once a span drawn a period under an hour asked them: the page asks each
+/// second while a span shows, and a zoom within it, or back to a span asked that minute, reads nothing new. A span drawn a
+/// period of an hour or more reads only the minutes its hours lack. Called on the window's thread, which a read leaves free;
+/// what a read took is swapped in whole once it ends, and an ask while it lasts waits for it.
 /// </summary>
 internal sealed partial class WindowArchive(
     WindowEditor editor, WindowCharts charts, ArchiveStore store, TimeProvider time, IWindowHost host, bool raised, ILogger log)
@@ -30,6 +31,9 @@ internal sealed partial class WindowArchive(
 
     private volatile Read? _read;
 
+    // The read in flight, if any.
+    private Reading? _reading;
+
     // Counted so that a read begun before a clear is never kept, nor answered.
     private int _clears;
 
@@ -37,7 +41,7 @@ internal sealed partial class WindowArchive(
     public async Task<ChartView?> Chart(string id, SpanAsk ask, ValueFormat format)
     {
         var now = time.GetUtcNow();
-        var read = ItemOf(id) is var (item, overlay) ? await ReadOf(item, overlay, ask, now) : null;
+        var read = charts.Spanned(id) is var (item, overlay) ? await ReadOf(item, overlay, ask, now) : null;
         return read is null ? null : charts.Archived(id, format, (each, on) => Span(each, on, ask, format, now, read));
     }
 
@@ -50,7 +54,7 @@ internal sealed partial class WindowArchive(
         // A dialog runs once the page's message has been answered, never inside the web view's own event.
         await Task.Yield();
         var now = time.GetUtcNow();
-        if (ItemOf(id) is not var (item, overlay) || await ReadOf(item, overlay, ask, now) is not { } read
+        if (charts.Spanned(id) is not var (item, overlay) || await ReadOf(item, overlay, ask, now) is not { } read
             || Span(item, overlay, ask, null, now, read) is not { } span)
         {
             return null;
@@ -124,9 +128,19 @@ internal sealed partial class WindowArchive(
             return null;
         }
 
+        var last = _read;
+        if (Volatile.Read(ref _reading) is { } pending && pending.Series == series)
+        {
+            // The page asks each second while a span shows, so a slow read would be begun again each second it lasts.
+#pragma warning disable VSTHRD003 // A read this class began on the pool, which never waits on the window's thread.
+            var done = await pending.Task;
+#pragma warning restore VSTHRD003
+            last = Volatile.Read(ref _clears) == pending.Clears ? done : null;
+        }
+
         // On the clock's timestamp, so a clock set back never holds an old read past its minute.
         Read? fresh = null;
-        if (_read is { } last && last.Series == series && time.GetElapsedTime(last.Taken) < ReadEvery)
+        if (last is not null && last.Series == series && time.GetElapsedTime(last.Taken) < ReadEvery)
         {
             if (Holds(last, ask, now))
             {
@@ -137,7 +151,18 @@ internal sealed partial class WindowArchive(
         }
 
         var clears = Volatile.Read(ref _clears);
-        var read = await Task.Run(() => Load(series, ask, now, fresh));
+        var reading = new Reading(series, clears, Task.Run(() => Load(series, ask, now, fresh)));
+        Volatile.Write(ref _reading, reading);
+        Read read;
+        try
+        {
+            read = await reading.Task;
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _reading, null, reading);
+        }
+
         if (Volatile.Read(ref _clears) != clears)
         {
             return await ReadOf(item, overlay, ask, now);
@@ -155,21 +180,7 @@ internal sealed partial class WindowArchive(
     }
 
     // As the chart's step is under an hour, which then reads each minute kept, never an hour's record.
-    private static bool EveryMinute(DateTimeOffset from, DateTimeOffset to, SpanAsk ask) =>
-        ArchiveSpan.StepFor(from, to, null, Math.Max(1, ask.Width / 2)) < ArchiveSpan.Hour;
-
-    private (ItemConfig Item, OverlayConfig Overlay)? ItemOf(string id)
-    {
-        foreach (var overlay in editor.Config.Overlays)
-        {
-            if (overlay.Items.FirstOrDefault(item => item.Id == id) is { } found)
-            {
-                return (found, overlay);
-            }
-        }
-
-        return null;
-    }
+    private static bool EveryMinute(DateTimeOffset from, DateTimeOffset to, SpanAsk ask) => ArchiveChart.StepFor(from, to, ask.Width) < ArchiveSpan.Hour;
 
     // The periods of the item's meter over the span asked, held to the history's, from what was read of it.
     private ArchivedSpan? Span(ItemConfig item, OverlayConfig overlay, SpanAsk ask, ValueFormat? format, DateTimeOffset now, Read read)
@@ -198,18 +209,20 @@ internal sealed partial class WindowArchive(
 
     // Off the window's thread, touching nothing of the window's: the records of one series alone, so a year's hours of every
     // sensor never stay in memory, and for a span drawn a period of an hour or more, only the minutes of the hours it lacks.
-    // A read within its minute keeps the oldest it found.
+    // A read within its minute keeps the oldest it found and what the read before it held, so spans asked in turn within it
+    // read each only once.
     private Read Load(string series, SpanAsk ask, DateTimeOffset now, Read? fresh)
     {
         var oldest = fresh is null ? store.Oldest() : fresh.Oldest;
-        var (from, to) = ArchiveChart.Held(ask, now, oldest);
+        var (asked, to) = ArchiveChart.Held(ask, now, oldest);
+        var from = fresh is not null && fresh.From < asked ? fresh.From : asked;
         bool Wanted(Series each)
         {
             return each.Id == series;
         }
 
         var hours = Only(store.Hours(from - ArchiveSpan.Hour, now, Wanted), series);
-        var everyMinute = EveryMinute(from, to, ask);
+        var everyMinute = EveryMinute(asked, to, ask) || fresh is { AllMinutes: true };
         var rolled = hours.Select(hour => hour.Start).ToHashSet();
         var minutes = Only(
             store.Minutes(from - ArchiveSpan.Hour, now, Wanted, everyMinute ? null : start => !rolled.Contains(ArchiveSpan.StartOf(start, ArchiveSpan.Hour))),
@@ -222,6 +235,8 @@ internal sealed partial class WindowArchive(
         [.. records.Select(record => (record.Start, Found: record.Summaries.FirstOrDefault(each => each.Key.Id == series)))
             .Where(each => each.Found.Key.Id is not null)
             .Select(each => new ArchiveRecord(each.Start, new Dictionary<Series, Summary> { [each.Found.Key] = each.Found.Value }))];
+
+    private sealed record Reading(string Series, int Clears, Task<Read> Task);
 
     private sealed record Read(
         string Series,

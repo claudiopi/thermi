@@ -109,7 +109,7 @@ internal sealed class ArchiveStore(string folder, TimeProvider time, long minute
             }
             else
             {
-                named.UnionWith(ArchiveFiles.Marks(file, period)?.Catalog ?? []);
+                named.UnionWith((ArchiveFiles.Marks(file, period)?.Catalog ?? []).Where(series => !ArchiveFormat.IsBlank(series)));
             }
         }
 

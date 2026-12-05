@@ -217,6 +217,11 @@ public sealed partial class ArchiveTests : IDisposable
         Assert.All(ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records, minute => Assert.True(minute.Start >= store.ClearedAt()));
         Assert.Equal("21 1", Readings(TenFiftyEight));
 
+        // A writer that found the file as it left it just before the drop wrote it anew appends with the places it knew.
+        await File.AppendAllBytesAsync(both, ArchiveFormat.Append(Minute(2, before), [.. session.Catalog]), TestContext.Current.CancellationToken);
+        var appended = ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records[^1];
+        Assert.Equal($"{Minute(2).Start:O} {Cpu}", $"{appended.Start:O} {string.Join(' ', appended.Summaries.Keys.Select(series => series.Id))}");
+
         Assert.True(await LockedAsync(store, store.Drop));
         _clock.Advance(TimeSpan.FromMinutes(3));
         using (Held([both]))
@@ -227,10 +232,6 @@ public sealed partial class ArchiveTests : IDisposable
         Assert.True(await LockedAsync(store, store.Drop));
         Assert.False(File.Exists(both));
     }
-
-    // A reader holding each file, sharing reads and writes but not deletes: where the OS has deletes wait, as Windows does,
-    // none goes.
-    private static Holding Held(string[] files) => new([.. files.Select(file => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))]);
 
     private string Planted(string name)
     {
@@ -391,10 +392,5 @@ public sealed partial class ArchiveTests : IDisposable
         var disposed = recorder.DisposeAsync().AsTask();
         await Stepped(disposed);
         await disposed;
-    }
-
-    private sealed class Holding(List<FileStream> files) : IDisposable
-    {
-        public void Dispose() => files.ForEach(file => file.Dispose());
     }
 }

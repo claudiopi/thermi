@@ -87,8 +87,11 @@ public static class ArchiveChart
     }
 
     /// <summary>The step for a period each two pixels of <paramref name="width"/>, as <c>history</c>'s own step for that many points.</summary>
+    public static TimeSpan StepFor(DateTimeOffset from, DateTimeOffset to, int width) => ArchiveSpan.StepFor(from, to, null, Math.Max(1, width / 2));
+
+    /// <summary><see cref="StepFor"/>, held to what <paramref name="minutes"/> and <paramref name="hours"/> keep of the span.</summary>
     public static TimeSpan StepOf(DateTimeOffset from, DateTimeOffset to, int width, IEnumerable<ArchiveRecord> minutes, IEnumerable<ArchiveRecord> hours) =>
-        ArchiveSpan.StepKept(ArchiveSpan.StepFor(from, to, null, Math.Max(1, width / 2)), from, to, minutes, hours);
+        ArchiveSpan.StepKept(StepFor(from, to, width), from, to, minutes, hours);
 
     /// <summary>
     /// Each period of the span from the one that holds <paramref name="from"/>, at <paramref name="step"/>, as
