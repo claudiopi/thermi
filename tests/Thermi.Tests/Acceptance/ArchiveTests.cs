@@ -217,9 +217,13 @@ public sealed partial class ArchiveTests : IDisposable
         Assert.All(ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records, minute => Assert.True(minute.Start >= store.ClearedAt()));
         Assert.Equal("21 1", Readings(TenFiftyEight));
 
-        // A writer that found the file as it left it just before the drop wrote it anew appends with the places it knew.
-        await File.AppendAllBytesAsync(both, ArchiveFormat.Append(Minute(2, before), [.. session.Catalog]), TestContext.Current.CancellationToken);
-        var appended = ArchiveFiles.Read(both, ArchivePeriod.Minute)!.Records[^1];
+        // A writer late past the clear, as Linux and macOS delete a held file, appends to its file written anew with the places it knew.
+        var late = new SessionFile();
+        store.AppendMinute(Minute(-2, before), "late", late);
+        store.AppendMinute(Minute(1), "late", late);
+        Assert.True(await LockedAsync(store, store.Drop));
+        await File.AppendAllBytesAsync(late.Path!, ArchiveFormat.Append(Minute(2, before), [.. late.Catalog]), TestContext.Current.CancellationToken);
+        var appended = ArchiveFiles.Read(late.Path!, ArchivePeriod.Minute)!.Records[^1];
         Assert.Equal($"{Minute(2).Start:O} {Cpu}", $"{appended.Start:O} {string.Join(' ', appended.Summaries.Keys.Select(series => series.Id))}");
 
         Assert.True(await LockedAsync(store, store.Drop));
