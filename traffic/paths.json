@@ -3,31 +3,31 @@
     {
       "path": "/claudiopi/thermi",
       "title": "Overview",
-      "count": 47,
-      "uniques": 18
+      "count": 67,
+      "uniques": 20
     },
     {
       "path": "/claudiopi/thermi/actions",
       "title": "/actions",
-      "count": 14,
+      "count": 15,
       "uniques": 2
     },
     {
       "path": "/claudiopi/thermi/pulls",
       "title": "/pulls",
-      "count": 9,
+      "count": 11,
       "uniques": 2
     },
     {
       "path": "/claudiopi/thermi/blob/main/docs/images/gestures-settings.gif",
       "title": "/blob/main/docs/images/gestures-settings.gif",
-      "count": 7,
-      "uniques": 7
+      "count": 8,
+      "uniques": 8
     },
     {
       "path": "/claudiopi/thermi/blob/d9f966e81fc617f3abbc26feca82178a1f903d27/src/Thermi.Settings.Web/src/settings/HotkeysCard.tsx",
       "title": "/blob/d9f966e81fc617f3abbc26feca82178a1f903d27/src/Thermi.Settings.Web/src/settings/HotkeysCard.tsx",
-      "count": 6,
+      "count": 7,
       "uniques": 1
     },
     {
