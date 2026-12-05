@@ -51,12 +51,13 @@ internal sealed class ExtensionArrival
         Ready = state is ShellExtensionState.Ours or ShellExtensionState.Earlier;
         // The package's copy, which GNOME read at sign-in and left off, the Shell turns on at once as its settings say so; one
         // the person turned off never comes, whatever state the Shell says it waits in.
-        if (state is ShellExtensionState.Off or ShellExtensionState.Starting)
+        if (state is ShellExtensionState.Off or ShellExtensionState.Read or ShellExtensionState.Starting)
         {
             state = ShellSettings.TurnOn() switch
             {
                 ShellSwitch.TurnedOn => ShellExtensionState.Starting,
                 ShellSwitch.Off => ShellExtensionState.Off,
+                ShellSwitch.On when state == ShellExtensionState.Read => ShellExtensionState.Starting,
                 ShellSwitch.On => state,
                 _ => state,
             };
@@ -171,7 +172,8 @@ internal sealed class ExtensionArrival
             ShellExtensionState.OtherVersion => (HostText.GnomeExtensionOtherVersion, (UpdateAction, HostText.GnomeExtensionUpdate)),
             ShellExtensionState.Unread => (HostText.GnomeExtensionNextSignIn, null),
             ShellExtensionState.Earlier => (HostText.GnomeExtensionEarlier, null),
-            ShellExtensionState.Off or ShellExtensionState.Ours or ShellExtensionState.Starting => (HostText.GnomeExtensionOff, null),
+            ShellExtensionState.Off or ShellExtensionState.Read or ShellExtensionState.Ours or ShellExtensionState.Starting =>
+                (HostText.GnomeExtensionOff, null),
             _ => (HostText.GnomeExtensionOff, null),
         };
         (string, string)[] actions = button is var (id, label) ? [(id, said.Of(label))] : [];
