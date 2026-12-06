@@ -21,6 +21,16 @@ on:
       rollout:
         type: string
         default: '10'
+      # The platforms the tag's run built for their channels, which alone it publishes.
+      windows:
+        type: boolean
+        required: true
+      mac:
+        type: boolean
+        required: true
+      linux:
+        type: boolean
+        required: true
   workflow_dispatch:
     inputs:
       lever:
@@ -60,10 +70,11 @@ env:
   BUCKET: thermi-updates
 
 jobs:
-  # Which platforms this run acts on, the lever, the channel and the version. Each platform's gate is read from the
-  # repository's public variables, which a job with no approval reads (scripts/release-gates.ps1); the secrets live in the
-  # release environment, out of its sight, and the signing key on Living. A platform off is skipped with a notice and the
-  # others go on; a run by hand that reaches none fails, as do variables set with what they need missing.
+  # Which platforms this run acts on, the lever, the channel and the version (scripts/release-plan.ps1). Each platform's
+  # gate is read from the repository's public variables, which a job with no approval reads (scripts/release-gates.ps1);
+  # the secrets live in the release environment, out of its sight, and the signing key on Living. A platform off is
+  # skipped with a notice and the others go on; a run by hand that reaches none fails, as do variables set with what they
+  # need missing.
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -92,6 +103,7 @@ jobs:
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           THERMI_SIGNING_CERT: ${{ vars.THERMI_SIGNING_CERT }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+          THERMI_CHANNELS: ${{ vars.THERMI_CHANNELS }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
         run: ./scripts/release-gates.ps1
       - id: check
@@ -109,32 +121,7 @@ jobs:
           PICK_WINDOWS: ${{ inputs.windows }}
           PICK_MAC: ${{ inputs.mac }}
           PICK_LINUX: ${{ inputs.linux }}
-        run: |
-          $props = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
-          # A tag's call first: its event is the tag's push.
-          $byHand = -not $env:TAG -and $env:EVENT -eq 'workflow_dispatch'
-          $lever, $channel, $rollout, $version = if ($env:TAG) { 'release', 'stable', $env:ROLLOUT, $env:TAG.Substring(1) }
-            elseif ($env:EVENT -eq 'push') { 'beta', 'beta', '100', "$props-beta.$env:RUN" }
-            elseif ($env:EVENT -eq 'schedule') { 'refresh', '', '', $props }
-            else { $env:LEVER, $env:CHANNEL, $env:ROLLOUT, $props }
-          $on = [ordered]@{}
-          foreach ($platform in 'windows', 'mac', 'linux') {
-            $picked = -not $byHand -or [Environment]::GetEnvironmentVariable("PICK_$($platform.ToUpperInvariant())") -eq 'true'
-            $on[$platform] = $picked -and [Environment]::GetEnvironmentVariable($platform.ToUpperInvariant()) -eq 'true'
-          }
-          if ($byHand -and $on.Values -notcontains $true) {
-            '::error::No platform checked has its channel set up, so this run has nothing to do: docs/RELEASES.md says how to set them up.'
-            exit 1
-          }
-          $publishes = $lever -in 'beta', 'release'
-          $outputs = [ordered]@{
-            version = $version; lever = $lever; channel = $channel; rollout = $rollout; tag = [bool]$env:TAG; any = $on.Values -contains $true
-            builds = $publishes -and -not $env:TAG; publishes = $publishes; levers = -not $publishes
-          }
-          foreach ($pair in @($on.GetEnumerator()) + @($outputs.GetEnumerator())) {
-            $value = $pair.Value -is [bool] ? "$($pair.Value)".ToLowerInvariant() : $pair.Value
-            "$($pair.Key)=$value" >> $env:GITHUB_OUTPUT
-          }
+        run: ./scripts/release-plan.ps1
       # What a person checks on the installed build before it goes out, in the summary the owner reads while the run waits
       # for approval.
       - if: steps.check.outputs.publishes == 'true' && steps.check.outputs.any == 'true'
@@ -170,10 +157,8 @@ jobs:
           RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
-          $keys = New-Item (Join-Path $env:RUNNER_TEMP keys) -ItemType Directory -Force
-          Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
-          Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
           . ./scripts/publish.ps1
+          $keys = Save-ChannelKeys $env:RELEASE_PUB $env:BACKUP_PUB
           Publish-Thermi "artifacts/release/$env:PROCESSOR" $env:PROCESSOR $env:VERSION $env:FROM $keys $env:SIGNERS -TellsReleases
           Assert-NoCrashTest "artifacts/release/$env:PROCESSOR"
           if (-not (Test-Metadata "artifacts/release/$env:PROCESSOR" 'ThermiTellsReleases')) { throw 'The release build does not tell GitHub''s releases.' }
@@ -308,9 +293,8 @@ jobs:
           RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
-          $keys = New-Item (Join-Path $env:RUNNER_TEMP keys) -ItemType Directory -Force
-          Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
-          Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
+          . ./scripts/publish.ps1
+          $keys = Save-ChannelKeys $env:RELEASE_PUB $env:BACKUP_PUB
           pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -UpdatesFrom "$($env:FROM)macos/" -UpdatesKeys $keys -TellsReleases -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
