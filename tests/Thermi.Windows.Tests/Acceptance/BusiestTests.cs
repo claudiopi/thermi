@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Processes;
-using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Processes;
@@ -9,6 +8,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Tests.Shared;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Processes;
 using Thermi.Windows.Tests.Overlay;
@@ -149,57 +149,5 @@ public sealed class BusiestTests : OverlayPresses, IDisposable
         HostRun.Pump(host);
         Post(overlay.Hwnd, PInvoke.WM_LBUTTONUP);
         HostRun.Pump(host);
-    }
-
-    /// <summary>
-    /// Windows' own processes, narrowed to the test process and every process it started, each listed and ended as Windows
-    /// does, by a thermi that is not raised even where the tests run as administrator, as on a GitHub runner: the spinner
-    /// runs unelevated, so its end is Windows' own there too, and A2 proves a raised thermi keeps every row from an end.
-    /// Counts the lists, and the times the page let go of what it read.
-    /// </summary>
-    private sealed class OwnProcesses(IProcesses windows) : IProcesses
-    {
-        public int Lists { get; private set; }
-
-        public int Forgotten { get; private set; }
-
-        public HostOs Os => windows.Os;
-
-        public bool Raised => false;
-
-        public SystemMonitor? Monitor => windows.Monitor;
-
-        public ProcessListing List()
-        {
-            Lists++;
-            var all = windows.List();
-            var started = all.Processes.ToLookup(process => process.Parent);
-            var own = new List<ListedProcess>();
-            void Add(ListedProcess process)
-            {
-                own.Add(process);
-                foreach (var child in started[process.Id].Where(child => child.Started >= process.Started))
-                {
-                    Add(child);
-                }
-            }
-
-            if (all.ById().TryGetValue(Environment.ProcessId, out var test))
-            {
-                Add(test);
-            }
-
-            return all with { Processes = own };
-        }
-
-        public EndOutcome End(ListedProcess process) => windows.End(process);
-
-        public ProgramFile? FileOf(ListedProcess process) => windows.FileOf(process);
-
-        public void Forget()
-        {
-            Forgotten++;
-            windows.Forget();
-        }
     }
 }

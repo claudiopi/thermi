@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Thermi.Tests.Shared;
 
 namespace Thermi.Windows.Tests.Processes;
 
@@ -102,32 +103,7 @@ internal sealed class Spinner : IDisposable
     private static void Spin(string desktop)
     {
         using var child = DesktopProcess.Start(Path.Combine(Environment.SystemDirectory, "sort.exe"), [], desktop: desktop);
-        using var spun = new SemaphoreSlim(0);
-        var until = long.MaxValue;
-        var spinning = true;
-        var core = new Thread(() =>
-        {
-            while (Volatile.Read(ref spinning))
-            {
-                Thread.SpinWait(1000);
-                if (Environment.CpuUsage.TotalTime.Ticks >= Interlocked.Read(ref until))
-                {
-                    Interlocked.Exchange(ref until, long.MaxValue);
-                    spun.Release();
-                }
-            }
-        })
-        { IsBackground = true };
-        core.Start();
         Console.WriteLine(child.Id.ToString(CultureInfo.InvariantCulture));
-        while (Console.ReadLine() is not null)
-        {
-            Interlocked.Exchange(ref until, (Environment.CpuUsage.TotalTime + TimeSpan.FromSeconds(1)).Ticks);
-            spun.Wait();
-            Console.WriteLine("spun");
-        }
-
-        Volatile.Write(ref spinning, false);
-        core.Join();
+        SpinLoop.Run(Console.In, Console.Out);
     }
 }
