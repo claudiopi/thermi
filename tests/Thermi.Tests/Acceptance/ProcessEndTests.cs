@@ -85,7 +85,8 @@ public sealed class ProcessEndTests
     // program the OS needs, another user's, a shell's many rows, a console on its own, a name of the person's and another
     // user's, a program not running, ends nothing and says why; let, the spinner's shell ends with its spinner and its
     // console, and the agents' log says each, the end among the last changes, and one that reached none says what it left.
-    // The MCP tool takes a program or a process. An agent turns the switch off, never on, by an edit or an undo.
+    // A console whose app is gone ends. The MCP tool takes a program or a process. An agent turns the switch off, never on,
+    // by an edit or an undo.
     [Fact]
     public async Task AnAgentEndsAProgramOnlyWhenThePersonLetsIt()
     {
@@ -155,6 +156,18 @@ public sealed class ProcessEndTests
             var answer = McpSession.Answer(notFound[notFound.IndexOf('{', StringComparison.Ordinal)..]);
             Assert.Equal((true, Texts.Key(Refusal.ProcessNotFound)), (error, (string?)answer["refusal"]));
         });
+
+        // A console whose app is gone is its row alone, which ends as the page ends it.
+        static ProcessListing Orphaned(ProcessListing listing)
+        {
+            return listing with { Processes = [.. listing.Processes.Where(each => each.Id is not (Shell or Spinner))] };
+        }
+
+        rig.Ended.Clear();
+        rig.Listed = listed with { Before = Orphaned(listed.Before), After = Orphaned(listed.After) };
+        var console = (await rig.RunAsync("end", "--pid", $"{Console}")).Json;
+        Assert.Equal((true, Ids([Console])), ((bool)console["done"]!, Ids(rig.Ended)));
+        rig.Listed = listed;
 
         await AgentsTurnItOffNeverOnAsync(rig);
     }
