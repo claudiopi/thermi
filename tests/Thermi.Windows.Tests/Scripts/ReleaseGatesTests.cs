@@ -12,7 +12,7 @@ public sealed class ReleaseGatesTests : IDisposable
     private static readonly string[] Variables =
     [
         "THERMI_UPDATES_FROM", "THERMI_UPDATES_RELEASE_PUB", "THERMI_UPDATES_BACKUP_PUB", "THERMI_UPDATES_SIGNERS", "THERMI_SIGNING_CERT",
-        "THERMI_REPOSITORY_PUB",
+        "THERMI_REPOSITORY_PUB", "AUR_HOST_KEY",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -26,7 +26,7 @@ public sealed class ReleaseGatesTests : IDisposable
 
     // None set, or Certum's alone, which signs a tag's files; the Mac's channel, without Windows' certificate; Windows',
     // which needs the Mac's channel too; Linux's repositories alone; and half of a pair, or a variable without the one it
-    // needs, which fail and open no gate.
+    // needs, the AUR's without the repositories' among them, which fail and open no gate.
     [Theory]
     [InlineData("", "windows=false mac=false linux=false")]
     [InlineData("THERMI_SIGNING_CERT", "windows=false mac=false linux=false")]
@@ -38,6 +38,7 @@ public sealed class ReleaseGatesTests : IDisposable
     [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB", null)]
     [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_UPDATES_SIGNERS", null)]
     [InlineData("THERMI_REPOSITORY_PUB", null)]
+    [InlineData("AUR_HOST_KEY", null)]
     public async Task EachPlatformWaitsOnlyForItsOwnVariables(string set, string? gates)
     {
         var output = Path.Combine(_folder, "output");

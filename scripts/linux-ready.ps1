@@ -1,32 +1,23 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-Whether the release workflow's Linux jobs publish (docs/RELEASES.md): the output ready, with the repositories' key set
-up, and the output aur, with the AUR's key too. With neither, the other platforms' release goes on and these jobs publish
-nothing, with a notice in the run's summary; the AUR's key alone waits for the repositories', as its PKGBUILD downloads
-the tarballs they serve. Half of either pair fails the run, as the release's own check does, rather than let a channel's
-Release files expire behind green runs.
+Whether a Linux job of the release workflows may sign and push, once Linux's gate is on (scripts/release-gates.ps1), as
+the output aur (docs/RELEASES.md). The repositories need their secret key beside the public one the gate read, or the
+run fails rather than pack packages that add a repository nothing signs. The AUR's two values are a pair of their own:
+with neither, the repositories go on and the AUR is left as it is, with a notice in the run's summary; with half, the
+run fails.
 #>
-$pairs = [ordered]@{
-    repositories = 'THERMI_REPOSITORY_KEY', 'THERMI_REPOSITORY_PUB'
-    aur          = 'AUR_SSH_KEY', 'AUR_HOST_KEY'
-}
-$set = @{}
-$errors = foreach ($pair in $pairs.GetEnumerator()) {
-    $missing = @($pair.Value | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
-    $set[$pair.Key] = $missing.Count -eq 0
-    $name = $pair.Key -eq 'aur' ? 'the AUR''s key' : 'the repositories'' key'
-    if ($missing -and $missing.Count -lt $pair.Value.Count) { "$($missing -join ', ') not set, while the rest of $name is." }
-}
-if ($set.aur -and -not $set.repositories) { $errors = @($errors) + 'The AUR''s key is set without the repositories'', whose tarballs its PKGBUILD downloads.' }
-"ready=$($set.repositories)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-"aur=$($set.aur)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-if ($errors) {
-    $errors | ForEach-Object { "::error::$_ docs/RELEASES.md says how to set them up." }
+$aur = @('AUR_SSH_KEY', 'AUR_HOST_KEY' | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+$missing = @(
+    if (-not $env:THERMI_REPOSITORY_KEY) { 'THERMI_REPOSITORY_KEY is not set, while THERMI_REPOSITORY_PUB is.' }
+    if ($aur.Count -eq 1) { "$aur is not set, while the rest of the AUR's key is." }
+)
+"aur=$($aur.Count -eq 0)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+if ($missing) {
+    $missing | ForEach-Object { "::error::$_ docs/RELEASES.md says how to set them up." }
     exit 1
 }
-$why = if (-not $set.repositories) { 'THERMI_REPOSITORY_KEY and THERMI_REPOSITORY_PUB are not set, so this run publishes nothing for Linux' }
-elseif (-not $set.aur) { 'AUR_SSH_KEY and AUR_HOST_KEY are not set, so this run publishes the repositories and pushes nothing to the AUR' }
-if (-not $why) { exit 0 }
-"::notice::$why`: docs/RELEASES.md says how to set them up."
-"$why`: docs/RELEASES.md says how to set them up." >> $env:GITHUB_STEP_SUMMARY
+if ($aur.Count -eq 0) { exit 0 }
+$why = 'AUR_SSH_KEY and AUR_HOST_KEY are not set, so this run publishes the repositories and pushes nothing to the AUR: docs/RELEASES.md says how to set them up.'
+"::notice::$why"
+$why >> $env:GITHUB_STEP_SUMMARY

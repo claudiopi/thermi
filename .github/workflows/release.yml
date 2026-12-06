@@ -92,6 +92,7 @@ jobs:
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           THERMI_SIGNING_CERT: ${{ vars.THERMI_SIGNING_CERT }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+          AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
         run: ./scripts/release-gates.ps1
       - id: check
         shell: pwsh
@@ -468,8 +469,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with neither, this job publishes nothing
-      # and says so, and the other platforms go on as they would; without the AUR's, the repositories go on alone.
+      # The repositories' secret key, which the gate cannot read, and whether the AUR's is set up too (docs/RELEASES.md).
       - id: ready
         shell: pwsh
         run: ./scripts/linux-ready.ps1
@@ -478,19 +478,16 @@ jobs:
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
-      - if: steps.ready.outputs.ready == 'true'
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       # The tools the repositories' indexes are written with (scripts/linux-index.sh), and the compilers thermi's Vulkan
       # layer is built with for 32-bit x86 and arm64.
-      - if: steps.ready.outputs.ready == 'true'
-        run: |
+      - run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils appstream-compose createrepo-c rpm-common \
             libvulkan-dev gcc-i686-linux-gnu libc6-dev-i386-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       # A version the bucket has published already, by a run whose AUR push failed, is only pushed to the AUR now.
       - id: sync
-        if: steps.ready.outputs.ready == 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 down -Linux -Version $env:VERSION
         env:
@@ -499,20 +496,20 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       # A tag's packages, which its GitHub release holds, with the PKGBUILD for their tarballs.
-      - if: steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag == 'true'
+      - if: needs.ready.outputs.tag == 'true' && steps.sync.outputs.published != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: preview-linux
           path: out
-      - if: steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag == 'true'
+      - if: needs.ready.outputs.tag == 'true' && steps.sync.outputs.published != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-aur
           path: out/aur
-      # Packed from this build, or once published from the tarballs served, whose PKGBUILD the AUR then takes.
+      # Packed from this build, or once published, a tag's too, from the tarballs served, whose PKGBUILD the AUR then takes.
       - if: >-
-          steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag != 'true' &&
-          (steps.sync.outputs.published != 'true' || (needs.ready.outputs.lever == 'release' && steps.ready.outputs.aur == 'true'))
+          (needs.ready.outputs.tag != 'true' && steps.sync.outputs.published != 'true') ||
+          (steps.sync.outputs.published == 'true' && needs.ready.outputs.lever == 'release' && steps.ready.outputs.aur == 'true')
         shell: pwsh
         env:
           VERSION: ${{ needs.ready.outputs.version }}
@@ -533,14 +530,14 @@ jobs:
           }
           pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -Key $key -UpdatesFrom $env:FROM -TellsReleases -Output out @served
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - if: steps.ready.outputs.ready == 'true' && steps.sync.outputs.published != 'true'
+      - if: steps.sync.outputs.published != 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             out/*.deb
             out/*.rpm
             out/*.tar.gz
-      - if: steps.ready.outputs.ready == 'true' && steps.sync.outputs.published != 'true'
+      - if: steps.sync.outputs.published != 'true'
         shell: pwsh
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
@@ -550,7 +547,7 @@ jobs:
         run: |
           pwsh scripts/updates.ps1 publish $env:VERSION --channel $env:CHANNEL --packages out --repository channels/linux
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - if: steps.ready.outputs.ready == 'true' && steps.sync.outputs.published != 'true'
+      - if: steps.sync.outputs.published != 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 up -Linux
         env:
@@ -673,8 +670,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with neither, this job publishes nothing
-      # and says so, and the other platforms go on as they would; without the AUR's, the repositories go on alone.
+      # The repositories' secret key, which the gate cannot read, and whether the AUR's is set up too (docs/RELEASES.md).
       - id: ready
         shell: pwsh
         run: ./scripts/linux-ready.ps1
@@ -683,22 +679,18 @@ jobs:
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
-      - if: steps.ready.outputs.ready == 'true'
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       # The tools the repositories' indexes are written with (scripts/linux-index.sh).
-      - if: steps.ready.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils appstream-compose createrepo-c rpm-common
-      - if: steps.ready.outputs.ready == 'true'
-        shell: pwsh
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends apt-utils appstream-compose createrepo-c rpm-common
+      - shell: pwsh
         run: ./scripts/channel-sync.ps1 down -Linux
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      - if: steps.ready.outputs.ready == 'true'
-        shell: pwsh
+      - shell: pwsh
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
@@ -720,8 +712,7 @@ jobs:
             pwsh scripts/updates.ps1 @lever --repository channels/linux
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - if: steps.ready.outputs.ready == 'true'
-        shell: pwsh
+      - shell: pwsh
         run: ./scripts/channel-sync.ps1 up -Linux
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
