@@ -8,11 +8,18 @@ internal static class Settings
 {
     public static string PathOf(OwnSession session) => ConfigStore.PathIn(session.Variables["XDG_CONFIG_HOME"]);
 
-    public static Task WriteAsync(OwnSession session, ThermiConfig config, CancellationToken cancel)
+    /// <summary>
+    /// The settings, put in place whole, as thermi and <c>thermi-cli</c> write them. Written in place, a busy runner may hold
+    /// the file empty past what thermi waits for a save to finish, so thermi reads one edit as two, the defaults and then the
+    /// edit, and a test that waits for each edit's <c>edit-applied</c> takes the second for its next edit's.
+    /// </summary>
+    public static async Task WriteAsync(OwnSession session, ThermiConfig config, CancellationToken cancel)
     {
         var file = PathOf(session);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        return File.WriteAllTextAsync(file, ThermiConfigJson.Write(config), cancel);
+        var beside = file + ".test";
+        await File.WriteAllTextAsync(beside, ThermiConfigJson.Write(config), cancel).ConfigureAwait(false);
+        File.Move(beside, file, overwrite: true);
     }
 
     /// <summary>
