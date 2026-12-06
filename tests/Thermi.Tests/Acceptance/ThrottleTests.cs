@@ -53,7 +53,8 @@ public sealed class ThrottleTests
         SettingsPaints? paints = null;
         paints = new SettingsPaints(() => painted.Add((time.GetElapsedTime(start), [.. paints!.Owed()])), time);
 
-        // The file's first read, then a slider dragged in the window, an edit shown each 20 ms, and the save of the last.
+        // The file's first read, then a slider dragged in the window, an edit shown each 20 ms, the save of the last, and a
+        // hotkey's save before the paint that shows both.
         paints.Changed();
         for (var edit = 0; edit < 10; edit++)
         {
@@ -62,6 +63,7 @@ public sealed class ThrottleTests
         }
 
         paints.Changed();
+        paints.Changed();
         time.Advance(TimeSpan.FromMilliseconds(100));
         paints.Dispose();
 
@@ -69,6 +71,6 @@ public sealed class ThrottleTests
         Assert.All(
             painted.Zip(painted.Skip(1)),
             pair => Assert.True(pair.Second.At - pair.First.At >= TimeSpan.FromMilliseconds(100), $"{pair.First.At} then {pair.Second.At}"));
-        Assert.Equal([TraceEvents.EditApplied, TraceEvents.EditShown], painted[^1].Said);
+        Assert.Equal([TraceEvents.EditApplied, TraceEvents.EditApplied, TraceEvents.EditShown], painted[^1].Said);
     }
 }
