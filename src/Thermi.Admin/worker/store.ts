@@ -18,7 +18,6 @@ interface RunRow {
   latest: string | null;
 }
 
-/** The counts and runs in D1. */
 export class Store {
   constructor(private readonly db: D1Database) {}
 
@@ -59,10 +58,7 @@ export class Store {
       .run();
   }
 
-  /**
-   * Each count replaces the one its source held for that key and day. One statement whatever the count, as a Worker on
-   * the free plan may run 50 queries a request.
-   */
+  // One statement whatever the count: a Worker on the free plan may run 50 queries a request.
   async put(source: string, counts: Count[]): Promise<void> {
     await this.db
       .prepare(
@@ -73,7 +69,6 @@ export class Store {
       .run();
   }
 
-  /** Each source's counts from `from` on, by key. */
   async since(from: string): Promise<Map<string, Count[]>> {
     const { results } = await this.db
       .prepare('SELECT source, key, day, value FROM counts WHERE day >= ?1 ORDER BY day')

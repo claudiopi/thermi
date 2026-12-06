@@ -13,7 +13,6 @@ export interface GnomeAnswer {
   downloads: number;
 }
 
-/** Each store's counts today, or that it does not list thermi. */
 export function readStores(aur: AurAnswer, gnome: GnomeAnswer | null, day: string): Collected {
   const listed = aur.results.find((each) => each.Name === aurPackage);
   const counts: Count[] = [

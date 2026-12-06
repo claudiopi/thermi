@@ -9,7 +9,6 @@ export async function getJson<T>(context: Context, url: string, headers: Record<
   return (await answer.json()) as T;
 }
 
-/** Whether a GET finds the file, without failing the source when it does not. */
 export async function exists(context: Context, url: string): Promise<boolean> {
   const answer = await context.fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'thermi-admin' } });
   return answer.ok;

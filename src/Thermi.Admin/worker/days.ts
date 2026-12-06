@@ -9,7 +9,6 @@ export function addDays(day: string, days: number): string {
   return dayOf(new Date(Date.parse(`${day}T00:00:00Z`) + days * dayMs));
 }
 
-/** The days from `count - 1` days before `last` to `last`, oldest first. */
 export function daysUpTo(last: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => addDays(last, index - count + 1));
 }

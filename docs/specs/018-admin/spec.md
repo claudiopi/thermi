@@ -1,10 +1,10 @@
 # 018. The owner's dashboard
 
-**Status**: draft
+**Status**: approved
 
 **Budget**: 0 .NET and 14 page cases
 
-How thermi is doing is spread over many places: GitHub's stars, downloads and traffic, the landing's visits in Cloudflare, the update server's requests, Hacker News and Reddit, the AUR and GNOME's extensions. Its owner asked on 2026-12-06 for "something to see thermi's things easily, from GitHub, from Reddit, to track how thermi is doing without going into each place". This spec adds `admin.thermi.app`, one private page that only its owner opens, which gathers them each day, keeps their history and shows it at a glance. It ships nothing to thermi's users and changes nothing they send, as `docs/adr/0043-the-owners-dashboard-runs-on-cloudflare.md` decides.
+How thermi is doing is spread over many places: GitHub's stars, downloads and traffic, the landing's visits in Cloudflare, the update server's requests, Hacker News and Reddit, the AUR and GNOME's extensions. Its owner asked on 2026-12-06 for "something to see thermi's things easily, from GitHub, from Reddit, to track how thermi is doing without going into each place". Its owner approved it on 2026-12-06. This spec adds `admin.thermi.app`, one private page that only its owner opens, which gathers them each day, keeps their history and shows it at a glance. It ships nothing to thermi's users and changes nothing they send, as `docs/adr/0043-the-owners-dashboard-runs-on-cloudflare.md` decides.
 
 ## Requirements
 

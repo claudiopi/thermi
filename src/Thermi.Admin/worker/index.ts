@@ -28,7 +28,6 @@ function withHeaders(answer: Response, cache: string): Response {
   return new Response(answer.body, { status: answer.status, headers });
 }
 
-/** Answers a request: nothing without Access's token, then the summary or the page's files. */
 export async function answer(request: Request, env: Env, keys: Keys, now: Date): Promise<Response> {
   if (!(await allowed(request, { team: env.ACCESS_TEAM, audience: env.ACCESS_AUD }, keys, now))) {
     return withHeaders(new Response('Forbidden', { status: 403 }), noCache);
@@ -49,6 +48,8 @@ export default {
     return answer(request, env, accessKeys(env.ACCESS_TEAM, fetch, now), now);
   },
   scheduled: (_controller, env, context) => {
-    context.waitUntil(runHour(sources, new Store(env.DB), { env, now: new Date(), fetch }));
+    // Workers' fetch throws when called as a method of another object, as each source calls context.fetch.
+    const unbound: typeof fetch = (input, init) => fetch(input, init);
+    context.waitUntil(runHour(sources, new Store(env.DB), { env, now: new Date(), fetch: unbound }));
   },
 } satisfies ExportedHandler<Env>;

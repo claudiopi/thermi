@@ -3,7 +3,6 @@ import { addDays, dayOf, daysUpTo } from './days';
 import type { Count } from './env';
 import type { Run } from './store';
 
-/** How many days each line shows. */
 export const shownDays = 90;
 const week = 7;
 

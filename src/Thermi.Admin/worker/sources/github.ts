@@ -51,7 +51,6 @@ export function readReleases(releases: Release[]): { rows: (string | number)[][]
   return { rows, totals };
 }
 
-/** The stars thermi held at the end of each day, from its first star to today. */
 export function readStars(starredAt: string[], today: string): Count[] {
   const sorted = starredAt.map(dayOf).sort();
   const first = sorted[0];
@@ -106,13 +105,17 @@ async function collect(context: Context): Promise<Collected> {
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const get = <T>(url: string) => getJson<T>(context, url, headers);
   const search = (query: string) => get<{ total_count: number }>(`https://api.github.com/search/issues?per_page=1&q=${encodeURIComponent(query)}`);
+  // GitHub lists who starred, and when, only to a token; without one, today's total alone.
+  const starCounts = token
+    ? starDays(context, headers).then((days) => readStars(days, dayOf(context.now)))
+    : get<{ stargazers_count: number }>(api).then((repository) => [{ day: dayOf(context.now), key: 'stars', value: repository.stargazers_count }]);
   const [stars, releases, issues, pulls, runs, views, clones, referrers] = await Promise.all([
-    starDays(context, headers),
+    starCounts,
     get<Release[]>(`${api}/releases?per_page=100`),
     search(`repo:${repo} is:issue is:open`),
     search(`repo:${repo} is:pr is:open`),
     get<{ workflow_runs: { conclusion: string | null; status: string; html_url: string; created_at: string }[] }>(
-      `${api}/actions/workflows/ci.yml/runs?branch=main&per_page=1`,
+      `${api}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=1`,
     ),
     getJson<Day[]>(context, `${statsBranch}/views.json`),
     getJson<Day[]>(context, `${statsBranch}/clones.json`),
@@ -134,7 +137,7 @@ async function collect(context: Context): Promise<Collected> {
     ],
   };
   const totals = platforms.map((platform) => ({ day: today, key: `downloads.${platform}`, value: downloads.totals[platform] }));
-  return { latest, counts: [...readStars(stars, today), ...traffic.counts, ...totals] };
+  return { latest, counts: [...stars, ...traffic.counts, ...totals] };
 }
 
 export const github: Source = { id: 'github', collect };
