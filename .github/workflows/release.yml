@@ -6,7 +6,8 @@ name: "🚀 Release · signed installers and updates"
 # releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
 # channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
 # repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). The jobs on Living
-# sign with no approval, in the signing environment; the rest wait for the owner's in the release environment.
+# sign with no approval, in the signing environment; publishing, the Linux packages and the levers wait for the owner's
+# approval in the release environment.
 on:
   push:
     branches: [main]
