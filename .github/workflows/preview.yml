@@ -215,28 +215,16 @@ jobs:
         with:
           node-version: 22
       # A key set up without its pair fails here, rather than pack a release that adds a repository nothing signs; so does
-      # a version the repositories already serve, packed by an earlier run, whose files GitHub's release must keep: only
-      # the failed jobs of that run may run again.
+      # a version the repositories already publish, packed by an earlier run, whose files GitHub's release must keep.
       - if: needs.version.outputs.linux == 'true'
         shell: pwsh
         env:
           THERMI_REPOSITORY_KEY: ${{ needs.version.outputs.linux == 'true' && secrets.THERMI_REPOSITORY_KEY || '' }}
-          THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY != '' && 'set' || '' }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
-        run: |
-          pwsh -NoProfile -File scripts/linux-ready.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $served = "$($env:FROM)linux/tarballs/$($env:VERSION)/thermi-$($env:VERSION)-linux-x64.tar.gz"
-          $status = (Invoke-WebRequest $served -Method Head -SkipHttpErrorCheck).StatusCode
-          if ($status -eq 200) {
-            "::error::The repositories already serve $($env:VERSION), from another run's packages: run again only that run's failed jobs, " +
-              "or, to push its AUR package, run release.yml by hand on the tag with release and Linux alone; or release a new version."
-            exit 1
-          }
-          if ($status -ne 404) { "::error::The update server answered $status for $served, so whether it serves $($env:VERSION) is unknown."; exit 1 }
+        run: ./scripts/linux-ready.ps1 -Version $env:VERSION -From $env:FROM
       - shell: pwsh
         env:
           VERSION: ${{ needs.version.outputs.version }}

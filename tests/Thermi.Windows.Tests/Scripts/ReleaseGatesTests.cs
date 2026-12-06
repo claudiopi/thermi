@@ -1,4 +1,6 @@
+using System.Text;
 using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Tests.Updates;
 
 namespace Thermi.Windows.Tests.Scripts;
 
@@ -6,7 +8,8 @@ namespace Thermi.Windows.Tests.Scripts;
 /// What the release workflow acts on (docs/adr/0041-each-platform-releases-on-its-own.md), run by PowerShell 7 with the
 /// environment the test gives: which platforms' update channels scripts/release-gates.ps1 lets publish, each only once
 /// THERMI_CHANNELS lists it with its own variables set, and a variable set with what it needs missing fails the run; and
-/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates.
+/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; and whether scripts/linux-ready.ps1 lets a Linux
+/// job sign and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
 /// </summary>
 public sealed class ReleaseGatesTests : IDisposable
 {
@@ -83,8 +86,37 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Empty((plan?.Split(' ') ?? []).Except(planned?.Split(' ') ?? [], StringComparer.Ordinal));
     }
 
+    // Both keys, with no version to look up; the repositories' alone, which publish without the AUR, on a server whose
+    // histories publish another version or none; and the repositories' public key without its secret, half of the AUR's,
+    // or a version the server publishes already, which fail.
+    [Theory]
+    [InlineData("THERMI_REPOSITORY_KEY;AUR_SSH_KEY;AUR_HOST_KEY", null, null, "aur=true")]
+    [InlineData("THERMI_REPOSITORY_KEY", "0.9.9", null, "aur=false")]
+    [InlineData("THERMI_REPOSITORY_KEY", "0.9.9", "0.9.8", "aur=false")]
+    [InlineData("AUR_SSH_KEY;AUR_HOST_KEY", null, null, null)]
+    [InlineData("THERMI_REPOSITORY_KEY;AUR_HOST_KEY", null, null, null)]
+    [InlineData("THERMI_REPOSITORY_KEY", "0.9.9", "0.9.9", null)]
+    public async Task LinuxPublishesWithItsRepositoriesKeyAVersionNotYetPublished(string set, string? version, string? published, string? ready)
+    {
+        await using var server = new LocalChannel();
+        if (published is not null)
+        {
+            server.Serve("/v1/linux/history/stable.json", Encoding.UTF8.GetBytes($$"""{"published":["{{published}}"]}"""));
+        }
+
+        var given = set.Split(';');
+        var (code, outputs) = await RunAsync(
+            "linux-ready.ps1",
+            new[] { "THERMI_REPOSITORY_KEY", "AUR_SSH_KEY", "AUR_HOST_KEY" }.ToDictionary(
+                name => name, name => given.Contains(name, StringComparer.Ordinal) ? "set" : "", StringComparer.Ordinal),
+            version is null ? [] : ["-Version", version, "-From", server.Address.ToString()]);
+
+        Assert.True(code == (ready is null ? 1 : 0), outputs);
+        Assert.True(ready is null || ready == outputs, outputs);
+    }
+
     // Its exit code, and the outputs it wrote, on one line, or null when it wrote none.
-    private async Task<(int Code, string? Outputs)> RunAsync(string script, Dictionary<string, string> environment)
+    private async Task<(int Code, string? Outputs)> RunAsync(string script, Dictionary<string, string> environment, string[]? arguments = null)
     {
         var output = Path.Combine(_folder, "output");
         environment["GITHUB_OUTPUT"] = output;
@@ -92,7 +124,7 @@ public sealed class ReleaseGatesTests : IDisposable
 
         var (code, _) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(TestRecordings.RepoRoot(), "scripts", script)],
+            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(TestRecordings.RepoRoot(), "scripts", script), .. arguments ?? []],
             TimeSpan.FromMinutes(1),
             environment);
         return (code, File.Exists(output) ? string.Join(' ', await File.ReadAllLinesAsync(output, TestContext.Current.CancellationToken)) : null);
