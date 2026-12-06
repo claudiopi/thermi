@@ -45,6 +45,16 @@ The GPU process's line was 40 MB until 0.9.2 was measured. It held 12 MB with an
 
 On the Ryzen, 9 MB are not accounted for; AMD's ADL added nothing measurable. Both processes stay under 110 MB with 25 MB to spare.
 
+The core is the library's updates, measured on the Ryzen with each one's thread time:
+
+| A second's update | One core |
+| --- | --- |
+| The RTX 5060 Ti, as the library reads it | 3.0 % |
+| Of which NVAPI's power topology | 1.6 to 1.9 % |
+| The AMD iGPU | 0.6 % |
+
+The power topology gives only two loads, "GPU Power" and "GPU Board Power", a share of the card's limit, and thermi's GPU power reads NVML's watts. So the GPU process leaves it out (`NvidiaPowerTopology`). Without it, the GPU process measured 2.0 % here: a third of a core's percent for each GPU's Direct3D statistics, which feed the iGPU's load, and the rest for the vendors' own calls.
+
 ## Rejected
 
 - **A small native helper for the GPUs**: a few MB, but it would rewrite what the library reads, with sensor ids of its own that thermi's settings already name, and a second toolchain for x64 and Arm64.
