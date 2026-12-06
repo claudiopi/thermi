@@ -79,7 +79,7 @@ public sealed class UpdateAskTests
     [Theory] // Rows: each is one operand of OnMac's lines
     [InlineData(false, false, "1.3.0", true, UpdateLineKind.NotUpdating)]
     [InlineData(true, false, "1.3.0", true, UpdateLineKind.CannotReplace)]
-    [InlineData(true, true, "1.3.0", true, UpdateLineKind.InPlace)]
+    [InlineData(true, true, "1.3.0", true, UpdateLineKind.Installed)]
     [InlineData(true, true, "1.3.0", false, UpdateLineKind.CheckedNow)]
     [InlineData(true, true, "1.2.0", true, UpdateLineKind.CheckedNow)]
     public void AboutOnAMacSaysWhatItsAppIs(bool built, bool replaceable, string installed, bool swapped, UpdateLineKind kind)
@@ -90,11 +90,11 @@ public sealed class UpdateAskTests
 
         var line = UpdateStatus.OnMac(policy, state, app, Now);
 
-        Assert.Equal((kind, kind == UpdateLineKind.InPlace), (line.Kind, line.Restart));
+        Assert.Equal((kind, kind == UpdateLineKind.Installed), (line.Kind, line.Restart));
         Assert.All(Texts.Languages, language =>
         {
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
-            Assert.Equal(kind == UpdateLineKind.InPlace, said.Contains(installed, StringComparison.Ordinal));
+            Assert.Equal(kind == UpdateLineKind.Installed, said.Contains(installed, StringComparison.Ordinal));
         });
     }
 

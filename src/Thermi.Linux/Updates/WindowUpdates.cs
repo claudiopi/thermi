@@ -53,6 +53,22 @@ internal sealed partial class WindowUpdates
         return folder;
     }
 
+    /// <summary>
+    /// Restart to update, offered once a package changed the files: the <paramref name="running"/> overlay is asked to hand
+    /// over at once, or one is started on the new files where none runs; the window follows it as it comes.
+    /// </summary>
+    public static void Restart(bool running, Action ask, Func<Task<bool>> start)
+    {
+        if (running)
+        {
+            ask();
+        }
+        else
+        {
+            _ = start();
+        }
+    }
+
     /// <summary>Starts the window's successor, from <paramref name="program"/>, with <paramref name="args"/>, sharing its output.</summary>
     public static void StartSuccessor(string program, IReadOnlyList<string> args, ILogger log)
     {

@@ -37,12 +37,33 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
     private bool _moved;
     private string? _perUser;
     private bool _looked;
-    private volatile bool _restartAsked;
+
+    // The version the window's Restart to update asked for, which alone hands over without the person's leaving.
+    private ReleaseVersion? _restartTo;
 
     public ReleaseVersion? Leaving { get; private set; }
 
-    /// <summary>The window's Restart to update hands over without waiting for the person to leave.</summary>
-    public void Heard(WindowMessage message) => _restartAsked |= message is RestartAsked;
+    /// <summary>
+    /// The window's Restart to update: the version in place, or else the one ready, hands over as soon as the window closed,
+    /// tried again after a hand-over to it failed. A switch that never comes leaves a later version to the quiet moment.
+    /// </summary>
+    public void Heard(WindowMessage message)
+    {
+        if (message is not RestartAsked)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            var state = Read();
+            _restartTo = state.Installed != _own ? state.Installed : state.Ready;
+            if (_restartTo is { } to)
+            {
+                _left.Remove(to);
+            }
+        }
+    }
 
     public void Tick()
     {
@@ -62,10 +83,12 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
             if (state.Installed is { } installed && installed != _own && !_left.Contains(installed))
             {
                 // A launcher a program held stays the old one's until the service puts it back; the version's own program would lose the tray icons.
-                if (UpdateSchedule.Quiet(facts() with { RestartAsked = _restartAsked }, state.InstalledUrgent) && ThermiPaths.LauncherStarts(installed))
+                var session = facts() with { RestartAsked = installed == _restartTo };
+                if (UpdateSchedule.Quiet(session, state.InstalledUrgent) && ThermiPaths.LauncherStarts(installed))
                 {
                     log.HandingOver(_own, installed);
                     Leaving = installed;
+                    _restartTo = null;
                     close();
                 }
             }

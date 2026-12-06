@@ -21,7 +21,7 @@ public sealed class OverlayHandOver(Func<TimeSpan?> sinceChange, Func<(TimeSpan 
     public bool HandedOver { get; private set; }
 
     /// <summary>The window's Restart to update hands over without waiting for the person to leave.</summary>
-    public void Heard(WindowMessage message) => _restartAsked |= message is RestartAsked;
+    public void Heard(WindowMessage message) => _restartAsked |= message is RestartAsked && sinceChange() is not null;
 
     /// <summary>The overlay's second, with whether a drag is under way and whether every overlay is hidden.</summary>
     public void Tick(bool dragging, bool allHidden)

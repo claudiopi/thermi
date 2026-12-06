@@ -19,13 +19,17 @@ internal sealed record UpdatesReach(
     /// <summary>The version this process runs, which a version the service installed in its place offers to restart into.</summary>
     public ReleaseVersion? Own { get; init; }
 
-    /// <summary>Asks the session's overlay to hand over to the version in place of its own as soon as the window closed.</summary>
-    public Action HandOver { get; init; } = () => { };
+    /// <summary>The version the session's overlay runs, null where none does: a window the launcher started may be newer.</summary>
+    public Func<ReleaseVersion?> Overlay { get; init; } = () => null;
+
+    /// <summary>Asks the session's overlay to hand over as soon as the window closed: false when none took it.</summary>
+    public Func<bool> HandOver { get; init; } = () => true;
 
     public static UpdatesReach Windows(Func<string, Task<int?>> elevate) =>
         new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate)
         {
             Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
+            Overlay = () => HiddenWindow.RunningProgram(HiddenWindow.HostClass) is { } program ? ThermiPaths.VersionOf(program) : null,
             HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()),
         };
 }
@@ -53,18 +57,28 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
     }
 
     /// <summary>
-    /// Whether the service was told to switch to the version ready now, or one is installed already, and the overlay was
-    /// asked to hand over to it as soon as the window closed, for the window to close.
+    /// Whether the window closes: a restart asks the service to switch to the version ready, where none is in place yet, and
+    /// the overlay to hand over as soon as the window closed.
     /// </summary>
     public bool Restart()
     {
         var line = Line();
-        if (!line.Restart || (line.Kind != UpdateLineKind.Installed && !Tell(UpdateSchedule.RestartCode)))
+        if (!line.Restart)
         {
             return false;
         }
 
-        reach.HandOver();
+        // A service already switching takes no code, and the overlay asked waits for the switch all the same.
+        if (line.Kind != UpdateLineKind.Installed)
+        {
+            _ = Tell(UpdateSchedule.RestartCode);
+        }
+
+        if (!reach.HandOver())
+        {
+            log.OverlayNotAsked();
+        }
+
         return true;
     }
 
@@ -86,7 +100,9 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
     {
         var (policy, state) = (reach.Policy(), reach.State());
         var newer = ReleaseAsk.Newer(policy.Built, policy.TurnedOff || policy.OffAtInstall);
-        return ReleaseNotice.Line(UpdateStatus.Installed(UpdateStatus.Of(policy, state, now, asked), reach.Own, state.Installed), newer);
+        // The overlay is what hands over: one left behind beside a newer window still waits.
+        var running = reach.Overlay() is { } overlay && overlay != state.Installed ? overlay : reach.Own;
+        return ReleaseNotice.Line(UpdateStatus.Installed(UpdateStatus.Of(policy, state, now, asked), running, state.Installed), newer);
     }
 
     private async Task<bool> TurnedOnAsync()

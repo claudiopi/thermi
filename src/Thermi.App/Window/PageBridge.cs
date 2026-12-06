@@ -186,7 +186,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task<UndoSteps> Steps() => Task.FromResult(WindowFacts.Steps(_editor.UndoName, _editor.RedoName, _views.Format(_texts)));
 
     public Task<About> About() => Task.FromResult(
-        WindowFacts.About(Version, CultureInfo.CurrentUICulture, _host.Updates(), _views.Format(_texts), _start.Time.LocalTimeZone));
+        WindowFacts.About(Version, CultureInfo.CurrentUICulture, Updates(), _views.Format(_texts), _start.Time.LocalTimeZone));
 
     public Task CheckUpdates() => Done(_host.CheckUpdates);
 
@@ -366,7 +366,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     {
         var status = WindowFacts.Status(
             _editor.Config, _sensors.State, _sensors.Latest, _looks.AnySaved, _watch.Hotkeys, _editor.Problem, _views.Format(_texts));
-        return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone, Restart = _host.Updates().Restart });
+        return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone, Restart = RestartNow() });
     }
 
     // An undo or a redo, named before it runs, and what it changed back once it did; null when it changed nothing.

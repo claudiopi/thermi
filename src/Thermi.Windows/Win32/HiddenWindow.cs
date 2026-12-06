@@ -65,6 +65,10 @@ internal static class HiddenWindow
     public static HWND Create(string className) =>
         TopLevelWindow.Create(className, WINDOW_EX_STYLE.WS_EX_TOOLWINDOW, WINDOW_STYLE.WS_POPUP, ThermiPaths.Own);
 
+    /// <summary>The version's program the hidden window of that class names, or null when none runs.</summary>
+    public static string? RunningProgram(string className) =>
+        PInvoke.FindWindowEx(HWND.Null, HWND.Null, className, null) is { IsNull: false } window ? ProgramOf(window) : null;
+
     /// <summary>
     /// The version's program a hidden window of thermi's names: both versions' processes started from the fixed launcher
     /// have its path, so only this tells one from the other.

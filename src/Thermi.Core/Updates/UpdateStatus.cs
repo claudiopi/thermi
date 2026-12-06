@@ -34,15 +34,12 @@ public enum UpdateLineKind
     /// <summary>A build with no channel found a newer release on GitHub, <see cref="UpdateLine.Version"/>, which About links to.</summary>
     Released,
 
-    /// <summary>A Mac's app is in place in <see cref="UpdateLine.Version"/>, which this process restarts into at a quiet moment.</summary>
-    InPlace,
-
     /// <summary>The person may not replace a Mac's app, which the service then never updates.</summary>
     CannotReplace,
 
     /// <summary>
     /// The service, or on Linux the system's package manager, put <see cref="UpdateLine.Version"/> in place of the version this
-    /// process runs, which its overlay hands over to at a quiet moment.
+    /// process or its overlay runs, which the overlay hands over to at a quiet moment.
     /// </summary>
     Installed,
 }
@@ -137,9 +134,8 @@ public static class UpdateStatus
             return new UpdateLine(UpdateLineKind.CannotReplace, Beta: false);
         }
 
-        return app.Swapped && state.Installed is { } installed && installed != app.Own
-            ? new UpdateLine(UpdateLineKind.InPlace, Beta: false, installed, Restart: true)
-            : Of(policy, state with { Ready = null }, now, asked);
+        var line = Of(policy, state with { Ready = null }, now, asked);
+        return app.Swapped ? Installed(line, app.Own, state.Installed) : line;
     }
 
     /// <summary>
@@ -168,7 +164,6 @@ public static class UpdateStatus
             UpdateLineKind.CheckedNow => texts.Of(WindowText.UpdatesCheckedNow),
             UpdateLineKind.FromSystem => texts.Of(WindowText.UpdatesFromSystem),
             UpdateLineKind.Released => texts.Format(numbers, WindowText.UpdatesReleased, line.Version),
-            UpdateLineKind.InPlace => texts.Format(numbers, WindowText.UpdatesInPlace, line.Version),
             UpdateLineKind.CannotReplace => texts.Of(WindowText.UpdatesCannotReplace),
             UpdateLineKind.Installed => texts.Format(numbers, WindowText.UpdatesInstalled, line.Version),
             _ => throw new ArgumentOutOfRangeException(nameof(line), line.Kind, null),
