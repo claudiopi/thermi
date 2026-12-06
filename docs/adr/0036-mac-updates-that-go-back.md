@@ -42,7 +42,7 @@ Spec 008's R3 asks the Mac to update as Windows does (`docs/adr/0008-updates.md`
 - A version refused for what it holds, its zip, its signature, its programs' answers or its service that does not serve, stays refused on that Mac, as on Windows; the next version is tried. One refused for what the Mac could not do then, a download, a `codesign` that ran past its bound or a program that did not start, is tried at the next check.
 - A logout within ten minutes of an update ends the service with launchd's `SIGTERM`, which counts as a stop, not a crash; a `SIGKILL` past launchd's grace counts as one, as a killed service does on Windows.
 - The overlay runs from the bundle a swap moves away. .NET loads an assembly the first time code needs it, and the old app's overlay and window would load their resources and the settings page from the new bundle: the hand-over, T31, must come before either opens anything new.
-- T29 must not ship a release that names the team before T31 ships the hand-over, or a Mac's first update runs an old overlay from a new bundle.
+- T29 must not ship a release that names the team before T31 ships the hand-over, or a Mac's first update runs an old overlay from a new bundle. T31 has shipped, and the release build names the Mac's channel, `<THERMI_UPDATES_FROM>macos/`, and the team; a Mac updates itself once `THERMI_CHANNELS` lists `mac` (`docs/adr/0041-each-platform-releases-on-its-own.md`).
 
 ## What it replaces in earlier ADRs
 

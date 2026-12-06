@@ -164,7 +164,7 @@ Why some of it is this way:
 
 The specs are proven by tests alone. What only a person can see, on the development PC and its installed build, is checked here before a version goes out; none of it holds back a spec, and a spec's requirement names the check that covers what its tests cannot (`docs/specs/README.md`). What needs other hardware, such as Windows 10, Arm64 or a laptop, comes from [Hardware reports](https://github.com/claudiopi/thermi/issues/new?template=hardware-report.yml) instead.
 
-Run them on the release's build, installed; `pwsh scripts/release-checks.ps1` lists them, and the signed release's run shows the same list in its summary. A release from a tag skips what needs the channel of a platform whose channel is off, and before step 4 what needs signing: the signatures of **Install the release's MSI**, the steps that publish to a channel or let an update run, the Updates checks, **An update on Linux** and **An update on macOS**, which every release skips until the Mac's app updates itself (above). A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
+Run them on the release's build, installed; `pwsh scripts/release-checks.ps1` lists them, and the signed release's run shows the same list in its summary. A release from a tag skips what needs the channel of a platform whose channel is off, and before step 4 what needs signing: the signatures of **Install the release's MSI**, the steps that publish to a channel or let an update run, the Updates checks, **An update on Linux** and **An update on macOS**. A check that fails is a bug: it starts with a test that reproduces it, where one can (`docs/BUGS.md`).
 
 ### Install and start
 
