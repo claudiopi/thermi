@@ -1,0 +1,6 @@
+# What npm, the builds, the tests and wrangler leave.
+node_modules/
+dist/
+test-results/
+playwright-report/
+.wrangler/

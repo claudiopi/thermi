@@ -1,0 +1,68 @@
+{
+  "viewer": {
+    "accounts": [
+      {
+        "day": [
+          {
+            "count": 103,
+            "sum": {
+              "visits": 103
+            }
+          }
+        ],
+        "pages": [
+          {
+            "count": 140,
+            "dimensions": {
+              "requestPath": "/"
+            }
+          },
+          {
+            "count": 90,
+            "dimensions": {
+              "requestPath": "/es/"
+            }
+          },
+          {
+            "count": 80,
+            "dimensions": {
+              "requestPath": "/try/"
+            }
+          }
+        ],
+        "referrers": [
+          {
+            "count": 20,
+            "dimensions": {
+              "refererHost": "thermi.app"
+            }
+          },
+          {
+            "count": 20,
+            "dimensions": {
+              "refererHost": "out.reddit.com"
+            }
+          },
+          {
+            "count": 10,
+            "dimensions": {
+              "refererHost": "www.reddit.com"
+            }
+          },
+          {
+            "count": 10,
+            "dimensions": {
+              "refererHost": "reddit.com"
+            }
+          },
+          {
+            "count": 10,
+            "dimensions": {
+              "refererHost": "www.google.com"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  // The owner's dashboard: admin.thermi.app alone, behind Cloudflare Access (docs/adr/0043-the-owners-dashboard-runs-on-cloudflare.md).
+  // The account, zone, site and Access application are secrets, so the repo names none of the owner's.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "thermi-admin",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "admin.thermi.app", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+  // Each hour: what changes within a day, and from 04:00 UTC the day's counts, retried hourly until they are stored.
+  "triggers": { "crons": ["0 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "thermi-admin", "database_id": "27139e1b-6ace-417d-a658-bc0046261b45", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": true }
+}

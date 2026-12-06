@@ -1,0 +1,28 @@
+{
+  "hits": [
+    {
+      "objectID": "42885456",
+      "created_at": "2025-01-31T07:41:45Z",
+      "title": "Libre Hardware Monitor: Fork of Open Hardware Monitor",
+      "story_title": null
+    },
+    {
+      "objectID": "42495070",
+      "created_at": "2024-12-23T15:29:33Z",
+      "title": null,
+      "story_title": "Modern hardware monitor with remote monitoring"
+    },
+    {
+      "objectID": "42495069",
+      "created_at": "2024-12-23T15:29:33Z",
+      "title": "Modern hardware monitor with remote monitoring",
+      "story_title": null
+    },
+    {
+      "objectID": "41126716",
+      "created_at": "2024-08-01T06:47:18Z",
+      "title": "Show HN: Libre Hardware Monitor – Free, Open Source Hardware Monitoring Tool",
+      "story_title": null
+    }
+  ]
+}
