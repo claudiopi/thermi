@@ -4,10 +4,10 @@ using LibreHardwareMonitor.Hardware;
 namespace Thermi.Sensors.Windows.Gpus;
 
 /// <summary>
-/// NVIDIA's power topology, which the library asks NVAPI for on each update of an NVIDIA GPU, for its "GPU Power" and "GPU
-/// Board Power" loads, each a share of the card's power limit. On an RTX 5060 Ti that one call takes 16 ms of a core, more
-/// than every other read of the GPUs together, and thermi's GPU power reads NVML's watts. The library updates the loads
-/// only while it holds them, so the GPUs' process takes them away once the GPU is open, and they leave its sensors too.
+/// NVIDIA's power topology, which the library asks NVAPI for on each update for its "GPU Power" and "GPU Board Power"
+/// loads. On an RTX 5060 Ti that one call takes 16 ms of a core, more than every other read of the GPUs together, and
+/// thermi's GPU power reads NVML's watts. The library updates the loads only while it holds them, so they are dropped
+/// once the GPU is open.
 /// </summary>
 internal static class NvidiaPowerTopology
 {

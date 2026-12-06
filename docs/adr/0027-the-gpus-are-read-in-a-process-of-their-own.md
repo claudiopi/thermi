@@ -30,8 +30,8 @@ ADR 0011 set the service under 80 MB of private memory and 3 % of one core. A se
 | Process | Private memory | One core |
 | --- | --- | --- |
 | The host, without the GPUs | under 80 MB | under 3 % |
-| The GPU process | under 48 MB | under 1 % |
-| Both, averaged over a minute | under 110 MB, tighter than the sum on purpose | under 3.5 % |
+| The GPU process | under 48 MB | under 1 % for each GPU |
+| Both, averaged over a minute | under 110 MB, tighter than the sum on purpose | under 2.5 % plus 1 % for each GPU |
 
 `scripts/measure.ps1` measures the child too and fails past any line, and fails when a new child's first line comes later than 2 s from its start. The figures were estimates, as ADR 0001's were; 0.9.2's measure moved the GPU process's.
 
@@ -53,7 +53,7 @@ The core is the library's updates, measured on the Ryzen with each one's thread 
 | Of which NVAPI's power topology | 1.6 to 1.9 % |
 | The AMD iGPU | 0.6 % |
 
-The power topology gives only two loads, "GPU Power" and "GPU Board Power", a share of the card's limit, and thermi's GPU power reads NVML's watts. So the GPU process leaves it out (`NvidiaPowerTopology`). Without it, the GPU process measured 2.0 % here: a third of a core's percent for each GPU's Direct3D statistics, which feed the iGPU's load, and the rest for the vendors' own calls.
+The power topology gives only two loads, "GPU Power" and "GPU Board Power", a share of the card's limit, and thermi's GPU power reads NVML's watts. So the GPU process leaves it out (`NvidiaPowerTopology`). Without it, the GPU process measured 2.0 % here: a third of a core's percent for each GPU's Direct3D statistics, which feed the iGPU's load, and the rest for the vendors' own calls. Each GPU costs its own, so the line is 1 % for each GPU, where it was 1 % for the process until 0.9.4 was measured.
 
 ## Rejected
 
