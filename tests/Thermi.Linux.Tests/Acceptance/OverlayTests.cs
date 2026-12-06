@@ -1,4 +1,3 @@
-using System.Globalization;
 using Thermi.App.Notifications;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -265,13 +264,7 @@ public sealed partial class OverlayTests
         await desktop.WriteSettingsAsync(config, cancel);
         await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
         var before = await desktop.ScreenshotAsync(cancel);
-        var started = Traced.NextAsync(units.Trace, Traced.Shown, cancel);
-        var running = await units.StartWaitingAsync(cancel);
-        if (await Task.WhenAny(started, running.WaitForExitAsync(cancel)) != started)
-        {
-            Assert.Fail($"thermi's unit ended before it showed: {await running.Error.ToEndAsync(cancel)}"
-                + await units.SystemctlAsync(["status", "--no-pager", "thermi.service"], cancel));
-        }
+        var running = await units.StartShownAsync(cancel);
         // Each shot of the overlay waits for thermi's next second after it showed, so it shows the screen settled.
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel);
         var shownFirst = await desktop.ScreenshotAsync(cancel);
@@ -356,8 +349,7 @@ public sealed partial class OverlayTests
         var opened = Traced.NextAsync(units.Trace, Traced.WindowShown, cancel);
         await desktop.Session.RunAsync(Built.Program("thermi"), desktop.Kind == DesktopKind.Gnome ? [] : LauncherArgs(), cancel: cancel);
         await opened;
-        var overlay = int.Parse(await units.SystemctlAsync(["show", "-p", "MainPID", "--value", "thermi.service"], cancel), CultureInfo.InvariantCulture);
-        var window = ProcessTree.Under(overlay).Single(pid => ProcessTree.CommandOf(pid) is [_, "settings", ..]);
+        var (_, window) = await units.WindowAsync(cancel);
         Assert.Equal(0, (await desktop.Session.RunAsync("python3", ["-c", Terminate, $"{window}"], cancel: cancel)).Exit);
         // The overlay tells of a window's error once it read the window's last lines, a second at most after its end.
         await Traced.NextAsync(units.Trace, Traced.Paint, cancel, count: 3);

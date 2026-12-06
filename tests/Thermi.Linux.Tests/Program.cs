@@ -14,7 +14,7 @@ namespace Thermi.Linux.Tests;
 /// (<see cref="Window.OverlayLinkTests.AnswerAsTheWindowAsync"/>, <see cref="Window.OverlayLinkTests.SendAsTheWindow"/>), its
 /// map's monitors (<see cref="Acceptance.GestureTests.SayWindowMap"/>), thermi's notices with a choice that fails
 /// (<see cref="Tray.NoticeClickTests.ClickTwice"/>), the window asking the overlay for its hotkeys
-/// (<see cref="Acceptance.DesktopTests.AskHotkeyStatus"/>), or a busy program of the test's own (<see cref="Processes.Spinner.Run"/>).
+/// (<see cref="Acceptance.DesktopTests.AskHotkeyStatus"/>), or a busy program of the test's own (<see cref="Spinner.Run"/>).
 /// </summary>
 [ExcludeFromCodeCoverage(Justification = "The entry point, which xunit would generate")]
 internal static class Program
@@ -50,7 +50,7 @@ internal static class Program
         [Tray.NoticeClickTests.Clicks] => Tray.NoticeClickTests.ClickTwice(),
         [Acceptance.GestureTests.WindowMap] => Acceptance.GestureTests.SayWindowMap(),
         [Acceptance.DesktopTests.HotkeyStatus] => Acceptance.DesktopTests.AskHotkeyStatus(),
-        [Processes.Spinner.Spin] => Processes.Spinner.Run(),
+        [Spinner.Spin, var child] => Spinner.Run(child),
         _ => null,
     };
 }

@@ -8,10 +8,9 @@ namespace Thermi.Tests.Shared;
 /// An OS's own processes, narrowed to the test process, or the one given, and every process it started, so a program busy
 /// elsewhere on the PC never decides what the busiest list first: on Linux the test process also starts the desktops,
 /// whose Shell draws on the CPU, so a test there gives its spinner. Each is listed and ended as the OS does, by a thermi
-/// that is not raised even
-/// where the tests run as administrator, as on a GitHub runner: a test's spinner runs as the person, so its end is the OS's
-/// own there too, and A2 proves a raised thermi keeps every row from an end. Counts the lists, and the times the page let
-/// go of what it read.
+/// that is not raised even where the tests run as administrator, as on a GitHub runner: a test's spinner runs as the
+/// person, so its end is the OS's own there too, and A2 proves a raised thermi keeps every row from an end. Counts the
+/// lists, and the times the page let go of what it read.
 /// </summary>
 internal sealed class OwnProcesses(IProcesses os, int? root = null) : IProcesses
 {
