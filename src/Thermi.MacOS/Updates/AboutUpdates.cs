@@ -33,7 +33,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (!Build.Built || !UpdateSchedule.MayAsk(_asked, now))
+        if (!Build.Built || Line(now, asked: null).Kind is UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
         {
             return;
         }

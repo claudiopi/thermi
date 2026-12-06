@@ -70,10 +70,17 @@ internal sealed partial class OverlayUpdates(ILogger log)
     /// </summary>
     public static async Task RestartAgentAsync(ILogger log)
     {
-        var (exit, said) = await Launchctl.RunAsync(["kickstart", "-k", $"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}"], CancellationToken.None);
-        if (exit != 0)
+        try
         {
-            NotHandedOver(log, LaunchAgents.OverlayLabel, said.Trim());
+            var (exit, said) = await Launchctl.RunAsync(["kickstart", "-k", $"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}"], CancellationToken.None);
+            if (exit != 0)
+            {
+                NotHandedOver(log, LaunchAgents.OverlayLabel, said.Trim());
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            NotHandedOver(log, LaunchAgents.OverlayLabel, ex.Message);
         }
     }
 
