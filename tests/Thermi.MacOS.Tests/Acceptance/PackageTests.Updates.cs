@@ -224,13 +224,15 @@ public sealed partial class PackageTests
         await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
         // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
-        // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
-        // changing on screen, and hands over to the app in place, which writes its lines where the first wrote.
+        // apart as another; the overlay waits for the window to close and hands over to the app in place right after, which
+        // writes its lines where the first wrote, though the person just moved the pointer: well within the three minutes
+        // without input a version ready waits for on Windows.
         Replace(installed, Built.App);
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
+        await Input.MoveAsync(session, main.X + 100, main.Y + 250, cancel);
         window.Kill();
-        await first.WaitForExitAsync(cancel);
+        await first.WaitForExitAsync(cancel).WaitAsync(Bound.Line, TimeProvider.System, cancel);
         var handedOver = await PidsAsync(session, installed, cancel);
         await Traced.NextAsync(first.Error, Traced.Shown, cancel);
         var after = await Screen.CaptureAsync(session, area, cancel);

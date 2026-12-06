@@ -18,7 +18,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 {
     private static readonly MacUpdateBuild Build = MacUpdateBuild.Of(typeof(AboutUpdates).Assembly);
 
-    private readonly AppInPlace _app = AppInPlace.OfThisProcess(time);
+    private readonly AppInPlace _app = AppInPlace.OfThisProcess();
     private DateTimeOffset? _asked;
 
     // Asked once a window, as the rule sets the app's mode to what it is, which each read of About would do again.

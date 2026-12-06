@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using ObjCRuntime;
 using Thermi.Core.Placement;
 using CF = Thermi.Sensors.MacOS.Native.CoreFoundation;
@@ -15,7 +14,7 @@ internal readonly record struct ListedWindow(long Number, int Owner, int Level, 
 /// <summary>
 /// What only CoreGraphics' C functions tell, which .NET's bindings leave out: the windows on the screen, with no permission
 /// asked, each monitor's maker, model and serial numbers, the one switch that lets an app that is never active set the
-/// pointer's shape, and whether there is a window server to show in at all, and the screen locked.
+/// pointer's shape, and whether there is a window server to show in at all.
 /// </summary>
 internal static partial class WindowServer
 {
@@ -85,21 +84,6 @@ internal static partial class WindowServer
 
         Runtime.GetNSObject<NSDictionary>(session, owns: true)?.Dispose();
         return true;
-    }
-
-    /// <summary>Whether the person's screen is locked, as the window server tells its session's own processes.</summary>
-    public static bool Locked()
-    {
-        // Through CoreFoundation, as the windows are: a hand-over waiting for a quiet moment asks each second.
-        var session = CopySession();
-        try
-        {
-            return CF.ToJson(CF.Get(session, "CGSSessionScreenIsLocked"))?.GetValueKind() == JsonValueKind.True;
-        }
-        finally
-        {
-            CF.Release(session);
-        }
     }
 
     private static ListedWindow Of(IntPtr window)

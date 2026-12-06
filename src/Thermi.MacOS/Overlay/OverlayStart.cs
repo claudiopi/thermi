@@ -31,7 +31,7 @@ internal static class OverlayStart
         SayIfNotInstalled(log);
 
         // The app as the overlay starts, which an app the service swaps in after is told apart from.
-        var updates = new OverlayUpdates(time, logs.CreateLogger<OverlayUpdates>());
+        var updates = new OverlayUpdates(logs.CreateLogger<OverlayUpdates>());
         var code = await ThermiLog.RunLoggedAsync(log, async () =>
         {
             using var held = Hold();
