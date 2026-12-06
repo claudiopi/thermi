@@ -36,12 +36,12 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 | Arch | [thermi-linux-x64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-x64.tar.gz) · [thermi-linux-arm64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-arm64.tar.gz) | The steps are in the release notes. |
 | macOS 15 and later, Apple silicon | [thermi-macos-arm64.dmg](https://github.com/claudiopi/thermi/releases/latest/download/thermi-macos-arm64.dmg) | Open it, drag thermi to Applications, and open thermi from Applications, not from the `.dmg`'s window. |
 
-- **Windows builds aren't code-signed yet**, so SmartScreen asks once: **More info**, then **Run anyway**.
+- Windows' files and installers are signed by "Open Source Developer, Claudio Pi", as the [code signing policy](#code-signing-policy) says.
 - The Windows installer is for everyone on the PC: it asks for admin rights once, and installs the sensor service and, with a box it checks for you, PawnIO, the signed, open-source driver that LibreHardwareMonitor uses, which the CPU's temperature and power need. Without admin rights, take [thermi-x64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-x64-user.msi) or [thermi-arm64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-arm64-user.msi), for you alone. It reads less: no CPU temperature, power or clocks, board fans, drive health or FPS.
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: once a day it asks GitHub for the latest release, and its menus and About say when a newer one is out, which you download and install over the old one. The installer's box "Check for updates automatically" turns that ask off, and a later release's own checks, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
+- thermi doesn't update itself yet: once a day it asks GitHub for the latest release, and its menus and About say when a newer one is out, which you download and install over the old one. The installer's box "Check for updates automatically" turns that ask off, and a later release's own checks, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
 - To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux; a Mac's steps are [below](#on-a-mac). Your settings stay, and on Windows so does the PawnIO driver, with its own entry in Installed apps: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
@@ -100,12 +100,11 @@ On a Mac, press Add to PATH in the settings window first, or name it by its path
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
 - On Linux, the FPS of OpenGL games, of games in Steam's Flatpak or Snap, and of any game on Hyprland.
 - On a Mac, what [On a Mac](#on-a-mac) lists.
-- Code signing: until then, SmartScreen asks once.
 
 ## Roadmap
 
 - Real vs generated FPS
-- A signed installer with silent updates
+- Silent updates on every OS
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
 
@@ -124,7 +123,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 ## Code signing policy
 
-thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Until the first release signed so, the files on GitHub's releases are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple, so Gatekeeper opens it as any app from the internet, with no warning that it cannot check it.
+thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Releases before 0.10 are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple, so Gatekeeper opens it as any app from the internet, with no warning that it cannot check it.
 
 | Role | Who |
 | --- | --- |
