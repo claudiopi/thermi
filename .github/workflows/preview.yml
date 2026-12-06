@@ -1,6 +1,6 @@
 name: "🧪 Preview · a GitHub release of every package"
 
-# A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, with updates off,
+# A GitHub pre-release to try a build on a PC by hand (docs/RELEASES.md): the MSIs for x64 and Arm64, with updates off but where a release's channel is on,
 # signed on Living when a tag's run has thermi's certificate (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md),
 # the Linux packages of both processors, packed with a key of the run's own and no repository, so nothing updates them,
 # and the Mac's .dmg and the same app zipped, signed with thermi's Developer ID and notarized, or ad hoc in a preview where
@@ -8,7 +8,8 @@ name: "🧪 Preview · a GitHub release of every package"
 # its branch's head as Directory.Build.props' version with -preview.<run>, or with dry_run only writes the notes to the
 # run's summary. A tag v<major>.<minor>.<patch> makes the same files GitHub's latest release instead, for Windows, Linux
 # and macOS, the Mac's notarized or the run fails, each also under a name with no version, which
-# /releases/latest/download/<name> links to.
+# /releases/latest/download/<name> links to; each platform whose update channel is on builds as its channel's, which
+# .github/workflows/release.yml then publishes to stable (docs/adr/0041-each-platform-releases-on-its-own.md).
 on:
   push:
     tags: ['v*-preview*', 'v[0-9]+.[0-9]+.[0-9]+']
@@ -39,6 +40,9 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       stable: ${{ steps.version.outputs.stable }}
       signed: ${{ steps.signed.outputs.signed }}
+      windows: ${{ steps.gates.outputs.windows || 'false' }}
+      mac: ${{ steps.gates.outputs.mac || 'false' }}
+      linux: ${{ steps.gates.outputs.linux || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,6 +79,19 @@ jobs:
           $why = if ($env:TAG -ne 'true') { 'only a tag''s run signs' } else { 'the repository has no THERMI_SIGNING_CERT, which docs/RELEASES.md says how to set up' }
           "::notice::The Windows files go out unsigned: $why."
           "The Windows files go out unsigned: $why." >> $env:GITHUB_STEP_SUMMARY
+      # A release's platforms whose update channel is on, which it builds as their channel's.
+      - id: gates
+        if: github.event_name == 'push' && steps.version.outputs.stable == 'true'
+        shell: pwsh
+        env:
+          THERMI_UPDATES_FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          THERMI_UPDATES_SIGNERS: ${{ vars.THERMI_UPDATES_SIGNERS }}
+          THERMI_UPDATES_RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
+          THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
+          THERMI_SIGNING_CERT: ${{ vars.THERMI_SIGNING_CERT }}
+          THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+          THERMI_CHANNELS: ${{ vars.THERMI_CHANNELS }}
+        run: ./scripts/release-gates.ps1
 
   build:
     name: 🏗️ Build · ${{ matrix.processor }}
@@ -98,10 +115,18 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           PROCESSOR: ${{ matrix.processor }}
+          CHANNEL: ${{ needs.version.outputs.windows }}
+          FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          SIGNERS: ${{ vars.THERMI_UPDATES_SIGNERS }}
+          RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
+          BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
           . ./scripts/publish.ps1
+          # A release's build points at Windows' channel once it is on, as release.yml's does, and is then what it publishes.
+          $from, $keys, $signers = '', '', ''
+          if ($env:CHANNEL -eq 'true') { $from, $keys, $signers = $env:FROM, (Save-ChannelKeys $env:RELEASE_PUB $env:BACKUP_PUB), $env:SIGNERS }
           # Every build here, a tag's or one run by hand to test it, tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
-          Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION -TellsReleases
+          Publish-Thermi "artifacts/preview-$env:PROCESSOR" $env:PROCESSOR $env:VERSION $from $keys $signers -TellsReleases
           if (-not (Test-Metadata "artifacts/preview-$env:PROCESSOR" 'ThermiTellsReleases')) { throw 'The release build does not tell of newer releases.' }
           Assert-NoCrashTest "artifacts/preview-$env:PROCESSOR"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -230,12 +255,19 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CHANNEL: ${{ needs.version.outputs.mac }}
+          FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
+          BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
           $signed = [bool]$env:MACOS_CERT_P12
           if (-not $signed -and $env:STABLE -eq 'true') { '::error::A release''s Mac app goes out notarized: the repository has no MACOS_CERT_P12.'; exit 1 }
           if (-not $signed) { '::notice::The Mac''s app goes out signed ad hoc: the repository has no MACOS_CERT_P12.' }
           "signed=$signed".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out -TellsReleases @(if ($signed) { '-DeveloperId' })
+          # A release's app points at the Mac's channel once it is on, as release.yml's does, and is then what it publishes.
+          . ./scripts/publish.ps1
+          $channel = @(if ($env:CHANNEL -eq 'true') { '-UpdatesFrom', "$($env:FROM)macos/", '-UpdatesKeys', (Save-ChannelKeys $env:RELEASE_PUB $env:BACKUP_PUB) })
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -Output out -TellsReleases @(if ($signed) { '-DeveloperId' }) @channel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh
@@ -274,9 +306,13 @@ jobs:
           STABLE: ${{ needs.version.outputs.stable }}
           SIGNED: ${{ needs.version.outputs.signed }}
           MAC_SIGNED: ${{ needs.macos.outputs.signed }}
+          WINDOWS: ${{ needs.version.outputs.windows }}
+          MAC: ${{ needs.version.outputs.mac }}
         run: |
           $stable = $env:STABLE -eq 'true'
           $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' }) + @(if ($env:MAC_SIGNED -eq 'true') { '-MacSigned' })
+          $updates = @(if ($env:WINDOWS -eq 'true') { 'Windows' }) + @(if ($env:MAC -eq 'true') { 'macOS' })
+          if ($updates) { $kind += '-Updates', ($updates -join ', ') }
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           @("## $($stable ? '🚀' : '🧪') thermi $($env:TAG.Substring(1))", '') + (Get-Content notes.md) | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -326,3 +362,23 @@ jobs:
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "Published [$env:TAG]($env:GITHUB_SERVER_URL/$env:GH_REPO/releases/tag/$env:TAG)." >> $env:GITHUB_STEP_SUMMARY
+
+  # A release's update channels: release.yml publishes these same files to the stable channel of each platform whose
+  # channel is on, once GitHub's release holds them, so no PC is offered a version with no release.
+  channels:
+    name: 📡 Update channels
+    needs: [version, publish]
+    if: >-
+      ${{ !cancelled() && needs.publish.result == 'success' && needs.version.outputs.stable == 'true' &&
+      (needs.version.outputs.windows == 'true' || needs.version.outputs.mac == 'true' || needs.version.outputs.linux == 'true') }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      windows: ${{ needs.version.outputs.windows == 'true' }}
+      mac: ${{ needs.version.outputs.mac == 'true' }}
+      linux: ${{ needs.version.outputs.linux == 'true' }}
+    secrets: inherit
