@@ -35,6 +35,32 @@ internal static class WindowPage
         }
         """;
 
+    // Whether the app of a pid's front window shows a text that is the one given, looked at every tenth of a second until it
+    // does, as the page draws what the app answered a moment after.
+    private const string Shows = """
+        function run([pid, text, tries]) {
+          const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
+          for (let left = Number(tries); left > 0; left--) {
+            if (app.windows[0].entireContents().some(each => each.role() === 'AXStaticText' && each.value() === text)) { return 'shown'; }
+            delay(0.1);
+          }
+          return 'not shown';
+        }
+        """;
+
+    /// <summary>
+    /// Whether the window of <paramref name="pid"/> shows <paramref name="text"/> as a person reads it, within the bound of
+    /// a line.
+    /// </summary>
+    public static async Task<bool> ShowsAsync(OwnSession session, int pid, string text, CancellationToken cancel)
+    {
+        var script = Path.Combine(session.Temporary, "shows.js");
+        await File.WriteAllTextAsync(script, Shows, cancel).ConfigureAwait(false);
+        var found = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}", text, $"{Bound.LineSeconds}0"], cancel: cancel)
+            .ConfigureAwait(false);
+        return found.Exit == 0 ? found.Out.Trim() == "shown" : throw new InvalidOperationException($"The page could not be read: {found.Error}");
+    }
+
     /// <summary>
     /// Where the button whose name starts with <paramref name="name"/> shows in the window of <paramref name="pid"/>, for a
     /// person's click, which also takes the focus, as pressing it through the accessibility does not.

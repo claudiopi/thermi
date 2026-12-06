@@ -287,6 +287,20 @@
       "description": "Given thermi registered in a session made for tests and its settings window opened from the Finder as the overlay runs, when thermi unregister runs, then the window ends with every other process of thermi's.",
       "check": "UnregisterEndsTheWindowOnMacOS",
       "passes": false
+    },
+    {
+      "id": "A42",
+      "covers": ["R3"],
+      "description": "Given a session made for tests with an overlay running from the installed app, when the person moves the app to the Trash, then the overlay keeps showing through the seconds in which it would hand over, and starts nothing in its place.",
+      "check": "TheOverlayStaysWhenItsAppIsGoneOnMacOS",
+      "passes": true
+    },
+    {
+      "id": "A43",
+      "covers": ["R3"],
+      "description": "Given a build with an update channel installed in an Applications folder the person cannot write, when the person opens About in its settings window, then About says why the app takes no update.",
+      "check": "AboutSaysWhyAnAppThePersonCannotWriteTakesNoUpdate",
+      "passes": true
     }
   ]
 }

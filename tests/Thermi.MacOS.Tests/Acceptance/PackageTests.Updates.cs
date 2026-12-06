@@ -293,11 +293,11 @@ public sealed partial class PackageTests
 
     private sealed record AppZip(string Path, long Size, string Sha);
 
-    // The build's app, as the person installed it, in the session's own Applications.
-    private static async Task<string> InstallAsync(OwnSession session, CancellationToken cancel)
+    // The build's app, or another the build made, as the person installed it, in the session's own Applications.
+    private static async Task<string> InstallAsync(OwnSession session, CancellationToken cancel, string? app = null)
     {
         var installed = Path.Combine(Directory.CreateDirectory(Path.Combine(session.Home, "Applications")).FullName, "thermi.app");
-        var copied = await session.RunAsync("ditto", [Built.App, installed], cancel: cancel);
+        var copied = await session.RunAsync("ditto", [app ?? Built.App, installed], cancel: cancel);
         return copied.Exit == 0 ? installed : throw new InvalidOperationException($"ditto copied no app: {copied.Error}");
     }
 
