@@ -14,26 +14,24 @@ namespace Thermi.MacOS.Tests.Acceptance;
 
 /// <summary>
 /// The busiest processes on a Mac (<c>docs/specs/015-processes/spec.md</c>, R1, R2, R3, R5, R6 and R15): a click on the CPU
-/// pill, the settings window's page it opens, an end chosen in it, and its button to Activity Monitor.
+/// pill, the settings window's page it opens, an end chosen in it, and the Mac's own monitor it names.
 /// </summary>
 /// <remarks>
 /// The page's side is what answers its bridge, <see cref="WindowProcesses"/> on the Mac's own listing through libproc, in
 /// the test's process; the listing is narrowed to the test process and what it started, so a program busy elsewhere on the
 /// Mac never decides what comes first. thermi itself, in a session made for tests, shows the click opening the window on
-/// the page, and the page's button opening Activity Monitor, which comes in front in that session alone. Left to the release
-/// check "The busiest processes": the page drawing its rows, its line that only the person's own are read, and its dialog,
-/// whose "End" the test calls as the page's confirmed one does.
+/// the page by CPU, as the overlay starts it. Left to the release check "The busiest processes": the page drawing its rows,
+/// its line that only the person's own are read, and its dialog, whose "End" the test calls as the page's confirmed one
+/// does; and Activity Monitor opened from the page's button, which only AppKit opens: System Events never reads the page's
+/// button, as the page draws its rows again each second, faster than it walks them.
 /// </remarks>
 public sealed class BusiestTests
 {
-    // Where Activity Monitor's program is, inside its app.
-    private const string MonitorProgram = "/Activity Monitor.app/Contents/MacOS/Activity Monitor";
-
     private static readonly ValueFormat Format = new(Texts.English, CultureInfo.InvariantCulture);
 
-    // The page lists the spinner first by CPU at a core's share, says only the person's own processes are read, and its
-    // "End" ends the spinner and its child. Then a single click on the CPU pill opens the window on the busiest page by CPU,
-    // which shows its button to Activity Monitor, and the button opens it.
+    // The page lists the spinner first by CPU at a core's share, says only the person's own processes are read, names
+    // Activity Monitor for its button, and its "End" ends the spinner and its child. Then a single click on the CPU pill
+    // opens the window on the busiest page by CPU.
     [Fact(Timeout = Bound.Test)]
     public async Task AClickOnTheCpuPillShowsTheBusiestOnAMac()
     {
@@ -55,21 +53,17 @@ public sealed class BusiestTests
         await shown;
         var window = (await mac.Session.RunAsync("pgrep", ["-P", $"{thermi.Id}", "-x", "thermi"], cancel: cancel)).Out.Trim();
         var args = (await mac.Session.RunAsync("ps", ["-o", "args=", "-p", window], cancel: cancel)).Out;
-        var pid = int.Parse(window, CultureInfo.InvariantCulture);
-        var open = Texts.English.Of(SystemMonitor.ActivityMonitor);
-        await WindowPage.CenterAsync(mac.Session, pid, open, cancel);
 
         Assert.Contains(" --processes cpu", args, StringComparison.Ordinal);
-        await OpensActivityMonitorAsync(mac, thermi, () => WindowPage.PressAsync(mac.Session, pid, open, cancel), cancel);
     }
 
     // The page on the Mac's processes, as the window's bridge asks it: by CPU twice, a second of the spinner's apart, then
-    // the spinner's "End".
+    // the spinner's "End"; its monitor opens as the host's does, which only AppKit does.
     private static async Task ThePageListsAndEndsTheSpinnerAsync(OwnSession session, CancellationToken cancel)
     {
         using var spinner = await Spinner.StartAsync(session, cancel);
         var clock = new SteppedClock();
-        var page = new WindowProcesses(new OwnProcesses(new MacProcesses()), clock, NullLogger.Instance);
+        var page = new WindowProcesses(new OwnProcesses(new MacProcesses { OpensMonitor = () => { } }), clock, NullLogger.Instance);
 
         _ = page.View(ProgramSort.Cpu, Format);
         await spinner.SpinASecondAsync(cancel);
@@ -83,43 +77,7 @@ public sealed class BusiestTests
         Assert.True(first.Cpu >= 99.0 / Environment.ProcessorCount, $"The spinner had {first.Cpu} % of the Mac's CPU.");
         Assert.Equal(byCpu.Programs.Select(row => row.Cpu).OrderDescending(), byCpu.Programs.Select(row => row.Cpu));
         Assert.Equal(0, ended);
-    }
-
-    // What presses the page's button opens Activity Monitor, in front, looked at once a second of thermi's, as Launch
-    // Services tells a program of plain .NET of no app's start; one opened by the test is ended after, whatever came of it.
-    private static async Task OpensActivityMonitorAsync(TestMac mac, SessionProcess thermi, Func<Task> press, CancellationToken cancel)
-    {
-        var processes = new MacProcesses();
-        var front = 0;
-        List<ListedProcess> Monitors()
-        {
-            return [.. processes.List().Processes.Where(process => process.Path?.EndsWith(MonitorProgram, StringComparison.Ordinal) == true)];
-        }
-
-        var before = Monitors().Select(monitor => monitor.Id).ToHashSet();
-        bool Opened()
-        {
-            return Monitors().Exists(monitor => !before.Contains(monitor.Id) || monitor.Id == front);
-        }
-
-        try
-        {
-            await press();
-            for (var second = 0; second < Bound.Line.TotalSeconds && !Opened(); second++)
-            {
-                await TestMac.PaintedAsync(thermi, cancel);
-                front = await Screen.FrontAsync(mac.Session, cancel);
-            }
-
-            Assert.True(Opened(), $"Activity Monitor did not open in {Bound.Line.TotalSeconds:0} s.");
-        }
-        finally
-        {
-            foreach (var opened in Monitors().Where(monitor => !before.Contains(monitor.Id)))
-            {
-                _ = processes.End(opened);
-            }
-        }
+        Assert.Equal(SystemMonitor.ActivityMonitor, page.Monitor);
     }
 
     /// <summary>A clock that moves only when the test steps it, so a share of the CPU is over the second the test says.</summary>
@@ -140,6 +98,8 @@ public sealed class BusiestTests
         public HostOs Os => mac.Os;
 
         public bool Raised => mac.Raised;
+
+        public SystemMonitor? Monitor => mac.Monitor;
 
         public ProcessListing List()
         {
