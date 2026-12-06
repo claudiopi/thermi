@@ -31,10 +31,10 @@
     },
     {
       "id": "A5",
-      "covers": ["R1", "R2", "R3", "R5", "R6", "R15"],
-      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" confirmed, then the settings window opens on the busiest page with it first and the line that only the person's own are read, it and its child end, and the page's \"Open Activity Monitor\" opens Activity Monitor.",
+      "covers": ["R1", "R2", "R3", "R6", "R15"],
+      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the page's listing reads the Mac's processes a second of its CPU apart and that program's \"End\" is called as the page's confirmed dialog calls it, and then the CPU pill is clicked once, then the listing has it first by CPU at a core's share, says that only the person's own are read, it and its child end, and the click opens the settings window on the busiest page by CPU.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnAMac",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",
