@@ -103,7 +103,7 @@ public sealed class BusiestTests
         Assert.Equal((Spinner.Program, null, 0), (first.Name, first.Kept, left));
         Assert.True(first.Cpu >= 99.0 / Environment.ProcessorCount, $"The spinner had {first.Cpu} % of the PC's CPU.");
         Assert.Equal(byCpu.Programs.Select(row => row.Cpu).OrderDescending(), byCpu.Programs.Select(row => row.Cpu));
-        Assert.Equal([spinner.Id, spinner.Child], new[] { spinner.Id, spinner.Child }.Where(id => Logged(lines, id)));
+        Assert.True(Logged(lines, spinner.Id) && Logged(lines, spinner.Child), $"The log said: {string.Join(" | ", lines)}");
     }
 
     // A system monitor of the test's own under the name <paramref name="name"/>, in a folder of its own: started, it writes
