@@ -7,7 +7,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --max-warnings 0 .",
     "preview": "vite preview --port 4175 --strictPort",
-    "test:unit": "vitest run --dir tests",
+    "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "deploy": "npm run build && wrangler d1 migrations apply thermi-admin --remote && wrangler deploy"
   },

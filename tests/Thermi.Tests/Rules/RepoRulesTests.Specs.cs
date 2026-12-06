@@ -11,6 +11,8 @@ public sealed partial class RepoRulesTests
 {
     private static readonly string WebApp = Path.Combine("src", "Thermi.Settings.Web") + Path.DirectorySeparatorChar;
 
+    private static readonly string AdminApp = Path.Combine("src", "Thermi.Admin") + Path.DirectorySeparatorChar;
+
     [Fact]
     public void SpecsAreContractsThatHold()
     {
@@ -124,17 +126,20 @@ public sealed partial class RepoRulesTests
             step.GetProperty("description").GetString() ?? ""))];
     }
 
-    // The settings window's tests are Playwright's, titled as one PascalCase word so a step names them as it names a .NET test.
+    // The settings window's tests are Playwright's, and the owner's dashboard's Playwright's and Vitest's, each titled as one
+    // PascalCase word so a step names them as it names a .NET test.
     private static IEnumerable<string> PlaywrightTitles() =>
         RepoFiles([".ts", ".tsx"])
-            .Where(path => Relative(path).StartsWith(WebApp, StringComparison.Ordinal)
-                && (path.EndsWith(".spec.ts", StringComparison.Ordinal) || path.EndsWith(".spec.tsx", StringComparison.Ordinal)))
+            .Where(path => (Relative(path).StartsWith(WebApp, StringComparison.Ordinal)
+                    && (path.EndsWith(".spec.ts", StringComparison.Ordinal) || path.EndsWith(".spec.tsx", StringComparison.Ordinal)))
+                || (Relative(path).StartsWith(AdminApp, StringComparison.Ordinal)
+                    && (path.EndsWith(".spec.ts", StringComparison.Ordinal) || path.EndsWith(".test.ts", StringComparison.Ordinal))))
             .SelectMany(path => PlaywrightTest().Matches(File.ReadAllText(path)).Select(match => match.Groups["name"].Value));
 
     // A Playwright test, like "test('TheChartShows', ...", also when it waits behind skip, fail or its not-yet-written
-    // marker, or a table of cases under one describe of that name.
+    // marker, or a table of cases under one describe of that name, Playwright's or Vitest's.
     [GeneratedRegex(
-        @"\btest(\.(skip|fixme|fail|describe))?\(\s*(?<quote>['""`])(?<name>[A-Z]\w+)\k<quote>\s*,",
+        @"\b(test(\.(skip|fixme|fail|describe))?|describe)\(\s*(?<quote>['""`])(?<name>[A-Z]\w+)\k<quote>\s*,",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PlaywrightTest();

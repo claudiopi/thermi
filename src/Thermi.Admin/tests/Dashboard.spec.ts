@@ -25,7 +25,10 @@ async function faults(page: Page, summary: Summary): Promise<string[]> {
       const overflowing = await page.evaluate(() =>
         [document.documentElement, ...document.querySelectorAll('main *')]
           .filter((element) => element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== 'auto')
-          .map((element) => `${element.tagName} ${element.getAttribute('aria-labelledby') ?? element.closest('[aria-labelledby]')?.getAttribute('aria-labelledby') ?? ''} ${element.scrollWidth} > ${element.clientWidth}`),
+          .map((element) => {
+            const card = element.getAttribute('aria-labelledby') ?? element.closest('[aria-labelledby]')?.getAttribute('aria-labelledby') ?? '';
+            return `${element.tagName} ${card} ${element.scrollWidth} > ${element.clientWidth}`;
+          }),
       );
       found.push(...overflowing.map((tag) => `${at}: a ${tag} overflows`));
       await page.evaluate(axe);

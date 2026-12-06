@@ -3,7 +3,8 @@
 .SYNOPSIS
     The one quality check: restore, format, Release build, the third-party notices, the test-count ratchet, tests, the
     coverage floors of Thermi.Tests' projects and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
-    dead code and the page's tests with axe, its type check in its build.
+    dead code and the page's tests with axe, its type check in its build; and the owner's dashboard, which ships to no user:
+    its build with its type check, lint, unit tests and its page's tests with axe.
     Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half and the page's side by side
     and the steps that need nothing of each other at once; -Full runs every step. The CI runs every step of this same
     script, each part in a job of its own, the parts a pull request's change can affect (scripts/ci-plan.ps1), so nothing
@@ -22,8 +23,9 @@ param(
     # that run in parallel, and those that run alone. On Linux it is LinuxCore and Linux: Thermi.Tests and the Linux tests;
     # the page's half runs there only as Web, its tests in Chromium and in WebKit, where on Windows they run in the Edge
     # that Windows ships. On a Mac it is MacCore and MacOS: Thermi.Tests, and the macOS tests with thermi.app's build. The
-    # CI runs each part in a job of its own.
-    [ValidateSet('All', 'DotNet', 'Core', 'Windows', 'WindowsAlone', 'Web', 'LinuxCore', 'Linux', 'MacCore', 'MacOS')]
+    # CI runs each part in a job of its own. Admin is the owner's dashboard, src/Thermi.Admin, on any OS: its page's tests run
+    # in the Edge that Windows ships, and elsewhere in Playwright's Chromium.
+    [ValidateSet('All', 'DotNet', 'Core', 'Windows', 'WindowsAlone', 'Web', 'Admin', 'LinuxCore', 'Linux', 'MacCore', 'MacOS')]
     [string]$Part = 'All',
     # Every step, as the CI runs them, whatever the change.
     [switch]$Full,
@@ -41,9 +43,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $results = Join-Path $root 'TestResults'
 $web = Join-Path $root 'src' 'Thermi.Settings.Web'
+$admin = Join-Path $root 'src' 'Thermi.Admin'
 $appResults = Join-Path $results 'app'
 $everything = $Ci -or $Full
-$half = if ($Part -eq 'Web') { 'web' } else { 'dotnet' }
+$half = @{ Web = 'web'; Admin = 'admin' }[$Part] ?? 'dotnet'
 # Each OS builds its own projects: the Windows ones target Windows, the Linux tests start what only Linux has, and the
 # macOS ones build with Xcode.
 if (-not $IsLinux -and $Part -in 'LinuxCore', 'Linux') { throw "-Part $Part runs on Linux." }
@@ -290,6 +293,34 @@ function Invoke-Web {
     }
 }
 
+# The admin's half, of the same check, in a process of its own beside the others from the start, as it needs nothing of
+# them; its lines print as they come.
+function Start-AdminHalf {
+    $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $arguments = @('-NoProfile', '-File', $PSCommandPath, '-Part', 'Admin', '-Base', $Base, '-FromCheck') + @(if ($Full) { '-Full' })
+    foreach ($each in $arguments) { $start.ArgumentList.Add($each) }
+    $start.UseShellExecute = $false
+    $script:adminHalf = [Diagnostics.Process]::Start($start)
+}
+
+# The owner's dashboard's checks, each an npm script of src/Thermi.Admin: its build, which type-checks it, beside its lint,
+# unit tests and test count, then its page's tests. The CI's job installs it before, and Playwright's browser with it.
+function Invoke-Admin {
+    $installed = Join-Path $admin 'node_modules' '.package-lock.json'
+    if (-not (Test-Path $installed) -or
+        (Get-Item (Join-Path $admin 'package-lock.json')).LastWriteTimeUtc -gt (Get-Item -Force $installed).LastWriteTimeUtc) {
+        Invoke-Step 'admin install' { npm ci --prefix $admin --ignore-scripts --no-audit --no-fund }
+    }
+    $npm = 'npm', 'run', '--prefix', $admin
+    Invoke-Together @(
+        New-Step 'admin typecheck and build' ($npm + 'build')
+        New-Step 'admin lint' ($npm + 'lint')
+        New-Step 'admin unit tests' ($npm + 'test:unit')
+        New-Step 'admin test count' 'pwsh', '-NoProfile', '-File', 'scripts/test-count.ps1', '-Part', 'Admin'
+    )
+    Invoke-Step 'admin page tests' { npm run test:e2e --prefix $admin }
+}
+
 # Whether the page's dist is newer than everything it builds from, as thermi's .NET build tells.
 function Test-PageBuilt {
     $index = Join-Path $web 'dist' 'index.html'
@@ -306,10 +337,14 @@ try {
         Remove-Item $results -Recurse -Force -ErrorAction SilentlyContinue
     }
     $tree = if (-not $Ci) { Get-WorkTree }
+    if ($Part -eq 'All' -and $IsWindows) { Start-AdminHalf }
     $scope = Get-HalfScope $tree
     if (-not $everything) { Write-Host (Format-Scope $scope $half) }
     if ($half -eq 'web') {
         if ($scope.Web) { Invoke-Web }
+    }
+    elseif ($half -eq 'admin') {
+        if ($scope.Admin) { Invoke-Admin }
     }
     elseif (-not $IsWindows) {
         if ($scope.CoreTests) { Invoke-Unix $scope }
@@ -321,17 +356,18 @@ try {
         $script:buildsPage = $false
         Start-WebHalf
     }
-    if (-not $Ci -and $Part -in 'All', 'DotNet', 'Web') { Save-Green $half (Get-CheckedTree $tree (Get-WorkTree)) }
-    if ($webHalf) {
-        $webHalf.WaitForExit()
-        if ($webHalf.ExitCode -ne 0) { exit 1 }
+    if (-not $Ci -and $Part -in 'All', 'DotNet', 'Web', 'Admin') { Save-Green $half (Get-CheckedTree $tree (Get-WorkTree)) }
+    foreach ($other in @($webHalf, $adminHalf) | Where-Object { $_ }) {
+        $other.WaitForExit()
+        if ($other.ExitCode -ne 0) { exit 1 }
     }
 }
 finally {
-    if ($webHalf -and -not $webHalf.HasExited) { $webHalf.WaitForExit() }
+    foreach ($other in @($webHalf, $adminHalf) | Where-Object { $_ -and -not $_.HasExited }) { $other.WaitForExit() }
     if (-not $Ci) { Exit-Check }
     $titles = @{
         All = 'Check'; DotNet = '.NET'; Core = 'Build and Thermi.Tests'; Windows = 'Windows tests'; WindowsAlone = 'Windows tests alone'; Web = 'Settings page'
+        Admin = "Owner's dashboard"
         LinuxCore = 'Thermi.Tests on Linux'; Linux = 'Linux tests'; MacCore = 'Thermi.Tests on macOS'; MacOS = 'macOS tests'
     }
     Write-Summary $titles[$Part] $Part

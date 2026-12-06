@@ -25,8 +25,11 @@ $ci = Get-Content (Join-Path $root '.github' 'workflows' 'ci.yml') -Raw
 $everyJob = @([regex]::Matches($ci.Substring($ci.IndexOf("`njobs:", [StringComparison]::Ordinal)), '(?m)^  ([\w-]+):[ \t]*(#.*)?\r?$') |
     ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin 'plan', 'pr-title', 'ci-gate' })
 # Docs are read by the repo rules, which Thermi.Tests runs on Windows and on Linux, whose file system alone tells a cited
-# path's case; and by the test count, which reads each spec's budget, each half in Core's and the page's job.
-$docsJobs = @('core', 'linux-core', 'web', 'security', 'stats')
+# path's case; and by the test count, which reads each spec's budget, each half in Core's, the page's and the admin's job.
+$docsJobs = @('core', 'linux-core', 'web', 'admin', 'security', 'stats')
+# The owner's dashboard ships to no user and no other project reads it: its own job checks it, and the repo rules, which
+# read its files as every file, on Linux, whose file system alone tells a cited path's case.
+$adminJobs = @('admin', 'linux-core', 'security', 'stats')
 # The page runs in every OS's settings window, in the installers and the .dmg a person tries, and Thermi.Tests replays its
 # oracles: every job runs, but the Linux and macOS tests marked to show no page (scripts/check.ps1 -PageOnly), and
 # Thermi.Tests on macOS, which ci.yml skips.
@@ -49,16 +52,17 @@ $platformJobs = @{ linux = @('linux'); macos = @('macos', 'macos-app'); windows 
 # loss: a change to ci.yml runs every job its own file lists.
 if (-not $everyJob) { throw 'The plan reads no job in .github/workflows/ci.yml.' }
 
-# What a pull request's file needs: docs, the page, the OSes whose code alone it is, or everything. Markdown outside
-# src/ is read by the repo rules alone, but the notices, which their own check reads; a project's README may be packed,
-# as the SDK's is; the test count is checked in Core's and the page's jobs, and the AppKit tests' entry in the macOS
-# one, as they build on a Mac alone. A file of one OS's code stays everything when it is a project's, or when the
+# What a pull request's file needs: docs, the page, the admin, the OSes whose code alone it is, or everything. Markdown
+# outside src/ is read by the repo rules alone, but the notices, which their own check reads; a project's README may be
+# packed, as the SDK's is; the test count is checked in Core's, the page's and the admin's jobs, and the AppKit tests'
+# entry in the macOS one, as they build on a Mac alone. A file of one OS's code stays everything when it is a project's, or when the
 # projects' references say it reaches Thermi.Tests or another OS's tests (scripts/check-scope.ps1), as a shared
 # project's does.
 function Get-FileScope([string]$File) {
     if ($File -eq 'tests/test-count.json') { return 'macos' }
     if ($File -like '*.md' -and $File -notlike 'src/*' -and -not (Test-Like $File $notices)) { return 'docs' }
     if ($File.StartsWith($page, [StringComparison]::Ordinal)) { return 'page' }
+    if ($File.StartsWith($admin, [StringComparison]::Ordinal)) { return 'admin' }
     # A project's own file says what it compiles of another OS's, and links it no longer names would go unseen.
     if ($File -like '*.csproj') { return 'all' }
     $platforms = @($platformFiles.Keys | Where-Object { Test-Like $File $platformFiles[$_] })
@@ -70,19 +74,22 @@ function Get-FileScope([string]$File) {
     $platforms
 }
 
-# Docs, the page, everything, or the OSes whose code alone it changed, by name, as in linux,macos.
+# Docs, the page, the admin, everything, or the OSes whose code alone it changed, by name, as in linux,macos. The admin's
+# job runs with docs' jobs, so the admin with docs or an OS's code is theirs.
 function Get-PullRequestScope([string[]]$Files) {
     $scopes = @($Files | ForEach-Object { Get-FileScope $_ } | Select-Object -Unique)
     $platforms = @($scopes | Where-Object { $_ -in $platformFiles.Keys })
     if ($scopes -contains 'all' -or -not $Files -or ($scopes -contains 'page' -and $platforms)) { 'all' }
     elseif ($scopes -contains 'page') { 'page' }
     elseif ($platforms) { ($platforms | Sort-Object) -join ',' }
-    else { 'docs' }
+    elseif ($scopes -contains 'docs') { 'docs' }
+    else { 'admin' }
 }
 
 function Get-Jobs([string]$Scope, [bool]$PullRequest) {
     $jobs = switch -Regex ($Scope) {
         '^docs$' { $docsJobs }
+        '^admin$' { $adminJobs }
         '^page$' { $pageJobs }
         # The run that checked the same tree stands for this one; the dashboard shows its results.
         '^none$' { @('stats') }
@@ -111,7 +118,7 @@ function Get-CheckedRun([string]$Sha) {
     if ($checked.base -ne 'main' -or $checked.tree -ne $tree) {
         return Skip "$($last.html_url) checked tree $($checked.tree) on $($checked.base), and main holds $tree"
     }
-    # A run of docs, of the page or of some OSes' code alone checked only what they reach: the rest stands on main's commit before, whose own
+    # A run of docs, of the page, of the admin or of some OSes' code alone checked only what they reach: the rest stands on main's commit before, whose own
     # last run must have passed, or a break it had would look mended.
     if ($checked.scope -ne 'all') {
         $parent = git -C $root rev-parse "$Sha^"

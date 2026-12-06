@@ -1,8 +1,8 @@
 name: "✅ CI · PRs and pushes to main"
 
 # The steps of scripts/check.ps1 in jobs that run side by side, as its first job plans (scripts/ci-plan.ps1): a pull
-# request that changes docs, the page or some OSes' own code alone runs only the jobs that read them, a push to main whose tree a pull
-# request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
+# request that changes docs, the page, the owner's dashboard or some OSes' own code alone runs only the jobs that read them, a push to
+# main whose tree a pull request's run already checked green, all of it or on main's green run before, runs nothing again but the dashboard, and
 # anything else, a Stress round among them, runs every job.
 # The one required check, CI gate, passes only when each job the plan ran passed and every other was skipped.
 on:
@@ -846,6 +846,41 @@ jobs:
       - run: npm run build
       - run: npx playwright test
 
+  # The owner's dashboard, src/Thermi.Admin, which ships to no user: its build with its type check, lint, unit tests, the
+  # test count and its page's tests with axe, in the Chromium of the version it pins.
+  admin:
+    name: 📈 Owner's dashboard · Vitest + Playwright
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'admin')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The ratchet compares tests/test-count.json with the commit before: on a pull request, its base branch's. A pull
+          # request's run is GitHub's merge of it into that branch, whose raise passes when a commit of the pull request made it
+          # alone, which only the whole history shows.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Thermi.Admin/package-lock.json
+      # Installed before the check, which then installs nothing again, so Playwright downloads the browser of its own version.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: src/Thermi.Admin
+      - run: npx playwright install --with-deps chromium
+        working-directory: src/Thermi.Admin
+      - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Admin
+      # What the job measured, for the 📊 Stats dashboard.
+      - if: always() && !inputs.round
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-admin
+          path: TestResults/stats
+          if-no-files-found: ignore
+
   # The MSIs of this build for both processors, unsigned and with updates off, so a change that breaks one fails here and
   # not at a release: each carries the custom actions' DLL of its own processor.
   msi:
@@ -948,7 +983,7 @@ jobs:
   stats:
     name: 📊 Stats dashboard
     if: ${{ !cancelled() && !inputs.round }}
-    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, admin, msi, pr-title, security]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1012,7 +1047,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: ${{ always() && !inputs.round }}
-    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, msi, pr-title, security, stats]
+    needs: [plan, core, windows, windows-alone, linux-core, linux, macos, macos-app, web, web-linux, admin, msi, pr-title, security, stats]
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:

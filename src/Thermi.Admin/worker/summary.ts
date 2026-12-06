@@ -28,7 +28,12 @@ export const shapes: CardShape[] = [
   {
     id: 'github',
     title: 'GitHub',
-    lines: [total('Stars', 'stars'), total('Downloads', 'downloads.windows', 'downloads.macos', 'downloads.linux'), daily('Views', 'views'), daily('Clones', 'clones')],
+    lines: [
+      total('Stars', 'stars'),
+      total('Downloads', 'downloads.windows', 'downloads.macos', 'downloads.linux'),
+      daily('Views', 'views'),
+      daily('Clones', 'clones'),
+    ],
     values: [
       { key: 'issues', label: 'Open issues' },
       { key: 'pulls', label: 'Open pull requests' },

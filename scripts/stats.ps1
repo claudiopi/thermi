@@ -295,6 +295,7 @@ $where = if ($github.runUrl) { "[run]($($github.runUrl))" } else { 'this PC' }
 $planned = switch ($github.plan) {
     'docs' { ' · docs alone changed, so only the jobs that read them ran' }
     'page' { ' · the page alone changed, so only the jobs that show it ran' }
+    'admin' { " · the owner's dashboard alone changed, so only its job and those that read its files ran" }
     'none' { " · the same tree its pull request's run checked green, whose results these are" }
     { $_ -match '^(linux|macos|windows)(,(linux|macos|windows))*$' } {
         " · code of $($_ -replace ',', ' and ') alone changed, so only their jobs and those that read docs ran"
