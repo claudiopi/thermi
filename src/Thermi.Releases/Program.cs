@@ -79,7 +79,11 @@ internal static class Program
             Description = "processor=path of each machine MSI, which a per-user install runs to install for everyone.",
             AllowMultipleArgumentsPerToken = true,
         };
-        var baseUrl = new Option<string>("--base-url") { Description = "Where the folder is served, ending in /v1/, or in /v1/macos/ for the Mac's.", Required = true };
+        var baseUrl = new Option<string>("--base-url")
+        {
+            Description = "Where the folder is served, ending in /v1/, or in /v1/macos/ for the Mac's.",
+            Required = true,
+        };
         var command = new Command("publish", "Puts a build on a channel.")
         {
             Folder, Trust, Key, Tap, Channel, version, zips, msis, app, baseUrl, Rollout, Urgent,
