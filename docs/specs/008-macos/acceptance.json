@@ -130,7 +130,7 @@
     {
       "id": "A19",
       "covers": ["R3"],
-      "description": "Given a session made for tests with two overlays and the window open, when the service replaced the app, then each overlay hands over to the new version at its quiet moment without blinking, once the window is closed, and one overlay of each shows.",
+      "description": "Given a session made for tests with two overlays and the window open, when the service replaced the app, then each overlay hands over to the new version right after the window is closed, with no wait for the person to leave, without blinking, and one overlay of each shows.",
       "check": "TheOverlayHandsOverAfterAnUpdateOnMacOS",
       "passes": true
     },
