@@ -317,11 +317,10 @@ jobs:
           MAC_SIGNED: ${{ needs.macos.outputs.signed }}
           WINDOWS: ${{ needs.version.outputs.windows }}
           MAC: ${{ needs.version.outputs.mac }}
-          LINUX: ${{ needs.version.outputs.linux }}
         run: |
           $stable = $env:STABLE -eq 'true'
           $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' }) + @(if ($env:MAC_SIGNED -eq 'true') { '-MacSigned' })
-          $updates = @(if ($env:WINDOWS -eq 'true') { 'Windows' }) + @(if ($env:MAC -eq 'true') { 'macOS' }) + @(if ($env:LINUX -eq 'true') { 'Linux' })
+          $updates = @(if ($env:WINDOWS -eq 'true') { 'Windows' }) + @(if ($env:MAC -eq 'true') { 'macOS' })
           if ($updates) { $kind += '-Updates', ($updates -join ', ') }
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
