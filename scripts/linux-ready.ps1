@@ -22,3 +22,4 @@ $why = 'AUR_SSH_KEY and AUR_HOST_KEY are not set, so this run publishes the repo
     'docs/RELEASES.md says how to set them up.'
 "::notice::$why"
 $why >> $env:GITHUB_STEP_SUMMARY
+exit 0

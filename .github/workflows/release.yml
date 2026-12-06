@@ -460,7 +460,7 @@ jobs:
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY != '' && 'set' || '' }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -661,7 +661,7 @@ jobs:
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY != '' && 'set' || '' }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
