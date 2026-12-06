@@ -144,4 +144,18 @@ test('TheAgentsSectionConnectsAndShowsWhatAgentsDid', async ({ page }) => {
 });
 
 // Spec 015's A10: "Let agents end processes" is off at first, turns on and off, and is grayed while agents only read.
-test.fixme('AgentsEndProcessesOnlyOnceThePersonLetsThem', () => {});
+test('AgentsEndProcessesOnlyOnceThePersonLetsThem', async ({ page }) => {
+  await openWindow(page, fakeState());
+  await list(page).waitFor();
+  await page.keyboard.press('Control+Comma');
+  const pane = page.getByRole('main');
+  const letThem = pane.getByRole('switch', { name: text('AgentText.LetThemEnd') });
+
+  await expect(letThem).not.toBeChecked();
+  await letThem.press('Space');
+  await expect.poll(async () => (await settingsOf(page)).agentsEnd).toBe(true);
+  await letThem.press('Space');
+  await expect.poll(async () => (await settingsOf(page)).agentsEnd).toBeUndefined();
+  await pane.getByRole('switch', { name: text('AgentText.LetThemChange') }).press('Space');
+  await expect(letThem).toBeDisabled();
+});

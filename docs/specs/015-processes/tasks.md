@@ -1,6 +1,6 @@
 # 015-processes: Tasks
 
-**Status**: approved by a person on 2026-12-04. Progress: 4 of 9 tasks. Current block: B3, B4 and B5. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
+**Status**: approved by a person on 2026-12-04. Progress: 6 of 9 tasks. Current block: B3, B4 and B6. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
 
 Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests.
 
@@ -23,10 +23,10 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B5. The agents
 
-- [ ] T6. After 0.9.4, as the owner decided on 2026-12-05 (spec's "The agents"). `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
+- [x] T6. After 0.9.4, as the owner decided on 2026-12-05 (spec's "The agents"). `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
 
 ## B6. Checks and docs
 
 - [ ] T7. `docs/RELEASES.md`'s "The busiest processes" run on each OS, with a screen reader, and "Costs at rest" with the page opened and closed (R2, R10, R15).
-- [ ] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map. Left: `docs/agents/README.md`'s `top`, `end` and the switch, with T6; the page's in `docs/PRIVACY.md`, `docs/ARCHITECTURE.md` and `AGENTS.md`'s map are done.
+- [x] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map.
 - [x] T9. ADR 0039 accepted, this spec `approved` with T1's tests, and its budget set.

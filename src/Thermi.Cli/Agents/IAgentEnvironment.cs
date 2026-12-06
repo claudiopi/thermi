@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Archive;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Processes;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
@@ -18,8 +19,9 @@ namespace Thermi.Cli.Agents;
 /// What an agent's command reaches outside thermi's own logic, which each OS's host answers and tests replace: the
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
-/// monitors, the apps running with a window, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter, and
-/// what a report gathers of the OS's: the log folders, the event log or the journal, the core dumps and the PC's names.
+/// monitors, the apps running with a window, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter,
+/// the processes <c>top</c> lists and <c>end</c> ends, and what a report gathers of the OS's: the log folders, the event log or the journal, the
+/// core dumps and the PC's names.
 /// </summary>
 internal interface IAgentEnvironment
 {
@@ -79,6 +81,14 @@ internal interface IAgentEnvironment
 
     /// <summary>The processes running with a window, each named by its program and whether the OS knows it as a game; none where it cannot list them.</summary>
     IReadOnlyList<AppName> RunningApps() => [];
+
+    /// <summary>
+    /// Every process, as the person's own program lists and ends them (<c>docs/adr/0039-processes-are-measured-and-ended-as-the-person.md</c>).
+    /// </summary>
+    IProcesses Processes();
+
+    /// <summary>This process's id, which an end never reaches, nor any process it descends from, as the agent that runs it.</summary>
+    int ProcessId => Environment.ProcessId;
 
     /// <summary>
     /// Overlay <paramref name="overlay"/> of <paramref name="settings"/>, counted from 0, painted as it draws

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
+using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Core.Agents;
@@ -10,6 +11,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.MacOS.Cli.Native;
+using Thermi.MacOS.Cli.Processes;
 using Thermi.MacOS.Cli.Sensors;
 
 namespace Thermi.MacOS.Cli.Agents;
@@ -66,6 +68,9 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
     public AgentProblem? WhyNoScreens() => Overlay() ? null : AgentProblem.OverlayNotRunning;
 
     public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
+
+    // The person's own processes alone, as a Mac tells them without root; no icon, title or Activity Monitor, which only AppKit gives.
+    public IProcesses Processes() => new MacProcesses();
 
     public void Load(CancellationToken stop) =>
         CpuLoad.Start(Path.Combine(AppContext.BaseDirectory, "thermi-cli"), CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds), stop);

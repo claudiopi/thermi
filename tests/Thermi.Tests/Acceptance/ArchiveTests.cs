@@ -144,7 +144,7 @@ public sealed partial class ArchiveTests : IDisposable
         foreach (var value in new[] { "on", "On", " ON" })
         {
             var json = $$"""{"kind":"thermi","field":"history","value":"{{value}}"}""";
-            var agent = AgentEdits.Of(json, snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows)(off);
+            var agent = AgentRules.Guarded(AgentEdits.Of(json, snapshot, Texts.English, () => new HashSet<int>(), HostOs.Windows))(off);
             Assert.Equal((Refusal.HistoryOnlyByPerson, HistoryMode.Off), (agent.Refused, agent.Config.History));
         }
 

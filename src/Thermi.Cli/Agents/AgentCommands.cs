@@ -6,6 +6,7 @@ using Thermi.App.Ping;
 using Thermi.App.Sensors;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
+using Thermi.Cli.Processes;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
@@ -41,6 +42,8 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
 
     // An edit as the log keeps it: its text as the agent wrote it, any letter included.
     private static readonly JsonSerializerOptions OneLine = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly ProcessCommands _processes = new(environment, time);
 
     // Each agent edit is a step of its own, however soon the next comes: an undo takes back one call.
     public UndoHistory History { get; } = new();
@@ -95,6 +98,8 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.StartWithWindows => StartWithWindowsAsync(request.Switch, stop),
         AgentVerb.Report => ReportAsync(request, stop),
         AgentVerb.History => HistoryAsync(request, stop),
+        AgentVerb.Top => _processes.TopAsync(request, stop),
+        AgentVerb.End => OneAtATimeAsync(() => EndAsync(request), stop),
         AgentVerb.Watch or AgentVerb.Mcp => throw new ArgumentException($"{request.Verb} is served, not answered.", nameof(request)),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Verb, "Unknown agent command."),
     };
@@ -135,6 +140,14 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         }
 
         return new AgentReply(AgentExit.Done);
+    }
+
+    // A file that cannot be read says nothing of whether the person lets agents end processes: nothing is ended. No file yet
+    // is the defaults', which let no agent end any. Ends run one at a time with the changes, so two never race to one program.
+    private async Task<AgentReply> EndAsync(AgentRequest request)
+    {
+        var settings = await SettingsAsync();
+        return settings.Problem is { } problem ? Broken(problem) : _processes.End(request, settings.Config);
     }
 
     private async Task<AgentReply> StatusAsync(CancellationToken stop)

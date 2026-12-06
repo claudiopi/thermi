@@ -434,6 +434,7 @@ export interface Settings {
   windowTheme?: WindowTheme;
   agents?: AgentAccess;
   history?: HistoryMode;
+  agentsEnd?: boolean;
   sensorNames?: Record<string, string>;
   pingHost?: string;
   fpsAnyApp?: boolean;

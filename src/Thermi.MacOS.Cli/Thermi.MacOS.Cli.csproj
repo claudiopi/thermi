@@ -9,7 +9,7 @@
     <RootNamespace>Thermi.MacOS.Cli</RootNamespace>
     <!-- Published self-contained for Apple silicon into the app; restored for it, so the lock file holds what that needs. -->
     <RuntimeIdentifiers>osx-arm64</RuntimeIdentifiers>
-    <!-- LibraryImport's generated marshalling of geteuid. -->
+    <!-- LibraryImport's generated marshalling of geteuid, and of libproc's processes. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

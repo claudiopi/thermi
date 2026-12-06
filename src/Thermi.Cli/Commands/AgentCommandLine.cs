@@ -3,6 +3,7 @@ using System.CommandLine.Parsing;
 using System.Globalization;
 using Thermi.Core;
 using Thermi.Core.Agents;
+using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Cli.Commands;
@@ -31,6 +32,8 @@ internal enum AgentVerb
     StartWithWindows,
     Report,
     History,
+    Top,
+    End,
     Mcp,
 }
 
@@ -84,6 +87,14 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
 
     /// <summary>The CSV the history's points go to, from the current folder when relative; none when null.</summary>
     public string? Csv { get; init; }
+
+    /// <summary>What <c>top</c> sorts the programs by, CPU or memory.</summary>
+    public ProgramSort Sort { get; init; }
+
+    public int Count { get; init; } = BusyPrograms.Listed;
+
+    /// <summary>The one process <c>end</c> names by its id, in place of a program's name in <see cref="Text"/>.</summary>
+    public int? Pid { get; init; }
 
     /// <summary>Whether it may write the settings, a look, the finder's mark of its last run or the start at sign-in.</summary>
     public bool Writes => Verb is AgentVerb.Edit or AgentVerb.FindCpuFan
@@ -156,7 +167,8 @@ internal static class AgentCommandLine
         root.Options.Add(Schema);
         var looks = LookCommands(out var look);
         root.Subcommands.Add(look);
-        foreach (var (command, request) in Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(looks))
+        var all = Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(ProcessCommandLine.Commands()).Concat(looks);
+        foreach (var (command, request) in all)
         {
             // A host's own top-level command of the name is the one parsed, as Windows' preview, which paints a saved snapshot too.
             var top = !look.Subcommands.Contains(command);

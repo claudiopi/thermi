@@ -32,14 +32,23 @@ export function AgentsCard({ data }: { data: WindowData }) {
   const [copied, setCopied] = useState<string | null>(null);
   // Copied only once it is on the clipboard, which another app may hold.
   const copy = async (text: string): Promise<void> => setCopied((await bridge()?.copy(text)) === true ? text : null);
+  const change = (data.settings.agents ?? 'change') === 'change';
   return (
     <CardStack>
       <Card>
         <SwitchLine
           label={t('AgentText.LetThemChange')}
           description={t('AgentText.WhatTheyDo')}
-          checked={(data.settings.agents ?? 'change') === 'change'}
+          checked={change}
           onChange={(on) => void edit({ kind: 'thermi', field: 'agents', value: on ? 'change' : 'read' })}
+        />
+        {/* Grayed while agents only read, which refuses every end first, whatever it says. */}
+        <SwitchLine
+          label={t('AgentText.LetThemEnd')}
+          description={t('AgentText.WhatEndDoes')}
+          checked={data.settings.agentsEnd === true}
+          disabled={!change}
+          onChange={(on) => void edit({ kind: 'thermi', field: 'agentsEnd', value: on })}
         />
       </Card>
       {agents !== null && (
