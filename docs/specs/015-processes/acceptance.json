@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R7", "R8"],
-      "description": "Given listings recorded on each OS, when a row's processes are kept from an end for a table of: the OS's own by name, by path and by the kernel's, a program replaced by a package, thermi's own, another user's, and the person's own from a thermi that runs as administrator or not, then the OS's, thermi's, another user's and every row of a raised thermi are kept with their reason and reach nothing, and the person's own row is offered and reaches its processes.",
+      "description": "Given listings recorded on each OS, when a row's processes are kept from an end for a table of: the OS's own by name, by path, by the kernel's and as a service of an app's, a program replaced by a package, thermi's own, another user's, and the person's own from a thermi that runs as administrator or not, then the OS's, the services that end with their app, thermi's, another user's and every row of a raised thermi are kept with their reason and reach nothing, and the person's own row is offered and reaches its processes.",
       "check": "WhatTheOsNeedsIsNeverEnded",
       "passes": true
     },
