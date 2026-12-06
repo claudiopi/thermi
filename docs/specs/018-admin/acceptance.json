@@ -1,0 +1,47 @@
+{
+  "spec": "018-admin",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1", "R2"],
+      "description": "Given requests to the Worker, for a table of: no Access token, a token signed by another key, one for another application, an expired one, and a valid one, when each asks for the page and for its data, then only the valid one is answered, every answer says no cache but the browser's, the page's policy allows only its own files, and the Worker's config has no workers.dev or preview address.",
+      "check": "OnlyTheOwnerOpensTheDashboard",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R3"],
+      "description": "Given a clock of the test's and sources of the test's, when the daily run stores a day with one source failing, stores the same day again, and skips a day, then the others are stored, the failing one is tried each hour until it works or the day ends, a day stored again replaces the first, and the skipped day stays a gap.",
+      "check": "EachSourceIsStoredOnItsOwnOnceADay",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R4"],
+      "description": "Given recorded answers of GitHub's, for a table of: releases with MSIs, a .dmg and the app's zip, Linux's packages and archives, checksums and the driver's source, pages of stargazers, and the stats branch's traffic, when the readers read them, then downloads are summed by release and platform with the checksums and source left out, the stars count by day, and views, clones and referrers come by day.",
+      "check": "GitHubsAnswersAreReadByPlatformAndDay",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R5", "R6", "R9"],
+      "description": "Given recorded answers of Cloudflare's analytics, for a table of: the landing's visits and referrers, requests to each channel's manifest for Windows and the Mac, downloads of a version's files, scanners' requests and answers other than 200, and a zone with no channel on, when the readers read them, then visits, views and referrers come by day, update requests by day and platform and downloads by version, the scanners and failures count for nothing, no channel on reads as none, and nothing stored holds an address or a user agent.",
+      "check": "CloudflaresAnswersAreReadByDayAndPlatform",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R7", "R8"],
+      "description": "Given recorded answers, for a table of: Hacker News' posts and comments, GitHub's issues of other repositories and of thermi's own, the AUR with and without thermi-bin, and extensions.gnome.org with and without thermi's extension, when the readers read them, then mentions come newest first with their link, title and day and none of thermi's own repository, and each store gives its counts or says it does not list thermi.",
+      "check": "MentionsAndStoresAreReadFromTheirSites",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R10", "R11", "R12"],
+      "description": "Given a fake summary with every source, and one with a source that failed, when the page shows in light and dark at 360 px and 2560 px, then each card shows its count, its change over 7 days and its line, the failed card shows when it last worked with its last counts while the others show, nothing is cut or overflows, and axe finds nothing.",
+      "check": "TheDashboardShowsEverySourceAtAGlance",
+      "passes": false
+    }
+  ]
+}
