@@ -10,13 +10,13 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 
 ## Decision
 
-**A gate per platform.** `ready` reads the repository's variables with `scripts/release-gates.ps1` and says, for each platform, whether its channel is set up. Each job runs for its platform alone. A platform off is skipped with a notice and the others go on; a variable set with what it needs missing fails every run, as a build would then never update or take any version. The secrets each platform needs live in the `release` environment, out of `ready`'s sight, and its own job checks them.
+**A gate per platform, and a switch.** `ready` reads the repository's variables with `scripts/release-gates.ps1` and says, for each platform, whether it publishes: only when the variable `THERMI_CHANNELS` lists it, as `windows,linux`, and its own variables are set. The list is the switch, since Windows' variables hold the Mac's: unset, nothing publishes. Each job runs for its platform alone. A platform off is skipped with a notice and the others go on; a platform listed with its variables missing, or a variable set with what it needs missing, fails every run, as a build would then never update or take any version. The secrets each platform needs live in the `release` environment, out of `ready`'s sight, and its own job checks them.
 
-| Gate | Variables | Jobs |
-| --- | --- | --- |
-| `windows` | `THERMI_UPDATES_FROM`, `THERMI_UPDATES_RELEASE_PUB`, `THERMI_UPDATES_BACKUP_PUB`, `THERMI_UPDATES_SIGNERS`, `THERMI_SIGNING_CERT` | `build`, `sign`, `zip`, `msi`, `sign-msi`, and Windows' half of `publish` and `lever` |
-| `mac` | `THERMI_UPDATES_FROM`, `THERMI_UPDATES_RELEASE_PUB`, `THERMI_UPDATES_BACKUP_PUB`; the Developer ID's secrets, which `scripts/macos-app.ps1 -DeveloperId` checks | `macos`, and the Mac's half of `publish` and `lever` |
-| `linux` | `THERMI_UPDATES_FROM`, `THERMI_REPOSITORY_PUB`; the repository's key, which the job checks | `linux`, `linux-lever` |
+| Gate | `THERMI_CHANNELS` lists | Variables | Jobs |
+| --- | --- | --- | --- |
+| `windows` | `windows` | `THERMI_UPDATES_FROM`, `THERMI_UPDATES_RELEASE_PUB`, `THERMI_UPDATES_BACKUP_PUB`, `THERMI_UPDATES_SIGNERS`, `THERMI_SIGNING_CERT` | `build`, `sign`, `zip`, `msi`, `sign-msi`, and Windows' half of `publish` and `lever` |
+| `mac` | `mac` | `THERMI_UPDATES_FROM`, `THERMI_UPDATES_RELEASE_PUB`, `THERMI_UPDATES_BACKUP_PUB`; the Developer ID's secrets, which `scripts/macos-app.ps1 -DeveloperId` checks | `macos`, and the Mac's half of `publish` and `lever` |
+| `linux` | `linux` | `THERMI_UPDATES_FROM`, `THERMI_REPOSITORY_PUB`; the repository's key, which the job checks | `linux`, `linux-lever` |
 
 **A channel folder per platform.** Windows' manifests stay at the server's `v1/` (`docs/adr/0008-updates.md`) and Linux's repositories under `v1/linux/` (`docs/adr/0019-linux.md`); the Mac's move to `v1/macos/`, the same envelope and keys, with the app in the manifest's `mac` field. A Mac build names `<THERMI_UPDATES_FROM>macos/` as its channel. No version of one platform then waits for, or is refused for, another's.
 
@@ -24,7 +24,7 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 
 **How the owner picks.**
 
-- **Every platform: a tag.** A tag `v<major>.<minor>.<patch>` builds every platform in `preview.yml`, each whose gate is on as its channel's build, signed, and makes GitHub's latest release of them. Then it calls `release.yml` with the platforms it built so, which publishes those same files to the stable channel of each platform on, at a 10 % rollout, Windows and the Mac alike. The release is out before any manifest offers it.
+- **Every platform: a tag.** A tag `v<major>.<minor>.<patch>` builds every platform in `preview.yml`, each listed and set up as its channel's build, signed, and makes GitHub's latest release of them. Then it calls `release.yml` with the platforms it built so, which publishes those same files to the stable channel of each platform on, at a 10 % rollout, Windows and the Mac alike. The release is out before any manifest offers it.
 - **One platform, or some: by hand.** `release.yml` run by hand has a box per platform, all checked: `release` and each lever act on the platforms checked and on. `release` builds `Directory.Build.props`' version anew for them and puts their files on that version's GitHub release, which it never marks latest, as only a tag carries every platform's files.
 - **A merge** goes to each platform's beta, and **the monthly signing** signs each platform's channels.
 
@@ -35,10 +35,10 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 
 ## Consequences
 
-- Turning a platform's channel on is setting its variables; Certum holds back Windows alone.
+- Turning a platform's channel on is setting its variables and listing it in `THERMI_CHANNELS`, and off is taking it out of the list; Certum holds back Windows alone.
 - A platform turned off is no longer signed each month: its manifests expire within 45 days, apt's `Release` too, and its PCs keep the version they run until it is on again.
 - A tag's run publishes from the `release` environment, which must allow tags `v*` to deploy.
-- The Mac's gate turns on the updates of every Mac release built after it, so it waits for spec 008's T31, the overlay's hand-over (`docs/adr/0036-mac-updates-that-go-back.md`).
+- Listing `mac` turns on the updates of every Mac release built after it, so it waits for spec 008's T31, the overlay's hand-over (`docs/adr/0036-mac-updates-that-go-back.md`); Windows' channel turns on without it.
 - Once a Mac build that names `v1/macos/` ships, the folder never moves.
 - Windows' and the Mac's files go to their channels from one job, which also makes a release by hand's GitHub release, so a failed build of one holds back the other's publish in that run, until it is run again; their manifests stay apart.
 

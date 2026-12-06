@@ -103,6 +103,7 @@ jobs:
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           THERMI_SIGNING_CERT: ${{ vars.THERMI_SIGNING_CERT }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+          THERMI_CHANNELS: ${{ vars.THERMI_CHANNELS }}
         run: ./scripts/release-gates.ps1
       - id: check
         shell: pwsh

@@ -4,16 +4,19 @@ namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
 /// What the release workflow acts on (docs/adr/0041-each-platform-releases-on-its-own.md), run by PowerShell 7 with the
-/// environment the test gives: which platforms' update channels scripts/release-gates.ps1 finds set up, where a platform
-/// waits only for its own variables and one set with what it needs missing fails the run; and what scripts/release-plan.ps1
-/// makes of a run's event, inputs and gates.
+/// environment the test gives: which platforms' update channels scripts/release-gates.ps1 lets publish, each only once
+/// THERMI_CHANNELS lists it with its own variables set, and a variable set with what it needs missing fails the run; and
+/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates.
 /// </summary>
 public sealed class ReleaseGatesTests : IDisposable
 {
+    private const string Windows =
+        "THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_UPDATES_SIGNERS;THERMI_SIGNING_CERT";
+
     private static readonly string[] Variables =
     [
         "THERMI_UPDATES_FROM", "THERMI_UPDATES_RELEASE_PUB", "THERMI_UPDATES_BACKUP_PUB", "THERMI_UPDATES_SIGNERS", "THERMI_SIGNING_CERT",
-        "THERMI_REPOSITORY_PUB",
+        "THERMI_REPOSITORY_PUB", "THERMI_CHANNELS",
     ];
 
     private static readonly string[] Inputs =
@@ -30,25 +33,26 @@ public sealed class ReleaseGatesTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    // None set, or Certum's alone, which signs a tag's files; the Mac's channel, without Windows' certificate; Windows',
-    // which needs the Mac's channel too; Linux's repositories alone; and half of a pair, or a variable without the one it
-    // needs, which fail and open no gate.
+    // None set, or Certum's alone, which signs a tag's files; a platform's variables, which publish nothing until
+    // THERMI_CHANNELS lists it, Windows' without the Mac's though they hold them; the Mac's, and Linux's, listed; and half
+    // of a pair, a variable without the one it needs, or a platform listed without its variables, which fail and open no gate.
     [Theory]
     [InlineData("", "windows=false mac=false linux=false")]
     [InlineData("THERMI_SIGNING_CERT", "windows=false mac=false linux=false")]
-    [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_SIGNING_CERT", "windows=false mac=true linux=false")]
-    [InlineData(
-        "THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_UPDATES_SIGNERS;THERMI_SIGNING_CERT",
-        "windows=true mac=true linux=false")]
-    [InlineData("THERMI_UPDATES_FROM;THERMI_REPOSITORY_PUB", "windows=false mac=false linux=true")]
+    [InlineData(Windows, "windows=false mac=false linux=false")]
+    [InlineData(Windows + ";THERMI_CHANNELS=windows", "windows=true mac=false linux=false")]
+    [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_CHANNELS=mac", "windows=false mac=true linux=false")]
+    [InlineData("THERMI_UPDATES_FROM;THERMI_REPOSITORY_PUB;THERMI_CHANNELS=linux", "windows=false mac=false linux=true")]
     [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB", null)]
     [InlineData("THERMI_UPDATES_FROM;THERMI_UPDATES_RELEASE_PUB;THERMI_UPDATES_BACKUP_PUB;THERMI_UPDATES_SIGNERS", null)]
     [InlineData("THERMI_REPOSITORY_PUB", null)]
-    public async Task EachPlatformWaitsOnlyForItsOwnVariables(string set, string? gates)
+    [InlineData("THERMI_CHANNELS=mac", null)]
+    public async Task EachPlatformPublishesOnlyListedWithItsOwnVariables(string set, string? gates)
     {
-        var given = set.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        var given = set.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(each => each.Split('=', 2))
+            .ToDictionary(pair => pair[0], pair => pair.Length > 1 ? pair[1] : "set", StringComparer.Ordinal);
         var (code, opened) = await RunAsync("release-gates.ps1", Variables.ToDictionary(
-            name => name, name => given.Contains(name, StringComparer.Ordinal) ? "set" : "", StringComparer.Ordinal));
+            name => name, name => given.GetValueOrDefault(name, ""), StringComparer.Ordinal));
 
         Assert.True(code == (gates is null ? 1 : 0), opened);
         Assert.Equal(gates, opened);
