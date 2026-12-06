@@ -63,16 +63,23 @@ export function installFakeWindow(): void {
     version: '0.6.0',
     languages: state.languages,
     windows: state.languages[0]?.name ?? '',
-    updates: state.updatesOff ? say('WindowText.UpdatesOffAtInstall') : 'Up to date',
+    updates: state.updatesOff
+      ? say('WindowText.UpdatesOffAtInstall')
+      : state.released !== null
+        ? say('WindowText.UpdatesReleased', state.released)
+        : 'Up to date',
     restart: false,
     turnOn: state.updatesOff,
     repository: state.repository,
+    release: !state.updatesOff && state.released !== null,
   });
   // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
   bridge.turnUpdatesOn = async () => {
     state.updatesOff = false;
   };
-  bridge.open = async () => {};
+  bridge.open = async (what) => {
+    state.opened.push(what);
+  };
   bridge.agents = async () => state.agents;
   // What a copy button copied is what Windows' clipboard then holds, unless another app holds it.
   bridge.copy = async (copied) => {

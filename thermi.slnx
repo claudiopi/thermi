@@ -58,5 +58,6 @@
     <Project Path="tests/Thermi.Windows.Tests/Thermi.Windows.Tests.csproj" />
     <Project Path="tests/Thermi.Linux.Tests/Thermi.Linux.Tests.csproj" />
     <Project Path="tests/Thermi.MacOS.Tests/Thermi.MacOS.Tests.csproj" />
+    <Project Path="tests/Thermi.MacOS.AppKit.Tests/Thermi.MacOS.AppKit.Tests.csproj" />
   </Folder>
 </Solution>

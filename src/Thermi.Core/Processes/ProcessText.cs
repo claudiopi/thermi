@@ -69,9 +69,12 @@ public enum ProcessText
     /// <summary>What <see cref="EndAll"/> does, with how many processes.</summary>
     EndAllText,
 
-    /// <summary>The heading of the busiest programs the person may not end, apart below theirs.</summary>
+    /// <summary>The tab of the programs the person may end.</summary>
+    ProcessesYours,
+
+    /// <summary>The tab of the programs the person may not end, apart from theirs.</summary>
     ProcessesKept,
 
-    /// <summary>Why the busiest under <see cref="ProcessesKept"/> offer no End.</summary>
+    /// <summary>Why the programs under <see cref="ProcessesKept"/> offer no End.</summary>
     ProcessesKeptHint,
 }

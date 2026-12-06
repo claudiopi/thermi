@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using ObjCRuntime;
 using Thermi.Core.Placement;
+using CF = Thermi.Sensors.MacOS.Native.CoreFoundation;
 
 namespace Thermi.MacOS.Desktop;
 
@@ -37,8 +38,15 @@ internal static partial class WindowServer
             return [];
         }
 
-        using var windows = Runtime.GetNSObject<NSArray>(listed, owns: true);
-        return [.. (NSArray.FromArray<NSDictionary>(windows) ?? []).Select(Of)];
+        // Through CoreFoundation, not NSArray and NSDictionary: the windows are listed each second, and each wrapper would keep a GC handle.
+        try
+        {
+            return [.. CF.Items(listed).Select(Of)];
+        }
+        finally
+        {
+            CF.Release(listed);
+        }
     }
 
     /// <summary>
@@ -78,22 +86,20 @@ internal static partial class WindowServer
         return true;
     }
 
-    private static ListedWindow Of(NSDictionary window)
+    private static ListedWindow Of(IntPtr window)
     {
-        static double Number(NSDictionary? from, string key)
-        {
-            return from?[key] is NSNumber number ? number.DoubleValue : 0;
-        }
-
-        var bounds = window["kCGWindowBounds"] as NSDictionary;
+        var bounds = CF.Get(window, "kCGWindowBounds");
         var (x, y) = (Number(bounds, "X"), Number(bounds, "Y"));
+        var (width, height) = (Number(bounds, "Width"), Number(bounds, "Height"));
         return new ListedWindow(
             (long)Number(window, "kCGWindowNumber"),
             (int)Number(window, "kCGWindowOwnerPID"),
             (int)Number(window, "kCGWindowLayer"),
-            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + Number(bounds, "Width")), (int)Math.Round(y + Number(bounds, "Height"))),
-            window["kCGWindowOwnerName"]?.ToString() ?? "");
+            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + width), (int)Math.Round(y + height)),
+            CF.Text(CF.Get(window, "kCGWindowOwnerName")) ?? "");
     }
+
+    private static double Number(IntPtr dictionary, string key) => CF.Real(CF.Get(dictionary, key));
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]
     private static partial IntPtr CopyWindowInfo(uint option, uint relativeToWindow);

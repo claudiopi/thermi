@@ -38,7 +38,10 @@ $platformFiles = [ordered]@{
     linux = @(
         'src/Thermi.Linux/*', 'src/Thermi.Sensors.Linux/*', 'src/Thermi.Gnome/*', 'src/Thermi.Frames.Layer/*', 'tests/Thermi.Linux.Tests/*', 'tests/Shared/*'
     )
-    macos = @('src/Thermi.MacOS/*', 'src/Thermi.MacOS.Cli/*', 'src/Thermi.Sensors.MacOS/*', 'tests/Thermi.MacOS.Tests/*', 'tests/Shared/*')
+    macos = @(
+        'src/Thermi.MacOS/*', 'src/Thermi.MacOS.Cli/*', 'src/Thermi.Sensors.MacOS/*', 'tests/Thermi.MacOS.Tests/*', 'tests/Thermi.MacOS.AppKit.Tests/*',
+        'tests/Shared/*'
+    )
     windows = @('src/Thermi.Windows/*', 'src/Thermi.Sensors.Windows/*', 'src/Thermi.Trust/*', 'src/Thermi.Installer/*', 'tests/Thermi.Windows.Tests/*')
 }
 $platformJobs = @{ linux = @('linux'); macos = @('macos', 'macos-app'); windows = @('windows', 'windows-alone', 'msi') }
@@ -46,13 +49,14 @@ $platformJobs = @{ linux = @('linux'); macos = @('macos', 'macos-app'); windows 
 # loss: a change to ci.yml runs every job its own file lists.
 if (-not $everyJob) { throw 'The plan reads no job in .github/workflows/ci.yml.' }
 
-# What a pull request's file needs: docs, the page, the OSes whose code alone it is, or everything. Markdown outside src/
-# is read by the repo rules alone, but the notices, which their own check reads; a project's README may be packed, as the
-# SDK's is; the test count is checked in Core's and the page's jobs. A file of one OS's code stays everything when it is a
-# project's, or when the projects' references say it reaches Thermi.Tests or another OS's tests (scripts/check-scope.ps1),
-# as a shared project's does.
+# What a pull request's file needs: docs, the page, the OSes whose code alone it is, or everything. Markdown outside
+# src/ is read by the repo rules alone, but the notices, which their own check reads; a project's README may be packed,
+# as the SDK's is; the test count is checked in Core's and the page's jobs, and the AppKit tests' entry in the macOS
+# one, as they build on a Mac alone. A file of one OS's code stays everything when it is a project's, or when the
+# projects' references say it reaches Thermi.Tests or another OS's tests (scripts/check-scope.ps1), as a shared
+# project's does.
 function Get-FileScope([string]$File) {
-    if ($File -eq 'tests/test-count.json') { return 'docs' }
+    if ($File -eq 'tests/test-count.json') { return 'macos' }
     if ($File -like '*.md' -and $File -notlike 'src/*' -and -not (Test-Like $File $notices)) { return 'docs' }
     if ($File.StartsWith($page, [StringComparison]::Ordinal)) { return 'page' }
     # A project's own file says what it compiles of another OS's, and links it no longer names would go unseen.

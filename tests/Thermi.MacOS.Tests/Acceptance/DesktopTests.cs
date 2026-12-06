@@ -98,7 +98,7 @@ public sealed partial class DesktopTests
     // The overlay's menu, thermi's in the menu bar, a double-click on the overlay, thermi settings, and opening the app.
     private static Func<Task>[] WaysToOpen(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
     {
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var state = new MenuState(false, false, ServiceState.Running, null, []);
         var rows = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
         var thermis = Menus.Thermis(ThermiConfig.New, state).ToList();
         return
@@ -132,24 +132,50 @@ public sealed partial class DesktopTests
     }
 
     // The way opens the window in front of another app's, with the focus; again, with the window behind another app's, it
-    // brings the same one to the front; and closed, its process ends.
+    // brings the same one to the front, and no other runs beside it; and closed, its process ends.
     private static async Task OpensInFrontAsync(
         TestMac mac, SessionProcess thermi, (int X, int Y, int Width, int Height) other, Func<Task> way, CancellationToken cancel)
     {
-        var opened = new List<int>();
+        int? window = null;
         for (var time = 0; time < 2; time++)
         {
             var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
             var front = await Screen.ShowWindowAsync(mac.Session, other, fullScreen: false, cancel);
             await way();
             await shown;
-            opened.Add(await WindowAsync(mac, thermi, cancel));
-            Assert.Equal(opened[^1], await Screen.FrontAsync(mac.Session, cancel));
+            window ??= await WindowAsync(mac, thermi, cancel);
+            await OthersEndAsync(mac, thermi.Id, window.Value, cancel);
+            Assert.Equal(window, await Screen.FrontAsync(mac.Session, cancel));
             front.Kill();
         }
 
-        Assert.Equal(opened[0], opened[1]);
-        await ClosedAsync(mac, opened[0], cancel);
+        await ClosedAsync(mac, window!.Value, cancel);
+    }
+
+    // Every thermi process of the session but the overlay's and the window's ends. The overlay's menu and the app opened
+    // again start thermi settings even with the window open: that start hands its request to the window and ends as the
+    // window takes it, which brings the window in front, so it may still be ending as the window shows. A second window
+    // would run on.
+    private static async Task OthersEndAsync(TestMac mac, int overlay, int window, CancellationToken cancel)
+    {
+        foreach (var pid in (await ThermisAsync(mac, cancel)).Except([overlay, window]))
+        {
+            Process start;
+            try
+            {
+                start = Process.GetProcessById(pid);
+            }
+            catch (ArgumentException)
+            {
+                // It ended already.
+                continue;
+            }
+
+            using (start)
+            {
+                await start.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel);
+            }
+        }
     }
 
     // The window's process, the one thermi's of the session that is not the overlay's, of which there is one.

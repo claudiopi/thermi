@@ -295,7 +295,7 @@ public sealed class AdminOnDemandTests
         Assert.Equal(InstallForEveryone.PerUserUpgradeCode, code);
     }
 
-    // The elements a build with no update channel leaves out of the pages: those under <?if $(var.Updates) = "yes" ?>.
+    // The elements a build with no box of updates leaves out of the pages: those under an <?if?> on $(var.Updates).
     private static List<(string, string?)> OnlyWithUpdates(XDocument pages)
     {
         var open = new Stack<bool>();
@@ -308,7 +308,7 @@ public sealed class AdminOnDemandTests
                     open.Push(test.Data.Contains("$(var.Updates)", StringComparison.Ordinal));
                     break;
                 case XProcessingInstruction { Target: "else" }:
-                    // No else follows the updates' test: one is another define's.
+                    // No element follows an else: one is a define's, the scope's or the updates' line's.
                     open.Pop();
                     open.Push(false);
                     break;

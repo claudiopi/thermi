@@ -16,6 +16,11 @@
   <?define UpdatesY = "134" ?>
   <?define UpdatesNoteY = "150" ?>
 <?endif?>
+<?if $(var.Updates) = "releases" ?>
+  <?define UpdatesNote = "Asks GitHub once a day whether a new version is out. About can turn it back on." ?>
+<?else?>
+  <?define UpdatesNote = "From thermi's update server. About can turn it back on." ?>
+<?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
     <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)thermi-banner.bmp" />
@@ -31,7 +36,7 @@
     <!-- The box's, checked; only the first page's Install turns it into ADDDRIVER. -->
     <Property Id="DriverBox" Value="1" />
 <?endif?>
-<?if $(var.Updates) = "yes" ?>
+<?if $(var.Updates) != "no" ?>
     <!-- The updates box's, checked unless the command line or the install before turned updates off (Package.wxs); the
          first page's Install turns it into AUTOUPDATES. -->
     <SetProperty Id="UpdatesBox" After="SetAUTOUPDATES" Sequence="ui" Value="1" Condition="NOT AUTOUPDATES OR AUTOUPDATES = 1" />
@@ -62,7 +67,7 @@
           <Publish Property="ADDDRIVER" Value="1" Condition="DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED" />
           <Publish Property="ADDDRIVER" Value="{}" Condition="NOT (DriverBox = 1 AND NOT DRIVERFOUND AND NOT WIX_UPGRADE_DETECTED)" />
 <?endif?>
-<?if $(var.Updates) = "yes" ?>
+<?if $(var.Updates) != "no" ?>
           <Publish Property="AUTOUPDATES" Value="1" Condition="UpdatesBox = 1" />
           <Publish Property="AUTOUPDATES" Value="0" Condition="NOT UpdatesBox = 1" />
 <?endif?>
@@ -85,13 +90,14 @@
                  Text="{\ThermiFont_Note}Installs a small signed driver that only reads sensors. Some anti-cheat software refuses to run beside it."
                  HideCondition="DRIVERFOUND OR WIX_UPGRADE_DETECTED" />
 <?endif?>
-<?if $(var.Updates) = "yes" ?>
+<?if $(var.Updates) != "no" ?>
         <!-- On every install with the page, an upgrade's too, which shows the choice the install before made; only in a
-             build that updates itself, as one with no channel has nothing to turn off or back on. -->
+             build that checks a channel or asks GitHub for its releases; one that does neither has nothing to turn off. Two
+             lines high, for the longer line of the releases'. -->
         <Control Id="Updates" Type="CheckBox" X="135" Y="$(var.UpdatesY)" Width="220" Height="14" Property="UpdatesBox" CheckBoxValue="1"
                  Text="Check for updates automatically" />
-        <Control Id="UpdatesNote" Type="Text" X="148" Y="$(var.UpdatesNoteY)" Width="207" Height="14" Transparent="yes" NoPrefix="yes"
-                 Text="{\ThermiFont_Note}From thermi's update server. About can turn it back on." />
+        <Control Id="UpdatesNote" Type="Text" X="148" Y="$(var.UpdatesNoteY)" Width="207" Height="26" Transparent="yes" NoPrefix="yes"
+                 Text="{\ThermiFont_Note}$(var.UpdatesNote)" />
 <?endif?>
       </Dialog>
 

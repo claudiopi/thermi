@@ -7,6 +7,7 @@ using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Logging;
+using Thermi.Windows.Ui.Web;
 
 namespace Thermi.Windows.Tray;
 
@@ -41,6 +42,8 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
     public void Exit() => parts.Actions.Exit();
 
     public void RequestPaint() => parts.Actions.RequestPaint();
+
+    public void Open(Uri page) => WindowLinks.OpenUrl(page.AbsoluteUri, log);
 
     public void Reach(MenuEntry entry, int overlay)
     {

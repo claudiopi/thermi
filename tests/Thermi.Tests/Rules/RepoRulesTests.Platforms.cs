@@ -58,7 +58,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Logging/LinuxLog.cs"] = "the overlay's log events on Linux, which only its host raises",
         ["Thermi.Linux/Overlay/DragShow.cs"] = "a drag as Linux's surfaces show it, its pill and marks each a picture of its own over the windows",
         ["Thermi.Linux/Overlay/IOverlaySurfaces.cs"] = "where a Linux desktop shows thermi's pictures: GNOME's extension, layer surfaces or X11 windows",
-        ["Thermi.Linux/Overlay/OverlayMenu.cs"] = "an overlay's menu as the desktop's own, the Shell's popup menu on GNOME and GTK's elsewhere",
         ["Thermi.Linux/Overlay/OverlayParts.cs"] = "what the overlays on Linux share on the host's GLib main loop, the desktop's surfaces among it",
         ["Thermi.Linux/Overlay/OverlayPointer.cs"] = "the pointer on an overlay as Linux's surfaces tell it, each event by the kind the extension names",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping over the datagram ICMP socket and IP_RECVERR, as only Linux gives them a user",
@@ -145,7 +144,11 @@ public sealed partial class RepoRulesTests
         ["/System/Library/Frameworks/IOKit.framework/IOKit"] =
             "the registry, the SMC's user client and the HID event system's sensors, for the service, which is plain .NET with no bindings",
         ["/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] =
-            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings",
+            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings; "
+            + "and in thermi the window server's list of windows and the attributed strings a text is laid out from, read each second, "
+            + "which .NET's bindings would wrap anew each time, each wrapper holding a GC handle until a full collection",
+        ["/System/Library/Frameworks/CoreText.framework/CoreText"] =
+            "a text's line laid out from CoreFoundation's attributed string, which .NET's bindings take only as their own NSAttributedString",
         ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
             "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
             + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
@@ -347,9 +350,11 @@ public sealed partial class RepoRulesTests
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinuxApi();
 
-    // .NET's bindings of the Mac's frameworks by their namespaces, the platform's attribute, and launchd's command.
+    // .NET's bindings of the Mac's frameworks by their namespaces, thermi's own CoreFoundation calls among them, the
+    // platform's attribute, and launchd's command.
     [GeneratedRegex(
-        @"\b(AppKit|Foundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",
+        @"\b(AppKit|Foundation|CoreFoundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)"
+            + @"|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex MacOSApi();

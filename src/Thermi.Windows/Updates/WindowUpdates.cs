@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Releases;
+using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 using Thermi.Windows.Logging;
 
@@ -28,7 +30,8 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (Line(now, asked: null).Kind is not (UpdateLineKind.NotUpdating or UpdateLineKind.TurnedOff or UpdateLineKind.OffAtInstall)
+        if (Line(now, asked: null).Kind
+            is not (UpdateLineKind.NotUpdating or UpdateLineKind.TurnedOff or UpdateLineKind.OffAtInstall or UpdateLineKind.Released)
             && UpdateSchedule.MayAsk(_asked, now)
             && Tell(UpdateSchedule.CheckCode))
         {
@@ -52,7 +55,13 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
         }
     }
 
-    private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked) => UpdateStatus.Of(reach.Policy(), reach.State(), now, asked);
+    // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+    private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
+    {
+        var policy = reach.Policy();
+        var newer = ReleaseAsk.Newer(policy.Built, policy.TurnedOff || policy.OffAtInstall);
+        return ReleaseNotice.Line(UpdateStatus.Of(policy, reach.State(), now, asked), newer);
+    }
 
     private async Task<bool> TurnedOnAsync()
     {

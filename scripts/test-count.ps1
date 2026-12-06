@@ -10,13 +10,15 @@
     It also holds each spec to the budget of cases its spec.md declares, counting the cases of the tests its acceptance
     steps name, and each table to a cap of rows, past which its table says why.
     The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners.
+    tests/Thermi.MacOS.AppKit.Tests, an app that builds on a Mac alone, is counted apart, as AppKit, on a Mac, in its own entry
+    of the baseline; the .NET half's count, on Windows' full history, checks that entry's raises.
     xUnit lists once a theory skipped as a whole or one it cannot enumerate at discovery, so its rows are counted from its
     source, which must hold them as [InlineData] alone, one to a line, or the check fails.
     -Raise writes what it counted into tests/test-count.json and commits that file alone, the raise's change of its own;
     -Spec <folder> writes what a spec's tests hold into its budget, for the person who approved the spec to agree to.
 #>
 param(
-    [ValidateSet('All', 'DotNet', 'Web')]
+    [ValidateSet('All', 'DotNet', 'Web', 'AppKit')]
     [string]$Part = 'All',
     [string]$Configuration = 'Release',
     # Where the build put its output, when it was given --artifacts-path.
@@ -35,11 +37,15 @@ $web = Join-Path $root 'src' 'Thermi.Settings.Web'
 # The most rows a table holds without saying why: the 95th percentile of the tables once their redundant rows were cut.
 $rowCap = 17
 
-function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page' }[$Half] }
+$appKit = 'Thermi.MacOS.AppKit.Tests'
+
+function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page'; appkit = 'AppKit' }[$Half] }
 
 # xUnit's own listing, which enumerates a theory's rows when it can at discovery: per case, the test it is a row of.
 function Get-DotNetCases {
-    foreach ($project in Get-ChildItem (Join-Path $root 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") }) {
+    $projects = Get-ChildItem (Join-Path $root 'tests') -Directory |
+        Where-Object { $_.Name -ne $appKit -and (Test-Path (Join-Path $_.FullName "$($_.Name).csproj")) }
+    foreach ($project in $projects) {
         $program = if ($IsWindows) { "$($project.Name).exe" } else { $project.Name }
         $exe = if ($ArtifactsPath) { Join-Path $ArtifactsPath 'bin' $project.Name $Configuration.ToLowerInvariant() $program }
             else {
@@ -51,6 +57,20 @@ function Get-DotNetCases {
         if ($LASTEXITCODE -ne 0) { throw "$exe could not list its tests." }
         Get-ListedCases $listed $project.FullName $project.Name
     }
+}
+
+# The AppKit tests' own listing, by the program in their app's bundle.
+function Get-AppKitCases {
+    if (-not $IsMacOS) { throw "$appKit builds on a Mac alone, where its cases are counted." }
+    $folder = Join-Path $root 'tests' $appKit
+    $exe = Join-Path $folder 'bin' $Configuration 'net10.0-macos' 'osx-arm64' "$appKit.app" 'Contents' 'MacOS' $appKit
+    if (-not (Test-Path $exe)) { throw "$appKit is not built: build $Configuration first." }
+    # xunit's runner in an app colors what it writes, the list too, so only the list's line is read, without its colors.
+    $said = @(& $exe -list full/json -preEnumerateTheories | ForEach-Object { $_ -replace '\e\[[0-9;]*m', '' })
+    if ($LASTEXITCODE -ne 0) { throw "$exe could not list its tests." }
+    $listed = $said | Where-Object { $_.StartsWith('[{') } | Select-Object -Last 1
+    if (-not $listed) { throw "$exe listed no tests: it said $($said -join ' / ')" }
+    Get-ListedCases $listed $folder $appKit
 }
 
 # xUnit lists once a test skipped as a whole and a theory it cannot enumerate at discovery, as with DisableDiscoveryEnumeration,
@@ -207,8 +227,11 @@ function Set-Budget([string]$Name, $Cases) {
 }
 
 $cases = [ordered]@{}
-if ($Part -ne 'Web') { $cases.dotnet = @(Get-DotNetCases) }
-if ($Part -ne 'DotNet') { $cases.web = @(Get-WebCases) }
+if ($Part -eq 'AppKit') { $cases.appkit = @(Get-AppKitCases) }
+else {
+    if ($Part -ne 'Web') { $cases.dotnet = @(Get-DotNetCases) }
+    if ($Part -ne 'DotNet') { $cases.web = @(Get-WebCases) }
+}
 $counts = [ordered]@{}
 foreach ($half in $cases.Keys) { $counts[$half] = $cases[$half].Count }
 if ($Raise) {
@@ -231,7 +254,8 @@ foreach ($budgeted in Get-Specs) {
         $failed += "$($budgeted.Name)'s spec.md declares no budget: a line '**Budget**: <n> .NET and <n> page cases' under its status."
         continue
     }
-    foreach ($half in $cases.Keys) {
+    # A spec's budget is of .NET and page cases alone.
+    foreach ($half in @($cases.Keys) -ne 'appkit') {
         $count = Get-SpecCount $budgeted $cases[$half]
         $budget = $budgeted.Budget.$half
         $specCases["$($budgeted.Name)|$half"] = @{ cases = $count; budget = $budget }
@@ -264,6 +288,8 @@ foreach ($half in $cases.Keys) {
 # which that pull request's own run checked one by one, so it passes. With no baseline before, no raise could be seen, so
 # that fails too: main holds the baseline before any branch raises it.
 function Get-RaiseFaults([string]$Root, $Baseline, [string[]]$Halves, [string]$File = 'tests/test-count.json') {
+    # The AppKit entry alone, as the macOS job counts it in a checkout of one commit, is checked with the .NET half.
+    if (-not $Halves) { return }
     $changed = @(git -C $Root status --porcelain 2>$null)
     $from = if ($changed) { 'HEAD' } elseif (git -C $Root rev-parse --verify --quiet 'HEAD~1' 2>$null) { 'HEAD~1' }
     if (-not $from) { return 'git has no commit before this one to compare the baseline with: fetch the whole history (fetch-depth: 0).' }
@@ -326,7 +352,9 @@ function Get-SideRaiseFaults([string]$Root, [string]$Side, [string]$From, [strin
     }
 }
 
-$failed += @(Get-RaiseFaults $root $baseline @($cases.Keys))
+# The AppKit entry's raises are checked with the .NET half's, as the Mac's checkout holds no history to compare with.
+$raised = @(@($cases.Keys) -ne 'appkit') + @(if ($cases.Contains('dotnet')) { 'appkit' })
+$failed += @(Get-RaiseFaults $root $baseline $raised)
 $measured | ForEach-Object { Write-Host $_ }
 foreach ($half in $cases.Keys) {
     $runners = [ordered]@{}

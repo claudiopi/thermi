@@ -5,7 +5,8 @@
        ThermiScope perUser builds the per-user MSI of docs/adr/0016-admin-on-demand.md, named with -user. -->
   <PropertyGroup>
     <ThermiScope Condition="'$(ThermiScope)' == ''">perMachine</ThermiScope>
-    <!-- yes for a build given an update channel, whose first page asks whether to check for updates. -->
+    <!-- channel for a build given an update channel, releases for one that tells GitHub's releases with none: either's first
+         page asks whether to check for updates, with a line that says where they come from. -->
     <ThermiUpdates Condition="'$(ThermiUpdates)' == ''">no</ThermiUpdates>
     <OutputType>Package</OutputType>
     <OutputName>thermi-$(ThermiVersion)-$(Platform)</OutputName>
