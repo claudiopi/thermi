@@ -19,7 +19,10 @@ foreach ($channel in @(if ($Version) { 'stable', 'beta' })) {
     $history = "$($From)linux/history/$channel.json"
     $answer = Invoke-WebRequest $history -SkipHttpErrorCheck
     if ($answer.StatusCode -eq 404) { continue }
-    if ($answer.StatusCode -ne 200) { "::error::The update server answered $($answer.StatusCode) for $history, so whether $Version is published is unknown."; exit 1 }
+    if ($answer.StatusCode -ne 200) {
+        "::error::The update server answered $($answer.StatusCode) for $history, so whether $Version is published is unknown."
+        exit 1
+    }
     if ($Version -in @(([Text.Encoding]::UTF8.GetString($answer.RawContentStream.ToArray()) | ConvertFrom-Json).published)) {
         "::error::thermi $Version is published already, from another run's packages: run again only that run's failed jobs, " +
             "or, to push its AUR package, run release.yml by hand on the tag with release and Linux alone; or release a new version."
