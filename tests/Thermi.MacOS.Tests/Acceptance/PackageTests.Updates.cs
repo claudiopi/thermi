@@ -233,6 +233,7 @@ public sealed partial class PackageTests
 
         // The window, run from the app swapped away, still shows a page it had not shown, About's among it, and ends as it
         // closes; the keys go to its process, which leaves the session's input quiet.
+        Assert.NotEmpty(await Screen.WindowsAsync(session, window.Id, cancel));
         await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
         await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
         await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
