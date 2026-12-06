@@ -19,7 +19,7 @@ public enum KeptFromEnd
     /// <summary>thermi runs as administrator or root, and could end what the person cannot.</summary>
     Raised,
 
-    /// <summary>A Mac's service of Apple's that runs for one app alone and ends with it, as the pages of an app's web view.</summary>
+    /// <summary>A Mac's service of Apple's, which runs for the apps that call it and ends with them, as the pages of an app's web view.</summary>
     ServesAnApp,
 }
 
@@ -104,7 +104,7 @@ public static class OsPrograms
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
         Thermis.Contains(program) ? KeptFromEnd.Thermi
-        : os == HostOs.MacOS && IsApples(process.Path) && process.Path!.Contains(XpcServices, StringComparison.Ordinal) ? KeptFromEnd.ServesAnApp
+        : IsApples(process.Path) && process.Path!.Contains(XpcServices, StringComparison.Ordinal) ? KeptFromEnd.ServesAnApp
         : HoldsTheSession(program, os) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;
 
