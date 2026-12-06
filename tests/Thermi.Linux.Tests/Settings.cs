@@ -9,7 +9,7 @@ internal static class Settings
     public static string PathOf(OwnSession session) => ConfigStore.PathIn(session.Variables["XDG_CONFIG_HOME"]);
 
     /// <summary>
-    /// The settings, put in place whole, as thermi and <c>thermi-cli</c> write them. Written in place, a busy runner may hold
+    /// The settings, moved into place whole, as thermi and <c>thermi-cli</c> move theirs. Written in place, a busy runner may hold
     /// the file empty past what thermi waits for a save to finish, so thermi reads one edit as two, the defaults and then the
     /// edit, and a test that waits for each edit's <c>edit-applied</c> takes the second for its next edit's.
     /// </summary>
