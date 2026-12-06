@@ -39,10 +39,7 @@ internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
     public async Task<IReadOnlyList<GpuDevice>> OpenAsync()
     {
         await _threads.Run(_computer.Open, pins: true);
-        foreach (var gpu in _computer.Hardware)
-        {
-            NvidiaPowerTopology.Leave(gpu);
-        }
+        NvidiaPowerTopology.LeaveAll(_computer);
 
         return [.. _computer.Hardware
             .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)

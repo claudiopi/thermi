@@ -5,9 +5,9 @@ namespace Thermi.Sensors.Windows.Gpus;
 
 /// <summary>
 /// NVIDIA's power topology, which the library asks NVAPI for on each update for its "GPU Power" and "GPU Board Power"
-/// loads. On an RTX 5060 Ti that one call takes 16 ms of a core, more than every other read of the GPUs together, and
-/// thermi's GPU power reads NVML's watts. The library updates the loads only while it holds them, so they are dropped
-/// once the GPU is open.
+/// loads. On an RTX 5060 Ti that one call takes 16 ms of a core, about half of what the GPUs' reads take, and thermi's GPU
+/// power reads NVML's watts. The library updates the loads only while it holds them, so they are dropped once the GPU is
+/// open, in the GPUs' process and in a dump alike.
 /// </summary>
 internal static class NvidiaPowerTopology
 {
@@ -20,6 +20,15 @@ internal static class NvidiaPowerTopology
         typeof(Computer).Assembly.GetType("LibreHardwareMonitor.Hardware.Gpu.NvidiaGpu")?.GetField("_powers", Private);
 
     private static readonly MethodInfo? Deactivate = typeof(LibreHardwareMonitor.Hardware.Hardware).GetMethod("DeactivateSensor", Private);
+
+    /// <summary>Leaves the power topology out of each NVIDIA GPU of <paramref name="computer"/>.</summary>
+    public static void LeaveAll(IComputer computer)
+    {
+        foreach (var hardware in computer.Hardware)
+        {
+            Leave(hardware);
+        }
+    }
 
     /// <summary>Whether <paramref name="gpu"/> is an NVIDIA GPU that no longer reads its power topology.</summary>
     public static bool Leave(IHardware gpu)

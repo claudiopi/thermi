@@ -53,7 +53,7 @@ The core is the library's updates, measured on the Ryzen with each one's thread 
 | Of which NVAPI's power topology | 1.6 to 1.9 % |
 | The AMD iGPU | 0.6 % |
 
-The power topology gives only two loads, "GPU Power" and "GPU Board Power", a share of the card's limit, and thermi's GPU power reads NVML's watts. So the GPU process leaves it out (`NvidiaPowerTopology`). Without it, the GPU process measured 2.0 % here: a third of a core's percent for each GPU's Direct3D statistics, which feed the iGPU's load, and the rest for the vendors' own calls. Each GPU costs its own, so the line is 1 % for each GPU, where it was 1 % for the process until 0.9.4 was measured.
+The power topology gives only two loads, "GPU Power" and "GPU Board Power", a share of the card's limit, and thermi's GPU power reads NVML's watts. So the GPU process leaves it out (`NvidiaPowerTopology`), as a dump does, which reads what the service sends. Without it, the GPU process measured 2.0 % here: a third of a core's percent for each GPU's Direct3D statistics, which feed the iGPU's load, and the rest for the vendors' own calls. Each GPU costs its own, so the line is 1 % for each GPU, where it was 1 % for the process until 0.9.4 was measured.
 
 ## Rejected
 
@@ -68,6 +68,7 @@ The power topology gives only two loads, "GPU Power" and "GPU Board Power", a sh
 - A fault in a vendor library blanks only the GPUs, for a minute; every other device never stops.
 - A driver updated under the host is read within 10 minutes, by the next child.
 - On a PC with an Intel display adapter, an iGPU or an Arc card, each new child pins its opening to each core, at least once every 10 minutes, beside whatever game runs.
+- An item that named an NVIDIA card's "GPU Power" or "GPU Board Power" load reads missing after 0.9.4: no setting turns the power topology back on.
 - Task Manager shows `thermi-sensors` twice, and a GPU's values are up to a second older than the others'.
 - What to watch: the child's deaths in the host's log, slow CPU lines while a child opens, and the child's memory after a .NET or library update.
 
