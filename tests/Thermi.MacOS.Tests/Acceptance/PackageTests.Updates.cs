@@ -224,6 +224,11 @@ public sealed partial class PackageTests
         var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
         await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
+        // The window shows About, as a person reads it before an update; its keys go to its process, which leaves the
+        // session's input quiet. System Events reads no window of an app swapped away, so this comes first.
+        await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
+        await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
+
         // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
         // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
         // changing on screen, and hands over to the app in place, which writes its lines where the first wrote.
@@ -231,11 +236,7 @@ public sealed partial class PackageTests
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
 
-        // The window, run from the app swapped away, still shows a page it had not shown, About's among it, and ends as it
-        // closes; the keys go to its process, which leaves the session's input quiet.
-        Assert.NotEmpty(await Screen.WindowsAsync(session, window.Id, cancel));
-        await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
-        await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
+        // The window, run from the app swapped away, ends as it closes.
         await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
         await window.WaitForExitAsync(cancel);
         await first.WaitForExitAsync(cancel);
