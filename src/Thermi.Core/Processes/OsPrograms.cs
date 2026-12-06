@@ -18,6 +18,9 @@ public enum KeptFromEnd
 
     /// <summary>thermi runs as administrator or root, and could end what the person cannot.</summary>
     Raised,
+
+    /// <summary>A Mac's service of Apple's that runs for one app alone and ends with it, as the pages of an app's web view.</summary>
+    ServesAnApp,
 }
 
 /// <summary>
@@ -77,6 +80,9 @@ public static class OsPrograms
         "/usr/lib/", "/private/var/db/",
     ];
 
+    // launchd starts each for the app that asks, under no parent of the app's, so the app's row cannot hold it.
+    private const string XpcServices = "/XPCServices/";
+
     // Shells and interpreters, each of whose processes runs a script of its own.
     private static readonly HashSet<string> Hosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -98,6 +104,7 @@ public static class OsPrograms
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
         Thermis.Contains(program) ? KeptFromEnd.Thermi
+        : os == HostOs.MacOS && IsApples(process.Path) && process.Path!.Contains(XpcServices, StringComparison.Ordinal) ? KeptFromEnd.ServesAnApp
         : HoldsTheSession(program, os) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;
 
