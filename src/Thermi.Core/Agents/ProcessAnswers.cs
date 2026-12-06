@@ -85,7 +85,7 @@ public static class ProcessAnswers
         if (pid is { } id)
         {
             return rows.FirstOrDefault(row => row.Processes.Any(process => process.Id == id)) is { } holding
-                ? (holding with { Processes = [.. holding.Processes.Where(process => process.Id == id)] }, null)
+                ? Alone(holding, holding.Processes.First(process => process.Id == id), os)
                 : (null, Refusal.ProcessNotFound);
         }
 
@@ -104,6 +104,12 @@ public static class ProcessAnswers
         };
     }
 
+    // One process of its row; what serves an app, as its console's window, is reached only as what the app started, never on
+    // its own, as the page's End reaches it.
+    private static (BusyProgram? Row, Refusal? Refused) Alone(BusyProgram row, ListedProcess process, HostOs os) =>
+        row.Kept is null && OsPrograms.IsRuntime(BusyPrograms.ProgramOf(process, os)) ? (null, Refusal.ProcessProtected)
+        : (row with { Processes = [process] }, null);
+
     public static EndAnswer Ended(BusyProgram row, IEnumerable<(int Id, EndOutcome Outcome)> outcomes, int left) =>
         new(Done: true) { Program = row.Name, Processes = [.. outcomes.Select(each => new EndedProcess(each.Id, each.Outcome))], Left = left };
 
@@ -112,9 +118,9 @@ public static class ProcessAnswers
     /// <summary>An end as the agents' log keeps it, which the window lists among the agents' last changes.</summary>
     public static string Said(EndAnswer ended)
     {
-        var reached = ended.Processes?.Count ?? 0;
+        // What was left counts too, refused, replaced or never reached, so an end that reached none says so.
         var done = ended.Processes?.Count(process => process.Outcome is EndOutcome.Ended or EndOutcome.Gone) ?? 0;
-        return string.Create(CultureInfo.InvariantCulture, $"{ended.Program}, {done} of {reached} processes ended");
+        return string.Create(CultureInfo.InvariantCulture, $"{ended.Program}, {done} of {done + (ended.Left ?? 0)} processes ended");
     }
 
     private static TopProgram Of(BusyProgram row, Refusal? refused) =>

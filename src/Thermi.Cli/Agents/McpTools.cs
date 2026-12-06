@@ -138,7 +138,8 @@ internal static class McpTools
                 },
                 stop),
         Reading("top", "Lists the programs busiest on the CPU or the memory, as thermi's Busiest processes page counts them: each one's CPU in % "
-            + "of the whole PC, memory in GB, processes' ids, and whether end may reach it."));
+            + "of the whole PC, memory in GB, processes' ids, and whether end may reach it, whatever the person lets: while they have "
+            + "not let agents end processes, end refuses every one."));
 
     private static McpServerTool End(Func<AgentRequest, CancellationToken, Task<CallToolResult>> run) => McpServerTool.Create(
         ([Description("The program, named as top names it.")] string? program = null,

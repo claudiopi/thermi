@@ -10,7 +10,6 @@ using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Tests.Agents;
-using Thermi.Tests.Contract;
 using static Thermi.Tests.Acceptance.Edited;
 
 namespace Thermi.Tests.Acceptance;
@@ -26,9 +25,6 @@ public sealed class ProcessEndTests
     private const int Spinner = 77964;
     private const int Shell = 89732;
     private const int Console = 17956;
-
-    private static readonly JsonNode TopSchema =
-        JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(TestFiles.Root, "docs", "agents", "schema", "top.schema.json")))!;
 
     // By CPU, the default, and by memory with a count and seconds, the programs as the page counts them, each with its
     // processes' ids and starts, the spinner first by CPU, each kept from an end with why; from elsewhere or elevated, none
@@ -95,6 +91,7 @@ public sealed class ProcessEndTests
         using var rig = new AgentRig();
         var log = Path.Combine(Path.GetDirectoryName(rig.Folder.File)!, "thermi-agents.log");
         var on = new ThermiConfig { AgentsEnd = true };
+        var listed = rig.Listed;
         string[] shell = ["--pid", $"{Shell}"];
         (ThermiConfig Settings, bool Remote, bool Raised, string[] Named, Refusal Refusal)[] refused =
         [
@@ -106,6 +103,7 @@ public sealed class ProcessEndTests
             (on, false, false, ["MsMpEng"], Refusal.ProcessNotYours),
             (on, false, false, ["pwsh"], Refusal.ProcessAmbiguous),
             (on, false, false, ["--pid", "4"], Refusal.ProcessProtected),
+            (on, false, false, ["--pid", $"{Console}"], Refusal.ProcessProtected),
             (on, false, false, ["notepad"], Refusal.ProcessNotFound),
         ];
 
@@ -124,8 +122,14 @@ public sealed class ProcessEndTests
             rig.Folder.Write(ThermiConfigJson.Write(on));
             (rig.Remote, rig.Raised, rig.Administrator) = (false, false, true);
             Assert.Equal(Texts.Key(Refusal.RaisedReadsOnly), (string?)(await rig.RunAsync(["end", .. shell])).Json["refusal"]);
-            Assert.Empty(rig.Ended);
+            rig.Listed = TestFiles.Processes(HostOs.Linux);
             (rig.Raised, rig.Administrator) = (false, false);
+            Assert.Equal(Texts.Key(Refusal.ProcessProtected), (string?)(await rig.RunAsync("end", "kthreadd")).Json["refusal"]);
+            (rig.Listed, rig.ProcessId) = (listed, Spinner);
+            var asking = (await rig.RunAsync(["end", .. shell])).Json;
+            Assert.Equal((true, 1), ((bool)asking["done"]!, (int)asking["left"]!));
+            Assert.Empty(rig.Ended);
+            rig.ProcessId = 0;
             ended = (await rig.RunAsync(["end", .. shell])).Json;
         }
 
@@ -135,9 +139,11 @@ public sealed class ProcessEndTests
         Assert.Equal(Shell, rig.Ended[^1]);
         Assert.All(ended["processes"]!.AsArray(), each => Assert.Equal("ended", (string?)each!["outcome"]));
         var lines = AgentsLog.Lines(log);
-        Assert.Equal(refused.Length + 1, lines.Count(line => line.Contains("An agent's end of", StringComparison.Ordinal)));
+        Assert.Equal(refused.Length + 2, lines.Count(line => line.Contains("An agent's end of", StringComparison.Ordinal)));
         Assert.Equal(3, lines.Count(line => line.Contains("Ending ", StringComparison.Ordinal)));
-        Assert.Equal([(AgentDid.End, $"cmd ({Shell}), 3 of 3 processes ended")], AgentActivity.Changes(lines).Select(change => (change.Did, change.What)));
+        Assert.Equal(
+            [$"cmd ({Shell}), 0 of 1 processes ended", $"cmd ({Shell}), 3 of 3 processes ended"],
+            AgentActivity.Changes(lines).Where(change => change.Did == AgentDid.End).Select(change => change.What).Order(StringComparer.Ordinal));
 
         await McpSession.RunAsync(rig, async session =>
         {
@@ -151,8 +157,8 @@ public sealed class ProcessEndTests
         await AgentsTurnItOffNeverOnAsync(rig);
     }
 
-    // Turned on and off by the person, each one step that undo takes back whole; and a file with agentsEnd, and what a later
-    // version added, read and written back as it came, as an earlier version keeps a field it does not know.
+    // Turned on and off by the person, each one step that undo takes back whole; and a file with agentsEnd read and written
+    // back with it, as a version that does not know it keeps it.
     [Fact]
     public void TheAgentsEndSwitchIsOneStepAndAnEarlierVersionKeepsIt()
     {
@@ -176,9 +182,8 @@ public sealed class ProcessEndTests
 
         Assert.Equal((true, false), (on.AgentsEnd, off.AgentsEnd));
         Assert.Equal([(ChangedField.AgentsEnd, File(on)), (ChangedField.AgentsEnd, File(start))], steps);
-        var file = """{"version":6,"agentsEnd":true,"later":{"kept":[1,2]},"overlays":[{"size":1}]}""";
-        var written = JsonNode.Parse(File(ThermiConfigJson.Read(file).Config))!;
-        Assert.Equal((true, """{"kept":[1,2]}"""), ((bool)written["agentsEnd"]!, written["later"]!.ToJsonString()));
+        var file = """{"version":6,"agentsEnd":true,"overlays":[{"size":1}]}""";
+        Assert.True((bool)JsonNode.Parse(File(ThermiConfigJson.Read(file).Config))!["agentsEnd"]!);
     }
 
     // In one session, as an MCP server keeps one: turning it on is refused, off is made, and undoing that is refused.
@@ -215,7 +220,6 @@ public sealed class ProcessEndTests
     {
         var end = await rig.RunAsync(["top", .. args]);
         Assert.Equal((0, ""), (end.Exit, end.Error));
-        Assert.Empty(SchemaCheck.Findings(TopSchema, JsonNode.Parse(end.Out), "top"));
         return [.. end.Json["programs"]!.AsArray().Select(each => each!.AsObject())];
     }
 

@@ -48,9 +48,8 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
                 return Refused(named, refused);
             }
 
-            // Every program running, not only the busiest, so any of them is found by its name.
             var now = processes.List();
-            var rows = BusyPrograms.Count(now, now, TimeSpan.Zero, processes.Os, ProgramSort.Name, int.MaxValue, caller.Raised).Programs;
+            var rows = BusyPrograms.Every(now, processes.Os, caller.Raised);
             var (row, unnamed) = ProcessAnswers.Named(rows, request.Text, request.Pid, processes.Os);
             if (row is null)
             {
@@ -64,7 +63,7 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
 
             var made = ProgramEnding.End(processes, row, now, environment.ProcessId, environment.Log);
             var answer = ProcessAnswers.Ended(row, made.Outcomes, made.NotEnded);
-            var said = OneLine(ProcessAnswers.Said(answer));
+            var said = ProcessAnswers.Said(answer);
             Changed(environment.Log, AgentDid.End, said);
             return new AgentReply(AgentExit.Done, AgentJson.Write(answer));
         }
@@ -78,13 +77,11 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
     // raising, whom the page grays every End for too.
     private AgentCaller Caller(IProcesses processes) => new(environment.Raised() || processes.Raised, environment.Remote());
 
-    // What an agent named, or a program calls itself, is one line of the log, which the window reads back line by line.
-    private static string OneLine(string text) => string.Concat(text.Select(each => char.IsControl(each) ? ' ' : each));
-
     private AgentReply Refused(string named, Refusal refusal)
     {
         var answer = ProcessAnswers.Refused(refusal);
-        var line = OneLine(named);
+        // What an agent named is one line of the log, which the window reads back line by line, as a row's name already is.
+        var line = BusyPrograms.Shown(named);
         EndRefused(environment.Log, line, answer.Refusal!);
         return new AgentReply(AgentExit.Refused, AgentJson.Write(answer), answer.Message);
     }
