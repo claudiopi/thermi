@@ -8,29 +8,43 @@ namespace Thermi.MacOS.Tests.Desktop;
 /// </summary>
 internal static class WindowPage
 {
-    // Presses the first button of the app of a pid's front window, page included, whose name is the one given.
+    // Presses the first button of the app of a pid's front window, page included, whose name is the one given, looked at
+    // again every tenth of a second while what it reads goes as it reads it (-1728): a live page, as the busiest processes',
+    // draws its elements again each second.
     private const string Press = """
-        function run([pid, name]) {
+        function run([pid, name, tries]) {
           const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
-          const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && each.name() === name);
-          if (button === undefined) { throw new Error('No button ' + name); }
-          button.actions.byName('AXPress').perform();
+          for (let left = Number(tries); left > 0; left--) {
+            try {
+              const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && each.name() === name);
+              if (button === undefined) { throw new Error('No button ' + name); }
+              button.actions.byName('AXPress').perform();
+              return;
+            } catch (gone) {
+              if (gone.errorNumber !== -1728) { throw gone; }
+            }
+            delay(0.1);
+          }
+          throw new Error('The page never held still enough to press ' + name);
         }
         """;
 
     // The middle of the first button of the app of a pid's front window whose name starts with the one given, in the screen's
-    // points, looked at every tenth of a second until the page shows it, as a click of the page's draws it a moment later,
-    // and a window just opened reaches System Events a moment after it is key.
+    // points, looked at every tenth of a second until the page shows it, as a click of the page's draws it a moment later;
+    // and again while what it reads goes as it reads it (-1728), as a window just opened reaches System Events a moment
+    // after it is key, and a live page draws its elements again each second.
     private const string Find = """
         function run([pid, name, tries]) {
-          const apps = Application('System Events').processes.whose({ unixId: Number(pid) });
+          const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
           for (let left = Number(tries); left > 0; left--) {
-            const window = apps.length > 0 && apps[0].windows.length > 0 ? apps[0].windows[0] : undefined;
-            const button = window === undefined ? undefined
-              : window.entireContents().find(each => each.role() === 'AXButton' && String(each.name()).startsWith(name));
-            if (button !== undefined) {
-              const [[x, y], [width, height]] = [button.position(), button.size()];
-              return `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
+            try {
+              const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && String(each.name()).startsWith(name));
+              if (button !== undefined) {
+                const [[x, y], [width, height]] = [button.position(), button.size()];
+                return `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
+              }
+            } catch (gone) {
+              if (gone.errorNumber !== -1728) { throw gone; }
             }
             delay(0.1);
           }
@@ -59,7 +73,8 @@ internal static class WindowPage
     {
         var script = Path.Combine(session.Temporary, "press.js");
         await File.WriteAllTextAsync(script, Press, cancel).ConfigureAwait(false);
-        var pressed = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{pid}", name], cancel: cancel).ConfigureAwait(false);
+        string[] args = ["-l", "JavaScript", script, $"{pid}", name, $"{Bound.LineSeconds}0"];
+        var pressed = await session.RunAsync("osascript", args, cancel: cancel).ConfigureAwait(false);
         if (pressed.Exit != 0)
         {
             throw new InvalidOperationException($"The page has no button to press: {pressed.Error}");
