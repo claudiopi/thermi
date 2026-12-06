@@ -233,7 +233,7 @@ export interface ItemView {
   unreported?: string;
 }
 
-export type KeptFromEnd = 'os-needs' | 'thermi' | 'not-yours' | 'raised';
+export type KeptFromEnd = 'os-needs' | 'thermi' | 'not-yours' | 'raised' | 'serves-an-app';
 
 export interface Language {
   code: string;

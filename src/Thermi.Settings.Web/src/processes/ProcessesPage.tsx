@@ -52,6 +52,7 @@ const keptKeys: Record<NonNullable<ProgramView['kept']>, TextKey> = {
   'os-needs': 'KeptFromEnd.OsNeeds',
   thermi: 'KeptFromEnd.Thermi',
   'not-yours': 'KeptFromEnd.NotYours',
+  'serves-an-app': 'KeptFromEnd.ServesAnApp',
   raised: 'KeptFromEnd.Raised',
 };
 
