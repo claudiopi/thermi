@@ -5,8 +5,9 @@ name: "🚀 Release · signed installers and updates"
 # v<major>.<minor>.<patch> calls this from .github/workflows/preview.yml, to publish its own files to stable; the owner
 # releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
 # channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
-# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). Every job that signs
-# waits for the owner's approval: on Living in the signing environment, the rest in the release environment.
+# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). The jobs on Living
+# sign with no approval, in the signing environment; publishing, the Linux packages and the levers wait for the owner's
+# approval in the release environment.
 on:
   push:
     branches: [main]

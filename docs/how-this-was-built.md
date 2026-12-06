@@ -7,7 +7,7 @@ thermi is built by one person working with AI coding agents, in the open. This p
 - `AGENTS.md` is the only guide, for people and agents alike. Every rule in it names the check that enforces it.
 - `scripts/check.ps1` is the one quality check. It runs locally and in CI, on Windows, Linux and macOS, so they never disagree. The one step outside it is the page's Playwright tests on Linux and macOS: the CI runs `npm run build` and `npx playwright test`, on Linux in Playwright's own image, whose browsers match the version the page pins, as a person runs them there, and on a Mac in WebKit.
 - Every change goes through the same loop (in `AGENTS.md`): an agent prunes its comments, the check passes, a second agent reviews it with a fixed brief (`.claude/agents/reviewer.md`), and a person tests it on real hardware and merges.
-- Agents never merge on their own. The only automatic merges are updates to build tools and CI actions, by Renovate, once the CI passes.
+- Agents never merge on their own, and nothing merges itself: Renovate's dependency updates, too, wait for an agent's review and the owner's merge.
 - Every commit made with an agent says which model wrote it, and every PR says what the reviewer agent concluded.
 
 ## Lessons we started with
