@@ -56,6 +56,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.MacOS/Program.cs"] = "the sensor service's Unix socket as launchd hands it, or its own for --console, which only this Mac reaches",
         ["Thermi.App/Ping/IcmpEcho.cs"] = "the ping an item asks for, one echo a second to the person's host (docs/adr/0020-ping.md)",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping on Linux, over the datagram ICMP socket a user may open (docs/adr/0020-ping.md)",
+        ["Thermi.App/Releases/ReleaseWatch.cs"] = "a release build's daily ask of GitHub for its latest release (ADR 0040)",
         ["Thermi.Releases/Server.cs"] = "the owner's test channel on their own PC, which no release ships",
     };
 

@@ -20,7 +20,7 @@ If a value cannot be read, thermi shows `–`. Never a zero, and never an old nu
 
 ## The history
 
-On Windows and Linux, while thermi runs, it keeps each minute's lowest, average and highest of every value it reads, for a week, and each hour's for a year, in your own folder and nowhere else. It is your overlay that writes them, never the sensor service, so they are yours alone, and nothing is kept while thermi is not running. An item's chart in the settings window reaches back through them, and `thermi-cli history` reads them for an agent.
+While thermi runs, it keeps each minute's lowest, average and highest of every value it reads, for a week, and each hour's for a year, in your own folder and nowhere else. It is your overlay that writes them, never the sensor service, so they are yours alone, and nothing is kept while thermi is not running. An item's chart in the settings window reaches back through them, and `thermi-cli history` reads them for an agent.
 
 ## The journey of a setting
 

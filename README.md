@@ -21,7 +21,7 @@ A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top ba
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
 </p>
 
-<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.9.3</p>
+<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.9.4</p>
 
 ## Download
 
@@ -41,7 +41,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: to update, download the new version and install it over the old one. A release that does asks first: the installer's box "Check for updates automatically" turns its checks off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
+- 0.9 doesn't update itself: once a day it asks GitHub for the latest release, and its menus and About say when a newer one is out, which you download and install over the old one. The installer's box "Check for updates automatically" turns that ask off, and a later release's own checks, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
 - To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux; a Mac's steps are [below](#on-a-mac). Your settings stay, and on Windows so does the PawnIO driver, with its own entry in Installed apps: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
@@ -59,8 +59,8 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | **Sensors** | Read as you, with no driver, no root and no privacy permission, from the SMC, the HID sensors and IOReport, the Mac's own sensor interfaces. |
 | **Over SSH** | `thermi-cli` reads every sensor and refuses every change: changes are made at the Mac. |
 | **Logs** | In `~/Library/Logs/thermi`, which Console shows under Log Reports. `thermi-cli report` zips them for a bug report. |
-| **Uninstall** | Run `/Applications/thermi.app/Contents/MacOS/thermi unregister`, then move thermi to the Trash. What stays: `/usr/local/bin/thermi-cli`, if you pressed Add to PATH, which `sudo rm /usr/local/bin/thermi-cli` removes; your settings, in `~/Library/Application Support/thermi`; and the logs, in `~/Library/Logs/thermi`. |
-| **Not yet** | FPS, as macOS lets no program count another's frames; Mirror, a copy of an overlay on each monitor; the history, which a Mac's overlay does not record; and Intel Macs. |
+| **Uninstall** | Run `/Applications/thermi.app/Contents/MacOS/thermi unregister`, then move thermi to the Trash. What stays: `/usr/local/bin/thermi-cli`, if you pressed Add to PATH, which `sudo rm /usr/local/bin/thermi-cli` removes; your settings and history, in `~/Library/Application Support/thermi`; and the logs, in `~/Library/Logs/thermi`. |
+| **Not yet** | FPS, as macOS lets no program count another's frames; Mirror, a copy of an overlay on each monitor; and Intel Macs. |
 
 ## What it shows
 
@@ -71,7 +71,8 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
-| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. Not on a Mac yet. |
+| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
+| **Processes** | Click the CPU or memory pill, or pick Processes… in thermi's menu, to see every program by what it uses, live, and end one, with what it started, after a confirmation. The system's, other users' and thermi's own sit on a tab of their own and are never ended, and a button opens Task Manager, Activity Monitor or the desktop's own monitor. On a Mac it lists your own processes. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z, or ⌘Z on a Mac, takes it back. In English and Spanish. |
 
 ## For AI agents
@@ -117,7 +118,8 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 - On Windows and Linux, the overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
 - On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - On a Mac, everything runs as you, the sensor service too, which needs no driver and no root. thermi asks for no privacy permission but notifications, and runs one thing as root only when you ask: Add to PATH's link of `thermi-cli` into `/usr/local/bin`, behind macOS's own password prompt.
-- On Windows and Linux, the history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
+- While its Processes page shows, thermi reads each process's name, CPU time and memory once a second, as you, and keeps none of it once the page closes.
+- The history stays in your profile, readable only by you and the PC's administrators. Settings turns it off or clears it, and agents may turn it off but never on.
 - What it connects to, when, and how to turn each off, and what installing it changes: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Code signing policy
@@ -131,7 +133,7 @@ thermi's Windows files are signed with Certum's Open Source Code Signing certifi
 
 Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
 
-Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
+Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site, GitHub for the latest release in a release with no updates and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 
 ## Tested on
 

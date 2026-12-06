@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Thermi.Core.Look;
+using Thermi.MacOS.Painting;
 
 namespace Thermi.MacOS.Desktop;
 
@@ -13,6 +14,15 @@ internal sealed record MacLook(HighContrastColors? HighContrast, Rgb Accent, boo
     // Where System Settings keeps Increase contrast and Reduce motion.
     private static readonly NSUserDefaults Access = new("com.apple.universalaccess", NSUserDefaultsType.SuiteName);
 
+    // Held: a wrapper made anew each second would keep a GC handle until a full collection, which hardly ever comes.
+    private static readonly NSUserDefaults Global = NSUserDefaults.StandardUserDefaults;
+    private static readonly Dictionary<NSString, NSAppearance?> Appearances = new(ReferenceEqualityComparer.Instance);
+    private static readonly NSColor AccentColor = NSColor.ControlAccent;
+    private static readonly NSColor WindowColor = NSColor.WindowBackground;
+    private static readonly NSColor TextColor = NSColor.Label;
+    private static readonly NSColor LinkColor = NSColor.Link;
+    private static readonly NSDictionary NoOptions = [];
+
     /// <summary>
     /// The look as the person's preferences say it now: AppKit tells an app the appearance and the display's options only
     /// while it is active, which thermi never is, so its own answers lag behind what System Settings changed. Under Auto
@@ -20,7 +30,7 @@ internal sealed record MacLook(HighContrastColors? HighContrast, Rgb Accent, boo
     /// </summary>
     public static MacLook Now()
     {
-        var dark = NSUserDefaults.StandardUserDefaults.StringForKey("AppleInterfaceStyle") == "Dark";
+        var dark = Global.StringForKey("AppleInterfaceStyle") == "Dark";
         var contrast = Access.BoolForKey("increaseContrast");
         var name = (dark, contrast) switch
         {
@@ -31,21 +41,28 @@ internal sealed record MacLook(HighContrastColors? HighContrast, Rgb Accent, boo
         };
         var accent = new Rgb(0, 0x7A, 0xFF);
         HighContrastColors? colors = null;
-        NSAppearance.GetAppearance(name)?.PerformAsCurrentDrawingAppearance(() =>
+        if (!Appearances.TryGetValue(name, out var appearance))
         {
-            accent = Of(NSColor.ControlAccent);
+            appearance = NSAppearance.GetAppearance(name);
+            Appearances[name] = appearance;
+        }
+
+        appearance?.PerformAsCurrentDrawingAppearance(() =>
+        {
+            accent = Of(AccentColor);
             // Under Increase contrast, the pills take the system's own window and text colors, as Windows' high contrast's.
-            colors = contrast ? new HighContrastColors(Of(NSColor.WindowBackground), Of(NSColor.Label), accent, Of(NSColor.Link)) : null;
+            colors = contrast ? new HighContrastColors(Of(WindowColor), Of(TextColor), accent, Of(LinkColor)) : null;
         });
         return new MacLook(colors, accent, !dark, !Access.BoolForKey("reduceMotion"));
     }
 
-    // A color of AppKit's, which may change with the appearance, as it draws now, in sRGB as the painter takes it.
+    // A color as it draws now, in sRGB, through CoreGraphics' color: AppKit's own in sRGB would be a new wrapper each second.
     private static Rgb Of(NSColor color)
     {
-        var srgb = color.UsingColorSpace(NSColorSpace.SRGBColorSpace) ?? color;
-        srgb.GetRgba(out NFloat red, out NFloat green, out NFloat blue, out _);
-        return new Rgb(Channel(red), Channel(green), Channel(blue));
+        using var drawn = color.CGColor;
+        using var srgb = CGColor.CreateByMatchingToColorSpace(Picture.Srgb, CGColorRenderingIntent.Default, drawn, NoOptions) ?? drawn;
+        var channels = srgb.Components;
+        return channels.Length >= 3 ? new Rgb(Channel(channels[0]), Channel(channels[1]), Channel(channels[2])) : new Rgb(0, 0, 0);
     }
 
     private static byte Channel(NFloat value) => (byte)Math.Clamp(Math.Round(value * 255), 0, 255);

@@ -6,7 +6,8 @@ namespace Thermi.Sensors.MacOS.Native;
 /// <summary>
 /// CoreFoundation's few calls the service makes, declared by hand as this project is plain .NET, with none of .NET for
 /// macOS's bindings: IOKit, IOReport and the HID sensors answer in its strings, numbers, data, dictionaries and arrays,
-/// which <see cref="ToJson"/> turns into JSON, as a recording keeps them.
+/// which <see cref="ToJson"/> turns into JSON, as a recording keeps them. The overlay links it too, for what it reads and
+/// draws each second without a wrapper of .NET's bindings, each of which keeps a GC handle until a full collection.
 /// </summary>
 internal static partial class CoreFoundation
 {
@@ -25,7 +26,8 @@ internal static partial class CoreFoundation
         return (NativeLibrary.GetExport(library, "kCFTypeDictionaryKeyCallBacks"), NativeLibrary.GetExport(library, "kCFTypeDictionaryValueCallBacks"));
     });
 
-    private static readonly Lazy<(nuint String, nuint Dictionary)> TypeIds = new(() => (CFStringGetTypeID(), CFDictionaryGetTypeID()));
+    private static readonly Lazy<(nuint String, nuint Dictionary, nuint Number)> TypeIds =
+        new(() => (CFStringGetTypeID(), CFDictionaryGetTypeID(), CFNumberGetTypeID()));
 
     // Each type's JSON, by the type's id, which CoreFoundation tells only once it runs.
     private static readonly Lazy<Dictionary<nuint, Func<IntPtr, JsonNode?>>> Converters = new(() => new()
@@ -96,6 +98,25 @@ internal static partial class CoreFoundation
 
     /// <summary>A CFString's text, or null for zero or anything else.</summary>
     public static string? Text(IntPtr value) => value != IntPtr.Zero && CFGetTypeID(value) == TypeIds.Value.String ? StringOf(value) : null;
+
+    /// <summary>A CFNumber's value as a real number, or 0 for zero or anything else.</summary>
+    public static double Real(IntPtr value) =>
+        value != IntPtr.Zero && CFGetTypeID(value) == TypeIds.Value.Number && CFNumberGetValue(value, Float64, out double real) ? real : 0;
+
+    /// <summary><paramref name="text"/> with <paramref name="attributes"/>, a CFDictionary, which its caller releases.</summary>
+    public static IntPtr AttributedString(string text, IntPtr attributes)
+    {
+        var characters = String(text);
+        try
+        {
+            var attributed = CFAttributedStringCreate(IntPtr.Zero, characters, attributes);
+            return attributed != IntPtr.Zero ? attributed : throw new InvalidOperationException("CoreFoundation made no attributed string of a text.");
+        }
+        finally
+        {
+            Release(characters);
+        }
+    }
 
     /// <summary>
     /// What a CoreFoundation value holds, as JSON: a string, a number, a boolean, data as base64, and dictionaries and
@@ -243,6 +264,9 @@ internal static partial class CoreFoundation
 
     [LibraryImport(Library)]
     private static partial nuint CFArrayGetTypeID();
+
+    [LibraryImport(Library)]
+    private static partial IntPtr CFAttributedStringCreate(IntPtr allocator, IntPtr text, IntPtr attributes);
 
     [LibraryImport(Library)]
     private static partial void CFRelease(IntPtr value);

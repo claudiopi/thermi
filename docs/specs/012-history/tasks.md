@@ -1,6 +1,6 @@
 # 012-history: Tasks
 
-**Status**: approved. Progress: 11 of 12 tasks. Current block: B5.
+**Status**: approved; R25, the Mac's history, approved by a person on 2026-12-05. Progress: 12 of 13 tasks. Current block: B5.
 
 ## B1. Acceptance tests
 
@@ -28,3 +28,7 @@
 - [x] T10. `docs/agents/README.md`'s `history`, `docs/ARCHITECTURE.md`'s flows and names, the README's Privacy and roadmap, `docs/QUICKSTART.md` where it lists what thermi keeps, `AGENTS.md`'s oracle rule, which gains spans, and each project's README.
 - [x] T11. The release check "A day of history" in `docs/RELEASES.md` (R3, R5).
 - [ ] T12. `scripts/measure.ps1` on an installed build, with the history on (R7, R18).
+
+## B6. The Mac
+
+- [x] T13. Changed on 2026-12-05: the Mac's folder in `~/Library/Application Support/thermi/history`, the recorder fed by the Mac's overlay, neither the window nor `history` holding the Mac apart, and the release check "A day of history on macOS" in `docs/RELEASES.md` (R25).

@@ -28,16 +28,14 @@ public sealed class HistoryChartTests
 
     // A6: an item, the series its chart reads from the history and the offset added: a sensor by its id, a metric as the
     // history recorded it, a metric its overlay names a sensor for, a meter with an offset shown in °F, power, which no lines
-    // judge and whose chart draws its own reading, and sensors combined, which offer the last 10 minutes alone, as a metric
-    // does on a Mac, which keeps no history.
-    [Theory] // Rows: each a way an item names what it meters, and the one OS that keeps no history.
+    // judge and whose chart draws its own reading, and sensors combined, which offer the last 10 minutes alone.
+    [Theory] // Rows: each a way an item names what it meters.
     [InlineData("sensor", Package, 0.0)]
     [InlineData("metric", "cpu.temperature", 0.0)]
     [InlineData("named", Ccd1, 0.0)]
     [InlineData("offset", "cpu.temperature", 2.0)]
     [InlineData("power", "cpu.power", 0.0)]
     [InlineData("combined", null, 0.0)]
-    [InlineData("mac", null, 0.0)]
     public async Task AnItemsChartReadsItsMeterFromTheArchive(string kind, string? series, double offset)
     {
         var item = kind switch
@@ -51,8 +49,7 @@ public sealed class HistoryChartTests
         var unit = kind == "offset" ? TemperatureUnit.Fahrenheit : TemperatureUnit.Celsius;
         var history = await RecordedArchive.Folder(Now);
         using var settings = new SettingsFolder();
-        var os = kind == "mac" ? HostOs.MacOS : HostOs.Windows;
-        await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig { Overlays = [overlay], Temperature = unit }, history, os: os);
+        await using var window = await ArchiveBridge.OpenAsync(settings, new ThermiConfig { Overlays = [overlay], Temperature = unit }, history);
 
         var chart = await window.Bridge.SpanChart("it", new SpanAsk(ChartSpan.Hour, null, null, Width));
         var tenMinutes = await window.Bridge.Chart("it");
@@ -160,7 +157,8 @@ public sealed class HistoryChartTests
 
     // A10: Export… on a span from the history writes the periods the chart draws, in history --csv's columns, to the file the
     // person picks, for an item with an offset named as history names it, in UTF-8 behind its mark, as Excel reads °C; a dialog
-    // cancelled writes nothing; and a file another program holds, as Excel does one it shows, is refused with why.
+    // cancelled writes nothing; and a file another program holds, as Excel does one it shows, is refused with why. The person
+    // keeps the name the dialog proposes, a CSV's.
     [Theory] // Rows: the dialog's two answers, and a file it picked that refuses the write.
     [InlineData("picked")]
     [InlineData("cancelled")]
@@ -170,9 +168,10 @@ public sealed class HistoryChartTests
         using var settings = new SettingsFolder();
         var exports = Path.Combine(settings.Profile["APPDATA"], "exports");
         Directory.CreateDirectory(exports);
-        var file = Path.Combine(exports, "history.csv");
+        var file = Path.Combine(exports, "thermi-history.csv");
         var config = new ThermiConfig { Overlays = [new OverlayConfig { Items = [new ItemConfig { Id = "it", Metric = Cpu, Offset = 2 }] }] };
-        await using var window = await ArchiveBridge.OpenAsync(settings, config, await RecordedArchive.Folder(Now), () => answer == "cancelled" ? null : file);
+        await using var window = await ArchiveBridge.OpenAsync(
+            settings, config, await RecordedArchive.Folder(Now), proposed => answer == "cancelled" ? null : Path.Combine(exports, proposed));
         var ask = new SpanAsk(ChartSpan.Day, null, null, Width);
 
         var chart = await window.Bridge.SpanChart("it", ask) ?? throw new InvalidOperationException("The item has no chart.");

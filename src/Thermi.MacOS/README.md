@@ -1,6 +1,6 @@
 # Thermi.MacOS
 
-`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It shows no FPS, as macOS lets no program count another's frames, a mirrored overlay no copies on the other monitors yet (`docs/specs/014-mirror/spec.md`), and it keeps no history of the readings yet (`docs/specs/012-history/spec.md`).
+`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It shows no FPS, as macOS lets no program count another's frames, and a mirrored overlay no copies on the other monitors yet (`docs/specs/014-mirror/spec.md`). It keeps the history of the readings as the other OSes do, in `~/Library/Application Support/thermi/history` (`docs/specs/012-history/spec.md`).
 
 | Folder | What lives there |
 | --- | --- |
@@ -20,4 +20,4 @@
 
 Points are thermi's pixels on a Mac, from the main monitor's top left, as the window server lists windows; each monitor's backing scale is the painter's, so a Retina monitor shows the overlay sharp. One overlay runs per person: it holds a lock beside the settings, and writes there the monitors it places the overlays on, which `thermi-cli monitors` reads.
 
-It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`.
+It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`, and those that run its AppKit code in their own process, as for the GC handles it leaves, in `tests/Thermi.MacOS.AppKit.Tests`.

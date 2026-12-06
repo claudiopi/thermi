@@ -69,6 +69,9 @@ public sealed partial class DesktopTests
             return;
         }
 
+        // Where the last test left it, the pointer may rest on a row of the window as it opens, which marks that row's value
+        // on the overlay it edits, or near an overlay, which fades it: it waits by the visible frame's corner, off both.
+        await Input.MoveAsync(mac.Session, main.X + 10, main.Y + main.Height - 10, cancel);
         var thermi = await mac.ShowThermiAsync([], cancel);
         var shown = Traced.NextAsync(thermi.Error, Traced.WindowShown, cancel);
         await mac.Session.RunAsync(Built.Thermi, ["settings", "--overlay", "1"], cancel: cancel);
