@@ -98,8 +98,9 @@ internal sealed partial record Traced(double At, string Event, string About)
     public const string HotkeysRefused = "hotkeys-refused";
 
     /// <summary>
-    /// On Linux, a take of the hotkeys ended: the desktop gave those it gave, or refused them, and from then a press of each
-    /// it gave reaches thermi. A portal's desktop asks the person first, and a press before its answer reaches no one.
+    /// On Linux, the desktop answered for the settings' last hotkeys: it gave those it gave, refused the rest, or failed, which
+    /// the next paint asks again. From then a press of each it gave reaches thermi; on a portal's desktop, which asks the
+    /// person first, a press before its answer reaches no one.
     /// </summary>
     public const string HotkeysTaken = "hotkeys-taken";
 
