@@ -82,9 +82,10 @@ public sealed class ProcessEndTests
 
     // Each end refused, in R12's order, each before what comes after it: while the person has not let agents end processes,
     // while agents only read, from elsewhere and elevated, as an administrator whose rights need no raising too, then a
-    // program the OS needs, another user's, a shell's many rows and a program not running, ends nothing and says why; let,
-    // the spinner's shell ends with its spinner and its console, and the agents' log says each, the end among the last
-    // changes. The MCP tool takes a program or a process. An agent turns the switch off, never on, by an edit or an undo.
+    // program the OS needs, another user's, a shell's many rows, a console on its own, a name of the person's and another
+    // user's, a program not running, ends nothing and says why; let, the spinner's shell ends with its spinner and its
+    // console, and the agents' log says each, the end among the last changes, and one that reached none says what it left.
+    // The MCP tool takes a program or a process. An agent turns the switch off, never on, by an edit or an undo.
     [Fact]
     public async Task AnAgentEndsAProgramOnlyWhenThePersonLetsIt()
     {
@@ -99,7 +100,8 @@ public sealed class ProcessEndTests
             (new ThermiConfig { Agents = AgentAccess.Read }, false, false, shell, Refusal.AgentsReadOnly),
             (new ThermiConfig { Agents = AgentAccess.Read }, true, true, shell, Refusal.RemoteReadsOnly),
             (new ThermiConfig(), false, true, shell, Refusal.RaisedReadsOnly),
-            (on, false, false, ["svchost"], Refusal.ProcessProtected),
+            (on, false, false, ["csrss"], Refusal.ProcessProtected),
+            (on, false, false, ["svchost"], Refusal.ProcessAmbiguous),
             (on, false, false, ["MsMpEng"], Refusal.ProcessNotYours),
             (on, false, false, ["pwsh"], Refusal.ProcessAmbiguous),
             (on, false, false, ["--pid", "4"], Refusal.ProcessProtected),

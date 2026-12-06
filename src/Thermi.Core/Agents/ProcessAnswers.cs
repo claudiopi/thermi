@@ -77,8 +77,8 @@ public static class ProcessAnswers
     /// <summary>
     /// The row an end names among every program's: by its name as <c>top</c> names it, by <paramref name="os"/>'s rule of
     /// case; else by its program, as a shell's, whose many rows make it more than one; or, with <paramref name="pid"/>, the
-    /// one process of that id, as its row may or may not be ended. A program's rows the person may end and those they may
-    /// not are one program, as the page shows them, whose own is the one named.
+    /// one process of that id, as its row may or may not be ended. A name more than one row holds, as the person's own and
+    /// another user's, names none, which the agent tells apart by <paramref name="pid"/>.
     /// </summary>
     public static (BusyProgram? Row, Refusal? Refused) Named(IReadOnlyList<BusyProgram> rows, string? name, int? pid, HostOs os)
     {
@@ -96,10 +96,10 @@ public static class ProcessAnswers
             named = [.. rows.Where(row => same.Equals(row.Program, name))];
         }
 
-        return named.Select(row => row.Name).Distinct(same).Count() switch
+        return named.Count switch
         {
             0 => (null, Refusal.ProcessNotFound),
-            1 => (named.OrderBy(row => row.Kept is null ? 0 : 1).First(), null),
+            1 => (named[0], null),
             _ => (null, Refusal.ProcessAmbiguous),
         };
     }
