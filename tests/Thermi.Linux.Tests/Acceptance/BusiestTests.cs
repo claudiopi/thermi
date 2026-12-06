@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Logging;
 using Thermi.App.Processes;
-using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Processes;
 using Thermi.Core.Settings;
@@ -131,37 +130,5 @@ public sealed class BusiestTests
         // The log writes a value that is no text, as the outcome, as JSON: in quotes.
         var ended = Array.FindIndex(lines, line => line.EndsWith($"{Spinner.Program}'s process {id}: \"{EndOutcome.Ended}\"", StringComparison.Ordinal));
         return ending >= 0 && ended > ending;
-    }
-
-    /// <summary>Linux's own processes, narrowed to <paramref name="root"/> and every process it started, each listed and ended as Linux does.</summary>
-    private sealed class OwnProcesses(IProcesses linux, int root) : IProcesses
-    {
-        public HostOs Os => linux.Os;
-
-        public bool Raised => linux.Raised;
-
-        public ProcessListing List()
-        {
-            var all = linux.List();
-            var started = all.Processes.ToLookup(process => process.Parent);
-            var own = new List<ListedProcess>();
-            void Add(ListedProcess process)
-            {
-                own.Add(process);
-                foreach (var child in started[process.Id].Where(child => child.Started >= process.Started))
-                {
-                    Add(child);
-                }
-            }
-
-            if (all.ById().TryGetValue(root, out var spinner))
-            {
-                Add(spinner);
-            }
-
-            return all with { Processes = own };
-        }
-
-        public EndOutcome End(ListedProcess process) => linux.End(process);
     }
 }

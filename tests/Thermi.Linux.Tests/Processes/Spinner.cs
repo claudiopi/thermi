@@ -68,36 +68,11 @@ internal sealed class Spinner : IDisposable
 
     public void Dispose() => _child.Dispose();
 
-    /// <summary>The tests' program as the spinner: it says it spins, then answers each line it reads once it spun a second more.</summary>
+    /// <summary>The tests' program as the spinner: it says it spins, then spins a second for each line it reads.</summary>
     public static int Run()
     {
-        using var spun = new SemaphoreSlim(0);
-        var until = long.MaxValue;
-        var spinning = true;
-        var core = new Thread(() =>
-        {
-            while (Volatile.Read(ref spinning))
-            {
-                Thread.SpinWait(1000);
-                if (Environment.CpuUsage.TotalTime.Ticks >= Interlocked.Read(ref until))
-                {
-                    Interlocked.Exchange(ref until, long.MaxValue);
-                    spun.Release();
-                }
-            }
-        })
-        { IsBackground = true };
-        core.Start();
         Console.WriteLine("spinning");
-        while (Console.ReadLine() is not null)
-        {
-            Interlocked.Exchange(ref until, (Environment.CpuUsage.TotalTime + TimeSpan.FromSeconds(1)).Ticks);
-            spun.Wait();
-            Console.WriteLine("spun");
-        }
-
-        Volatile.Write(ref spinning, false);
-        core.Join();
+        SpinLoop.Run(Console.In, Console.Out);
         return 0;
     }
 }
