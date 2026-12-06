@@ -130,7 +130,7 @@ thermi's Windows files are signed with Certum's Open Source Code Signing certifi
 | Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
 | Approvers | [claudiopi](https://github.com/claudiopi) |
 
-Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
+Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and only the owner may tag a release, which a PC of the owner's alone signs. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
 
 Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site, GitHub for the latest release in a release with no updates and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 
