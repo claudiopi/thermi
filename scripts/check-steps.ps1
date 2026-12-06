@@ -23,6 +23,8 @@ $stepFixes = @{
         'which writes them again; never edit them by hand.')
     'web lint' = 'Fix what ESLint can with: npm run lint --prefix src/Thermi.Settings.Web -- --fix'
     'web page tests' = 'Run one test while you fix it: pwsh scripts/test.ps1 -Web tests/<file>.spec.ts -g "<title>"'
+    'admin lint' = 'Fix what ESLint can with: npm run lint --prefix src/Thermi.Admin -- --fix'
+    'admin page tests' = 'Run one test while you fix it, in src/Thermi.Admin: npm run build, then npx playwright test tests/<file>.spec.ts -g "<title>"'
 }
 
 function Invoke-Step([string]$Name, [scriptblock]$Command, [scriptblock]$Explain) {

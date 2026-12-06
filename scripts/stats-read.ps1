@@ -21,6 +21,8 @@ function Read-Run([string]$Results) {
         App = $app
         Web = Read-Json (Join-Path $stats 'coverage-web.json')
         Tests = $tests
+        # The owner's dashboard's count, which ships to no user: read only for the specs' budgets of page cases.
+        Admin = Read-Json (Join-Path $stats 'tests-admin.json')
         Steps = @(Get-ChildItem $stats -Filter 'steps-*.json' -ErrorAction SilentlyContinue | ForEach-Object { Read-Json $_.FullName })
         Msi = Read-Json (Join-Path $stats 'msi.json')
         Packages = Read-Json (Join-Path $stats 'packages.json')
@@ -48,9 +50,11 @@ function Read-Specs([string]$Root, $Run) {
         if ($status -eq 'dropped') { continue }
         $title = if ($spec -match '(?m)^# \d+\. (.+)$') { $Matches[1].Trim() } else { $folder.Name }
         $steps = @((Get-Content (Join-Path $folder.FullName 'acceptance.json') -Raw | ConvertFrom-Json -AsHashtable).steps)
+        # The admin's cases count among the page's, as a spec's budget has those two kinds alone.
         $budgets = foreach ($half in $Run.Tests) {
             $counted = $half.specs[$folder.Name]
-            if ($counted -and $counted.budget) { @{ Half = $half.half; Cases = $counted.cases; Budget = $counted.budget } }
+            $admin = if ($half.half -eq 'web' -and $Run.Admin) { $Run.Admin.specs[$folder.Name].cases }
+            if ($counted -and $counted.budget) { @{ Half = $half.half; Cases = $counted.cases + [int]$admin; Budget = $counted.budget } }
         }
         [pscustomobject]@{
             Id = $folder.Name.Substring(0, 3); Title = $title; Status = $status; Steps = $steps; Budgets = @($budgets)

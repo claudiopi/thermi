@@ -9,7 +9,9 @@
     covers goes; so the count stays flat while the code grows.
     It also holds each spec to the budget of cases its spec.md declares, counting the cases of the tests its acceptance
     steps name, and each table to a cap of rows, past which its table says why.
-    The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners.
+    The .NET half lists the built test projects, so it runs after the build; the page's half lists with its installed runners,
+    and so does the admin's, src/Thermi.Admin, which ships to no user, in its own entry of the baseline: a spec's budget of
+    page cases counts its tests too.
     tests/Thermi.MacOS.AppKit.Tests, an app that builds on a Mac alone, is counted apart, as AppKit, on a Mac, in its own entry
     of the baseline; the .NET half's count, on Windows' full history, checks that entry's raises.
     xUnit lists once a theory skipped as a whole or one it cannot enumerate at discovery, so its rows are counted from its
@@ -18,7 +20,7 @@
     -Spec <folder> writes what a spec's tests hold into its budget, for the person who approved the spec to agree to.
 #>
 param(
-    [ValidateSet('All', 'DotNet', 'Web', 'AppKit')]
+    [ValidateSet('All', 'DotNet', 'Web', 'Admin', 'AppKit')]
     [string]$Part = 'All',
     [string]$Configuration = 'Release',
     # Where the build put its output, when it was given --artifacts-path.
@@ -31,6 +33,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $baselineFile = 'tests/test-count.json'
 $web = Join-Path $root 'src' 'Thermi.Settings.Web'
+$admin = Join-Path $root 'src' 'Thermi.Admin'
 . (Join-Path $PSScriptRoot 'rows.ps1')
 . (Join-Path $PSScriptRoot 'sources.ps1')
 . (Join-Path $PSScriptRoot 'summary.ps1')
@@ -39,7 +42,10 @@ $rowCap = 17
 
 $appKit = 'Thermi.MacOS.AppKit.Tests'
 
-function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page'; appkit = 'AppKit' }[$Half] }
+function Get-HalfName([string]$Half) { @{ dotnet = '.NET'; web = 'page'; admin = 'admin'; appkit = 'AppKit' }[$Half] }
+
+# A spec's budget holds .NET and page cases alone, and the admin's are page cases.
+$budgetOf = [ordered]@{ dotnet = 'dotnet'; web = 'web'; admin = 'web' }
 
 # xUnit's own listing, which enumerates a theory's rows when it can at discovery: per case, the test it is a row of.
 function Get-DotNetCases {
@@ -122,38 +128,40 @@ function Get-OnceRows($Case, [string]$Project) {
         'or skip its rows instead of it.'
 }
 
-function Get-PlaywrightCases($Suites, [string[]]$Titles) {
+function Get-PlaywrightCases($Suites, [string[]]$Titles, [string]$Folder) {
     foreach ($suite in $Suites) {
         $names = @($Titles) + $suite.title
         # A spec lists a test for each engine it runs on, two on Linux and one on Windows: it is one case written all the same.
         foreach ($spec in $suite.specs) {
             $table = "$($spec.file):$($spec.line)"
-            [pscustomobject]@{ Names = $names + $spec.title; Table = $table; Folder = (Join-Path $web 'tests'); Line = $spec.line; Runner = 'Playwright' }
+            [pscustomobject]@{ Names = $names + $spec.title; Table = $table; Folder = $Folder; Line = $spec.line; Runner = 'Playwright' }
         }
-        Get-PlaywrightCases $suite.suites $names
+        Get-PlaywrightCases $suite.suites $names $Folder
     }
 }
 
-# Playwright's and Vitest's listings, as each runner expands its loops and tables; a fixme or a skip is still a case.
-# A Vitest case is named by no acceptance step, which names Playwright's tests, so it counts in no spec's budget.
-function Get-WebCases {
-    Push-Location $web
+# Playwright's and Vitest's listings of an npm project's tests, as each runner expands its loops and tables; a fixme or a
+# skip is still a case. The page's Vitest cases are named by no acceptance step, which names its Playwright tests; the
+# admin's are, by the describe they are under.
+function Get-NpmCases([string]$Project, [string]$Half, [string[]]$UnitTests = @()) {
+    Push-Location $Project
     try {
         $playwright = npx --no-install playwright test --list --reporter=json | Out-String | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or $playwright.errors) { throw "Playwright could not list its tests: $($playwright.errors.message)" }
         # Vitest's listing names a table once, so its cases are counted from a run, which takes a second.
-        $report = Join-Path $root 'TestResults' 'vitest-count.json'
-        npx --no-install vitest run --dir src --reporter=json --silent --includeTaskLocation "--outputFile.json=$report" | Out-Null
+        $report = Join-Path $root 'TestResults' "vitest-count-$Half.json"
+        npx --no-install vitest run @UnitTests --reporter=json --silent --includeTaskLocation "--outputFile.json=$report" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'Vitest could not run its tests.' }
         $vitest = Get-Content $report -Raw | ConvertFrom-Json
     }
     finally {
         Pop-Location
     }
-    Get-PlaywrightCases $playwright.suites @()
+    Get-PlaywrightCases $playwright.suites @() (Join-Path $Project 'tests')
     foreach ($file in $vitest.testResults) {
         foreach ($case in $file.assertionResults) {
-            [pscustomobject]@{ Names = @(); Table = "$($file.name):$($case.location.line)"; Folder = ''; Line = $case.location.line; Runner = 'Vitest' }
+            $names = if ($Half -eq 'admin') { @($case.ancestorTitles) + $case.title } else { @() }
+            [pscustomobject]@{ Names = $names; Table = "$($file.name):$($case.location.line)"; Folder = ''; Line = $case.location.line; Runner = 'Vitest' }
         }
     }
 }
@@ -216,11 +224,15 @@ function Get-CountFaults($Counts, $Baseline, [string]$File = 'tests/test-count.j
     }
 }
 
-# Only the halves counted; the other half's budget stays as it was.
+# Only the kinds whose every half was counted; the other kind's budget stays as it was.
 function Set-Budget([string]$Name, $Cases) {
     $found = Get-Specs | Where-Object Name -eq $Name
     if (-not $found.Budget) { throw "docs/specs/$Name is no spec with a budget line: name its folder, as 002-settings-window." }
-    foreach ($half in $Cases.Keys) { $found.Budget[$half] = Get-SpecCount $found $Cases[$half] }
+    foreach ($kind in @($budgetOf.Values | Select-Object -Unique)) {
+        $halves = @($budgetOf.Keys | Where-Object { $budgetOf[$_] -eq $kind })
+        if (@($halves | Where-Object { -not $Cases.Contains($_) })) { continue }
+        $found.Budget[$kind] = ($halves | ForEach-Object { Get-SpecCount $found $Cases[$_] } | Measure-Object -Sum).Sum
+    }
     $file = Join-Path $root 'docs' 'specs' $Name 'spec.md'
     $line = "**Budget**: $($found.Budget.dotnet) .NET and $($found.Budget.web) page cases"
     Set-Content $file ((Get-Content $file -Raw) -replace '(?m)^\*\*Budget\*\*: \d+ \.NET and \d+ page cases', $line) -NoNewline
@@ -229,8 +241,9 @@ function Set-Budget([string]$Name, $Cases) {
 $cases = [ordered]@{}
 if ($Part -eq 'AppKit') { $cases.appkit = @(Get-AppKitCases) }
 else {
-    if ($Part -ne 'Web') { $cases.dotnet = @(Get-DotNetCases) }
-    if ($Part -ne 'DotNet') { $cases.web = @(Get-WebCases) }
+    if ($Part -in 'All', 'DotNet') { $cases.dotnet = @(Get-DotNetCases) }
+    if ($Part -in 'All', 'Web') { $cases.web = @(Get-NpmCases $web 'web' '--dir', 'src') }
+    if ($Part -in 'All', 'Admin') { $cases.admin = @(Get-NpmCases $admin 'admin') }
 }
 $counts = [ordered]@{}
 foreach ($half in $cases.Keys) { $counts[$half] = $cases[$half].Count }
@@ -254,18 +267,23 @@ foreach ($budgeted in Get-Specs) {
         $failed += "$($budgeted.Name)'s spec.md declares no budget: a line '**Budget**: <n> .NET and <n> page cases' under its status."
         continue
     }
-    # A spec's budget is of .NET and page cases alone.
-    foreach ($half in @($cases.Keys) -ne 'appkit') {
-        $count = Get-SpecCount $budgeted $cases[$half]
-        $budget = $budgeted.Budget.$half
-        $specCases["$($budgeted.Name)|$half"] = @{ cases = $count; budget = $budget }
-        if ($budget) { $measured += "summary: ``$($budgeted.Name)``: $count of its budget of $budget" }
+    # Each kind of the budget against the halves of it counted here: past it is past it whatever the others hold, and under
+    # it says so only when they all were, or these hold some of its tests.
+    foreach ($kind in @(@($cases.Keys) -ne 'appkit' | ForEach-Object { $budgetOf[$_] } | Select-Object -Unique)) {
+        $halves = @($cases.Keys | Where-Object { $budgetOf[$_] -eq $kind })
+        $inHalves = @{}
+        foreach ($half in $halves) { $inHalves[$half] = Get-SpecCount $budgeted $cases[$half] }
+        $count = ($inHalves.Values | Measure-Object -Sum).Sum
+        $whole = -not @($budgetOf.Keys | Where-Object { $budgetOf[$_] -eq $kind -and -not $cases.Contains($_) })
+        $budget = $budgeted.Budget.$kind
+        foreach ($half in $halves) { $specCases["$($budgeted.Name)|$half"] = @{ cases = $inHalves[$half]; budget = $budget } }
+        if ($budget -and ($whole -or $count)) { $measured += "summary: ``$($budgeted.Name)``: $count of its budget of $budget" }
         if ($count -gt $budget) {
-            $failed += ("$($budgeted.Name)'s tests have $count $(Get-HalfName $half) cases, over the budget of $budget its spec.md declares: " +
+            $failed += ("$($budgeted.Name)'s tests have $count $(Get-HalfName $kind) cases, over the budget of $budget its spec.md declares: " +
                 "merge rows and cut what another case proves, or ask the person who approved the spec to raise it: -Spec $($budgeted.Name).")
         }
-        elseif ($count -lt $budget) {
-            $notes += "$($budgeted.Name)'s tests have $count $(Get-HalfName $half) cases, under its budget of ${budget}: lower it with -Spec $($budgeted.Name)."
+        elseif ($count -lt $budget -and ($whole -or $count)) {
+            $notes += "$($budgeted.Name)'s tests have $count $(Get-HalfName $kind) cases, under its budget of ${budget}: lower it with -Spec $($budgeted.Name)."
         }
     }
 }

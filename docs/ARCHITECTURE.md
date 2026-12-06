@@ -232,6 +232,7 @@ sequenceDiagram
 | `src/Thermi.Client` | a library other programs ship | The .NET SDK of the agents' contract. |
 | `src/Thermi.Trust` | a library | Windows' own trust checks: admin-only folders, Authenticode, signed catalogs; and the event log both Windows hosts write to. |
 | `src/Thermi.Releases` | `thermi-releases.exe`, the owner | Signs the update channels' manifests. |
+| `src/Thermi.Admin` | a Cloudflare Worker at `admin.thermi.app`, the owner | The owner's dashboard: how thermi is doing on GitHub, the landing, the update server, other sites and the stores (ADR 0043). |
 | `src/Thermi.Installer` | the MSIs | The machine's and the per-user installer, built with WiX. |
 | `src/Thermi.Sensors.MacOS` | `thermi-sensors`, a LaunchAgent of the person's, started by its socket | Reads the SMC, the HID sensors, IOReport and the Mach counters as the person, with no driver and no root, and serves snapshots on the socket launchd holds for it (spec 008); every four hours it checks for updates, and swaps in a new `thermi.app` that passes. |
 | `src/Thermi.MacOS` | `thermi`, as you, the overlay in the graphical session's LaunchAgent | The overlay's AppKit panels, the menu bar's items and the settings window in WebKit, on .NET for macOS, which builds only on a Mac (spec 008). |

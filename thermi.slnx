@@ -53,6 +53,19 @@
     <File Path="src/Thermi.Settings.Web/tsconfig.json" />
     <File Path="src/Thermi.Settings.Web/vite.config.ts" />
   </Folder>
+  <!-- The owner's dashboard is an npm project that ships to no user and that no .NET project builds; its top files are
+       here, and src/Thermi.Admin/README.md maps its folders. -->
+  <Folder Name="/src/Thermi.Admin/">
+    <File Path="src/Thermi.Admin/.gitignore" />
+    <File Path="src/Thermi.Admin/eslint.config.js" />
+    <File Path="src/Thermi.Admin/index.html" />
+    <File Path="src/Thermi.Admin/package.json" />
+    <File Path="src/Thermi.Admin/playwright.config.ts" />
+    <File Path="src/Thermi.Admin/README.md" />
+    <File Path="src/Thermi.Admin/tsconfig.json" />
+    <File Path="src/Thermi.Admin/vite.config.ts" />
+    <File Path="src/Thermi.Admin/wrangler.jsonc" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Thermi.Tests/Thermi.Tests.csproj" />
     <Project Path="tests/Thermi.Windows.Tests/Thermi.Windows.Tests.csproj" />
