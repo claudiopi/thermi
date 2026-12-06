@@ -21,9 +21,16 @@ export function installFakeWindow(): void {
     state.sensors.some(
       (sensor) => sensor.hardwareType === 'Cpu' && ['Temperature', 'Power', 'Clock'].includes(sensor.type) && sensor.value === 0,
     );
+  const framesLate = async (): Promise<void> => {
+    for (let frame = 0; frame < 10; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  };
   const desktop = async (): Promise<DesktopAnswer> => {
     const said = { os: state.os, accent: state.accent, extension: state.extension, contrast: state.contrast, bar: state.bar, maximized: state.maximized };
-    const answer = await fake.answered(window.thermiPure?.({ method: 'desktop', args: [said, state.texts] }));
+    const ask = async (): Promise<{ result: unknown } | { missing: string } | undefined> =>
+      window.thermiPure?.({ method: 'desktop', args: [said, state.texts] });
+    const answer = await fake.answered(state.lateDesktop ? framesLate().then(ask) : ask());
     if (answer === undefined || 'missing' in answer) {
       throw new Error(`The oracle has no answer: ${answer?.missing ?? 'it is not installed'}.`);
     }

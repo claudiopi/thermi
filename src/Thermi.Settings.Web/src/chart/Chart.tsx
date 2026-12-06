@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import type { ChartEmpty, ChartView, Edit, Line } from '../bridge/bridge.g';
+import { useAsked } from '../bridge/useAsked';
 import { bridge, inOrder } from '../bridge/useWindow';
 import { Creature } from '../app/Creature';
 import { useText } from '../texts/Texts';
@@ -7,7 +8,6 @@ import { ChartFoot } from './ChartFoot';
 import { plotWidth, type ChartSize } from './chartSize';
 import { emptyBand, knobTops, latest, levelAt, nearestLine, valueAt, type Plot } from './geometry';
 import { Knob } from './Knob';
-import { useKeyMoves } from './useKeyMoves';
 import { PlotDrawing } from './PlotDrawing';
 import { ScrubLabel, useScrub } from './Scrub';
 import type { Zoom } from './spans';
@@ -35,6 +35,7 @@ export interface ChartProps {
 const lines: Line[] = ['warning', 'critical'];
 const names = { warning: 'UiText.WarningFrom', critical: 'UiText.CriticalFrom' } as const;
 const texts = { warning: 'warningText', critical: 'criticalText' } as const;
+const lineOf = (chart: ChartView, line: Line): number | null => chart[line];
 const empties = {
   stopped: 'UiText.ChartSensorsStopped',
   driver: 'UiText.ChartNeedsDriver',
@@ -186,14 +187,15 @@ export function Chart({ item, name, chart: given, edit, metered, options, head, 
   const focus = useFocusHandOver(given);
   const scrub = useScrub(plot);
   const point = chart.empty === null ? scrub.ago : null;
-  const keys = useKeyMoves(given);
+  // Where the keys last moved each line, until the chart shows the move.
+  const keys = useAsked(given, lineOf, Object.is);
   const zoom = useZoom(plot, shareOf(chart, scrub.ago), onZoom);
   const setLine = (line: Line, value: number | null): Promise<string | null> => edit({ kind: 'line', item, line, value });
   const move = (line: Line, value: number | null): void => {
     if (value === null) {
       focus.after(`add-${line}`);
     }
-    keys.move(line, value, () => setLine(line, value));
+    keys.ask(line, value, () => setLine(line, value));
   };
   const typeLine = (line: Line, typed: string): Promise<string | null> => {
     if (typed.trim() === '') {

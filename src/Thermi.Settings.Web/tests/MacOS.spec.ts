@@ -53,7 +53,8 @@ test('TheMacsShortcutsAreCommands', async ({ page }) => {
 // the Mac shows below the menu bar.
 test('TheWindowSpeaksTheMacsWords', async ({ page }) => {
   // As the Mac's C# names the overlay made on the taskbar, and places it below the menu bar, which has no room for it.
-  const mac = fakeState({ os: 'macos', bar: 'menu-bar' });
+  // C# slow to answer, so the first key comes as soon as the window shows, before its reads end.
+  const mac = fakeState({ os: 'macos', bar: 'menu-bar', lateDesktop: true });
   const [first, ...others] = mac.settings.overlays;
   mac.settings.overlays = first === undefined ? [] : [{ ...first, name: text('NameText.MenuBar') }, ...others];
   mac.places = [{ x: 0, y: 25, width: 300, height: 30, beside: true }, null];
