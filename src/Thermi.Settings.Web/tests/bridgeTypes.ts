@@ -108,6 +108,11 @@ export interface FakeState {
   lateCharts: boolean;
   /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
   startLate: boolean;
+  /**
+   * While true, the desktop's answer, which every read of the status and the texts waits on, comes ten frames late, as a
+   * busy runner's round trip to the test can: a key or a click then comes before the page draws what came before it.
+   */
+  lateDesktop: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */

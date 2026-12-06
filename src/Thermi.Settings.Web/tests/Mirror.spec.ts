@@ -15,7 +15,8 @@ const third = {
 // again makes it every monitor, the switch turns it off, and so does the last checkbox; with one monitor and no mirror,
 // nothing is offered, nor on a Mac, which shows no copies.
 test('MirrorsAnOverlayOnTheMonitorsChosen', async ({ context }) => {
-  const state = fakeState();
+  // C# slow to answer, so each click comes before the page draws the one before it.
+  const state = fakeState({ lateDesktop: true });
   state.monitors = [...state.monitors, third];
   // Free on the main monitor, as C#'s place says.
   state.settings.overlays[0] = { ...overlayOf(state.settings, 0), position: { x: 200, y: 100 } };
