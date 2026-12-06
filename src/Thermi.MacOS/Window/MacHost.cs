@@ -14,6 +14,7 @@ using Thermi.Core.Releases;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Cli.Agents;
+using Thermi.MacOS.Cli.Processes;
 using Thermi.MacOS.Desktop;
 using Thermi.MacOS.Link;
 using Thermi.MacOS.Painting;

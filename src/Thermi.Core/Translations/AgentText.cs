@@ -11,6 +11,12 @@ public enum AgentText
 
     LetThemChange,
 
+    /// <summary>The switch under it, grayed while agents only read.</summary>
+    LetThemEnd,
+
+    /// <summary>Under that switch: what an agent's end does.</summary>
+    WhatEndDoes,
+
     /// <summary>The row of Claude Code's command.</summary>
     ClaudeCode,
 

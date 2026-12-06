@@ -35,8 +35,6 @@
     <!-- So are the link's frames and which of the overlay's connections is the window's. -->
     <Compile Include="..\..\src\Thermi.MacOS\Link\LinkConnection.cs" Link="Linked\LinkConnection.cs" />
     <Compile Include="..\..\src\Thermi.MacOS\Link\WindowHeld.cs" Link="Linked\WindowHeld.cs" />
-    <!-- And the busiest's listing and end of processes, through libproc. -->
-    <Compile Include="..\..\src\Thermi.MacOS\Processes\MacProcesses.cs" Link="Linked\MacProcesses.cs" />
   </ItemGroup>
 
   <ItemGroup>

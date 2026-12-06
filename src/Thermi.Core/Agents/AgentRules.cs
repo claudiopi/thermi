@@ -1,4 +1,5 @@
 using Thermi.Core.Editing;
+using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 
 namespace Thermi.Core.Agents;
@@ -11,15 +12,19 @@ public readonly record struct AgentCaller(bool Raised = false, bool Remote = fal
 /// <summary>
 /// What AI agents may do: while the person lets them only read (<see cref="ThermiConfig.Agents"/>), or the caller runs
 /// raised or from elsewhere, every change an agent asks for is refused, the settings', a saved look's file, the start at
-/// sign-in's and the fan finder's alike; reads still answer.
+/// sign-in's and the fan finder's alike; reads still answer. Ending a process takes more: the person's own switch for it
+/// (<see cref="ThermiConfig.AgentsEnd"/>), which no agent's write turns on.
 /// </summary>
 public static class AgentRules
 {
     /// <summary>Why <paramref name="caller"/> may change nothing on settings that read as <paramref name="config"/>, or null when it may.</summary>
     public static Refusal? Refused(ThermiConfig config, AgentCaller caller = default) =>
+        CallerRefused(caller) ?? (config.Agents == AgentAccess.Read ? Refusal.AgentsReadOnly : null);
+
+    /// <summary>Why <paramref name="caller"/> may change nothing whatever the person lets agents do, or null when it may.</summary>
+    public static Refusal? CallerRefused(AgentCaller caller) =>
         caller.Remote ? Refusal.RemoteReadsOnly
         : caller.Raised ? Refusal.RaisedReadsOnly
-        : config.Agents == AgentAccess.Read ? Refusal.AgentsReadOnly
         : null;
 
     /// <summary>
@@ -30,9 +35,35 @@ public static class AgentRules
     public static Refusal? ReportRefused(AgentCaller caller) => caller.Raised ? Refusal.RaisedReadsOnly : null;
 
     /// <summary>
+    /// Why <paramref name="caller"/> may end no process on settings that read as <paramref name="config"/>, or null when it
+    /// may: as for every change, and then while the person has not let agents end processes.
+    /// </summary>
+    public static Refusal? EndRefused(ThermiConfig config, AgentCaller caller) =>
+        Refused(config, caller) ?? (config.AgentsEnd ? null : Refusal.AgentsMayNotEnd);
+
+    /// <summary>Why a row of processes is never ended by an agent, as its page grays its End, or null when it may be.</summary>
+    public static Refusal? EndRefused(KeptFromEnd? kept) => kept switch
+    {
+        null => null,
+        KeptFromEnd.NotYours => Refusal.ProcessNotYours,
+        KeptFromEnd.Raised => Refusal.RaisedReadsOnly,
+        KeptFromEnd.OsNeeds or KeptFromEnd.Thermi => Refusal.ProcessProtected,
+        _ => Refusal.ProcessProtected,
+    };
+
+    /// <summary>
     /// <paramref name="edit"/>, refused on settings whose agents only read: each write finds the file as it is then, so a
-    /// person who stops them between an agent's read and its write stops that write too.
+    /// person who stops them between an agent's read and its write stops that write too. Every agent's write, an edit, a look,
+    /// an undo or a redo, passes here, so none turns on what only the person does: ending processes, or the history.
     /// </summary>
     public static Func<ThermiConfig, EditResult> Guarded(Func<ThermiConfig, EditResult> edit) =>
-        config => Refused(config) is { } refused ? ConfigEdits.Refuse(config, refused) : edit(config);
+        config => Refused(config) is { } refused ? ConfigEdits.Refuse(config, refused)
+            : edit(config) is var made && made.Refused is null && PersonsOnly(config, made.Config) is { } only ? ConfigEdits.Refuse(config, only)
+            : made;
+
+    // What only the person turns on, so no agent's write does, an undo's or a redo's over the person's own included.
+    private static Refusal? PersonsOnly(ThermiConfig was, ThermiConfig made) =>
+        !was.AgentsEnd && made.AgentsEnd ? Refusal.AgentsEndOnlyByPerson
+        : was.History == HistoryMode.Off && made.History == HistoryMode.On ? Refusal.HistoryOnlyByPerson
+        : null;
 }

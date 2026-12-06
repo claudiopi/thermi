@@ -2820,6 +2820,12 @@
   <data name="AgentText.LetThemChange" xml:space="preserve">
     <value>Let agents change settings</value>
   </data>
+  <data name="AgentText.LetThemEnd" xml:space="preserve">
+    <value>Let agents end processes</value>
+  </data>
+  <data name="AgentText.WhatEndDoes" xml:space="preserve">
+    <value>An agent may end a program and every process it started, as End does in Busiest processes. Unsaved work in them is lost.</value>
+  </data>
   <data name="AgentText.ClaudeCode" xml:space="preserve">
     <value>Claude Code</value>
   </data>
@@ -2861,6 +2867,9 @@
   </data>
   <data name="AgentDid.Redo" xml:space="preserve">
     <value>Redid a change</value>
+  </data>
+  <data name="AgentDid.End" xml:space="preserve">
+    <value>Ended a program</value>
   </data>
   <data name="AgentAccess.Change" xml:space="preserve">
     <value>Change settings</value>
@@ -3134,6 +3143,27 @@
   </data>
   <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
     <value>Only a person turns the history on, in thermi&apos;s Settings, under History.</value>
+  </data>
+  <data name="ChangedField.AgentsEnd" xml:space="preserve">
+    <value>Agents ending processes</value>
+  </data>
+  <data name="Refusal.AgentsMayNotEnd" xml:space="preserve">
+    <value>The person has not let agents end processes: only they turn it on, in thermi&apos;s Settings, under AI agents.</value>
+  </data>
+  <data name="Refusal.AgentsEndOnlyByPerson" xml:space="preserve">
+    <value>Only a person lets agents end processes, in thermi&apos;s Settings, under AI agents.</value>
+  </data>
+  <data name="Refusal.ProcessNotFound" xml:space="preserve">
+    <value>No program running is named so, and no process has that id: top names them.</value>
+  </data>
+  <data name="Refusal.ProcessAmbiguous" xml:space="preserve">
+    <value>More than one program is named so, as a shell&apos;s processes each are: end one by its process id.</value>
+  </data>
+  <data name="Refusal.ProcessProtected" xml:space="preserve">
+    <value>The system needs this program, or it is thermi&apos;s own: it is never ended.</value>
+  </data>
+  <data name="Refusal.ProcessNotYours" xml:space="preserve">
+    <value>This program runs as another user or as administrator, so the person may not end it.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, from the history</value>

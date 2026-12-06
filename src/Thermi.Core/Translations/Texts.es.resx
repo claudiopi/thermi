@@ -2868,6 +2868,12 @@
   <data name="AgentText.LetThemChange" xml:space="preserve">
     <value>Permitir que los agentes cambien la configuración</value>
   </data>
+  <data name="AgentText.LetThemEnd" xml:space="preserve">
+    <value>Permitir que los agentes terminen procesos</value>
+  </data>
+  <data name="AgentText.WhatEndDoes" xml:space="preserve">
+    <value>Un agente puede terminar un programa y todos los procesos que inició, como Terminar en Procesos más ocupados. Se pierde lo que no esté guardado en ellos.</value>
+  </data>
   <data name="AgentText.ClaudeCode" xml:space="preserve">
     <value>Claude Code</value>
     <comment>A name, never translated.</comment>
@@ -2910,6 +2916,9 @@
   </data>
   <data name="AgentDid.Redo" xml:space="preserve">
     <value>Rehízo un cambio</value>
+  </data>
+  <data name="AgentDid.End" xml:space="preserve">
+    <value>Terminó un programa</value>
   </data>
   <data name="AgentAccess.Change" xml:space="preserve">
     <value>Cambian la configuración</value>
@@ -3186,6 +3195,27 @@
   </data>
   <data name="Refusal.HistoryOnlyByPerson" xml:space="preserve">
     <value>Solo una persona activa el historial, en Configuración de thermi, en Historial.</value>
+  </data>
+  <data name="ChangedField.AgentsEnd" xml:space="preserve">
+    <value>Agentes que terminan procesos</value>
+  </data>
+  <data name="Refusal.AgentsMayNotEnd" xml:space="preserve">
+    <value>La persona no permitió que los agentes terminen procesos: solo ella lo activa, en Configuración de thermi, en Agentes de IA.</value>
+  </data>
+  <data name="Refusal.AgentsEndOnlyByPerson" xml:space="preserve">
+    <value>Solo una persona permite que los agentes terminen procesos, en Configuración de thermi, en Agentes de IA.</value>
+  </data>
+  <data name="Refusal.ProcessNotFound" xml:space="preserve">
+    <value>Ningún programa en ejecución se llama así, y ningún proceso tiene ese id: top los nombra.</value>
+  </data>
+  <data name="Refusal.ProcessAmbiguous" xml:space="preserve">
+    <value>Más de un programa se llama así, como cada proceso de un shell: terminá uno por su id de proceso.</value>
+  </data>
+  <data name="Refusal.ProcessProtected" xml:space="preserve">
+    <value>El sistema necesita este programa, o es de thermi: nunca se termina.</value>
+  </data>
+  <data name="Refusal.ProcessNotYours" xml:space="preserve">
+    <value>Este programa se ejecuta como otro usuario o como administrador, así que la persona no puede terminarlo.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, del historial</value>

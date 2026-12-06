@@ -4,6 +4,7 @@ using Microsoft.Win32;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Reports;
@@ -17,6 +18,7 @@ using Thermi.Core.Updates;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
 using Thermi.Windows.Overlay;
+using Thermi.Windows.Processes;
 using Thermi.Windows.Ui;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
@@ -29,7 +31,7 @@ namespace Thermi.Windows.Agents;
 /// What an agent's command reaches on Windows, each part of which a test may replace: the sensors read from the pipe as the
 /// overlay reads them, the service's registration and the installer's key, the overlay's mutex, UAC's raised token, the
 /// Run key, a network logon's token, the monitors and taskbars, the apps running with a window, the keyboard layouts'
-/// AltGr keys, a <c>thermi cpu-load</c> of its own and the overlay's painter, as <c>thermi preview</c> paints with it.
+/// AltGr keys, a <c>thermi cpu-load</c> of its own, the overlay's painter, as <c>thermi preview</c> paints with it, and the processes.
 /// </summary>
 internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> Sensors, StartWithWindows Startup, ILogger Log) : IAgentEnvironment
 {
@@ -66,6 +68,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     /// <summary>The apps running with a window, named in <see cref="Of"/> by one <see cref="KnownGames"/>, which reads Game Bar once a minute.</summary>
     public Func<IReadOnlyList<AppName>> RunningApps { get; init; } = () => [];
+
+    public Func<IProcesses> Processes { get; init; } = () => new WindowsProcesses();
 
     // The window's load: a thermi cpu-load of its own, at idle priority, so the PC stays as it was for the person using it.
     public Action<CancellationToken> Load { get; init; } =
@@ -114,6 +118,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     IReadOnlySet<int> IAgentEnvironment.AltGrKeys() => AltGrKeys();
 
     IReadOnlyList<AppName> IAgentEnvironment.RunningApps() => RunningApps();
+
+    IProcesses IAgentEnvironment.Processes() => Processes();
 
     void IAgentEnvironment.Load(CancellationToken stop) => Load(stop);
 

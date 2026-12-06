@@ -1,5 +1,5 @@
 using Thermi.Core.Processes;
-using Thermi.MacOS.Processes;
+using Thermi.MacOS.Cli.Processes;
 
 namespace Thermi.MacOS.Tests;
 

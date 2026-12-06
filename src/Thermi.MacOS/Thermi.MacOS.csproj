@@ -24,7 +24,8 @@
 
   <!-- thermi register writes the agents' plists as thermi-cli writes and reads them, and loads them as the person whose id
        thermi-cli asks; the window sets Open at login as thermi-cli does; the overlay reads the person's service's socket as thermi-cli does, with the same checks of who
-       serves it, and writes what thermi-cli reads of its monitors: the files are thermi-cli's, built into both, so neither
+       serves it, and writes what thermi-cli reads of its monitors; the window lists and ends the processes as thermi-cli does:
+       the files are thermi-cli's, built into both, so neither
        program loads the other; and the overlay reads and draws with the sensor service's CoreFoundation calls. -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <Compile Include="..\Thermi.MacOS.Cli\Agents\LaunchAgents.cs" Link="Agents\LaunchAgents.cs" />
@@ -34,6 +35,7 @@
     <Compile Include="..\Thermi.MacOS.Cli\Native\MacClock.cs" Link="Native\MacClock.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Native\Paths.cs" Link="Native\Paths.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Native\User.cs" Link="Native\User.cs" />
+    <Compile Include="..\Thermi.MacOS.Cli\Processes\MacProcesses.cs" Link="Processes\MacProcesses.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Sensors\MacSocketFeed.cs" Link="Sensors\MacSocketFeed.cs" />
     <Compile Include="..\Thermi.Sensors.MacOS\Native\CoreFoundation.cs" Link="Native\CoreFoundation.cs" />
     <BundleResource Include="thermi.icns" />

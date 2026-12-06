@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Reports;
@@ -14,6 +15,7 @@ using Thermi.Core.Settings;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
+using Thermi.Linux.Processes;
 using Thermi.Linux.Sensors;
 
 namespace Thermi.Linux.Agents;
@@ -97,6 +99,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
         : Overlay() ? null : AgentProblem.OverlayNotRunning;
 
     public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
+
+    public IProcesses Processes() => new LinuxProcesses();
 
     // chrt runs thermi-cli in its place, so ending the process it started ends the load; thermi-cli, which every package
     // installs, where thermi comes only with the overlay's.

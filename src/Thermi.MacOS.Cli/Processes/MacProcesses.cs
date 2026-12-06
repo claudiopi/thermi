@@ -6,7 +6,7 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Processes;
 using Thermi.MacOS.Cli.Native;
 
-namespace Thermi.MacOS.Processes;
+namespace Thermi.MacOS.Cli.Processes;
 
 /// <summary>
 /// A Mac's processes as libproc tells them, which .NET reads one process at a time with more calls: each one's parent,

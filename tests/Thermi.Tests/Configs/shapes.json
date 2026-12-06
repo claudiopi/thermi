@@ -6,6 +6,7 @@
     { "version": 6, "shape": "e60205202914bdb6", "why": "pingHost and tipsSeen together: an earlier version 6 keeps either as a field it does not know, as each row above says." },
     { "version": 6, "shape": "f5e5ba1821458815", "why": "mirror, an overlay's copies on other monitors: an earlier version 6 keeps it as a field it does not know, and shows the overlay on its own monitor alone." },
     { "version": 6, "shape": "aaa09e92327ea897", "why": "fpsAnyApp and fpsApps, Only while playing turned off and the marked apps, beside the mirror: an earlier version 6 keeps them as fields it does not know, and shows FPS as it did." },
-    { "version": 6, "shape": "d80c539a4e9f3ae2", "why": "history, whether thermi keeps the history on disk, beside the mirror and the marked apps: an earlier version 6 keeps it as a field it does not know, and keeps no history." }
+    { "version": 6, "shape": "d80c539a4e9f3ae2", "why": "history, whether thermi keeps the history on disk, beside the mirror and the marked apps: an earlier version 6 keeps it as a field it does not know, and keeps no history." },
+    { "version": 6, "shape": "55d375db36d1d5ce", "why": "agentsEnd, whether the person lets agents end processes, beside the history: an earlier version 6 keeps it as a field it does not know, and has no end to let." }
   ]
 }
