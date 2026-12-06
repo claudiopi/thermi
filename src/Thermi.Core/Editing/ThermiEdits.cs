@@ -82,6 +82,10 @@ public static class ThermiEdits
     public static EditResult SetAgents(ThermiConfig config, AgentAccess access) =>
         ConfigEdits.Apply(config, current => current with { Agents = access });
 
+    /// <summary>Whether the person lets AI agents end processes; an agent's own edit turning it on is <see cref="Agents.AgentRules"/>'s to refuse.</summary>
+    public static EditResult SetAgentsEnd(ThermiConfig config, bool on) =>
+        ConfigEdits.Apply(config, current => current with { AgentsEnd = on });
+
     public static EditResult SetHistory(ThermiConfig config, HistoryMode mode) =>
         ConfigEdits.Apply(config, current => current with { History = mode });
 

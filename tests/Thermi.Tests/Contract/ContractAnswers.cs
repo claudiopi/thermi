@@ -2,6 +2,7 @@ using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Frames;
+using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
@@ -66,6 +67,15 @@ internal static class ContractAnswers
             "thermi-report-20261122-153045.zip", 48_211, ["status.json", "settings.json"], [new ReportGap("snapshot.json", "the sensors' service", "stopped")]);
         yield return ("report", AgentJson.Write(report with { CopyDumps = "Copy-Item" }));
         yield return ("report", AgentJson.Write(report with { NamesKept = true, DumpsHold = "memory", Missing = [] }));
+
+        // The busiest of Windows' recording, as top answers them at the PC and from elsewhere, and an end made and refused.
+        var listed = TestFiles.Processes(HostOs.Windows);
+        var count = BusyPrograms.Count(listed.Before, listed.After, listed.Between, HostOs.Windows, ProgramSort.Cpu, ProcessAnswers.MaxCount);
+        yield return ("top", AgentJson.Write(ProcessAnswers.Top(count, 1, default)));
+        yield return ("top", AgentJson.Write(ProcessAnswers.Top(count, 1, new AgentCaller(Remote: true))));
+        var first = count.Programs[0];
+        yield return ("end", AgentJson.Write(ProcessAnswers.Ended(first, [(first.Processes[0].Id, EndOutcome.Ended), (1, EndOutcome.Replaced)], 1)));
+        yield return ("end", AgentJson.Write(ProcessAnswers.Refused(Refusal.ProcessProtected)));
     }
 
     /// <summary>The answers the SDK reads, which leaves out <c>report</c>'s: a path for a person to share, not readings.</summary>

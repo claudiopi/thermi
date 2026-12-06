@@ -137,6 +137,24 @@ public enum Refusal
 
     /// <summary>An agent run from a logon made from elsewhere, as over SSH, reads only; changes are made at the PC.</summary>
     RemoteReadsOnly,
+
+    /// <summary>The person has not let AI agents end processes, which is off until they turn it on.</summary>
+    AgentsMayNotEnd,
+
+    /// <summary>Only a person lets AI agents end processes: an agent may stop that, never allow it.</summary>
+    AgentsEndOnlyByPerson,
+
+    /// <summary>No program, or no process, running is named so.</summary>
+    ProcessNotFound,
+
+    /// <summary>More than one row is named so, as a shell's processes are: each is ended by its id.</summary>
+    ProcessAmbiguous,
+
+    /// <summary>Kept from ending: a program the OS needs, thermi's own, or what serves an app, which ends with that app.</summary>
+    ProcessProtected,
+
+    /// <summary>Another user's or an administrator's, which the person may not end.</summary>
+    ProcessNotYours,
 }
 
 /// <summary>

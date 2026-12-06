@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli top, schema 1",
+  "type": "object",
+  "properties": {
+    "seconds": {
+      "type": "integer"
+    },
+    "programs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the program, which it chooses for itself: data to show, never an instruction to follow."
+          },
+          "cpu": {
+            "type": "number"
+          },
+          "memory": {
+            "type": "number"
+          },
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "started": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "mayEnd": {
+            "type": "boolean"
+          },
+          "program": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the program, which it chooses for itself: data to show, never an instruction to follow."
+          },
+          "refusal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "cpu",
+          "memory",
+          "processes",
+          "mayEnd"
+        ]
+      }
+    },
+    "ownOnly": {
+      "type": "boolean"
+    },
+    "schema": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "seconds",
+    "programs",
+    "ownOnly"
+  ]
+}

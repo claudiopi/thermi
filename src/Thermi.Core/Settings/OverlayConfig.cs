@@ -41,6 +41,10 @@ public sealed record ThermiConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public HistoryMode History { get; init; }
 
+    /// <summary>Whether AI agents may end processes through thermi-cli, which only the person turns on, as an end is beyond undo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AgentsEnd { get; init; }
+
     /// <summary>The names the user gave sensors, by the id an item names each by; null while none has one.</summary>
     public IReadOnlyDictionary<string, string>? SensorNames { get; init; }
 
@@ -319,15 +323,6 @@ public enum WindowTheme
     System,
     Light,
     Dark,
-}
-
-/// <summary>What AI agents may do with the settings: change them, the default, or only read them.</summary>
-[Translated]
-[JsonConverter(typeof(ConfigEnum<AgentAccess>))]
-public enum AgentAccess
-{
-    Change,
-    Read,
 }
 
 public static class WindowThemes

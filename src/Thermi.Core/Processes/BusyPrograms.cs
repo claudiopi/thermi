@@ -52,18 +52,25 @@ public static class BusyPrograms
     public static ProgramCount Count(
         ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, ProgramSort by, int count = Listed, bool raised = false)
     {
-        var earlier = before.ById();
-        var now = after.ById();
-        var spent = between.TotalSeconds * Math.Max(1, after.Processors);
-        var rows = after.Processes
-            .Where(process => process.Id != 0)
-            .GroupBy(process => RowOf(process, AppOf(process, now, os), os), Comparer(os))
-            .Select(row => Row(row.Key, [.. row], AppOf(row.First(), now, os), os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0))
-            .Where(row => row.Cpu > 0 || row.Memory > 0);
+        var rows = Rows(before, after, between, os, raised).Where(row => row.Cpu > 0 || row.Memory > 0);
         var sorted = by == ProgramSort.Cpu ? rows.OrderByDescending(row => row.Cpu).ThenByDescending(row => row.Memory)
             : by == ProgramSort.Memory ? rows.OrderByDescending(row => row.Memory).ThenByDescending(row => row.Cpu)
             : rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase);
         return new ProgramCount([.. sorted.ThenBy(row => row.Name, StringComparer.Ordinal).Take(count)], os == HostOs.MacOS);
+    }
+
+    /// <summary>Every program <paramref name="now"/> lists, as its rows, whatever it used: each one an end may name.</summary>
+    public static IReadOnlyList<BusyProgram> Every(ProcessListing now, HostOs os, bool raised = false) => [.. Rows(now, now, TimeSpan.Zero, os, raised)];
+
+    private static IEnumerable<BusyProgram> Rows(ProcessListing before, ProcessListing after, TimeSpan between, HostOs os, bool raised)
+    {
+        var earlier = before.ById();
+        var now = after.ById();
+        var spent = between.TotalSeconds * Math.Max(1, after.Processors);
+        return after.Processes
+            .Where(process => process.Id != 0)
+            .GroupBy(process => RowOf(process, AppOf(process, now, os), os), Comparer(os))
+            .Select(row => Row(row.Key, [.. row], AppOf(row.First(), now, os), os, raised, process => spent > 0 ? Used(earlier, process) / spent * 100 : 0));
     }
 
     /// <summary>

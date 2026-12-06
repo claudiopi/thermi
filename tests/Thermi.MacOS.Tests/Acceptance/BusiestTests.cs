@@ -7,7 +7,7 @@ using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
-using Thermi.MacOS.Processes;
+using Thermi.MacOS.Cli.Processes;
 using Thermi.MacOS.Tests.Desktop;
 
 namespace Thermi.MacOS.Tests.Acceptance;

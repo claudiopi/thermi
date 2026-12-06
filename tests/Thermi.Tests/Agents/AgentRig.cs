@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Ping;
+using Thermi.App.Processes;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Cli.Reports;
@@ -129,6 +130,9 @@ internal sealed class AgentRig : IDisposable
 
     public bool Raised { get; set; }
 
+    // An administrator whose rights need no raising, as UAC turned off or SYSTEM, whom only the processes' reader tells.
+    public bool Administrator { get; set; }
+
     public bool Remote { get; set; }
 
     public HostOs Os { get; set; }
@@ -200,6 +204,15 @@ internal sealed class AgentRig : IDisposable
 
     /// <summary>The processes the OS lists with a window, each named by its program, as many as it shows.</summary>
     public IReadOnlyList<AppName> RunningApps { get; set; } = [];
+
+    /// <summary>The processes the OS lists for a command: a recording's first listing, then its second, less those an end ended.</summary>
+    public RecordedProcesses Listed { get; set; } = TestFiles.Processes(HostOs.Windows);
+
+    /// <summary>The processes ends ended, by id, in the order they were ended.</summary>
+    public List<int> Ended { get; } = [];
+
+    /// <summary>The id of the process that runs the command, none of the recording's when 0.</summary>
+    public int ProcessId { get; set; }
 
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
@@ -306,6 +319,10 @@ internal sealed class AgentRig : IDisposable
         public AgentProblem? WhyNoScreens() => rig.WhyNoScreens;
 
         public IReadOnlyList<AppName> RunningApps() => rig.RunningApps;
+
+        public IProcesses Processes() => new RecordedList(rig.Listed, rig.Ended, rig.Administrator);
+
+        public int ProcessId => rig.ProcessId;
 
         public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 

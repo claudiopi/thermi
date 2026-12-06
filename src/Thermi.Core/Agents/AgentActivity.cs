@@ -15,6 +15,7 @@ public enum AgentDid
     StartWithWindows,
     Undo,
     Redo,
+    End,
 }
 
 public sealed record AgentChange(DateTimeOffset At, AgentDid Did, string What);
