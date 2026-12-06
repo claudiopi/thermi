@@ -88,20 +88,22 @@ public sealed partial class UpdateTests
         Assert.Equal(plan, decided.Version is { } version ? $"{decided.Kind} {version}" : decided.Kind.ToString());
     }
 
-    // The window open, a drag, the minutes since the last input, the lock, every overlay hidden, and urgency.
+    // The window open, a drag, the minutes since the last input, the lock, every overlay hidden, and what hurries it: an
+    // urgent version or the window's Restart to update (R42).
     [Theory] // Rows: each is one operand of Quiet's condition, and 1 and 3 minutes sit either side of the idle time
-    [InlineData(false, false, 1, false, false, false, false)]
-    [InlineData(false, false, 3, false, false, false, true)]
-    [InlineData(false, false, 0, true, false, false, true)]
-    [InlineData(false, false, 0, false, true, false, true)]
-    [InlineData(false, true, 60, false, false, true, false)]
-    [InlineData(false, false, 0, false, false, true, true)]
-    [InlineData(true, false, 0, false, false, true, false)]
-    public void AVersionSwitchesOnlyAtAQuietMoment(bool window, bool drag, int minutes, bool locked, bool hidden, bool urgent, bool quiet)
+    [InlineData(false, false, 1, false, false, null, false)]
+    [InlineData(false, false, 3, false, false, null, true)]
+    [InlineData(false, false, 0, true, false, null, true)]
+    [InlineData(false, false, 0, false, true, null, true)]
+    [InlineData(false, true, 60, false, false, "urgent", false)]
+    [InlineData(false, false, 0, false, false, "urgent", true)]
+    [InlineData(true, false, 0, false, false, "urgent", false)]
+    [InlineData(false, false, 0, false, false, "asked", true)]
+    public void AVersionSwitchesOnlyAtAQuietMoment(bool window, bool drag, int minutes, bool locked, bool hidden, string? hurry, bool quiet)
     {
-        var session = new SessionFacts(window, drag, TimeSpan.FromMinutes(minutes), locked, hidden);
+        var session = new SessionFacts(window, drag, TimeSpan.FromMinutes(minutes), locked, hidden) { RestartAsked = hurry == "asked" };
 
-        Assert.Equal(quiet, UpdateSchedule.Quiet(session, urgent));
+        Assert.Equal(quiet, UpdateSchedule.Quiet(session, urgent: hurry == "urgent"));
     }
 
     [Fact]

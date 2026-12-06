@@ -576,6 +576,7 @@ export interface WindowStatus {
   caption: WindowCaption | null;
   cliOnPath: boolean;
   notices: NoticeState;
+  restart: boolean;
 }
 
 export type WindowTheme = 'system' | 'light' | 'dark';

@@ -205,7 +205,7 @@ sequenceDiagram
     alt it serves
         Switcher->>Health: Done(state, now)
         Switcher->>Switcher: point the services at it for good
-        Overlay->>Overlay: at a quiet moment, hand over to the new thermi.exe
+        Overlay->>Overlay: at a quiet moment, or at once after Restart to update, hand over to the new thermi.exe
     else it does not
         Switcher->>Health: Failed(state)
         Switcher->>Switcher: point back at the version that worked

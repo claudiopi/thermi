@@ -33,11 +33,13 @@ internal static class LinuxAbout
     /// </summary>
     public static bool NoticeOff() => Environment.GetEnvironmentVariable(ReleaseNotice.LinuxSwitch) == "0";
 
-    public static UpdateLine Updates()
+    /// <summary>The line on updates, which offers a restart into the version a package put <paramref name="inPlace"/> of this one.</summary>
+    public static UpdateLine Updates(ReleaseVersion? inPlace = null)
     {
         var (apt, dnf) = (Text(AptSources), Text(DnfRepo));
         var about = Read(apt, dnf);
-        return ReleaseNotice.Line(SystemRepository.Line(about, apt, dnf), ReleaseAsk.Newer(channel: about.Updates is not null, NoticeOff()));
+        var line = UpdateStatus.Installed(SystemRepository.Line(about, apt, dnf), ReleaseVersion.Parse(about.Version), inPlace);
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(channel: about.Updates is not null, NoticeOff()));
     }
 
     public static AboutFacts Read() => Read(Text(AptSources), Text(DnfRepo));

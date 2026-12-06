@@ -73,6 +73,9 @@ public sealed record WindowStatus(
 
     /// <summary>Whether thermi may show its notifications: declined, a Mac's window offers <see cref="HostFix.TurnNoticesOn"/>.</summary>
     public NoticeState Notices { get; init; }
+
+    /// <summary>Whether About would offer Restart to update now, which the title bar then offers too.</summary>
+    public bool Restart { get; init; }
 }
 
 /// <summary>The steps Undo and Redo would take, worded as "Critical 84 → 85 °C", or null when there is none.</summary>

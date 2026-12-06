@@ -59,11 +59,14 @@ public enum WindowText
     UpdatesCheckedNow,
     UpdatesBeta,
 
-    /// <summary>A Mac's: its app is in place in a version this process is not, which it restarts into at a quiet moment.</summary>
-    UpdatesInPlace,
-
     /// <summary>A Mac's: the person may not replace the app, as when another account installed it.</summary>
     UpdatesCannotReplace,
+
+    /// <summary>A version is in place of the one this process or its overlay runs, which the overlay switches to at a quiet moment.</summary>
+    UpdatesInstalled,
+
+    /// <summary>A Mac's words for <see cref="UpdatesInstalled"/>: its app is in place in a version this process is not.</summary>
+    UpdatesInstalledOnMac,
     RestartToUpdate,
     SourceCode,
     ReportProblem,

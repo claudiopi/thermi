@@ -221,7 +221,7 @@ internal static class Program
             // An overlay that closed to hand over to a new version, which did not come up, runs again as it was.
             do
             {
-                await RunHostOnceAsync(logs, time, sensors, feed, firstStart, host => running = host);
+                await RunHostOnceAsync(logs, time, sensors, feed, updates, firstStart, host => running = host);
                 firstStart = false;
                 if (updates.Leaving is null)
                 {
@@ -255,7 +255,7 @@ internal static class Program
 
     // The ping follows the settings this overlay holds, and stops with it.
     private static async Task RunHostOnceAsync(
-        ILoggerFactory logs, TimeProvider time, SensorClient sensors, PingFeed feed, bool firstStart, Action<OverlayHost?> running)
+        ILoggerFactory logs, TimeProvider time, SensorClient sensors, PingFeed feed, OverlayUpdates updates, bool firstStart, Action<OverlayHost?> running)
     {
         using var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled);
         await TaskbarButtons.WriteFirstPlaceAsync(store, time, logs.CreateLogger("Thermi.FirstPlace"));
@@ -269,6 +269,7 @@ internal static class Program
             Resumed = sensors.Resume,
             Archive = archive,
             Recorded = () => feed.Latest,
+            Received = message => updates.Heard(message),
         };
         feed.Follow(() => settings.Loaded ? settings.Config : null);
         try

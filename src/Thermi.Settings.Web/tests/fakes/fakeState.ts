@@ -79,6 +79,8 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     monitorOpened: 0,
     startWithWindows: false,
     updatesOff: false,
+    updateReady: false,
+    restarts: 0,
     repository: false,
     released: null,
     opened: [],

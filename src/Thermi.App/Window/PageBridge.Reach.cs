@@ -14,6 +14,12 @@ internal partial class PageBridge
 {
     private const string Notices = "THIRD-PARTY-NOTICES.md";
 
+    // The line on updates reads the disk, which each second's status would do for a button that waits on an update.
+    private static readonly TimeSpan RestartEvery = TimeSpan.FromSeconds(5);
+
+    // When the line was last read, and whether it offered a restart, which the title bar's button follows as About does.
+    private (long At, bool Restart)? _restart;
+
     public Task<IReadOnlyList<RunningApp>> RunningApps() => Ready(() => RunningApp.Of(_host.RunningApps()));
 
     public Task<ProcessView?> Processes(ProgramSort? sort) => Task.FromResult(_processes.View(sort, _views.Format(_texts)));
@@ -63,6 +69,16 @@ internal partial class PageBridge
     }
 
     private static string NoticesOnline(string version) => $"{Repository}/blob/{(Tagged(version) ? "v" + version : "main")}/{Notices}";
+
+    private Core.Updates.UpdateLine Updates()
+    {
+        var line = _host.Updates();
+        _restart = (_start.Time.GetTimestamp(), line.Restart);
+        return line;
+    }
+
+    private bool RestartNow() =>
+        _restart is { } known && _start.Time.GetElapsedTime(known.At) < RestartEvery ? known.Restart : Updates().Restart;
 
     // The newer release About tells of now, whose page alone its link opens; none once the line no longer tells one.
     private Uri? Released() => _host.Updates() is { Kind: Core.Updates.UpdateLineKind.Released, Version: { } newer } ? ReleaseNotice.Page(newer) : null;

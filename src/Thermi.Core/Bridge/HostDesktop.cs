@@ -161,6 +161,7 @@ public sealed record HostDesktop(
                 [Texts.Key(WindowText.UndoStep)] = Texts.Key(WindowText.UndoStepOnMac),
                 [Texts.Key(WindowText.RedoStep)] = Texts.Key(WindowText.RedoStepOnMac),
                 [Texts.Key(OverlayPageText.OverlayDeleted)] = Texts.Key(WindowText.OverlayDeletedOnMac),
+                [Texts.Key(WindowText.UpdatesInstalled)] = Texts.Key(WindowText.UpdatesInstalledOnMac),
             },
         };
 

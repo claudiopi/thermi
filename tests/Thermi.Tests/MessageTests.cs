@@ -23,6 +23,7 @@ public sealed class MessageTests
     [InlineData("raise", true)]
     [InlineData("live", true)]
     [InlineData("asked", true)]
+    [InlineData("restart", true)]
     [InlineData("cut", false)]
     [InlineData("version", false)]
     [InlineData("left-over", false)]
@@ -139,6 +140,7 @@ public sealed class MessageTests
             "raise" => Encoded(new Raise(0, null)),
             "live" => Encoded(new Live(-5_000_000_000, "{ \"version\": 2 }")),
             "asked" => Encoded(new HistoryAsked()),
+            "restart" => Encoded(new RestartAsked()),
             "cut" => (select, good[..^1]),
             "version" => (select, [1, .. good[1..]]),
             "left-over" => (select, [.. good, 0]),

@@ -42,6 +42,12 @@ public abstract record WindowMessage;
 public sealed record HistoryAsked : WindowMessage;
 
 /// <summary>
+/// The window's Restart to update: the overlay hands over to the version in place of its own as soon as the window closed,
+/// with no wait for the person to leave.
+/// </summary>
+public sealed record RestartAsked : WindowMessage;
+
+/// <summary>
 /// An item's history: the time of its newest slot on the monotonic clock, and its meter's ten minutes, one slot a second,
 /// NaN for a gap; its value's last minute the same way, and its minimum, maximum and average, none since a reset, so the
 /// window shows what the overlay shows.
@@ -101,11 +107,13 @@ public static class WindowMessages
         Gesture => "thermi-gesture",
         Raise => "thermi-raise",
         Live => "thermi-live",
+        RestartAsked => "thermi-restart",
         _ => throw new ArgumentException("Not a message thermi sends.", nameof(message)),
     };
 
     /// <summary>Every name a message is registered by.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["thermi-history", "thermi-select", "thermi-edited", "thermi-gesture", "thermi-raise", "thermi-live"];
+    public static IReadOnlyList<string> Names { get; } =
+        ["thermi-history", "thermi-select", "thermi-edited", "thermi-gesture", "thermi-raise", "thermi-live", "thermi-restart"];
 
     public static byte[] Encode(WindowMessage message)
     {
@@ -175,6 +183,7 @@ public static class WindowMessages
         Gesture => 4,
         Raise => 5,
         Live => 6,
+        RestartAsked => 7,
         _ => throw new ArgumentException("Not a message thermi sends.", nameof(message)),
     };
 
@@ -187,6 +196,7 @@ public static class WindowMessages
         4 => new Gesture(reader.Enum<GestureKind>(), reader.Text() ?? throw new InvalidDataException(), reader.Text() ?? throw new InvalidDataException()),
         5 => new Raise(reader.Int(), reader.Text()),
         6 => new Live(reader.Long(), reader.Text()),
+        7 => new RestartAsked(),
         _ => null,
     };
 

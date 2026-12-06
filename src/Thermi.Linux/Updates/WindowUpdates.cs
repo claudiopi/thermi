@@ -33,6 +33,7 @@ internal sealed partial class WindowUpdates
     public IDisposable Follow(Gtk.Application app, LinuxHost host, TimeProvider time, ILogger log)
     {
         var folder = new ProgramFolder(time, log);
+        host.InPlace = folder.InPlace;
         host.OverlayChanged = () =>
         {
             if (!HandsOver && host.OverlayRunning() && folder.SinceChange is not null)
@@ -50,6 +51,27 @@ internal sealed partial class WindowUpdates
             }
         };
         return folder;
+    }
+
+    /// <summary>
+    /// Restart to update, once a package changed the files and the line <paramref name="offered"/> it: the <paramref name="running"/>
+    /// overlay is asked to hand over at once, or one is started on the new files where none runs; the window follows it as it comes.
+    /// </summary>
+    public static void Restart(bool offered, bool running, Action ask, Func<Task<bool>> start)
+    {
+        if (!offered)
+        {
+            return;
+        }
+
+        if (running)
+        {
+            ask();
+        }
+        else
+        {
+            _ = start();
+        }
     }
 
     /// <summary>Starts the window's successor, from <paramref name="program"/>, with <paramref name="args"/>, sharing its output.</summary>
