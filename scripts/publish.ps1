@@ -18,6 +18,14 @@ function Get-PublicKey([string]$Folder, [string]$Name) {
     $Matches[1] -replace '\s', ''
 }
 
+# The channel's two public keys, from the release workflows' variables, in the folder a build's -UpdatesKeys takes.
+function Save-ChannelKeys([string]$Release, [string]$Backup) {
+    $keys = New-Item (Join-Path ([IO.Path]::GetTempPath()) "thermi-keys-$PID") -ItemType Directory -Force
+    Set-Content (Join-Path $keys release.pub.pem) $Release
+    Set-Content (Join-Path $keys backup.pub.pem) $Backup
+    $keys.FullName
+}
+
 function Get-Processor {
     switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
         'X64' { 'x64' }
