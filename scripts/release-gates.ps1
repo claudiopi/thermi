@@ -10,7 +10,8 @@ set: the Mac the channel, THERMI_UPDATES_FROM and its two public keys; Windows t
 THERMI_SIGNING_CERT, as it takes only versions Certum's certificate signed; Linux THERMI_UPDATES_FROM and
 THERMI_REPOSITORY_PUB. So the list alone turns each on or off, as Windows' variables hold the Mac's. A platform off is
 said in the run's summary, and the others go on. Only variables are read, which a job reads with no approval; the secrets
-each platform needs are checked by its own job. A platform listed with its variables missing, or a variable set with
+each platform needs are checked by its own job, as Linux's repository key and the AUR's SSH key are by
+scripts/linux-ready.ps1. A platform listed with its variables missing, or a variable set with
 what it needs missing, fails the run, as a build would then never update, or take any version, and a monthly signing
 skipped behind green runs would let a channel expire.
 #>
@@ -37,6 +38,7 @@ $errors = @(
     if ($signers -and $keys.Count -lt 2) { 'THERMI_UPDATES_SIGNERS is set without the channel it signs for.' }
     if ($signers -and -not $certificate) { 'THERMI_UPDATES_SIGNERS is set without THERMI_SIGNING_CERT, which signs every version it takes.' }
     if ($repository -and -not $from) { 'THERMI_REPOSITORY_PUB is set without THERMI_UPDATES_FROM, where the repositories are served.' }
+    if ((Test-Set 'AUR_HOST_KEY') -and -not $repository) { 'AUR_HOST_KEY is set without THERMI_REPOSITORY_PUB, whose tarballs the AUR''s package downloads.' }
     if ($from -and -not $keys -and -not $repository) { 'THERMI_UPDATES_FROM is set, and no platform''s keys are.' }
     foreach ($platform in $listed) {
         if ($platform -notin $set.Keys) { "THERMI_CHANNELS lists $platform, which is none of windows, mac and linux." }
