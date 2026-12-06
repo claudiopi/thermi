@@ -312,7 +312,7 @@
     {
       "id": "A54",
       "covers": ["R42"],
-      "description": "Given a version ready, one in place under the window or under its overlay, or neither, when About's restart runs, then it asks the service to switch only to the version ready, asks the overlay to hand over and closes the window for any of them, and asks nothing with neither.",
+      "description": "Given a version ready, one in place under the window or under its overlay, or neither, with an overlay running or none, when About's restart runs, then it asks the service to switch only to the version ready, asks a running overlay to hand over, starts one where none runs only once the version is in place, and closes the window for any of them; with neither it asks nothing.",
       "check": "AboutsRestartAsksTheServiceAndTheOverlay",
       "passes": true
     },

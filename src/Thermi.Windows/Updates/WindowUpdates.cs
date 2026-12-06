@@ -6,6 +6,7 @@ using Thermi.Core.Messages;
 using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 using Thermi.Windows.Logging;
+using Thermi.Windows.Overlay;
 using Thermi.Windows.Win32;
 
 namespace Thermi.Windows.Updates;
@@ -23,18 +24,25 @@ internal sealed record UpdatesReach(
     /// <summary>The version the session's overlay runs, null where none does: a window the launcher started may be newer.</summary>
     public Func<ReleaseVersion?> Overlay { get; init; } = () => null;
 
-    /// <summary>Asks the session's overlay to hand over as soon as the window closed, or starts one where none runs: false when neither did.</summary>
+    /// <summary>Whether the session runs an overlay, whatever its version.</summary>
+    public Func<bool> OverlayRuns { get; init; } = () => true;
+
+    /// <summary>Asks the session's overlay to hand over as soon as the window closed: false when it did not take the ask.</summary>
     public Func<bool> HandOver { get; init; } = () => true;
+
+    /// <summary>Starts the session's overlay through the launcher, which runs the version in place: false when it could not.</summary>
+    public Func<bool> StartOverlay { get; init; } = () => true;
 
     public static UpdatesReach Windows(Func<string, Task<int?>> elevate) =>
         new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate)
         {
             Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
             Overlay = () => InstallLayout.Running(Path.GetDirectoryName(ThermiPaths.Launcher)!, HiddenWindow.RunningProgram(HiddenWindow.HostClass)),
-            HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()) || StartsOverlay(),
+            OverlayRuns = () => NamedMutex.Exists(HostEnvironment.OverlayMutexName),
+            HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()),
+            StartOverlay = StartsOverlay,
         };
 
-    // Through the launcher, which starts the version in place, so the overlay needs no hand-over.
     private static bool StartsOverlay()
     {
         try
@@ -73,7 +81,8 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
 
     /// <summary>
     /// Whether the window closes: a restart asks the service to switch to the version ready, where none is in place yet, and
-    /// the overlay to hand over as soon as the window closed.
+    /// the overlay to hand over as soon as the window closed; where none runs, it starts one once the version is in place,
+    /// since one started before the switch would run the old version.
     /// </summary>
     public bool Restart()
     {
@@ -89,7 +98,8 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
             _ = Tell(UpdateSchedule.RestartCode);
         }
 
-        if (!reach.HandOver())
+        var asked = reach.OverlayRuns() ? reach.HandOver() : line.Kind != UpdateLineKind.Installed || reach.StartOverlay();
+        if (!asked)
         {
             log.OverlayNotAsked();
         }
