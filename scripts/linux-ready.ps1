@@ -18,6 +18,7 @@ if ($missing) {
     exit 1
 }
 if ($aur.Count -eq 0) { exit 0 }
-$why = 'AUR_SSH_KEY and AUR_HOST_KEY are not set, so this run publishes the repositories and pushes nothing to the AUR: docs/RELEASES.md says how to set them up.'
+$why = 'AUR_SSH_KEY and AUR_HOST_KEY are not set, so this run publishes the repositories and pushes nothing to the AUR: ' +
+    'docs/RELEASES.md says how to set them up.'
 "::notice::$why"
 $why >> $env:GITHUB_STEP_SUMMARY
