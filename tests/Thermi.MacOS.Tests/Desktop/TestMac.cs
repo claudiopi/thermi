@@ -227,7 +227,7 @@ internal sealed class TestMac : IAsyncDisposable
     {
         await PreferAsync("write", "com.apple.dock", ["orientation", "-string", side], cancel).ConfigureAwait(false);
         await PreferAsync("write", "com.apple.dock", ["autohide", "-bool", hides ? "true" : "false"], cancel).ConfigureAwait(false);
-        await Session.RunAsync("killall", ["Dock"], cancel: cancel).ConfigureAwait(false);
+        await Screen.DockStartedAgainAsync(Session, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -329,7 +329,7 @@ internal sealed class TestMac : IAsyncDisposable
     {
         if (_preferences.ContainsKey("com.apple.dock"))
         {
-            await Session.RunAsync("killall", ["Dock"]).ConfigureAwait(false);
+            await Screen.DockStartedAgainAsync(Session, CancellationToken.None).ConfigureAwait(false);
         }
 
         if (_preferences.Keys.Any(domain => domain != "com.apple.dock"))
