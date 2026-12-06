@@ -2,7 +2,7 @@
 
 The tests that need macOS: `src/Thermi.Sensors.MacOS` on recordings of what a Mac's IOKit answered, its socket and the person's LaunchAgents, `thermi-cli` from zsh, bash and SSH, and `src/Thermi.MacOS`'s overlay, menu bar items and window on the Mac's own screen. Core's behavior is tested in `tests/Thermi.Tests`; these check what macOS itself does to thermi. What only a process that loads thermi's AppKit code itself can show, as the GC handles .NET's bindings leave, is tested in `tests/Thermi.MacOS.AppKit.Tests`.
 
-A step of spec 008 that cannot pass yet is skipped with the task it waits on. In `tests/Thermi.MacOS.Tests/Acceptance/PackageTests.Updates.cs`, A18's rows wait for the Developer ID's signed and notarized apps (T29), or About's line (T31), and A19 for the hand-over at the quiet moment (T31). A test whose last part cannot run yet checks the rest, then skips saying why, as for thermi's item in the menu bar (T25). A row that fails only on GitHub's runner, for a cause not yet found, as A13's looks, A15's pictures or A16's hotkey, is skipped naming its symptom.
+A step of spec 008 that cannot pass yet is skipped with the task it waits on. In `tests/Thermi.MacOS.Tests/Acceptance/PackageTests.Updates.cs`, A18's rows wait for the Developer ID's signed and notarized apps (T29). A test whose last part cannot run yet checks the rest, then skips saying why, as for thermi's item in the menu bar (T25). A row that fails only on GitHub's runner, for a cause not yet found, as A13's looks, A15's pictures or A16's hotkey, is skipped naming its symptom.
 
 Run them on a Mac with `pwsh scripts/check.ps1 -Part MacOS`, in a session made for tests (below), or some with `pwsh scripts/test.ps1 --project tests/Thermi.MacOS.Tests --filter-method "*Name*"`.
 

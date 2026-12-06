@@ -12,6 +12,7 @@ using Thermi.MacOS.Agents;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Cli.Sensors;
 using Thermi.MacOS.Logging;
+using Thermi.MacOS.Updates;
 
 namespace Thermi.MacOS.Overlay;
 
@@ -27,12 +28,11 @@ internal static class OverlayStart
     {
         using var logs = ThermiLog.Create(ThermiLog.OverlayPath, time, request.Trace, request.Trace ? Console.Error : null);
         var log = logs.CreateLogger("thermi");
-        if (FirstStart.OpenedAsApp && FirstStart.Passing)
-        {
-            log.NotInstalled(Environment.ProcessPath ?? "");
-        }
+        SayIfNotInstalled(log);
 
-        return await ThermiLog.RunLoggedAsync(log, async () =>
+        // The app as the overlay starts, which an app the service swaps in after is told apart from.
+        var updates = new OverlayUpdates(logs.CreateLogger<OverlayUpdates>());
+        var code = await ThermiLog.RunLoggedAsync(log, async () =>
         {
             using var held = Hold();
             if (held is null)
@@ -68,10 +68,22 @@ internal static class OverlayStart
 #pragma warning restore VSTHRD003
 
             var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
-            var code = Show(request.Ask, trace, settings, sensors, logs, EndOnceAsync);
+            var shown = Show(request.Ask, trace, settings, sensors, logs, updates, EndOnceAsync);
             await EndOnceAsync();
-            return code;
+            return shown;
         });
+
+        // Once this overlay let go of its lock, its link and its state.
+        updates.StartSuccessor();
+        return code;
+    }
+
+    private static void SayIfNotInstalled(ILogger log)
+    {
+        if (FirstStart.OpenedAsApp && FirstStart.Passing)
+        {
+            log.NotInstalled(Environment.ProcessPath ?? "");
+        }
     }
 
     // The sensors' reads and, in a build that tells releases, the asks of GitHub, until the overlay stops.
@@ -95,13 +107,15 @@ internal static class OverlayStart
     }
 
     // AppKit's loop, after what reads and writes on threads of its own, which then never come back to AppKit's thread.
-    private static int Show(LaunchAsk ask, TraceEvents trace, Settings settings, MacSocketFeed sensors, ILoggerFactory logs, Func<Task> end)
+    private static int Show(
+        LaunchAsk ask, TraceEvents trace, Settings settings, MacSocketFeed sensors, ILoggerFactory logs, OverlayUpdates updates, Func<Task> end)
     {
         try
         {
             NSApplication.Init();
             using var ending = Ending();
             using var host = new OverlayHost(settings, sensors, trace, logs.CreateLogger<OverlayHost>(), ask);
+            using var handOver = host.Follow(updates);
             // A wake reads the service again at once; the monitors it wakes with, the host's tick reads within a second.
             using var beat = new Beat(sensors.Resume);
             using var watch = new MainLoopWatch(trace.Time, logs.CreateLogger<MainLoopWatch>());

@@ -19,9 +19,8 @@ internal static partial class SystemLibrary
     // CPU_STATE_MAX: user, system, idle and nice.
     private const int CpuStates = 4;
 
-    // RENAME_SWAP of renamex_np, and W_OK of access.
+    // RENAME_SWAP of renamex_np.
     private const uint RenameSwap = 0x2;
-    private const int WriteOk = 0x2;
 
     private static readonly Lazy<uint> Host = new(MachHostSelf);
 
@@ -107,14 +106,8 @@ internal static partial class SystemLibrary
         }
     }
 
-    /// <summary>Whether this process may write <paramref name="path"/>, as <c>access</c> answers with its permissions and ACLs.</summary>
-    public static bool Writable(string path) => Access(path, WriteOk) == 0;
-
     [LibraryImport(Library, EntryPoint = "renamex_np", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
     private static partial int RenameX(string from, string to, uint flags);
-
-    [LibraryImport(Library, EntryPoint = "access", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int Access(string path, int mode);
 
     [LibraryImport(Library, EntryPoint = "mach_host_self")]
     private static partial uint MachHostSelf();
