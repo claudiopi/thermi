@@ -52,8 +52,8 @@ public sealed partial class PackageTests
             // The window opens on the first item's page, and About is on the Settings page, which a person clicks in the list:
             // the window, just opened from a shell, is not yet the one keys go to, so ⌘, would reach no page. About is low in
             // the page's second column, which may be below the window's edge, so it is pressed as VoiceOver presses it.
-            var settings = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel, "AXStaticText");
-            await Input.ClickAsync(session, settings.X, settings.Y, cancel);
+            var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel, "AXStaticText");
+            await Input.ClickAsync(session, x, y, cancel);
             var about = Texts.English.Of(WindowText.AboutThermi);
             await WindowPage.CenterAsync(session, window.Id, about, cancel);
             await WindowPage.PressAsync(session, window.Id, about, cancel, starts: true);
