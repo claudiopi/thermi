@@ -1,20 +1,30 @@
 name: "🚀 Release · signed installers and updates"
 
-# thermi's update channels (docs/adr/0008-updates.md, docs/RELEASES.md). Each merge to main goes to beta as
-# <version>-beta.<run>; the owner releases Directory.Build.props' version to stable, with its MSIs, and pulls the other
-# levers by hand; each month both channels are signed again before their manifests expire. The Linux packages of each
-# version go to the same channel of thermi's apt and dnf repositories, and a release to the AUR, the levers acting on
-# them too (docs/adr/0019-linux.md). Every job that signs waits for the owner's approval: on Living in the signing
-# environment, the rest in the release environment.
+# thermi's update channels (docs/adr/0008-updates.md, docs/RELEASES.md), each platform's on its own once its gate is on
+# (docs/adr/0041-each-platform-releases-on-its-own.md). Each merge to main goes to beta as <version>-beta.<run>; a tag
+# v<major>.<minor>.<patch> calls this from .github/workflows/preview.yml, to publish its own files to stable; the owner
+# releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
+# channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
+# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). Every job that signs
+# waits for the owner's approval: on Living in the signing environment, the rest in the release environment.
 on:
   push:
     branches: [main]
   schedule:
     - cron: '17 6 1 * *'
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The stable tag, v<version>, whose files the calling run built and released on GitHub.'
+        type: string
+        required: true
+      rollout:
+        type: string
+        default: '10'
   workflow_dispatch:
     inputs:
       lever:
-        description: 'release: Directory.Build.props'' version to stable, with its MSIs. The others: a channel''s lever.'
+        description: 'release: Directory.Build.props'' version to stable, with its files. The others: a channel''s lever.'
         type: choice
         options: [release, promote, rollback, disable, refresh]
         required: true
@@ -25,15 +35,24 @@ on:
       rollout:
         description: 'The percent of PCs a release or a promotion reaches.'
         default: '10'
+      windows:
+        type: boolean
+        default: true
+      mac:
+        type: boolean
+        default: true
+      linux:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 # Merges queue behind each other, a newer one replacing one still waiting, as its beta holds the older's changes; each of
-# the owner's runs has a group of its own, so a merge never cancels one. Two runs that write the same channel anyway are
-# caught by scripts/channel-sync.ps1, which refuses a manifest the bucket changed since the run fetched it.
+# the owner's runs and each tag's has a group of its own, so a merge never cancels one. Two runs that write the same
+# channel anyway are caught by scripts/channel-sync.ps1, which refuses a manifest the bucket changed since the run fetched it.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'release-merges' || format('release-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release-merges' || format('release-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -41,60 +60,94 @@ env:
   BUCKET: thermi-updates
 
 jobs:
-  # Whether the owner's accounts exist, read from the repository's public variables, which a job with no approval reads
-  # (docs/RELEASES.md); the secrets live in the release environment, out of its sight, and the signing key on Living. A
-  # merge or the monthly signing in a repository with none of them is skipped with a notice, not failed; a run by hand
-  # fails. Some set and some missing fails every run: such a build would never update, or would take any catalog, and a
-  # monthly signing skipped behind a green run would let the manifests expire.
+  # Which platforms this run acts on, the lever, the channel and the version. Each platform's gate is read from the
+  # repository's public variables, which a job with no approval reads (scripts/release-gates.ps1); the secrets live in the
+  # release environment, out of its sight, and the signing key on Living. A platform off is skipped with a notice and the
+  # others go on; a run by hand that reaches none fails, as do variables set with what they need missing.
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      ready: ${{ steps.check.outputs.ready }}
+      windows: ${{ steps.check.outputs.windows }}
+      mac: ${{ steps.check.outputs.mac }}
+      linux: ${{ steps.check.outputs.linux }}
+      version: ${{ steps.check.outputs.version }}
+      lever: ${{ steps.check.outputs.lever }}
+      channel: ${{ steps.check.outputs.channel }}
+      rollout: ${{ steps.check.outputs.rollout }}
+      tag: ${{ steps.check.outputs.tag }}
+      builds: ${{ steps.check.outputs.builds }}
+      publishes: ${{ steps.check.outputs.publishes }}
+      levers: ${{ steps.check.outputs.levers }}
     steps:
-      - id: check
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gates
         shell: pwsh
         env:
-          EVENT: ${{ github.event_name }}
           THERMI_UPDATES_FROM: ${{ vars.THERMI_UPDATES_FROM }}
           THERMI_UPDATES_SIGNERS: ${{ vars.THERMI_UPDATES_SIGNERS }}
           THERMI_UPDATES_RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           THERMI_SIGNING_CERT: ${{ vars.THERMI_SIGNING_CERT }}
+          THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+        run: ./scripts/release-gates.ps1
+      - id: check
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN: ${{ github.run_number }}
+          TAG: ${{ inputs.tag }}
+          LEVER: ${{ inputs.lever }}
+          CHANNEL: ${{ inputs.channel }}
+          ROLLOUT: ${{ inputs.rollout }}
+          WINDOWS: ${{ steps.gates.outputs.windows }}
+          MAC: ${{ steps.gates.outputs.mac }}
+          LINUX: ${{ steps.gates.outputs.linux }}
+          PICK_WINDOWS: ${{ inputs.windows }}
+          PICK_MAC: ${{ inputs.mac }}
+          PICK_LINUX: ${{ inputs.linux }}
         run: |
-          $names = 'THERMI_UPDATES_FROM', 'THERMI_UPDATES_SIGNERS', 'THERMI_UPDATES_RELEASE_PUB', 'THERMI_UPDATES_BACKUP_PUB'
-          $missing = @($names | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
-          # The certificate alone signs a tag's release; the channels need it too.
-          if (-not $missing -and -not $env:THERMI_SIGNING_CERT) { $missing = @('THERMI_SIGNING_CERT') }
-          "ready=$($missing.Count -eq 0)".ToLowerInvariant() >> $env:GITHUB_OUTPUT
-          if (-not $missing) { exit 0 }
-          $why = "The repository's variables $($missing -join ', ') are not set, so this run releases and signs nothing: docs/RELEASES.md says how to set them up."
-          if ($env:EVENT -eq 'workflow_dispatch' -or $missing.Count -lt $names.Count) {
-            "::error::$why"
+          $props = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          # A tag's call first: its event is the tag's push.
+          $byHand = -not $env:TAG -and $env:EVENT -eq 'workflow_dispatch'
+          $lever, $channel, $rollout, $version = if ($env:TAG) { 'release', 'stable', $env:ROLLOUT, $env:TAG.Substring(1) }
+            elseif ($env:EVENT -eq 'push') { 'beta', 'beta', '100', "$props-beta.$env:RUN" }
+            elseif ($env:EVENT -eq 'schedule') { 'refresh', '', '', $props }
+            else { $env:LEVER, $env:CHANNEL, $env:ROLLOUT, $props }
+          $on = [ordered]@{}
+          foreach ($platform in 'windows', 'mac', 'linux') {
+            $picked = -not $byHand -or [Environment]::GetEnvironmentVariable("PICK_$($platform.ToUpperInvariant())") -eq 'true'
+            $on[$platform] = $picked -and [Environment]::GetEnvironmentVariable($platform.ToUpperInvariant()) -eq 'true'
+          }
+          if ($byHand -and $on.Values -notcontains $true) {
+            '::error::No platform checked has its channel set up, so this run has nothing to do: docs/RELEASES.md says how to set them up.'
             exit 1
           }
-          "::notice::Skipped. $why"
-          "Skipped. $why" >> $env:GITHUB_STEP_SUMMARY
+          $publishes = $lever -in 'beta', 'release'
+          $outputs = [ordered]@{
+            version = $version; lever = $lever; channel = $channel; rollout = $rollout; tag = [bool]$env:TAG; any = $on.Values -contains $true
+            builds = $publishes -and -not $env:TAG; publishes = $publishes; levers = -not $publishes
+          }
+          foreach ($pair in @($on.GetEnumerator()) + @($outputs.GetEnumerator())) {
+            $value = $pair.Value -is [bool] ? "$($pair.Value)".ToLowerInvariant() : $pair.Value
+            "$($pair.Key)=$value" >> $env:GITHUB_OUTPUT
+          }
       # What a person checks on the installed build before it goes out, in the summary the owner reads while the run waits
       # for approval.
-      - if: steps.check.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - if: steps.check.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
+      - if: steps.check.outputs.publishes == 'true' && steps.check.outputs.any == 'true'
         shell: pwsh
         run: pwsh -NoProfile -File scripts/release-checks.ps1 | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
 
   build:
     needs: ready
-    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
+    if: needs.ready.outputs.windows == 'true' && needs.ready.outputs.builds == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       matrix:
         processor: [x64, arm64]
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,20 +158,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - id: version
-        shell: pwsh
-        env:
-          RUN: ${{ github.run_number }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          $version = @(([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
-          if ($env:EVENT -eq 'push') { $version = "$version-beta.$env:RUN" }
-          "version=$version" >> $env:GITHUB_OUTPUT
       # Built pointed at the channel, trusting its two public keys and only catalogs thermi's certificates signed, and
       # telling GitHub's releases, as only a tag's builds do (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
       - shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           PROCESSOR: ${{ matrix.processor }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
           SIGNERS: ${{ vars.THERMI_UPDATES_SIGNERS }}
@@ -147,9 +191,13 @@ jobs:
       artifacts: build-*
       out: signed
 
-  # Each processor's zip, packed from its signed folder, with the license and the notices its catalog covers.
+  # Each processor's zip, packed from its signed folder, with the license and the notices its catalog covers: this run's,
+  # or on a tag's call the folder the tag's run signed.
   zip:
-    needs: [build, sign]
+    needs: [ready, sign]
+    if: >-
+      always() && needs.ready.outputs.windows == 'true' && needs.ready.outputs.publishes == 'true' &&
+      needs.sign.result == (needs.ready.outputs.tag == 'true' && 'skipped' || 'success')
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
@@ -165,10 +213,11 @@ jobs:
           path: signed
       - shell: pwsh
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           PROCESSOR: ${{ matrix.processor }}
         run: |
           . ./scripts/publish.ps1
+          if (-not (Test-Metadata "signed/build-$env:PROCESSOR" 'ThermiUpdatesFrom')) { throw 'The signed build names no update channel.' }
           Assert-Notices "signed/build-$env:PROCESSOR"
           New-Item zips -ItemType Directory | Out-Null
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path "signed/build-$env:PROCESSOR"), "$PWD/zips/thermi-$env:VERSION-$env:PROCESSOR.zip", 'Optimal', $false)
@@ -179,8 +228,8 @@ jobs:
 
   # The release's MSIs, built from the signed files, then signed on Living themselves, for people to install by hand.
   msi:
-    needs: [build, sign]
-    if: inputs.lever == 'release'
+    needs: [ready, sign]
+    if: needs.ready.outputs.lever == 'release'
     runs-on: windows-latest
     timeout-minutes: 60
     strategy:
@@ -199,7 +248,7 @@ jobs:
           path: signed
       - shell: pwsh
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           PROCESSOR: ${{ matrix.processor }}
         run: |
           New-Item msi -ItemType Directory | Out-Null
@@ -223,13 +272,13 @@ jobs:
       out: signed-msi
 
   # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
-  # (scripts/macos-app.ps1): its zip goes to the channel beside Windows' zips, for the levers, and a release's .dmg on its
-  # GitHub release. It names no channel, so no team, and never updates itself: a Mac's service swaps the app under the
-  # running overlay, which loads what it opens next from the new bundle until it can hand over at a quiet moment (spec
-  # 008's T31, docs/adr/0036-mac-updates-that-go-back.md). Once that ships, -UpdatesFrom and -UpdatesKeys turn it on.
+  # (scripts/macos-app.ps1): its zip goes to the Mac's channel, for the levers, and a release's .dmg on its GitHub release.
+  # Built pointed at the Mac's channel, under the server's macos/, trusting its two public keys and only apps of the
+  # Developer ID's team, so a Mac's service swaps the app as soon as a version passes and each thermi hands over to it
+  # at a quiet moment (docs/adr/0036-mac-updates-that-go-back.md).
   macos:
-    needs: [ready, build]
-    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
+    needs: ready
+    if: needs.ready.outputs.mac == 'true' && needs.ready.outputs.builds == 'true'
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -247,15 +296,21 @@ jobs:
           node-version: 22
       - shell: pwsh
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
+          BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
         run: |
-          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -TellsReleases -Output out
+          $keys = New-Item (Join-Path $env:RUNNER_TEMP keys) -ItemType Directory -Force
+          Set-Content (Join-Path $keys release.pub.pem) $env:RELEASE_PUB
+          Set-Content (Join-Path $keys backup.pub.pem) $env:BACKUP_PUB
+          pwsh -NoProfile -File scripts/macos-app.ps1 -Version $env:VERSION -DeveloperId -UpdatesFrom "$($env:FROM)macos/" -UpdatesKeys $keys -TellsReleases -Output out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: always()
         shell: pwsh
@@ -268,13 +323,17 @@ jobs:
             out/*.zip
           if-no-files-found: error
 
-  # The zips and MSIs get build provenance, the zips and the LGPL sources go up first, and only then the channel's next signed manifest.
+  # Windows' zips and MSIs and the Mac's app get build provenance; Windows' zips and the LGPL sources go up first, and
+  # only then each platform's next signed manifest. On a tag's call the files are the tag's run's, which made the GitHub
+  # release already.
   publish:
-    needs: [ready, build, zip, macos, sign-msi]
-    # A release only with its MSIs signed; a beta has none.
+    needs: [ready, zip, macos, sign-msi]
+    # A release by hand only with its MSIs signed; a beta, and a tag's call, which brings its own, have none.
     if: >-
-      always() && needs.ready.outputs.ready == 'true' && needs.zip.result == 'success' && needs.macos.result == 'success' &&
-      needs.sign-msi.result == (inputs.lever == 'release' && 'success' || 'skipped')
+      always() && needs.ready.outputs.publishes == 'true' && (needs.ready.outputs.windows == 'true' || needs.ready.outputs.mac == 'true') &&
+      (needs.ready.outputs.windows != 'true' || (needs.zip.result == 'success' &&
+      needs.sign-msi.result == (needs.ready.outputs.lever == 'release' && needs.ready.outputs.tag != 'true' && 'success' || 'skipped'))) &&
+      (needs.ready.outputs.mac != 'true' || needs.macos.result == (needs.ready.outputs.tag == 'true' && 'skipped' || 'success'))
     environment: release
     runs-on: windows-latest
     timeout-minutes: 30
@@ -289,26 +348,43 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: needs.ready.outputs.windows == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{zip-*,mac,signed-msi}'
+          pattern: '{zip-*,signed-msi,preview-msi-signed}'
+          path: out
+          merge-multiple: true
+      - if: needs.ready.outputs.mac == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{mac,preview-macos}'
           path: out
           merge-multiple: true
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: 'out/*'
-      - shell: pwsh
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
         run: ./scripts/channel-sync.ps1 down -Version $env:VERSION
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      # The source of each LGPL library inside, beside the version's zips, where a beta's binaries are offered too; fetched
-      # in a step of its own, which holds no secret.
-      - shell: pwsh
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-sync.ps1 down -MacOS -Version $env:VERSION
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # The source of each LGPL library inside Windows' build, beside the version's zips, where a beta's binaries are
+      # offered too; fetched in a step of its own, which holds no secret.
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.ready.outputs.version }}
         run: |
           pwsh -NoProfile -File scripts/lgpl-sources.ps1 -Out "channels/zips/$env:VERSION" -Repository $env:GITHUB_REPOSITORY |
             Set-Content "$env:RUNNER_TEMP/sources.md"
@@ -318,28 +394,37 @@ jobs:
           THERMI_UPDATES_KEY: ${{ secrets.THERMI_UPDATES_KEY }}
           THERMI_UPDATES_RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
-          VERSION: ${{ needs.build.outputs.version }}
-          CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
-          ROLLOUT: ${{ github.event_name == 'push' && '100' || inputs.rollout }}
+          VERSION: ${{ needs.ready.outputs.version }}
+          CHANNEL: ${{ needs.ready.outputs.channel }}
+          ROLLOUT: ${{ needs.ready.outputs.rollout }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          WINDOWS: ${{ needs.ready.outputs.windows }}
+          MAC: ${{ needs.ready.outputs.mac }}
         run: |
-          # A release's machine MSIs go in its manifest, for a per-user install's "install for everyone" (docs/adr/0016-admin-on-demand.md).
-          $msis = @('x64', 'arm64') | Where-Object { Test-Path "out/thermi-$env:VERSION-$_.msi" } | ForEach-Object { "$_=out/thermi-$env:VERSION-$_.msi" }
-          $msi = if ($msis) { @('--msi') + $msis } else { @() }
-          pwsh scripts/updates.ps1 publish --folder channels --channel $env:CHANNEL --version $env:VERSION `
-            --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip" --app "out/thermi-$env:VERSION-macos-arm64.zip" `
-            --base-url $env:FROM --rollout $env:ROLLOUT @msi
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # The release with its MSIs, the Mac's .dmg and the LGPL sources before the manifest that offers it, so no PC runs a
-      # version with no release.
-      - if: inputs.lever == 'release'
+          $publish = 'publish', '--channel', $env:CHANNEL, '--version', $env:VERSION, '--rollout', $env:ROLLOUT
+          if ($env:WINDOWS -eq 'true') {
+            # A release's machine MSIs go in its manifest, for a per-user install's "install for everyone" (docs/adr/0016-admin-on-demand.md).
+            $msis = @('x64', 'arm64') | Where-Object { Test-Path "out/thermi-$env:VERSION-$_.msi" } | ForEach-Object { "$_=out/thermi-$env:VERSION-$_.msi" }
+            $msi = if ($msis) { @('--msi') + $msis } else { @() }
+            pwsh scripts/updates.ps1 @publish --folder channels --base-url $env:FROM @msi `
+              --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if ($env:MAC -eq 'true') {
+            pwsh scripts/updates.ps1 @publish --folder channels/macos --base-url "$($env:FROM)macos/" --app "out/thermi-$env:VERSION-macos-arm64.zip"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      # A release by hand puts its MSIs, the Mac's .dmg and the LGPL sources on its GitHub release before the manifests
+      # that offer it, so no PC runs a version with no release. It is never GitHub's latest, which a tag's release is, with
+      # every platform's files under names /releases/latest/download/ finds.
+      - if: needs.ready.outputs.lever == 'release' && needs.ready.outputs.tag != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
         run: |
           # Once made, a run again after a refused upload only puts its files back.
-          $files = @(Get-ChildItem out/*.msi, out/*.dmg, "channels/zips/$env:VERSION/*-source.tar.gz").FullName
+          $files = @(Get-ChildItem out/*.msi, out/*.dmg, "channels/zips/$env:VERSION/*-source.tar.gz" -ErrorAction SilentlyContinue).FullName
           gh release view "v$env:VERSION" 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) { gh release upload "v$env:VERSION" @files --clobber }
           else {
@@ -347,12 +432,21 @@ jobs:
             # GitHub's own notes follow them.
             $link = "https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy"
             $policy = "What thermi connects to, and how its releases are signed: the [code signing policy]($link)."
-            $notes = (@($policy) + @(Get-Content "$env:RUNNER_TEMP/sources.md")) -join "`n`n"
-            gh release create "v$env:VERSION" @files --title "thermi $env:VERSION" --notes $notes --generate-notes
+            $sources = @(Get-Content "$env:RUNNER_TEMP/sources.md" -ErrorAction SilentlyContinue)
+            $notes = (@($policy) + $sources) -join "`n`n"
+            gh release create "v$env:VERSION" @files --title "thermi $env:VERSION" --notes $notes --generate-notes --latest=false
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - shell: pwsh
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
         run: ./scripts/channel-sync.ps1 up
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-sync.ps1 up -MacOS
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -361,8 +455,8 @@ jobs:
   # The same version's Linux packages, signed with thermi's repository key, published to the channel's apt and dnf
   # repositories under linux/ (docs/adr/0019-linux.md); a release also goes to the AUR as thermi-bin.
   linux:
-    needs: [ready, build]
-    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'push' || inputs.lever == 'release')
+    needs: ready
+    if: needs.ready.outputs.linux == 'true' && needs.ready.outputs.publishes == 'true'
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -400,15 +494,15 @@ jobs:
         shell: pwsh
         run: ./scripts/channel-sync.ps1 down -Linux -Version $env:VERSION
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       # Packed from this build, or once published from the tarballs served, whose PKGBUILD the AUR then takes.
-      - if: steps.ready.outputs.ready == 'true' && (steps.sync.outputs.published != 'true' || inputs.lever == 'release')
+      - if: steps.ready.outputs.ready == 'true' && (steps.sync.outputs.published != 'true' || needs.ready.outputs.lever == 'release')
         shell: pwsh
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
           PUBLISHED: ${{ steps.sync.outputs.published }}
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
@@ -438,8 +532,8 @@ jobs:
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
-          VERSION: ${{ needs.build.outputs.version }}
-          CHANNEL: ${{ github.event_name == 'push' && 'beta' || 'stable' }}
+          VERSION: ${{ needs.ready.outputs.version }}
+          CHANNEL: ${{ needs.ready.outputs.channel }}
         run: |
           pwsh scripts/updates.ps1 publish $env:VERSION --channel $env:CHANNEL --packages out --repository channels/linux
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -451,10 +545,10 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       # Once its tarballs are served: the AUR's PKGBUILD, with the .SRCINFO the AUR reads, which only makepkg writes.
-      - if: inputs.lever == 'release' && steps.ready.outputs.ready == 'true'
+      - if: needs.ready.outputs.lever == 'release' && steps.ready.outputs.ready == 'true'
         shell: bash
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.ready.outputs.version }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
@@ -483,10 +577,11 @@ jobs:
           git -C aur -c user.name='thermi releases' -c user.email='17047466+claudiopi@users.noreply.github.com' commit -m "thermi $VERSION"
           git -C aur push origin HEAD:master
 
-  # A lever on a channel, by hand, or each month a new signature on both before their manifests expire.
+  # A lever on Windows' channel and the Mac's, each when on, by hand, or each month a new signature on every channel
+  # either has published before its manifests expire.
   lever:
     needs: ready
-    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lever != 'release'))
+    if: needs.ready.outputs.levers == 'true' && (needs.ready.outputs.windows == 'true' || needs.ready.outputs.mac == 'true')
     environment: release
     runs-on: windows-latest
     timeout-minutes: 15
@@ -497,8 +592,16 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - shell: pwsh
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
         run: ./scripts/channel-sync.ps1 down
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-sync.ps1 down -MacOS
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -508,22 +611,39 @@ jobs:
           THERMI_UPDATES_KEY: ${{ secrets.THERMI_UPDATES_KEY }}
           THERMI_UPDATES_RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
-          LEVER: ${{ github.event_name == 'schedule' && 'refresh' || inputs.lever }}
-          CHANNEL: ${{ inputs.channel }}
-          ROLLOUT: ${{ inputs.rollout }}
+          LEVER: ${{ needs.ready.outputs.lever }}
+          CHANNEL: ${{ needs.ready.outputs.channel }}
+          ROLLOUT: ${{ needs.ready.outputs.rollout }}
+          WINDOWS: ${{ needs.ready.outputs.windows }}
+          MAC: ${{ needs.ready.outputs.mac }}
         run: |
-          # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
-          $levers = @(switch ($env:LEVER) {
-            'refresh' { if ($env:CHANNEL) { , @('refresh', '--channel', $env:CHANNEL) } else { @('refresh', '--channel', 'stable'), @('refresh', '--channel', 'beta') } }
-            'promote' { , @('promote', '--from', 'beta', '--to', 'stable', '--rollout', $env:ROLLOUT) }
-            default { , @($env:LEVER, '--channel', $env:CHANNEL) }
-          })
-          foreach ($lever in $levers) {
-            pwsh scripts/updates.ps1 @lever --folder channels
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folders = @(if ($env:WINDOWS -eq 'true') { 'channels' }) + @(if ($env:MAC -eq 'true') { 'channels/macos' })
+          foreach ($folder in $folders) {
+            # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
+            # A channel nothing was published to has nothing to sign.
+            $levers = @(switch ($env:LEVER) {
+              'refresh' {
+                @($env:CHANNEL ? $env:CHANNEL : @('stable', 'beta')) | Where-Object { Test-Path "$folder/history/$_.json" } |
+                  ForEach-Object { , @('refresh', '--channel', $_) }
+              }
+              'promote' { , @('promote', '--from', 'beta', '--to', 'stable', '--rollout', $env:ROLLOUT) }
+              default { , @($env:LEVER, '--channel', $env:CHANNEL) }
+            })
+            foreach ($lever in $levers) {
+              pwsh scripts/updates.ps1 @lever --folder $folder
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
           }
-      - shell: pwsh
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
         run: ./scripts/channel-sync.ps1 up
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-sync.ps1 up -MacOS
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -532,7 +652,7 @@ jobs:
   # The same lever on the Linux repositories, or each month a new signature on both before their Release files expire.
   linux-lever:
     needs: ready
-    if: needs.ready.outputs.ready == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lever != 'release'))
+    if: needs.ready.outputs.linux == 'true' && needs.ready.outputs.levers == 'true'
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -569,8 +689,8 @@ jobs:
         env:
           THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
           THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
-          LEVER: ${{ github.event_name == 'schedule' && 'refresh' || inputs.lever }}
-          CHANNEL: ${{ inputs.channel }}
+          LEVER: ${{ needs.ready.outputs.lever }}
+          CHANNEL: ${{ needs.ready.outputs.channel }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
         run: |
           # The repositories have no rollout: a promotion reaches every PC. A channel nothing was published to has nothing to sign.

@@ -29,6 +29,10 @@ The Windows files were signed on Living (docs/adr/0035-thermi-signs-on-its-own-p
 
 .PARAMETER MacSigned
 The Mac's app was signed with thermi's Developer ID and notarized (scripts/macos-app.ps1).
+
+.PARAMETER Updates
+The systems whose files were built for their update channel, as "Windows, macOS", which a release's notes name
+(docs/adr/0041-each-platform-releases-on-its-own.md).
 #>
 param(
     [Parameter(Mandatory)][string]$Folder,
@@ -38,7 +42,8 @@ param(
     [Parameter(Mandatory)][string]$Notes,
     [switch]$Stable,
     [switch]$Signed,
-    [switch]$MacSigned
+    [switch]$MacSigned,
+    [string]$Updates
 )
 
 $ErrorActionPreference = 'Stop'
@@ -92,7 +97,10 @@ $sums = foreach ($file in $files) { "$((Get-FileHash $file.FullName -Algorithm S
 $short = $Commit.Substring(0, 7)
 $built = "Built from [``$short``](https://github.com/$Repository/commit/$Commit)"
 $lines = @(
-    if ($Stable) { '> [!NOTE]'; "> $built, $($Signed ? 'signed' : 'unsigned for now'), and it does not update itself yet." }
+    if ($Stable) {
+        $updating = $Updates ? "it updates itself on $Updates" : 'it does not update itself yet'
+        '> [!NOTE]'; "> $built, $($Signed ? 'signed' : 'unsigned for now'), and $updating."
+    }
     else { '> [!WARNING]'; "> **Preview build, not for production.** $built, $($Signed ? 'signed' : 'unsigned'), and it never updates itself." }
     ''
     '| System | Files | Install |'
