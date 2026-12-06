@@ -163,7 +163,7 @@ function Invoke-Unix($Scope) {
     Invoke-Step 'build Release' {
         foreach ($project in $projects) {
             $properties = @(if ($project -eq 'src/Thermi.MacOS') { $measured })
-            if ($project -eq 'src/Thermi.MacOS' -and $measured) { Build-ChannelApp $measured; if ($LASTEXITCODE -ne 0) { break } }
+            if ($project -eq 'src/Thermi.MacOS') { Build-ChannelApp $measured; if ($LASTEXITCODE -ne 0) { break } }
             dotnet build $project -c Release --no-restore @properties
             if ($LASTEXITCODE -ne 0) { break }
         }
@@ -220,9 +220,9 @@ function Invoke-Unix($Scope) {
 }
 
 # The tests' measured app as a build with an update channel makes it, here on this Mac's own address with keys of the run,
-# for the tests of what only a build that updates itself shows, as About's line for an app the person cannot replace. It
-# is built before the tests' own, which takes its folder, and kept with the linker's output it is measured from
-# (scripts/macos-coverage.ps1).
+# for the tests of what only a build that updates itself shows, as About's line for an app the person cannot replace,
+# which shows the page, so a page-only run builds it too. It is built before the tests' own, which takes its folder, and
+# kept, in a measured run, with the linker's output it is measured from (scripts/macos-coverage.ps1).
 function Build-ChannelApp([string[]]$Measured) {
     $project = Join-Path $root 'src' 'Thermi.MacOS'
     $channel = Join-Path $root 'artifacts' 'macos-channel'
@@ -233,8 +233,9 @@ function Build-ChannelApp([string[]]$Measured) {
     }
     dotnet build $project -c Release --no-restore @Measured '-p:ThermiUpdatesFrom=http://127.0.0.1:8765/v1/' @keys
     if ($LASTEXITCODE -ne 0) { return }
-    $linked = New-Item -ItemType Directory -Force (Join-Path $channel 'linked')
     ditto (Join-Path $project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' 'thermi.app') (Join-Path $channel 'thermi.app')
+    if (-not $Measured) { return }
+    $linked = New-Item -ItemType Directory -Force (Join-Path $channel 'linked')
     foreach ($file in 'thermi.dll', 'thermi.pdb', 'Thermi.App.dll', 'Thermi.App.pdb') {
         Copy-Item (Join-Path $project 'obj' 'Release' 'net10.0-macos' 'osx-arm64' 'linked' $file) $linked
     }
