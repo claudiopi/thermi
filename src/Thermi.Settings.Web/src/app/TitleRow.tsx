@@ -18,6 +18,9 @@ export interface TitleRowProps {
   steps: UndoSteps;
   onUndo: () => void;
   onRedo: () => void;
+  /** Whether About would offer Restart to update, which the row then offers too, as Chrome's toolbar does. */
+  restart: boolean;
+  onRestart: () => void;
   /** "New overlay" is off once there are four. */
   canAddOverlay: boolean;
   onNewOverlay: () => void;
@@ -27,13 +30,14 @@ export interface TitleRowProps {
 }
 
 /**
- * The title row's content: the mark, the list's button while it folds, Undo, Redo and "…". Windows draws the caption
+ * The title row's content: the mark, the list's button while it folds, Undo, Redo, Restart to update while it waits, and "…". Windows draws the caption
  * buttons at its end and takes the rest of the row as caption, so it drags and snaps the window; where the OS draws
  * none, the page draws them and the row asks the window to move, as it does on a Mac, whose title bar draws its buttons
  * over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
-  const { mark, caption, narrow, listOpen, onShowList, steps, onUndo, onRedo, canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
+  const { mark, caption, narrow, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart, canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } =
+    props;
   const t = useText();
   const row = useCaptionRow(caption);
   return (
@@ -57,6 +61,11 @@ function TitleRowDrawn(props: TitleRowProps) {
           <Button kind="subtle" label={t('UiText.Redo')} icon={<Icon name="redo" />} keys="Control+Y" disabled={steps.redo === null} onClick={onRedo} />
         </Tooltip>
       </span>
+      {restart && (
+        <Button kind="accent" className="t-restart" onClick={onRestart}>
+          {t('WindowText.RestartToUpdate')}
+        </Button>
+      )}
       <span className="t-tool">
         <Menu
           trigger={<Button kind="subtle" label={t('UiText.MoreActions')} icon={<Icon name="more" />} />}

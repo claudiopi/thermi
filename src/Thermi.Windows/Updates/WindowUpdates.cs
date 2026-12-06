@@ -1,8 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Releases;
+using Thermi.Core.Install;
+using Thermi.Core.Messages;
 using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 using Thermi.Windows.Logging;
+using Thermi.Windows.Win32;
 
 namespace Thermi.Windows.Updates;
 
@@ -13,8 +16,18 @@ namespace Thermi.Windows.Updates;
 internal sealed record UpdatesReach(
     Func<UpdatePolicy> Policy, Func<UpdateState> State, Action<int> Tell, bool PerUser, Action TurnOnOwn, Func<string, Task<int?>> Elevate)
 {
+    /// <summary>The version this process runs, which a version the service installed in its place offers to restart into.</summary>
+    public ReleaseVersion? Own { get; init; }
+
+    /// <summary>Asks the session's overlay to hand over to the version in place of its own as soon as the window closed.</summary>
+    public Action HandOver { get; init; } = () => { };
+
     public static UpdatesReach Windows(Func<string, Task<int?>> elevate) =>
-        new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate);
+        new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate)
+        {
+            Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
+            HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()),
+        };
 }
 
 /// <summary>
@@ -39,8 +52,21 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
         }
     }
 
-    /// <summary>Whether the service was told to switch to the version ready now.</summary>
-    public bool Restart() => Line().Restart && Tell(UpdateSchedule.RestartCode);
+    /// <summary>
+    /// Whether the service was told to switch to the version ready now, or one is installed already, and the overlay was
+    /// asked to hand over to it as soon as the window closed, for the window to close.
+    /// </summary>
+    public bool Restart()
+    {
+        var line = Line();
+        if (!line.Restart || (line.Kind != UpdateLineKind.Installed && !Tell(UpdateSchedule.RestartCode)))
+        {
+            return false;
+        }
+
+        reach.HandOver();
+        return true;
+    }
 
     /// <summary>
     /// Turns updates back on where the install turned them off, behind the elevated mode's one prompt in a machine install,
@@ -58,9 +84,9 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
     // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
     private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
     {
-        var policy = reach.Policy();
+        var (policy, state) = (reach.Policy(), reach.State());
         var newer = ReleaseAsk.Newer(policy.Built, policy.TurnedOff || policy.OffAtInstall);
-        return ReleaseNotice.Line(UpdateStatus.Of(policy, reach.State(), now, asked), newer);
+        return ReleaseNotice.Line(UpdateStatus.Installed(UpdateStatus.Of(policy, state, now, asked), reach.Own, state.Installed), newer);
     }
 
     private async Task<bool> TurnedOnAsync()

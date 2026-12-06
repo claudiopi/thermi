@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Thermi.Core.Updates;
 using Thermi.Linux.Desktop;
 
 namespace Thermi.Linux.Updates;
@@ -19,6 +21,8 @@ internal sealed class ProgramFolder : IDisposable
     private readonly MainLoopRelease.Handlers _handlers = new();
     private long? _changed;
     private uint _looking;
+    private long? _versionReadAt;
+    private ReleaseVersion? _inPlace;
 
     public ProgramFolder(TimeProvider time, ILogger log)
     {
@@ -45,6 +49,26 @@ internal sealed class ProgramFolder : IDisposable
     /// <summary>How long ago a file of the program's folder last changed, or null when none did since the process started.</summary>
     public TimeSpan? SinceChange => _changed is { } at ? _time.GetElapsedTime(at) : null;
 
+    /// <summary>
+    /// The version a package put in place of the running one, read once its files settled and once a change, or null while
+    /// none changed or it cannot be read.
+    /// </summary>
+    public ReleaseVersion? InPlace()
+    {
+        if (SinceChange is not { } since || since < UpdateSchedule.Settle)
+        {
+            return null;
+        }
+
+        if (_versionReadAt != _changed)
+        {
+            _versionReadAt = _changed;
+            _inPlace = Read();
+        }
+
+        return _inPlace;
+    }
+
     public void Dispose()
     {
         if (_looking != 0)
@@ -59,6 +83,18 @@ internal sealed class ProgramFolder : IDisposable
             _handlers.Disconnect();
             MainLoopRelease.Hold(_log, _monitor);
             _monitor.Dispose();
+        }
+    }
+
+    private static ReleaseVersion? Read()
+    {
+        try
+        {
+            return ReleaseVersion.Parse(FileVersionInfo.GetVersionInfo(Path.Combine(AppContext.BaseDirectory, "thermi.dll")).ProductVersion);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
         }
     }
 

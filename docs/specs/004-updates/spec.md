@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 172 .NET and 1 page cases
+**Budget**: 179 .NET and 2 page cases
 
 thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author. The person who installs it may turn the checks off in the installer, and back on in About.
 
@@ -76,7 +76,9 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
   Release check: Updates off at install.
 - R38. On Linux, where the system's package manager updates thermi from the repository its package added and nothing of thermi's checks a server, the welcome (`docs/specs/009-first-run/spec.md`, R10) says so in one line under its heading: thermi updates with the system's packages, from a repository that may be turned off (`docs/PRIVACY.md`).
 - R24. Each check that finds a version, each download, switch, rollback and refusal goes to the event log under `thermi-sensors`, and the service stays under the 80 MB of `docs/adr/0011-sensor-service-memory-budget.md`.
-- R25. Opening About asks the service for a check right then, as Chrome's About page does: its line says it checks until the service has, half a minute at most, then what it found, and up to date says checked just now for a minute. About and the service each heed the ask at most once a minute, so reopening About never hammers the channel. A version ready whose switch is not held offers Restart to update, which switches as soon as a check under way ends, and closes the window.
+- R25. Opening About asks the service for a check right then, as Chrome's About page does: its line says it checks until the service has, half a minute at most, then what it found, and up to date says checked just now for a minute. About and the service each heed the ask at most once a minute, so reopening About never hammers the channel. A version ready whose switch is not held offers Restart to update, while a check runs too, which switches as soon as the check ends, and closes the window.
+- R41. Whenever About would offer Restart to update (R25), the settings window's title bar offers it too, as Chrome's toolbar does once an update waits: a compact accent button beside Undo, Redo and More actions, on every page, which does what About's does. With no version ready, or its switch held, it shows nothing. On a Mac it offers the app the service swapped in (`docs/specs/008-macos/spec.md`, R3); on Linux, whose package manager hands thermi over by itself, it never shows, as About's never does, but for R42's.
+- R42. Restart to update, in About or the title bar, makes the session's overlay hand over at once, as for an urgent version, with no wait for the person to leave: as soon as the window closed and the service runs the new version. A window that runs another version than the one in place, as one the overlay left behind opens, says that version is installed and offers Restart to update, never up to date. On Linux the same holds of the version a package put in place, once its files settled: the overlay hands over at once, and the window follows it as it comes back. A Mac's app does both already (`docs/specs/008-macos/spec.md`, R3).
 
 ### Without administrator rights
 

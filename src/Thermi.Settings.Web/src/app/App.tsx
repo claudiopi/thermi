@@ -262,6 +262,8 @@ function Window({ data }: { data: WindowData }) {
         steps={data.steps}
         onUndo={() => void stepBack('undo')}
         onRedo={() => void stepBack('redo')}
+        restart={data.status.restart}
+        onRestart={() => void bridge()?.restartToUpdate()}
         canAddOverlay={data.settings.overlays.length < 4}
         onNewOverlay={() => runOverlayEdit({ kind: 'newOverlay' })}
         onShortcuts={() => setSheet(true)}

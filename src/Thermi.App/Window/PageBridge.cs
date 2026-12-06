@@ -366,7 +366,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     {
         var status = WindowFacts.Status(
             _editor.Config, _sensors.State, _sensors.Latest, _looks.AnySaved, _watch.Hotkeys, _editor.Problem, _views.Format(_texts));
-        return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone });
+        return _host.Desktop.Of(status with { LightTaskbar = _lightTaskbar, ForEveryone = _host.ForEveryone, Restart = _host.Updates().Restart });
     }
 
     // An undo or a redo, named before it runs, and what it changed back once it did; null when it changed nothing.

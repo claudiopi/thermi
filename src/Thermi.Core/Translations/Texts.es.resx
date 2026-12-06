@@ -2823,6 +2823,9 @@
   <data name="WindowText.UpdatesCannotReplace" xml:space="preserve">
     <value>thermi no puede actualizarse aquí: la instaló otra cuenta, o esta no puede cambiarla</value>
   </data>
+  <data name="WindowText.UpdatesInstalled" xml:space="preserve">
+    <value>La versión {0} está instalada, y thermi pasa a ella cuando la PC está tranquila</value>
+  </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Reiniciar para actualizar</value>
   </data>

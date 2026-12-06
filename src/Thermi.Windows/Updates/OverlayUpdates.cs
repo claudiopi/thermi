@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.Core.Install;
+using Thermi.Core.Messages;
 using Thermi.Core.Updates;
 using Thermi.Windows.Install;
 using Thermi.Windows.Logging;
@@ -14,8 +15,9 @@ namespace Thermi.Windows.Updates;
 /// <summary>
 /// The overlay's side of updates (docs/adr/0008-updates.md), once a second on a timer of its own. While the service has a
 /// version ready, a quiet session tells it so with code 128. Once the service runs another version, the overlay switches
-/// itself at its own quiet moment once the fixed launcher starts that version: it closes as its tray's "Exit thermi" does,
-/// lets go of its single-instance mutex, starts the launcher, and is done once the new overlay's host window shows;
+/// itself at its own quiet moment, or at once after the window's Restart to update, once the fixed launcher starts that
+/// version: it closes as its tray's "Exit thermi" does, lets go of its single-instance mutex, starts the launcher, and is
+/// done once the new overlay's host window shows;
 /// past 60 of its ticks it ends that process, runs its overlay again and leaves that version alone. A per-user overlay
 /// hands over the same way to the machine's launcher once thermi is installed for everyone, and the machine's overlay then
 /// removes the per-user product (docs/adr/0016-admin-on-demand.md).
@@ -35,8 +37,12 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
     private bool _moved;
     private string? _perUser;
     private bool _looked;
+    private volatile bool _restartAsked;
 
     public ReleaseVersion? Leaving { get; private set; }
+
+    /// <summary>The window's Restart to update hands over without waiting for the person to leave.</summary>
+    public void Heard(WindowMessage message) => _restartAsked |= message is RestartAsked;
 
     public void Tick()
     {
@@ -56,7 +62,7 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
             if (state.Installed is { } installed && installed != _own && !_left.Contains(installed))
             {
                 // A launcher a program held stays the old one's until the service puts it back; the version's own program would lose the tray icons.
-                if (UpdateSchedule.Quiet(facts(), state.InstalledUrgent) && ThermiPaths.LauncherStarts(installed))
+                if (UpdateSchedule.Quiet(facts() with { RestartAsked = _restartAsked }, state.InstalledUrgent) && ThermiPaths.LauncherStarts(installed))
                 {
                     log.HandingOver(_own, installed);
                     Leaving = installed;

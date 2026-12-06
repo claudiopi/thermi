@@ -33,6 +33,7 @@ internal sealed partial class WindowUpdates
     public IDisposable Follow(Gtk.Application app, LinuxHost host, TimeProvider time, ILogger log)
     {
         var folder = new ProgramFolder(time, log);
+        host.InPlace = folder.InPlace;
         host.OverlayChanged = () =>
         {
             if (!HandsOver && host.OverlayRunning() && folder.SinceChange is not null)

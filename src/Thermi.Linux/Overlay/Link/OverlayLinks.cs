@@ -127,11 +127,13 @@ internal sealed partial class OverlayLinks : IDisposable
     /// </summary>
     public void Heard(string payload, string caller)
     {
-        if (WindowObject.Read(payload) is not { } message || (message is Live && !_parts.Channel.IsWindow(caller)))
+        if (WindowObject.Read(payload) is not { } message || (message is Live or RestartAsked && !_parts.Channel.IsWindow(caller)))
         {
             Dropped(_parts.Log);
             return;
         }
+
+        _handOver?.Heard(message);
 
         // The window's call returns first, so neither side sends inside the other's handler.
         if (_parts.Window.Heard(message))

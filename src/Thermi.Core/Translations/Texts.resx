@@ -2775,6 +2775,9 @@
   <data name="WindowText.UpdatesCannotReplace" xml:space="preserve">
     <value>thermi cannot update itself here: another account installed it, or this one may not change it</value>
   </data>
+  <data name="WindowText.UpdatesInstalled" xml:space="preserve">
+    <value>Version {0} is installed, and thermi switches to it when the PC is quiet</value>
+  </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Restart to update</value>
   </data>

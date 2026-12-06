@@ -61,6 +61,7 @@ export function installFakeWindow(): void {
       startElevates: os === 'windows',
       cliOnPath: state.cliOnPath,
       notices: state.notices,
+      restart: state.updateReady,
     };
   };
 
@@ -75,11 +76,17 @@ export function installFakeWindow(): void {
       : state.released !== null
         ? say('WindowText.UpdatesReleased', state.released)
         : 'Up to date',
-    restart: false,
+    restart: state.updateReady,
     turnOn: state.updatesOff,
     repository: state.repository,
     release: !state.updatesOff && state.released !== null,
   });
+  // The switch begun, which closes the window, only while a version waits, as C# checks it again.
+  bridge.restartToUpdate = async () => {
+    if (state.updateReady) {
+      state.restarts += 1;
+    }
+  };
   // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
   bridge.turnUpdatesOn = async () => {
     state.updatesOff = false;

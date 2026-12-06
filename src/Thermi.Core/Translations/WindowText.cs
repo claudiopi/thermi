@@ -64,6 +64,9 @@ public enum WindowText
 
     /// <summary>A Mac's: the person may not replace the app, as when another account installed it.</summary>
     UpdatesCannotReplace,
+
+    /// <summary>Windows' and Linux's: a version is in place of the one this process runs, which it switches to at a quiet moment.</summary>
+    UpdatesInstalled,
     RestartToUpdate,
     SourceCode,
     ReportProblem,

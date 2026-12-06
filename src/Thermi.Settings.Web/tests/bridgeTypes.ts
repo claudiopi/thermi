@@ -72,6 +72,9 @@ export interface FakeState {
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;
+  /** Whether a version ready waits with its switch not held, which About and the title bar offer to restart into; and how often they did. */
+  updateReady: boolean;
+  restarts: number;
   /** Whether the system's package manager brings the updates, from the repository thermi's package added. */
   repository: boolean;
   /** The newer release C# found on GitHub, which About links to, or null; and each link the page opened. */

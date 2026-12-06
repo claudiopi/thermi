@@ -88,6 +88,19 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
   });
 });
 
+// Spec 004, A52: a version ready whose switch is not held shows Restart to update in the title bar, as Chrome's toolbar does
+// once an update waits, and it restarts into it as About's does; with none, the row offers nothing.
+test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
+  await openWindow(page);
+  const restart = page.getByRole('banner').getByRole('button', { name: text('WindowText.RestartToUpdate') });
+  await list(page).waitFor();
+  await expect(restart).toHaveCount(0);
+
+  await setFake(page, { updateReady: true });
+  await restart.click();
+  await expect.poll(async () => (await fakeOf(page)).restarts).toBe(1);
+});
+
 // Spec 016, A5: About tells of a newer release as a link, which opens its page through the bridge.
 test('AboutLinksTheNewVersion', async ({ page }) => {
   await openWindow(page, fakeState({ released: '0.9.5' }));

@@ -31,8 +31,8 @@
     },
     {
       "id": "A7",
-      "covers": ["R14", "R16"],
-      "description": "Given a version ready, when a session has its window open, a drag under way or input within three minutes, then it is not quiet; when it has none of them and is idle for three minutes, locked or has every overlay hidden, then it is quiet; and an urgent version waits only for the window and the drag.",
+      "covers": ["R14", "R16", "R42"],
+      "description": "Given a version ready, when a session has its window open, a drag under way or input within three minutes, then it is not quiet; when it has none of them and is idle for three minutes, locked or has every overlay hidden, then it is quiet; and an urgent version, or the window's Restart to update, waits only for the window and the drag.",
       "check": "AVersionSwitchesOnlyAtAQuietMoment",
       "passes": true
     },
@@ -95,7 +95,7 @@
     {
       "id": "A16",
       "covers": ["R25"],
-      "description": "Given About asked for a check, when it reads the state, then it says it checks until the service has checked since a minute before the ask, for half a minute at most, and then says up to date, checked just now, or names the version ready, offering a restart only when its switch is not held.",
+      "description": "Given About asked for a check, when it reads the state, then it says it checks until the service has checked since a minute before the ask, for half a minute at most, and then says up to date, checked just now, or names the version ready, offering a restart only when its switch is not held, as it does while it checks with a version ready.",
       "check": "AboutAsksForACheck",
       "passes": true
     },
@@ -293,6 +293,20 @@
       "covers": ["R40"],
       "description": "Given the URI of SimplySign's activation QR, with SHA-1 or SHA-256, when the login's code is computed at a moment of RFC 6238's vectors, then it is the vector's code.",
       "check": "TheLoginCodeIsRfc6238s",
+      "passes": true
+    },
+    {
+      "id": "A52",
+      "covers": ["R41"],
+      "description": "Given a version ready whose switch is not held, and then none, when the settings window shows, then its title bar offers Restart to update beside Undo and Redo, which restarts into the version as About's does, and with none it offers nothing.",
+      "check": "TheTitleBarOffersTheRestartToUpdate",
+      "passes": true
+    },
+    {
+      "id": "A53",
+      "covers": ["R42"],
+      "description": "Given the version a process runs and the one in place, the same, another, or either unknown, in a build that updates or not, when About reads its line, then it says the one in place is installed and offers a restart only where a build that updates runs another version than the one in place.",
+      "check": "AProcessLeftBehindOffersTheRestart",
       "passes": true
     }
   ]

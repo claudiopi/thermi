@@ -10,13 +10,14 @@ public sealed class UpdateAskTests
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
 
     // It says it checks while the service has not checked since, for half a minute at most and never before the ask; a check a minute before the ask
-    // answers it at once, and one that just worked says so; a version ready with no switch held offers a restart.
+    // answers it at once, and one that just worked says so; a version ready with no switch held offers a restart, while it checks too.
     [Theory] // Rows: each is one operand of the Checking condition at its edge, or of a Ready line's restart
     [InlineData(31, 3600, null, false, UpdateLineKind.UpToDate, false)]
     [InlineData(5, 50, null, false, UpdateLineKind.CheckedNow, false)]
     [InlineData(5, 70, null, false, UpdateLineKind.Checking, false)]
     [InlineData(-10, 3600, null, false, UpdateLineKind.UpToDate, false)]
     [InlineData(5, 2, "1.3.0", false, UpdateLineKind.Ready, true)]
+    [InlineData(5, 70, "1.3.0", false, UpdateLineKind.Checking, true)]
     [InlineData(null, 3600, "1.3.0", true, UpdateLineKind.Ready, false)]
     public void AboutAsksForACheck(int? asked, int checkedAgo, string? ready, bool held, UpdateLineKind kind, bool restart)
     {
@@ -94,6 +95,27 @@ public sealed class UpdateAskTests
         {
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
             Assert.Equal(kind == UpdateLineKind.InPlace, said.Contains(installed, StringComparison.Ordinal));
+        });
+    }
+
+    // Spec 004's R42: a process the service or a package left behind on its own version, as an overlay that waits for the
+    // person to leave, offers to restart into the one in place, which it would otherwise look up to date beside; a build
+    // that never updates offers none.
+    [Theory] // Rows: each is one operand of Installed's condition
+    [InlineData(UpdateLineKind.UpToDate, "1.2.0", "1.3.0", UpdateLineKind.Installed)]
+    [InlineData(UpdateLineKind.UpToDate, "1.3.0", "1.3.0", UpdateLineKind.UpToDate)]
+    [InlineData(UpdateLineKind.UpToDate, "1.2.0", null, UpdateLineKind.UpToDate)]
+    [InlineData(UpdateLineKind.UpToDate, null, "1.3.0", UpdateLineKind.UpToDate)]
+    [InlineData(UpdateLineKind.NotUpdating, "1.2.0", "1.3.0", UpdateLineKind.NotUpdating)]
+    public void AProcessLeftBehindOffersTheRestart(UpdateLineKind was, string? own, string? installed, UpdateLineKind kind)
+    {
+        var line = UpdateStatus.Installed(new UpdateLine(was, Beta: true), ReleaseVersion.Parse(own), ReleaseVersion.Parse(installed));
+
+        Assert.Equal((kind, kind == UpdateLineKind.Installed, true), (line.Kind, line.Restart, line.Beta));
+        Assert.All(Texts.Languages, language =>
+        {
+            var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
+            Assert.Equal(kind == UpdateLineKind.Installed, said.Contains("1.3.0", StringComparison.Ordinal));
         });
     }
 

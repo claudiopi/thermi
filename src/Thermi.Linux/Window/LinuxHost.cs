@@ -75,6 +75,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     /// <summary>Runs on GTK's loop when the overlay started or ended.</summary>
     public Action? OverlayChanged { get; set; }
 
+    /// <summary>The version a package put in place of the window's own, or null while none did.</summary>
+    public Func<ReleaseVersion?> InPlace { get; set; } = () => null;
+
     public HostDesktop Desktop => new(
         HostOs.Linux, _portal.Accent, _extension, _portal.HighContrast,
         HostDesktop.BarOf(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"), _gnome), Window?.IsMaximized() ?? false);
@@ -311,17 +314,15 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         return fix == ExtensionState.OtherVersion || _extension == ExtensionState.Enabled;
     }
 
-    public UpdateLine Updates() => LinuxAbout.Updates();
+    public UpdateLine Updates() => LinuxAbout.Updates(InPlace());
 
     public void CheckUpdates()
     {
         // The package manager updates thermi with the rest of the system, as the person runs it.
     }
 
-    public void RestartToUpdate()
-    {
-        // No update waits on thermi: the package manager hands the overlay over to a new version itself.
-    }
+    // Offered once a package changed the files: the overlay hands over at once, and the window follows it as it comes back.
+    public void RestartToUpdate() => _overlay.Send(new RestartAsked());
 
     // Beside thermi in the install's folder, by its name where a client finds it on the PATH.
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => AgentActivity.View(
