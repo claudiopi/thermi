@@ -59,7 +59,6 @@ public enum WindowText
     UpdatesCheckedNow,
     UpdatesBeta,
 
-
     /// <summary>A Mac's: the person may not replace the app, as when another account installed it.</summary>
     UpdatesCannotReplace,
 

@@ -92,7 +92,7 @@ internal sealed class ProgramFolder : IDisposable
         {
             return ReleaseVersion.Parse(FileVersionInfo.GetVersionInfo(Path.Combine(AppContext.BaseDirectory, "thermi.dll")).ProductVersion);
         }
-        catch (FileNotFoundException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }

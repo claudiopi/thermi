@@ -322,7 +322,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         // The package manager updates thermi with the rest of the system, as the person runs it.
     }
 
-    public void RestartToUpdate() => WindowUpdates.Restart(_overlay.Running, () => _overlay.Send(new RestartAsked()), StartOverlay);
+    public void RestartToUpdate() => WindowUpdates.Restart(Updates().Restart, _overlay.Running, () => _overlay.Send(new RestartAsked()), StartOverlay);
 
     // Beside thermi in the install's folder, by its name where a client finds it on the PATH.
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => AgentActivity.View(

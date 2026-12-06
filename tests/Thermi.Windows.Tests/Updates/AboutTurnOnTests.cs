@@ -13,10 +13,10 @@ namespace Thermi.Windows.Tests.Updates;
 public sealed class AboutTurnOnTests
 {
     // A version ready asks the service to switch; one in place already, under the window or its overlay, asks only the
-    // overlay to hand over; with neither, nothing is asked and the window stays.
+    // overlay to hand over, as does an old window beside an overlay already on it; with neither, nothing is asked.
     [Theory] // Rows: each is one operand of the line's restart, the overlay standing for the window as Installed's test says
     [InlineData("1.3.0", "1.2.0", "1.2.0", "1.2.0", "130", true)]
-    [InlineData(null, "1.3.0", "1.2.0", "1.2.0", "", true)]
+    [InlineData(null, "1.3.0", "1.2.0", "1.3.0", "", true)]
     [InlineData(null, "1.3.0", "1.3.0", "1.2.0", "", true)]
     [InlineData(null, "1.2.0", "1.2.0", "1.2.0", "", false)]
     public void AboutsRestartAsksTheServiceAndTheOverlay(string? ready, string installed, string window, string overlay, string told, bool closes)

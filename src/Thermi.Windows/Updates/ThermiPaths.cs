@@ -84,9 +84,6 @@ internal static class ThermiPaths
         }
     }
 
-    /// <summary>The version whose folder holds <paramref name="program"/>, or null for one outside an installed layout.</summary>
-    public static ReleaseVersion? VersionOf(string program) => ReleaseVersion.Parse(Path.GetFileName(Path.GetDirectoryName(program)));
-
     /// <summary>Whether <paramref name="path"/> is one of thermi's: an overlay and its window may run from either.</summary>
     public static bool IsThermi(string path) =>
         string.Equals(path, Own, StringComparison.OrdinalIgnoreCase) || string.Equals(path, Launcher, StringComparison.OrdinalIgnoreCase);

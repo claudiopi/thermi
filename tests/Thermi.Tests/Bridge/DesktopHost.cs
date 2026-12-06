@@ -95,7 +95,10 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public Task<bool> InstallExtension() => throw Refused();
 
-    public UpdateLine Updates() => new(UpdateLineKind.NotUpdating, Beta: false);
+    /// <summary>The line on updates About reads, as the service's state makes it.</summary>
+    public UpdateLine Line { get; set; } = new(UpdateLineKind.NotUpdating, Beta: false);
+
+    public UpdateLine Updates() => Line;
 
     public void CheckUpdates() => throw Refused();
 

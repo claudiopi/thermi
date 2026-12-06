@@ -145,7 +145,7 @@ public static class UpdateStatus
     /// </summary>
     public static UpdateLine Installed(UpdateLine line, ReleaseVersion? own, ReleaseVersion? installed) =>
         line.Kind != UpdateLineKind.NotUpdating && own is not null && installed is { } other && other != own
-            ? new UpdateLine(UpdateLineKind.Installed, line.Beta, other, Restart: true)
+            ? line with { Kind = UpdateLineKind.Installed, Version = other, At = null, Restart = true }
             : line;
 
     public static string Say(UpdateLine line, Texts texts, IFormatProvider numbers, TimeZoneInfo zone)

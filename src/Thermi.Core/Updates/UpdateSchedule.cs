@@ -111,6 +111,16 @@ public static class UpdateSchedule
     /// quiet moment, as a version ready switches on Windows. None changed, none hands over.
     /// </summary>
     public static bool HandsOver(TimeSpan? sinceChange, SessionFacts session) => sinceChange >= Settle && Quiet(session, urgent: false);
+
+    /// <summary>The version Restart to update asks an overlay of <paramref name="own"/> to hand over to: the one in place, or else the one ready.</summary>
+    public static ReleaseVersion? RestartTo(UpdateState state, ReleaseVersion own) => state.Installed != own ? state.Installed : state.Ready;
+
+    /// <summary>
+    /// The version in place an overlay of <paramref name="own"/> hands over to, at a quiet moment or at once when the restart
+    /// <paramref name="asked"/> for it: none once its hand-over <paramref name="failed"/>, until a restart asks for it again.
+    /// </summary>
+    public static ReleaseVersion? HandOverTo(UpdateState state, ReleaseVersion own, IReadOnlySet<ReleaseVersion> failed, ReleaseVersion? asked) =>
+        state.Installed is { } installed && installed != own && (installed == asked || !failed.Contains(installed)) ? installed : null;
 }
 
 public sealed record SessionFacts(bool WindowOpen, bool Dragging, TimeSpan SinceInput, bool Locked, bool AllHidden)

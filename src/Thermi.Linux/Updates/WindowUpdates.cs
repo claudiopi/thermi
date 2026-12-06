@@ -54,11 +54,16 @@ internal sealed partial class WindowUpdates
     }
 
     /// <summary>
-    /// Restart to update, offered once a package changed the files: the <paramref name="running"/> overlay is asked to hand
-    /// over at once, or one is started on the new files where none runs; the window follows it as it comes.
+    /// Restart to update, once a package changed the files and the line <paramref name="offered"/> it: the <paramref name="running"/>
+    /// overlay is asked to hand over at once, or one is started on the new files where none runs; the window follows it as it comes.
     /// </summary>
-    public static void Restart(bool running, Action ask, Func<Task<bool>> start)
+    public static void Restart(bool offered, bool running, Action ask, Func<Task<bool>> start)
     {
+        if (!offered)
+        {
+            return;
+        }
+
         if (running)
         {
             ask();

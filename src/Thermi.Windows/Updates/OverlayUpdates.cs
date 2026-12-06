@@ -38,30 +38,19 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
     private string? _perUser;
     private bool _looked;
 
-    // The version the window's Restart to update asked for, which alone hands over without the person's leaving.
+    // The window's Restart to update, heard on the overlay's thread and taken by the next tick, and the version it asked for,
+    // which alone hands over without the person's leaving.
+    private int _asked;
     private ReleaseVersion? _restartTo;
 
     public ReleaseVersion? Leaving { get; private set; }
 
-    /// <summary>
-    /// The window's Restart to update: the version in place, or else the one ready, hands over as soon as the window closed,
-    /// tried again after a hand-over to it failed. A switch that never comes leaves a later version to the quiet moment.
-    /// </summary>
+    /// <summary>The window's Restart to update, which the next tick turns into the version to hand over to as soon as the window closed.</summary>
     public void Heard(WindowMessage message)
     {
-        if (message is not RestartAsked)
+        if (message is RestartAsked)
         {
-            return;
-        }
-
-        lock (_lock)
-        {
-            var state = Read();
-            _restartTo = state.Installed != _own ? state.Installed : state.Ready;
-            if (_restartTo is { } to)
-            {
-                _left.Remove(to);
-            }
+            Interlocked.Exchange(ref _asked, 1);
         }
     }
 
@@ -80,7 +69,12 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
             }
 
             var state = Read();
-            if (state.Installed is { } installed && installed != _own && !_left.Contains(installed))
+            if (Interlocked.Exchange(ref _asked, 0) == 1)
+            {
+                _restartTo = UpdateSchedule.RestartTo(state, _own);
+            }
+
+            if (UpdateSchedule.HandOverTo(state, _own, _left, _restartTo) is { } installed)
             {
                 // A launcher a program held stays the old one's until the service puts it back; the version's own program would lose the tray icons.
                 var session = facts() with { RestartAsked = installed == _restartTo };

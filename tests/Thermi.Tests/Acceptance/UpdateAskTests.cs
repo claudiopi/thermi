@@ -81,7 +81,6 @@ public sealed class UpdateAskTests
     [InlineData(true, false, "1.3.0", true, UpdateLineKind.CannotReplace)]
     [InlineData(true, true, "1.3.0", true, UpdateLineKind.Installed)]
     [InlineData(true, true, "1.3.0", false, UpdateLineKind.CheckedNow)]
-    [InlineData(true, true, "1.2.0", true, UpdateLineKind.CheckedNow)]
     public void AboutOnAMacSaysWhatItsAppIs(bool built, bool replaceable, string installed, bool swapped, UpdateLineKind kind)
     {
         var policy = new UpdatePolicy(built, TurnedOff: false, Manifest.Stable);

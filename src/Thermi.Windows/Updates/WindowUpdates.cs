@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Releases;
 using Thermi.Core.Install;
@@ -22,16 +23,30 @@ internal sealed record UpdatesReach(
     /// <summary>The version the session's overlay runs, null where none does: a window the launcher started may be newer.</summary>
     public Func<ReleaseVersion?> Overlay { get; init; } = () => null;
 
-    /// <summary>Asks the session's overlay to hand over as soon as the window closed: false when none took it.</summary>
+    /// <summary>Asks the session's overlay to hand over as soon as the window closed, or starts one where none runs: false when neither did.</summary>
     public Func<bool> HandOver { get; init; } = () => true;
 
     public static UpdatesReach Windows(Func<string, Task<int?>> elevate) =>
         new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate)
         {
             Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
-            Overlay = () => HiddenWindow.RunningProgram(HiddenWindow.HostClass) is { } program ? ThermiPaths.VersionOf(program) : null,
-            HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()),
+            Overlay = () => InstallLayout.Running(Path.GetDirectoryName(ThermiPaths.Launcher)!, HiddenWindow.RunningProgram(HiddenWindow.HostClass)),
+            HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()) || StartsOverlay(),
         };
+
+    // Through the launcher, which starts the version in place, so the overlay needs no hand-over.
+    private static bool StartsOverlay()
+    {
+        try
+        {
+            Program.Start(ThermiPaths.Launcher, trace: false);
+            return true;
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>

@@ -319,8 +319,22 @@
     {
       "id": "A55",
       "covers": ["R42"],
-      "description": "Given an overlay on Linux whose program's files a package changed while the person works, when another message comes and then the window's Restart to update, then it stays until the restart and hands over at its next second, once.",
+      "description": "Given an overlay on Linux, a restart asked before any package changed its files, and then a change while the person works, when another message comes and then the window's Restart to update, then it stays until that restart and hands over at its next second, once.",
       "check": "TheWindowsRestartHandsTheOverlayOverAtOnce",
+      "passes": true
+    },
+    {
+      "id": "A56",
+      "covers": ["R42"],
+      "description": "Given a Windows overlay asked to restart with a version in place, with only one ready, after a failed hand-over, or not at all, when a version is in place, then it hurries only the version the restart asked for, in place before ready, retries one that failed only when asked again, and leaves a later version to the quiet moment.",
+      "check": "ARestartHurriesOnlyTheVersionItAskedFor",
+      "passes": true
+    },
+    {
+      "id": "A57",
+      "covers": ["R41"],
+      "description": "Given About's line offering Restart to update and then not, when the window's status is read each second, then the title bar's offer follows the line within 5 seconds, and at once after About reads it.",
+      "check": "TheTitleBarOffersTheRestartAsAboutDoes",
       "passes": true
     }
   ]
