@@ -146,13 +146,15 @@ function Invoke-DotNet($Scope) {
 
 # The .NET half on Linux and on a Mac: Thermi.Tests, whose Core and rules hold on every OS, and the OS's own tests, each
 # project restored and built alone, as the Windows projects build on Windows only; on a Mac, with thermi.app, which the
-# macOS tests start.
+# macOS tests start, and the tests that run thermi's AppKit code in their own process, an app that builds on a Mac alone,
+# so its cases are counted here, in their own entry of the ratchet.
 function Invoke-Unix($Scope) {
     $os = if ($IsMacOS) { @{ Name = 'macOS'; Core = 'MacCore'; Tests = 'MacOS'; Project = 'Thermi.MacOS.Tests'; Scoped = $Scope.MacTests } }
         else { @{ Name = 'Linux'; Core = 'LinuxCore'; Tests = 'Linux'; Project = 'Thermi.Linux.Tests'; Scoped = $Scope.LinuxTests } }
     $own = $os.Scoped -and $Part -in 'All', 'DotNet', $os.Tests
+    $appKit = 'tests/Thermi.MacOS.AppKit.Tests'
     $projects = @(if ($Part -in 'All', 'DotNet', $os.Core) { 'tests/Thermi.Tests' }) + @(if ($own) { "tests/$($os.Project)" }) +
-        @(if ($own -and $IsMacOS) { 'src/Thermi.MacOS' })
+        @(if ($own -and $IsMacOS) { 'src/Thermi.MacOS', $appKit })
     $locked = @(if ($Ci) { '--locked-mode' })
     Invoke-Step 'restore' { foreach ($project in $projects) { dotnet restore $project @locked; if ($LASTEXITCODE -ne 0) { break } } }
     # The tests' build of thermi.app ends the runtime as it ends, so coverlet writes what it ran (scripts/macos-coverage.ps1);
@@ -164,6 +166,9 @@ function Invoke-Unix($Scope) {
             dotnet build $project -c Release --no-restore @properties
             if ($LASTEXITCODE -ne 0) { break }
         }
+    }
+    if ($projects -contains $appKit) {
+        Invoke-Step 'AppKit test count' { pwsh -NoProfile -File (Join-Path $PSScriptRoot 'test-count.ps1') -Part AppKit }
     }
     # The Linux tests install the packages, as a person does, in containers of each distribution, and update them to a
     # build of a newer version, which says so, packed with the same key, as the next release would be.
@@ -196,6 +201,10 @@ function Invoke-Unix($Scope) {
             if ($project -eq 'tests/Thermi.Tests') {
                 New-Step "tests on $($os.Name)" 'dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $results
             }
+            # The bundle's program is xunit's runner. It shows no page, so a change to the page alone skips it.
+            elseif ($project -eq $appKit) {
+                if (-not $PageOnly) { New-Step 'AppKit tests' (Get-BundleProgram $appKit) }
+            }
             elseif ($project -like 'tests/*') {
                 $tests = @('dotnet', 'test', '--project', $project, '-c', 'Release', '--no-build', '--results-directory', $appResults) +
                     @('--') + $coverage + $hang + $shown
@@ -207,6 +216,12 @@ function Invoke-Unix($Scope) {
                 New-Step "$($os.Name) tests" $tests
             }
         })
+}
+
+# The program inside a test project's app bundle, as .NET for macOS builds it.
+function Get-BundleProgram([string]$Project) {
+    $name = Split-Path $Project -Leaf
+    Join-Path $root $Project 'bin' 'Release' 'net10.0-macos' 'osx-arm64' "$name.app" 'Contents' 'MacOS' $name
 }
 
 # The page's half, of the same check, in a process of its own beside this one, once the .NET build wrote what the page

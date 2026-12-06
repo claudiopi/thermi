@@ -43,6 +43,7 @@ internal static class OverlayStart
 
             var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
             using var stop = new CancellationTokenSource();
+            // AppKit hands each move of the pointer over in an NSEvent, a wrapper no code of thermi's can spare.
             using var sweep = new HeapSweep(time);
             var reading = Read(sensors, time, logs, stop.Token);
             using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);

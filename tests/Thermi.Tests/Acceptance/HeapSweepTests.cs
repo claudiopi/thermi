@@ -9,20 +9,20 @@ namespace Thermi.Tests.Acceptance;
 public sealed class WholeHeap;
 
 /// <summary>
-/// The dead entries of a table of weak entries, as .NET's bindings for macOS leave each second in thermi's processes, are
-/// freed within minutes, so the heap stays flat however long a process runs.
+/// The dead entries of a table of weak entries, as .NET's bindings for macOS leave for each object of Objective-C's a
+/// process wraps, are freed within minutes, so the heap stays flat however long a process runs.
 /// </summary>
 [Collection(nameof(WholeHeap))]
 public sealed class HeapSweepTests
 {
-    // What the Mac's overlay showed: some 130 objects of AppKit's a second, each with its entry in the bindings' table of
-    // weak entries, and a collection of the young generations each 18 s, of the next one each 4 minutes, and never more.
+    // A process that wraps many objects a second, each with its entry in the bindings' table of weak entries, yet allocates
+    // so little that the young generations are collected each 18 s, the next one each 4 minutes, and the oldest never.
     private const int ObjectsASecond = 130;
     private const int YoungEvery = 18;
     private const int OlderEvery = 240;
     private const long Slack = 2 * 1024 * 1024;
 
-#pragma warning disable S1215 // The runtime's own collections of the young generations, as an overlay's allocations bring them.
+#pragma warning disable S1215 // The runtime's own collections of the young generations, as a process's few allocations bring them.
     [Fact]
     public void AnHourOfDeadWeakEntriesLeavesTheHeapAsItWas()
     {
