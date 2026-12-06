@@ -4,11 +4,12 @@ import { analytics, exists } from './http';
 
 const server = 'https://updates.thermi.app';
 
-// Only answers of 200 under v1/: scanners asking for files the server never had get 404s and count for nothing. The
-// zone's requests give a path and a count, never an address or a user agent.
+// Only GETs from outside answered 200 under v1/: scanners asking for files the server never had get 404s, and the
+// Worker's own checks of the channels come from Cloudflare, not an eyeball. The zone's requests give a path and a count,
+// never an address or a user agent.
 const query = `query($zone: String!, $day: Date!) { viewer { zones(filter: {zoneTag: $zone}) {
   httpRequestsAdaptiveGroups(limit: 1000, filter: {date: $day, clientRequestHTTPHost: "updates.thermi.app", edgeResponseStatus: 200,
-    clientRequestPath_like: "/v1/%"}) { count dimensions { clientRequestPath } } } } }`;
+    requestSource: "eyeball", clientRequestHTTPMethodName: "GET", clientRequestPath_like: "/v1/%"}) { count dimensions { clientRequestPath } } } } }`;
 
 export interface UpdatesAnswer {
   viewer: { zones: { httpRequestsAdaptiveGroups: { count: number; dimensions: { clientRequestPath: string } }[] }[] };
@@ -20,8 +21,10 @@ function kindOf(path: string): { key: string; version?: string } | null {
   if (manifest) {
     return { key: `checks.${manifest[1] ? 'macos' : 'windows'}` };
   }
-  const file = /^\/v1\/(macos\/)?zips\/([^/]+)\/[^/]+$/.exec(path);
-  return file?.[2] ? { key: `downloads.${file[1] ? 'macos' : 'windows'}`, version: file[2] } : null;
+  // A version's zips, and the machine MSIs a per-user install fetches to install for everyone; not the LGPL sources beside them.
+  const file = /^\/v1\/(macos\/)?(?:zips\/([^/]+)\/[^/]+\.zip|msis\/([^/]+)\/[^/]+\.msi)$/.exec(path);
+  const version = file?.[2] ?? file?.[3];
+  return file && version ? { key: `downloads.${file[1] ? 'macos' : 'windows'}`, version } : null;
 }
 
 /** A day's checks of each platform's channels, and its downloads by version and platform. */

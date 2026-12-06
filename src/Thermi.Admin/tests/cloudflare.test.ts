@@ -35,14 +35,18 @@ describe('CloudflaresAnswersAreReadByDayAndPlatform', () => {
     const referrers = landing.latest.lists?.find((list) => list.title === 'Referrers')?.items ?? [];
     expect(referrers.map((item) => item.title)).not.toContain('thermi.app');
     expect(referrers[0]).toMatchObject({ title: 'out.reddit.com', url: 'https://out.reddit.com' });
-    // Scanners get 404s, so only answers of 200 are asked for, of yesterday.
-    expect(JSON.parse(on.queries[0] ?? '{}')).toMatchObject({ query: expect.stringContaining('edgeResponseStatus: 200'), variables: { day: '2026-12-05' } });
+    // Scanners get 404s and the Worker's own checks are no eyeball's, so only outside GETs answered 200 are asked for, of yesterday.
+    const asked = JSON.parse(on.queries[0] ?? '{}') as { query: string; variables: { day: string } };
+    expect(asked.variables.day).toBe('2026-12-05');
+    for (const filter of ['edgeResponseStatus: 200', 'requestSource: "eyeball"', 'clientRequestHTTPMethodName: "GET"']) {
+      expect(asked.query).toContain(filter);
+    }
     expect(withChannels.counts).toEqual([
       { day: '2026-12-05', key: 'checks.windows', value: 43 },
       { day: '2026-12-05', key: 'checks.macos', value: 7 },
     ]);
     expect(withChannels.latest.tables?.[0]?.rows).toEqual([
-      ['0.10.0', 1, 0],
+      ['0.10.0', 4, 0],
       ['0.9.5', 5, 2],
     ]);
     expect(withChannels.latest.note).toBeUndefined();

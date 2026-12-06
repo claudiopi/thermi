@@ -21,7 +21,7 @@ How thermi is doing is spread over many places: GitHub's stars, downloads and tr
 - R6. Updates: the requests by day to each channel's manifest on `updates.thermi.app`, Windows' and the Mac's apart, and the downloads of each version's files, counting only answers of 200, from Cloudflare's analytics of the zone. With no channel on, it shows that none is.
 - R7. Mentions: the posts and comments of Hacker News and the issues and pull requests of other repositories on GitHub that name `thermi.app` or `claudiopi/thermi`, the newest first, each with its link, title and day; and one link each to Reddit's, X's and Bluesky's search for thermi.
 - R8. Stores: the AUR's votes and popularity of `thermi-bin`, and the downloads of `thermi@claudiopi.github.io` on extensions.gnome.org; a store that does not list thermi says so.
-- R9. Nothing gathered names a person: no IP address, user agent or account of a visitor, an installer or a PC is read or stored, only counts by day, and the names and links of public posts and their authors as each site shows them.
+- R9. Nothing gathered names a person: no IP address, user agent or account of a visitor, an installer or a PC is asked for or stored, only counts by day, and the names and links of public posts as each site shows them. GitHub's stargazers come with their accounts, of which only the day is kept.
 
 ### What it shows
 
@@ -33,7 +33,7 @@ How thermi is doing is spread over many places: GitHub's stars, downloads and tr
 
 | Where | What |
 | --- | --- |
-| `src/Thermi.Admin/worker` | The Worker `thermi-admin`: Access's token checked on every request, `/api/summary` from D1 and the live sources, and the daily cron that stores the counts in D1. Each source is one file: its fetch, and a pure reader of its answer, tested on recorded answers. |
+| `src/Thermi.Admin/worker` | The Worker `thermi-admin`: Access's token checked on every request, `/api/summary` from D1 alone, and the hourly cron that asks each source and stores what it said, and once a day its counts, in D1. Each source is one file: its fetch, and a pure reader of its answer, tested on recorded answers. |
 | `src/Thermi.Admin/src` | The page: React and Fluent UI, as the settings window's, with a small SVG line of its own; it holds no logic, and draws what `/api/summary` says. |
 | `src/Thermi.Admin/tests` | Vitest on the readers, the cron and the token check, with recorded answers; Playwright with axe on the built page against a fake `/api/summary`. |
 | `scripts/check.ps1`, `scripts/check-scope.ps1`, `scripts/ci-plan.ps1`, `scripts/test-count.ps1` | `-Part Admin`, run when `src/Thermi.Admin` changes, and its cases counted as `admin` in `tests/test-count.json`. |

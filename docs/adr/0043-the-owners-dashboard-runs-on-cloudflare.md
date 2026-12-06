@@ -1,6 +1,6 @@
 # 0043. The owner's dashboard runs on Cloudflare
 
-**Status**: Proposed, with spec 018, on 2026-12-06.
+**Status**: Accepted, by its owner with spec 018, on 2026-12-06.
 
 ## Context
 
@@ -10,7 +10,7 @@ thermi's owner tracks how it is doing in many places: GitHub's stars, downloads 
 
 - **One Worker, `thermi-admin`, serves both the page and its data** on `admin.thermi.app`, as Static Assets with the Worker run first: one origin, no CORS, one Access application.
 - **Cloudflare Access lets in the owner's Google account alone**, and the Worker checks Access's token on every request against its application's audience, so a request that skips Access, or a route added by mistake, gets nothing. The Worker has no `workers.dev` or preview address.
-- **A daily cron stores each source's counts in D1**, one row per day, source and key, each source on its own so one failing leaves the others. The page reads D1 for history and the live sources for what changes within a day, as open issues and main's CI.
+- **An hourly cron asks every source and keeps it in D1**, each source on its own so one failing leaves the others: what changes within a day, as open issues and main's CI, each hour, and the day's counts once a day, one row per day, source and key. The page reads D1 alone, so opening it asks no source anything.
 - **The traffic GitHub keeps 14 days is read from the stats branch**, where `.github/workflows/traffic.yml` already archives it each day.
 - **It reads counts, never people**: Web Analytics' visits, the zone's requests by path and status, never an IP address or user agent. Nothing thermi sends changes: an update check is still a GET with nothing of the PC's.
 - **The code lives in the repo, the secrets in Cloudflare.** `src/Thermi.Admin` is checked as the settings window's page is, with Vitest and Playwright, and deployed from a PC with `wrangler`. The Worker's tokens are Cloudflare secrets, each reading only what its source needs.
@@ -18,7 +18,7 @@ thermi's owner tracks how it is doing in many places: GitHub's stars, downloads 
 ## Rejected
 
 - **A GitHub Action writing every count into the stats branch, and a page on Cloudflare Pages.** The stats branch is public, and the landing's and the update server's counts are the owner's. A page would still need a Worker behind Access to read Cloudflare's analytics.
-- **Mi Basket's admin, extended.** It is another product's console, deployed with its auth gate, and thermi's would share its failures and its access list.
+- **The admin console of another of the owner's products, extended.** It is that product's console, deployed with its auth gate, and thermi's would share its failures and its access list.
 - **A third-party dashboard** such as a social listening service: a paid plan, terms of its own and the owner's tokens in someone else's hands, for counts the free APIs give.
 
 ## Consequences

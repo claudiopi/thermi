@@ -2,7 +2,7 @@
 
 thermi has no telemetry, analytics, account or ads, and your readings and settings stay on your PC. It still talks to other systems in a few cases, some without your asking. This page lists each one, and how to turn it off.
 
-No request thermi makes carries an identifier, a reading or a setting of yours, except the ping's host, which goes to your DNS resolver when you give it by name. Every server still sees your IP address, and an update's download names your processor (x64 or Arm64). Updates and the Linux repository are static files on Cloudflare, which runs no code of thermi's; its request logs fall under its own policy, below. thermi's owner reads from them only how many requests each file got each day, never an address or anything else of a request.
+No request thermi makes carries an identifier, a reading or a setting of yours, except the ping's host, which goes to your DNS resolver when you give it by name. Every server still sees your IP address, and an update's download names your processor (x64 or Arm64). Updates and the Linux repository are static files on Cloudflare, which runs no code of thermi's; its request logs fall under its own policy, below. thermi's owner's dashboard reads from them only how many requests each file got each day, never an address or anything else of a request.
 
 ## What connects, and when
 

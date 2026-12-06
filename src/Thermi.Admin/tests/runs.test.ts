@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addDays, dayOf } from '../worker/days';
+import { addDays, dayOf, daysUpTo } from '../worker/days';
 import type { Context, Env, Source } from '../worker/env';
 import { runHour } from '../worker/runs';
 import { Store } from '../worker/store';
@@ -50,6 +50,10 @@ describe('EachSourceIsStoredOnItsOwnOnceADay', () => {
     expect(failing.cards.find((card) => card.id === 'landing')).toMatchObject({ failed: false, lastOk: '2026-12-01T04:00:00.000Z' });
     const votes = summary.cards.find((card) => card.id === 'stores')?.metrics.find((metric) => metric.label === 'AUR votes');
     expect(votes?.series.slice(-5)).toEqual([null, 5, 5, null, 5]);
+    // A daily count's 7 days end yesterday, as today is not over: one visit a day for 14 days, and today's so far left out.
+    const days = daysUpTo('2026-12-04', 15).map((day, index) => ({ day, key: 'visits', value: index === 14 ? 100 : 1 }));
+    const daily = summarize(now, await store.runs(), new Map([['landing', days]]));
+    expect(daily.cards.find((card) => card.id === 'landing')?.metrics[0]).toMatchObject({ value: 7, change: 0 });
     const visits = (await store.since('2026-11-29')).get('landing') ?? [];
     expect(visits.map(({ day, value }) => [day, value])).toEqual([
       ['2026-11-29', 2],

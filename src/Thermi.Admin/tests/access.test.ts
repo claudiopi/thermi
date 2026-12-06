@@ -37,6 +37,8 @@ const rows: { kind: string; token: () => Promise<string | null>; answered: boole
   { kind: 'signed by another key', token: () => token(strangerKey.privateKey, valid), answered: false },
   { kind: 'for another application', token: () => token(accessKey.privateKey, { ...valid, aud: ['another-application'] }), answered: false },
   { kind: 'expired', token: () => token(accessKey.privateKey, { ...valid, exp: seconds - 1 }), answered: false },
+  { kind: 'not valid yet', token: () => token(accessKey.privateKey, { ...valid, nbf: seconds + 60 }), answered: false },
+  { kind: 'from another team', token: () => token(accessKey.privateKey, { ...valid, iss: 'https://another.cloudflareaccess.com' }), answered: false },
   { kind: 'valid', token: () => token(accessKey.privateKey, valid), answered: true },
 ];
 
@@ -44,10 +46,17 @@ describe('OnlyTheOwnerOpensTheDashboard', () => {
   for (const row of rows) {
     test(`a token ${row.kind}`, async () => {
       const given = await row.token();
-      const headers: Record<string, string> = given === null ? {} : { 'Cf-Access-Jwt-Assertion': given };
+      // Access hands the token to the Worker in its header, and the browser's later requests carry it as a cookie.
+      const page: Record<string, string> = given === null ? {} : { 'Cf-Access-Jwt-Assertion': given };
+      const data: Record<string, string> = given === null ? {} : { Cookie: `theme=dark; CF_Authorization=${given}` };
 
       const answers = await Promise.all(
-        ['/', '/api/summary'].map((path) => answer(new Request(`https://admin.thermi.app${path}`, { headers }), env, async () => published, now)),
+        (
+          [
+            ['/', page],
+            ['/api/summary', data],
+          ] as const
+        ).map(([path, headers]) => answer(new Request(`https://admin.thermi.app${path}`, { headers }), env, async () => published, now)),
       );
 
       for (const each of answers) {

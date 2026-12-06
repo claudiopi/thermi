@@ -61,8 +61,9 @@ function metric(line: Line, counts: Count[], days: string[]): Metric | null {
   }
   const series = days.map((day) => byDay.get(day) ?? null);
   if (line.kind === 'daily') {
-    const value = sum(series.slice(-week));
-    const before = sum(series.slice(-2 * week, -week));
+    // Today is not over, and analytics count a day once it is: the last 7 days end yesterday.
+    const value = sum(series.slice(-week - 1, -1));
+    const before = sum(series.slice(-2 * week - 1, -week - 1));
     return value === null ? null : { label: line.label, kind: 'daily', value, change: before === null ? null : value - before, series };
   }
   const last = series.findLastIndex((value) => value !== null);

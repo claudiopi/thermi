@@ -5,7 +5,7 @@
     coverage floors of Thermi.Tests' projects and the app's coverage; then the settings window's page: lint, react-doctor, unit tests,
     dead code and the page's tests with axe, its type check in its build; and the owner's dashboard, which ships to no user:
     its build with its type check, lint, unit tests and its page's tests with axe.
-    Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half and the page's side by side
+    Here it runs only what the change can affect (scripts/check-scope.ps1), with the .NET half, the page's and the owner's dashboard's side by side
     and the steps that need nothing of each other at once; -Full runs every step. The CI runs every step of this same
     script, each part in a job of its own, the parts a pull request's change can affect (scripts/ci-plan.ps1), so nothing
     merges red.

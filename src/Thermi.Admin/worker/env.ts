@@ -1,6 +1,6 @@
 import type { LinkList, Table } from './contract';
 
-/** The Worker's bindings. The ids and the Access application are secrets too, so the repo names none of the owner's. */
+/** The Worker's bindings. The account, zone, site and Access application are secrets too, so the repo names none of them. */
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;

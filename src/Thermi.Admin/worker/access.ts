@@ -67,7 +67,8 @@ async function signedBy(keys: JsonWebKey[], kid: string, signed: string, signatu
 export async function allowed(request: Request, app: AccessApp, keys: Keys, now: Date): Promise<boolean> {
   const parts = tokenOf(request)?.split('.') ?? [];
   const [header, payload, signature] = parts;
-  if (parts.length !== 3 || header === undefined || payload === undefined || signature === undefined) {
+  // A secret left unset would match a token that lacks the claim: refuse everything instead.
+  if (!app.team || !app.audience || parts.length !== 3 || header === undefined || payload === undefined || signature === undefined) {
     return false;
   }
   try {

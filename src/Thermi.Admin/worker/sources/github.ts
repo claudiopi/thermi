@@ -105,10 +105,12 @@ async function collect(context: Context): Promise<Collected> {
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const get = <T>(url: string) => getJson<T>(context, url, headers);
   const search = (query: string) => get<{ total_count: number }>(`https://api.github.com/search/issues?per_page=1&q=${encodeURIComponent(query)}`);
-  // GitHub lists who starred, and when, only to a token; without one, today's total alone.
-  const starCounts = token
-    ? starDays(context, headers).then((days) => readStars(days, dayOf(context.now)))
-    : get<{ stargazers_count: number }>(api).then((repository) => [{ day: dayOf(context.now), key: 'stars', value: repository.stargazers_count }]);
+  // GitHub lists who starred, and when, only to a token, and a run reads 1,000 at most: today's total always comes
+  // from the repository, and the days before from the list when there is one.
+  const today = dayOf(context.now);
+  const starCounts = Promise.all([token ? starDays(context, headers) : Promise.resolve([]), get<{ stargazers_count: number }>(api)]).then(
+    ([days, repository]) => [...readStars(days, today).filter((count) => count.day < today), { day: today, key: 'stars', value: repository.stargazers_count }],
+  );
   const [stars, releases, issues, pulls, runs, views, clones, referrers] = await Promise.all([
     starCounts,
     get<Release[]>(`${api}/releases?per_page=100`),
@@ -121,7 +123,6 @@ async function collect(context: Context): Promise<Collected> {
     getJson<Day[]>(context, `${statsBranch}/clones.json`),
     getJson<Record<string, { referrer: string; count: number }[]>>(context, `${statsBranch}/referrers.json`),
   ]);
-  const today = dayOf(context.now);
   const downloads = readReleases(releases);
   const traffic = readTraffic(views, clones, referrers);
   const run = runs.workflow_runs[0];

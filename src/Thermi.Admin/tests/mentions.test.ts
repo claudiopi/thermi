@@ -15,10 +15,10 @@ describe('MentionsAndStoresAreReadFromTheirSites', () => {
 
     const newest = mentions.latest.lists?.find((list) => list.title === 'Newest')?.items ?? [];
     expect(newest.map((item) => item.url)).toEqual([
-      'https://github.com/a-maker/PowerTamer/issues/125',
-      'https://github.com/a-maker/ClearSys_widget/pull/1',
-      'https://github.com/a-maker/RADHA-SHELL/pull/8',
-      'https://github.com/a-maker/VSC/pull/2',
+      'https://github.com/a-maker/tamer-four/issues/125',
+      'https://github.com/a-maker/widget-one/pull/1',
+      'https://github.com/a-maker/shell-two/pull/8',
+      'https://github.com/a-maker/editor-three/pull/2',
       'https://news.ycombinator.com/item?id=42885456',
       'https://news.ycombinator.com/item?id=42495070',
       'https://news.ycombinator.com/item?id=42495069',
@@ -26,8 +26,8 @@ describe('MentionsAndStoresAreReadFromTheirSites', () => {
     ]);
     expect(newest[0]).toEqual({
       title: 'Prototype: LibreHardwareMonitor compiled with NativeAOT and called from Rust',
-      url: 'https://github.com/a-maker/PowerTamer/issues/125',
-      detail: 'a-maker/PowerTamer · 2026-12-05',
+      url: 'https://github.com/a-maker/tamer-four/issues/125',
+      detail: 'a-maker/tamer-four · 2026-12-05',
     });
     expect(newest[5]?.title).toBe('Comment on Modern hardware monitor with remote monitoring');
     expect(mentions.latest.lists?.find((list) => list.title === 'Search')?.items.map((item) => item.title)).toEqual(['Reddit', 'X', 'Bluesky']);

@@ -1,13 +1,13 @@
 # 018-admin: Tasks
 
-**Status**: approved by its owner on 2026-12-06. Progress: 7 of 9 tasks. Current block: B1's harness, then B5 once the owner wants Reddit's counts.
+**Status**: approved by its owner on 2026-12-06. Progress: 8 of 9 tasks. Current block: B5, once the owner wants Reddit's counts.
 
 Each step's layer: A1 to A5 in `src/Thermi.Admin/tests`' Vitest, on the Worker's readers, cron and token check with recorded answers; A6 in its Playwright tests with axe, on the built page.
 
 ## B1. Red first, and the harness
 
 - [x] T1. `src/Thermi.Admin` with its README, the acceptance tests skipped until their code lands, and the recorded answers, with nothing naming a person (R1 to R12).
-- [ ] T2. `-Part Admin` in `scripts/check.ps1`, `check-scope.ps1` and `ci-plan.ps1`, its cases as `admin` in `test-count.ps1`, and `RepoRulesTests` taking its tests as checks.
+- [x] T2. `-Part Admin` in `scripts/check.ps1`, `check-scope.ps1` and `ci-plan.ps1`, its cases as `admin` in `test-count.ps1`, and `RepoRulesTests` taking its tests as checks.
 
 ## B2. The Worker
 

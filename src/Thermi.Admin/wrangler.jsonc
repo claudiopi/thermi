@@ -1,6 +1,6 @@
 {
   // The owner's dashboard: admin.thermi.app alone, behind Cloudflare Access (docs/adr/0043-the-owners-dashboard-runs-on-cloudflare.md).
-  // The account, zone, site and Access application are secrets, so the repo names none of the owner's.
+  // The account, zone, site and Access application are secrets; D1's id is no credential, as reaching it takes the account's token.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "thermi-admin",
   "main": "worker/index.ts",
