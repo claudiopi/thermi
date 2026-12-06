@@ -31,7 +31,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |
 | `tests/Thermi.MacOS.Tests` | Tests that need macOS: the service on recordings of a Mac, its socket and launchd's agents, and thermi on the screen of a session made for tests. |
 | `tests/Thermi.MacOS.AppKit.Tests` | Tests that run thermi's AppKit code in their own process, an app of .NET for macOS, for what only that process shows, like the GC handles .NET's bindings leave. |
-| `tests/Shared` | What the Linux and macOS tests share, linked into each: a running program's lines, thermi's traced events, the SDK's reader and the bounds of a wait; and with Windows' tests too, the busiest processes' spinner loop and the test's own processes. |
+| `tests/Shared` | What the Linux and macOS tests share, linked into each: a running program's lines, thermi's traced events, the SDK's reader, the bounds of a wait and the busiest processes' spinner; and, linked into Windows' tests too, the spinner's loop and the test's own processes. |
 | `src/Thermi.Settings.Web/tests` | The page's Playwright tests, with axe. |
 | `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md` | What thermi is, as a story, and how it is built, with the real names. |
 | `docs/agents` | The contract `thermi-cli` answers AI agents and other programs, with its JSON Schemas. |
