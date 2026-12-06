@@ -193,9 +193,12 @@ jobs:
       artifacts: unsigned-msi-*
       out: preview-msi-signed
 
+  # A release's packages, once Linux's repositories are on, add the stable one, signed with thermi's repository key, which
+  # only the release environment holds; release.yml then publishes these same files.
   linux:
     name: 🐧 Linux packages · amd64 + arm64
     needs: version
+    environment: ${{ needs.version.outputs.linux == 'true' && 'release' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -213,13 +216,32 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # A key set up without its pair fails here, rather than pack a release that adds a repository nothing signs.
+      - id: ready
+        if: needs.version.outputs.linux == 'true'
+        shell: pwsh
+        run: ./scripts/linux-ready.ps1
+        env:
+          THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
+          THERMI_REPOSITORY_PUB: ${{ vars.THERMI_REPOSITORY_PUB }}
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
       - shell: pwsh
         env:
           VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ steps.ready.outputs.ready }}
+          FROM: ${{ vars.THERMI_UPDATES_FROM }}
+          THERMI_REPOSITORY_KEY: ${{ secrets.THERMI_REPOSITORY_KEY }}
         run: |
-          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -NoRepository -TellsReleases -Output out
+          $repository = @('-NoRepository')
+          if ($env:CHANNEL -eq 'true') {
+            $key = Join-Path $env:RUNNER_TEMP 'repository.key.asc'
+            [IO.File]::WriteAllText($key, $env:THERMI_REPOSITORY_KEY)
+            $repository = '-Key', $key, '-UpdatesFrom', $env:FROM
+          }
+          pwsh -NoProfile -File scripts/linux-packages.ps1 -Version $env:VERSION -TellsReleases -Output out @repository
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      # The packages alone: out/key holds the run's secret key too.
+      # The packages alone: out/key holds the run's secret key too, where the run made one.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-linux
@@ -227,6 +249,13 @@ jobs:
             out/*.deb
             out/*.rpm
             out/*.tar.gz
+          if-no-files-found: error
+      # The AUR's PKGBUILD for these tarballs, which release.yml pushes once they are served; not a file of the release.
+      - if: steps.ready.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-aur
+          path: out/aur
           if-no-files-found: error
 
   # Signed with thermi's Developer ID and notarized, from the repository's secrets (docs/RELEASES.md); a preview without
@@ -317,10 +346,11 @@ jobs:
           MAC_SIGNED: ${{ needs.macos.outputs.signed }}
           WINDOWS: ${{ needs.version.outputs.windows }}
           MAC: ${{ needs.version.outputs.mac }}
+          LINUX: ${{ needs.version.outputs.linux }}
         run: |
           $stable = $env:STABLE -eq 'true'
           $kind = @(if ($stable) { '-Stable' }) + @(if ($env:SIGNED -eq 'true') { '-Signed' }) + @(if ($env:MAC_SIGNED -eq 'true') { '-MacSigned' })
-          $updates = @(if ($env:WINDOWS -eq 'true') { 'Windows' }) + @(if ($env:MAC -eq 'true') { 'macOS' })
+          $updates = @(if ($env:WINDOWS -eq 'true') { 'Windows' }) + @(if ($env:MAC -eq 'true') { 'macOS' }) + @(if ($env:LINUX -eq 'true') { 'Linux' })
           if ($updates) { $kind += '-Updates', ($updates -join ', ') }
           pwsh -NoProfile -File scripts/preview-notes.ps1 -Folder out -Tag $env:TAG -Commit $env:COMMIT -Repository $env:REPO -Notes notes.md @kind
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

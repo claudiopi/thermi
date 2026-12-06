@@ -468,8 +468,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with none of their variables, this
-      # job publishes nothing and says so, and the Windows release goes on as it would; with only some, it fails.
+      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with neither, this job publishes nothing
+      # and says so, and the other platforms go on as they would; without the AUR's, the repositories go on alone.
       - id: ready
         shell: pwsh
         run: ./scripts/linux-ready.ps1
@@ -498,8 +498,21 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # A tag's packages, which its GitHub release holds, with the PKGBUILD for their tarballs.
+      - if: steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-linux
+          path: out
+      - if: steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-aur
+          path: out/aur
       # Packed from this build, or once published from the tarballs served, whose PKGBUILD the AUR then takes.
-      - if: steps.ready.outputs.ready == 'true' && (steps.sync.outputs.published != 'true' || needs.ready.outputs.lever == 'release')
+      - if: >-
+          steps.ready.outputs.ready == 'true' && needs.ready.outputs.tag != 'true' &&
+          (steps.sync.outputs.published != 'true' || (needs.ready.outputs.lever == 'release' && steps.ready.outputs.aur == 'true'))
         shell: pwsh
         env:
           VERSION: ${{ needs.ready.outputs.version }}
@@ -545,7 +558,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       # Once its tarballs are served: the AUR's PKGBUILD, with the .SRCINFO the AUR reads, which only makepkg writes.
-      - if: needs.ready.outputs.lever == 'release' && steps.ready.outputs.ready == 'true'
+      - if: needs.ready.outputs.lever == 'release' && steps.ready.outputs.aur == 'true'
         shell: bash
         env:
           VERSION: ${{ needs.ready.outputs.version }}
@@ -660,8 +673,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with none of their variables, this
-      # job publishes nothing and says so, and the Windows release goes on as it would; with only some, it fails.
+      # Whether the repositories' key and the AUR's are set up (docs/RELEASES.md): with neither, this job publishes nothing
+      # and says so, and the other platforms go on as they would; without the AUR's, the repositories go on alone.
       - id: ready
         shell: pwsh
         run: ./scripts/linux-ready.ps1
