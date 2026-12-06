@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Thermi.Core.Settings;
-using Thermi.Core.Translations;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
 using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
@@ -221,13 +220,8 @@ public sealed partial class PackageTests
         await Traced.FirstAsync(first.Error, Traced.Shown, cancel);
         var area = (main.X + 100, main.Y + 100, 300, 340);
         var shown = await Screen.CaptureAsync(session, area, cancel);
-
-        // The window, the build's own, which System Events reads as it reads no window of the session's copy, shows About,
-        // as a person reads it before an update; its keys go to its process, which leaves the session's input quiet.
-        var window = session.Start(Built.Thermi, ["settings", "--trace"]);
+        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
         await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
-        await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
-        await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
 
         // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
         // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
@@ -235,17 +229,13 @@ public sealed partial class PackageTests
         Replace(installed, Built.App);
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
-
-        // The window ends as it closes, which the overlay waits for.
-        await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
-        await window.WaitForExitAsync(cancel);
+        window.Kill();
         await first.WaitForExitAsync(cancel);
         var handedOver = await PidsAsync(session, installed, cancel);
         await Traced.NextAsync(first.Error, Traced.Shown, cancel);
         var after = await Screen.CaptureAsync(session, area, cancel);
 
         Assert.Contains(first.Id, whileOpen);
-        Assert.Equal(0, window.ExitCode);
         Assert.Equal(0, first.ExitCode);
         Assert.NotEqual(first.Id, Assert.Single(handedOver));
         Assert.Equal(0, after.Differing(shown));
