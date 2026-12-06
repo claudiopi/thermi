@@ -27,7 +27,7 @@ internal static class Program
 
         if (args is [Spinner.Spin, var child])
         {
-            return await Spinner.SpinAsync(child).ConfigureAwait(false);
+            return Spinner.Run(child);
         }
 
         if (args is [Spinner.Wait])

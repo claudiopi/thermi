@@ -54,11 +54,18 @@ internal sealed class Spinner : IDisposable
         _ = await _process.Out.ReadLineAsync(cancel).ConfigureAwait(false) ?? throw new InvalidOperationException("The spinner ended.");
     }
 
-    /// <summary>It and its child ended, bounded.</summary>
+    /// <summary>It and its child ended, bounded, failing with which did not.</summary>
     public async Task EndedAsync(CancellationToken cancel)
     {
         await _process.WaitForExitAsync(cancel).ConfigureAwait(false);
-        await _child.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel).ConfigureAwait(false);
+        try
+        {
+            await _child.WaitForExitAsync(cancel).WaitAsync(Bound.End, TimeProvider.System, cancel).ConfigureAwait(false);
+        }
+        catch (TimeoutException late)
+        {
+            throw new TimeoutException($"The spinner's child, of pid {_child.Id}, did not end in {Bound.End.TotalSeconds:0} s.", late);
+        }
     }
 
     // The child no longer is the session's once the spinner ended without it, so the session would leave it running.
@@ -73,35 +80,10 @@ internal sealed class Spinner : IDisposable
     }
 
     /// <summary>The spinner, in the tests' own program: it says its child's id, then spins a second for each line it reads.</summary>
-    public static async Task<int> SpinAsync(string child)
+    public static int Run(string child)
     {
-        using var spun = new SemaphoreSlim(0);
-        var until = long.MaxValue;
-        var spinning = true;
-        var core = new Thread(() =>
-        {
-            while (Volatile.Read(ref spinning))
-            {
-                Thread.SpinWait(1000);
-                if (Environment.CpuUsage.TotalTime.Ticks >= Interlocked.Read(ref until))
-                {
-                    Interlocked.Exchange(ref until, long.MaxValue);
-                    spun.Release();
-                }
-            }
-        })
-        { IsBackground = true };
-        core.Start();
-        await Console.Out.WriteLineAsync(child).ConfigureAwait(false);
-        while (await Console.In.ReadLineAsync().ConfigureAwait(false) is not null)
-        {
-            Interlocked.Exchange(ref until, (Environment.CpuUsage.TotalTime + TimeSpan.FromSeconds(1)).Ticks);
-            await spun.WaitAsync().ConfigureAwait(false);
-            await Console.Out.WriteLineAsync("spun").ConfigureAwait(false);
-        }
-
-        Volatile.Write(ref spinning, false);
-        core.Join();
+        Console.WriteLine(child);
+        SpinLoop.Run(Console.In, Console.Out);
         return 0;
     }
 
