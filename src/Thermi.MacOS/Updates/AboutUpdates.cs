@@ -33,7 +33,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (!Build.Built || Line(now, asked: null).Kind is UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
+        if (!Build.Built || !UpdateSchedule.MayAsk(_asked, now))
         {
             return;
         }
@@ -82,15 +82,15 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         var service = Path.Combine(Path.GetDirectoryName(_app.Program)!, "thermi-sensors");
         try
         {
-            using var check = Process.Start(new ProcessStartInfo(service, ["--check-updates"]) { UseShellExecute = false })
-                ?? throw new InvalidOperationException($"{service} did not start.");
+            // A start with no shell always gives its process, or throws.
+            using var check = Process.Start(new ProcessStartInfo(service, ["--check-updates"]) { UseShellExecute = false })!;
             await check.WaitForExitAsync();
             if (check.ExitCode != 0)
             {
                 NotChecked(log, service, $"it ended with {check.ExitCode}");
             }
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        catch (Win32Exception ex)
         {
             NotChecked(log, service, ex.Message);
         }
