@@ -128,7 +128,8 @@ public sealed class BusiestTests
     private static bool Logged(string[] lines, int id)
     {
         var ending = Array.FindIndex(lines, line => line.EndsWith($"Ending {Spinner.Program}'s process {id}", StringComparison.Ordinal));
-        var ended = Array.FindIndex(lines, line => line.EndsWith($"{Spinner.Program}'s process {id}: {EndOutcome.Ended}", StringComparison.Ordinal));
+        // The log writes a value that is no text, as the outcome, as JSON: in quotes.
+        var ended = Array.FindIndex(lines, line => line.EndsWith($"{Spinner.Program}'s process {id}: \"{EndOutcome.Ended}\"", StringComparison.Ordinal));
         return ending >= 0 && ended > ending;
     }
 
