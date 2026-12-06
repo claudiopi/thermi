@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using ObjCRuntime;
 using Thermi.Core.Placement;
+using CF = Thermi.Sensors.MacOS.Native.CoreFoundation;
 
 namespace Thermi.MacOS.Desktop;
 
@@ -13,7 +14,7 @@ internal readonly record struct ListedWindow(long Number, int Owner, int Level, 
 /// <summary>
 /// What only CoreGraphics' C functions tell, which .NET's bindings leave out: the windows on the screen, with no permission
 /// asked, each monitor's maker, model and serial numbers, the one switch that lets an app that is never active set the
-/// pointer's shape, and whether there is a window server to show in at all, and the screen locked.
+/// pointer's shape, and whether there is a window server to show in at all.
 /// </summary>
 internal static partial class WindowServer
 {
@@ -37,8 +38,15 @@ internal static partial class WindowServer
             return [];
         }
 
-        using var windows = Runtime.GetNSObject<NSArray>(listed, owns: true);
-        return [.. (NSArray.FromArray<NSDictionary>(windows) ?? []).Select(Of)];
+        // Through CoreFoundation, not NSArray and NSDictionary: the windows are listed each second, and each wrapper would keep a GC handle.
+        try
+        {
+            return [.. CF.Items(listed).Select(Of)];
+        }
+        finally
+        {
+            CF.Release(listed);
+        }
     }
 
     /// <summary>
@@ -78,35 +86,20 @@ internal static partial class WindowServer
         return true;
     }
 
-    /// <summary>Whether the person's screen is locked, as the window server tells its session's own processes.</summary>
-    public static bool Locked()
+    private static ListedWindow Of(IntPtr window)
     {
-        var session = CopySession();
-        if (session == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        using var facts = Runtime.GetNSObject<NSDictionary>(session, owns: true);
-        return facts?["CGSSessionScreenIsLocked"] is NSNumber { BoolValue: true };
-    }
-
-    private static ListedWindow Of(NSDictionary window)
-    {
-        static double Number(NSDictionary? from, string key)
-        {
-            return from?[key] is NSNumber number ? number.DoubleValue : 0;
-        }
-
-        var bounds = window["kCGWindowBounds"] as NSDictionary;
+        var bounds = CF.Get(window, "kCGWindowBounds");
         var (x, y) = (Number(bounds, "X"), Number(bounds, "Y"));
+        var (width, height) = (Number(bounds, "Width"), Number(bounds, "Height"));
         return new ListedWindow(
             (long)Number(window, "kCGWindowNumber"),
             (int)Number(window, "kCGWindowOwnerPID"),
             (int)Number(window, "kCGWindowLayer"),
-            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + Number(bounds, "Width")), (int)Math.Round(y + Number(bounds, "Height"))),
-            window["kCGWindowOwnerName"]?.ToString() ?? "");
+            new PixelRect((int)Math.Round(x), (int)Math.Round(y), (int)Math.Round(x + width), (int)Math.Round(y + height)),
+            CF.Text(CF.Get(window, "kCGWindowOwnerName")) ?? "");
     }
+
+    private static double Number(IntPtr dictionary, string key) => CF.Real(CF.Get(dictionary, key));
 
     [LibraryImport(Library, EntryPoint = "CGWindowListCopyWindowInfo")]
     private static partial IntPtr CopyWindowInfo(uint option, uint relativeToWindow);

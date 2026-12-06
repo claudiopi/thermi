@@ -16,6 +16,12 @@ internal static class Built
         Root, "src", "Thermi.MacOS", "bin", typeof(Built).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration,
         "net10.0-macos", "osx-arm64", "thermi.app");
 
+    /// <summary>
+    /// The same app as a build with an update channel makes it, which <c>scripts/check.ps1</c> builds beside the tests' own,
+    /// on this Mac's own address, for what only a build that updates itself shows.
+    /// </summary>
+    public static string ChannelApp { get; } = Path.Combine(Root, "artifacts", "macos-channel", "thermi.app");
+
     /// <summary><c>thermi</c> itself, in the app.</summary>
     public static string Thermi { get; } = Path.Combine(App, "Contents", "MacOS", "thermi");
 

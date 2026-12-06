@@ -14,6 +14,7 @@ using Thermi.Core.Tray;
 using Thermi.MacOS.Hotkeys;
 using Thermi.MacOS.Logging;
 using Thermi.MacOS.Overlay;
+using Thermi.MacOS.Window;
 
 namespace Thermi.MacOS.MenuBar;
 
@@ -132,6 +133,8 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
     public void Exit() => OverlayHost.Stop();
 
     public void RequestPaint() => parts.RequestPaint();
+
+    public void Open(Uri page) => MacHost.OpenTarget(page.AbsoluteUri, parts.Log);
 
     public void Dispose() => _shown?.Dispose();
 

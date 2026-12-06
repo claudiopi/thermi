@@ -1,4 +1,5 @@
 {
-  "dotnet": 2351,
-  "web": 288
+  "dotnet": 2400,
+  "web": 289,
+  "appkit": 1
 }

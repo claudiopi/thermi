@@ -130,12 +130,8 @@ public static class Menus
                 new MenuRow(MenuEntry.Overlay) { Overlay = at, Starts = at == 0, Entries = Submenu(overlay, at, state) }));
         }
 
-        if (state.UpdateReady)
-        {
-            rows.Add(new MenuRow(MenuEntry.Update));
-        }
-
-        rows.Add(new MenuRow(MenuEntry.Exit) { Starts = true });
+        rows.AddRange(Released(state));
+        rows.Add(new MenuRow(MenuEntry.Exit) { Starts = rows[^1].Entry != MenuEntry.Update });
         return rows;
     }
 
@@ -161,9 +157,13 @@ public static class Menus
             ChangeRows(config, overlay, on is not null && shows ? on : null, state, fromTray),
             [.. copy, new MenuRow(MenuEntry.Busiest), .. reset],
             HideRows(config, overlay, state),
-            [new MenuRow(MenuEntry.Exit)],
+            [.. Released(state), new MenuRow(MenuEntry.Exit)],
         ]);
     }
+
+    /// <summary>A newer release's row, above Exit, opening its page (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).</summary>
+    private static MenuRow[] Released(MenuState state) =>
+        state.Released is { } version ? [new MenuRow(MenuEntry.Update) { Release = version, Starts = true }] : [];
 
     /// <summary>
     /// What "Edit" and "Separate" name: an item as the window's list says it; for "Separate" of a pill with several items,

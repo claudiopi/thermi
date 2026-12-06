@@ -8,7 +8,7 @@
   <PropertyGroup>
     <!-- thermi's one version, which About and both executables' file properties show; a v1 preview until 1.0. Without
          the commit after a "+", so the two show the same. -->
-    <Version>0.9.3</Version>
+    <Version>0.9.4</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <Nullable>enable</Nullable>
@@ -51,6 +51,13 @@
     <AssemblyMetadata Include="ThermiUpdatesBackupKey" Value="$(ThermiUpdatesBackupKey)" />
     <AssemblyMetadata Include="ThermiUpdatesSigners" Value="$(ThermiUpdatesSigners)" />
     <AssemblyMetadata Include="ThermiUpdatesTeam" Value="$(ThermiUpdatesTeam)" />
+  </ItemGroup>
+
+  <!-- Whether thermi asks GitHub once a day for its latest release, to tell a newer one
+       (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): only the workflows that build a release set it, so the tests, the
+       CI and a build from source never reach GitHub. -->
+  <ItemGroup Condition="'$(ThermiTellsReleases)' == 'true'">
+    <AssemblyMetadata Include="ThermiTellsReleases" Value="true" />
   </ItemGroup>
 
   <!-- A build that can be made to crash, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md):

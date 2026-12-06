@@ -10,11 +10,12 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, the CI's
-# workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
+# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan, release's gates and
+# plan scripts and Linux's, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
 $windowsReads = @(
-    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*',
-    'docs/images/thermi-*.png', '.github/workflows/ci.yml'
+    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'scripts/release-gates.ps1', 'scripts/release-plan.ps1',
+    'scripts/linux-ready.ps1', 'src/Thermi.Installer/*.bmp',
+    'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*', 'docs/images/thermi-*.png', '.github/workflows/ci.yml'
 )
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
 # is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install
@@ -151,7 +152,8 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         if ($owners -or $linuxRead -or $macRead -or $windowsRead) { continue }
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
-        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true }
+        # The AppKit tests' entry is counted with the macOS tests.
+        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true; [void]$touched.Add('Thermi.MacOS.AppKit.Tests') }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
     }
 
@@ -170,8 +172,9 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
     $scope.CoreReached = $affected.Contains('Thermi.Tests')
     $scope.WindowsTests = $affected.Contains('Thermi.Windows.Tests') -or $pageChanged
     $scope.LinuxTests = $affected.Contains('Thermi.Linux.Tests')
-    # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too.
-    $scope.MacTests = $affected.Contains('Thermi.MacOS.Tests') -or $affected.Contains('Thermi.MacOS')
+    # thermi.app is no test project's reference, as the macOS tests start it built, so a change to it runs them too; and
+    # the AppKit tests, an app of their own, run with the macOS tests.
+    $scope.MacTests = $affected.Contains('Thermi.MacOS.Tests') -or $affected.Contains('Thermi.MacOS') -or $affected.Contains('Thermi.MacOS.AppKit.Tests')
     if (-not $affected.Contains('Thermi.Windows.Tests') -and $pageChanged) { $scope.WindowsFilter = $pageTests }
     $scope.Pack = $affected.Contains('Thermi.Client')
     $scope

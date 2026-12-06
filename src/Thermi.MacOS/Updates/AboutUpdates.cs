@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
+using Thermi.Core.Releases;
 using Thermi.Core.Updates;
-using Thermi.MacOS.Cli.Native;
 using Thermi.Sensors.MacOS.Updates;
 
 namespace Thermi.MacOS.Updates;
@@ -17,7 +18,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 {
     private static readonly MacUpdateBuild Build = MacUpdateBuild.Of(typeof(AboutUpdates).Assembly);
 
-    private readonly AppInPlace _app = AppInPlace.OfThisProcess(time);
+    private readonly AppInPlace _app = AppInPlace.OfThisProcess();
     private DateTimeOffset? _asked;
 
     // Asked once a window, as the rule sets the app's mode to what it is, which each read of About would do again.
@@ -32,13 +33,13 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (Line(now, asked: null).Kind is UpdateLineKind.NotUpdating or UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
+        if (!Build.Built || Line(now, asked: null).Kind is UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
         {
             return;
         }
 
         _asked = now;
-        _ = CheckAsync();
+        Check();
     }
 
     /// <summary>Whether the overlay's agent was asked to start the app in place again, for the window to close.</summary>
@@ -49,7 +50,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
             return false;
         }
 
-        _ = RestartOverlayAsync();
+        _ = OverlayUpdates.RestartAgentAsync(log);
         return true;
     }
 
@@ -57,7 +58,10 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     {
         _replaceable ??= AppOwner.MayReplace(_app.Bundle);
         var app = new MacApp(Build.Version, _app.Swapped, _replaceable.Value);
-        return UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
+        var line = UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
+
+        // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, ReleaseAsk.MacTurnedOff()));
     }
 
     private static UpdateState State()
@@ -72,37 +76,22 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         }
     }
 
-    // The service in the app in place, which checks the channel the build names and swaps a version that passes in.
-    private async Task CheckAsync()
+    // The service in the app in place, which checks the channel the build names, swaps a version that passes in, and writes
+    // down and logs what it found, which the line reads: nothing waits for it here. A start with no shell gives its process
+    // or throws.
+    private void Check()
     {
         var service = Path.Combine(Path.GetDirectoryName(_app.Program)!, "thermi-sensors");
         try
         {
-            using var check = Process.Start(new ProcessStartInfo(service, ["--check-updates"]) { UseShellExecute = false })
-                ?? throw new InvalidOperationException($"{service} did not start.");
-            await check.WaitForExitAsync();
-            if (check.ExitCode != 0)
-            {
-                NotChecked(log, service, $"it ended with {check.ExitCode}");
-            }
+            Process.Start(new ProcessStartInfo(service, ["--check-updates"]) { UseShellExecute = false })!.Dispose();
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        catch (Win32Exception ex)
         {
             NotChecked(log, service, ex.Message);
         }
     }
 
-    private async Task RestartOverlayAsync()
-    {
-        if (await OverlayUpdates.RestartAgentAsync() is { } why)
-        {
-            NotRestarted(log, why);
-        }
-    }
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "About could not check for updates with {Service}: {Why}")]
     private static partial void NotChecked(ILogger logger, string service, string why);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "launchd did not start the overlay's agent again into the app in place: {Said}")]
-    private static partial void NotRestarted(ILogger logger, string said);
 }

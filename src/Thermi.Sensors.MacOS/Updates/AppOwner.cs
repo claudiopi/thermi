@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Thermi.MacOS.Cli.Native;
+namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
 /// Whether the person may replace thermi's app, which the service updates (docs/adr/0036-mac-updates-that-go-back.md) and

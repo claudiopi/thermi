@@ -2,6 +2,7 @@ import {
   AddRegular,
   ArrowClockwiseRegular,
   ArrowDownRegular,
+  ArrowUpRegular,
   ArrowRedoRegular,
   ArrowUndoRegular,
   CheckmarkCircleFilled,
@@ -33,6 +34,7 @@ import { makeStyles, mergeClasses } from '@fluentui/react-components';
 const icons = {
   add: AddRegular,
   arrowDown: ArrowDownRegular,
+  arrowUp: ArrowUpRegular,
   chevronDown: ChevronDownRegular,
   chevronUp: ChevronUpRegular,
   chevronRight: ChevronRightRegular,

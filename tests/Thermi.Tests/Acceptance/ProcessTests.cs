@@ -27,6 +27,7 @@ public sealed class ProcessTests
     // The Mac's spinning app, and a shell of Apple's, which a terminal app runs.
     private const int MacSpinner = 45646;
     private const int MacShell = 45638;
+    private const string WebKit = "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices";
 
     // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [Theory]
@@ -94,7 +95,8 @@ public sealed class ProcessTests
         }
     }
 
-    // Rows: the OS's own by name, by path and by kernel, thermi's, another user's, and the person's from a thermi raised or not.
+    // Rows: the OS's own by name, by path and by kernel, thermi's, another user's, and the person's from a thermi raised or not:
+    // on a Mac an app and a shell of Apple's the person runs among them, and the web view's process of an app's WebKit.
     [Theory]
     [InlineData(HostOs.Windows, "svchost", KeptFromEnd.OsNeeds)]
     [InlineData(HostOs.Windows, "thermi", KeptFromEnd.Thermi)]
@@ -102,6 +104,9 @@ public sealed class ProcessTests
     [InlineData(HostOs.Linux, "gnome-shell (deleted)", KeptFromEnd.OsNeeds)]
     [InlineData(HostOs.Linux, "NetworkManager", KeptFromEnd.NotYours)]
     [InlineData(HostOs.MacOS, "Dock", KeptFromEnd.OsNeeds)]
+    [InlineData(HostOs.MacOS, "Terminal mine", null)]
+    [InlineData(HostOs.MacOS, "zsh", null)]
+    [InlineData(HostOs.MacOS, "com.apple.WebKit.WebContent", KeptFromEnd.ServesAnApp)]
     [InlineData(HostOs.Windows, "chrome raised", KeptFromEnd.Raised)]
     [InlineData(HostOs.Windows, "chrome", null)]
     public void WhatTheOsNeedsIsNeverEnded(HostOs os, string program, KeptFromEnd? kept)
@@ -111,20 +116,25 @@ public sealed class ProcessTests
         var deleted = program.EndsWith("(deleted)", StringComparison.Ordinal);
         var processes = recorded.After.Processes
             .Where(process => BusyPrograms.Comparer(os).Equals(BusyPrograms.ProgramOf(process, os), name))
-            .Select(process => process with { Memory = Math.Max(1, process.Memory), Path = deleted ? "/usr/bin/gnome-shell (deleted)" : process.Path });
-        var listing = recorded.After with { Processes = [.. processes] };
+            .Select(process => process with { Memory = Math.Max(1, process.Memory), Path = deleted ? "/usr/bin/gnome-shell (deleted)" : process.Path })
+            .Select(process => program.EndsWith("mine", StringComparison.Ordinal) ? process with { Right = EndRight.Yours, Started = 1 } : process);
+        // The recording holds no web view's process: one as a Mac lists it, which launchd starts for the app.
+        ListedProcess[] webView = name.StartsWith("com.apple.WebKit", StringComparison.Ordinal)
+            ? [new ListedProcess(9001, 1, 1, name, $"{WebKit}/{name}.xpc/Contents/MacOS/{name}", TimeSpan.Zero, 1 << 20, EndRight.Yours)]
+            : [];
+        var listing = recorded.After with { Processes = [.. processes, .. webView] };
         var raised = program.EndsWith("raised", StringComparison.Ordinal);
 
         var rows = BusyPrograms.Count(recorded.Before, listing, recorded.Between, os, ProgramSort.Memory, raised: raised).Programs;
 
-        var named = rows.Where(each => BusyPrograms.Comparer(os).Equals(each.Name, name)).ToList();
+        var named = rows.Where(each => BusyPrograms.Comparer(os).Equals(each.Program, name)).ToList();
         Assert.NotEmpty(named);
         Assert.All(named, row => Assert.Equal(kept, row.Kept));
         Assert.Equal(kept is null, ProgramEnd.Plan(named[0], listing, os, asking: 0).Reach.Count > 0);
     }
 
     // Rows: a tree, the tree of the process that asks, an app's helper, a process replaced since, the children an end never
-    // reaches, the shells a desktop and a screen reader run in, a shell given a gone parent's id, and an app over Apple's shell.
+    // reaches, the shells a desktop and a screen reader run in, a shell given a gone parent's id, and an app over Apple's shell, which it ends too.
     [Theory]
     [InlineData(HostOs.Windows, "a tree")]
     [InlineData(HostOs.Windows, "asked from inside")]
@@ -168,7 +178,8 @@ public sealed class ProcessTests
         int[] expected = kind switch
         {
             "a tree" => [WindowsSpinner, WindowsShell, Console],
-            "an app's helper" or "an app running a shell of Apple's" => [45648, MacSpinner],
+            "an app's helper" => [45648, MacSpinner],
+            "an app running a shell of Apple's" => [45648, MacSpinner, MacShell, 45651],
             "children never reached" => [.. row.Processes.Select(process => process.Id).Except(leaves)],
             "a shell given the desktop's parent's id" => [LinuxShell, LinuxSpinner],
             _ => [],

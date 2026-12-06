@@ -18,6 +18,9 @@ public enum KeptFromEnd
 
     /// <summary>thermi runs as administrator or root, and could end what the person cannot.</summary>
     Raised,
+
+    /// <summary>A Mac's service of Apple's, which runs for the apps that call it and ends with them, as the pages of an app's web view.</summary>
+    ServesAnApp,
 }
 
 /// <summary>
@@ -69,8 +72,16 @@ public static class OsPrograms
         "launchd", "WindowServer", "loginwindow",
     };
 
-    // Where a Mac's system keeps what Apple ships with it; /usr/local is the person's.
-    private static readonly string[] Apple = ["/System/", "/Library/Apple/", "/bin/", "/sbin/", "/usr/", "/private/var/db/"];
+    // Where a Mac's system keeps the daemons, agents and services it runs on. The apps and tools Apple ships for the person,
+    // under /System/Applications, /bin and /usr/bin, as Terminal and its shell, are theirs to end, as Force Quit does.
+    private static readonly string[] Apple =
+    [
+        "/System/Library/", "/System/Volumes/Preboot/Cryptexes/OS/", "/Library/Apple/", "/sbin/", "/usr/sbin/", "/usr/libexec/",
+        "/usr/lib/", "/private/var/db/",
+    ];
+
+    // launchd starts each for the app that asks, under no parent of the app's, so the app's row cannot hold it.
+    private const string XpcServices = "/XPCServices/";
 
     // Shells and interpreters, each of whose processes runs a script of its own.
     private static readonly HashSet<string> Hosts = new(StringComparer.OrdinalIgnoreCase)
@@ -93,12 +104,13 @@ public static class OsPrograms
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
         Thermis.Contains(program) ? KeptFromEnd.Thermi
+        : IsApples(process.Path) && process.Path!.Contains(XpcServices, StringComparison.Ordinal) ? KeptFromEnd.ServesAnApp
         : HoldsTheSession(program, os) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;
 
     /// <summary>
     /// Whether <paramref name="program"/> is one of what <paramref name="os"/>'s session runs on, by its name, as its
-    /// shell, compositor or screen reader, whose ancestors no end reaches: on a Mac not each program Apple ships, as a
+    /// shell, compositor or screen reader, whose ancestors no end reaches: on a Mac not each program of the system's, as a
     /// terminal's shell.
     /// </summary>
     public static bool HoldsTheSession(string program, HostOs os) => Assistive.Contains(program) || os switch
@@ -124,8 +136,7 @@ public static class OsPrograms
     };
 
     private static bool IsApples(string? path) =>
-        path is not null && !path.StartsWith("/usr/local/", StringComparison.Ordinal)
-        && Array.Exists(Apple, folder => path.StartsWith(folder, StringComparison.Ordinal));
+        path is not null && Array.Exists(Apple, folder => path.StartsWith(folder, StringComparison.Ordinal));
 
     // Process 1, and the kernel's threads, which kthreadd, process 2, starts; a name another user's process gives in full
     // only up to Linux's cut.

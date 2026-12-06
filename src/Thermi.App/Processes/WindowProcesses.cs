@@ -5,7 +5,7 @@ using Thermi.Core.Processes;
 namespace Thermi.App.Processes;
 
 /// <summary>
-/// The busiest programs as the settings window's page reads them, each second while it shows them, and their end. Between
+/// Every program as the settings window's page reads them, each second while it shows them, and their end. Between
 /// two reads it keeps only the last listing, whose CPU times the next is measured from, and lets it go when the page says
 /// it is done, or when it is too old to measure from.
 /// </summary>
@@ -38,7 +38,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var at = time.GetTimestamp();
         if (_count is { } counted && _last is { } shown && time.GetElapsedTime(shown.At, at) < Soonest)
         {
-            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, _faces);
         }
 
         var now = processes.List();
@@ -53,7 +53,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var between = time.GetElapsedTime(from, at);
         _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
         _measured = between > TimeSpan.Zero;
-        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format);
+        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, _faces);
     }
 
     /// <summary>

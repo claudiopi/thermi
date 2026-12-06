@@ -10,6 +10,7 @@ export interface About {
   restart: boolean;
   turnOn: boolean;
   repository: boolean;
+  release: boolean;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -232,7 +233,7 @@ export interface ItemView {
   unreported?: string;
 }
 
-export type KeptFromEnd = 'os-needs' | 'thermi' | 'not-yours' | 'raised';
+export type KeptFromEnd = 'os-needs' | 'thermi' | 'not-yours' | 'raised' | 'serves-an-app';
 
 export interface Language {
   code: string;
@@ -296,7 +297,7 @@ export interface Opacity {
   overlay?: number;
 }
 
-export type Opened = 'settings-file' | 'agents-log' | 'source' | 'report' | 'notices';
+export type Opened = 'settings-file' | 'agents-log' | 'source' | 'report' | 'notices' | 'release';
 
 export type Orientation = 'horizontal' | 'vertical';
 

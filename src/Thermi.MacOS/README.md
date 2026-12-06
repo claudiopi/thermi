@@ -1,6 +1,6 @@
 # Thermi.MacOS
 
-`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It shows no FPS, as macOS lets no program count another's frames, a mirrored overlay no copies on the other monitors yet (`docs/specs/014-mirror/spec.md`), and it keeps no history of the readings yet (`docs/specs/012-history/spec.md`).
+`thermi` on macOS, as the person (`docs/adr/0021-macos.md`): the overlays, each in an AppKit panel above the Dock and every app full screen, painted by CoreGraphics and CoreText, each with its menu of AppKit's and its values' tooltips, `thermi preview`, `thermi settings`, the settings window, the page in WKWebView in a process of its own, thermi's items in the menu bar with their menus, and the hotkeys. It shows no FPS, as macOS lets no program count another's frames, and a mirrored overlay no copies on the other monitors yet (`docs/specs/014-mirror/spec.md`). It keeps the history of the readings as the other OSes do, in `~/Library/Application Support/thermi/history` (`docs/specs/012-history/spec.md`).
 
 | Folder | What lives there |
 | --- | --- |
@@ -16,9 +16,9 @@
 | `Overlay/Tips` | The values' tooltips, each in a panel of its own above the overlay. |
 | `Painting` | The overlay's painter on CoreGraphics and CoreText, thermi's mark, its snap marks, and the picture they paint on. |
 | `Processes` | The busiest processes: the person's own, as libproc lists them, their end, and each program's icon and name as the Finder shows them. |
-| `Updates` | The hand-over to the app the service swapped in under a running thermi (`docs/adr/0036-mac-updates-that-go-back.md`): the overlay's, at its quiet moment, through launchd's agent or a start of its own, and About's line, its check by the app's service, and Restart to update. |
+| `Updates` | The hand-over to the app the service swapped in under a running thermi (`docs/adr/0036-mac-updates-that-go-back.md`): the overlay's, once no window or drag holds it, through launchd's agent or a start of its own, and About's line, its check by the app's service, and Restart to update. |
 | `Window` | `thermi settings`: one window per person, with the page in WKWebView, served from the files embedded in thermi, its menu bar, and the bridge's host on a Mac: the Mac's look, the person's agents, which start the overlay and the service with no prompt, Open at login, AppKit's clipboard and file panels, and the Mac's fixes: `thermi-cli` linked onto the `PATH` (`docs/adr/0037-macos-second-round.md`) and notifications turned on again. |
 
 Points are thermi's pixels on a Mac, from the main monitor's top left, as the window server lists windows; each monitor's backing scale is the painter's, so a Retina monitor shows the overlay sharp. One overlay runs per person: it holds a lock beside the settings, and writes there the monitors it places the overlays on, which `thermi-cli monitors` reads.
 
-It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`.
+It targets `net10.0-macos`, .NET for macOS's bindings of Apple's frameworks, which build only on a Mac with Xcode: on Windows and Linux the solution builds it as a project of nothing. Its tests, in a session made for tests, are in `tests/Thermi.MacOS.Tests`, and those that run its AppKit code in their own process, as for the GC handles it leaves, in `tests/Thermi.MacOS.AppKit.Tests`.

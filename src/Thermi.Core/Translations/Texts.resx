@@ -1459,7 +1459,7 @@
     <value>{0}</value>
   </data>
   <data name="MenuEntry.Update" xml:space="preserve">
-    <value>Install the update</value>
+    <value>thermi {0} is out</value>
   </data>
   <data name="MenuEntry.Exit" xml:space="preserve">
     <value>Exit thermi</value>
@@ -2787,6 +2787,9 @@
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Updates come with the system's updates</value>
   </data>
+  <data name="WindowText.UpdatesReleased" xml:space="preserve">
+    <value>thermi {0} is out</value>
+  </data>
   <data name="WindowText.UpdatesBeta" xml:space="preserve">
     <value>{0} · Beta channel</value>
   </data>
@@ -3297,6 +3300,9 @@
   <data name="KeptFromEnd.NotYours" xml:space="preserve">
     <value>Another user's or an administrator's</value>
   </data>
+  <data name="KeptFromEnd.ServesAnApp" xml:space="preserve">
+    <value>Ends with the app it serves</value>
+  </data>
   <data name="KeptFromEnd.Raised" xml:space="preserve">
     <value>thermi runs as administrator or root</value>
   </data>
@@ -3323,6 +3329,9 @@
   </data>
   <data name="SystemMonitor.SystemMonitor" xml:space="preserve">
     <value>Open the system monitor</value>
+  </data>
+  <data name="ProcessText.ProcessesYours" xml:space="preserve">
+    <value>Your programs</value>
   </data>
   <data name="ProcessText.ProcessesKept" xml:space="preserve">
     <value>The system's and other users'</value>

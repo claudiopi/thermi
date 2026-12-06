@@ -218,19 +218,21 @@ public sealed partial class PackageTests
         await mac.WriteSettingsAsync(ThermiConfig.New with { Overlays = [.. overlays.Select(at => OverlayConfig.First with { Position = at })] }, cancel);
         var first = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["--trace"]);
         await Traced.FirstAsync(first.Error, Traced.Shown, cancel);
-        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
-        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
         var area = (main.X + 100, main.Y + 100, 300, 340);
         var shown = await Screen.CaptureAsync(session, area, cancel);
+        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
+        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
         // The service replaced the app, as it does, whole, here with the build's own app copied anew, which a process tells
-        // apart as another; the overlay waits for the window to close, then for a quiet moment, with no input and nothing
-        // changing on screen, and hands over to the app in place, which writes its lines where the first wrote.
+        // apart as another; the overlay waits for the window to close and hands over to the app in place right after, which
+        // writes its lines where the first wrote, though the person just moved the pointer: well within the three minutes
+        // without input a version ready waits for on Windows.
         Replace(installed, Built.App);
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
+        await Input.MoveAsync(session, main.X + 100, main.Y + 250, cancel);
         window.Kill();
-        await first.WaitForExitAsync(cancel);
+        await first.WaitForExitAsync(cancel).WaitAsync(Bound.Line, TimeProvider.System, cancel);
         var handedOver = await PidsAsync(session, installed, cancel);
         await Traced.NextAsync(first.Error, Traced.Shown, cancel);
         var after = await Screen.CaptureAsync(session, area, cancel);
@@ -291,11 +293,11 @@ public sealed partial class PackageTests
 
     private sealed record AppZip(string Path, long Size, string Sha);
 
-    // The build's app, as the person installed it, in the session's own Applications.
-    private static async Task<string> InstallAsync(OwnSession session, CancellationToken cancel)
+    // The build's app, or another the build made, as the person installed it, in the session's own Applications.
+    private static async Task<string> InstallAsync(OwnSession session, CancellationToken cancel, string? app = null)
     {
         var installed = Path.Combine(Directory.CreateDirectory(Path.Combine(session.Home, "Applications")).FullName, "thermi.app");
-        var copied = await session.RunAsync("ditto", [Built.App, installed], cancel: cancel);
+        var copied = await session.RunAsync("ditto", [app ?? Built.App, installed], cancel: cancel);
         return copied.Exit == 0 ? installed : throw new InvalidOperationException($"ditto copied no app: {copied.Error}");
     }
 

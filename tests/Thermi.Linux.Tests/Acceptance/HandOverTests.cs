@@ -37,7 +37,7 @@ public sealed class HandOverTests
         await InstallAsync(session, Built.Newer, installed, replace: true, cancel);
 
         // Every overlay hidden is a quiet moment, as the person cannot see them change; the idle time's is Core's rule's.
-        var state = new MenuState(false, false, ServiceState.Running, null, [], false);
+        var state = new MenuState(false, false, ServiceState.Running, null, []);
         var rows = Menus.OfOverlay(config, 0, state, config.Overlays[0].Items[0].Id);
         await OverlayTests.OpenMenuAsync(desktop, cancel);
         await Accessible.ChooseAsync(desktop, OverlayTests.IndexOf(rows, MenuEntry.HideOverlays), cancel);

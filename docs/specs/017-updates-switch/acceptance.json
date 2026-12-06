@@ -1,0 +1,82 @@
+{
+  "spec": "017-updates-switch",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R5", "R6", "R9", "R10"],
+      "description": "Given what each OS keeps, for a table of facts (Windows' install value with and without a policy; a build with no update channel; a Mac's state and an app the person cannot write; Linux's repository files in every state; the AUR), when the switch's state is made, then the switch is on or off, changeable or not, with the reason where it is not.",
+      "check": "TheUpdatesSwitchReadsEachOs",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R1", "R2", "R4"],
+      "description": "Given the window with automatic updates on, when the person turns the switch off and cancels, then off and confirms, then off with the OS's prompt cancelled, then the dialog shows before anything changes, Cancel and Esc leave it on, the confirmed change reaches the bridge, and the cancelled prompt puts the switch back with its reason.",
+      "check": "TurningAutomaticUpdatesOffAsksFirst",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R5"],
+      "description": "Given a switch the bridge says cannot change, when the person clicks it or presses Space on it, then it stays as it was, grayed out, with its reason as its line, and nothing reaches the bridge.",
+      "check": "AGrayedUpdatesSwitchSaysWhy",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R3"],
+      "description": "Given a host of each OS whose change succeeds, when the page turns automatic updates on, then the Windows and Mac hosts are asked for a check right after, within About's once-a-minute limit, and the Linux host is asked for none.",
+      "check": "TurningUpdatesOnChecksWhereThermiChecks",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R4", "R7"],
+      "description": "Given a machine install and a per-user one on a desktop of the tests' own, for a table of changes (the elevated mode's updates-off and updates-on; a refused UAC prompt; a per-user change), when the switch turns off and on, then the machine's value is written only by the elevated mode, with nothing else under its key, the per-user value with no prompt, and a refused prompt changes nothing.",
+      "check": "TheUpdatesSwitchWritesTheInstallsChoice",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R8", "R9"],
+      "description": "Given automatic updates turned off with a check due, a version on offer and a version already ready, when the Windows service, the user's host or the Mac's service takes its next step, at its start, at a quiet moment or at its timer, then none checks, downloads or switches, and turned on again each takes its step at once.",
+      "check": "OffUpdatesTakeNoStep",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R10"],
+      "description": "Given thermi's apt sources and dnf repo files, for a table of files (as the package writes them; with lines a person added; already on or off; with the beta channel), when one is turned on or off, then only its Enabled or enabled line changes, and the drop-in is written or deleted with the apt one.",
+      "check": "TheRepositoryFileTurnsOnAndOff",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R4", "R11"],
+      "description": "Given a stand-in pkexec in the test's own session, for a table of prompts (a password given; a cancelled prompt; a refusal; no polkit agent), when the Linux window turns the switch off, then the verb ran with off alone on the first, and the others put the switch back, each with its reason, the last told from a refusal by pkexec's stderr; and thermi-sensors updates with any other argument writes nothing and fails with a code other than 126 or 127.",
+      "check": "TheUpdatesVerbRunsBehindPkexec",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R10", "R12"],
+      "description": "Given Debian, Ubuntu and Fedora containers with thermi's package installed from a repository of the test's own, and on Debian and Ubuntu one more with 0.9.4's repository on and no drop-in, when the package is upgraded, updates are turned off, the next version is installed by hand, they are turned on again and the package is removed, then the first install wrote the repository on with Debian's and Ubuntu's drop-in, the upgrade from 0.9.4 added the drop-in, the upgrade while off left the repository off with no drop-in, the system's updater, probed with unattended-upgrade --dry-run -d on Debian and Ubuntu and dnf check-upgrade on Fedora, offered no version while off and the next once on, and the removal deleted the drop-in.",
+      "check": "TheUpdatesSwitchSurvivesAnUpgrade",
+      "passes": false
+    },
+    {
+      "id": "A10",
+      "covers": ["R13"],
+      "description": "Given the switch on, off, under a policy and with nothing to turn, when an agent asks status, then autoUpdates says on, off, the policy's word or null, the answer validates against the grown schema, and no command or tool sets it.",
+      "check": "StatusSaysWhetherUpdatesAreAutomatic",
+      "passes": false
+    },
+    {
+      "id": "A11",
+      "covers": ["R14"],
+      "description": "Given a build with no update channel that names thermi's releases, for a table of sources (Windows' install value; a Mac's state; Linux's updates.json), when the switch is off and then on, then spec 016's notice asks nothing and hides what it found while off, and asks at its next time once on, with no environment variable or default deciding it.",
+      "check": "TheSwitchTurnsTheNewVersionNoticeOff",
+      "passes": false
+    }
+  ]
+}

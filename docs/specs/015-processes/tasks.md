@@ -1,6 +1,6 @@
 # 015-processes: Tasks
 
-**Status**: approved by a person on 2026-12-04. Progress: 3 of 9 tasks. Current block: B3, B4 and B5. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
+**Status**: approved by a person on 2026-12-04. Progress: 4 of 9 tasks. Current block: B3, B4 and B5. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
 
 Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests.
 
@@ -18,15 +18,15 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B4. The page
 
-- [ ] T4. The settings window's "Busiest processes" page, its texts in English and Spanish, sorted by a column's header, the person's apart from what they may not end, a shell's processes joined in a row that opens, End and End all with a dialog; `BusiestClick`'s wait for the double-click time; "Processes…" in thermi's menu and each overlay's, and the page's button to the OS's own monitor; `thermi settings --processes` (R1, R2, R5, R6, R9). Left: A3's test, past its skip.
-- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). Left: A4's and A5's tests, past their skips, each opening the OS's monitor from the page; A4's also proves the window the overlay's unit starts gets none of the unit's `NOTIFY_SOCKET` or watchdog variables, which the menu's monitor proved before.
+- [x] T4. The settings window's "Busiest processes" page, its texts in English and Spanish, sorted by a column's header, the person's apart from what they may not end, a shell's processes joined in a row that opens, End and End all with a dialog; `BusiestClick`'s wait for the double-click time; "Processes…" in thermi's menu and each overlay's, and the page's button to the OS's own monitor; `thermi settings --processes` (R1, R2, R5, R6, R9). A3 proves it on Windows from the overlay's clicks and menus to what answers the window's bridge, on Windows' own processes; what needs the real WebView2 window, the page drawn with its dialog, and Task Manager started from the page, is left to `docs/RELEASES.md`'s "The busiest processes".
+- [ ] T5. Each host opens it from a pill's click and its menus: Windows, Linux and a Mac (R1, R5, R15). A5 proves it on a Mac from the CPU pill's click to the page's side on the Mac's own processes; the Mac's "Processes…" in thermi's menus, and the page's button naming and opening Activity Monitor, which System Events never reads on a page that draws its rows again each second, are left to `docs/RELEASES.md`'s "The busiest processes". Left: A4's test, past its skip, opening the OS's monitor from the page; it also proves the window the overlay's unit starts gets none of the unit's `NOTIFY_SOCKET` or watchdog variables, which the menu's monitor proved before.
 
 ## B5. The agents
 
-- [ ] T6. `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
+- [ ] T6. After 0.9.4, as the owner decided on 2026-12-05 (spec's "The agents"). `thermi-cli top` and `end`, their MCP tools, schemas and refusals in R12's order, `--pid`, `mayEnd` false raised or remote, the ends and refused ones in `thermi-agents.log` and the window's last changes, `agentsEnd` in the settings and `ConfigFields`, one check that refuses an agent's write turning it on, `undo` and `redo` too, and the page's switch (R11–R14).
 
 ## B6. Checks and docs
 
 - [ ] T7. `docs/RELEASES.md`'s "The busiest processes" run on each OS, with a screen reader, and "Costs at rest" with the page opened and closed (R2, R10, R15).
-- [ ] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map.
+- [ ] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map. Left: `docs/agents/README.md`'s `top`, `end` and the switch, with T6; the page's in `docs/PRIVACY.md`, `docs/ARCHITECTURE.md` and `AGENTS.md`'s map are done.
 - [x] T9. ADR 0039 accepted, this spec `approved` with T1's tests, and its budget set.

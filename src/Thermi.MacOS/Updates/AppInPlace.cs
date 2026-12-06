@@ -9,34 +9,19 @@ namespace Thermi.MacOS.Updates;
 /// process runs from an app swapped away and hands over to the one in place. An app gone from its path, as one dragged to
 /// the Bin, is no app to hand over to.
 /// </summary>
-internal sealed class AppInPlace(string program, TimeProvider time)
+internal sealed class AppInPlace(string program)
 {
     private readonly (int Device, ulong Node)? _started = Paths.Identity(program);
-    private long? _seen;
 
-    public static AppInPlace OfThisProcess(TimeProvider time) => new(NSBundle.MainBundle.ExecutablePath ?? Environment.ProcessPath ?? "", time);
+    // The app's own program, which a running app always has.
+    public static AppInPlace OfThisProcess() => new(NSBundle.MainBundle.ExecutablePath!);
 
     /// <summary>The path this process's program was started from, which names the program in place now.</summary>
     public string Program => program;
 
     /// <summary>The app's bundle, two folders above its program in <c>Contents/MacOS</c>.</summary>
-    public string Bundle => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(program))) ?? program;
+    public string Bundle => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(program))!)!;
 
-    /// <summary>How long ago this process first saw another program at its path, or null while it is its own.</summary>
-    public TimeSpan? SinceSwap
-    {
-        get
-        {
-            if (_started is null || Paths.Identity(program) is not { } now || now == _started)
-            {
-                _seen = null;
-                return null;
-            }
-
-            _seen ??= time.GetTimestamp();
-            return time.GetElapsedTime(_seen.Value);
-        }
-    }
-
-    public bool Swapped => SinceSwap is not null;
+    /// <summary>Whether another program is at this process's path now, the one the service swapped in.</summary>
+    public bool Swapped => Paths.Identity(program) is { } now && now != _started;
 }

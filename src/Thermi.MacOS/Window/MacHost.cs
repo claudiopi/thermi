@@ -149,7 +149,10 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
         }
     }
 
-    public void Open(string target, ILogger log)
+    public void Open(string target, ILogger log) => OpenTarget(target, log);
+
+    /// <summary>Opens a page or a file as the Mac's default app for it does, and logs one it would not.</summary>
+    public static void OpenTarget(string target, ILogger log)
     {
         using var url = target.Contains("://", StringComparison.Ordinal) ? new NSUrl(target) : NSUrl.FromFilename(target);
         if (!NSWorkspace.SharedWorkspace.OpenUrl(url))

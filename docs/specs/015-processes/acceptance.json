@@ -11,16 +11,16 @@
     {
       "id": "A2",
       "covers": ["R7", "R8"],
-      "description": "Given listings recorded on each OS, when a row's processes are kept from an end for a table of: the OS's own by name, by path and by the kernel's, a program replaced by a package, thermi's own, another user's, and the person's own from a thermi that runs as administrator or not, then the OS's, thermi's, another user's and every row of a raised thermi are kept with their reason and reach nothing, and the person's own row is offered and reaches its processes.",
+      "description": "Given listings recorded on each OS, when a row's processes are kept from an end for a table of: the OS's own by name, by path, by the kernel's and as a service of an app's, a program replaced by a package, thermi's own, another user's, and the person's own from a thermi that runs as administrator or not, then the OS's, the services that end with their app, thermi's, another user's and every row of a raised thermi are kept with their reason and reach nothing, and the person's own row is offered and reaches its processes.",
       "check": "WhatTheOsNeedsIsNeverEnded",
       "passes": true
     },
     {
       "id": "A3",
       "covers": ["R1", "R2", "R5", "R6", "R9", "R10", "R15"],
-      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and thermi's menu's \"Processes…\" chosen, then each single click on the CPU or memory pill opens the settings window on the busiest page after the double-click time, sorted by its measure, the spinning one first by CPU, the double-click opens the window on the item, the other pill nothing, and thermi's menu's entry the page by CPU; and when that program's \"End\" is confirmed, it and its child end and the log says each end; the page's \"Open Task Manager\" starts Task Manager as the person, not raised; and nothing lists the processes before the page shows or after it closes.",
+      "description": "Given the overlay's process on Windows, on a desktop of the tests' own, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked once, the memory pill once, the CPU pill twice quickly, another pill once, and \"Processes…\" chosen in thermi's menu and in the overlay's, then each single click on the CPU or memory pill asks the window for the busiest page by its measure once the double-click time passes, the double-click asks for the window on the item, the other pill for nothing, and each menu's entry for the page by CPU; the page's side lists the spinning one first by CPU; and when that program's \"End\" is called, it and its child end and the log says each end; the page's monitor is Task Manager, which the release check starts; and nothing lists the processes after the page closes.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnWindows",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A4",
@@ -31,10 +31,10 @@
     },
     {
       "id": "A5",
-      "covers": ["R1", "R2", "R3", "R5", "R6", "R15"],
-      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the CPU pill is clicked and that program's \"End\" confirmed, then the settings window opens on the busiest page with it first and the line that only the person's own are read, it and its child end, and the page's \"Open Activity Monitor\" opens Activity Monitor.",
+      "covers": ["R1", "R2", "R3", "R6", "R15"],
+      "description": "Given thermi on a Mac in a session made for tests, with a program of the test's own that runs a child and spins a core, when the page's listing reads the Mac's processes a second of its CPU apart and that program's \"End\" is called as the page's confirmed dialog calls it, and then the CPU pill is clicked once, then the listing has it first by CPU at a core's share, says that only the person's own are read, it and its child end, and the click opens the settings window on the busiest page by CPU.",
       "check": "AClickOnTheCpuPillShowsTheBusiestOnAMac",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",

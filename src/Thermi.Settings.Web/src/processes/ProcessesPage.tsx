@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useState } from 'react';
 import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView, SystemMonitor } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
-import { Button, Card, Dialog, Icon } from '../kit';
+import { Button, Card, Dialog, Icon, Tabs } from '../kit';
 import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
 import './processes.css';
@@ -52,6 +52,7 @@ const keptKeys: Record<NonNullable<ProgramView['kept']>, TextKey> = {
   'os-needs': 'KeptFromEnd.OsNeeds',
   thermi: 'KeptFromEnd.Thermi',
   'not-yours': 'KeptFromEnd.NotYours',
+  'serves-an-app': 'KeptFromEnd.ServesAnApp',
   raised: 'KeptFromEnd.Raised',
 };
 
@@ -191,7 +192,7 @@ function ProgramTable(props: {
     >
       <button type="button" className="t-proc-sort" aria-pressed={sort === by} onClick={() => onSort(by)}>
         {t(key)}
-        <Icon name="arrowDown" className="t-proc-arrow" />
+        <Icon name={by === 'name' ? 'arrowUp' : 'arrowDown'} className="t-proc-arrow" />
       </button>
     </th>
   );
@@ -230,6 +231,47 @@ function ProgramTable(props: {
   );
 }
 
+/**
+ * The person's programs, and on a tab beside them those kept from an end, with why; one list without tabs where the other is
+ * empty, as every program is kept while thermi runs raised.
+ */
+function ProgramTabs(props: { view: ProcessView; sort: ProgramSort; onSort: (sort: ProgramSort) => void; onEnd: (program: ProgramView) => void }) {
+  const t = useText();
+  const { view, sort, onSort, onEnd } = props;
+  const [tab, setTab] = useState<'yours' | 'kept'>('yours');
+  const both = view.programs.length > 0 && view.kept.length > 0;
+  const kept = view.programs.length === 0 || (both && tab === 'kept');
+  // Raised, every program is kept for that alone, which the raised line says, not the kept ones' why.
+  const apart = kept && !view.raised;
+  return (
+    <>
+      {both && (
+        <div className="t-proc-tabs">
+          <Tabs
+            label={t('ProcessText.ProcessesPage')}
+            choices={[
+              { value: 'yours', text: t('ProcessText.ProcessesYours') },
+              { value: 'kept', text: t('ProcessText.ProcessesKept') },
+            ]}
+            value={tab}
+            onChange={(next) => setTab(next === 'kept' ? 'kept' : 'yours')}
+          />
+        </div>
+      )}
+      {apart && <p className="t-subtitle">{t('ProcessText.ProcessesKeptHint')}</p>}
+      <ProgramTable
+        label={t(apart ? 'ProcessText.ProcessesKept' : 'ProcessText.ProcessesPage')}
+        programs={kept ? view.kept : view.programs}
+        sort={sort}
+        onSort={onSort}
+        onEnd={onEnd}
+      />
+      {!kept && view.ownOnly && <p className="t-subtitle">{t('ProcessText.ProcessesOwnOnly')}</p>}
+      {view.raised && <p className="t-subtitle">{t('ProcessText.ProcessesRaised')}</p>}
+    </>
+  );
+}
+
 // Each OS's own monitor, as its OS names it.
 const monitorTexts: Record<SystemMonitor, TextKey> = {
   'task-manager': 'SystemMonitor.TaskManager',
@@ -253,9 +295,9 @@ function useSystemMonitor(): SystemMonitor | null {
 }
 
 /**
- * The busiest programs, read again each second while the page shows, by CPU or by memory: the person's, each with its
- * End, which a dialog asks first, and apart those kept from an end. Leaving the page lets go of what C# kept to measure the
- * next second from.
+ * Every program, read again each second while the page shows, by CPU, by memory or by name: the person's, each with its
+ * End, which a dialog asks first, and on a tab of their own those kept from an end. Leaving the page lets go of what C# kept
+ * to measure the next second from.
  */
 export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const t = useText();
@@ -304,18 +346,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
       {view === undefined ? null : view === null ? (
         <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>
       ) : (
-        <>
-          <ProgramTable label={t('ProcessText.ProcessesPage')} programs={view.programs} sort={sort} onSort={setSort} onEnd={setEnding} />
-          {view.ownOnly && <p className="t-subtitle">{t('ProcessText.ProcessesOwnOnly')}</p>}
-          {view.raised && <p className="t-subtitle">{t('ProcessText.ProcessesRaised')}</p>}
-          {view.kept.length > 0 && (
-            <section className="t-proc-part">
-              <h3 className="t-proc-part-title">{t('ProcessText.ProcessesKept')}</h3>
-              <p className="t-subtitle">{t('ProcessText.ProcessesKeptHint')}</p>
-              <ProgramTable label={t('ProcessText.ProcessesKept')} programs={view.kept} sort={sort} onSort={setSort} onEnd={setEnding} />
-            </section>
-          )}
-        </>
+        <ProgramTabs view={view} sort={sort} onSort={setSort} onEnd={setEnding} />
       )}
       <Dialog
         open={ending !== null}

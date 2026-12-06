@@ -89,18 +89,14 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
 
     /// <summary>
     /// The item's chart: its meter's, or without a meter its own reading's with no lines; null for a reading that is no
-    /// number to draw, or a meter of a type that has no chart. It reaches back through the history where one is kept: not on
-    /// a Mac, whose overlay records none.
+    /// number to draw, or a meter of a type that has no chart. It reaches back through the history where its meter is recorded.
     /// </summary>
     public ChartView? Chart(string id, ValueFormat format) =>
         Find(editor.Config, id) is var (item, _) && TenMinutes(item, format) is { } drawn ? drawn with { Spans = Spanned(id) is not null } : null;
 
-    /// <summary>
-    /// The item and its overlay when its chart reaches back through the history: an item with a chart, whose meter the history
-    /// records, not on a Mac, whose overlay records none; else null.
-    /// </summary>
+    /// <summary>The item and its overlay when its chart reaches back through the history; else null.</summary>
     public (ItemConfig Item, OverlayConfig Overlay)? Spanned(string id) =>
-        host.Desktop.Os != HostOs.MacOS && Find(editor.Config, id) is var (item, overlay) && ArchiveMeter.Of(item, overlay) is not null
+        Find(editor.Config, id) is var (item, overlay) && ArchiveMeter.Of(item, overlay) is not null
         && Charted(item) is not null
             ? (item, overlay)
             : null;
@@ -153,8 +149,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
 
     /// <summary>
     /// The item's chart over a span of the history, with the lines, title and push of its ten minutes: its line each
-    /// period's average and its band each one's lowest to highest, as <paramref name="read"/> gives them for the item and its
-    /// overlay, its range over them; null for an item with no chart, or none from the history.
+    /// period's average, its band each one's lowest to highest; null for an item with no chart, or none from the history.
     /// </summary>
     public ChartView? Archived(string id, ValueFormat format, Func<ItemConfig, OverlayConfig, ArchivedSpan?> read) =>
         Chart(id, format) is { Spans: true } now
@@ -326,7 +321,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
         : meter.Sensor is { } sensor && SensorMap.Find(readings.Known(sensors.Latest), sensor) is { } read && SensorMap.DeviceOf(read) == DeviceKind.Cpu;
 }
 
-/// <summary>How a span of the history's chart says its values: in the unit shown, a summary as the ten minutes' numbers say theirs.</summary>
+/// <summary>How a chart, of ten minutes or a span of the history, says its values: in the unit shown.</summary>
 internal readonly record struct Said(SensorKind Kind, ValueFormat Format)
 {
     public string Of(double value, bool units = true) => ReadingFormatter.Format(Kind, value, Format, units);
