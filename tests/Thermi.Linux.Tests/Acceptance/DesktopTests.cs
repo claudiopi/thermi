@@ -183,9 +183,12 @@ public sealed partial class DesktopTests
         var thermi = await desktop.ShowThermiAsync([], cancel);
         if (asks is not null)
         {
-            // The portal asks the person once; its dialog's default button allows it, once the dialog is in front.
+            // The portal asks the person once; its dialog's default button allows it, once the dialog is in front. A press
+            // before thermi hears the answer reaches no one, as the desktop binds the hotkeys only as it answers.
+            var taken = Traced.NextAsync(thermi.Error, Traced.HotkeysTaken, cancel);
             await asks;
             await desktop.Input.PressAsync("Return", cancel);
+            await taken;
         }
 
         var before = await Settings.ReadAsync(desktop.Session, cancel);

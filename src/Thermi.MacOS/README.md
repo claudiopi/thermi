@@ -15,7 +15,8 @@
 | `Overlay/Pointer` | The pointer's gestures on the panels, its moves anywhere, a drag's ghost and snap marks, Esc while a press holds, and what tells that the system took the pointer away. |
 | `Overlay/Tips` | The values' tooltips, each in a panel of its own above the overlay. |
 | `Painting` | The overlay's painter on CoreGraphics and CoreText, thermi's mark, its snap marks, and the picture they paint on. |
-| `Processes` | The busiest processes: the person's own, as libproc lists them, their end, and each program's icon and name as the Finder shows them. |
+| `Processes` | The busiest processes: each program's icon and name as the Finder shows them, and Activity Monitor; their listing and end, the person's own as libproc tells them, are `thermi-cli`'s, built in from `src/Thermi.MacOS.Cli/Processes`. |
+| `Updates` | The hand-over to the app the service swapped in under a running thermi (`docs/adr/0036-mac-updates-that-go-back.md`): the overlay's, once no window or drag holds it, through launchd's agent or a start of its own, and About's line, its check by the app's service, and Restart to update. |
 | `Window` | `thermi settings`: one window per person, with the page in WKWebView, served from the files embedded in thermi, its menu bar, and the bridge's host on a Mac: the Mac's look, the person's agents, which start the overlay and the service with no prompt, Open at login, AppKit's clipboard and file panels, and the Mac's fixes: `thermi-cli` linked onto the `PATH` (`docs/adr/0037-macos-second-round.md`) and notifications turned on again. |
 
 Points are thermi's pixels on a Mac, from the main monitor's top left, as the window server lists windows; each monitor's backing scale is the painter's, so a Retina monitor shows the overlay sharp. One overlay runs per person: it holds a lock beside the settings, and writes there the monitors it places the overlays on, which `thermi-cli monitors` reads.

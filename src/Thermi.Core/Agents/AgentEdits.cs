@@ -75,14 +75,12 @@ public static class AgentEdits
             LookEdit => throw new AgentInputException("A saved look is worn with the look command."),
             ThermiFieldEdit { Field: "agents" } access when Choice<AgentAccess>(access.Value) == AgentAccess.Change =>
                 config => ConfigEdits.Refuse(config, Refusal.AgentsOnlyByPerson),
-            ThermiFieldEdit { Field: "history" } history when Choice<HistoryMode>(history.Value) == HistoryMode.On =>
-                config => ConfigEdits.Refuse(config, Refusal.HistoryOnlyByPerson),
             _ when PageEdits.Elsewhere(edit) => throw new AgentInputException($"A meter's lines are set at once with the {Threshold} edit."),
             _ => PageEdits.Of(edit, snapshot, texts, altGrKeys, os),
         };
 
     // The choice the edit would set, as the window's edit reads it, in any case or spacing, null its default: only a person
-    // lets agents change the settings or turns the history on. A value it cannot read is left for the edit to refuse.
+    // lets agents change the settings. A value it cannot read is left for the edit to refuse.
     private static T? Choice<T>(JsonElement value)
         where T : struct, Enum
     {

@@ -48,8 +48,9 @@ internal sealed record HotkeyHost(Settings Settings, OverlayVisibility Visibilit
 /// The four hotkeys of the settings, taken on the desktop each time they change, and what each does when pressed, as on
 /// Windows (<see cref="HotkeyPresses"/>). One that another program holds is refused: thermi logs it, and under
 /// <c>--trace</c> says <c>hotkey-refused</c> with its role as the settings name it; a desktop that refuses them all says
-/// <c>hotkeys-refused</c>, and so to the window too (<see cref="HotkeyFailures.DesktopRefused"/>). One take runs at a time,
-/// the next once it is done, and a portal's dialog is waited on for <see cref="Answer"/> at most.
+/// <c>hotkeys-refused</c>, and so to the window too (<see cref="HotkeyFailures.DesktopRefused"/>); and <c>hotkeys-taken</c>
+/// once the settings' last hotkeys are taken or refused. One take runs at a time, the next once it is done, and a portal's
+/// dialog is waited on for <see cref="Answer"/> at most.
 /// </summary>
 internal sealed class DesktopHotkeys : IDisposable
 {
@@ -122,6 +123,8 @@ internal sealed class DesktopHotkeys : IDisposable
         {
             _taking = false;
         }
+
+        _host.Trace.Write(TraceEvents.HotkeysTaken);
     }
 
     private async Task TakeAsync(HotkeysConfig? hotkeys)

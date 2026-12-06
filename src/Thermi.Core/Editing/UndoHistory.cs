@@ -75,6 +75,7 @@ public enum ChangedField
     FpsApps,
     Mirror,
     History,
+    AgentsEnd,
 }
 
 /// <summary>The texts that tell a step: on the Undo and Redo buttons, and after an undo.</summary>

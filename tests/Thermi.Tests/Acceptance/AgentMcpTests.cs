@@ -19,9 +19,9 @@ namespace Thermi.Tests.Acceptance;
 /// </summary>
 public sealed class AgentMcpTests : IDisposable
 {
-    private static readonly string[] ReadOnly = ["status", "read", "sensors", "config", "monitors", "apps", "looks", "preview", "history"];
+    private static readonly string[] ReadOnly = ["status", "read", "sensors", "config", "monitors", "apps", "looks", "preview", "history", "top"];
 
-    private static readonly string[] Changing = ["edit", "look", "find_cpu_fan", "start_with_windows", "undo", "redo", "report"];
+    private static readonly string[] Changing = ["edit", "look", "find_cpu_fan", "start_with_windows", "undo", "redo", "report", "end"];
 
     private readonly AgentRig _rig = new();
 
@@ -40,7 +40,7 @@ public sealed class AgentMcpTests : IDisposable
                 tools.Where(tool => tool.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(tool => tool.Name).Order(StringComparer.Ordinal));
             // Destructive where undo cannot take it back; a hint left out means destructive, so every other tool says it is not.
             Assert.Equal(
-                ["edit", "look", "start_with_windows"],
+                ["edit", "end", "look", "start_with_windows"],
                 tools.Where(tool => tool.ProtocolTool.Annotations?.DestructiveHint != false).Select(tool => tool.Name).Order(StringComparer.Ordinal));
             Assert.Equal(
                 ReadOnly.Append("start_with_windows").Order(StringComparer.Ordinal),

@@ -58,6 +58,12 @@ public enum WindowText
     UpdatesChecking,
     UpdatesCheckedNow,
     UpdatesBeta,
+
+    /// <summary>A Mac's: its app is in place in a version this process is not, which it restarts into at a quiet moment.</summary>
+    UpdatesInPlace,
+
+    /// <summary>A Mac's: the person may not replace the app, as when another account installed it.</summary>
+    UpdatesCannotReplace,
     RestartToUpdate,
     SourceCode,
     ReportProblem,

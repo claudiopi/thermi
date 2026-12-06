@@ -7,13 +7,14 @@ namespace Thermi.App.Overlay;
 /// <summary>
 /// The settings' changes as Linux's and the Mac's overlay hosts paint them: the window's live edits and the file's reads
 /// together at most each <see cref="Settings.Interval"/>, as spec 002 asks of an edit, and the events <c>--trace</c> owes for
-/// what a paint showed. <c>paint</c> runs on the caller's thread or on the timer's, so a host posts it to its main loop.
+/// what a paint showed, one <c>edit-applied</c> for each change saved, though one paint shows several. <c>paint</c> runs on
+/// the caller's thread or on the timer's, so a host posts it to its main loop.
 /// </summary>
 internal sealed class SettingsPaints(Action paint, TimeProvider time) : IDisposable
 {
     private readonly Throttle<bool> _changes = new(Settings.Interval, _ => paint(), time);
     private bool _loaded;
-    private bool _edit;
+    private int _edits;
     private bool _live;
     private bool _dropped;
     private bool _droppedOnSave;
@@ -25,7 +26,7 @@ internal sealed class SettingsPaints(Action paint, TimeProvider time) : IDisposa
     public void Changed(bool live = false)
     {
         _live |= live;
-        _edit |= !live && _loaded && !_droppedOnSave;
+        _edits += !live && _loaded && !_droppedOnSave ? 1 : 0;
         _loaded = true;
         _dropped |= !live && _droppedOnSave;
         _droppedOnSave &= live;
@@ -39,16 +40,16 @@ internal sealed class SettingsPaints(Action paint, TimeProvider time) : IDisposa
         _dropped |= !written;
     }
 
-    /// <summary>What --trace owes for the settings once a paint shows them, each said once.</summary>
+    /// <summary>What --trace owes for the settings once a paint shows them: each edit saved, and the rest once.</summary>
     public IEnumerable<string> Owed()
     {
         string[] owed =
         [
-            .. _edit ? [TraceEvents.EditApplied] : Array.Empty<string>(),
+            .. Enumerable.Repeat(TraceEvents.EditApplied, _edits),
             .. _live ? [TraceEvents.EditShown] : Array.Empty<string>(),
             .. _dropped ? [TraceEvents.Dropped] : Array.Empty<string>(),
         ];
-        (_edit, _live, _dropped) = (false, false, false);
+        (_edits, _live, _dropped) = (0, false, false);
         return owed;
     }
 

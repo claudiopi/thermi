@@ -73,6 +73,30 @@ public sealed class UpdateAskTests
         });
     }
 
+    // Spec 008's R3: a Mac's service swaps the app in at once, so a process whose app was swapped under it, for the version
+    // the service installed, offers to restart into it; an app the person may not replace says why, where a build updates.
+    [Theory] // Rows: each is one operand of OnMac's lines
+    [InlineData(false, false, "1.3.0", true, UpdateLineKind.NotUpdating)]
+    [InlineData(true, false, "1.3.0", true, UpdateLineKind.CannotReplace)]
+    [InlineData(true, true, "1.3.0", true, UpdateLineKind.InPlace)]
+    [InlineData(true, true, "1.3.0", false, UpdateLineKind.CheckedNow)]
+    [InlineData(true, true, "1.2.0", true, UpdateLineKind.CheckedNow)]
+    public void AboutOnAMacSaysWhatItsAppIs(bool built, bool replaceable, string installed, bool swapped, UpdateLineKind kind)
+    {
+        var policy = new UpdatePolicy(built, TurnedOff: false, Manifest.Stable);
+        var state = new UpdateState { Installed = ReleaseVersion.Parse(installed), Ready = ReleaseVersion.Parse("1.4.0"), LastSuccess = Now.AddSeconds(-5) };
+        var app = new MacApp(ReleaseVersion.Parse("1.2.0")!, swapped, replaceable);
+
+        var line = UpdateStatus.OnMac(policy, state, app, Now);
+
+        Assert.Equal((kind, kind == UpdateLineKind.InPlace), (line.Kind, line.Restart));
+        Assert.All(Texts.Languages, language =>
+        {
+            var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
+            Assert.Equal(kind == UpdateLineKind.InPlace, said.Contains(installed, StringComparison.Ordinal));
+        });
+    }
+
     // Once a minute, and at once with the clock set back.
     [Theory] // Rows: each is one operand of MayAsk; 59 and 60 s sit either side of the minute
     [InlineData(null, true)]

@@ -36,6 +36,13 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>The desktop gave none of the hotkeys: it has no way to give them, or the person said no.</summary>
     public const string HotkeysRefused = "hotkeys-refused";
 
+    /// <summary>
+    /// On Linux, the desktop answered for the settings' last hotkeys: it gave those it gave, refused the rest, or failed, which
+    /// the next paint asks again. From then a press of each it gave reaches thermi; on a portal's desktop, which asks the
+    /// person first, a press before its answer reaches no one.
+    /// </summary>
+    public const string HotkeysTaken = "hotkeys-taken";
+
     /// <summary>A hold lifted a pill or an item, which shows where the pointer carries it.</summary>
     public const string Lifted = "lifted";
 

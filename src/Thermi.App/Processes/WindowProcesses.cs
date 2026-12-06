@@ -9,7 +9,7 @@ namespace Thermi.App.Processes;
 /// two reads it keeps only the last listing, whose CPU times the next is measured from, and lets it go when the page says
 /// it is done, or when it is too old to measure from.
 /// </summary>
-internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log)
+internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log)
 {
     // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
@@ -80,27 +80,7 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
             return null;
         }
 
-        return rows.Sum(row => End(processes, row, now));
-    }
-
-    private int End(IProcesses from, BusyProgram program, ProcessListing now)
-    {
-        var plan = ProgramEnd.Plan(program, now, from.Os, Environment.ProcessId);
-        var outcomes = new List<EndOutcome>(plan.Reach.Count);
-        foreach (var process in plan.Reach)
-        {
-            Ending(log, program.Name, process.Id);
-            var outcome = from.End(process);
-            Ended(log, program.Name, process.Id, outcome);
-            outcomes.Add(outcome);
-        }
-
-        if (plan.Left > 0)
-        {
-            Left(log, program.Name, plan.Left);
-        }
-
-        return ProgramEnd.NotEnded(plan, outcomes);
+        return rows.Sum(row => ProgramEnding.End(processes, row, now, Environment.ProcessId, log).NotEnded);
     }
 
     /// <summary>The OS's own monitor of its processes, none where thermi lists none or the OS has none.</summary>
@@ -127,13 +107,4 @@ internal sealed partial class WindowProcesses(IProcesses? processes, TimeProvide
         var icon = file?.Icon is { } png ? "data:image/png;base64," + Convert.ToBase64String(png) : null;
         return _faces[of] = new ProgramFace(icon, ProgramFace.TitleOf(file?.Title, of));
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Ending {Program}'s process {Id}")]
-    private static partial void Ending(ILogger logger, string program, int id);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Program}'s process {Id}: {Outcome}")]
-    private static partial void Ended(ILogger logger, string program, int id, EndOutcome outcome);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} of {Program}'s processes were left running: replaced since listed, or never ended")]
-    private static partial void Left(ILogger logger, string program, int count);
 }
