@@ -10,11 +10,12 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install, notices and CI's plan scripts, the CI's
-# workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
+# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan and release's gates
+# and plan scripts, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
 $windowsReads = @(
-    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'src/Thermi.Installer/*.bmp', 'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*',
-    'docs/images/thermi-*.png', '.github/workflows/ci.yml'
+    'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'scripts/release-gates.ps1', 'scripts/release-plan.ps1',
+    'src/Thermi.Installer/*.bmp',
+    'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*', 'docs/images/thermi-*.png', '.github/workflows/ci.yml'
 )
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
 # is, the Vulkan layer, which thermi's Linux build compiles, the levers' script, the script that packs what they install
