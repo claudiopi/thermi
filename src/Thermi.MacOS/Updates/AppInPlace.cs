@@ -13,14 +13,15 @@ internal sealed class AppInPlace(string program)
 {
     private readonly (int Device, ulong Node)? _started = Paths.Identity(program);
 
-    public static AppInPlace OfThisProcess() => new(NSBundle.MainBundle.ExecutablePath ?? Environment.ProcessPath ?? "");
+    // The app's own program, which a running app always has.
+    public static AppInPlace OfThisProcess() => new(NSBundle.MainBundle.ExecutablePath!);
 
     /// <summary>The path this process's program was started from, which names the program in place now.</summary>
     public string Program => program;
 
     /// <summary>The app's bundle, two folders above its program in <c>Contents/MacOS</c>.</summary>
-    public string Bundle => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(program))) ?? program;
+    public string Bundle => Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(program))!)!;
 
     /// <summary>Whether another program is at this process's path now, the one the service swapped in.</summary>
-    public bool Swapped => _started is { } started && Paths.Identity(program) is { } now && now != started;
+    public bool Swapped => Paths.Identity(program) is { } now && now != _started;
 }

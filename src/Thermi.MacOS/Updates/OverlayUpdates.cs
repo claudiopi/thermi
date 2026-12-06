@@ -66,18 +66,14 @@ internal sealed partial class OverlayUpdates(ILogger log)
 
     /// <summary>
     /// Asks launchd to start the overlay's agent again, from the app in place: it ends the agent's overlay with SIGTERM,
-    /// which ends it as Exit thermi does, and starts one where none runs. Why it could not, or null.
+    /// which ends it as Exit thermi does, and starts one where none runs; what refused it goes to <paramref name="log"/>.
     /// </summary>
-    public static async Task<string?> RestartAgentAsync()
+    public static async Task RestartAgentAsync(ILogger log)
     {
-        try
+        var (exit, said) = await Launchctl.RunAsync(["kickstart", "-k", $"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}"], CancellationToken.None);
+        if (exit != 0)
         {
-            var (exit, said) = await Launchctl.RunAsync(["kickstart", "-k", $"{Launchctl.GuiDomain}/{LaunchAgents.OverlayLabel}"], CancellationToken.None);
-            return exit == 0 ? null : said.Trim();
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-        {
-            return ex.Message;
+            NotHandedOver(log, LaunchAgents.OverlayLabel, said.Trim());
         }
     }
 
@@ -85,20 +81,12 @@ internal sealed partial class OverlayUpdates(ILogger log)
     {
         if (Environment.GetEnvironmentVariable(LaunchdJob) == LaunchAgents.OverlayLabel)
         {
-            _ = HandOverAgentAsync();
+            _ = RestartAgentAsync(log);
             return;
         }
 
         _startsSuccessor = true;
         OverlayHost.Stop();
-    }
-
-    private async Task HandOverAgentAsync()
-    {
-        if (await RestartAgentAsync() is { } why)
-        {
-            NotHandedOver(log, LaunchAgents.OverlayLabel, why);
-        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The service swapped thermi's app: the overlay hands over to it now")]
