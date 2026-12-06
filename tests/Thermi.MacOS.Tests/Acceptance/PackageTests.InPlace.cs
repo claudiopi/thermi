@@ -46,8 +46,9 @@ public sealed partial class PackageTests
         File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
+            // The page is looked at as soon as the window starts, before System Events knows its process or its window, as
+            // it may still not a moment after the window is key: the look waits for them.
             var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
-            await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
             // The window opens on the first item's page, and About is on the Settings page, which a person clicks in the list:
             // the window, just opened from a shell, is not yet the one keys go to, so ⌘, would reach no page. About is low in
