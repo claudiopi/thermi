@@ -47,7 +47,7 @@ public static class AgentRules
         null => null,
         KeptFromEnd.NotYours => Refusal.ProcessNotYours,
         KeptFromEnd.Raised => Refusal.RaisedReadsOnly,
-        KeptFromEnd.OsNeeds or KeptFromEnd.Thermi => Refusal.ProcessProtected,
+        KeptFromEnd.OsNeeds or KeptFromEnd.Thermi or KeptFromEnd.ServesAnApp => Refusal.ProcessProtected,
         _ => Refusal.ProcessProtected,
     };
 

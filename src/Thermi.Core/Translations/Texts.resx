@@ -3324,6 +3324,9 @@
   <data name="KeptFromEnd.NotYours" xml:space="preserve">
     <value>Another user's or an administrator's</value>
   </data>
+  <data name="KeptFromEnd.ServesAnApp" xml:space="preserve">
+    <value>Ends with the app it serves</value>
+  </data>
   <data name="KeptFromEnd.Raised" xml:space="preserve">
     <value>thermi runs as administrator or root</value>
   </data>

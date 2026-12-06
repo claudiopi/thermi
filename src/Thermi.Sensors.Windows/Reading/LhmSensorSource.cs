@@ -1,6 +1,7 @@
 using LibreHardwareMonitor.Hardware;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Service;
 
 namespace Thermi.Sensors.Windows.Reading;
@@ -122,6 +123,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         if (!_open)
         {
             await _threads.Run(_computer.Open, pins: true);
+            NvidiaPowerTopology.LeaveAll(_computer);
             _open = true;
             _rescans.Updated();
             _drives.Found();
