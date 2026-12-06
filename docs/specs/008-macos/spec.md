@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 125 .NET and 3 page cases, past the 93 approved for the rows bugs and reviews added and for A37 to A39, which came with the updater's watchdog and swap and the PATH's fix, and for the rows the second review added
+**Budget**: 127 .NET and 3 page cases, past the 93 approved for the rows bugs and reviews added and for A37 to A39, which came with the updater's watchdog and swap and the PATH's fix, and for the rows the second review added, and for A42 and A43, which Thermi approved on 2026-12-06 on the owner's behalf, for the owner's review
 
 thermi runs on Macs with Apple silicon, all of it but FPS: a service reads the sensors as the person, with no driver, no root and no privacy permission, the overlay stays above every window, on every Space and over full-screen apps, the menu bar takes the taskbar's place, the settings window is the same page as on Windows, `thermi-cli` and its MCP server answer agents as they do there, and the app updates itself as Chrome does. Many of the developers thermi is for leave their agents running on a Mac, often a Mac mini reached only over SSH, so the sensors and `thermi-cli` work there with no one signed in at its screen. How it is built, and why it runs as the person, is in `docs/adr/0021-macos.md`; why one step runs as root, linking `thermi-cli` onto the PATH behind macOS's prompt, is in `docs/adr/0037-macos-second-round.md`.
 
