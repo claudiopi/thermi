@@ -1,6 +1,6 @@
 # Releases and updates
 
-How a version of thermi reaches PCs, and the checks a person runs before each release. 0.9 goes out from a tag, with no updates: Windows' files unsigned, the Mac's app signed with thermi's Developer ID and notarized. The signed release, with its update channels, its apt and dnf repositories and the AUR, is built and tested, and waits for the owner's accounts and keys. Why it works this way is in `docs/adr/0008-updates.md`, on Linux in `docs/adr/0019-linux.md` and on a Mac in `docs/adr/0036-mac-updates-that-go-back.md`; what it must do is in `docs/specs/004-updates/spec.md`, `docs/specs/006-linux/spec.md` and `docs/specs/008-macos/spec.md`.
+How a version of thermi reaches PCs, and the checks a person runs before each release. A release goes out from a tag, with no updates yet: Windows' files signed with Certum's certificate on Living, the Mac's app signed with thermi's Developer ID and notarized. The release with its update channels, its apt and dnf repositories and the AUR, is built and tested, and waits for the owner's accounts and keys. Why it works this way is in `docs/adr/0008-updates.md`, on Linux in `docs/adr/0019-linux.md` and on a Mac in `docs/adr/0036-mac-updates-that-go-back.md`; what it must do is in `docs/specs/004-updates/spec.md`, `docs/specs/006-linux/spec.md` and `docs/specs/008-macos/spec.md`.
 
 ## How a release goes out today
 
