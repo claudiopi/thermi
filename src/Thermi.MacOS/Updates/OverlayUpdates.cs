@@ -13,19 +13,16 @@ namespace Thermi.MacOS.Updates;
 /// launchd's agent asks launchd to start its program again, which ends this one as at logout; a shell's overlay, as the
 /// tests' and <c>--trace</c>'s, ends and starts the program in place itself.
 /// </summary>
-internal sealed partial class OverlayUpdates
+internal sealed partial class OverlayUpdates(ILogger log)
 {
     // launchd's job name, which it gives the agents it starts.
     private const string LaunchdJob = "XPC_SERVICE_NAME";
 
     private readonly AppInPlace _app = AppInPlace.OfThisProcess();
-    private readonly ILogger _log;
     private bool _handedOver;
 
     // Whether this process starts the program in place as it ends, which launchd does for its agent.
     private bool _startsSuccessor;
-
-    public OverlayUpdates(ILogger log) => _log = log;
 
     /// <summary>The overlay's second, on AppKit's thread, with whether a settings window or a press holds its hand-over back.</summary>
     public void Tick(bool windowOpen, bool pressed)
@@ -36,7 +33,7 @@ internal sealed partial class OverlayUpdates
         }
 
         _handedOver = true;
-        HandingOver(_log);
+        HandingOver(log);
         HandOver();
     }
 
@@ -63,7 +60,7 @@ internal sealed partial class OverlayUpdates
         }
         catch (Win32Exception ex)
         {
-            NotHandedOver(_log, _app.Program, ex.Message);
+            NotHandedOver(log, _app.Program, ex.Message);
         }
     }
 
@@ -100,7 +97,7 @@ internal sealed partial class OverlayUpdates
     {
         if (await RestartAgentAsync() is { } why)
         {
-            NotHandedOver(_log, LaunchAgents.OverlayLabel, why);
+            NotHandedOver(log, LaunchAgents.OverlayLabel, why);
         }
     }
 
