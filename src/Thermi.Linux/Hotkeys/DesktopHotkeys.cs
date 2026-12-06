@@ -154,6 +154,8 @@ internal sealed class DesktopHotkeys : IDisposable
         {
             Status = Core.Hotkeys.Status(hotkeys, Failures(hotkeys, parsed, taken));
         }
+
+        _host.Trace.Write(TraceEvents.HotkeysTaken);
     }
 
     // A desktop that gave none says so once, as no program holds them.

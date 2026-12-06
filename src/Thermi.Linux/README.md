@@ -60,6 +60,7 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `dropped` | A drag ended, let go or taken back with Esc, and what it left is saved and on screen. |
 | `hotkey-refused <role>` | The desktop refused a hotkey, held by another program, by its field's name in the settings, as `nextStyle`. |
 | `hotkeys-refused` | The desktop gave none of the hotkeys: it has no way to give them, or the person said no. Said once, in place of a `hotkey-refused` for each. |
+| `hotkeys-taken` | A take of the hotkeys ended, given or refused: from then a press of each the desktop gave reaches thermi, which on a portal's desktop only follows the person's answer. |
 | `lifted` | A hold lifted a value or a pill, and its ghost is on screen under the pointer. |
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
 | `game <process>` | The game whose frames FPS shows changed, about its process id, or about nothing as none is. The overlay writes it. |
