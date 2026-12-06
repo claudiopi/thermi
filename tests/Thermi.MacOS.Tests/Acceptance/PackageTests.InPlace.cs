@@ -38,7 +38,9 @@ public sealed partial class PackageTests
     public async Task AboutSaysWhyAnAppThePersonCannotWriteTakesNoUpdate()
     {
         var cancel = TestContext.Current.CancellationToken;
-        await using var mac = await TestMac.StartAsync(null, cancel);
+        // The sensors' readings come each second, so the page the window opens on redraws its chart and values as a test
+        // reads the window, as it does on a person's Mac.
+        await using var mac = await TestMac.StartAsync(SensorFeed.MacMini, cancel);
         var session = mac.Session;
         var installed = await InstallAsync(session, cancel, Built.ChannelApp);
         var applications = Path.GetDirectoryName(installed)!;
