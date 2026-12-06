@@ -221,11 +221,11 @@ public sealed partial class PackageTests
         await Traced.FirstAsync(first.Error, Traced.Shown, cancel);
         var area = (main.X + 100, main.Y + 100, 300, 340);
         var shown = await Screen.CaptureAsync(session, area, cancel);
-        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
-        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
 
-        // The window shows About, as a person reads it before an update; its keys go to its process, which leaves the
-        // session's input quiet. System Events reads no window of an app swapped away, so this comes first.
+        // The window, the build's own, which System Events reads as it reads no window of the session's copy, shows About,
+        // as a person reads it before an update; its keys go to its process, which leaves the session's input quiet.
+        var window = session.Start(Built.Thermi, ["settings", "--trace"]);
+        await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
         await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
         await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
 
@@ -236,7 +236,7 @@ public sealed partial class PackageTests
         await TestMac.PaintedAsync(first, cancel);
         var whileOpen = await PidsAsync(session, installed, cancel);
 
-        // The window, run from the app swapped away, ends as it closes.
+        // The window ends as it closes, which the overlay waits for.
         await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
         await window.WaitForExitAsync(cancel);
         await first.WaitForExitAsync(cancel);
