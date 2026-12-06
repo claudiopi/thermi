@@ -48,8 +48,13 @@ public sealed partial class PackageTests
         {
             var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
             await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
-            var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(WindowText.AboutThermi), cancel);
-            await Input.ClickAsync(session, x, y, cancel);
+
+            // The window opens on the first item's page; About is on the Settings page, which ⌘, shows, low in its second
+            // column, which may be below the window's edge: it is pressed as VoiceOver presses it, once the page shows it.
+            await Input.KeyAsync(session, Input.Comma, cancel, Input.Command, window.Id);
+            var about = Texts.English.Of(WindowText.AboutThermi);
+            await WindowPage.CenterAsync(session, window.Id, about, cancel);
+            await WindowPage.PressAsync(session, window.Id, about, cancel, starts: true);
             var says = await WindowPage.ShowsAsync(session, window.Id, Texts.English.Of(WindowText.UpdatesCannotReplace), cancel);
 
             // Closed as a person closes it, so it ends through its Main.
