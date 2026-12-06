@@ -105,10 +105,17 @@ public static class ProcessAnswers
     }
 
     // One process of its row; what serves an app, as its console's window, is reached only as what the app started, never on
-    // its own, as the page's End reaches it.
-    private static (BusyProgram? Row, Refusal? Refused) Alone(BusyProgram row, ListedProcess process, HostOs os) =>
-        row.Kept is null && OsPrograms.IsRuntime(BusyPrograms.ProgramOf(process, os)) ? (null, Refusal.ProcessProtected)
-        : (row with { Processes = [process] }, null);
+    // its own, as the page's End reaches it. One whose app is gone is its row alone, which ends as the page ends it.
+    private static (BusyProgram? Row, Refusal? Refused) Alone(BusyProgram row, ListedProcess process, HostOs os)
+    {
+        bool Runtime(ListedProcess each)
+        {
+            return OsPrograms.IsRuntime(BusyPrograms.ProgramOf(each, os));
+        }
+
+        return row.Kept is null && Runtime(process) && !row.Processes.All(Runtime) ? (null, Refusal.ProcessProtected)
+            : (row with { Processes = [process] }, null);
+    }
 
     public static EndAnswer Ended(BusyProgram row, IEnumerable<(int Id, EndOutcome Outcome)> outcomes, int left) =>
         new(Done: true) { Program = row.Name, Processes = [.. outcomes.Select(each => new EndedProcess(each.Id, each.Outcome))], Left = left };

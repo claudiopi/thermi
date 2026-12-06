@@ -3218,7 +3218,7 @@
     <value>Más de un programa se llama así, como cada proceso de un shell: terminá uno por su id de proceso.</value>
   </data>
   <data name="Refusal.ProcessProtected" xml:space="preserve">
-    <value>El sistema necesita este programa, o es de thermi: nunca se termina.</value>
+    <value>No se termina: el sistema lo necesita, es de thermi, o termina con la app a la que sirve.</value>
   </data>
   <data name="Refusal.ProcessNotYours" xml:space="preserve">
     <value>Este programa se ejecuta como otro usuario o como administrador, así que la persona no puede terminarlo.</value>

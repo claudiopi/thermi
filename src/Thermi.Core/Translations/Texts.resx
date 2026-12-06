@@ -3166,7 +3166,7 @@
     <value>More than one program is named so, as a shell&apos;s processes each are: end one by its process id.</value>
   </data>
   <data name="Refusal.ProcessProtected" xml:space="preserve">
-    <value>The system needs this program, or it is thermi&apos;s own: it is never ended.</value>
+    <value>It is kept from ending: the system needs it, it is thermi&apos;s own, or it ends with the app it serves.</value>
   </data>
   <data name="Refusal.ProcessNotYours" xml:space="preserve">
     <value>This program runs as another user or as administrator, so the person may not end it.</value>

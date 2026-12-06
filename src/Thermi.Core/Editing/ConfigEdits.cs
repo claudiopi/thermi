@@ -150,7 +150,7 @@ public enum Refusal
     /// <summary>More than one row is named so, as a shell's processes are: each is ended by its id.</summary>
     ProcessAmbiguous,
 
-    /// <summary>A program the OS needs, or thermi's own, which is never ended.</summary>
+    /// <summary>Kept from ending: a program the OS needs, thermi's own, or what serves an app, which ends with that app.</summary>
     ProcessProtected,
 
     /// <summary>Another user's or an administrator's, which the person may not end.</summary>

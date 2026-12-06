@@ -100,7 +100,7 @@ public sealed class ProcessEndTests
             (new ThermiConfig { Agents = AgentAccess.Read }, false, false, shell, Refusal.AgentsReadOnly),
             (new ThermiConfig { Agents = AgentAccess.Read }, true, true, shell, Refusal.RemoteReadsOnly),
             (new ThermiConfig(), false, true, shell, Refusal.RaisedReadsOnly),
-            (on, false, false, ["csrss"], Refusal.ProcessProtected),
+            (on, false, false, ["CSRSS"], Refusal.ProcessProtected),
             (on, false, false, ["svchost"], Refusal.ProcessAmbiguous),
             (on, false, false, ["MsMpEng"], Refusal.ProcessNotYours),
             (on, false, false, ["pwsh"], Refusal.ProcessAmbiguous),
