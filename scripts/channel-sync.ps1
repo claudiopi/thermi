@@ -37,6 +37,8 @@ $fetched = "$Folder.fetched"
 if ($MacOS) { $Folder, $prefix, $fetched = (Join-Path $Folder 'macos'), 'v1/macos', "$Folder.macos.fetched" }
 $remote = "s3://$Bucket/$prefix"
 
+# A value with a wildcard goes as --name=value: PowerShell on Linux expands a word of an array it passes a program into
+# the files it matches in the current folder, and --name=value matches none.
 function Invoke-Aws([string[]]$Arguments) {
     $quiet = $Arguments[0] -eq 's3' ? @('--only-show-errors') : @('--output', 'text')
     aws @Arguments --endpoint-url $endpoint --region auto @quiet | Out-Null
@@ -90,7 +92,7 @@ if ($Linux -and $Direction -eq 'down') {
         $tag = aws s3api head-object --bucket $Bucket --key "v1/linux/$name" --query ETag --output text --endpoint-url $endpoint --region auto 2>$null
         $tags[$name] = $LASTEXITCODE -eq 0 ? $tag : $null
     }
-    Invoke-Aws @('s3', 'sync', $remote, $Folder, '--exclude', 'apt/pool/*', '--exclude', 'rpm/*/packages/*', '--exclude', 'tarballs/*')
+    Invoke-Aws @('s3', 'sync', $remote, $Folder, '--exclude=apt/pool/*', '--exclude=rpm/*/packages/*', '--exclude=tarballs/*')
     foreach ($channel in 'stable', 'beta') {
         $history = Join-Path $Folder 'history' "$channel.json"
         if (-not (Test-Path $history)) { continue }
@@ -113,11 +115,11 @@ if ($Linux) {
     # Each goes up only if the bucket has none of its name, so none is ever written over; the tarballs first.
     foreach ($name in $files | Where-Object { $_ -match $immutable -and $_ -notin $was.files } | Sort-Object { $_ -notlike 'tarballs/*' }) {
         Invoke-Aws @('s3api', 'put-object', '--bucket', $Bucket, '--key', "v1/linux/$name", '--body', (Join-Path $Folder $name),
-            '--cache-control', 'public, max-age=31536000, immutable', '--if-none-match', '*')
+            '--cache-control', 'public, max-age=31536000, immutable', '--if-none-match=*')
     }
     $changed = $signed | Where-Object { (Get-Hash (Join-Path $Folder $_)) -ne (Get-Hash (Join-Path $fetched $_)) }
     foreach ($name in $changed) {
-        $condition = $was.tags[$name] ? @('--if-match', $was.tags[$name]) : @('--if-none-match', '*')
+        $condition = $was.tags[$name] ? @('--if-match', $was.tags[$name]) : @('--if-none-match=*')
         Invoke-Aws (@('s3api', 'put-object', '--bucket', $Bucket, '--key', "v1/linux/$name", '--body', (Join-Path $Folder $name),
                 '--cache-control', 'no-store') + $condition)
     }
@@ -142,7 +144,7 @@ if ($Direction -eq 'down') {
     }
     # A sync skips a local file of the same size, and a history at its cap keeps its size: each is fetched afresh.
     foreach ($name in $signed) { Remove-Item (Join-Path $Folder $name) -ErrorAction SilentlyContinue }
-    Invoke-Aws @('s3', 'sync', $remote, $Folder, '--exclude', 'zips/*', '--exclude', 'msis/*', '--exclude', 'linux/*', '--exclude', 'macos/*')
+    Invoke-Aws @('s3', 'sync', $remote, $Folder, '--exclude=zips/*', '--exclude=msis/*', '--exclude=linux/*', '--exclude=macos/*')
     if ($Version) {
         foreach ($files in 'zips', 'msis') { Invoke-Aws @('s3', 'sync', "$remote/$files/$Version", (Join-Path $Folder "$files/$Version")) }
     }
@@ -164,7 +166,7 @@ $tags = Get-Content (Join-Path $fetched 'etags.json') -Raw | ConvertFrom-Json -A
 $changed = $signed | Where-Object { (Get-Hash (Join-Path $Folder $_)) -ne (Get-Hash (Join-Path $fetched $_)) }
 foreach ($name in $changed | Sort-Object { $_ -notlike 'history/*' }) {
     $cache = $name -like 'history/*' ? 'no-store' : 'public, max-age=60'
-    $condition = $tags[$name] ? @('--if-match', $tags[$name]) : @('--if-none-match', '*')
+    $condition = $tags[$name] ? @('--if-match', $tags[$name]) : @('--if-none-match=*')
     Invoke-Aws (@('s3api', 'put-object', '--bucket', $Bucket, '--key', "$prefix/$name", '--body', (Join-Path $Folder $name),
             '--cache-control', $cache, '--content-type', 'application/json') + $condition)
 }
