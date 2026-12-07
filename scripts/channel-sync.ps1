@@ -37,8 +37,8 @@ $fetched = "$Folder.fetched"
 if ($MacOS) { $Folder, $prefix, $fetched = (Join-Path $Folder 'macos'), 'v1/macos', "$Folder.macos.fetched" }
 $remote = "s3://$Bucket/$prefix"
 
-# A value with a wildcard goes as --name=value: PowerShell on Linux expands a word of an array it passes a program into
-# the files it matches in the current folder, and --name=value matches none.
+# A value with a wildcard goes as --name=value: PowerShell on Linux and macOS expands a word of an array it passes a
+# program into the files it matches in the current folder, and --name=value matches none.
 function Invoke-Aws([string[]]$Arguments) {
     $quiet = $Arguments[0] -eq 's3' ? @('--only-show-errors') : @('--output', 'text')
     aws @Arguments --endpoint-url $endpoint --region auto @quiet | Out-Null

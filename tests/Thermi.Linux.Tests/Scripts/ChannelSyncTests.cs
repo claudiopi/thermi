@@ -34,7 +34,8 @@ public sealed class ChannelSyncTests
     }
 
     // It answers the version conditional puts need, takes each option with its value, as --name value or --name=value,
-    // and the two words of a command, and ends with 252 on any other word, as the real one does.
+    // and the two words of a command, and ends with 252 on any other word, as the real one does; it records each command
+    // with the condition it was given.
     private static string FakeAws(string home)
     {
         var bin = Directory.CreateDirectory(Path.Combine(home, "bin")).FullName;
@@ -46,12 +47,14 @@ public sealed class ChannelSyncTests
             shift 2
             while [ $# -gt 0 ]; do
                 case "$1" in
+                    --if-*=*) condition=" $1"; shift ;;
+                    --if-*) condition=" $1=$2"; shift 2 ;;
                     --only-show-errors|--*=*) shift ;;
                     --*) shift 2 ;;
                     *) echo "aws: [ERROR]: Unknown options: $1" >&2; exit 252 ;;
                 esac
             done
-            echo "$command" >> "$THERMI_TEST_SENT"
+            echo "$command$condition" >> "$THERMI_TEST_SENT"
             """.ReplaceLineEndings("\n"));
         File.SetUnixFileMode(aws, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return bin;
