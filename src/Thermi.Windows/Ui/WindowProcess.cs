@@ -65,6 +65,9 @@ internal sealed record WindowEnvironment(
     /// <summary>The elevated mode's verb, behind its UAC prompt: its exit code, or null when the prompt was refused.</summary>
     public Func<string, Task<int?>> Elevate { get; init; } = Elevated.AskAsync;
 
+    /// <summary>The way back of a window Restart to update closed; null where it never comes back, as in tests.</summary>
+    public WindowReopen? Reopen { get; init; }
+
     /// <summary>The monitors, their taskbars and notification areas, as Windows has them now.</summary>
     public Func<IReadOnlyList<Screen>> Screens { get; init; } = Desktop.Screens;
     public static WindowEnvironment Of(ILoggerFactory logs, TimeProvider time)
@@ -85,6 +88,7 @@ internal sealed record WindowEnvironment(
             StartWithWindows.Of(exe))
         {
             Ping = sensors,
+            Reopen = WindowReopen.Windows(time, logs.CreateLogger<WindowReopen>()),
         };
     }
 }
@@ -144,6 +148,7 @@ internal static class WindowProcess
     {
         if (await ShowAsync(overlay, (item, on.How, on.Welcome), environment, pseudo, time))
         {
+            await (environment.Reopen?.RunAsync(ThermiPaths.Own) ?? Task.CompletedTask);
             return 0;
         }
 

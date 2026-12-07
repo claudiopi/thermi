@@ -10,7 +10,6 @@ using Thermi.App.Overlay;
 using Thermi.App.SettingsFile;
 using Thermi.App.Window;
 using Thermi.Cli.Commands;
-using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Translations;
@@ -42,35 +41,48 @@ internal static partial class WindowStart
                 return 0;
             }
 
-            using var held = Hold();
-            if (held is null)
+            Func<Task>? reopen;
+            // The window that comes back after Restart to update finds no window's lock held, so opens rather than hands over.
+            using (var held = Hold())
             {
-                LinkSockets.Hand(LinkSockets.WindowPath, args);
-                return 0;
+                if (held is null)
+                {
+                    LinkSockets.Hand(LinkSockets.WindowPath, args);
+                    return 0;
+                }
+
+                reopen = await OpenWindowAsync(request, time, logs, log);
             }
 
-            var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
-            using var stop = new CancellationTokenSource();
-            // WebKit hands each call of the page in a WKScriptMessage, a wrapper no code of thermi's can spare.
-            using var sweep = new HeapSweep(time);
-            using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
-            await using var settings = new Settings(store, time, log);
-            var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
-            int code;
-            try
-            {
-                code = Run(StartOf(request, sensors, time, log), settings, request.Trace ? new TraceEvents(time, Console.Error) : null);
-            }
-            finally
-            {
-                // AppKit's loop has ended: what follows goes on on any thread, as the main one runs no loop to come back to.
-                SynchronizationContext.SetSynchronizationContext(null);
-            }
-
-            await stop.CancelAsync();
-            await reading;
-            return code;
+            await (reopen?.Invoke() ?? Task.CompletedTask);
+            return 0;
         });
+    }
+
+    /// <summary>Shows the window until it closes, with what it reads and saves: the way back Restart to update left, if any.</summary>
+    private static async Task<Func<Task>?> OpenWindowAsync(SettingsRequest request, TimeProvider time, ILoggerFactory logs, ILogger log)
+    {
+        var sensors = new MacSocketFeed(time, logs.CreateLogger<MacSocketFeed>());
+        using var stop = new CancellationTokenSource();
+        // WebKit hands each call of the page in a WKScriptMessage, a wrapper no code of thermi's can spare.
+        using var sweep = new HeapSweep(time);
+        using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
+        await using var settings = new Settings(store, time, log);
+        var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
+        Func<Task>? reopen;
+        try
+        {
+            reopen = Run(StartOf(request, sensors, time, log), settings, request.Trace ? new TraceEvents(time, Console.Error) : null);
+        }
+        finally
+        {
+            // AppKit's loop has ended: what follows goes on on any thread, as the main one runs no loop to come back to.
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+
+        await stop.CancelAsync();
+        await reading;
+        return reopen;
     }
 
     /// <summary>Ends the window's loop, from any thread.</summary>
@@ -130,8 +142,8 @@ internal static partial class WindowStart
     }
 
     // AppKit's loop, on the main thread: first until the settings are read, for the window's language and its overlays, then
-    // until the window closes or SIGTERM closes it.
-    private static int Run(PageStart asked, Settings settings, TraceEvents? trace)
+    // until the window closes or SIGTERM closes it; what then opens the window again after Restart to update, if it asked.
+    private static Func<Task>? Run(PageStart asked, Settings settings, TraceEvents? trace)
     {
         NSApplication.Init();
         SynchronizationContext.SetSynchronizationContext(new MainThread());
@@ -146,15 +158,10 @@ internal static partial class WindowStart
         });
         _ = settings.SyncAsync().ContinueWith(_ => Stop(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         app.Run();
-        if (!ended && settings.Loaded)
-        {
-            Show(app, asked, settings, trace);
-        }
-
-        return 0;
+        return !ended && settings.Loaded ? Show(app, asked, settings, trace) : null;
     }
 
-    private static void Show(NSApplication app, PageStart asked, Settings settings, TraceEvents? trace)
+    private static Func<Task>? Show(NSApplication app, PageStart asked, Settings settings, TraceEvents? trace)
     {
         var config = settings.Config;
         var start = asked with { Texts = asked.Pseudo ? Texts.Pseudo() : Texts.For(config.Language, CultureInfo.CurrentUICulture) };
@@ -190,6 +197,8 @@ internal static partial class WindowStart
             editor.EndGesture();
             editor.Detach();
         }
+
+        return host.Reopen;
     }
 
     // What the overlay picks comes to the page, and the window in front where a click lets it; a second start's too.
@@ -215,9 +224,9 @@ internal static partial class WindowStart
             return;
         }
 
-        if (again.Overlay > 0 || again.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory)
+        if (again.Pick is { } pick)
         {
-            bridge.Pick(new DesktopPickEventArgs(Math.Max(0, again.Overlay - 1), again.Item, again.How));
+            bridge.Pick(pick);
         }
 
         window.Raise(again.Item);

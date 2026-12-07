@@ -1,5 +1,5 @@
 using System.Drawing;
-using System.Globalization;
+using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
@@ -82,11 +82,8 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     /// </summary>
     public void StartWindow(int overlay, string? item, bool trace, SelectHow how = SelectHow.DoubleClick, bool welcome = false)
     {
-        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
-        string[] arguments = ["settings", ThermiCommandLine.OverlayOption, (overlay + 1).ToString(CultureInfo.InvariantCulture)];
-        string[] on = item is not null ? [ThermiCommandLine.ItemOption, item]
-            : welcome ? [ThermiCommandLine.WelcomeOption]
-            : [.. ThermiCommandLine.OptionsOf(how)];
-        Program.Start(WindowExe, trace, [.. arguments, .. on]);
+        string[] on = welcome && item is null ? [ThermiCommandLine.WelcomeOption] : [];
+        var at = new DesktopPickEventArgs(overlay, item, welcome || item is not null ? SelectHow.DoubleClick : how);
+        Program.StartInFront(WindowExe, trace, [.. ThermiCommandLine.SettingsArgs(at), .. on]);
     }
 }

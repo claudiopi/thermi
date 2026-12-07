@@ -141,7 +141,7 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
         )}
         {about?.restart === true && (
           <div>
-            <Button kind="accent" onClick={() => void bridge()?.restartToUpdate()}>
+            <Button kind="accent" onClick={() => void bridge()?.restartToUpdate({ overlay: 0, item: null, how: 'about' })}>
               {t('WindowText.RestartToUpdate')}
             </Button>
           </div>
@@ -157,11 +157,12 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
   );
 }
 
-export function SettingsPage({ data }: { data: WindowData }) {
+/** The settings' page, with About open at first where the window was asked to open on it. */
+export function SettingsPage({ data, aboutOpen: aboutFirst = false }: { data: WindowData; aboutOpen?: boolean }) {
   const t = useText();
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(aboutFirst);
   // Read again in a new language, which About's line on updates is worded in, and each second while About is open, as a check runs.
   const about = useBridgeRead(readAbout, data.settings.language ?? '', 0, aboutOpen);
   return (

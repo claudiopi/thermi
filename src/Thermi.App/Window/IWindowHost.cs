@@ -112,8 +112,11 @@ internal interface IWindowHost
 
     void CheckUpdates();
 
-    /// <summary>Restarts thermi into the update that waits, and closes the window, when one waits.</summary>
-    void RestartToUpdate();
+    /// <summary>
+    /// Restarts thermi into the update that waits, and closes the window, when one waits; the window comes back
+    /// <paramref name="at"/> its page on the new version, or on About where the restart did not happen.
+    /// </summary>
+    void RestartToUpdate(DesktopPickEventArgs at);
 
     /// <summary>
     /// The processes running with a window, each named by its program and whether the OS knows it as a game; none where the

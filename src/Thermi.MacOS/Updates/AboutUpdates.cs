@@ -3,6 +3,9 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
+using Thermi.Cli.Commands;
+using Thermi.Core.Bridge;
+using Thermi.Core.Messages;
 using Thermi.Core.Releases;
 using Thermi.Core.Updates;
 using Thermi.Sensors.MacOS.Updates;
@@ -42,16 +45,35 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         Check();
     }
 
-    /// <summary>Whether the overlay's agent was asked to start the app in place again, for the window to close.</summary>
-    public bool Restart()
+    /// <summary>
+    /// Asks the overlay's agent to start the app in place again, and gives the window's way back, to run once it closed;
+    /// null where no restart is offered.
+    /// </summary>
+    public Func<Task>? Restart(DesktopPickEventArgs at)
     {
         if (!Line().Restart)
         {
-            return false;
+            return null;
         }
 
-        _ = OverlayUpdates.RestartAgentAsync(log);
-        return true;
+        // Off AppKit's thread, whose loop has ended by the time the window's way back awaits it.
+        var restarted = Task.Run(() => OverlayUpdates.RestartAgentAsync(log));
+        return async () =>
+        {
+            var where = await restarted ? at : new DesktopPickEventArgs(0, null, SelectHow.About);
+            var start = new ProcessStartInfo(_app.Program, ThermiCommandLine.SettingsArgs(where, Environment.GetCommandLineArgs()))
+            {
+                UseShellExecute = false,
+            };
+            try
+            {
+                using var window = Process.Start(start);
+            }
+            catch (Win32Exception ex)
+            {
+                NotReopened(log, _app.Program, ex.Message);
+            }
+        };
     }
 
     private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
@@ -91,6 +113,9 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
             NotChecked(log, service, ex.Message);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The window could not open again from {Program} after Restart to update: {Why}")]
+    private static partial void NotReopened(ILogger logger, string program, string why);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "About could not check for updates with {Service}: {Why}")]
     private static partial void NotChecked(ILogger logger, string service, string why);

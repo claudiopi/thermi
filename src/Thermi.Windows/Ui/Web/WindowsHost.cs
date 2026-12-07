@@ -130,9 +130,9 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
 
     public void CheckUpdates() => _updates.Ask();
 
-    public void RestartToUpdate()
+    public void RestartToUpdate(DesktopPickEventArgs at)
     {
-        if (_updates.Restart())
+        if (start.Environment.Reopen?.Restart(at, _updates.Line().Version, _updates.Restart) ?? _updates.Restart())
         {
             PInvoke.PostMessage(Window, PInvoke.WM_CLOSE, 0, 0);
         }

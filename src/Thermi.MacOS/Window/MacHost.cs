@@ -212,10 +212,14 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
 
     public void CheckUpdates() => _updates.Ask();
 
-    public void RestartToUpdate()
+    /// <summary>The window's way back after Restart to update closed it, run once its loop ended; null where none was asked.</summary>
+    public Func<Task>? Reopen { get; private set; }
+
+    public void RestartToUpdate(DesktopPickEventArgs at)
     {
-        if (_updates.Restart())
+        if (_updates.Restart(at) is { } reopen)
         {
+            Reopen = reopen;
             Window?.PerformClose(null);
         }
     }
