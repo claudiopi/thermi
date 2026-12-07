@@ -141,8 +141,11 @@ public interface IWindowBridge
     /// <summary>About opened: the service is asked for a check, at most once a minute.</summary>
     Task CheckUpdates();
 
-    /// <summary>Switches to the version ready now when About offers it, which closes the window.</summary>
-    Task RestartToUpdate();
+    /// <summary>
+    /// Switches to the version ready now when About offers it, which closes the window; it opens again <paramref name="at"/>
+    /// the page and overlay it was on, once the new version runs.
+    /// </summary>
+    Task RestartToUpdate(DesktopPickEventArgs at);
 
     /// <summary>Turns updates back on when About offers it, where the install turned them off.</summary>
     Task TurnUpdatesOn();

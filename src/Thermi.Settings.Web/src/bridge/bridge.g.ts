@@ -400,7 +400,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about';
 
 export interface Sensor {
   id: string;
@@ -623,7 +623,7 @@ export interface Bridge {
   steps(): Promise<UndoSteps>;
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
-  restartToUpdate(): Promise<void>;
+  restartToUpdate(at: DesktopPick): Promise<void>;
   turnUpdatesOn(): Promise<void>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;

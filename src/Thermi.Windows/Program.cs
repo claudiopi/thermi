@@ -100,10 +100,18 @@ internal static class Program
         };
     }
 
+    /// <summary>Starts <paramref name="exePath"/> as <see cref="Start"/> does, letting it take the front, as this process may give it.</summary>
+    internal static void StartInFront(string exePath, bool trace, params string[] arguments)
+    {
+        PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+        Start(exePath, trace, arguments);
+    }
+
     /// <summary>
     /// Starts <c>thermi.exe</c> again with <paramref name="arguments"/>, and <c>--trace</c> when this process traces, so
     /// one trace follows a request from one process to the other.
     /// </summary>
+
     internal static void Start(string exePath, bool trace, params string[] arguments)
     {
         var start = new ProcessStartInfo(exePath);

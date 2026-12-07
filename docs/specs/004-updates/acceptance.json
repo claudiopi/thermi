@@ -336,6 +336,27 @@
       "description": "Given About's line offering Restart to update and then not, when the window's status is read each second, then the title bar's offer follows the line within 5 seconds, and at once after About reads it.",
       "check": "TheTitleBarOffersTheRestartAsAboutDoes",
       "passes": true
+    },
+    {
+      "id": "A58",
+      "covers": ["R43"],
+      "description": "Given the window Restart to update closed, when the overlay comes back on the version About offered, already runs it, stays on its own after a quick or slow switch or none, or the person opens a window, then the new version's window opens on the overlay and item it was on, or this version's opens again on About, keeping its trace, a minute after the version was in place or once a switch would have ended, or none opens.",
+      "check": "TheWindowComesBackAfterTheRestart",
+      "passes": true
+    },
+    {
+      "id": "A59",
+      "covers": ["R43"],
+      "description": "Given the window opened on About, as one that came back after Restart to update, when About's Restart to update is clicked, then About is open and the bridge is told About, which the window that comes back opens on; once another row is chosen, the settings open with About closed.",
+      "check": "TheWindowComesBackOnAbout",
+      "passes": true
+    },
+    {
+      "id": "A60",
+      "covers": ["R43"],
+      "description": "Given where the window is, an overlay with an item, its Size row, the busiest by either measure or About, when its arguments are made and parsed again, then the window opens where it was.",
+      "check": "SettingsOpensOnWhatTheHostAsks",
+      "passes": true
     }
   ]
 }

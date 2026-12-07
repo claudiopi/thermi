@@ -37,11 +37,17 @@ internal sealed record UpdatesReach(
         new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => InstallChoice.TurnOn(perUser: true), elevate)
         {
             Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
-            Overlay = () => InstallLayout.Running(Path.GetDirectoryName(ThermiPaths.Launcher)!, HiddenWindow.RunningProgram(HiddenWindow.HostClass)),
+            Overlay = () => RunningOverlay()?.Version,
             OverlayRuns = () => NamedMutex.Exists(HostEnvironment.OverlayMutexName),
             HandOver = () => HiddenWindow.Send(HiddenWindow.HostClass, new RestartAsked()),
             StartOverlay = StartsOverlay,
         };
+
+    /// <summary>The session's overlay's program, and the version it runs where it is an installed one.</summary>
+    public static (string Program, ReleaseVersion? Version)? RunningOverlay() =>
+        HiddenWindow.RunningProgram(HiddenWindow.HostClass) is { } program
+            ? (program, InstallLayout.Running(Path.GetDirectoryName(ThermiPaths.Launcher)!, program))
+            : null;
 
     private static bool StartsOverlay()
     {

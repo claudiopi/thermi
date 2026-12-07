@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
-import type { Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
+import type { DesktopPick, Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
 import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
@@ -54,6 +54,15 @@ function useSelection(data: WindowData | null): [string, (key: string) => void] 
   return [chosen !== null && exists(chosen) ? chosen : fallback, setChosen];
 }
 
+/** Where the window is, which the one that comes back after Restart to update opens on: About for the settings' page. */
+function placeOf(data: WindowData, key: string, sort: ProgramSort): DesktopPick {
+  if (key === settingsKey || key === processesKey) {
+    return { overlay: 0, item: null, how: key === settingsKey ? 'about' : sort === 'memory' ? 'processes-by-memory' : 'processes-by-cpu' };
+  }
+  const item = key.startsWith(itemKey('')) ? key.slice(itemKey('').length) : null;
+  return { overlay: overlayOfRow(data, key), item, how: 'double-click' };
+}
+
 /** The overlay of the selected row, which the catalog adds to unless its picker says otherwise. */
 function overlayOfRow(data: WindowData, key: string): number {
   const own = /^[op]:(\d+)/.exec(key);
@@ -67,7 +76,15 @@ function Window({ data }: { data: WindowData }) {
   const t = useText();
   const edit = useEdit();
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches);
-  const [selected, select] = useSelection(data);
+  const [selected, choose] = useSelection(data);
+  // The window opened on About, which the settings' page opens with until another row is chosen.
+  const [aboutFirst, setAboutFirst] = useState(false);
+  const select = (key: string): void => {
+    if (key !== settingsKey) {
+      setAboutFirst(false);
+    }
+    choose(key);
+  };
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [listOpen, setListOpen] = useState(false);
   const [catalog, setCatalog] = useState<CatalogAsk | null>(null);
@@ -76,6 +93,7 @@ function Window({ data }: { data: WindowData }) {
   const [labelAsked, askLabel] = useState(0);
   const [pointedRow, pointRow] = useState<string | null>(null);
   const [processes, askProcesses] = useState<{ sort: ProgramSort; asked: number }>({ sort: 'cpu', asked: 0 });
+  const [aboutAsked, askAbout] = useState(0);
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
   // Where the focus goes once React has drawn what an action changed: the pane, the list's button, or a row.
@@ -209,11 +227,17 @@ function Window({ data }: { data: WindowData }) {
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
   // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
-    if (how === 'processes-by-cpu' || how === 'processes-by-memory') {
-      askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
-      select(processesKey);
+    if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about') {
+      const key = how === 'about' ? settingsKey : processesKey;
+      if (how === 'about') {
+        askAbout((before) => before + 1);
+        setAboutFirst(true);
+      } else {
+        askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
+      }
+      select(key);
       closeList();
-      focusTo(narrow ? 'pane' : processesKey);
+      focusTo(narrow ? 'pane' : key);
       return;
     }
     const size = how === 'size';
@@ -263,7 +287,7 @@ function Window({ data }: { data: WindowData }) {
         onUndo={() => void stepBack('undo')}
         onRedo={() => void stepBack('redo')}
         restart={data.status.restart}
-        onRestart={() => void bridge()?.restartToUpdate()}
+        onRestart={() => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort))}
         canAddOverlay={data.settings.overlays.length < 4}
         onNewOverlay={() => runOverlayEdit({ kind: 'newOverlay' })}
         onShortcuts={() => setSheet(true)}
@@ -304,7 +328,15 @@ function Window({ data }: { data: WindowData }) {
           }}
         />
       )}
-      <Pane data={data} selected={selected} inert={narrow && listOpen} labelAsked={labelAsked} onOverlayEdit={runOverlayEdit} processes={processes} />
+      <Pane
+        data={data}
+        selected={selected}
+        inert={narrow && listOpen}
+        labelAsked={labelAsked}
+        onOverlayEdit={runOverlayEdit}
+        processes={processes}
+        about={{ asked: aboutAsked, first: aboutFirst }}
+      />
       <div className="t-announce" aria-live="polite">
         {announced}
       </div>

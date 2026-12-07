@@ -56,7 +56,7 @@ internal static class WindowProcess
         var code = await ThermiLog.RunLoggedAsync(log, () => ShowAsync(request, (args, updates), sensors, time, log));
         if (updates.HandsOver)
         {
-            WindowUpdates.StartSuccessor(program, args, log);
+            WindowUpdates.StartSuccessor(program, updates.Place is { } at ? ThermiCommandLine.SettingsArgs(at, args) : args, log);
         }
 
         return code;
@@ -195,10 +195,8 @@ internal static class WindowProcess
 
     // A second request's overlay and item, as the first one's are the bridge's start; none for the window as it is.
     private static DesktopPickEventArgs? PickOf(string[] line) =>
-        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
-            is SettingsRequest again && (again.Overlay > 0 || again.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory)
-            ? new DesktopPickEventArgs(Math.Max(0, again.Overlay - 1), again.Item, again.How)
-            : null;
+        (ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
+            as SettingsRequest)?.Pick;
 }
 
 /// <summary>Runs an action on GTK's loop, from any thread, as the window's turn: once, at the loop's next idle moment.</summary>

@@ -1,6 +1,8 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Globalization;
 using Thermi.App.Gestures;
+using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 using Thermi.Core.Processes;
 
@@ -19,18 +21,21 @@ internal sealed record OverlayRequest(bool Trace) : IThermiRequest
 }
 
 /// <summary>
-/// <c>thermi settings [--overlay n] [--item id | --size | --processes cpu|memory | --welcome]</c>: the window, on an overlay
-/// counted from 1, or 0 for none, and an item to select, the overlay's Size row or the busiest processes; or on the welcome,
-/// as thermi's first start opens it.
+/// <c>thermi settings [--overlay n] [--item id | --size | --processes cpu|memory | --about | --welcome]</c>: the window, on an
+/// overlay counted from 1, or 0 for none, and an item to select, the overlay's Size row, the busiest processes or About; or
+/// on the welcome, as thermi's first start opens it.
 /// </summary>
 internal sealed record SettingsRequest(int Overlay, bool Trace, bool Pseudo) : IThermiRequest
 {
     public string? Item { get; init; }
 
-    /// <summary>What the window opens on past the overlay, as a pick of the desktop would ask: the item, its Size row or the busiest.</summary>
+    /// <summary>What the window opens on past the overlay, as a pick of the desktop would ask: the item, its Size row, the busiest or About.</summary>
     public SelectHow How { get; init; } = SelectHow.DoubleClick;
 
     public bool Welcome { get; init; }
+
+    /// <summary>Where the window opens, an overlay counted from 0, as a pick of the desktop asks; null for wherever it is.</summary>
+    public DesktopPickEventArgs? Pick => DesktopPickEventArgs.Asked(Overlay, Item, How);
 }
 
 /// <summary>
@@ -62,6 +67,10 @@ internal static class ThermiCommandLine
 
     public const string ProcessesOption = "--processes";
 
+    public const string AboutOption = "--about";
+
+    public const string PseudoOption = "--pseudo";
+
     /// <summary>
     /// The request, or null with <paramref name="errors"/> saying why the arguments make no sense, as System.CommandLine
     /// or <paramref name="refused"/> finds; <paramref name="own"/> are the host's commands and the requests they make, and
@@ -76,7 +85,7 @@ internal static class ThermiCommandLine
     {
         var trace = new Option<bool>(TraceOption) { Recursive = true, Description = "Logs each paint, input and the window's first frame too." };
 
-        var pseudo = new Option<bool>("--pseudo") { Recursive = true, Hidden = true };
+        var pseudo = new Option<bool>(PseudoOption) { Recursive = true, Hidden = true };
         var icon = new Option<bool>(Launches.IconOption) { Hidden = true };
         var root = new RootCommand("thermi: a light, always-on-top hardware monitor.") { trace, pseudo, icon };
         var (cpuLoad, load) = CpuLoadCommand.Create();
@@ -120,26 +129,40 @@ internal static class ThermiCommandLine
         processes.AcceptOnlyFromAmong("cpu", "memory");
 
         var welcome = new Option<bool>(WelcomeOption) { Hidden = true };
+        var about = new Option<bool>(AboutOption) { Hidden = true };
         request = it => new SettingsRequest(it.GetValue(overlay), it.GetValue(trace), it.GetValue(pseudo))
         {
             Item = it.GetValue(item),
-            How = HowOf(it.GetValue(size), it.GetValue(processes)),
+            How = it.GetValue(about) ? SelectHow.About : HowOf(it.GetValue(size), it.GetValue(processes)),
             Welcome = it.GetValue(welcome),
         };
-        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, processes, welcome };
+        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, processes, about, welcome };
         window.Hidden = door;
         return window;
     }
 
     /// <summary>The options of <c>thermi settings</c> that open the window as <paramref name="how"/> asks, past its overlay and item.</summary>
-    public static IReadOnlyList<string> OptionsOf(SelectHow how) => how switch
+    private static IReadOnlyList<string> OptionsOf(SelectHow how) => how switch
     {
         SelectHow.Size => [SizeOption],
         SelectHow.ProcessesByCpu => [ProcessesOption, "cpu"],
         SelectHow.ProcessesByMemory => [ProcessesOption, "memory"],
+        SelectHow.About => [AboutOption],
         SelectHow.Click or SelectHow.DoubleClick or SelectHow.PointIn or SelectHow.PointOut => [],
         _ => [],
     };
+
+    /// <summary>
+    /// <c>thermi settings</c>'s arguments that open the window where <paramref name="at"/> says, an overlay counted from 0,
+    /// with the <c>--trace</c> and <c>--pseudo</c> of <paramref name="keeping"/>, as a window that comes back keeps its own.
+    /// </summary>
+    public static IReadOnlyList<string> SettingsArgs(DesktopPickEventArgs at, IEnumerable<string>? keeping = null) =>
+    [
+        Launches.SettingsCommand, OverlayOption, (at.Overlay + 1).ToString(CultureInfo.InvariantCulture),
+        .. at.Item is { } item ? [ItemOption, item] : Array.Empty<string>(),
+        .. OptionsOf(at.How),
+        .. (keeping ?? []).Where(arg => arg is TraceOption or PseudoOption).Distinct(),
+    ];
 
     private static SelectHow HowOf(bool size, ProgramSort? processes) =>
         size ? SelectHow.Size
