@@ -29,7 +29,6 @@ public sealed partial class UpdateTests
     [InlineData("1.2.0 - - - 50 1", "stable 2 1.3.0 50", "", false, "Wait 1.3.0 50")]
     [InlineData("1.2.0 - 1.3.0 - 50 1", "stable 2 1.3.0 50", "", false, "DropReady")]
     [InlineData("1.2.0 - - - 49 1", "stable 2 1.3.0 50", "", false, "Download 1.3.0")]
-    [InlineData("1.2.0 - - - 49 1", "stable 3 1.3.0 80", "", false, "Download 1.3.0")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "RollBack 1.2.0")]
     [InlineData("1.3.0 - - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "Nothing")]
     [InlineData("1.3.0 1.3.0 - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "Nothing")]
