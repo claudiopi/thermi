@@ -10,11 +10,11 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan, release's gates and
-# plan scripts and Linux's, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
+# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan, release's gates, plan
+# and levers scripts and Linux's, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
 $windowsReads = @(
     'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'scripts/release-gates.ps1', 'scripts/release-plan.ps1',
-    'scripts/linux-ready.ps1', 'src/Thermi.Installer/*.bmp',
+    'scripts/release-levers.ps1', 'scripts/linux-ready.ps1', 'src/Thermi.Installer/*.bmp',
     'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*', 'docs/images/thermi-*.png', '.github/workflows/ci.yml'
 )
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
