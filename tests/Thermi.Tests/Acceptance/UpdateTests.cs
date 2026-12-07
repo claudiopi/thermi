@@ -202,6 +202,12 @@ public sealed partial class UpdateTests
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
 
+        // Stable promoted to itself reaches more PCs with the same version and files, and never fewer.
+        var wider = Done(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 100, urgent: null, Now))[Manifest.Stable].Current!;
+        Assert.Equal((V("1.1.0-beta.1"), 100, Zip), (wider.Version, wider.Rollout, wider.Packages["x64"]));
+        Assert.Null(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 10, urgent: null, Now).Refused);
+        Assert.NotNull(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 9, urgent: null, Now).Refused);
+
         // A new Mac takes stable's newest app not taken back; a version without a build the channel offers is refused.
         Assert.Null(channels[Manifest.Stable].MacApp);
         var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
@@ -222,6 +228,7 @@ public sealed partial class UpdateTests
         Assert.NotNull(Levers.RollBack(channels, Manifest.Stable, Now).Refused);
         channels = Done(Levers.Disable(channels, Manifest.Stable, Now));
         Assert.True(channels[Manifest.Stable].Current!.Disabled);
+        Assert.NotNull(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 100, urgent: null, Now).Refused);
         channels = Done(Levers.Refresh(channels, Manifest.Stable, Now.AddDays(30)));
         Assert.Equal(Now.AddDays(75), channels[Manifest.Stable].Current!.Expires);
 
