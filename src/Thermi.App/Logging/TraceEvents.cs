@@ -43,6 +43,12 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// </summary>
     public const string HotkeysTaken = "hotkeys-taken";
 
+    /// <summary>
+    /// On X11, the window manager asked one of thermi's windows to close, as a pager or a task switcher does, which quits
+    /// thermi.
+    /// </summary>
+    public const string CloseAsked = "close-asked";
+
     /// <summary>A hold lifted a pill or an item, which shows where the pointer carries it.</summary>
     public const string Lifted = "lifted";
 
