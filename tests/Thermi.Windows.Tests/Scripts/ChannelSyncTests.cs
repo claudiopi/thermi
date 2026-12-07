@@ -3,9 +3,10 @@ using Thermi.Windows.Tests.Processes;
 namespace Thermi.Windows.Tests.Scripts;
 
 /// <summary>
-/// What scripts/channel-sync.ps1 fetches before a lever, run by PowerShell 7 against an aws of the test's own over a
-/// folder standing for the bucket: a channel that published once must publish again, so what it fetched is kept aside,
-/// each manifest and history as it was, for the upload's conditions.
+/// What scripts/channel-sync.ps1 fetches before a lever, run by PowerShell 7 as the release workflow's step runs it, which
+/// ends with the last program's exit code, against an aws of the test's own over a folder standing for the bucket: a
+/// channel that published once must publish again, so what it fetched is kept aside, each manifest and history as it was,
+/// for the upload's conditions; and a version the bucket has none of yet goes on.
 /// </summary>
 public sealed class ChannelSyncTests : IDisposable
 {
@@ -31,11 +32,12 @@ public sealed class ChannelSyncTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(published, "beta.json"), history, TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(bucket, prefix, "beta.json"), history, TestContext.Current.CancellationToken);
         var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "channel-sync.ps1");
-        string[] given = platform.Length == 0 ? [] : [platform];
+        var step = $". '{script}' down -Folder '{Path.Combine(_folder, "channels")}' -Version 0.10.0-beta.9 {platform}; " +
+            @"if (Test-Path -LiteralPath variable:\LASTEXITCODE) { exit $LASTEXITCODE }";
 
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-File", script, "down", "-Folder", Path.Combine(_folder, "channels"), .. given],
+            ["-NoProfile", "-NonInteractive", "-Command", step],
             TimeSpan.FromMinutes(2),
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -50,7 +52,8 @@ public sealed class ChannelSyncTests : IDisposable
     }
 
     // An aws of the test's own, first on the path, so the real one, were it found, never reaches a bucket: it answers the
-    // version conditional puts need, an object's tag where the folder holds it, and copies the folder's files for a sync.
+    // version conditional puts need, an object's tag where the folder holds it, copies the folder's files for a sync, and
+    // lists a prefix's files, ending with 1 where it holds none, as the real one does.
     private string FakeAws()
     {
         var bin = Directory.CreateDirectory(Path.Combine(_folder, "bin")).FullName;
@@ -68,6 +71,12 @@ public sealed class ChannelSyncTests : IDisposable
                     New-Item -ItemType Directory -Force $given[3] | Out-Null
                     if (Test-Path $from) { Copy-Item (Join-Path $from '*') $given[3] -Recurse -Force }
                     exit 0
+                }
+                's3 ls' {
+                    $under = Join-Path $env:THERMI_TEST_BUCKET ($given[2] -replace '^s3://[^/]+/', '')
+                    $files = @(Get-ChildItem $under -File -ErrorAction SilentlyContinue)
+                    $files.Name
+                    exit ($files ? 0 : 1)
                 }
             }
             exit 1

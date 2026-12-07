@@ -73,6 +73,9 @@ function Test-LinuxVersion {
     }
     if ($env:GITHUB_OUTPUT) { 'published=false' >> $env:GITHUB_OUTPUT }
     $listed = aws s3 ls "$remote/tarballs/$Version/" --endpoint-url $endpoint --region auto 2>$null
+    # aws ends with 1 where the prefix holds nothing, as it should here, and the workflow's step ends with the last exit code.
+    if ($LASTEXITCODE -gt 1) { throw "aws s3 ls failed (exit code $LASTEXITCODE)." }
+    $global:LASTEXITCODE = 0
     if ($listed) {
         throw ("A run of thermi $Version stopped midway: v1/linux/tarballs/$Version/ is in the bucket, and no history published it. " +
             "Remove it and $Version's packages under v1/linux/apt/pool and v1/linux/rpm/*/packages, which no index names, then run again.")
