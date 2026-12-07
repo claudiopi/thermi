@@ -8,7 +8,8 @@ namespace Thermi.Windows.Tests.Scripts;
 /// What the release workflow acts on (docs/adr/0041-each-platform-releases-on-its-own.md), run by PowerShell 7 with the
 /// environment the test gives: which platforms' update channels scripts/release-gates.ps1 lets publish, each only once
 /// THERMI_CHANNELS lists it with its own variables set, and a variable set with what it needs missing fails the run; and
-/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; and whether scripts/linux-ready.ps1 lets a Linux
+/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; the levers scripts/release-levers.ps1 pulls on
+/// Windows' and the Mac's channels; and whether scripts/linux-ready.ps1 lets a Linux
 /// job sign and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
 /// </summary>
 public sealed class ReleaseGatesTests : IDisposable
@@ -84,6 +85,31 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.True(code == (plan is null ? 1 : 0), planned);
         Assert.Equal(plan is null, planned is null);
         Assert.Empty((plan?.Split(' ') ?? []).Except(planned?.Split(' ') ?? [], StringComparer.Ordinal));
+    }
+
+    // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other
+    // lever, on its channel; and the monthly refresh, of the channels the folder published to alone.
+    [Theory]
+    [InlineData("promote", "beta", "10", "promote --from beta --to stable --rollout 10")]
+    [InlineData("promote", "stable", "100", "promote --from stable --to stable --rollout 100")]
+    [InlineData("rollback", "stable", "", "rollback --channel stable")]
+    [InlineData("refresh", "", "", "refresh --channel beta")]
+    public async Task ALeverActsOnTheChannelItWasGiven(string lever, string channel, string rollout, string levers)
+    {
+        var channels = Path.Combine(_folder, "channels");
+        Directory.CreateDirectory(Path.Combine(channels, "history"));
+        await File.WriteAllTextAsync(Path.Combine(channels, "history", "beta.json"), "{}", TestContext.Current.CancellationToken);
+        var pulled = Path.Combine(_folder, "levers");
+        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "release-levers.ps1");
+
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-Command", $"@(& '{script}' '{channels}') | ForEach-Object {{ $_ -join ' ' }} | Set-Content '{pulled}'"],
+            TimeSpan.FromMinutes(1),
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["LEVER"] = lever, ["CHANNEL"] = channel, ["ROLLOUT"] = rollout });
+
+        Assert.True(code == 0, said);
+        Assert.Equal(levers, string.Join(';', await File.ReadAllLinesAsync(pulled, TestContext.Current.CancellationToken)));
     }
 
     // Both keys, with no version to look up; the repositories' alone, which publish without the AUR, on a server whose

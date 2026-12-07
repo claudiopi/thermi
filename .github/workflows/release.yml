@@ -40,6 +40,7 @@ on:
         options: [release, promote, rollback, disable, refresh]
         required: true
       channel:
+        description: 'The lever''s channel. promote: the one whose version stable takes, beta''s, or its own at the new rollout; Linux promotes beta''s.'
         type: choice
         options: [stable, beta]
         default: stable
@@ -613,17 +614,7 @@ jobs:
         run: |
           $folders = @(if ($env:WINDOWS -eq 'true') { 'channels' }) + @(if ($env:MAC -eq 'true') { 'channels/macos' })
           foreach ($folder in $folders) {
-            # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
-            # A channel nothing was published to has nothing to sign.
-            $levers = @(switch ($env:LEVER) {
-              'refresh' {
-                @($env:CHANNEL ? $env:CHANNEL : @('stable', 'beta')) | Where-Object { Test-Path "$folder/history/$_.json" } |
-                  ForEach-Object { , @('refresh', '--channel', $_) }
-              }
-              'promote' { , @('promote', '--from', 'beta', '--to', 'stable', '--rollout', $env:ROLLOUT) }
-              default { , @($env:LEVER, '--channel', $env:CHANNEL) }
-            })
-            foreach ($lever in $levers) {
+            foreach ($lever in @(./scripts/release-levers.ps1 $folder)) {
               pwsh scripts/updates.ps1 @lever --folder $folder
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
@@ -681,7 +672,8 @@ jobs:
           CHANNEL: ${{ needs.ready.outputs.channel }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
         run: |
-          # The repositories have no rollout: a promotion reaches every PC. A channel nothing was published to has nothing to sign.
+          # The repositories have no rollout: a promotion reaches every PC, so it always takes beta's version, as stable's own
+          # is no newer than itself, which they refuse. A channel nothing was published to has nothing to sign.
           # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
           $levers = @(switch ($env:LEVER) {
             'refresh' {
