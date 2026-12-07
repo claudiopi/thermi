@@ -30,7 +30,7 @@ public sealed class ChannelSyncTests
         }, cancel);
 
         Assert.True(ran.Exit == 0, ran.Error);
-        Assert.Equal("s3api put-object\n", File.Exists(sent) ? await File.ReadAllTextAsync(sent, cancel) : "");
+        Assert.Equal("s3api put-object --if-none-match=*\n", File.Exists(sent) ? await File.ReadAllTextAsync(sent, cancel) : "");
     }
 
     // It answers the version conditional puts need, takes each option with its value, as --name value or --name=value,
