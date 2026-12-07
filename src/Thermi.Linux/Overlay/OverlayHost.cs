@@ -102,7 +102,7 @@ internal sealed class OverlayHost : IDisposable
     private IOverlaySurfaces SurfacesOf(SurfaceKind kind, ExtensionArrival arrival, TimeProvider time, ILogger log) => kind switch
     {
         SurfaceKind.Layer => new LayerSurfaces(log, _bus, time, Post),
-        SurfaceKind.X11 => new X11Surfaces(log),
+        SurfaceKind.X11 => new X11Surfaces(log, Closed),
         SurfaceKind.Shell or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => new ShellSurfaces(_link, arrival),
         _ => new ShellSurfaces(_link, arrival),
     };
@@ -199,6 +199,13 @@ internal sealed class OverlayHost : IDisposable
     {
         _screens = new ShellScreens(monitors, _kind == SurfaceKind.Shell ? ShellScreens.Names(_bus) : new Dictionary<(int X, int Y), string>());
         Repaint();
+    }
+
+    // The window manager's close, on the main loop, ends thermi as its menu's Exit does.
+    private void Closed()
+    {
+        _trace.Write(TraceEvents.CloseAsked);
+        _loop.Quit();
     }
 
     private void Tick()

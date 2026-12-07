@@ -98,6 +98,12 @@ internal sealed partial record Traced(double At, string Event, string About)
     public const string HotkeysRefused = "hotkeys-refused";
 
     /// <summary>
+    /// On X11, the window manager asked one of thermi's windows to close, as a pager or a task switcher does, which quits
+    /// thermi.
+    /// </summary>
+    public const string CloseAsked = "close-asked";
+
+    /// <summary>
     /// On Linux, the desktop answered for the settings' last hotkeys: it gave those it gave, refused the rest, or failed, which
     /// the next paint asks again. From then a press of each it gave reaches thermi; on a portal's desktop, which asks the
     /// person first, a press before its answer reaches no one.
