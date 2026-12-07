@@ -9,8 +9,8 @@ namespace Thermi.Windows.Tests.Scripts;
 /// environment the test gives: which platforms' update channels scripts/release-gates.ps1 lets publish, each only once
 /// THERMI_CHANNELS lists it with its own variables set, and a variable set with what it needs missing fails the run; and
 /// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; the levers scripts/release-levers.ps1 pulls on
-/// Windows' and the Mac's channels; and whether scripts/linux-ready.ps1 lets a Linux
-/// job sign and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
+/// Windows' and the Mac's channels and on Linux's repositories; and whether scripts/linux-ready.ps1 lets a Linux job sign
+/// and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
 /// </summary>
 public sealed class ReleaseGatesTests : IDisposable
 {
@@ -89,7 +89,8 @@ public sealed class ReleaseGatesTests : IDisposable
 
     // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other
     // lever, on its channel; and the monthly refresh, of the channels the folder published to alone. On Linux's
-    // repositories, which have no rollout, a promotion from beta, none from stable, and a lever with the server's address.
+    // repositories, which have no rollout, a promotion from beta, none from stable, a lever with the server's address, and
+    // the refresh, as a new signature of each channel they published to.
     [Theory] // Rows: each lever on each platform is its own path through a script, which Stryker never judges.
     [InlineData("", "promote", "beta", "10", "promote --from beta --to stable --rollout 10")]
     [InlineData("", "promote", "stable", "100", "promote --from stable --to stable --rollout 100")]
@@ -98,6 +99,7 @@ public sealed class ReleaseGatesTests : IDisposable
     [InlineData("-Linux", "promote", "beta", "10", "promote --from beta --to stable")]
     [InlineData("-Linux", "promote", "stable", "100", "")]
     [InlineData("-Linux", "rollback", "stable", "", "rollback --channel stable --updates-from https://updates.test/v1/")]
+    [InlineData("-Linux", "refresh", "", "", "sign --channel beta")]
     public async Task ALeverActsOnTheChannelItWasGiven(string platform, string lever, string channel, string rollout, string levers)
     {
         var channels = Path.Combine(_folder, "channels");

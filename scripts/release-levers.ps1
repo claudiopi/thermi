@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 switch ($env:LEVER) {
     'refresh' {
         @($env:CHANNEL ? $env:CHANNEL : @('stable', 'beta')) | Where-Object { Test-Path "$Folder/history/$_.json" } |
-            ForEach-Object { , @($Linux ? 'sign' : 'refresh', '--channel', $_) }
+            ForEach-Object { , @(($Linux ? 'sign' : 'refresh'), '--channel', $_) }
     }
     'promote' {
         if (-not $Linux) { , @('promote', '--from', $env:CHANNEL, '--to', 'stable', '--rollout', $env:ROLLOUT) }
