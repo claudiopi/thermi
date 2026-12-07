@@ -27,10 +27,7 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
     /// Why the person cannot replace the app, or null when they can: only its owner updates it, so two accounts that may
     /// both write Applications never swap it at once, nor delete each other's stage.
     /// </summary>
-    public string? Blocked() =>
-        AppOwner.MayReplace(app)
-            ? null
-            : $"{app} is not the person's to replace, as when another account installed it";
+    public string? Blocked() => AppOwner.Refusal(app);
 
     /// <summary>
     /// Whether the app in place is still <paramref name="self"/>: once another process swapped in a new one, this one
