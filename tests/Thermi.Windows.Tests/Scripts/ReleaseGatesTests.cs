@@ -88,25 +88,36 @@ public sealed class ReleaseGatesTests : IDisposable
     }
 
     // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other
-    // lever, on its channel; and the monthly refresh, of the channels the folder published to alone.
-    [Theory]
-    [InlineData("promote", "beta", "10", "promote --from beta --to stable --rollout 10")]
-    [InlineData("promote", "stable", "100", "promote --from stable --to stable --rollout 100")]
-    [InlineData("rollback", "stable", "", "rollback --channel stable")]
-    [InlineData("refresh", "", "", "refresh --channel beta")]
-    public async Task ALeverActsOnTheChannelItWasGiven(string lever, string channel, string rollout, string levers)
+    // lever, on its channel; and the monthly refresh, of the channels the folder published to alone. On Linux's
+    // repositories, which have no rollout, a promotion from beta, none from stable, and a lever with the server's address.
+    [Theory] // Rows: each lever on each platform is its own path through a script, which Stryker never judges.
+    [InlineData("", "promote", "beta", "10", "promote --from beta --to stable --rollout 10")]
+    [InlineData("", "promote", "stable", "100", "promote --from stable --to stable --rollout 100")]
+    [InlineData("", "rollback", "stable", "", "rollback --channel stable")]
+    [InlineData("", "refresh", "", "", "refresh --channel beta")]
+    [InlineData("-Linux", "promote", "beta", "10", "promote --from beta --to stable")]
+    [InlineData("-Linux", "promote", "stable", "100", "")]
+    [InlineData("-Linux", "rollback", "stable", "", "rollback --channel stable --updates-from https://updates.test/v1/")]
+    public async Task ALeverActsOnTheChannelItWasGiven(string platform, string lever, string channel, string rollout, string levers)
     {
         var channels = Path.Combine(_folder, "channels");
         Directory.CreateDirectory(Path.Combine(channels, "history"));
         await File.WriteAllTextAsync(Path.Combine(channels, "history", "beta.json"), "{}", TestContext.Current.CancellationToken);
         var pulled = Path.Combine(_folder, "levers");
         var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "release-levers.ps1");
+        var step = $"Set-Content '{pulled}' -Value @(@(& '{script}' '{channels}' {platform}) | ForEach-Object {{ $_ -join ' ' }})";
 
         var (code, said) = await DesktopProcess.RunAsync(
             "pwsh",
-            ["-NoProfile", "-NonInteractive", "-Command", $"@(& '{script}' '{channels}') | ForEach-Object {{ $_ -join ' ' }} | Set-Content '{pulled}'"],
+            ["-NoProfile", "-NonInteractive", "-Command", step],
             TimeSpan.FromMinutes(1),
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["LEVER"] = lever, ["CHANNEL"] = channel, ["ROLLOUT"] = rollout });
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["LEVER"] = lever,
+                ["CHANNEL"] = channel,
+                ["ROLLOUT"] = rollout,
+                ["FROM"] = "https://updates.test/v1/",
+            });
 
         Assert.True(code == 0, said);
         Assert.Equal(levers, string.Join(';', await File.ReadAllLinesAsync(pulled, TestContext.Current.CancellationToken)));
