@@ -46,8 +46,8 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     }
 
     /// <summary>
-    /// Asks the overlay's agent to start the app in place again, and gives the window's way back, to run once it closed;
-    /// null where no restart is offered.
+    /// The window's way back, to run once it closed, off AppKit's loop: asks the overlay's agent to start the app in place
+    /// again, then opens the window there; null where no restart is offered.
     /// </summary>
     public Func<Task>? Restart(DesktopPickEventArgs at)
     {
@@ -56,11 +56,9 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
             return null;
         }
 
-        // Off AppKit's thread, whose loop has ended by the time the window's way back awaits it.
-        var restarted = Task.Run(() => OverlayUpdates.RestartAgentAsync(log));
         return async () =>
         {
-            var where = await restarted ? at : new DesktopPickEventArgs(0, null, SelectHow.About);
+            var where = await OverlayUpdates.RestartAgentAsync(log) ? at : new DesktopPickEventArgs(0, null, SelectHow.About);
             var start = new ProcessStartInfo(_app.Program, ThermiCommandLine.SettingsArgs(where, Environment.GetCommandLineArgs()))
             {
                 UseShellExecute = false,
