@@ -204,8 +204,8 @@ internal sealed class OverlayHost : IDisposable
     // The window manager's close, on the main loop, ends thermi as its menu's Exit does.
     private void Closed()
     {
-        _trace.Write(TraceEvents.CloseAsked);
         _loop.Quit();
+        _trace.Write(TraceEvents.CloseAsked);
     }
 
     private void Tick()
