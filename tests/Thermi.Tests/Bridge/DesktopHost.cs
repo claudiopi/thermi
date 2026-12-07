@@ -102,7 +102,7 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public void CheckUpdates() => throw Refused();
 
-    public void RestartToUpdate() => throw Refused();
+    public void RestartToUpdate(DesktopPickEventArgs at) => throw Refused();
 
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => new("", "", []);
 

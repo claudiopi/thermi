@@ -98,7 +98,22 @@ test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
 
   await setFake(page, { updateReady: true });
   await restart.click();
-  await expect.poll(async () => (await fakeOf(page)).restarts).toBe(1);
+  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: 'cpu.temperature', how: 'double-click' }]);
+});
+
+// Spec 004, A59: the window that comes back after Restart to update from About opens on it, About open, and About's own
+// restart says so; once another row is chosen, the settings open with About closed again.
+test('TheWindowComesBackOnAbout', async ({ page }) => {
+  await openWindow(page, fakeState({ start: { overlay: 0, item: null, how: 'about' }, updateReady: true }));
+  const pane = page.getByRole('main');
+  const restart = pane.getByRole('button', { name: text('WindowText.RestartToUpdate') });
+
+  await restart.click();
+
+  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: null, how: 'about' }]);
+  await list(page).getByRole('treeitem').first().click();
+  await page.keyboard.press('Control+Comma');
+  await expect(pane.getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false })).toBeVisible();
 });
 
 // Spec 016, A5: About tells of a newer release as a link, which opens its page through the bridge.

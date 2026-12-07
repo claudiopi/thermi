@@ -9,7 +9,6 @@ using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
-using Thermi.Core.Messages;
 using Thermi.Core.Search;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -108,10 +107,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public void Pick(DesktopPickEventArgs pick) => Picked?.Invoke(this, pick);
 
-    public Task<DesktopPickEventArgs?> Start() =>
-        Task.FromResult(_start.Overlay > 0 || _start.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory
-            ? new DesktopPickEventArgs(Math.Max(0, _start.Overlay - 1), _start.Item, _start.How)
-            : null);
+    public Task<DesktopPickEventArgs?> Start() => Task.FromResult(DesktopPickEventArgs.Asked(_start.Overlay, _start.Item, _start.How));
 
     public void Tell() => Changed?.Invoke(this, new WindowChangeEventArgs(sensors: false));
 
@@ -190,7 +186,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task CheckUpdates() => Done(_host.CheckUpdates);
 
-    public Task RestartToUpdate() => Done(_host.RestartToUpdate);
+    public Task RestartToUpdate(DesktopPickEventArgs at) => Done(() => _host.RestartToUpdate(at));
 
     public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
 

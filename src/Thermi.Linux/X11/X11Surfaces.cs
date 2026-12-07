@@ -19,7 +19,7 @@ namespace Thermi.Linux.X11;
 /// never counting as active, read as the root window tells each changes (<see cref="RootWatch"/>). The window manager's
 /// close, as a pager's or a task switcher's, quits thermi, as Windows' overlay quits on its close.
 /// </summary>
-internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
+internal sealed class X11Surfaces(ILogger log, Action closed) : IOverlaySurfaces
 {
     // Thermi reads the pointer as often on Windows while an overlay may fade.
     private const uint WatchEvery = 100;
@@ -29,6 +29,7 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
     private RootWatch? _root;
     private uint _watching;
     private (double X, double Y)? _pointer;
+    private readonly Action _closed = closed;
     private uint? _held;
 
     public bool Ready => true;
@@ -251,19 +252,12 @@ internal sealed class X11Surfaces(ILogger log) : IOverlaySurfaces
                 // any of thermi's windows is the held one's.
                 Key = (on, key) => surfaces.Key(surfaces._held ?? on, key),
                 Lost = on => surfaces.Lost(on),
-                Closed = Quit,
+                Closed = surfaces._closed,
             };
             Window.Shaped = Shape;
         }
 
         public PictureWindow Window { get; }
-
-        // The overlay's quit, over the session bus, as the settings window asks it.
-        private static void Quit()
-        {
-            var bus = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
-            Gio.DBusActionGroup.Get(bus, ShellLink.Name, ShellLink.ObjectPath).ActivateAction("quit", null);
-        }
 
         public uint? Id => _mapped && Window.Window.GetSurface() is { } surface ? XWindows.Id(surface) : null;
 

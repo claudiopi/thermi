@@ -66,9 +66,9 @@ internal sealed partial class OverlayUpdates(ILogger log)
 
     /// <summary>
     /// Asks launchd to start the overlay's agent again, from the app in place: it ends the agent's overlay with SIGTERM,
-    /// which ends it as Exit thermi does, and starts one where none runs; what refused it goes to <paramref name="log"/>.
+    /// which ends it as Exit thermi does, and starts one where none runs; false where launchd refused.
     /// </summary>
-    public static async Task RestartAgentAsync(ILogger log)
+    public static async Task<bool> RestartAgentAsync(ILogger log)
     {
         try
         {
@@ -77,10 +77,13 @@ internal sealed partial class OverlayUpdates(ILogger log)
             {
                 NotHandedOver(log, LaunchAgents.OverlayLabel, said.Trim());
             }
+
+            return exit == 0;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             NotHandedOver(log, LaunchAgents.OverlayLabel, ex.Message);
+            return false;
         }
     }
 

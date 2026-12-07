@@ -19,6 +19,9 @@ public enum SelectHow
 
     /// <summary>A click on the memory's pill, which asks for the busiest by memory.</summary>
     ProcessesByMemory,
+
+    /// <summary>About, open, as the window comes back after Restart to update.</summary>
+    About,
 }
 
 /// <summary>The desktop gestures and the edits chosen from a menu, each of which the window takes as a step of its own history.</summary>

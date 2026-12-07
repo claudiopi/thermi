@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 194 .NET and 2 page cases
+**Budget**: 205 .NET and 3 page cases
 
 thermi installs from a signed MSI, for the whole PC or, with no administrator rights, for one user, and then updates itself the way Chrome does: no prompt, no website, no gap in the overlay. The sensor service checks a signed manifest, downloads the new version beside the running one and switches when the PC is quiet, going back by itself when the new version fails. The owner has levers to stage a release, stop it and take it back within a minute. The service runs as LocalSystem, so it can never be made to run anything but a release signed by thermi's author. The person who installs it may turn the checks off in the installer, and back on in About.
 
@@ -79,6 +79,10 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 - R25. Opening About asks the service for a check right then, as Chrome's About page does: its line says it checks until the service has, half a minute at most, then what it found, and up to date says checked just now for a minute. About and the service each heed the ask at most once a minute, so reopening About never hammers the channel. A version ready whose switch is not held offers Restart to update, while a check runs too, which switches as soon as the check ends, and closes the window.
 - R41. Whenever About would offer Restart to update (R25), the settings window's title bar offers it too, as Chrome's toolbar does once an update waits: a compact accent button beside Undo, Redo and More actions, on every page, which does what About's does. While About offers none, it shows nothing. On a Mac it offers the app the service swapped in (`docs/specs/008-macos/spec.md`, R3); on Linux, whose package manager hands thermi over by itself, it never shows, as About's never does, but for R42's.
 - R42. Restart to update, in About or the title bar, makes the session's overlay hand over at once, as for an urgent version, with no wait for the person to leave: as soon as the window closed and the service runs the new version. A window whose own version or whose overlay's is another than the one in place, as one the overlay left behind opens, or one the launcher opens beside it, says that version is installed and offers Restart to update, never up to date; the restart then asks the overlay alone, and one whose hand-over to that version failed tries it again. A restart that never switches leaves a later version to the quiet moment. Where no overlay runs, the restart starts one once the version is in place, never the old one. On Linux the same holds of the version a package put in place, once its files settled: the overlay hands over at once, and the window follows it as it comes back. A Mac's app does both already (`docs/specs/008-macos/spec.md`, R3).
+- R43. The window Restart to update closed comes back, as Chrome's relaunch does: once the overlay runs the version the restart asked for, that version's settings window opens in front, on the overlay and page it was on, the settings' page with About open; a window older than its overlay comes back from the overlay at once. Where the overlay does not come back, as one too old to take the ask or a hand-over that failed, the window opens again on About, whose line says when it switches, a minute after the version was in place, or once a switch would have ended, and never just vanishes; a window the person opened meanwhile stays as it is. On a Mac the app in place opens it once launchd started the overlay again, or on About where launchd refused; on Linux, whose window never closes for the restart, the window that follows the overlay opens where it was.
+  Release check: An update from a test channel.
+  Release check: An update on macOS.
+  Release check: An update on Linux.
 
 ### Without administrator rights
 

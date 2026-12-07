@@ -8,6 +8,7 @@ using Thermi.App.Gestures;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.Cli.Commands;
+using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 
 namespace Thermi.MacOS.Link;
@@ -99,9 +100,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     public void Open(int overlay, string? item, SelectHow how, bool welcome)
     {
-        List<string> args = ["settings", ThermiCommandLine.OverlayOption, $"{overlay + 1}"];
-        args.AddRange(item is null ? [] : [ThermiCommandLine.ItemOption, item]);
-        args.AddRange(ThermiCommandLine.OptionsOf(how));
+        List<string> args = [.. ThermiCommandLine.SettingsArgs(new DesktopPickEventArgs(overlay, item, how))];
         args.AddRange(welcome ? [ThermiCommandLine.WelcomeOption] : []);
         Start(args);
     }

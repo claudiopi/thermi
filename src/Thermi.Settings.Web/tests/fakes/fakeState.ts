@@ -80,7 +80,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     startWithWindows: false,
     updatesOff: false,
     updateReady: false,
-    restarts: 0,
+    restarts: [],
     repository: false,
     released: null,
     opened: [],

@@ -19,10 +19,12 @@ export interface PaneProps {
   onOverlayEdit: (edit: Edit) => void;
   /** The measure a pill's click asked the busiest by, and how many times one asked, which opens the page afresh. */
   processes: { sort: ProgramSort; asked: number };
+  /** How many times the window was asked to open on About, which opens the settings' page afresh, and whether About is open at first. */
+  about: { asked: number; first: boolean };
 }
 
 /** The pane: the page of what the list selected. */
-export function Pane({ data, selected, inert, labelAsked, onOverlayEdit, processes }: PaneProps) {
+export function Pane({ data, selected, inert, labelAsked, onOverlayEdit, processes, about }: PaneProps) {
   const main = useRef<HTMLElement>(null);
   useFocusKept(main, selected);
   // Each page opens at its top, its title in view, never where the last one was scrolled to.
@@ -36,7 +38,7 @@ export function Pane({ data, selected, inert, labelAsked, onOverlayEdit, process
     <main ref={main} className="t-pane" inert={inert}>
       <div className="t-pane-in">
         <div>
-          {selected === settingsKey && <SettingsPage data={data} />}
+          {selected === settingsKey && <SettingsPage key={about.asked} data={data} aboutOpen={about.first} />}
           {selected === processesKey && <ProcessesPage key={processes.asked} sort={processes.sort} />}
           {item !== null && <ItemPage key={item} data={data} id={item} labelAsked={labelAsked} />}
           {(kind === 'o' || kind === 'p') && <OverlayPage key={overlay} data={data} overlay={Number(overlay)} onOverlayEdit={onOverlayEdit} />}
