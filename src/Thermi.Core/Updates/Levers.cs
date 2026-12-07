@@ -116,13 +116,21 @@ public static class Levers
         return new LeverResult(result);
     }
 
-    /// <summary>Beta's version, files and all, to <paramref name="to"/>, without a rebuild.</summary>
+    /// <summary>
+    /// <paramref name="from"/>'s version, files and all, to <paramref name="to"/>, without a rebuild; a channel to itself
+    /// only reaches more PCs, so a run left at its default rollout never lowers a release's reach or turns it on again.
+    /// </summary>
     public static LeverResult Promote(
         IReadOnlyDictionary<string, ChannelHistory> channels, string from, string to, int rollout, bool? urgent, DateTimeOffset now)
     {
-        return channels[from].Current is { Version: { } version } source
-            ? Publish(channels, to, version, VersionFiles.Of(source), rollout, urgent ?? source.Urgent, now)
-            : new LeverResult(channels, $"{from} offers no version to promote.");
+        if (channels[from].Current is not { Version: { } version } source)
+        {
+            return new LeverResult(channels, $"{from} offers no version to promote.");
+        }
+
+        return from == to && InPlaceRefusal(source, from, rollout) is { } refused
+            ? new LeverResult(channels, refused)
+            : Publish(channels, to, version, VersionFiles.Of(source), rollout, urgent ?? source.Urgent, now);
     }
 
     /// <summary>Withdraws the channel's version and offers the one it offered before; PCs that run it go back to what they kept.</summary>
@@ -220,6 +228,11 @@ public static class Levers
             ? $"{channel} offers {platform} build, which {version} leaves out: give every platform the channel offers."
             : null;
     }
+
+    private static string? InPlaceRefusal(Manifest current, string channel, int rollout) =>
+        current.Disabled ? $"{channel} is turned off until the next publish: promoting it to itself would turn it on again."
+            : rollout < current.Rollout ? $"{channel} reaches {current.Rollout} % of PCs, above {rollout}: promoting it to itself only raises its rollout."
+            : null;
 
     private static string? Dropped(Manifest offered, VersionFiles files) =>
         offered.Packages.Keys.FirstOrDefault(processor => !files.Zips.ContainsKey(processor)) is { } processor ? $"Windows' {processor}"

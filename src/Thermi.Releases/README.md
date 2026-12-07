@@ -6,7 +6,7 @@
 | --- | --- |
 | `keys` | Makes the release and backup key pairs. |
 | `publish` | Puts a build's zips and the Mac's app on a channel, with a rollout and an urgent flag. |
-| `promote` | Takes beta's version to stable. |
+| `promote` | Takes beta's version to stable, or stable's own to more PCs, never fewer and never on a channel turned off. |
 | `rollback` | Withdraws a channel's version. |
 | `disable` | Turns a channel off. |
 | `refresh` | Signs a channel again before it expires. |
