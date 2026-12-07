@@ -18,8 +18,9 @@ public sealed class ChannelSyncTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    // Windows' channels, the Mac's and Linux's repositories, each fetched by a loop of its own.
-    [Theory]
+    // Windows' channels, the Mac's and Linux's repositories: Linux's are fetched by a loop of their own, and the Mac's by
+    // Windows' into a folder of their own, which release.yml fetches beside Windows'.
+    [Theory] // Rows: each platform's fetched folder is its own path through a script, which Stryker never judges.
     [InlineData("", "v1", "channels.fetched", "{ \"version\": \"1\" }")]
     [InlineData("-MacOS", "v1/macos", "channels.macos.fetched", "{ \"version\": \"1\" }")]
     [InlineData("-Linux", "v1/linux", "channels.linux.fetched", "{ \"states\": [] }")]
