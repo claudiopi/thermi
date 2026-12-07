@@ -49,7 +49,7 @@ public sealed partial class PackageTests
         try
         {
             var blocked = new AppSwap(installed, new UpdateFolder(Path.Combine(session.Home, "update")), team: null, TimeProvider.System).Blocked();
-            Assert.DoesNotContain("thermi.app", blocked ?? "thermi.app", StringComparison.Ordinal);
+            Assert.StartsWith($"{applications} ", blocked ?? "", StringComparison.Ordinal);
 
             // The page is looked at as soon as the window starts, before System Events knows its process or its window, as
             // it may still not a moment after the window is key: the look waits for them.
