@@ -97,7 +97,7 @@ if ($Linux -and $Direction -eq 'down') {
     }
     Remove-Item $fetched -Recurse -Force -ErrorAction SilentlyContinue
     New-Item (Join-Path $fetched 'history') -ItemType Directory -Force | Out-Null
-    foreach ($name in $signed | Where-Object { Test-Path (Join-Path $Folder $_) }) { Copy-Item (Join-Path $Folder $_) (Join-Path $fetched $_) }
+    foreach ($name in $signed | Where-Object { Test-Path (Join-Path $Folder $_) }) { Copy-Item (Join-Path $Folder $name) (Join-Path $fetched $name) }
     @{ tags = $tags; files = @(Get-ChildItem $Folder -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($Folder, $_.FullName).Replace('\', '/') }) } |
         ConvertTo-Json -Depth 3 | Set-Content (Join-Path $fetched 'fetched.json')
     if ($Version) { Test-LinuxVersion }
@@ -145,7 +145,7 @@ if ($Direction -eq 'down') {
     }
     Remove-Item $fetched -Recurse -Force -ErrorAction SilentlyContinue
     New-Item (Join-Path $fetched 'history') -ItemType Directory -Force | Out-Null
-    foreach ($name in $signed | Where-Object { Test-Path (Join-Path $Folder $_) }) { Copy-Item (Join-Path $Folder $_) (Join-Path $fetched $_) }
+    foreach ($name in $signed | Where-Object { Test-Path (Join-Path $Folder $_) }) { Copy-Item (Join-Path $Folder $name) (Join-Path $fetched $name) }
     $tags | ConvertTo-Json | Set-Content (Join-Path $fetched 'etags.json')
     return
 }
