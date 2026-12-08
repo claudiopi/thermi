@@ -4,29 +4,22 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Thermi.Core.Pipe;
 using Thermi.Linux.Frames;
 using Thermi.Linux.Sensors;
 
 namespace Thermi.Linux.Sway;
 
 /// <summary>
-/// The apps' windows on Sway, from its tree over its IPC socket, which only the person's own Sway may serve. The tree has
-/// no stacking order, so the window with the keys comes first.
+/// The apps' windows on Sway, from its tree over its IPC socket. The tree has no stacking order, so the window with the
+/// keys comes first.
 /// </summary>
-internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProcesses processes, TimeProvider time, ILogger log)
-    : AskedApps(processes)
+internal sealed class SwayApps(UnixDomainSocketEndPoint socket, AppProcesses processes, TimeProvider time, ILogger log)
+    : SocketApps(socket, processes, time, log)
 {
     // The header is the magic, the payload's length and the message's type, 4 bytes each after the magic's 6.
     private const string Magic = "i3-ipc";
     private const int Header = 14;
     private const uint GetTree = 4;
-    private const int LongestTree = 1024 * 1024;
-
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(1);
-
-    private readonly uint? _user = SocketFeed.OwnUserId();
-    private bool _failed;
 
     /// <summary>
     /// The socket of the person's Sway that runs: its variable's, or the one Sway made for them in the runtime folder; null
@@ -43,8 +36,7 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
         return named.Concat(found.Order(StringComparer.Ordinal).Where(Runs)).Select(EndPoint).FirstOrDefault(point => point is not null);
     }
 
-    // The tree is read and parsed off the main loop.
-    protected override Task<IReadOnlyList<ToldWindow>> AskAsync() => Task.Run(TreeAsync);
+    protected override string Desktop => "Sway";
 
     private static string[] Sockets(string runtime)
     {
@@ -64,65 +56,23 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
         && int.TryParse(process, NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
         && AppProcesses.Command(pid) == "sway";
 
-    // A path longer than a Unix socket's address holds is none Sway could have made.
-    private static UnixDomainSocketEndPoint? EndPoint(string path)
+    // An answer that is no tree of Sway's shape throws as it is read.
+    protected override async Task<ToldWindow[]> TellAsync(Func<Task<Socket>> connect, CancellationToken late)
     {
-        try
+        using var sway = await connect();
+        var ask = new byte[Header];
+        Encoding.ASCII.GetBytes(Magic, ask);
+        BinaryPrimitives.WriteUInt32LittleEndian(ask.AsSpan(10), GetTree);
+        await sway.SendAsync(ask, SocketFlags.None, late);
+        var header = await ReadAsync(sway, Header, late);
+        var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(6));
+        if (Encoding.ASCII.GetString(header, 0, Magic.Length) != Magic || length is < 0 or > LongestAnswer)
         {
-            return new UnixDomainSocketEndPoint(path);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            return null;
-        }
-    }
-
-    // A tree that is no tree of Sway's shape, or a socket that fails or answers late, leaves no windows, and is logged as
-    // it starts to.
-    private async Task<IReadOnlyList<ToldWindow>> TreeAsync()
-    {
-        try
-        {
-            using var late = new CancellationTokenSource(Wait, time);
-            using var sway = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            await sway.ConnectAsync(socket, late.Token);
-            if (PeerCredentials.UserOf(sway) is not { } user || user != _user)
-            {
-                return Failed("another user serves the socket");
-            }
-
-            var ask = new byte[Header];
-            Encoding.ASCII.GetBytes(Magic, ask);
-            BinaryPrimitives.WriteUInt32LittleEndian(ask.AsSpan(10), GetTree);
-            await sway.SendAsync(ask, SocketFlags.None, late.Token);
-            var header = await ReadAsync(sway, Header, late.Token);
-            var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(6));
-            if (Encoding.ASCII.GetString(header, 0, Magic.Length) != Magic || length is < 0 or > LongestTree)
-            {
-                return Failed("its answer is no tree");
-            }
-
-            using var tree = JsonDocument.Parse(await ReadAsync(sway, length, late.Token));
-            var windows = Read(tree.RootElement);
-            _failed = false;
-            return windows;
-        }
-        catch (Exception ex) when (ex is SocketException or IOException or JsonException or InvalidOperationException
-            or KeyNotFoundException or FormatException or OperationCanceledException)
-        {
-            return Failed(ex.Message);
-        }
-    }
-
-    private ToldWindow[] Failed(string reason)
-    {
-        if (!_failed)
-        {
-            _failed = true;
-            LogNoTree(log, reason);
+            throw new IOException("Its answer is no tree.");
         }
 
-        return [];
+        using var tree = JsonDocument.Parse(await ReadAsync(sway, length, late));
+        return Read(tree.RootElement);
     }
 
     private static async Task<byte[]> ReadAsync(Socket sway, int length, CancellationToken late)
@@ -170,7 +120,4 @@ internal sealed partial class SwayApps(UnixDomainSocketEndPoint socket, AppProce
             window.GetProperty("pid").GetInt32(), monitor, fills, window.GetProperty("focused").GetBoolean(),
             window.TryGetProperty("visible", out var visible) && visible.GetBoolean());
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sway tells no windows, so no game shows in front: {Reason}")]
-    private static partial void LogNoTree(ILogger log, string reason);
 }

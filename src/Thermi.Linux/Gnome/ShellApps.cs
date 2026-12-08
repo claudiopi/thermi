@@ -18,7 +18,7 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
 
     // Only what the running extension declares is called, as its face read again each minute tells, and only an answer of
     // the call's shape is read; a call that fails, as to an extension of an earlier protocol or none, leaves no windows.
-    protected override async Task<IReadOnlyList<ToldWindow>> AskAsync()
+    protected internal override async Task<IReadOnlyList<ToldWindow>> AskAsync()
     {
         try
         {

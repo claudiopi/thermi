@@ -12,7 +12,7 @@ They never touch the person's desktop: each compositor and process a test starts
 | `Desktops` | A headless desktop of the test's own, and what a person and the desktop do on it. |
 | `Desktops/Surfaces` | What a desktop off GNOME changes under a running overlay: a panel that starts later, a window gone full screen, a panel raised over it, the window manager's close, and overlays hidden and shown often; the overlay's menu there as GTK draws it; KDE Plasma's panel, what it holds and the colour it is painted in; and the room a compositor's answers to the panels' probe say they keep. |
 | `Desktops/X11` | The X servers the desktops run on, Xvfb and Xorg on its dummy driver, Xfce's desktop, and the pixel that tells when its screen shows what was drawn. |
-| `Frames` | thermi's Vulkan layer in a game of the tests' own, `presenter.c`, on Mesa's software driver, clients of the frames' socket that are no layer, and the game in front that the overlay and `thermi-cli` read on each compositor of the tests' own. |
+| `Frames` | thermi's Vulkan layer in a game of the tests' own, `presenter.c`, on Mesa's software driver, clients of the frames' socket that are no layer, and the game in front that the overlay and `thermi-cli` read on each compositor of the tests' own, or from what a real compositor's socket answered, served again. |
 | `Gnome` | What thermi's GNOME Shell extension takes from the session's bus and the pointer, with a stand-in for thermi. |
 | `Hotkeys` | That every key a hotkey takes has its name on the Linux desktops, what a desktop off GNOME gives of them, and that a portal's answer goes on on the GLib main loop. |
 | `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own. |

@@ -45,7 +45,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Windows/Commands/HttpDownload.cs"] = "the driver's pinned installer (docs/adr/0010-driver-and-service-from-the-window.md)",
         ["Thermi.Core/Sensors/SystemSensors.cs"] = "a datagram socket connected only to learn the default route's address, which sends nothing",
         ["Thermi.Linux/Overlay/Link/Watchdog.cs"] = "a Unix socket to systemd on this PC, which reaches no network",
-        ["Thermi.Linux/Sway/SwayApps.cs"] = "the Unix socket of the person's Sway on this PC, for its windows, which reaches no network",
+        ["Thermi.Linux/Frames/SocketApps.cs"] = "the Unix socket of the person's Sway or Hyprland on this PC, for its windows, which reaches no network",
         ["Thermi.App/Sensors/SensorReader.cs"] = "the Unix socket of the sensor service on this PC, on Linux and macOS, which reaches no network",
         ["Thermi.Sensors.Linux/Serving/SocketServer.cs"] = "the sensor service's own Unix socket, which only this PC reaches",
         ["Thermi.Sensors.Linux/Frames/FramesSocket.cs"] = "the abstract Unix socket thermi's Vulkan layer tells, which only this PC reaches",
