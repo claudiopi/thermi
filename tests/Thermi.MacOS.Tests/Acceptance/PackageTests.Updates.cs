@@ -154,7 +154,7 @@ public sealed partial class PackageTests
         var answers = new List<string>();
         foreach (var program in row == Probed.Serves ? ["thermi-sensors", "thermi-cli"] : Array.Empty<string>())
         {
-            var ran = await session.RunAsync(Path.Combine(app, "Contents", "MacOS", program), ["--version"], cancel: cancel);
+            var ran = await session.RunAsync(Built.Program(program), ["--version"], cancel: cancel);
             answers.Add($"{program} {ran.Exit} {ran.Out.Trim()}");
         }
 
@@ -174,7 +174,6 @@ public sealed partial class PackageTests
         var app = Path.Combine(session.Temporary, "thermi.app");
         var programs = Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")).FullName;
         File.CreateSymbolicLink(Path.Combine(programs, "thermi-sensors"), Built.Program("thermi-sensors"));
-        File.CreateSymbolicLink(Path.Combine(programs, "thermi-cli"), Built.Program("thermi-cli"));
         return app;
     }
 
