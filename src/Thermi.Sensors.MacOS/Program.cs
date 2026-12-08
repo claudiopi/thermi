@@ -18,7 +18,7 @@ namespace Thermi.Sensors.MacOS;
 
 /// <summary>
 /// The <c>thermi-sensors</c> service on macOS, which reads the SMC, the HID sensors and IOReport as the person: started by
-/// launchd on its socket, and every four hours to check for updates, it serves until no client came for a while and no
+/// launchd on its socket, and every hour to check for updates, it serves until no client came for a while and no
 /// check is under way; <c>--console</c> serves in a terminal, <c>--dump</c> and <c>--raw</c> record, for a bug report or
 /// tests, and <c>--check-updates</c> checks now. Arguments that make no sense say why and exit with 2, before anything is read.
 /// </summary>

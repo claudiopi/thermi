@@ -168,7 +168,7 @@ internal sealed class Switcher(
         }
     }
 
-    // A version that went back without failing stays ready but held a check's interval, or GoBack's start would switch again within a minute.
+    // A version that went back without failing stays ready but held four hours, or GoBack's start would switch again within a minute.
     private Func<UpdateState, UpdateState> Outcome(bool started, bool timedOut) => started
         ? SwitchHealth.Failed
         : state => SwitchHealth.HeldBack(state, timedOut, time.GetUtcNow());

@@ -54,7 +54,7 @@ Windows' variables hold the Mac's, so the list alone keeps the Mac off while Win
 
 ### The channels
 
-The update server is static files: each channel's signed envelope, `stable.json` and `beta.json`, with a 60-second cache, and the zips under `zips/<version>/`, which never change once written. Windows' are at the server's `v1/`, and the Mac's in the same layout under `v1/macos/`, each platform's manifests its own, so neither waits for the other's version. On Windows, each installed service checks its channel a minute after it starts and every 4 hours, takes a higher version its rollout reaches, unpacks it beside the running one, and switches at a quiet moment. Nothing about the PC is sent.
+The update server is static files: each channel's signed envelope, `stable.json` and `beta.json`, with a 60-second cache, and the zips under `zips/<version>/`, which never change once written. Windows' are at the server's `v1/`, and the Mac's in the same layout under `v1/macos/`, each platform's manifests its own, so neither waits for the other's version. On Windows, each installed service checks its channel a minute after it starts and every hour, takes a higher version its rollout reaches, unpacks it beside the running one, and switches at a quiet moment. Nothing about the PC is sent.
 
 ### The levers
 
