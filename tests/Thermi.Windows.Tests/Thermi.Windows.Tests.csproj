@@ -41,6 +41,8 @@
     <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-no-admin.json" Link="Recordings\ryzen-9950x-rtx-5060-ti-no-admin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-admin-net-disk.json" Link="Recordings\ryzen-9950x-rtx-5060-ti-admin-net-disk.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages.json" Link="Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-derived.json" Link="Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-derived.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-smu-derived.json" Link="Recordings\ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-smu-derived.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-cpu-load-fan-software.jsonl" Link="Recordings\ryzen-9950x-rtx-5060-ti-cpu-load-fan-software.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Thermi.Tests\Recordings\i9-12900k-rtx-5050-cpu-load-fans.jsonl" Link="Recordings\i9-12900k-rtx-5050-cpu-load-fans.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Thermi.Tests\Recordings\i9-12900k-rtx-5050-admin.json" Link="Recordings\i9-12900k-rtx-5050-admin.json" CopyToOutputDirectory="PreserveNewest" />

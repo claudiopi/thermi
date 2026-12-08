@@ -23,7 +23,8 @@ public enum MmcssJoin
 /// One line of a host's child (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md,
 /// docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md): its sensors, as a series' snapshot holds them; when each
 /// device was last read, by the device's id, on the monotonic counter every process shares; its slow and failed reads since
-/// its last line; whether it asks for a successor; and, from the CPU's child, how its pinned thread joined MMCSS.
+/// its last line; whether it asks for a successor; from the CPU's child, how its pinned thread joined MMCSS; and from the
+/// GPUs', whether it stopped the library's NVIDIA loop.
 /// </summary>
 public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
 {
@@ -35,6 +36,13 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
 
     /// <summary>Null before the pinned thread ran, and from the GPUs' child.</summary>
     public MmcssJoin? Joined { get; init; }
+
+    /// <summary>
+    /// Whether the GPUs' child stopped the library's NVIDIA loop as it opened them; a line without it did not
+    /// (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NvidiaLoopStopped { get; init; }
 }
 
 /// <summary>

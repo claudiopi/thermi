@@ -15,23 +15,28 @@ namespace Thermi.Sensors.Windows.Gpus;
 /// adapter, or cannot list them, since the library builds Intel's GPUs only with it; it is never updated. Opening reads
 /// each core with the thread pinned to it, above any game's thread (docs/adr/0029-a-pinned-update-outranks-any-game.md).
 /// </summary>
-internal sealed class LhmGpus(bool cpuGroup) : IChildDevices
+internal sealed class LhmGpus(bool cpuGroup, TimeProvider time) : IChildDevices
 {
     // The display adapters' setup class, as devmgmt.msc lists them.
     private const string DisplayClass = "{4d36e968-e325-11ce-bfc1-08002be10318}";
 
     private readonly Computer _computer = new() { IsGpuEnabled = true, IsCpuEnabled = cpuGroup };
     private readonly UpdateThreads _threads = new();
+    private readonly SensorIds _ids = new();
 
     /// <summary>The GPUs, with the CPU group as Windows' display adapters ask.</summary>
-    public static LhmGpus OfThisPc() => new(IntelAdapters.OpenCpuGroup(DisplayAdapters()));
+    public static LhmGpus OfThisPc(TimeProvider time) => new(IntelAdapters.OpenCpuGroup(DisplayAdapters()), time);
 
     /// <summary>None: the GPUs' child tells no join of the CPU group's opening, which never updates it.</summary>
     public MmcssJoin? Joined => null;
 
+    public bool NvidiaLoopStopped { get; private set; }
+
+    // The NVIDIA loop is stopped first, before it can look for GPUs on its own.
     public async Task<IReadOnlyList<ChildDevice>> OpenAsync()
     {
         await _threads.Run(_computer.Open, pins: true);
+        NvidiaLoopStopped = await NvidiaLoop.StopAsync(_computer, time);
         NvidiaPowerTopology.LeaveAll(_computer);
 
         return [.. _computer.Hardware
@@ -44,10 +49,10 @@ internal sealed class LhmGpus(bool cpuGroup) : IChildDevices
     public void Dispose() => _threads.Dispose();
 
     // Read each second, a GPU's speeds always hold.
-    private static List<RawSensor> Sensors(IHardware device, DeviceRead read)
+    private List<RawSensor> Sensors(IHardware device, DeviceRead read)
     {
         var sensors = new List<RawSensor>();
-        LhmSensorSource.Collect(device, sensors, read, speedsHold: true);
+        LhmSensorSource.Collect(device, sensors, read, speedsHold: true, _ids);
         return sensors;
     }
 

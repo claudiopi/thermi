@@ -21,7 +21,7 @@ Fewer dependencies in a SYSTEM process is a security property, so its only loggi
 Entry points worth knowing:
 
 - `Program.cs` reads the arguments and runs the service, a console, a dump, a watchdog, an install, or the GPUs' or the CPU's process.
-- `Reading/LhmSensorSource.cs`, `Gpus/LhmGpus.cs` and `Cpu/LhmCpu.cs` are the only classes that talk to LibreHardwareMonitor: the host's own devices, and the GPUs and the CPU in their own processes. `Gpus/NvidiaPowerTopology.cs` reaches into the library only to leave out NVIDIA's costliest read.
+- `Reading/LhmSensorSource.cs`, `Gpus/LhmGpus.cs` and `Cpu/LhmCpu.cs` are the only classes that talk to LibreHardwareMonitor: the host's own devices, and the GPUs and the CPU in their own processes. `Gpus/NvidiaPowerTopology.cs` reaches into the library only to leave out NVIDIA's costliest read, `Gpus/NvidiaLoop.cs` only to stop its NVIDIA loop, and `Reading/DriveMedia.cs` only to read how DiskInfoToolkit reads a drive, each by reflection.
 - `Pipe/SensorPipeServer.cs` takes in each client of the pipe and hands it to Core's `SnapshotBroadcast`, which writes each snapshot to every client and ends the process when a read hangs past 60 s, so Windows restarts it.
 - `Updates/Updater.cs` checks the channel and takes a version only when its signatures hold; `Updates/UpdateBuild.cs` says whether this build updates at all.
 

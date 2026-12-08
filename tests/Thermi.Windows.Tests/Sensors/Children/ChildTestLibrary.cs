@@ -17,7 +17,7 @@ internal static class ChildTestLibrary
     public static async Task<int> ReadAsync()
     {
         var environment = new SensorHostEnvironment(
-            (slow, patience, all) => new LhmSensorSource(TimeProvider.System, slow, patience, all),
+            (say, slow, patience, all) => new LhmSensorSource(TimeProvider.System, say, slow, patience, all),
             TimeProvider.System,
             Console.Out,
             Console.Out,
