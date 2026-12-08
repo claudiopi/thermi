@@ -72,7 +72,7 @@ public sealed class WindowProcessTests : IDisposable
     // Where WebView2's runtime is missing, or its library does not load, as Smart App Control refused one ReadyToRun had
     // rewritten, the window says so in a message box, instead of vanishing with nothing but a line in the log; answered, it
     // closes and the session ends without failing. The refused library is told before the window's mutex is taken, so the
-    // overlay's updates never wait on the box.
+    // overlay's updates never wait on the box. The test answers in the box's place, as a real one plays its sound.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -80,27 +80,27 @@ public sealed class WindowProcessTests : IDisposable
     {
         var settings = await _folder.LoadedAsync();
         var empty = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(_folder.File)!, "no-runtime")).FullName;
-        var environment = Environment() with { DataFolder = Path.GetDirectoryName(_folder.File)! };
+        bool? mutexFree = null;
+        var environment = Environment() with
+        {
+            DataFolder = Path.GetDirectoryName(_folder.File)!,
+            Box = (_, _, _, _) =>
+            {
+                mutexFree ??= MutexFree();
+                return MESSAGEBOX_RESULT.IDNO;
+            },
+        };
         environment = refused
             ? environment with { LoadWebView = () => throw new FileLoadException(Blocked, "Microsoft.Web.WebView2.Core, Version=1.0.4370.26") }
             : environment with { BrowserFolder = empty };
 
-        bool? mutexFree = null;
         var ticks = 0;
 
         TestWindows.OnOwnDesktop(() =>
         {
             TIMERPROC answer = (_, _, _, _) =>
             {
-                var box = PInvoke.FindWindowEx(HWND.Null, HWND.Null, "#32770", null);
-                if (!box.IsNull && PInvoke.IsWindowVisible(box))
-                {
-                    mutexFree ??= MutexFree();
-
-                    // No, which closes the box with OK alone too, as a posted OK does not; each tick, as a box just shown may drop it.
-                    PInvoke.PostMessage(box, TestPInvoke.WM_COMMAND, (nuint)MESSAGEBOX_RESULT.IDNO, 0);
-                }
-                else if (++ticks == GiveUp)
+                if (++ticks == GiveUp)
                 {
                     // No box in 10 s: the window opened instead, and is closed, so the test fails rather than hangs.
                     PInvoke.PostMessage(PInvoke.FindWindowEx(HWND.Null, HWND.Null, "thermi-window", null), PInvoke.WM_CLOSE, 0, 0);
