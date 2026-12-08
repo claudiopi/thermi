@@ -34,7 +34,10 @@ internal interface IMenuHost
     /// <summary>Opens the window on an overlay's Size row.</summary>
     void OpenSize(int overlay);
 
-    /// <summary>The sensors' start, the busiest processes, or an overlay's picture copied, as the desktop has them.</summary>
+    /// <summary>
+    /// The sensors' start, the busiest processes, an overlay's picture copied, or Restart to update, which the open window
+    /// does as its title bar's would and else the overlay at once, as the desktop has them.
+    /// </summary>
     void Reach(MenuEntry entry, int overlay);
 
     void UndoGesture(int overlay);
@@ -50,6 +53,15 @@ internal interface IMenuHost
 
     /// <summary>Opens a web page in the person's browser, as a newer release's.</summary>
     void Open(Uri page);
+}
+
+/// <summary>
+/// The menus' Restart to update on an OS: whether About would offer it now, and what choosing it does, the open window's
+/// restart or else the overlay's own hand-over at once.
+/// </summary>
+internal sealed record UpdateRestart(Func<bool> Offered, Action Run)
+{
+    public static UpdateRestart None { get; } = new(() => false, () => { });
 }
 
 /// <summary>
@@ -69,7 +81,7 @@ internal static class MenuChoices
             case MenuEntry.SizeCustom:
                 host.OpenSize(target ?? 0);
                 break;
-            case MenuEntry.StartSensors or MenuEntry.CopyImage or MenuEntry.Busiest:
+            case MenuEntry.StartSensors or MenuEntry.CopyImage or MenuEntry.Busiest or MenuEntry.RestartToUpdate:
                 host.Reach(row.Entry, target ?? 0);
                 break;
             case MenuEntry.ShowOverlays or MenuEntry.HideOverlays:

@@ -50,6 +50,7 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
             Screens = parts.Screens().Screens,
             CanCopy = shown is { } on ? overlays[on].Painted is not null : overlays.Any(each => each.Painted is not null),
             CanMirror = false,
+            Restart = parts.Restart.Offered(),
         };
         var rows = shown is { } at ? Menus.OfOverlay(place.Config, at, state, item, fromTray) : Menus.Thermis(place.Config, state);
         return Built(rows, place, shown, submenu: false);
@@ -114,6 +115,10 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
         else if (entry == MenuEntry.Busiest)
         {
             parts.Window.OpenProcesses(overlay, ProgramSort.Cpu);
+        }
+        else if (entry == MenuEntry.RestartToUpdate)
+        {
+            parts.Restart.Run();
         }
     }
 

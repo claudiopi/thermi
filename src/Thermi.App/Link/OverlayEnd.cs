@@ -157,6 +157,18 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     public void OpenProcesses(int overlay, ProgramSort by) =>
         Open(overlay, null, by == ProgramSort.Memory ? SelectHow.ProcessesByMemory : SelectHow.ProcessesByCpu);
 
+    /// <summary>
+    /// Restart to update chosen in a menu: the open window restarts as its title bar's would, which brings it back where it
+    /// was; where none takes it, the overlay <paramref name="handsOver"/> at once.
+    /// </summary>
+    public void Restart(Action handsOver)
+    {
+        if (!channel.Send(new Select(1, null, SelectHow.Restart), front: false))
+        {
+            handsOver();
+        }
+    }
+
     /// <summary>The place of the overlay the open window edits, or null while it is closed or edits none.</summary>
     public int? Editing(int count) =>
         !WindowOpen ? null
