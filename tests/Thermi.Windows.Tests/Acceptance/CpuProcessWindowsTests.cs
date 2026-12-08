@@ -82,8 +82,10 @@ public sealed class CpuProcessWindowsTests
         Assert.Single(rig.Log, said => said.Contains("wrote a line longer than 256 KB", StringComparison.Ordinal));
         Assert.DoesNotContain(rig.Log, said => said.Contains("Reading NVIDIA GeForce RTX 5050", StringComparison.Ordinal));
         var read = rig.Snapshots.First(each => ChildRig.HasGpus(each.Snapshot)).At;
-        Assert.All(rig.Snapshots.Where(each => each.At >= read), each => Assert.True(
-            ChildRig.HasBoard(each.Snapshot) && ChildRig.HasGpus(each.Snapshot), "A second went out without the board's, the memory's or the GPUs' values."));
+        var missed = rig.Snapshots.Where(each => each.At >= read && !(ChildRig.HasBoard(each.Snapshot) && ChildRig.HasGpus(each.Snapshot)))
+            .Select(each => $"{TimeProvider.System.GetElapsedTime(read, each.At).TotalSeconds:0.0} s: "
+                + (ChildRig.HasBoard(each.Snapshot) ? "" : "no board ") + (ChildRig.HasGpus(each.Snapshot) ? "" : "no GPUs"));
+        Assert.True(!missed.Any(), "Seconds went out without the board's, the memory's or the GPUs' values: " + string.Join("; ", missed));
         var reads = rig.Snapshots.Select(each => ChildTestModes.ReadAt(each.Snapshot)).ToList();
         Assert.All(reads.Zip(reads.Skip(1), TimeProvider.System.GetElapsedTime).Skip(1), gap => Assert.True(
             gap < TimeSpan.FromSeconds(2.5), $"The host read its own devices {gap.TotalSeconds:0.0} s after the last."));
