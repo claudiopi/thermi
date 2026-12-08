@@ -33,11 +33,11 @@ The decisions, the threat model and the alternatives are in `docs/adr/0008-updat
 | When | What |
 | --- | --- |
 | A minute after the service starts | a check |
-| Every 4 hours | a check |
-| After Windows resumes, with the last check 4 hours old or more | a check |
+| Every hour | a check |
+| After Windows resumes, with the last check an hour old or more | a check |
 | When About opens | a check, at most once a minute (R25) |
 
-- R5. The service checks a minute after it starts, every 4 hours, and after Windows resumes when its last check is 4 hours old or more.
+- R5. The service checks a minute after it starts, every hour, and after Windows resumes when its last check is an hour old or more.
 - R6. A check is one HTTPS GET of the channel's fixed address, with no query, no cookie, no identifier and `thermi` as the whole User-Agent.
 - R7. Under `HKLM\SOFTWARE\Policies\thermi`, `UpdateChannel` = `beta` follows the beta channel, anything else the stable one, and `Updates` = 0 turns checking off. A policy's `Updates` set to any number decides over the install's choice (R36).
 - R36. In a build given an update channel, or one that tells of a newer release (spec 016), each MSI's first page has the box "Check for updates automatically", with "From thermi's update server. About can turn it back on." under it, or, in a build that tells of a newer release, the line of spec 016's R8. The box is checked unless the install before turned updates off, or, where the machine holds no choice, the person's own per-user install did. Unchecked, or with `AUTOUPDATES` other than 1 in an install without the page, the install writes `Updates` = 0 under `SOFTWARE\thermi`: the machine's for the machine MSI, the user's for the per-user one. Checked, or with `AUTOUPDATES=1`, it writes 1; an install without the page and without the property keeps what the install before wrote. With 0 there and no policy value, the service, or the user's host, never checks, and "install for everyone" opens thermi's download page (R29). The box's text is English, as every text of the MSIs.

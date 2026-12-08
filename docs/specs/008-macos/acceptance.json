@@ -25,7 +25,7 @@
     {
       "id": "A4",
       "covers": ["R1", "R7", "R14"],
-      "description": "Given a person with no agents of thermi's (a table of thermi register, thermi.app opened as the Finder opens it, and opened where the overlay's agent was taken out of launchd, its plist kept), when it runs and the app is opened again, then thermi unregister, then register with Open at login off, then unregister and register again with no choice given, as the cask's reinstall does, then the agents in ~/Library/LaunchAgents are the service's, of the background session, started by its socket and every 4 hours, and the overlay's, of the graphical session, kept alive when it fails but not after it exits with 0; launchctl lists both, with no prompt, and one overlay runs, the agent's, which the app opened again leaves running; unregister stops and removes both and keeps the settings; and with Open at login off the overlay's does not start at login, and the reinstall keeps it off.",
+      "description": "Given a person with no agents of thermi's (a table of thermi register, thermi.app opened as the Finder opens it, and opened where the overlay's agent was taken out of launchd, its plist kept), when it runs and the app is opened again, then thermi unregister, then register with Open at login off, then unregister and register again with no choice given, as the cask's reinstall does, then the agents in ~/Library/LaunchAgents are the service's, of the background session, started by its socket and every hour, and the overlay's, of the graphical session, kept alive when it fails but not after it exits with 0; launchctl lists both, with no prompt, and one overlay runs, the agent's, which the app opened again leaves running; unregister stops and removes both and keeps the settings; and with Open at login off the overlay's does not start at login, and the reinstall keeps it off.",
       "check": "TheAgentsAreThePersonsAlone",
       "passes": true
     },
@@ -256,7 +256,7 @@
     {
       "id": "A37",
       "covers": ["R3"],
-      "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, and the one that ends is refused for good.",
+      "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, its thermi-sensors and thermi-cli answer their version on stdout, which every updater shipped reads, and the one that ends is refused for good.",
       "check": "ANewAppsServiceServesBeforeItIsSwappedIn",
       "passes": true
     },
@@ -270,7 +270,7 @@
     {
       "id": "A39",
       "covers": ["R3"],
-      "description": "Given an installed app and the one the updater swaps for it, each answering as a version (a table of a new app that answers as the version offered in place, one that does not, a kept app that answers as the version before, one that does not, and a new version that ends twice on probation in a build signed ad hoc), when the service swaps them, then the app in place is always one that answered there, whole, the one before is kept to go back to while the new one stays, a new one refused leaves the app kept before as it was, and the probation goes back only to a kept app the build can check.",
+      "description": "Given an installed app and the one the updater swaps for it, each answering as a version, thermi-cli on stderr as every release's up to 0.10.0 does (a table of a new app that answers as the version offered in place, one that does not, a kept app that answers as the version before, one that does not, and a new version that ends twice on probation in a build signed ad hoc), when the service swaps them, then the app in place is always one that answered there, whole, the one before is kept to go back to while the new one stays, a new one refused leaves the app kept before as it was, and the probation goes back only to a kept app the build can check.",
       "check": "TheAppIsSwappedInWholeAndBackOnlyToOneThatAnswers",
       "passes": true
     },

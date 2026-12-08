@@ -54,9 +54,9 @@ public sealed class UpdaterTests
         Assert.Equal(asked, Asked(pc));
         Assert.Equal(urgent && asked.Contains("zip", StringComparison.Ordinal), pc.Watchdogs.Count > 0);
 
-        // Every four hours after; a resume an hour on asks nothing more, and a PC that slept past a check asks once as it wakes.
+        // Every hour after; a resume as the hourly check ends asks nothing more, and a PC that slept past a check asks once as it wakes.
         var checks = Manifests(pc);
-        await StepAsync(pc, running, TimeSpan.FromHours(4) - Minute, minutes: true);
+        await StepAsync(pc, running, TimeSpan.FromHours(1) - Minute, minutes: true);
         Assert.Equal(checks, Manifests(pc));
         await StepAsync(pc, running, Minute);
         updater.Resumed();

@@ -5,7 +5,7 @@ using Thermi.Sensors.Windows.Updates;
 namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
-/// The Mac service's updater (docs/adr/0036-mac-updates-that-go-back.md): a minute after launchd starts the service, when four hours
+/// The Mac service's updater (docs/adr/0036-mac-updates-that-go-back.md): a minute after launchd starts the service, when an hour
 /// passed since the last check, it reads the stable channel's manifest as Windows' service does, and downloads, checks
 /// and swaps in the app it offers at once, as a swap stops nothing running. A withdrawn version, or one that ends twice
 /// without stopping in its probation, goes back to the app kept, as on Windows.
@@ -17,9 +17,9 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     /// <summary>How much free space a download needs, in zips: the zip and the app unpacked, which is larger than on Windows.</summary>
     public const int FreeSpace = 8;
 
-    // launchd starts the service every four hours to the second, a minute before the check it then makes: a check that
-    // came this little short of four hours still counts as due, or every other start would skip one.
-    private static readonly TimeSpan Slack = TimeSpan.FromMinutes(10);
+    // launchd starts the service every hour to the second, a minute before the check it then makes: a check that
+    // came this little short of an hour still counts as due, or every other start would skip one.
+    private static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);
 
     private volatile bool _holding;
 
@@ -87,7 +87,7 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     }
 
     /// <summary>
-    /// A check a minute from now when one is due, and every four hours after until <paramref name="served"/>: the first
+    /// A check a minute from now when one is due, and every hour after until <paramref name="served"/>: the first
     /// check holds the service until it is done, so a start of launchd's with no client still checks. True once the app
     /// was replaced, which the service, now the old one's, makes way for.
     /// </summary>
