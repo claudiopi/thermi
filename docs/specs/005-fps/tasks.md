@@ -21,8 +21,9 @@
 
 ## B4. Linux
 
-- [ ] T9. Linux's `FrontApp` and running apps, in spec 007 (R16, R18).
+- [ ] T9. Linux's `FrontApp` and running apps (R16, R18). Done: `FrontApp`, in spec 007. Left: the running apps, under Open.
 
 ## Open
 
+- **Linux's running apps**: `IWindowHost.RunningApps` and `IAgentEnvironment.RunningApps` answer none on Linux, so the window's list of apps to mark and `thermi-cli apps` are empty there; Windows' come from `RunningApps.List`. Linux's would come from the windows the overlay's desktop tells, asked on the session's bus as its game is. Done when both list them and T9 is checked.
 - **Accept ADR 0014 once its comparison holds**: `docs/adr/0014-frames-from-etw.md` is still proposed; done when the release check "FPS against Zwift and PresentMon" in `docs/RELEASES.md` passes and the ADR says accepted.

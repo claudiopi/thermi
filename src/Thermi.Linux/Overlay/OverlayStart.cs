@@ -68,7 +68,7 @@ internal static class OverlayStart
             SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
             _ => null,
         };
-        games.Picked = game => trace.Write(TraceEvents.Game, game?.ToString(CultureInfo.InvariantCulture));
+        games.Picked = trace.WriteGame;
         return games.Apps as IDisposable;
     }
 
