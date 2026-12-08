@@ -89,7 +89,8 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
 });
 
 // Spec 004, A52: a version ready whose switch is not held shows Restart to update in the title bar, as Chrome's toolbar does
-// once an update waits, and it restarts into it as About's does; with none, the row offers nothing.
+// once an update waits, and it restarts into it as About's does, as a menu's Restart to update does too; with none, the row
+// offers nothing.
 test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
   await openWindow(page);
   const restart = page.getByRole('banner').getByRole('button', { name: text('WindowText.RestartToUpdate') });
@@ -98,7 +99,9 @@ test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
 
   await setFake(page, { updateReady: true });
   await restart.click();
-  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: 'cpu.temperature', how: 'double-click' }]);
+  await page.evaluate(() => window.thermiFake?.pick({ overlay: 0, item: null, how: 'restart' }));
+  const here = { overlay: 0, item: 'cpu.temperature', how: 'double-click' };
+  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([here, here]);
 });
 
 // Spec 004, A59: the window that comes back after Restart to update from About opens on it, About open, and About's own

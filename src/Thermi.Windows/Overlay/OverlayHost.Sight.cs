@@ -3,6 +3,8 @@ using Thermi.Core.Placement;
 using Thermi.Core.Placement.Mirror;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Windows.Logging;
+using Thermi.Windows.Tray;
 using Thermi.Windows.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -142,6 +144,39 @@ internal sealed partial class OverlayHost
 
     // The overlay a window shows, by its place among the windows, or the first where none is.
     private int OverlayOf(int? window) => window is { } at && at < _overlays.Count ? _overlays[at].Shown.Overlay : 0;
+
+    private void Repaint()
+    {
+        if (!_settings.Loaded || !Seen)
+        {
+            return;
+        }
+
+        var config = _settings.Config;
+        var screens = _desktop.Screens();
+        var scene = Scene(config, screens);
+        var windows = scene.View;
+        OnePerWindow(windows);
+
+        var editing = _link.Editing(config.Overlays.Count);
+        var (fullScreen, remote) = Covered(windows.Config, screens);
+        var shown = _visibility.Decide(windows.Config, fullScreen, remote);
+        for (var at = 0; at < _overlays.Count; at++)
+        {
+            if (shown[at] == OverlayShown.Shown)
+            {
+                _overlays[at].Marks = _link.Marks(windows.Shown[at].Overlay, editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
+                _overlays[at].Repaint(scene);
+            }
+            else
+            {
+                _overlays[at].Hide();
+            }
+        }
+
+        Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
+        _log.Painted();
+    }
 }
 
 /// <summary>
