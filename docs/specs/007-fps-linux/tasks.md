@@ -23,7 +23,7 @@ Each step's layer: A1, A2, A3 and A7 in `Thermi.Linux.Tests`, the layer built fr
 - [x] T6. The overlay answers its game on the session's bus; the settings window and `thermi-cli` read the game sensors with it (R2). A4 proves `thermi-cli`'s read; the window asks the same call off its thread and reads the answer a second late, which no test drives yet.
 - [x] T7. Core's causes on Linux and their texts in every translation (R3, R4); the GNOME extension of an earlier protocol comes with T5, its row of A5 in place of one the budget's 32 already hold, as the spec's steps fill it.
 
-Left from the reviews of T5 and T6, each for a change of its own: a recorded Sway tree replayed through `SwayApps`' reading, for `SWAYSOCK`, another user's socket, the caps and a tree of the wrong shape; a Sway window stacked with others, whose `rect` leaves out every sibling's title bar; one link of the window to the overlay, which `OverlayLink` and `OverlayGame` now each make; and the window's read of the game in A4.
+Left from the reviews of T5 and T6, each for a change of its own: one link of the window to the overlay, which `OverlayLink` and `OverlayGame` now each make; and the window's read of the game in A4. Done since: Sway's tree as Sway 1.11 answered it, served again (`DesktopSocketTests`), for `SWAYSOCK`, another user's socket, the cap and an answer of another shape, where a stacked or tabbed window fills what its container does.
 
 ## B5. Packages, costs and docs
 

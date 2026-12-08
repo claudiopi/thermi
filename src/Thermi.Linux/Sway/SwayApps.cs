@@ -25,14 +25,17 @@ internal sealed class SwayApps(UnixDomainSocketEndPoint socket, AppProcesses pro
     /// The socket of the person's Sway that runs: its variable's, or the one Sway made for them in the runtime folder; null
     /// for none.
     /// </summary>
-    public static UnixDomainSocketEndPoint? Find()
+    public static UnixDomainSocketEndPoint? Find() =>
+        Find(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), Environment.GetEnvironmentVariable("SWAYSOCK"));
+
+    /// <summary>The socket <paramref name="swaysock"/> names, or the one of the person's Sway that runs in <paramref name="runtime"/>.</summary>
+    public static UnixDomainSocketEndPoint? Find(string? runtime, string? swaysock)
     {
         // A program the session's systemd started may have no SWAYSOCK, or one of an earlier session; Sway names its socket
         // sway-ipc.<user>.<pid>.sock and leaves it behind when it crashes.
-        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         string[] found = runtime is { Length: > 0 } ? Sockets(runtime) : [];
         // SWAYSOCK may name a socket of Sway's own choosing, which only its peer, checked as it connects, vouches for.
-        string[] named = Environment.GetEnvironmentVariable("SWAYSOCK") is { Length: > 0 } swaysock && File.Exists(swaysock) ? [swaysock] : [];
+        string[] named = swaysock is { Length: > 0 } && File.Exists(swaysock) ? [swaysock] : [];
         return named.Concat(found.Order(StringComparer.Ordinal).Where(Runs)).Select(EndPoint).FirstOrDefault(point => point is not null);
     }
 
@@ -87,32 +90,39 @@ internal sealed class SwayApps(UnixDomainSocketEndPoint socket, AppProcesses pro
         return read;
     }
 
-    // A window fills its output full screen or as the only one on its workspace, as a maximized one does elsewhere. The
+    // A window fills its output full screen, as the only one on its workspace, as a maximized one does elsewhere, or stacked
+    // or tabbed with others that do. The
     // tree is walked only as far as the windows kept, and the one with the keys is kept wherever it is.
     private static ToldWindow[] Read(JsonElement root)
     {
         var outputs = root.GetProperty("nodes").EnumerateArray().Where(output => output.GetProperty("name").GetString() != "__i3");
         var windows = outputs.SelectMany((output, monitor) => output.GetProperty("nodes").EnumerateArray()
-            .SelectMany(workspace => Leaves(workspace).Select(window => Window(window, monitor, workspace.GetProperty("rect")))));
+            .SelectMany(workspace => Leaves(workspace, null).Select(leaf => Window(leaf.Window, leaf.Frame, monitor, workspace.GetProperty("rect")))));
         return [.. windows.Where(window => window.Focused).Take(1), .. windows.Where(window => !window.Focused).Take(MostWindows - 1)];
     }
 
-    private static IEnumerable<JsonElement> Leaves(JsonElement node)
+    // A stacked or tabbed container's tiles share its room, each one's rect leaving out its siblings' title bars too; a
+    // floating window shares none.
+    private static IEnumerable<(JsonElement Window, JsonElement? Frame)> Leaves(JsonElement node, JsonElement? frame)
     {
-        var children = Children(node, "nodes").Concat(Children(node, "floating_nodes"));
-        return children.Any()
-            ? children.SelectMany(Leaves)
-            : node.TryGetProperty("pid", out var process) && process.GetInt32() > 0 ? [node] : [];
+        var shared = node.TryGetProperty("layout", out var layout) && layout.GetString() is "stacked" or "tabbed"
+            ? frame ?? node.GetProperty("rect")
+            : (JsonElement?)null;
+        var tiles = Children(node, "nodes");
+        var floating = Children(node, "floating_nodes");
+        return tiles.Length + floating.Length > 0
+            ? tiles.SelectMany(child => Leaves(child, shared)).Concat(floating.SelectMany(child => Leaves(child, null)))
+            : node.TryGetProperty("pid", out var process) && process.GetInt32() > 0 ? [(node, frame)] : [];
     }
 
     private static JsonElement[] Children(JsonElement node, string name) =>
         node.TryGetProperty(name, out var children) ? [.. children.EnumerateArray()] : [];
 
-    // A window's rect leaves out its title bar, its deco_rect.
-    private static ToldWindow Window(JsonElement window, int monitor, JsonElement room)
+    // A window's rect leaves out its title bar, its deco_rect; one stacked or tabbed fills what its container does.
+    private static ToldWindow Window(JsonElement window, JsonElement? frame, int monitor, JsonElement room)
     {
-        var rect = window.GetProperty("rect");
-        var title = window.TryGetProperty("deco_rect", out var deco) ? deco.GetProperty("height").GetInt32() : 0;
+        var rect = frame ?? window.GetProperty("rect");
+        var title = frame is null && window.TryGetProperty("deco_rect", out var deco) ? deco.GetProperty("height").GetInt32() : 0;
         var fills = window.GetProperty("fullscreen_mode").GetInt32() != 0
             || (rect.GetProperty("width").GetInt32() >= room.GetProperty("width").GetInt32()
                 && rect.GetProperty("height").GetInt32() + title >= room.GetProperty("height").GetInt32());
