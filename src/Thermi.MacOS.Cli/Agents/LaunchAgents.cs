@@ -9,7 +9,7 @@ namespace Thermi.MacOS.Cli.Agents;
 /// <summary>
 /// thermi's two LaunchAgents, plists in the person's <c>~/Library/LaunchAgents</c> that launchd loads as the person, with no
 /// administrator (docs/adr/0021-macos.md): the service's, in their background session, so it serves their desktop and
-/// their SSH sessions alike, started by its socket's first client and every 4 hours to check for updates; and the
+/// their SSH sessions alike, started by its socket's first client and every hour to check for updates; and the
 /// overlay's, in their graphical session, started at login while Open at login is on, and again when it crashes, as .NET's
 /// unhandled exception aborts it, but not once it exits, as Exit thermi does. <c>thermi-cli</c> writes them, as Open at
 /// login does, and asks launchd whether it holds them; only <c>thermi register</c> loads them into launchd.
@@ -24,8 +24,7 @@ internal static class LaunchAgents
     private const string Listener = "Listener";
     private const int PersonOnly = 384;
 
-    // Every 4 hours, in seconds.
-    private const int UpdateCheck = 4 * 60 * 60;
+    private const int UpdateCheck = 60 * 60;
 
     // What makes a session for tests, as its user's name.
     private const string TestSession = "THERMI_TEST_SESSION";
