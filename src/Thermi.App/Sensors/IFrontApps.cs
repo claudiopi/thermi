@@ -17,4 +17,7 @@ internal interface IFrontApps
 
     /// <summary>The program that shows the app's window, and whether the PC knows it as a game.</summary>
     AppName NameOf(FrameRate rate);
+
+    /// <summary>Why the desktop tells no window in front, as with GNOME's extension of an earlier protocol; null where it tells them.</summary>
+    FrameBlock? Blocked { get; }
 }

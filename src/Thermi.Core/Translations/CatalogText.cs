@@ -76,6 +76,9 @@ public enum CatalogText
     /// <summary>A catalog row's reason: a sensor of the game's from a sensor console of a person's own on Linux.</summary>
     RowFramesFromConsole,
 
+    /// <summary>A catalog row's reason: a sensor of the game's on GNOME while its Shell runs thermi's extension of an earlier protocol.</summary>
+    RowFramesNeedSignIn,
+
     /// <summary>A catalog row's reason: a low of the game's from a sensor service of an earlier version, which sends none.</summary>
     RowNoLows,
 

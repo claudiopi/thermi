@@ -9,8 +9,8 @@ namespace Thermi.App.Sensors;
 /// <summary>
 /// A feed whose frame slots become the sensors of the game <see cref="FrontGame"/> picks from what <see cref="Apps"/> says
 /// (docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md). With no desktop to ask, as in the settings window and thermi-cli,
-/// the game is the one <see cref="Told"/> says, or none. A service of an earlier version sends no slots, and its snapshots
-/// pass as they came.
+/// the game is the one <see cref="Told"/> says, or none, or below 0 why the desktop tells no window in front. A service of
+/// an earlier version sends no slots, and its snapshots pass as they came.
 /// </summary>
 internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSettings
 {
@@ -19,6 +19,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
     private volatile Func<ThermiConfig?> _settings = () => null;
     private Made? _made;
     private int? _picked;
+    private FrameBlock? _blocked;
     private volatile IFrontApps? _apps;
     private volatile int _asker;
 
@@ -39,17 +40,22 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         }
     }
 
-    /// <summary>The game the running overlay picked, asked only while an app presents: on Linux only it may ask the desktop.</summary>
+    /// <summary>
+    /// The running overlay's <see cref="Answer"/>, asked only while an app presents: on Linux only it may ask the desktop.
+    /// </summary>
     public Func<int?>? Told { get; init; }
 
-    /// <summary>The game last picked, or null for none.</summary>
-    public int? Game
+    /// <summary>
+    /// The game as the overlay tells its own programs: the process picked; or, while an app presents and the desktop tells no
+    /// window in front, its <see cref="FrameBlock"/> below 0; or null for none.
+    /// </summary>
+    public int? Answer
     {
         get
         {
             lock (_gate)
             {
-                return _picked;
+                return _picked ?? -(int?)_blocked;
             }
         }
     }
@@ -86,7 +92,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         {
             if (Apps is not null && Environment.CurrentManagedThreadId != _asker)
             {
-                return Slotted(read, _picked);
+                return Slotted(read, _picked, _blocked);
             }
 
             if (_made is { } made && ReferenceEquals(made.Read, read))
@@ -95,7 +101,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
             }
 
             var game = Pick(read);
-            with = Slotted(read, game);
+            with = Slotted(read, game, _blocked);
             _made = new Made(read, with);
             changed = game == _picked ? null : game ?? 0;
             _picked = game;
@@ -109,19 +115,25 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
         return with;
     }
 
+    // The desktop's block counts only while an app presents, as only then is the overlay asked.
     private int? Pick(Snapshot read)
     {
         var rates = FrameSlots.Read(read);
+        var presenting = rates is { Count: > 0 };
         if (Apps is not { } apps)
         {
-            return rates is { Count: > 0 } ? Told?.Invoke() : null;
+            var told = presenting ? Told?.Invoke() : null;
+            _blocked = told < 0 ? (FrameBlock)(-told) : null;
+            return told > 0 ? told : null;
         }
 
+        _blocked = presenting ? apps.Blocked : null;
         var choice = _settings() is { } config ? GameChoice.Of(config) : GameChoice.OnlyGames;
-        return _game.Next(rates, rates is { Count: > 0 } ? apps.Front() : null, apps.Windows, apps.NameOf, choice);
+        return _game.Next(rates, presenting ? apps.Front() : null, apps.Windows, apps.NameOf, choice);
     }
 
-    private static Snapshot Slotted(Snapshot read, int? game) => read.Sensors.Any(FrameSlots.Is) ? GameSensors.With(read, game) : read;
+    private static Snapshot Slotted(Snapshot read, int? game, FrameBlock? blocked) =>
+        read.Sensors.Any(FrameSlots.Is) ? GameSensors.With(read, game, blocked) : read;
 
     private sealed record Made(Snapshot Read, Snapshot With);
 }
