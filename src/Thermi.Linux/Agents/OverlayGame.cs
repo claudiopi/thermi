@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Thermi.App.Sensors;
+using Thermi.Core.Frames;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
@@ -13,6 +14,9 @@ namespace Thermi.Linux.Agents;
 /// </summary>
 internal sealed class OverlayGame
 {
+    // The one cause the overlay may answer below 0, as GameFeed.Answer says it: any other is no overlay's.
+    private const int SignInAgain = -(int)FrameBlock.SignInAgain;
+
     private volatile int _game;
     private int _asking;
 
@@ -39,7 +43,7 @@ internal sealed class OverlayGame
         }
 
         using var game = answer.GetChildValue(0);
-        return game.GetInt32() is > 0 and var process ? process : null;
+        return game.GetInt32() is var told && (told > 0 || told == SignInAgain) ? told : null;
     }
 
     private int? Last()
@@ -59,6 +63,6 @@ internal sealed class OverlayGame
             });
         }
 
-        return _game > 0 ? _game : null;
+        return _game != 0 ? _game : null;
     }
 }

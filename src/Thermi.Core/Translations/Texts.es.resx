@@ -274,6 +274,9 @@
   <data name="CatalogText.RowFramesFromConsole" xml:space="preserve">
     <value>Una consola de sensores no lee los FPS</value>
   </data>
+  <data name="CatalogText.RowFramesNeedSignIn" xml:space="preserve">
+    <value>Cerrá sesión y volvé a entrar para leer los FPS</value>
+  </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
   </data>
@@ -1658,6 +1661,9 @@
   </data>
   <data name="NoValue.FramesFromConsole" xml:space="preserve">
     <value>no lee cuadros de un thermi-sensors --console, que se los deja al servicio de sensores</value>
+  </data>
+  <data name="NoValue.FramesNeedSignIn" xml:space="preserve">
+    <value>no lee ningún juego al frente hasta volver a iniciar sesión, porque GNOME usa la versión anterior de la extensión de thermi</value>
   </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>hace ping solo mientras un elemento de alguna superposición, visible u oculta, lo lee</value>
@@ -3330,6 +3336,12 @@
   </data>
   <data name="AgentText.FramesConsoleFix" xml:space="preserve">
     <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que pare la consola, para que thermi lea el servicio de sensores.</value>
+  </data>
+  <data name="AgentText.FramesSignInCause" xml:space="preserve">
+    <value>GNOME Shell usa la versión anterior de la extensión de thermi, que lee recién al iniciar sesión y no dice qué ventana está al frente, así que los FPS no leen ningún juego.</value>
+  </data>
+  <data name="AgentText.FramesSignInFix" xml:space="preserve">
+    <value>No hay nada que arreglar salvo que la persona quiera los FPS: entonces pedile que cierre sesión y vuelva a entrar. No reinicies GNOME Shell vos.</value>
   </data>
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Procesos…</value>

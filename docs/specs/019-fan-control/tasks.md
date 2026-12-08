@@ -1,6 +1,6 @@
 # 019-fan-control: Tasks
 
-**Status**: draft, waiting for a person's approval, and ADR 0044's. Progress: 0 of 14 tasks.
+**Status**: approved, with ADR 0044. Progress: 3 of 14 tasks.
 
 Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of the two test PCs recorded answering a CPU load, and series made from them; A5, A6 and A11 to A13 in `Thermi.Windows.Tests`, on the service over fake chips, NVIDIA controls and ADLX that save and restore as the real ones do, never a real one; A7 in `Thermi.Linux.Tests`, on the service with its unit as shipped under `OwnSession`, over a recorded `hwmon` tree it may write; A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment; A9 and A10 in the page's Playwright tests. No test writes to a real fan: what only a real board shows is the release checks "Fan control" and "Fan control on Linux", which a test PC that runs FanControl takes with FanControl exited from its tray and its service stopped.
 
@@ -13,9 +13,9 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B2. The rules, in Core
 
-- [ ] T4. `FanRules` and `PartLimits`: a curve of up to 8 points from one temperature or the hottest of several, the floor and a pump's, the safety ramp, hysteresis and steps, a temperature lost, a stall, a duty read back off, a known fan program, and 100 % where a fan cannot be given back (R5–R12).
-- [ ] T5. `FanCalibration` and `FanChips`: the pairing between 100 % and 50 %, the stop and start duties, the guards, and each OS's allow list (R3, R4).
-- [ ] T6. `FanMessage` and `fans.json`: the fans' messages, parsed with a cap, and the service's record with each fan's calibration, choice and held mark with its boot (R13, R18).
+- [x] T4. `FanRules` and `PartLimits`: a curve of up to 8 points from one temperature or the hottest of several, the floor and a pump's, the safety ramp, hysteresis and steps, a temperature lost, a stall, a duty read back off, a known fan program, and 100 % where a fan cannot be given back (R5–R12).
+- [x] T5. `FanCalibration` and `FanChips`: the pairing between 100 % and 50 %, the stop and start duties, the guards, and each OS's allow list (R3, R4).
+- [x] T6. `FanMessage` and `fans.json`: the fans' messages, parsed with a cap, and the service's record with each fan's calibration, choice and held mark with its boot (R13, R18).
 
 ## B3. The service
 

@@ -129,7 +129,7 @@ internal sealed class WebWindow : IDisposable
         catch (WebView2RuntimeNotFoundException ex)
         {
             _start.Environment.Log.WebViewMissing(ex);
-            Missing(_start.Texts);
+            Missing(_start);
             PInvoke.DestroyWindow(Hwnd);
         }
 #pragma warning disable CA1031 // Not handled: thrown again by Run, on the window's thread, after its loop ends.
@@ -143,9 +143,9 @@ internal sealed class WebWindow : IDisposable
 
     // A window that cannot open says why, instead of vanishing with nothing but a line in the log, and offers the
     // runtime's download page.
-    private static void Missing(Texts texts)
+    private static void Missing(WindowStart start)
     {
-        if (WindowSession.CannotOpen(texts, WindowText.WebViewMissing, MESSAGEBOX_STYLE.MB_YESNO) == MESSAGEBOX_RESULT.IDYES)
+        if (WindowSession.CannotOpen(start, WindowText.WebViewMissing, MESSAGEBOX_STYLE.MB_YESNO) == MESSAGEBOX_RESULT.IDYES)
         {
             WindowLinks.Shell(RuntimePage);
         }
@@ -156,7 +156,7 @@ internal sealed class WebWindow : IDisposable
     private void PageEnded()
     {
         const MESSAGEBOX_STYLE Style = MESSAGEBOX_STYLE.MB_OK | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND;
-        PInvoke.MessageBox(Hwnd, _start.Texts.Of(WindowText.PageEnded), _start.Texts.Of(WindowText.PageEndedTitle), Style);
+        _start.Environment.Box(Hwnd, _start.Texts.Of(WindowText.PageEnded), _start.Texts.Of(WindowText.PageEndedTitle), Style);
         PInvoke.DestroyWindow(Hwnd);
     }
 

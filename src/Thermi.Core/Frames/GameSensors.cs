@@ -42,6 +42,9 @@ public static class GameSensors
     /// <summary>What they read from a <c>thermi-sensors --console</c> of a person's own, which reads no frames.</summary>
     public const double Console = -5;
 
+    /// <summary>What they read on GNOME while its Shell runs thermi's extension of an earlier protocol, which tells no window.</summary>
+    public const double SignInAgain = -6;
+
     private static readonly Dictionary<double, FrameBlock> Blocks = new()
     {
         [NoRights] = FrameBlock.NoRights,
@@ -49,6 +52,7 @@ public static class GameSensors
         [OldKernel] = FrameBlock.OldKernel,
         [NoLayer] = FrameBlock.NoLayer,
         [Console] = FrameBlock.Console,
+        [SignInAgain] = FrameBlock.SignInAgain,
     };
 
     private static readonly Dictionary<FrameBlock, double> Values = Blocks.ToDictionary(pair => pair.Value, pair => pair.Key);
@@ -61,13 +65,16 @@ public static class GameSensors
 
     private const string FrameTimeId = "/game/0/frametime/0";
 
-    /// <summary>The snapshot with its frame slots turned into the game's sensors, for <paramref name="front"/>, the game's process, if any.</summary>
-    public static Snapshot With(Snapshot snapshot, int? front)
+    /// <summary>
+    /// The snapshot with its frame slots turned into the game's sensors, for <paramref name="front"/>, the game's process, if
+    /// any; or, where frames are read but the desktop tells no window in front, for the reason <paramref name="desktop"/> says.
+    /// </summary>
+    public static Snapshot With(Snapshot snapshot, int? front, FrameBlock? desktop = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var rates = FrameSlots.Read(snapshot);
         var rate = front is { } process && rates is not null ? RateOf(rates, process) : null;
-        var none = rates is not null ? (double?)null
+        var none = rates is not null ? (desktop is { } cause ? Values[cause] : (double?)null)
             : FrameSlots.BlockOf(snapshot) is { } block && Values.TryGetValue(block, out var said) ? said : double.NaN;
         return snapshot with
         {

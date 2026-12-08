@@ -1,0 +1,143 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Thermi.Core.Settings;
+
+namespace Thermi.Core.Fans;
+
+/// <summary>
+/// The service's <c>fans.json</c>, in a folder only it and administrators write: each fan's calibration, choice and pump's
+/// mark, and the mark of a fan held, which outlives a crash. What a later version wrote is kept as it came.
+/// </summary>
+public sealed record FansFile
+{
+    public const int CurrentVersion = 1;
+
+    /// <summary>Far past a PC's fans; a longer file is no file of the service's, and is refused unread.</summary>
+    public const int MaxLength = 1024 * 1024;
+
+    public int Version { get; init; } = CurrentVersion;
+
+    public IReadOnlyList<FanEntry> Fans { get; init; } = [];
+
+    /// <summary>What a later version added here, written back as it came.</summary>
+    [JsonExtensionData, JsonInclude]
+    public UnknownFields? Unknown { get; internal set; }
+
+    /// <summary>The file read from its text, or null for one broken or too long, which the service never takes for no fans held.</summary>
+    public static FansFile? Read(string text)
+    {
+        if (text.Length > MaxLength)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(text, FansJson.Default.FansFile);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public string Write() => JsonSerializer.Serialize(this, FansJson.Default.FansFile);
+
+    public FanEntry? Find(string control) => Fans.FirstOrDefault(fan => fan.Control == control);
+
+    /// <summary>
+    /// The file with a fan marked held, before its first write: once, until it is given back, so a mark keeps the first
+    /// run's values and never a later run's, as after a crash.
+    /// </summary>
+    public FansFile Held(string control, FanMark mark) =>
+        With(control, fan => fan.Held is null ? fan with { Held = mark } : fan);
+
+    /// <summary>The file with a fan's mark cleared, once it is given back.</summary>
+    public FansFile GivenBack(string control) => With(control, fan => fan with { Held = null });
+
+    /// <summary>The file with a fan's stall marked, which only a new calibration takes off.</summary>
+    public FansFile Stalled(string control) => With(control, fan => fan with { Stalled = true });
+
+    /// <summary>The file with a calibration's result: a stall's mark taken off, or put on where the fan never turned again.</summary>
+    public FansFile Calibrated(CalibratedFan calibration, CalibrationOutcome outcome) =>
+        With(calibration.Control, fan => fan with { Calibration = calibration, Stalled = outcome == CalibrationOutcome.Stalled });
+
+    /// <summary>The file with a calibrated fan marked a pump, by a person; only a new calibration takes the mark off.</summary>
+    public FansFile Pump(string control) =>
+        With(control, fan => fan.Calibration is { } calibration ? fan with { Calibration = calibration with { Pump = true } } : fan);
+
+    private FansFile With(string control, Func<FanEntry, FanEntry> change) =>
+        this with
+        {
+            Fans = Find(control) is null
+                ? [.. Fans, change(new FanEntry(control))]
+                : [.. Fans.Select(fan => fan.Control == control ? change(fan) : fan)],
+        };
+}
+
+/// <summary>A fan in <c>fans.json</c>: its control, its choice, its calibration with its pump's mark, its stall's mark and its held mark.</summary>
+public sealed record FanEntry(string Control)
+{
+    public FanChoice Choice { get; init; } = FanChoice.Auto;
+
+    public CalibratedFan? Calibration { get; init; }
+
+    /// <summary>The stall's mark: it read 0 RPM at 100 %, and is held again only after a new calibration, whatever restarts.</summary>
+    public bool Stalled { get; init; }
+
+    public FanMark? Held { get; init; }
+
+    /// <summary>What a later version added here, written back as it came.</summary>
+    [JsonExtensionData, JsonInclude]
+    public UnknownFields? Unknown { get; internal set; }
+}
+
+/// <summary>
+/// The mark of a fan held, made before its first write: the boot it was held in, by the OS's own id of it, so a mark of an
+/// earlier boot is cleared, writing nothing; on Linux, the mode found; on a Gigabyte board, what LibreHardwareMonitor saved.
+/// </summary>
+public sealed record FanMark(string Boot)
+{
+    public FoundMode? Found { get; init; }
+
+    /// <summary>
+    /// What LibreHardwareMonitor saved of a Gigabyte board's controller and of the header, by its fields' names, kept as it
+    /// read them: values thermi writes back into the next run's library, never reads.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement>? Saved { get; init; }
+
+    /// <summary>What a later version added here, written back as it came.</summary>
+    [JsonExtensionData, JsonInclude]
+    public UnknownFields? Unknown { get; internal set; }
+}
+
+/// <summary>
+/// On Linux, a header's <c>pwmN_enable</c> and <c>pwmN</c> as found before thermi's first write, by its chip's device path
+/// and name, never its <c>hwmonN</c>, which a restart may renumber.
+/// </summary>
+public sealed record FoundMode(string Device, string Name, int Index, int Enable, int Pwm)
+{
+    /// <summary><c>pwmN_enable</c>'s manual mode; 0 runs a fan at full speed, and 2 and above are the chip's automatic modes.</summary>
+    public const int Manual = 1;
+
+    public const int Automatic = 2;
+
+    public const int MaxPwm = 255;
+
+    /// <summary>What a later version added here, written back as it came.</summary>
+    [JsonExtensionData, JsonInclude]
+    public UnknownFields? Unknown { get; internal set; }
+
+    /// <summary>
+    /// What to write back for it, against the fan's floor: an automatic mode as found, a manual duty at or above the floor as
+    /// found, and anything else full, but <c>amdgpu</c>'s, which goes to its automatic mode.
+    /// </summary>
+    public FoundWrite WriteBack(double floor) =>
+        Enable >= Automatic ? new FoundWrite(Enable, null)
+        : Enable == Manual && Pwm * 100d / MaxPwm >= floor ? new FoundWrite(Manual, Pwm)
+        : Name == "amdgpu" ? new FoundWrite(Automatic, null)
+        : new FoundWrite(Manual, MaxPwm);
+}
+
+/// <summary>A header's <c>pwmN_enable</c> to write, and its <c>pwmN</c> before it where a manual mode needs one.</summary>
+public sealed record FoundWrite(int Enable, int? Pwm);

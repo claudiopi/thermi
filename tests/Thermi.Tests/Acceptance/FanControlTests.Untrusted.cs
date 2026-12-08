@@ -1,0 +1,208 @@
+using Thermi.Core.Fans;
+
+namespace Thermi.Tests.Acceptance;
+
+/// <summary>Fans that thermi cannot trust, on the Intel board and the Gigabyte one.</summary>
+public sealed partial class FanControlTests
+{
+    // Each row a fan held on a calibrated board, its CPU at 50 °C, as something it cannot trust happens; each fan's duty and
+    // state are checked at the seconds given, fan 0 the held one.
+    [Theory]
+    [InlineData("curve-temperature-missing")]
+    [InlineData("curve-temperature-stale")]
+    [InlineData("cpu-temperature-missing")]
+    [InlineData("stalled-after-resume")]
+    [InlineData("slow-after-hold")]
+    [InlineData("read-back-off")]
+    [InlineData("fan-program")]
+    [InlineData("still-after-give-back")]
+    [InlineData("gigabyte-cpu-lost")]
+    public void AFanThatCannotBeTrustedGoesBack(string row)
+    {
+        var gigabyte = row.StartsWith("gigabyte", StringComparison.Ordinal);
+        var board = gigabyte ? Ryzen() : Intel();
+        var control = gigabyte ? RyzenControl : IntelControl;
+        var choice = row.StartsWith("curve", StringComparison.Ordinal) ? BoardCurve : Fixed50;
+        List<FanSetup> fans = [new(control, choice) { Calibration = Calibrate(board, control).Result, Together = gigabyte ? Gigabyte : null }];
+        var untrusted = row switch
+        {
+            "curve-temperature-missing" => CurveTemperatureMissing(board, fans),
+            "curve-temperature-stale" => CurveTemperatureStale(),
+            "cpu-temperature-missing" => CpuTemperatureMissing(board, fans),
+            "stalled-after-resume" => StalledAfterResume(board, fans),
+            "slow-after-hold" => SlowAfterHold(board, fans),
+            "read-back-off" => ReadBackOff(board),
+            "fan-program" => FanProgram(fans),
+            "still-after-give-back" => StillAfterGiveBack(board, fans),
+            _ => GigabyteCpuLost(board, fans),
+        };
+
+        var steps = Run(board, fans, untrusted.Expected.Max(each => each.Second), untrusted.Timeline);
+
+        Assert.All(untrusted.Expected, each => Assert.Equal(Rounded(each.Duty, each.State), Rounded(steps[each.Second][each.Fan])));
+    }
+
+    // The curve asks 45.33 % at 34 °C; its temperature reads nothing from 10 s to 14 s, then for 30 s, though a person sets
+    // Auto meanwhile and the curve again; then the fan's speed reads nothing from 50 s to 54 s, then for 30 s.
+    private static Untrusted CurveTemperatureMissing(Board board, List<FanSetup> fans) => new(
+        [
+            (9, 0, 45.33, FanState.Held), (10, 0, null, FanState.TemperatureLost), (20, 0, null, FanState.Auto),
+            (25, 0, null, FanState.TemperatureLost), (44, 0, null, FanState.TemperatureLost), (45, 0, 45.33, FanState.Held),
+            (50, 0, null, FanState.SpeedLost), (84, 0, null, FanState.SpeedLost), (85, 0, 45.33, FanState.Held),
+        ])
+    {
+        Timeline = new Timeline
+        {
+            Change = second =>
+            {
+                board.Values[IntelBoardTemperature] = second is >= 10 and < 15 ? null : 34;
+                fans[0] = fans[0] with { Choice = second is >= 20 and < 25 ? FanChoice.Auto : BoardCurve };
+                if (second is >= 50 and < 55)
+                {
+                    board.Values[IntelFan] = double.NaN;
+                }
+                else
+                {
+                    board.Values.Remove(IntelFan);
+                }
+            },
+        },
+    };
+
+    // No snapshot comes from 10 s to 15 s: the one of 9 s is too old from 15 s on.
+    private static Untrusted CurveTemperatureStale() => new(
+        [(14, 0, 45.33, FanState.Held), (15, 0, null, FanState.TemperatureLost), (45, 0, null, FanState.TemperatureLost), (46, 0, 45.33, FanState.Held)])
+    {
+        Timeline = new Timeline { Silent = second => second is >= 10 and <= 15 },
+    };
+
+    // The CPU's own reads nothing from 10 s, and the board's reading of it stands in until it too reads nothing at 20 s. The
+    // GPU's cooler, at a fixed 60 %, goes back with them, and alone when its card's core reads nothing from 60 s to 64 s.
+    private static Untrusted CpuTemperatureMissing(Board board, List<FanSetup> fans)
+    {
+        fans.Add(new FanSetup(GpuControl, new FanChoice { Mode = FanMode.Fixed, Duty = 60 }) { Minimum = GpuMinimum });
+        return new(
+            [
+                (15, 0, 50, FanState.Held), (15, 1, 60, FanState.Held), (20, 0, null, FanState.CpuTemperatureLost),
+                (20, 1, null, FanState.CpuTemperatureLost), (54, 0, null, FanState.CpuTemperatureLost), (55, 0, 50, FanState.Held),
+                (55, 1, 60, FanState.Held), (60, 0, 50, FanState.Held), (60, 1, null, FanState.TemperatureLost),
+                (94, 1, null, FanState.TemperatureLost), (95, 1, 60, FanState.Held),
+            ])
+        {
+            Timeline = new Timeline
+            {
+                Change = second =>
+                {
+                    board.Values[IntelCpu] = second is >= 10 and < 25 ? null : 50;
+                    board.Values[IntelBoardCpu] = second is >= 20 and < 25 ? null : 50;
+                    board.Values[GpuCore] = second is >= 60 and < 65 ? double.NaN : 53;
+                },
+            },
+        };
+    }
+
+    // The fan reads 0 RPM throughout: nothing is judged until 10 s after the resume, then it runs at 100 % for 5 s. A person
+    // sets Auto at 20 s and the fixed duty again at 22 s, and the service restarts at 25 s with the stall's mark it kept.
+    private static Untrusted StalledAfterResume(Board board, List<FanSetup> fans)
+    {
+        board.Values[IntelFan] = 0;
+        return new(
+            [
+                (9, 0, 50, FanState.Held), (10, 0, 100, FanState.Checking), (14, 0, 100, FanState.Checking), (15, 0, null, FanState.Stalled),
+                (20, 0, null, FanState.Auto), (22, 0, null, FanState.Stalled), (30, 0, null, FanState.Stalled),
+            ])
+        {
+            Timeline = new Timeline
+            {
+                Start = rules => rules.Resumed(),
+                Change = second => fans[0] = fans[0] with { Choice = second is 20 or 21 ? FanChoice.Auto : Fixed50, Stalled = second >= 25 },
+                Restart = 25,
+            },
+        };
+    }
+
+    // The fan runs at a third of its calibrated speed once its duty held 5 s, so it runs at 100 % from 6 s; no snapshot comes
+    // from 7 s to 11 s, so the check waits for one, which reads 0 RPM at 12 s.
+    private static Untrusted SlowAfterHold(Board board, List<FanSetup> fans)
+    {
+        var slow = fans[0].Calibration!.SpeedAt(50) / 3;
+        return new([(5, 0, 50, FanState.Held), (6, 0, 100, FanState.Checking), (11, 0, 100, FanState.Checking), (12, 0, null, FanState.Stalled)])
+        {
+            Timeline = new Timeline { Change = second => board.Values[IntelFan] = second < 7 ? slow : 0, Silent = second => second is >= 7 and < 12 },
+        };
+    }
+
+    // The duty reads back 3 points off, the most a chip rounds it, then 10 points off from 8 s.
+    private static Untrusted ReadBackOff(Board board) => new([(7, 0, 50, FanState.Held), (8, 0, null, FanState.Taken), (20, 0, null, FanState.Taken)])
+    {
+        Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
+    };
+
+    // FanControl runs from 5 s to 9 s; the second fan, held by a crashed run, has no way back but 100 %.
+    private static Untrusted FanProgram(List<FanSetup> fans)
+    {
+        fans.Add(new FanSetup(EmptyControl, new FanChoice { Mode = FanMode.Fixed, Duty = 60 }) { CanGiveBack = false });
+        return new(
+            [
+                (4, 0, 50, FanState.Held), (4, 1, 60, FanState.Held), (5, 0, null, FanState.FanProgram), (5, 1, 100, FanState.FanProgram),
+                (10, 0, 50, FanState.Held), (10, 1, 60, FanState.Held),
+            ])
+        {
+            Timeline = new Timeline { Running = second => second is >= 5 and < 10 ? ["FanControl.exe", "explorer.exe"] : ["explorer.exe"] },
+        };
+    }
+
+    // A person sets Auto at 10 s, but the board never takes the fan back: its duty stays at 50 % as the CPU warms to 60 °C.
+    private static Untrusted StillAfterGiveBack(Board board, List<FanSetup> fans) => new(
+        [
+            (9, 0, 50, FanState.Held), (10, 0, null, FanState.Auto), (19, 0, null, FanState.Auto), (20, 0, 100, FanState.NoWayBack),
+            (30, 0, 100, FanState.NoWayBack),
+        ])
+    {
+        Timeline = new Timeline
+        {
+            Change = second =>
+            {
+                fans[0] = fans[0] with { Choice = second < 10 ? Fixed50 : FanChoice.Auto };
+                board.Values[IntelCpu] = second < 20 ? 50 : 60;
+                if (second >= 10)
+                {
+                    board.Values[IntelControl] = 50;
+                }
+            },
+        },
+    };
+
+    // On the Gigabyte board, a fixed 50 % holds the chip: the second header, on Auto, at its floor, and the third, whose fan
+    // reads 0 RPM, stalls and runs at 100 %. The CPU's temperature reads nothing from 20 s to 24 s: every header runs at
+    // 100 %, until it has read for 30 s, and then falls 5 points a second.
+    private static Untrusted GigabyteCpuLost(Board board, List<FanSetup> fans)
+    {
+        static FanSetup Auto(int header)
+        {
+            return new($"/lpc/it8689e/0/control/{header}", FanChoice.Auto)
+            {
+                Calibration = new CalibratedFan($"/lpc/it8689e/0/control/{header}", $"/lpc/it8689e/0/fan/{header}") { Start = 25 },
+                Together = Gigabyte,
+            };
+        }
+
+        fans.AddRange([Auto(1), Auto(2)]);
+        board.Values["/lpc/it8689e/0/fan/2"] = 0;
+        return new(
+            [
+                (9, 0, 50, FanState.Held), (9, 1, 35, FanState.HeldWithChip), (6, 2, 100, FanState.Checking), (11, 2, 100, FanState.Stalled),
+                (20, 0, 100, FanState.CpuTemperatureLost), (20, 1, 100, FanState.CpuTemperatureLost), (20, 2, 100, FanState.Stalled),
+                (54, 0, 100, FanState.CpuTemperatureLost), (55, 0, 95, FanState.Held), (55, 1, 95, FanState.HeldWithChip),
+                (56, 1, 90, FanState.HeldWithChip),
+            ])
+        {
+            Timeline = new Timeline { Change = second => board.Values[RyzenCpu] = second is >= 20 and < 25 ? null : 50 },
+        };
+    }
+
+    private sealed record Untrusted((int Second, int Fan, double? Duty, FanState State)[] Expected)
+    {
+        public Timeline? Timeline { get; init; }
+    }
+}

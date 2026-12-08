@@ -333,6 +333,12 @@ public sealed class FanFinder
 
     private TimeSpan Since(long from, long to) => _time.GetElapsedTime(from, to);
 
+    /// <summary>Every board fan's speed, by its id, or null where it reads nothing: a GPU's cooler never cools the CPU nor follows a board's control.</summary>
+    internal static Dictionary<string, double?> BoardFans(Snapshot snapshot) =>
+        SensorMap.Named(snapshot)
+            .Where(named => named.Sensor.Type == nameof(SensorKind.Fan) && !SensorMap.IsGpu(named.Sensor))
+            .ToDictionary(named => named.Id, named => new Reading(SensorKind.Fan, named.Sensor.Value).Usable, StringComparer.Ordinal);
+
     private sealed record Rise(string Fan, double Rpm, double Before);
 
     private sealed record Sample(long At, double? Load, double? Temperature, double? Power, IReadOnlyDictionary<string, double?> Fans)
@@ -345,9 +351,7 @@ public sealed class FanFinder
                 read[Metrics.CpuLoad.Id].Usable,
                 read[Metrics.CpuTemperature.Id].Usable,
                 read[Metrics.CpuPower.Id].Usable,
-                SensorMap.Named(snapshot)
-                    .Where(named => named.Sensor.Type == nameof(SensorKind.Fan) && !SensorMap.IsGpu(named.Sensor))
-                    .ToDictionary(named => named.Id, named => new Reading(SensorKind.Fan, named.Sensor.Value).Usable, StringComparer.Ordinal));
+                BoardFans(snapshot));
         }
     }
 }
