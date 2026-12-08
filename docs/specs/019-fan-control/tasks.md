@@ -16,7 +16,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B3. The service
 
-- [ ] T5. Windows: `FanControl` over the host's board group, the bus mutex, its thread, the second thread and the end that guard it, every way out, the mark's path at start, the resume, the known fan programs, the fans' pipe, the elevated mode's `fans-on`, `fans-off` and `fans-calibrate` and their control code, the recovery's third restart at 5 s, the board update's 10 s while a fan is held, and reading each second while control is on (R1, R4, R11–R16, R22).
+- [ ] T5. Windows: `FanControl` over the host's board group, the bus mutex, its thread and the second thread that watches it at the pinned priority, every way out, the mark's path at start, the resume, the known fan programs, the fans' pipe, the elevated mode's `fans-on`, `fans-off` and `fans-calibrate` and their control code, the recovery's third restart at 5 s, and reading each second while control is on (R1, R4, R11–R16, R22).
 - [ ] T6. Linux: the same over `hwmon`, with the values found kept by device path and name, the unit's `ExecStopPost`, watchdog, `StateDirectory`, write access to the allowed `pwm` files and start at boot, other fan programs from systemd's units, the fans' socket, the polkit action and the udev rule (R1, R4, R12–R15, R21, R22).
 
 ## B4. The page and the agents

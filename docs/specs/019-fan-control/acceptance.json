@@ -32,14 +32,14 @@
     {
       "id": "A5",
       "covers": ["R1", "R12", "R15", "R22"],
-      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as LibreHardwareMonitor 0.9.6 does, with fan control turned on through the elevated mode's value, when it holds a fan for a table of (a stop, an update's switch, fan control turned off, a resume, a give-back whose duty stays still while the CPU warms 10 °C), then each gives the fan back to the board's own mode and logs it, a resume sets it again after 5 s, the still duty goes to 100 %, and the service reads each second with no client while control is on.",
+      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as LibreHardwareMonitor 0.9.6 does, with fan control turned on through the elevated mode's value, when it holds a fan for a table of (a stop, an update's switch, fan control turned off, a resume, an unhandled exception), then each gives the fan back to the board's own mode and logs it, a resume sets it again after 5 s, and the service reads each second with no client while control is on.",
       "check": "EveryWayOutGivesTheFansBack",
       "passes": false
     },
     {
       "id": "A6",
       "covers": ["R13", "R14", "R16"],
-      "description": "Given the same fake chip, when the service starts or runs for a table of (a mark of this boot then a clean stop, a mark of an earlier boot, the bus mutex held by another process, the fans' thread stalled, a board update stuck), then the first opens the board alone, sets 100 % before any other read and still leaves 100 % after its stop, the second writes nothing, the held mutex is waited for and told, the stall gives the fans back from the second thread, and the stuck update ends the service after 10 s.",
+      "description": "Given the same fake chip, when the service starts or runs for a table of (a mark of this boot then a clean stop, a mark of an earlier boot, the bus mutex held for good by another process, the fans' thread stalled, a give-back whose duty then stays still while the CPU warms), then the first opens the board alone, sets 100 % before any other read and still leaves 100 % after its stop, never calling Close, the second writes nothing, the held mutex is retried and told and the service keeps running, the stall gives the fans back from the second thread, and the still duty goes to 100 %.",
       "check": "ACrashLeavesTheFansFull",
       "passes": false
     },
