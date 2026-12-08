@@ -19,7 +19,7 @@ namespace Thermi.Sensors.Windows.Reading;
 /// <c>say</c> is told a drive whose sensors go out under new ids (<see cref="SensorIds"/>).
 /// </summary>
 internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool all)
-    : ISensorSource
+    : ISensorSource, IBoardSource
 {
     public static readonly TimeSpan StorageEvery = TimeSpan.FromSeconds(5);
 
@@ -50,6 +50,8 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Act
     private readonly UpdateThreads _threads = new();
     private readonly SensorIds _ids = new(say);
     private bool _open;
+    private bool _boardOpen;
+    private bool _leaveOpen;
 
     /// <summary>
     /// How often the kinds of hardware that come and go while Windows runs are looked for again: a USB drive or a USB fan or
@@ -103,13 +105,47 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Act
         }
     }
 
-    // An update still running when the service stops is left to the process's end, which closes the library's handles too.
+    /// <summary>
+    /// The board's device, its group opened alone where nothing is open yet, as a start that finds a fan a crashed run held
+    /// sets it before it opens anything else (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md);
+    /// the first read opens the rest. Opening the board writes no header; opening it again, as one that missed a chip a
+    /// crashed run held, opens its group alone again.
+    /// </summary>
+    public IHardware? Board(bool again)
+    {
+        _gate.Wait();
+        try
+        {
+            if (!_open && !_boardOpen)
+            {
+                Enable(false);
+                _computer.Open();
+                _boardOpen = true;
+            }
+            else if (again)
+            {
+                _computer.IsMotherboardEnabled = false;
+                _computer.IsMotherboardEnabled = true;
+            }
+
+            return _computer.Hardware.FirstOrDefault(hardware => hardware.HardwareType == HardwareType.Motherboard);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public void LeaveOpen() => _leaveOpen = true;
+
+    // An update still running when the service stops is left to the process's end, which closes the library's handles too;
+    // so is a library a crashed run's fans were set through, whose close would restore that run's duties as the board's.
     public void Dispose()
     {
         _gate.Wait();
         try
         {
-            if (_open && !_updates.Busy)
+            if ((_open || _boardOpen) && !_updates.Busy && !_leaveOpen)
             {
                 _computer.Close();
                 _open = false;
@@ -134,6 +170,14 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Act
     // Opening reads each core's id and clock with the thread pinned to it, as the CPU's update does: in a dump alone.
     private async Task OpenOrRescanAsync()
     {
+        if (_boardOpen && !_open)
+        {
+            await _threads.Run(() => Enable(true));
+            _open = true;
+            _rescans.Updated();
+            _drives.Found();
+        }
+
         if (!_open)
         {
             await _threads.Run(_computer.Open, pins: all);
@@ -149,6 +193,16 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Act
         {
             Rescan();
         }
+    }
+
+    // Every group the host opens but the board's: the library adds or removes each as it is turned on or off.
+    private void Enable(bool on)
+    {
+        _computer.IsMemoryEnabled = on;
+        _computer.IsControllerEnabled = on;
+        _computer.IsNetworkEnabled = on;
+        _computer.IsStorageEnabled = on;
+        _computer.IsBatteryEnabled = on;
     }
 
     // The library looks for a kind of hardware again when it is turned off and on, and only for it: the CPU, the board's
