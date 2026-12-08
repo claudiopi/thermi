@@ -1,6 +1,6 @@
 # 013-cpu-process: Tasks
 
-**Status**: approved by a person on 2026-12-01. Progress: 6 of 8 tasks, every acceptance step passing. Current block: B5: the three processes' costs measured on the installed build, for R16 and ADR 0030's budget, and the release check "A starved CPU" named under R15 once the person approves it.
+**Status**: approved by a person on 2026-12-01. Progress: 7 of 8 tasks, every acceptance step passing. Current block: B5: the three processes' costs measured on the installed build, for R16 and ADR 0030's budget.
 
 Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 in `Thermi.Windows.Tests`, with the tests' executable as the host above normal, on a desktop of the tests' own, unelevated, and test children that act only on the test's signal; A5 on the child's source on a fake clock, A6 on the host's starter's class, A7 on the host on a fake clock, and A9 on the host's own library, all in `Thermi.Windows.Tests`.
 
@@ -24,5 +24,5 @@ Each step's layer: A3 and A8 in `Thermi.Tests`, on Core's rules; A1, A2 and A4 i
 ## B5. Costs, checks and docs
 
 - [x] T6. `scripts/measure.ps1`: each child by the process id the host's log gives, still checked as `thermi-sensors.exe`, a child of the host, started no later than that line, the CPU's child's first line, and the new budgets (R16).
-- [ ] T7. `docs/RELEASES.md` once the code lands: "Costs at rest" names the three budgets; a new check runs a game whose thread holds a core above the games' class, or high-priority loops on every core, with the overlay showing, and expects every value but the CPU's never to stop and the service never to restart, then is named under R15 with the person's approval (R15, R16).
+- [x] T7. `docs/RELEASES.md` once the code lands: "Costs at rest" names the three budgets; a new check, "A starved CPU", runs a game whose thread holds a core above the games' class, or time-critical loops in the real-time class on every core but one, with the overlay showing, and expects every value but the CPU's never to stop and the service never to restart, then is named under R15 with the person's approval (R15, R16).
 - [ ] T8. The docs the code makes false: `AGENTS.md` (the map's sensors row and `scripts/measure.ps1`'s budgets), `docs/ARCHITECTURE.md`, `SECURITY.md`'s one SYSTEM child, spec 010's R1, R7 and R8 on the GPU process alone, spec 011's R2 for the child's class and its design for `GpuHost`, `tests/Thermi.Windows.Tests/README.md`, `scripts/measure.ps1`'s header, the project's README, the status lines of the ADRs 0030 amends, and ADR 0030's budget once measured.
