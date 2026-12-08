@@ -12,7 +12,7 @@ on Linux Pss. A part is every process of one role, summed, so a child the host r
 minutes, or a window opened again, stays one series.
 
 Windows parts: the overlay, the settings window, its WebView2 processes, the sensor host, the thermi-sensors service or
-a per-user one, its GPUs' process, the thermi-elevated service and its helper while they run a fix, and thermi-cli, as
+a per-user one, its GPUs' and CPU's processes, the thermi-elevated service and its helper while they run a fix, and thermi-cli, as
 an agent's MCP server. GDI and USER objects are read only in the session it runs in. Linux parts: the overlay, the
 settings window, its WebKit processes, the service and thermi-cli; the service's memory and open files are read with
 `sudo -n` when this user may not read them.
@@ -25,7 +25,7 @@ The verdict, which -Judge gives again on a CSV already written: after -WarmUp mi
 flat. A least squares line over the last -Fit minutes may grow, over those minutes, no more than the counter's noise:
 2 MB of memory, 20 handles or files, 5 GDI or USER objects, 3 threads, 2 % of its mean, or three standard errors of
 the line when more; and the median of the last 30 minutes may pass that of the 30 before by no more than that, or
-three standard deviations of the samples around the line; and the overlay's, the service's and the GPUs' process's
+three standard deviations of the samples around the line; and the overlay's, the service's and its children's
 private memory, that last half hour, must stay within its budget. A part started again once or twice, as the service restarted
 by hand, is judged from -WarmUp minutes after its last start; the overlay or the service started more often, or gone
 before the end, may have crashed of a leak, and fails. Exits 1 when one grows or holds past its budget, or when the overlay, the service or
@@ -59,7 +59,7 @@ $recent = 30
 # and the service held after 100 minutes on a 24-core PC, 84 and 65 MB, with a margin. Linux counts more as private than Windows: the JIT's
 # code twice, as W^X maps it, and the libraries' pages it relocated.
 $budgets = @{
-    Windows = @{ Overlay = 48; Service = 80; 'GPU process' = 48 }
+    Windows = @{ Overlay = 48; Service = 80; 'GPU process' = 48; 'CPU process' = 30 }
     Linux = @{ Overlay = 92; Service = 72 }
 }
 
@@ -81,6 +81,7 @@ function Get-WindowsParts {
         WebView2 = $found.Tree
         Service = @($found.Service | Where-Object { $_ })
         'GPU process' = @($found.Gpus.ProcessId | Where-Object { $_ })
+        'CPU process' = @($found.Cpu.ProcessId | Where-Object { $_ })
         Elevated = @(@($elevated) + @($helpers) | Where-Object { $_ })
         Agent = @($found.All | Where-Object Name -EQ 'thermi-cli.exe' | ForEach-Object { [int]$_.ProcessId })
     }

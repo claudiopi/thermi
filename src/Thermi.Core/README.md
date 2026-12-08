@@ -8,7 +8,8 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | --- | --- |
 | `Sensors` | Snapshots, metrics, the sensor map with its "zero means not read" rule, the window's catalog and history, and the fan finder. |
 | `Sensors/Rates` | Rates from counters that only grow, as bytes moved or CPU ticks, from one reading to the next. |
-| `Sensors/Gpus` | The rules every host keeps with the process its GPUs are read in: the line it writes, which values of it are fresh, when the next may start, when one fell silent, and what opens Intel's group. |
+| `Sensors/Children` | The rules every host keeps with the processes its CPU and its GPUs are read in: the line each writes, which values of it are fresh and of which kind, where they go in a snapshot, when the next may start, and when one fell silent. |
+| `Sensors/Gpus` | What opens Intel's group in the GPUs' process. |
 | `Sensors/Rules` | The rules that pick each metric's sensor by its names, and the names Apple gives on its chips, by chip family. |
 | `Settings` | The settings file: its records, JSON, migration from older versions, rules and thresholds. |
 | `Editing` | Every edit, the gate that refuses a bad one with a `Refusal`, and undo. |

@@ -7,7 +7,7 @@ using Thermi.Core.Install;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Updates;
-using Thermi.Sensors.Windows.Gpus;
+using Thermi.Sensors.Windows.Children;
 using Microsoft.Extensions.Logging;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Logging;
@@ -101,8 +101,7 @@ internal static class UserMode
         using var updater = folder is null ? null : new Updater(build, folder, client, time, log.Say, UpdateHost.User, at => new UserTarget(at, pipe, user));
         var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.User, time, log, updater.Busy);
         using var source = HostSensorSource.Open(
-            environment,
-            said => log.Say(said, EventLogEntryType.Warning),
+            environment, said => log.Say(said, EventLogEntryType.Information), said => log.Say(said, EventLogEntryType.Warning),
             (device, took, error) => log.Say(HostSensorSource.Slow(device, took, error), EventLogEntryType.Warning));
         using var server = new SensorPipeServer(async ct => WithoutRights(await source.ReadAsync(ct)), time, pipe, SensorPipeServer.ForUser(user))
         {
@@ -226,11 +225,11 @@ internal static class UserMode
         }
     }
 
-    // A per-user install's alone: a machine install whose service is missing, started as the user, updates nothing and offers
-    // no install for everyone over itself.
     // The user's host has no rights to trace presents, so its frames say what reads them: thermi installed for everyone.
     private static Snapshot WithoutRights(Snapshot snapshot) => snapshot with { Sensors = [.. snapshot.Sensors, .. FrameSlots.WithoutRights()] };
 
+    // A per-user install's alone: a machine install whose service is missing, started as the user, updates nothing and offers
+    // no install for everyone over itself.
     private static InstallFolder? PerUser(InstallFolder? folder) =>
         folder is not null && UserHost.PerUserInstall(folder.Top, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) ? folder : null;
 

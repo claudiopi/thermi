@@ -1,0 +1,330 @@
+extern alias sensors;
+
+using System.Diagnostics;
+using System.Text;
+using Microsoft.Extensions.Time.Testing;
+using sensors::Thermi.Sensors.Windows.Children;
+using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
+using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Tests.Sensors.Children;
+using CreationFlags = sensors::Windows.Win32.System.Threading.PROCESS_CREATION_FLAGS;
+
+namespace Thermi.Windows.Tests.Acceptance;
+
+/// <summary>
+/// Spec 013: the CPU read in a process of its own (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). The host is
+/// this assembly above normal, unelevated on a desktop of its own, running <c>thermi-sensors</c>' own modes on the Intel
+/// desktop's recorded board, memory and drives, and its CPU's and GPUs' processes are this assembly again, started by the
+/// real starter, writing the recording's CPU and GPUs only as the test signals them (<see cref="ChildRig"/>).
+/// </summary>
+public sealed class CpuProcessWindowsTests
+{
+    private const string Cpu = "12th Gen Intel Core i9-12900K";
+
+    private static readonly TimeSpan Patience = ChildRig.Patience;
+
+    private static long Now => TimeProvider.System.GetTimestamp();
+
+    // A CPU's child held for less than its silence and for longer, one killed, and one whose lines tell failed reads, a
+    // refused MMCSS class and a line past its cap, beside a GPUs' child fed throughout: only the CPU ever blanks.
+    [Fact]
+    public async Task ACpuChildThatStallsBlanksOnlyTheCpu()
+    {
+        await using var rig = new ChildRig("console", "cpu.firstLine=15;cpu.quiet=10;cpu.rest=1", children: "cpu gpus", recording: TestRecordings.IntelAdmin);
+        using var feeding = new CancellationTokenSource();
+        var fed = new ChildFeed();
+        var feeder = fed.RunAsync(feeding.Token);
+        await rig.ListenAsync();
+        using var gpus = await rig.NextChildAsync("gpus");
+        using var starved = await rig.NextChildAsync("cpu");
+        fed.Feed(gpus);
+        fed.Feed(starved);
+        await rig.SnapshotAsync(each => ChildRig.HasCpu(each) && ChildRig.HasGpus(each), what: "with the CPU and the GPUs");
+
+        // A held child takes no signal, and the test's pipe to it holds none, so it is fed only while it runs.
+        fed.Unfeed(starved);
+        using (ChildProcesses.Held(starved.Id))
+        {
+            await rig.SnapshotAsync(ChildRig.HasNoCpu, Now, "with the CPU aged out");
+        }
+
+        fed.Feed(starved);
+        await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the CPU read again");
+        Assert.DoesNotContain(
+            rig.Log, said => said.Contains($"process {starved.Id} ", StringComparison.Ordinal) && !said.Contains("started", StringComparison.Ordinal));
+        fed.Unfeed(starved);
+        using (ChildProcesses.Held(starved.Id))
+        {
+            await rig.SaidAsync(
+                said => said.Contains(
+                    $"The CPU's process {starved.Id} wrote no fresh read for 10 s, so it was ended with exit code 0x54480001", StringComparison.Ordinal),
+                "the starved child's end");
+        }
+
+        using var killed = await rig.NextChildAsync("cpu");
+        fed.Feed(killed);
+        await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the next child's CPU");
+        ChildProcesses.End(killed.Id);
+        await rig.SaidAsync(
+            said => said.Contains($"The CPU's process {killed.Id} ended with exit code 0xFFFFFFFF", StringComparison.Ordinal), "the killed child's end");
+
+        using var telling = await rig.NextChildAsync("cpu");
+        Array.ForEach(["failed", "refused", "refused", "long", "long"], telling.Tell);
+        fed.Feed(telling);
+        await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the telling child's CPU");
+        await rig.SaidAsync(said => said.Contains($"Reading {Cpu} failed after 0.2 s", StringComparison.Ordinal), "the CPU's failed read");
+        await feeding.CancelAsync();
+        await feeder;
+
+        Assert.Single(rig.Log, said => said.Contains("could not join MMCSS", StringComparison.Ordinal));
+        Assert.Single(rig.Log, said => said.Contains("wrote a line longer than 256 KB", StringComparison.Ordinal));
+        Assert.DoesNotContain(rig.Log, said => said.Contains("Reading NVIDIA GeForce RTX 5050", StringComparison.Ordinal));
+        var read = rig.Snapshots.First(each => ChildRig.HasGpus(each.Snapshot)).At;
+        Assert.All(rig.Snapshots.Where(each => each.At >= read), each => Assert.True(
+            ChildRig.HasBoard(each.Snapshot) && ChildRig.HasGpus(each.Snapshot), "A second went out without the board's, the memory's or the GPUs' values."));
+        var reads = rig.Snapshots.Select(each => ChildTestModes.ReadAt(each.Snapshot)).ToList();
+        Assert.All(reads.Zip(reads.Skip(1), TimeProvider.System.GetElapsedTime).Skip(1), gap => Assert.True(
+            gap < TimeSpan.FromSeconds(2.5), $"The host read its own devices {gap.TotalSeconds:0.0} s after the last."));
+        Assert.False(rig.Host.WaitForExit(TimeSpan.Zero), "The host ended.");
+    }
+
+    // The shipped thermi-sensors --cpu on this PC's own CPU, started by the host's starter and unelevated: its lines.
+    [Fact]
+    public async Task ACpuChildStartsAsItsHostSays()
+    {
+        var shipped = Path.Combine(AppContext.BaseDirectory, "thermi-sensors.exe");
+        await using var rig = new ChildRig($"driver cpu {shipped}");
+        await rig.SaidAsync(said => rig.Log.Count(line => line.StartsWith('{')) >= 3, "three lines");
+
+        var lines = rig.Log.Where(line => line.StartsWith('{')).Select(line => ChildLines.Read(Encoding.UTF8.GetBytes(line))).ToList();
+        Assert.All(lines, line => Assert.True(
+            line is { Successor: false, Joined: not null, Sensors.Count: > 0 } && line.Sensors.All(ChildTestModes.IsCpu)
+                && line.Read.Count > 0 && line.Read.Values.All(at => at <= Now),
+            $"A line of the CPU's child was {(line is null ? "no line" : ChildTestModes.LineText(line))}."));
+        await rig.Host.Input.WriteLineAsync("close");
+        Assert.Equal("exit 0", await rig.SaidAsync(said => said.StartsWith("exit ", StringComparison.Ordinal), "the child's exit"));
+    }
+
+    // A host's first read: both children's first lines in time, the CPU's late, the CPU's held back by a rest; the GPUs'
+    // child replaced, the CPU's child asking too; the host's last read a minute ago, and the user's host ending, whose log,
+    // unlike a console's, keeps each child's start.
+    [Theory] // Rows: each a way a first read meets the CPU's child, its never being replaced, and each of its ends
+    [InlineData("in time")]
+    [InlineData("late")]
+    [InlineData("resting")]
+    [InlineData("replaced")]
+    [InlineData("ended")]
+    [InlineData("user")]
+    public async Task TheCpuChildLivesWhileTheHostReads(string kind)
+    {
+        var periods = kind switch
+        {
+            "late" => "firstWait=20;cpu.firstWait=1",
+            "resting" => "firstWait=20;cpu.firstWait=20;cpu.rest=60;cpu.linger=2",
+            "replaced" => "firstWait=20;cpu.firstWait=20;rescan=5",
+            "ended" => "firstWait=20;cpu.firstWait=20;linger=2;cpu.linger=2",
+            _ => "firstWait=20;cpu.firstWait=20",
+        };
+        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin);
+        await rig.ListenAsync();
+        using var gpus = await rig.NextChildAsync("gpus");
+        using var cpu = await rig.NextChildAsync("cpu");
+        gpus.Tell("line");
+        switch (kind)
+        {
+            case "in time":
+                cpu.Tell("line");
+                var first = await rig.SnapshotAsync(_ => true, what: "at all");
+                Assert.True(ChildRig.HasCpu(first) && ChildRig.HasGpus(first), "The first snapshot left out a child's devices.");
+                break;
+            case "late":
+                var early = await rig.SnapshotAsync(_ => true, what: "at all");
+                Assert.DoesNotContain(early.Sensors, ChildTestModes.IsCpu);
+                cpu.Tell("line");
+                await rig.SaidAsync(said => said.Contains($"The CPU's process {cpu.Id} wrote its first line", StringComparison.Ordinal), "the late first line");
+                break;
+            case "resting":
+                await Resting(rig, cpu);
+                break;
+            case "replaced":
+                cpu.Tell("line");
+                cpu.Tell("ask");
+                gpus.Tell("ask");
+                using (var next = await rig.NextChildAsync("gpus"))
+                {
+                    next.Tell("line");
+                    using var after = await rig.NextChildAsync("gpus");
+                }
+
+                Assert.False(rig.ChildJoined("cpu"), "The CPU's child was replaced.");
+                Assert.False(ChildProcesses.Exits(cpu.Id, TimeSpan.Zero), "The CPU's child ended.");
+                break;
+            case "ended":
+                cpu.Tell("line");
+                await rig.SnapshotAsync(ChildRig.HasCpu, what: "with the CPU");
+                await rig.LeaveAsync();
+                Assert.True(ChildProcesses.Exits(cpu.Id, Patience), "The CPU's child outlived the host's last read.");
+                Assert.DoesNotContain(rig.Log, said => said.Contains($"process {cpu.Id} ended", StringComparison.Ordinal));
+                break;
+            default:
+                cpu.Tell("line");
+                await rig.SnapshotAsync(ChildRig.HasCpu, what: "with the CPU");
+                await rig.LeaveAsync();
+                Assert.True(rig.Host.WaitForExit(Patience), "The user's host outlived its last client.");
+                Assert.True(ChildProcesses.Exits(cpu.Id, TimeSpan.FromSeconds(5)), "The CPU's child outlived the user's host.");
+                Assert.Contains(rig.Log, said => said.Contains($"The CPU's process {cpu.Id} started.", StringComparison.Ordinal));
+                Assert.Contains(rig.Log, said => said.Contains($"The GPUs' process {gpus.Id} started.", StringComparison.Ordinal));
+                break;
+        }
+    }
+
+    // The CPU's child's reads on the fake clock, its CPU's update failing at its 2nd, stalling 2.5 s at its 4th and for
+    // good from its 10th: each second's count of updates, and when the child ended itself, with what code.
+    [Fact]
+    public async Task ACpuChildEndsPastTheReadLimit()
+    {
+        var clock = new FakeTimeProvider();
+        using var cpu = new RecordedChild(TestRecordings.IntelAdmin, ChildTestModes.IsCpu, (_, count) => count switch
+        {
+            2 => Task.FromException(new IOException("The read failed.")),
+            4 => Task.Delay(TimeSpan.FromSeconds(2.5), clock),
+            >= 10 => Task.Delay(Timeout.InfiniteTimeSpan, clock),
+            _ => Task.CompletedTask,
+        });
+        var ended = new List<(int Second, int Code)>();
+        var second = 0;
+        using var reads = ChildReads.Cpu(clock, cpu, code => ended.Add((second, code)));
+        var counts = new List<int>();
+        var asked = false;
+        for (; second < 75; second++)
+        {
+            var pass = reads.ReadAsync(TestContext.Current.CancellationToken);
+            var waited = pass.IsCompleted ? TimeSpan.Zero : TimeSpan.FromMilliseconds(500);
+            clock.Advance(waited);
+            var line = await pass.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromSeconds(1) - waited);
+            counts.Add(cpu.Updates("/intelcpu/0"));
+            asked |= line.Successor;
+        }
+
+        Assert.Equal("1 2 3 4 4 4 5 6 7 8 9 10", string.Join(' ', counts.Take(12)));
+        Assert.Equal([(11 + 61, ChildExits.Stuck)], ended);
+        Assert.False(asked, "The CPU's child asked for a successor.");
+    }
+
+    // The host's class, below real-time and real-time itself: the class its children start in.
+    [Theory] // Rows: each side of the real-time class
+    [InlineData(ProcessPriorityClass.AboveNormal, ProcessPriorityClass.AboveNormal)]
+    [InlineData(ProcessPriorityClass.High, ProcessPriorityClass.High)]
+    [InlineData(ProcessPriorityClass.RealTime, ProcessPriorityClass.High)]
+    public void AChildNeverRunsInTheRealTimeClass(ProcessPriorityClass host, ProcessPriorityClass child) =>
+        Assert.Equal((CreationFlags)(uint)child, ChildProcess.ClassOf((CreationFlags)(uint)host));
+
+    // The host on the fake clock: four CPU's children that each write a fresh line as they start, then fall silent and
+    // exit once ended; then one that stays in a call once ended, and faults 400 s later. When each child starts, and what
+    // the host said while the fifth was still there.
+    [Fact]
+    public void AnEndedCpuChildExitsBeforeTheNextStarts()
+    {
+        var clock = new FakeTimeProvider();
+        var second = 0;
+        var said = new List<(int Second, string Said)>();
+        var children = new List<(int Second, FakeChild Child, Action<IChild, ChildLine> Line)>();
+        IChild Start(Action<IChild, ChildLine> line, Action<IChild> dropped)
+        {
+            var child = new FakeChild(children.Count + 1, obeys: children.Count < 4, clock);
+            children.Add((second, child, line));
+            return child;
+        }
+
+        using var host = new ChildHost(clock, ChildCommand.Cpu, Start, new ChildLogs(_ => { }, text => said.Add((second, text)), (_, _, _) => { }));
+        _ = host.BeginAsync();
+        for (var written = 0; second < 2100; second++, clock.Advance(TimeSpan.FromSeconds(1)))
+        {
+            for (; written < children.Count; written++)
+            {
+                children[written].Line(children[written].Child, Fresh(clock));
+            }
+        }
+
+        Assert.Equal("0 131 322 633 944 2015", string.Join(' ', children.Select(child => child.Second)));
+        Assert.Equal(
+            [(1075, "still there"), (1415, "ended with exit code 0xC0000005")],
+            said.Where(each => each.Second > 1015 && each.Second < 2015)
+                .Select(each => (each.Second, each.Said.Contains("still there", StringComparison.Ordinal)
+                ? "still there"
+                : each.Said[each.Said.IndexOf("ended with", StringComparison.Ordinal)..each.Said.IndexOf('.', StringComparison.Ordinal)])));
+    }
+
+    // The host's own library, unelevated, and a dump of this PC: only the dump lists the CPU, and the host pinned nothing.
+    [Fact]
+    public async Task TheHostOpensNoCpuOfItsOwn()
+    {
+        string said;
+        await using (var rig = new ChildRig("library"))
+        {
+            var joined = await rig.SaidAsync(line => line.StartsWith("joined ", StringComparison.Ordinal), "what it read");
+            said = string.Join('\n', [.. rig.Log, joined]);
+        }
+
+        var folder = Path.Combine(AppContext.BaseDirectory, "dumps", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "dump.json");
+        var exe = Path.Combine(AppContext.BaseDirectory, "thermi-sensors.exe");
+        using (var dump = DesktopProcess.Start(exe, ["--dump", file], unelevated: true, folder: folder))
+        {
+            Assert.True(dump.WaitForExit(Patience) && dump.ExitCode == 0, "The dump did not end well.");
+        }
+
+        Assert.DoesNotContain("Cpu", said.Split('\n').Single(line => line.StartsWith("types ", StringComparison.Ordinal))["types ".Length..].Split(','));
+        Assert.Contains("joined none", said.Split('\n'));
+        Assert.Contains(SnapshotJson.Read(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken))!.Sensors, ChildTestModes.IsCpu);
+    }
+
+    // The CPU's child dies; a read after the host's last, while its rest holds the next back, waits for none, and none starts.
+    private static async Task Resting(ChildRig rig, TestChild cpu)
+    {
+        // Past the linger, as a child late to start on a loaded runner dies: the first read still waits for it.
+        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
+        cpu.Tell("die 3");
+        await rig.SaidAsync(said => said.Contains($"The CPU's process {cpu.Id} ended with exit code 0x00000003", StringComparison.Ordinal), "the death");
+        await rig.LeaveAsync();
+        await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
+        var listened = Now;
+        await rig.ListenAsync();
+        await rig.SnapshotAsync(_ => true, listened, "once listened again");
+        Assert.True(TimeProvider.System.GetElapsedTime(listened) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
+        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
+        Assert.False(rig.ChildJoined("cpu"), "A CPU's child started during a rest.");
+    }
+
+    private static ChildLine Fresh(FakeTimeProvider clock) =>
+        new([new RawSensor("/intelcpu/0/temperature/0", "Cpu", Cpu, "Temperature", "Core", 50)])
+        {
+            Read = new Dictionary<string, long>(StringComparer.Ordinal) { ["/intelcpu/0"] = clock.GetTimestamp() },
+        };
+
+    // Exits as it is ended, or, as one held in a driver's call, only 400 s after, with a fault.
+    private sealed class FakeChild(int id, bool obeys, FakeTimeProvider clock) : IChild
+    {
+        private long? _ended;
+
+        public int Id { get; } = id;
+
+        public int? Exit => _ended is not { } ended ? null
+            : obeys ? ChildExits.Ended
+            : clock.GetElapsedTime(ended) >= TimeSpan.FromSeconds(400) ? unchecked((int)0xC0000005)
+            : null;
+
+        public void Close()
+        {
+        }
+
+        public void Kill() => _ended ??= clock.GetTimestamp();
+
+        public void Dispose()
+        {
+        }
+    }
+}
