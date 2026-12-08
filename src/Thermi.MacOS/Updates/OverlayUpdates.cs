@@ -24,6 +24,12 @@ internal sealed partial class OverlayUpdates(ILogger log)
     // Whether this process starts the program in place as it ends, which launchd does for its agent.
     private bool _startsSuccessor;
 
+    /// <summary>Whether the service swapped another app in under this overlay, which it has not handed over to yet.</summary>
+    public bool Waits => !_handedOver && _app.Swapped;
+
+    /// <summary>The menus' Restart to update with no window open: the hand-over now, as the next second's would be.</summary>
+    public void HandOverNow() => Tick(windowOpen: false, pressed: false);
+
     /// <summary>The overlay's second, on AppKit's thread, with whether a settings window or a press holds its hand-over back.</summary>
     public void Tick(bool windowOpen, bool pressed)
     {

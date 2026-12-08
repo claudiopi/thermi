@@ -297,8 +297,8 @@
     },
     {
       "id": "A52",
-      "covers": ["R41"],
-      "description": "Given a version ready whose switch is not held, and then none, when the settings window shows, then its title bar offers Restart to update beside Undo and Redo, which restarts into the version as About's does, and with none it offers nothing.",
+      "covers": ["R41", "R44"],
+      "description": "Given a version ready whose switch is not held, and then none, when the settings window shows, then its title bar offers Restart to update beside Undo and Redo, which restarts into the version as About's does, as a menu's Restart to update the overlay hands the window does too, from where the window is, and with none it offers nothing.",
       "check": "TheTitleBarOffersTheRestartToUpdate",
       "passes": true
     },
@@ -356,6 +356,13 @@
       "covers": ["R43"],
       "description": "Given where the window is, an overlay with an item, its Size row, the busiest by either measure or About, when its arguments are made and parsed again, then the window opens where it was.",
       "check": "SettingsOpensOnWhatTheHostAsks",
+      "passes": true
+    },
+    {
+      "id": "A61",
+      "covers": ["R44"],
+      "description": "Given a restart About would offer, and then none, when thermi's menu and an overlay's are built and their Restart to update is chosen with a settings window open and with none, then both menus show it above Exit in a group of its own only while it is offered, the open window is asked to restart, without coming to the front, and with none the overlay hands over itself.",
+      "check": "TheMenusOfferTheRestartAsAboutDoes",
       "passes": true
     }
   ]

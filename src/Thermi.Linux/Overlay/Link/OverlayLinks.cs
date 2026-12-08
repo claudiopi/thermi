@@ -90,7 +90,11 @@ internal sealed partial class OverlayLinks : IDisposable
         _parts.Window.Start(firstStart, sensorsOnly: firstStart && Agents.LinuxAgentEnvironment.InstalledSensorsOnly());
         var folder = _folder = new ProgramFolder(_parts.Time, _parts.Log);
         var idle = new SessionIdle(_bus, _parts.Log);
-        _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);
+        var handOver = _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);
+        // About's line, for the version a package put in place of this overlay's, and its restart, which hands over at once.
+        _parts.Restart = new UpdateRestart(
+            () => Agents.LinuxAbout.Updates(folder.InPlace()).Restart,
+            () => _parts.Window.Restart(() => handOver.Heard(new RestartAsked())));
         _portal = new DesktopPortal(_bus, Looked, _parts.Log);
         Watch();
         Looked();

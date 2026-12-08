@@ -71,6 +71,9 @@ public sealed record MenuState(
     /// <summary>A release above the running version, which the menus tell of, or null.</summary>
     public ReleaseVersion? Released { get; init; }
 
+    /// <summary>Whether About would offer Restart to update now, which the menus then offer too.</summary>
+    public bool Restart { get; init; }
+
     public IReadOnlyList<Screen> Screens { get; init; } = [];
 
     /// <summary>Whether the host can put an overlay's picture on the clipboard, which its menu offers only then.</summary>

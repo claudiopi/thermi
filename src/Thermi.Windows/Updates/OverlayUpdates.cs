@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.Core.Install;
 using Thermi.Core.Messages;
 using Thermi.Core.Updates;
@@ -52,6 +53,16 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
         {
             Interlocked.Exchange(ref _asked, 1);
         }
+    }
+
+    /// <summary>
+    /// The menus' Restart to update where no window takes it: About's line for this overlay's version, and About's restart,
+    /// which asks the service as About's does and this overlay in place of the window's message.
+    /// </summary>
+    public UpdateRestart MenuRestart()
+    {
+        var about = new WindowUpdates(time, log, UpdatesReach.OfOverlay(() => Heard(new RestartAsked())));
+        return new UpdateRestart(() => about.Line().Restart, () => about.Restart());
     }
 
     public void Tick()

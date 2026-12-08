@@ -61,6 +61,9 @@ public enum MenuEntry
     /// whose page opens the OS's own monitor too.
     /// </summary>
     Busiest,
+
+    /// <summary>Above Exit while About would offer it: what the settings window's Restart to update does (spec 004, R44).</summary>
+    RestartToUpdate,
 }
 
 /// <summary>
@@ -130,8 +133,9 @@ public static class Menus
                 new MenuRow(MenuEntry.Overlay) { Overlay = at, Starts = at == 0, Entries = Submenu(overlay, at, state) }));
         }
 
-        rows.AddRange(Released(state));
-        rows.Add(new MenuRow(MenuEntry.Exit) { Starts = rows[^1].Entry != MenuEntry.Update });
+        var updates = Updates(state);
+        rows.AddRange(updates);
+        rows.Add(new MenuRow(MenuEntry.Exit) { Starts = updates.Length == 0 });
         return rows;
     }
 
@@ -157,13 +161,23 @@ public static class Menus
             ChangeRows(config, overlay, on is not null && shows ? on : null, state, fromTray),
             [.. copy, new MenuRow(MenuEntry.Busiest), .. reset],
             HideRows(config, overlay, state),
-            [.. Released(state), new MenuRow(MenuEntry.Exit)],
+            [.. Updates(state), new MenuRow(MenuEntry.Exit)],
         ]);
     }
 
-    /// <summary>A newer release's row, above Exit, opening its page (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).</summary>
-    private static MenuRow[] Released(MenuState state) =>
-        state.Released is { } version ? [new MenuRow(MenuEntry.Update) { Release = version, Starts = true }] : [];
+    /// <summary>
+    /// The rows above Exit: Restart to update while a version waits, and a newer release's, opening its page
+    /// (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+    /// </summary>
+    private static MenuRow[] Updates(MenuState state)
+    {
+        MenuRow[] rows =
+        [
+            .. state.Restart ? [new MenuRow(MenuEntry.RestartToUpdate)] : Array.Empty<MenuRow>(),
+            .. state.Released is { } version ? [new MenuRow(MenuEntry.Update) { Release = version }] : Array.Empty<MenuRow>(),
+        ];
+        return rows.Length == 0 ? rows : [rows[0] with { Starts = true }, .. rows.Skip(1)];
+    }
 
     /// <summary>
     /// What "Edit" and "Separate" name: an item as the window's list says it; for "Separate" of a pill with several items,

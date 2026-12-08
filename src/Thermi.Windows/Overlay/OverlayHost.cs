@@ -112,6 +112,9 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>Windows woke from sleep or hibernation: the sensors are read again at once.</summary>
     internal Action Resumed { get; init; } = () => { };
 
+    /// <summary>The menus' Restart to update where no window takes it: About's line for this overlay, and its hand-over.</summary>
+    internal App.Gestures.UpdateRestart Restart { get; init; } = App.Gestures.UpdateRestart.None;
+
     /// <summary>Each message from the window, decoded, on the window's thread, after the host has acted on it.</summary>
     internal Action<WindowMessage>? Received { get => _link.Received; init => _link.Received = value; }
 
@@ -135,7 +138,12 @@ internal sealed partial class OverlayHost : IDisposable
         _hotkeys = new HotkeyRegistry(Hwnd);
         _hotkeys.Register(_settings.Config.Hotkeys);
         WatchSight();
-        Tray = new ThermiTray(new TrayParts(Hwnd, _settings, _visibility, _overlays, _actions, _environment, Service), _log);
+        Tray = new ThermiTray(
+            new TrayParts(Hwnd, _settings, _visibility, _overlays, _actions, _environment, Service)
+            {
+                Restart = new App.Gestures.UpdateRestart(Restart.Offered, () => _link.Restart(Restart.Run)),
+            },
+            _log);
         _link.Start(FirstStart);
 
         // The overlays show once the file is read, so they never show the defaults in place of the user's settings; those

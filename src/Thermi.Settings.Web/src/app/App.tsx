@@ -247,13 +247,21 @@ function Window({ data }: { data: WindowData }) {
     closeList();
     focusTo(size ? sizeRow : narrow ? 'pane' : key);
   };
+  // The title bar's Restart to update, and a menu's, which the overlay hands the open window.
+  const restart = (): void => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort));
   const pointedValue = useDesktop(
     {
       overlay: selected === settingsKey || selected === processesKey ? null : overlayOfRow(data, selected),
       selected: selected.startsWith(itemKey('')) ? selected.slice(itemKey('').length) : null,
       pointed: pointedRow,
     },
-    (pick) => pickOnDesktop(pick.overlay, pick.item, pick.how),
+    (pick) => {
+      if (pick.how === 'restart') {
+        restart();
+      } else {
+        pickOnDesktop(pick.overlay, pick.item, pick.how);
+      }
+    },
   );
   useInputKind();
   useShortcuts({
@@ -287,7 +295,7 @@ function Window({ data }: { data: WindowData }) {
         onUndo={() => void stepBack('undo')}
         onRedo={() => void stepBack('redo')}
         restart={data.status.restart}
-        onRestart={() => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort))}
+        onRestart={restart}
         canAddOverlay={data.settings.overlays.length < 4}
         onNewOverlay={() => runOverlayEdit({ kind: 'newOverlay' })}
         onShortcuts={() => setSheet(true)}

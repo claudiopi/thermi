@@ -58,6 +58,9 @@ internal sealed record OverlayParts(Settings Settings, TimeProvider Time, Cultur
 
     public Action RequestPaint { get; init; } = () => { };
 
+    /// <summary>The menus' Restart to update, once the overlay follows the service's swaps of its app.</summary>
+    public UpdateRestart Restart { get; set; } = UpdateRestart.None;
+
     /// <summary>thermi's notices, while AppKit's loop runs.</summary>
     public MacNotices? Notices { get; set; }
 

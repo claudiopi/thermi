@@ -400,7 +400,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart';
 
 export interface Sensor {
   id: string;
