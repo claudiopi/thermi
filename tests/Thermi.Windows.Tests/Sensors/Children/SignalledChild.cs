@@ -19,7 +19,8 @@ namespace Thermi.Windows.Tests.Sensors.Children;
 /// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
 /// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
 /// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
-/// vendor's library does, and "deaf" to write nothing again.
+/// vendor's library does, "deaf" to write nothing again, and "free" to write a line each second from then on, as a device
+/// would, taking each later signal as it comes: a test's process a loaded runner holds back then holds back no line.
 /// </summary>
 internal sealed class SignalledChild : IChildSource
 {
@@ -28,6 +29,8 @@ internal sealed class SignalledChild : IChildSource
     private readonly NamedPipeClientStream _signals;
     private readonly StreamReader _reader;
     private readonly IReadOnlyList<RawSensor> _devices;
+    private Task<string?>? _heard;
+    private bool _free;
 
     public SignalledChild(string signals, string kind)
     {
@@ -41,7 +44,19 @@ internal sealed class SignalledChild : IChildSource
 
     public async Task<ChildLine> ReadAsync(CancellationToken stop)
     {
-        var signal = await _reader.ReadLineAsync(stop) ?? "deaf";
+        _heard ??= _reader.ReadLineAsync(stop).AsTask();
+        var signal = "line";
+        if (!_free || _heard.IsCompleted)
+        {
+            signal = await _heard ?? "deaf";
+            _heard = null;
+        }
+
+        if (signal == "free")
+        {
+            (_free, signal) = (true, "line");
+        }
+
         switch (signal.Split(' '))
         {
             case ["die", var code]:

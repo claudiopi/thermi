@@ -80,18 +80,15 @@ public sealed class GpuProcessWindowsTests
     public async Task TheHostReplacesAGpuChildWithoutABlank()
     {
         await using var rig = new ChildRig("console", "rest=1;rescan=15");
-        using var feeding = new CancellationTokenSource();
-        var fed = new ChildFeed();
-        var feeder = fed.RunAsync(feeding.Token);
         await rig.ListenAsync();
 
         using var first = await rig.NextChildAsync();
-        fed.Feed(first);
+        first.Tell("free");
         await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the first child's GPUs");
         first.Tell("ask");
         using var second = await rig.NextChildAsync();
         await Task.Delay(LatestSnapshot.MaxAge + TimeSpan.FromSeconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
-        fed.Feed(second);
+        second.Tell("free");
         Assert.True(ChildProcesses.Exits(first.Id, TimeSpan.FromSeconds(10)), "The replaced child did not exit once its pipe closed.");
 
         using var third = await rig.NextChildAsync();
@@ -99,35 +96,30 @@ public sealed class GpuProcessWindowsTests
         await rig.SaidAsync(said => said.Contains($"process {third.Id} ended", StringComparison.Ordinal), "the successor's death");
         using var fourth = await rig.NextChildAsync();
         var blankFrom = Now;
-        fed.Unfeed(second);
         ChildProcesses.End(second.Id);
         await rig.SnapshotAsync(ChildRig.HasNoGpus, Now, "with the GPUs aged out");
-        fed.Feed(fourth);
+        fourth.Tell("free");
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the fourth child's GPUs");
         var blankTo = Now;
 
         fourth.Tell("ask");
         using var fifth = await rig.NextChildAsync();
-        fed.Unfeed(fourth);
         fourth.Tell("deaf");
-        fed.Feed(fifth);
+        fifth.Tell("free");
         var replaced = Now;
         Assert.True(ChildProcesses.Exits(fourth.Id, TimeSpan.FromSeconds(10)), "The deaf child was not ended.");
         var gone = TimeProvider.System.GetElapsedTime(replaced);
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the deaf child's end");
 
-        fed.Unfeed(fifth);
         fifth.Tell("deaf");
         rig.Host.Kill();
         var orphaned = ChildProcesses.Exits(fifth.Id, TimeSpan.FromSeconds(10));
-        await feeding.CancelAsync();
-        await feeder;
 
         var read = rig.Snapshots.First(each => ChildRig.HasGpus(each.Snapshot)).At;
         Assert.All(
             rig.Snapshots.Where(each => each.At > read && (each.At < blankFrom || each.At > blankTo)),
             each => Assert.True(ChildRig.HasGpus(each.Snapshot), "A second went out without the GPUs while a child was read."));
-        Assert.True(gone < TimeSpan.FromSeconds(10), $"The deaf child lived {gone.TotalSeconds:0.0} s after its successor was fed.");
+        Assert.True(gone < TimeSpan.FromSeconds(10), $"The deaf child lived {gone.TotalSeconds:0.0} s after its successor began writing.");
         Assert.DoesNotContain(rig.Log, said => Died(said, first.Id) || Died(said, fourth.Id));
         Assert.True(orphaned, "Killing the host left its child running.");
     }
