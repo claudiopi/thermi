@@ -275,6 +275,10 @@ internal sealed class Updater(
         {
             say($"thermi {state.Installed} was withdrawn, so the PC goes back to {plan.Version}.", EventLogEntryType.Warning);
         }
+        else if (plan.Kind == PlanKind.Wait)
+        {
+            say($"{UpdateCheck.Waiting(state, plan)}.", EventLogEntryType.Information);
+        }
 
         return Fetched.Later;
     }

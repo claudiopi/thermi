@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 
@@ -59,6 +60,11 @@ public static class UpdateCheck
             RevokedKey = UpdatePlan.Revokes(state, read, releaseKeyHash) ? manifest.RevokedKey : state.RevokedKey,
         };
     }
+
+    /// <summary>What a check says of a version its rollout does not reach yet: the channel's percentage, and this PC's number.</summary>
+    public static string Waiting(UpdateState state, Plan plan) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"thermi found {plan.Version}, and waits: the channel offers it to {plan.Rollout} % of computers, and this one's rollout number is {state.Bucket}");
 
     /// <summary>Why a check took no manifest: none read, one refused for what it is, or a plan that refused it.</summary>
     public static string Refusal(byte[]? envelope, ManifestRead? read, Plan? plan) =>

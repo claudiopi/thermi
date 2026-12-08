@@ -194,6 +194,11 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     // What the plan asks of the Mac: a new app, the one kept, or nothing. A Mac never holds a version ready, as it swaps at once.
     private async Task<(UpdateState State, bool Swapped)> CarryOutAsync(UpdateState state, Plan plan, bool urgent, CancellationToken stop)
     {
+        if (plan.Kind == PlanKind.Wait)
+        {
+            say($"{UpdateCheck.Waiting(state, plan)}.");
+        }
+
         if (plan.Kind is not (PlanKind.Download or PlanKind.RollBack) || plan.Version is not { } version)
         {
             return (state with { Ready = null, ReadyUrgent = false }, false);
