@@ -1,0 +1,277 @@
+using System.Runtime.InteropServices;
+using Thermi.Core.Sensors;
+
+namespace Thermi.Core.Fans;
+
+/// <summary>
+/// Keeps every held fan inside its limits: each second it takes the newest snapshot, if one came, and each fan's setup,
+/// keeps each fan's last duty itself, and gives each fan's next duty, or gives it back with its reason. A rise applies at
+/// once and a fall waits for 2 °C of hysteresis, then steps; a fan whose temperatures or speed are lost, that stalls, that
+/// another program writes, or that runs beside a known fan program, goes back; none goes under its floor or the safety
+/// ramp; and for 10 minutes after a give-back it watches that the board took the fan back. It decides on what it is given
+/// and the injected clock alone, so a recorded series replays the same every time.
+/// </summary>
+public sealed partial class FanRules(TimeProvider time)
+{
+    /// <summary>A snapshot older than this is read as nothing.</summary>
+    public static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a lost temperature or speed reads again before its fan is held again.</summary>
+    public static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a duty holds before its fan's speed and read-back are judged, and how long a fan that read 0 runs at 100 %.</summary>
+    public static readonly TimeSpan Settled = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long after a resume nothing is judged, as fans spin up again.</summary>
+    public static readonly TimeSpan AfterResume = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long after a give-back a board's fan whose duty stays still as the CPU warms is caught.</summary>
+    public static readonly TimeSpan Watched = TimeSpan.FromMinutes(10);
+
+    public const double Hysteresis = 2;
+
+    public const double FallPerSecond = 5;
+
+    /// <summary>How far a duty may read back from the one set, as a chip rounds it, before another program is taken to write it.</summary>
+    public const double ReadBackTolerance = 3;
+
+    /// <summary>How far the CPU warms after a give-back, with the fan's duty still, before the board is taken to have never taken it back.</summary>
+    public const double Warms = 10;
+
+    /// <summary>The fan programs that give every fan back while they run, by their processes', services' and units' names.</summary>
+    public static IReadOnlyList<string> Programs { get; } =
+        ["FanControl", "Argus Monitor", "SpeedFan", "CoolerControl", "coolercontrold", "fan2go", "thinkfan"];
+
+    private readonly Dictionary<string, Tracked> _readings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Track> _fans = new(StringComparer.Ordinal);
+    private Snapshot _snapshot = new([]);
+    private long? _steppedAt;
+    private long? _resumedAt;
+    private Parts _parts = Parts.None;
+
+    /// <summary>Holds every judgment of a fan's speed or read-back for <see cref="AfterResume"/>.</summary>
+    public void Resumed() => _resumedAt = time.GetTimestamp();
+
+    /// <summary>
+    /// Each fan's next duty, given the snapshot read since the last step, or null when none came, and the names of the
+    /// processes, services or units running, of which a known fan program gives every fan back.
+    /// </summary>
+    public IReadOnlyList<FanDecision> Step(Snapshot? snapshot, IReadOnlyList<FanSetup> fans, IReadOnlyCollection<string> running)
+    {
+        var now = time.GetTimestamp();
+        Read(snapshot, now);
+        var fresh = snapshot is not null;
+        var decisions = running.Any(IsFanProgram)
+            ? [.. fans.Select(fan => Back(fan, TrackOf(fan), FanState.FanProgram, now, fresh))]
+            : Decide(fans, now, fresh);
+        _steppedAt = now;
+        return decisions;
+    }
+
+    /// <summary>Whether a process's, service's or unit's name is a known fan program's, with or without its extension.</summary>
+    public static bool IsFanProgram(string name) =>
+        Programs.Any(program => Bare(program).Equals(Bare(Path.GetFileNameWithoutExtension(name)), StringComparison.OrdinalIgnoreCase));
+
+    // A Gigabyte board's second controller is off while thermi holds any header of its chip, so every header is held with it.
+    private List<FanDecision> Decide(IReadOnlyList<FanSetup> fans, long now, bool fresh)
+    {
+        var chips = fans.Where(fan => fan.Asks || !fan.CanGiveBack).Select(fan => fan.Together).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return [.. fans.Select(fan => Decide(fan, now, fresh, fan.Together is { } chip && chips.Contains(chip)))];
+    }
+
+    // A header held for its chip never goes back: where another would, it runs at 100 %.
+    private FanDecision Decide(FanSetup fan, long now, bool fresh, bool withChip)
+    {
+        var track = TrackOf(fan);
+        if (!fan.Asks && !withChip)
+        {
+            track.TakenFrom = null;
+            return Back(fan, track, FanState.Auto, now, fresh);
+        }
+
+        var state = Kept(fan, track, now) ?? Judge(fan, track, now, fresh);
+        if (state == FanState.Checking)
+        {
+            return Hold(fan, track, 100, now, FanState.Checking);
+        }
+
+        if (state is { } given)
+        {
+            return withChip ? Hold(fan, track, 100, now, given) : Back(fan, track, given, now, fresh);
+        }
+
+        return Target(fan) is { } target
+            ? Hold(fan, track, Fall(track, target, now), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
+            : Back(fan, track, FanState.Auto, now, fresh);
+    }
+
+    private FanState? Kept(FanSetup fan, Track track, long now) =>
+        fan.Stalled || (track.Stalled && Equals(track.StalledWith, fan.Calibration)) ? FanState.Stalled
+        : Equals(track.TakenFrom, fan.Choice) ? FanState.Taken
+        : Lost(fan, track, now);
+
+    // A fan whose temperatures or speed read nothing goes back at once, and stays back until they have read for 30 s.
+    private FanState? Lost(FanSetup fan, Track track, long now)
+    {
+        var sources = Sources(fan);
+        var speed = fan.Fan is { } id && _readings.ContainsKey(id) ? id : null;
+        var lost = (fan.Cooler && !Card(fan).Any()) || sources.Exists(source => Value(source) is null) ? FanState.TemperatureLost
+            : _parts.Cpu is null ? FanState.CpuTemperatureLost
+            : speed is not null && Value(speed) is null ? FanState.SpeedLost
+            : (FanState?)null;
+        var cpu = new[] { _parts.CpuSensor?.Id, _parts.BoardCpuSensor?.Id }.OfType<string>();
+        var back = lost is null && track.Lost is not null && sources.TrueForAll(source => ReadFor(source, now)) && cpu.Any(id => ReadFor(id, now))
+            && (speed is null || ReadFor(speed, now));
+        track.Lost = lost ?? (back ? null : track.Lost);
+        return track.Lost;
+    }
+
+    // Only on a fresh snapshot, a duty that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
+    // program writes it; a fan at 0 RPM or under half its calibrated speed runs at 100 % for 5 s, and stalled if still at 0.
+    private FanState? Judge(FanSetup fan, Track track, long now, bool fresh)
+    {
+        if (track.CheckingSince is { } checking)
+        {
+            if (Since(checking, now) < Settled || !fresh)
+            {
+                return FanState.Checking;
+            }
+
+            track.CheckingSince = null;
+            (track.Stalled, track.StalledWith) = (Speed(fan) is 0d, fan.Calibration);
+            return track.Stalled ? FanState.Stalled : null;
+        }
+
+        if (!fresh || track.Duty is not { } set || Since(track.SetAt, now) < Settled || (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
+        {
+            return null;
+        }
+
+        if (Find(fan.Control) is { } read && Math.Abs(read - set) > ReadBackTolerance)
+        {
+            track.TakenFrom = fan.Choice;
+            return FanState.Taken;
+        }
+
+        var expected = fan.Calibration?.SpeedAt(set);
+        if (Speed(fan) is not { } rpm || (rpm > 0 && (expected is null || rpm >= expected / 2)))
+        {
+            return null;
+        }
+
+        track.CheckingSince = now;
+        return FanState.Checking;
+    }
+
+    // A rise applies at once; a fall steps down by at most 5 points a second.
+    private double Fall(Track track, double target, long now)
+    {
+        var seconds = _steppedAt is { } stepped ? Since(stepped, now).TotalSeconds : 1;
+        return track.Duty is { } last && target < last ? Math.Max(target, last - (FallPerSecond * seconds)) : target;
+    }
+
+    private static FanDecision Hold(FanSetup fan, Track track, double duty, long now, FanState state)
+    {
+        // A duty that creeps with its temperature still holds; one that moves past the read-back's tolerance starts again.
+        if (track.Duty is null || Math.Abs(duty - track.SetDuty) > ReadBackTolerance)
+        {
+            (track.SetAt, track.SetDuty) = (now, duty);
+        }
+
+        track.Duty = duty;
+        return new FanDecision(fan.Control, duty, state);
+    }
+
+    // A board's fan given back is watched, but for one another program writes; a cooler's card follows its own GPU, never the CPU.
+    private FanDecision Back(FanSetup fan, Track track, FanState state, long now, bool fresh)
+    {
+        if (track.Duty is not null && !fan.Cooler && state is not (FanState.Taken or FanState.FanProgram))
+        {
+            track.Watch = new Watch(now);
+        }
+
+        (track.Duty, track.CheckingSince) = (null, null);
+        track.NoWayBack |= fresh && Caught(fan, track, now);
+        var full = track.NoWayBack || !fan.CanGiveBack;
+        return new FanDecision(fan.Control, full ? 100 : null, full && state == FanState.Auto ? FanState.NoWayBack : state);
+    }
+
+    // The board answers a give-back by moving the duty: one that stays still above the fan's floor while the CPU warms 10 °C
+    // was never taken back.
+    private bool Caught(FanSetup fan, Track track, long now)
+    {
+        if (track.Watch is not { } watch || Since(watch.Since, now) > Watched)
+        {
+            track.Watch = null;
+            return false;
+        }
+
+        if (Find(fan.Control) is not { } duty || _parts.Cpu is not { } cpu)
+        {
+            return false;
+        }
+
+        (watch.Duty, watch.Cpu) = (watch.Duty ?? duty, watch.Cpu ?? cpu);
+        var still = Math.Abs(duty - watch.Duty.Value) <= ReadBackTolerance;
+        var caught = still && cpu - watch.Cpu >= Warms && duty > fan.Floor;
+        track.Watch = still && !caught ? watch : null;
+        return caught;
+    }
+
+    // What the choice asks, held at the floor and the safety ramp of the CPU's and the GPUs' temperatures; a header left on
+    // Auto and held for its chip takes the board's own temperatures too. A cooler's 0 % is its card's own mode: null.
+    private double? Target(FanSetup fan)
+    {
+        var floor = fan.Floor;
+        if (!fan.Asks)
+        {
+            return fan.Unfollowed ? 100 : Safe(floor, _parts.Ramped.Concat(_parts.Board));
+        }
+
+        var choice = fan.Choice;
+        var asked = choice.Mode switch
+        {
+            FanMode.Fixed => choice.Duty ?? floor,
+            FanMode.Curve => FanCurves.Along(choice.Points!, choice.Sources!.Max(id => Value(id)!.Value)),
+            FanMode.Quiet or FanMode.Balanced or FanMode.Max => FanCurves.Along(FanCurves.Preset(choice.Mode, Followed(fan).Limit)!, Followed(fan).Value),
+            FanMode.Auto => floor,
+            _ => floor,
+        };
+        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Safe(floor, _parts.Ramped)));
+    }
+
+    private static double Safe(double floor, IEnumerable<(double Value, double Limit)> parts) =>
+        parts.Select(part => FanCurves.Ramp(floor, part.Value, part.Limit)).Append(floor).Max();
+
+    // The part a preset follows: a cooler's own card's core, else the CPU's.
+    private (double Value, double Limit) Followed(FanSetup fan) =>
+        Card(fan).FirstOrDefault(part => part.Part == Part.GpuCore) is { } core ? (Value(core.Id)!.Value, core.Limit) : (_parts.Cpu!.Value, _parts.CpuLimit);
+
+    // The temperatures a fan follows, beyond the CPU's that every held fan needs: its curve's, and a cooler's own card's.
+    private List<string> Sources(FanSetup fan) =>
+        [.. fan.Choice.Mode == FanMode.Curve && fan.Asks ? fan.Choice.Sources! : [], .. Card(fan).Select(part => part.Id)];
+
+    private IEnumerable<PartSensor> Card(FanSetup fan) =>
+        _parts.Gpus.Where(part => fan.Control.StartsWith(DeviceOf(part.Id), StringComparison.Ordinal));
+
+    private double? Value(string id) => _readings.GetValueOrDefault(id)?.Value;
+
+    private bool ReadFor(string id, long now) => _readings.GetValueOrDefault(id)?.Since is { } since && Since(since, now) >= Fresh;
+
+    private double? Find(string id) => SensorMap.Find(_snapshot, id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
+
+    private double? Speed(FanSetup fan) => fan.Fan is { } id ? Find(id) : null;
+
+    private Track TrackOf(FanSetup fan)
+    {
+        ref var track = ref CollectionsMarshal.GetValueRefOrAddDefault(_fans, fan.Control, out _);
+        track ??= new Track();
+        return track;
+    }
+
+    private TimeSpan Since(long from, long to) => time.GetElapsedTime(from, to);
+
+    private static string DeviceOf(string id) => id[..(id.LastIndexOf('/', id.LastIndexOf('/') - 1) + 1)];
+
+    private static string Bare(string name) => name.Replace(" ", "", StringComparison.Ordinal);
+}

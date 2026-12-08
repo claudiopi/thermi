@@ -1,6 +1,6 @@
 # 0044. Fans are set by the sensor service, within limits it keeps
 
-**Status**: Accepted by the owner on 2026-12-08, with spec 019: what FanControl sets, Gigabyte's both controllers and MSI's NCT668x included, the GPUs' fans in a later block, and one switch, off until an administrator turns it on.
+**Status**: Accepted by the owner on 2026-12-08, with spec 019: what FanControl sets, Gigabyte's both controllers and MSI's NCT668x included, the GPUs' fans in a later block, and one switch, off until an administrator turns it on; its safety ramp narrowed by the owner the same day, before any code, to a part's last 15 °C.
 
 ## Context
 
@@ -34,7 +34,7 @@ AMD's go through LibreHardwareMonitor's Overdrive 5 call only where a cooler's r
 | Limit | What the service does |
 | --- | --- |
 | A floor | Never under the calibrated start plus 10 points, nor 20 %; 50 % for a pump. thermi never stops a fan: a fan resting at idle stays on Auto. |
-| A safety ramp | Each duty is at least a ramp of the CPU's and the GPU's temperatures, each from the floor at its limit less 30 °C to 100 % at its limit less 5 °C. Core's `PartLimits` names each part's sensors, the CPU's package or Tctl and the GPU's core, with a limit for each by vendor and family, LibreHardwareMonitor's TjMax where it reads one, or 90 °C; a GPU's hotspot and memory have limits of their own. A held fan needs a fresh CPU temperature, the board's own reading of it when the CPU's child is blank (ADR 0030), or goes back until one reads fresh for 30 s. |
+| A safety ramp | Each duty is at least a ramp of the CPU's and the GPU's temperatures, each from the floor at its limit less 15 °C to 100 % at its limit: a backstop, not the cooling policy, as a Ryzen 7000 or 9000 runs at its limit by design under any load on every core, and a CPU or a GPU at its limit protects itself by throttling, so a wider ramp would run every fan at 100 % under such a load, whatever its curve, as FanControl never does. Core's `PartLimits` names each part's sensors, the CPU's package or Tctl and the GPU's core, with a limit for each by vendor and family, LibreHardwareMonitor's TjMax where it reads one, or 90 °C; a GPU's hotspot and memory have limits of their own. A held fan needs a fresh CPU temperature, the board's own reading of it when the CPU's child is blank (ADR 0030), or goes back until one reads fresh for 30 s. |
 | Up fast, down slow | A rise applies at once; a fall waits 2 °C of hysteresis and steps 5 points a second. |
 | A sensor lost | A curve's sensor missing, NaN or older than 5 s gives its fan back until it reads fresh for 30 s. |
 | A fan that does not follow | Judged once a duty has held 5 s, never in the 10 s after a resume. A fan at 0 RPM, or under half its calibrated speed, goes to 100 %, then back if it still reads 0, and waits for a new calibration. A duty read back more than 3 points from the one set, as the board's software writing it, gives the fan back, never fought. A known fan program, as FanControl, Argus Monitor, SpeedFan, CoolerControl, `fancontrol`, fan2go or thinkfan, found running as a process or a service, gives every fan back within a second. |

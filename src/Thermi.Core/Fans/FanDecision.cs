@@ -1,0 +1,85 @@
+using Thermi.Core.Sensors;
+
+namespace Thermi.Core.Fans;
+
+/// <summary>Where a fan stands, as the page and the agents name it.</summary>
+public enum FanState
+{
+    /// <summary>On the board's or the card's own mode, as its choice asks.</summary>
+    Auto,
+
+    /// <summary>Set by thermi, within its limits.</summary>
+    Held,
+
+    /// <summary>
+    /// A header left on Auto that thermi holds for the board, as every header of a Gigabyte board's chip is while thermi
+    /// holds any of them: on the ramp of the board's own temperatures too, or at 100 % where no fan follows it.
+    /// </summary>
+    HeldWithChip,
+
+    /// <summary>At 100 % for 5 s, as it read 0 RPM or under half its calibrated speed: still at 0 then, it has stalled.</summary>
+    Checking,
+
+    /// <summary>Given back: a temperature it follows reads nothing, or nothing new for 5 s; held again once it reads for 30 s.</summary>
+    TemperatureLost,
+
+    /// <summary>Given back: neither the CPU's temperature nor the board's reading of it reads; held again once one reads for 30 s.</summary>
+    CpuTemperatureLost,
+
+    /// <summary>Given back: its speed reads nothing, so a stall could not be seen; held again once it reads for 30 s.</summary>
+    SpeedLost,
+
+    /// <summary>Given back: it read 0 RPM at 100 %, and is held again only after a new calibration.</summary>
+    Stalled,
+
+    /// <summary>Given back: its duty read back more than 3 points from the one set, as another program writes it, which thermi never fights.</summary>
+    Taken,
+
+    /// <summary>Given back, as every fan is, while a known fan program runs.</summary>
+    FanProgram,
+
+    /// <summary>
+    /// At 100 %, as its way back: the board never took it back, its duty still as the CPU warmed after a give-back, or it was
+    /// held by a run that crashed; so until the PC restarts.
+    /// </summary>
+    NoWayBack,
+}
+
+/// <summary>A fan's next duty, or null where it goes back to the board or the card, and why.</summary>
+public sealed record FanDecision(string Control, double? Duty, FanState State);
+
+/// <summary>
+/// A fan the rules run: its control, its choice, and its calibration, which pairs the control with the fan whose speed
+/// follows it; a GPU's cooler needs none, and reads its own speed.
+/// </summary>
+public sealed record FanSetup(string Control, FanChoice Choice)
+{
+    public CalibratedFan? Calibration { get; init; }
+
+    /// <summary>
+    /// The controller whose every header is held together, as a Gigabyte board's second one, which is off while thermi holds
+    /// any of them; one key for both of the board's ITE chips, which it drives. Null for a header held alone.
+    /// </summary>
+    public string? Together { get; init; }
+
+    /// <summary>A GPU's cooler's lowest duty, as its driver gives it, which is its floor; null for a board's fan.</summary>
+    public double? Minimum { get; init; }
+
+    /// <summary>The stall's mark, as <c>fans.json</c> keeps it, which only a new calibration takes off.</summary>
+    public bool Stalled { get; init; }
+
+    /// <summary>False for a fan with no way back to the board, as one a crashed run held on Windows: it goes to 100 % in its place.</summary>
+    public bool CanGiveBack { get; init; } = true;
+
+    internal string? Fan => Calibration is { } calibration ? calibration.Fan : SensorMap.OwnFan(Control);
+
+    internal bool Cooler => Minimum is not null;
+
+    internal double Floor => Minimum ?? FanCurves.Floor(Calibration);
+
+    /// <summary>Whether its choice asks thermi to hold it: a choice out of its ranges, as a <c>fans.json</c> edited by hand may hold, never does.</summary>
+    internal bool Asks => Choice.Mode != FanMode.Auto && Choice.Valid;
+
+    // A header on the same controller as no fan, as a calibration found it, runs at 100 % while its controller is held.
+    internal bool Unfollowed => Calibration is { Offered: false };
+}

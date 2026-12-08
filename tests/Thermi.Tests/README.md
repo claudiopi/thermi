@@ -16,6 +16,7 @@ Run them with `pwsh scripts/check.ps1`, or some of them with `pwsh scripts/test.
 | `Contract` | The agents' contract: every answer against its schema, and schema 1 as it shipped. |
 | `Sensors` | What the sensors' names say on a Mac, each Apple chip family's SMC keys, the rates Linux's and the Mac's services count from counters that only grow, and where a host puts its GPUs' sensors. |
 | `Rules` | The rules of `AGENTS.md` that no compiler checks: sizes, comments, paths, names in docs, specs, undo. |
+| `Fans` | What the fan service keeps in `fans.json` across its runs, and what a held mark writes back on Linux. |
 
 Entry points worth knowing:
 

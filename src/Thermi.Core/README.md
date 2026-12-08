@@ -10,6 +10,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Sensors/Rates` | Rates from counters that only grow, as bytes moved or CPU ticks, from one reading to the next. |
 | `Sensors/Gpus` | The rules every host keeps with the process its GPUs are read in: the line it writes, which values of it are fresh, when the next may start, when one fell silent, and what opens Intel's group. |
 | `Sensors/Rules` | The rules that pick each metric's sensor by its names, and the names Apple gives on its chips, by chip family. |
+| `Fans` | Fan control's rules: each fan's choice held within its floor and the safety ramp of each part's limit, what gives a fan back to the board, the calibration, each OS's allow list of chips, the fans' messages, their read answer, and `fans.json` with what a mark writes back. |
 | `Settings` | The settings file: its records, JSON, migration from older versions, rules and thresholds. |
 | `Editing` | Every edit, the gate that refuses a bad one with a `Refusal`, and undo. |
 | `Editing/Pills` | Where moved items join an overlay's pills, before one or within one of their label, every other pill showing as it did. |
