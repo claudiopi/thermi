@@ -14,7 +14,7 @@ namespace Thermi.Linux.Tests.Frames;
 /// R2), read from what a real one answered, served on a socket of the test's own.
 /// </summary>
 [Trait("Page", "None")]
-public sealed class DesktopSocketTests
+public sealed partial class DesktopSocketTests
 {
     public enum Answer
     {
@@ -96,36 +96,21 @@ public sealed class DesktopSocketTests
             },
             ["j/monitors"] = await File.ReadAllTextAsync(Recording("monitors" + monitors), cancel),
         };
-        var folder = Directory.CreateTempSubdirectory("thermi-hypr-");
-        try
-        {
-            var path = Path.Combine(folder.FullName, ".socket.sock");
-            using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            listener.Bind(new UnixDomainSocketEndPoint(path));
-            listener.Listen();
-            var serving = ServeAsync(listener, answers, cancel);
-            // A clock that never moves, as the ask's bound is no part of what it reads.
-            var time = new FakeTimeProvider();
-            var hyprland = new HyprlandApps(new UnixDomainSocketEndPoint(path), new AppProcesses(time), time, NullLogger.Instance);
+        var told = await ToldAsync(
+            ".socket.sock",
+            (listener, serve) => ServeAsync(listener, answers, serve),
+            (socket, processes, time) => new HyprlandApps(socket, processes, time, NullLogger.Instance),
+            cancel);
 
-            var told = await hyprland.AskAsync();
-
-            Assert.Equal(answer switch
-            {
-                Answer.Recorded => Told,
-                Answer.NoneFocused => [Told[0] with { Focused = false, Shown = false }, .. Told[1..]],
-                Answer.Grouped or Answer.Before042 => Grouped,
-                Answer.Floating => Floating,
-                Answer.Error or Answer.TooLong => [],
-                _ => throw new ArgumentOutOfRangeException(nameof(answer)),
-            }, told);
-            listener.Close();
-            await serving;
-        }
-        finally
+        Assert.Equal(answer switch
         {
-            folder.Delete(recursive: true);
-        }
+            Answer.Recorded => Told,
+            Answer.NoneFocused => [Told[0] with { Focused = false, Shown = false }, .. Told[1..]],
+            Answer.Grouped or Answer.Before042 => Grouped,
+            Answer.Floating => Floating,
+            Answer.Error or Answer.TooLong => [],
+            _ => throw new ArgumentOutOfRangeException(nameof(answer)),
+        }, told);
     }
 
     // The socket is the one of the Hyprland that runs: the folder the variable names, while its lock names a Hyprland that
@@ -137,12 +122,8 @@ public sealed class DesktopSocketTests
     {
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
-        // A script runs under its own name, which the kernel cuts at 15 characters, and says it runs once it does.
-        var program = Path.Combine(session.RuntimeFolder, ".Hyprland-wrapped");
-        await File.WriteAllTextAsync(program, "#!/bin/sh\necho running\nsleep 999 &\nwait\n", cancel);
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        var hyprland = await session.StartAsync(program, [], cancel: cancel);
-        await hyprland.ReadyAsync(cancel);
+        // The kernel cuts a process's name at 15 characters.
+        var hyprland = await RunningAsAsync(session, ".Hyprland-wrapped", cancel);
         var instances = Path.Combine(session.RuntimeFolder, "hypr");
         await LockAsync(Path.Combine(instances, "crashed"), Environment.ProcessId, cancel);
         await LockAsync(Path.Combine(instances, "first"), hyprland.Id, cancel);
@@ -157,6 +138,45 @@ public sealed class DesktopSocketTests
         Assert.Equal(
             [Path.Combine(instances, "second", ".socket.sock"), Path.Combine(instances, "first", ".socket.sock")], [named, found]);
         Assert.Null(gone);
+    }
+
+    // Asks a desktop of the test's own socket, served as the desktop serves it.
+    private static async Task<IReadOnlyList<ToldWindow>> ToldAsync(
+        string socket,
+        Func<Socket, CancellationToken, Task> serve,
+        Func<UnixDomainSocketEndPoint, AppProcesses, TimeProvider, SocketApps> desktop,
+        CancellationToken cancel)
+    {
+        var folder = Directory.CreateTempSubdirectory("thermi-desktop-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, socket);
+            using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            listener.Bind(new UnixDomainSocketEndPoint(path));
+            listener.Listen();
+            var serving = serve(listener, cancel);
+            // A clock that never moves, as the ask's bound is no part of what it reads.
+            var time = new FakeTimeProvider();
+            var told = await desktop(new UnixDomainSocketEndPoint(path), new AppProcesses(time), time).AskAsync();
+            listener.Close();
+            await serving;
+            return told;
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    // A script runs under the name it is given, as the compositor would, and says it runs once it does.
+    private static async Task<SessionProcess> RunningAsAsync(OwnSession session, string name, CancellationToken cancel)
+    {
+        var program = Path.Combine(session.RuntimeFolder, name);
+        await File.WriteAllTextAsync(program, "#!/bin/sh\necho running\nsleep 999 &\nwait\n", cancel);
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var running = await session.StartAsync(program, [], cancel: cancel);
+        await running.ReadyAsync(cancel);
+        return running;
     }
 
     private static Task LockAsync(string folder, int process, CancellationToken cancel)
