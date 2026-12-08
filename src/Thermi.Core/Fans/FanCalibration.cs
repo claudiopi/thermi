@@ -77,7 +77,7 @@ public sealed class FanCalibration
     private readonly string _control;
     private readonly bool _pump;
     private readonly TimeProvider _time;
-    private readonly double _cpu;
+    private readonly Dictionary<string, double> _cpus;
     private readonly Dictionary<string, double> _gpus;
     private readonly string? _chip;
     private Phase _phase = Phase.Full;
@@ -98,7 +98,7 @@ public sealed class FanCalibration
         }
 
         (_control, _pump, _time) = (control, pump, time);
-        _cpu = Cpu(snapshot)!.Value.Value;
+        _cpus = CpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
         _gpus = Gpus(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
         _chip = SensorMap.Find(snapshot, control)?.Hardware;
         _dutyAt = _readAt = time.GetTimestamp();
@@ -140,8 +140,10 @@ public sealed class FanCalibration
         }
 
         var speeds = Speeds(snapshot);
-        var stop = Cpu(snapshot) is not { } cpu ? CalibrationOutcome.NoCpuTemperature
-            : cpu.Value - _cpu >= MostRise || Gpus(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
+        var cpus = CpuReadings(snapshot).Where(part => _cpus.ContainsKey(part.Id)).ToList();
+        var stop = cpus.Count == 0 ? CalibrationOutcome.NoCpuTemperature
+            : cpus.Exists(part => part.Value - _cpus[part.Id] >= MostRise)
+                || Gpus(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
                 ? CalibrationOutcome.Rose
             : _fan is not null && !speeds.ContainsKey(_fan) ? CalibrationOutcome.SpeedLost
             : (CalibrationOutcome?)null;
@@ -295,6 +297,13 @@ public sealed class FanCalibration
         new[] { PartLimits.Cpu(snapshot), PartLimits.BoardCpu(snapshot) }
             .Select(part => Value(snapshot, part) is { } value ? (value, part!.Limit) : ((double, double)?)null)
             .FirstOrDefault(part => part is not null);
+
+    // The CPU's own temperature and the board's reading of it, each that reads: a rise is judged on the sensor it started on.
+    private static IEnumerable<(string Id, double Value)> CpuReadings(Snapshot snapshot) =>
+        from part in new[] { PartLimits.Cpu(snapshot), PartLimits.BoardCpu(snapshot) }
+        let value = Value(snapshot, part)
+        where value is not null
+        select (part.Id, value.Value);
 
     // Each GPU's temperatures that read, each with its limit: one that read nothing at the start is never watched for a rise.
     private static IEnumerable<(string Id, double Value, double Limit)> Gpus(Snapshot snapshot) =>

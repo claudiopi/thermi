@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Thermi.Core.Fans;
 
@@ -26,6 +27,14 @@ public sealed class FansFileTests
         Assert.Equal(("first boot", true, true), (fan.Held!.Boot, fan.Stalled, fan.Calibration!.Pump));
         Assert.Equal(("next run", false, false), (again.Held!.Boot, again.Stalled, again.Calibration!.Pump));
         Assert.True(file.Calibrated(Calibration, CalibrationOutcome.Stalled).Find(Control)!.Stalled);
+
+        // A calibration and a choice read again are the same ones, which a stall's mark and a taken fan are kept against.
+        var calibrated = FansFile.Read(new FansFile().Calibrated(Calibration, CalibrationOutcome.Paired).Write())!.Find(Control)!.Calibration;
+        Assert.Equal((true, false), (Calibration.Equals(calibrated), Calibration.Equals(calibrated! with { Start = 30 })));
+        var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(40, 30), new(80, 100)], Sources = [Control] };
+        var choice = JsonSerializer.Deserialize<FanChoice>(JsonSerializer.Serialize(curve));
+        var other = choice! with { Sources = ["other"] };
+        Assert.Equal((true, false, 1), (curve.Equals(choice), curve.Equals(other), new HashSet<FanChoice> { curve, choice }.Count));
 
         // What a later version wrote is kept; a broken or oversized file is no file.
         var later = JsonNode.Parse(FansFile.Read(

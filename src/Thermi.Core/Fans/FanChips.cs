@@ -105,8 +105,10 @@ public sealed class FanChips
     /// <summary>The version that gives the NCT668x chips back.</summary>
     public const string Next = "0.9.7";
 
-    // A driver's bool parameter reads Y or N in /sys/module/<driver>/parameters, and the command line takes 1, y or Y for it.
-    private static readonly string[] Yes = ["Y", "y", "1"];
+    // A driver's bool parameter reads Y or N in /sys/module/<driver>/parameters; the command line takes what the kernel's
+    // kstrtobool reads as true: a first letter y, t or 1, or on.
+    private static bool Yes(string value) =>
+        value.Length > 0 && ("yYtT1".Contains(value[0], StringComparison.Ordinal) || value.Equals("on", StringComparison.OrdinalIgnoreCase));
 
     private readonly IReadOnlyList<FanChipRule> _rules;
 
@@ -160,7 +162,7 @@ public sealed class FanChips
     private static bool Shares(string option)
     {
         var (name, value) = option.Split('=', 2) is [var key, var set] ? (key, set) : (option, "");
-        return (name.EndsWith("ignore_resource_conflict", StringComparison.Ordinal) && Yes.Contains(value, StringComparer.Ordinal))
+        return (name.EndsWith("ignore_resource_conflict", StringComparison.Ordinal) && Yes(value))
             || (name == "acpi_enforce_resources" && value == "lax");
     }
 

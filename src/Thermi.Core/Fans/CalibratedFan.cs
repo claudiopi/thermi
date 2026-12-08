@@ -35,9 +35,8 @@ public sealed record CalibratedFan(string Control, string? Fan)
 
     // By value, so a calibration read again from fans.json is the same calibration, and only a new one is another.
     public bool Equals(CalibratedFan? other) =>
-        other is not null && Control == other.Control && Fan == other.Fan && Pump == other.Pump && Nullable.Equals(Stop, other.Stop)
-        && Nullable.Equals(Start, other.Start) && Chip == other.Chip && Board == other.Board && Equals(Unknown, other.Unknown)
-        && Speeds.SequenceEqual(other.Speeds);
+        other is not null && (Control, Fan, Pump, Stop, Start, Chip, Board, Unknown).Equals((other.Control, other.Fan, other.Pump, other.Stop,
+            other.Start, other.Chip, other.Board, other.Unknown)) && Speeds.SequenceEqual(other.Speeds);
 
     public override int GetHashCode() => HashCode.Combine(Control, Fan, Pump, Stop, Start, Speeds.Count);
 

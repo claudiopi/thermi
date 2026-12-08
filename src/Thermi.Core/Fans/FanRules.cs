@@ -114,7 +114,7 @@ public sealed partial class FanRules(TimeProvider time)
     private FanState? Lost(FanSetup fan, Track track, long now)
     {
         var sources = Sources(fan);
-        var speed = fan.Fan is { } id && _readings.ContainsKey(id) ? id : null;
+        var speed = fan.Fan;
         var lost = (fan.Cooler && !Card(fan).Any()) || sources.Exists(source => Value(source) is null) ? FanState.TemperatureLost
             : _parts.Cpu is null ? FanState.CpuTemperatureLost
             : speed is not null && Value(speed) is null ? FanState.SpeedLost

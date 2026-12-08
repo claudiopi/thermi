@@ -69,7 +69,7 @@ public sealed record FanChoice
 
     // By value, so a choice read again from fans.json is the same choice.
     public bool Equals(FanChoice? other) =>
-        other is not null && Mode == other.Mode && Nullable.Equals(Duty, other.Duty) && Equals(Unknown, other.Unknown)
+        other is not null && (Mode, Duty, Unknown).Equals((other.Mode, other.Duty, other.Unknown))
         && (Points ?? []).SequenceEqual(other.Points ?? []) && (Sources ?? []).SequenceEqual(other.Sources ?? [], StringComparer.Ordinal);
 
     public override int GetHashCode() => HashCode.Combine(Mode, Duty, Points?.Count, Sources?.Count);

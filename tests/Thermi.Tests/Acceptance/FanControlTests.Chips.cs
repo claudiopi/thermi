@@ -83,7 +83,7 @@ public sealed partial class FanControlTests
                 Name = "Nuvoton NCT6687D",
                 Library = name == "next" ? FanChips.Next : FanChips.Pinned,
             },
-            (_, "conflict") => nuvoton with { Driver = "it87", Options = ["quiet", "it87.ignore_resource_conflict=1"] },
+            (_, "conflict") => nuvoton with { Driver = "it87", Options = ["quiet", "it87.ignore_resource_conflict=on"] },
             (_, "conflict-parameter") => nuvoton with { Driver = "it87", Options = ["ignore_resource_conflict=Y"] },
             (_, "no-conflict-parameter") => nuvoton with { Driver = "it87", Options = ["ignore_resource_conflict=N", "acpi_enforce_resources=strict"] },
             (_, "lax") => nuvoton with { Driver = "it87", Options = ["acpi_enforce_resources=lax"] },

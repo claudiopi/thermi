@@ -16,7 +16,7 @@ public sealed partial class FanControlTests
 
     // Each row fans held on a calibrated board, whose fan starts from 25 % and so has a floor of 35 %, as the CPU's
     // temperature goes through its seconds; each fan's duty is checked at the seconds given, null for the card's own mode.
-    // The Intel CPU's limit is 100 °C, so its ramp runs from 70 to 95 °C; the Ryzen 9 9950X's is 95 °C.
+    // The Intel CPU's limit is 100 °C, so its ramp runs from 85 to 100 °C; the Ryzen 9 9950X's is 95 °C.
     [Theory]
     [InlineData("curve-under-floor")]
     [InlineData("balanced-pump")]
@@ -31,11 +31,14 @@ public sealed partial class FanControlTests
         var held = row switch
         {
             "curve-under-floor" => CurveUnderFloor(board, calibration),
-            "balanced-pump" => new Held([new(IntelControl, new FanChoice { Mode = FanMode.Balanced }) { Calibration = calibration }])
+            "balanced-pump" => new Held([new(IntelControl, new FanChoice { Mode = FanMode.Balanced }) { Calibration = calibration },
+                new(GpuControl, new FanChoice { Mode = FanMode.Max }) { Minimum = GpuMinimum }])
             {
-                // Balanced asks 37.5 % at 50 °C, under a pump's floor, and 61.67 % at 70 °C, over the ramp's floor.
+                // Balanced asks 37.5 % at 50 °C, under a pump's floor, and 61.67 % at 70 °C, over the ramp's floor; Max, against
+                // the GPU's 90 °C, asks 85 % at 30 °C and 100 % from 40 °C.
                 Cpu = [(1, 50), (10, 70), (20, 95)],
-                Duties = [(5, 0, 50), (10, 0, 61.67), (20, 0, 100)],
+                Duties = [(5, 0, 50), (10, 0, 61.67), (20, 0, 100), (5, 1, 85), (20, 1, 100)],
+                Change = second => board.Values[GpuCore] = second < 15 ? 30 : 45,
             },
             "ramp-on-gigabyte" => RampOnGigabyte(board, calibration),
             "fall-past-hysteresis" => new Held([new(IntelControl, CpuCurve) { Calibration = calibration }])
