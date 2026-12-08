@@ -28,7 +28,7 @@ public sealed class CpuProcessWindowsTests
     private static long Now => TimeProvider.System.GetTimestamp();
 
     // A CPU's child held for less than its silence and for longer, one killed, and one whose lines tell failed reads, a
-    // refused MMCSS class and a line past its cap, beside a GPUs' child fed throughout: only the CPU ever blanks.
+    // refused MMCSS class and a line past its cap, beside a GPUs' child writing throughout: only the CPU ever blanks.
     [Fact]
     public async Task ACpuChildThatStallsBlanksOnlyTheCpu()
     {

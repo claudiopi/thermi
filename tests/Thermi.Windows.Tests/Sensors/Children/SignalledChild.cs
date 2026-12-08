@@ -14,8 +14,8 @@ namespace Thermi.Windows.Tests.Sensors.Children;
 
 /// <summary>
 /// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal its test
-/// sends down a pipe of the test's own, which it joins with its kind and process id, and never on a time, so no step
-/// depends on the runner's speed. A signal is "line", "ask" for a line that asks for a successor, "slow" for one with slow
+/// sends down a pipe of the test's own, which it joins with its kind and process id, and never on a time unless told
+/// "free", so no step depends on the runner's speed. A signal is "line", "ask" for a line that asks for a successor, "slow" for one with slow
 /// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
 /// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
 /// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
@@ -44,12 +44,12 @@ internal sealed class SignalledChild : IChildSource
 
     public async Task<ChildLine> ReadAsync(CancellationToken stop)
     {
-        _heard ??= _reader.ReadLineAsync(stop).AsTask();
+        _heard ??= Hear(stop);
         var signal = "line";
         if (!_free || _heard.IsCompleted)
         {
             signal = await _heard ?? "deaf";
-            _heard = null;
+            _heard = Hear(stop);
         }
 
         if (signal == "free")
@@ -76,6 +76,9 @@ internal sealed class SignalledChild : IChildSource
 
         return Line(signal);
     }
+
+    // The next signal, read while the child writes on: one read at a time, started as soon as the last was taken.
+    private async Task<string?> Hear(CancellationToken stop) => await _reader.ReadLineAsync(stop);
 
     public void Dispose()
     {
