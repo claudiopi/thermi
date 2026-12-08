@@ -203,14 +203,14 @@ public sealed partial class ServiceTests
             + (await session.RunAsync(Built.Thermi, ["register"], cancel: cancel)).Exit;
         var kept = await PackageTests.PlistAsync(session, Path.Combine(agents, $"{Launchd.OverlayLabel}.plist"), cancel);
 
-        // Both loaded with no prompt, each in its session: the service started by its socket and every 4 hours to check for
+        // Both loaded with no prompt, each in its session: the service started by its socket and every hour to check for
         // updates; the overlay kept alive when it crashes, and not once it exits, as Exit thermi does.
         Assert.Equal((0, 0, 0, 0), (registered.Exit, again.Exit, unregistered.Exit, off.Exit));
         Assert.NotNull(service);
         // Run as apps are, never as background work, which macOS holds back behind the person's own.
         Assert.Contains("spawn type = interactive", service, StringComparison.Ordinal);
         Assert.Contains("sensors.sock", service, StringComparison.Ordinal);
-        Assert.Contains("run interval = 14400 seconds", service, StringComparison.Ordinal);
+        Assert.Contains("run interval = 3600 seconds", service, StringComparison.Ordinal);
         Assert.NotNull(overlay);
         Assert.Contains("spawn type = interactive", overlay, StringComparison.Ordinal);
         Assert.Contains("after crash => 1", overlay, StringComparison.Ordinal);

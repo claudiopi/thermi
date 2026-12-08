@@ -356,7 +356,7 @@ public sealed partial class UpdateTests
     public void AResumeAndAMeteredNetworkWaitForTheSchedule()
     {
         Assert.True(UpdateSchedule.DueOnResume(Now, null) && UpdateSchedule.DueOnResume(Now, Now - UpdateSchedule.Every));
-        Assert.False(UpdateSchedule.DueOnResume(Now, Now.AddHours(-1)));
+        Assert.False(UpdateSchedule.DueOnResume(Now, Now.AddMinutes(-59)));
         (bool Metered, bool Urgent)[] networks = [(false, false), (false, true), (true, false), (true, true)];
         Assert.Equal([true, true, false, true], networks.Select(each => UpdateSchedule.MayDownload(each.Metered, each.Urgent)));
     }
