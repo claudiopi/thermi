@@ -6,6 +6,8 @@ using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
 using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
 using AppUnpacker = Thermi.Sensors.MacOS.Updates.AppUnpacker;
+using BuildVersion = Thermi.Core.Install.BuildVersion;
+using Programs = Thermi.Sensors.MacOS.Updates.Programs;
 using ServiceProbe = Thermi.Sensors.MacOS.Updates.ServiceProbe;
 
 namespace Thermi.MacOS.Tests.Acceptance;
@@ -150,11 +152,20 @@ public sealed partial class PackageTests
         var socket = Path.Combine(Path.GetDirectoryName(session.Socket)!, "probe.sock");
 
         var refused = await ServiceProbe.RefusalAsync(app, socket, session.Variables, TimeProvider.System, cancel);
+        var answers = new List<string>();
+        foreach (var program in row == Probed.Serves ? ["thermi-sensors", "thermi-cli"] : Array.Empty<string>())
+        {
+            var ran = await Programs.RunAsync(Path.Combine(app, "Contents", "MacOS", program), ["--version"], Bound.Line, TimeProvider.System, cancel);
+            answers.Add($"{program} {ran.Exit} {ran.Out}");
+        }
 
         // The build's service hands a snapshot on a socket of its own; one that ends before it serves is refused for good,
-        // as what the app holds, and leaves no socket behind.
+        // as what the app holds, and leaves no socket behind. The build's programs answer their version on stdout, the
+        // only stream the updaters already shipped read.
         Assert.True(row == Probed.Serves ? refused is null : refused is { ForTheApp: true }, refused?.Why);
         Assert.False(File.Exists(socket));
+        var version = BuildVersion.Of(typeof(ServiceProbe).Assembly);
+        Assert.Equal(row == Probed.Serves ? [$"thermi-sensors 0 {version}", $"thermi-cli 0 {version}"] : [], answers);
     }
 
     // An app of the build's service, which the build of src/Thermi.MacOS leaves out of its app: linked in from beside the
@@ -164,6 +175,7 @@ public sealed partial class PackageTests
         var app = Path.Combine(session.Temporary, "thermi.app");
         var programs = Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")).FullName;
         File.CreateSymbolicLink(Path.Combine(programs, "thermi-sensors"), Built.Program("thermi-sensors"));
+        File.CreateSymbolicLink(Path.Combine(programs, "thermi-cli"), Built.Program("thermi-cli"));
         return app;
     }
 
