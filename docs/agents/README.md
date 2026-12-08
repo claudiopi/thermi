@@ -81,7 +81,7 @@ An edit made while the overlay or the window writes the file keeps both changes.
 
 ## The contract
 
-A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip, or a `history --csv` whose file, is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors, help and `--version` go to stderr. The documents of `status`, `read`, `sensors`, `apps`, `preview`, `report`, `history`, `top` and `end`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
+A command that ends with 0 or 1 prints one JSON document on stdout, with `"schema": 1`, and nothing else, but for three that print nothing there: a `preview` the OS could not paint, which ends with 1, on Windows, `preview` of a saved snapshot, which writes its picture to its file and ends with 0, and a `report` whose zip, or a `history --csv` whose file, is a file already or cannot be made, which ends with 1, stderr saying which. One that ends with 2, 3 or 4 prints nothing there but what it had printed before, as the lines of a `watch` the service stopped answering, and `config`, which still shows the settings it could read. Errors and help go to stderr, and so does `--version` but on macOS, whose `thermi-cli` prints it on stdout, where the Mac's updater reads a new app's version. The documents of `status`, `read`, `sensors`, `apps`, `preview`, `report`, `history`, `top` and `end`, and each line of `watch`, are the contract other programs build on, with a JSON Schema each in `schema/`, written in the build from the records that answer them, so the two cannot differ.
 
 | Exit | Means |
 | --- | --- |
@@ -93,7 +93,7 @@ A command that ends with 0 or 1 prints one JSON document on stdout, with `"schem
 
 Each value is in its type's fixed unit, whatever the overlay shows it in: °C, % (load and fan duty), MHz, W, RPM, GB, B/s, `s`, `fps`, `ms` for a frame's time and the ping, `V`, and `ipv4` for an address, whose `text` holds it. A value that cannot be read is null, with `why`, never 0; while the settings hold a ping item, a read sends an echo a second and waits for the first's reply, a second at most; a 0 that is read, as a fan at rest, stays 0 and says why. An item picked by its metric that no sensor of this PC is for, as the fans of a laptop whose board reports none, says `unreported`, with no `shown`, as the overlay leaves it out; only while `status` says no `driver-missing`, since without the driver, or on Linux the CPU's module, what it would read is unread, not absent from this PC. An item's `shown` is its reading of this moment as the overlay writes it, in its unit and decimals; an overlay item that shows a minimum, maximum, average or smoothed value shows one over its own history, which `read --seconds` gives as `min`, `max` and `average`. A choice, as a type or a problem's code, is a word in kebab-case; a reader should take a word it does not know as unknown, not as an error.
 
-The game's values, FPS, frame time and the lows, say why they are null. On a Mac, which reads no frames, `status` always says `frames-not-read`; on Linux, it says so while the service reads no frames at all, with the same cause and its fix.
+The game's values, FPS, frame time and the lows, say why they are null. On a Mac, which reads no frames, `status` always says `frames-not-read`; on Linux, it says so while the service reads no frames at all, or GNOME's extension tells no window in front, with the same cause and its fix.
 
 | `why` | When |
 | --- | --- |
@@ -105,6 +105,7 @@ The game's values, FPS, frame time and the lows, say why they are null. On a Mac
 | `frames-name-held` | Linux, while another program holds the frames' socket. |
 | `frames-need-newer-kernel` | Linux before 6.5, whose kernel cannot say which process sent frames. |
 | `frames-from-console` | Linux, from a `thermi-sensors --console`, which leaves frames to the service. |
+| `frames-need-sign-in` | GNOME, while its Shell runs thermi's extension of the version before, which tells no window in front until the next sign-in. |
 
 Within a schema, fields are only added. A change that removes, renames or changes the meaning of one is a new schema, and `--schema n` keeps answering the one before for two years after the new one ships. `tests/Thermi.Tests/Contract/shipped-1` holds schema 1 as the last release shipped it, and a test fails when a field it has is gone or changed.
 

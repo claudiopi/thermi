@@ -14,7 +14,8 @@ public delegate void LineHandler(ReadOnlySpan<byte> line);
 /// Whether a longer line is dropped to its end, as a line missed, and the lines after it read on, rather than the pipe
 /// given up on: for an end that is trusted to speak the protocol, but not with every line it writes.
 /// </param>
-public sealed class LineBuffer(int maxLength, bool dropLong = false)
+/// <param name="dropped">Told each line dropped for its length, as it starts dropping it.</param>
+public sealed class LineBuffer(int maxLength, bool dropLong = false, Action? dropped = null)
 {
     private byte[] _pending = [];
     private int _length;
@@ -64,6 +65,7 @@ public sealed class LineBuffer(int maxLength, bool dropLong = false)
             (_length, _dropping) = dropLong
                 ? (0, true)
                 : throw new InvalidDataException("A line from the pipe is longer than any the other end may send.");
+            dropped?.Invoke();
             return;
         }
 

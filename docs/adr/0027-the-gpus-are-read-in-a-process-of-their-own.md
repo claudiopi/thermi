@@ -1,6 +1,6 @@
 # 0027. The GPUs are read in a process of their own
 
-**Status**: Accepted; amended by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the child's opening and pinned reads run in MMCSS's "Pro Audio" class at its critical level, not in the games' class.
+**Status**: Accepted; amended by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the child's opening and pinned reads run in MMCSS's "Pro Audio" class at its critical level, not in the games' class; and by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: the CPU has a process of its own, no child runs in the real-time class, the host waits for an ended child to exit before the next starts, and the budget holds the three processes.
 
 ## Context
 

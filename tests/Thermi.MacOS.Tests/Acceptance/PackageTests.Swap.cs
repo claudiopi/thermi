@@ -101,14 +101,15 @@ public sealed partial class PackageTests
         return string.Join('\n', said);
     }
 
-    // An app whose programs launchd and the person start answer as the version, and a mark of which app it is.
+    // An app whose programs launchd and the person start answer as the version, thermi-cli on stderr as every release's
+    // up to 0.10.0 does, and a mark of which app it is.
     private static string Stub(string app, string mark, ReleaseVersion version)
     {
         var programs = Directory.CreateDirectory(Path.Combine(app, "Contents", "MacOS")).FullName;
         foreach (var name in new[] { "thermi-sensors", "thermi-cli" })
         {
             var program = Path.Combine(programs, name);
-            File.WriteAllText(program, $"#!/bin/sh\necho {version}\n");
+            File.WriteAllText(program, $"#!/bin/sh\necho {version}{(name == "thermi-cli" ? " >&2" : "")}\n");
             File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 

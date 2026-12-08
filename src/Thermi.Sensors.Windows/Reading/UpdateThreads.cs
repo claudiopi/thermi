@@ -1,3 +1,4 @@
+using Thermi.Core.Sensors.Children;
 using Windows.Win32;
 using Windows.Win32.System.SystemInformation;
 using Windows.Win32.System.Threading;
@@ -13,6 +14,10 @@ namespace Thermi.Sensors.Windows.Reading;
 internal sealed class UpdateThreads : IDisposable
 {
     private Worker? _worker;
+    private int _joined = -1;
+
+    /// <summary>How the last update that pins joined MMCSS's class; null before the first, and where none pins.</summary>
+    public MmcssJoin? Joined => Volatile.Read(ref _joined) is var joined and >= 0 ? (MmcssJoin)joined : null;
 
     /// <summary>
     /// Runs <paramref name="update"/> on the thread of the updates, or on a new one when it is still busy. One that
@@ -27,7 +32,7 @@ internal sealed class UpdateThreads : IDisposable
         if (_worker is not { Idle: true })
         {
             _worker?.Retire();
-            _worker = new Worker();
+            _worker = new Worker(joined => Volatile.Write(ref _joined, (int)joined));
         }
 
         return _worker.Run(update, pins);
@@ -37,13 +42,15 @@ internal sealed class UpdateThreads : IDisposable
 
     private sealed class Worker
     {
+        private readonly Action<MmcssJoin> _joined;
         private readonly object _gate = new();
         private (Action Update, bool Pins, TaskCompletionSource Done)? _next;
         private bool _retired;
         private int _idle = 1;
 
-        public Worker()
+        public Worker(Action<MmcssJoin> joined)
         {
+            _joined = joined;
             new Thread(Loop) { IsBackground = true, Name = "thermi device updates" }.Start();
         }
 
@@ -80,7 +87,7 @@ internal sealed class UpdateThreads : IDisposable
                 var run = new Task(next.Update);
                 if (next.Pins)
                 {
-                    RunRaised(run);
+                    _joined(RunRaised(run));
                 }
                 else
                 {
@@ -94,13 +101,14 @@ internal sealed class UpdateThreads : IDisposable
 
         // Leaving the class is closing its handle. The cores it may run on are put back too: the library restores them only
         // on some paths, as AMD's when another program holds the PCI bus, and the next device's update must not stay pinned.
-        private static unsafe void RunRaised(Task run)
+        private static unsafe MmcssJoin RunRaised(Task run)
         {
             var thread = SensorPInvoke.GetCurrentThread();
             GROUP_AFFINITY before;
             var cores = SensorPInvoke.GetThreadGroupAffinity(thread, &before);
-            using var audio = JoinProAudio();
-            bool raised = audio is not { IsInvalid: false } && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
+            var (audio, joined) = JoinProAudio();
+            using var left = audio;
+            bool raised = joined == MmcssJoin.Refused && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
             try
             {
                 run.RunSynchronously();
@@ -117,26 +125,25 @@ internal sealed class UpdateThreads : IDisposable
                     _ = SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_NORMAL);
                 }
             }
+
+            return joined;
         }
 
         // A Windows without the scheduler's library cannot join it either. Should the critical level be refused, the class's
         // own, 24, still beats a game's.
-        private static AvRevertMmThreadCharacteristicsSafeHandle? JoinProAudio()
+        private static (AvRevertMmThreadCharacteristicsSafeHandle? Audio, MmcssJoin Joined) JoinProAudio()
         {
             try
             {
                 uint index = 0;
                 var audio = SensorPInvoke.AvSetMmThreadCharacteristics("Pro Audio", ref index);
-                if (!audio.IsInvalid)
-                {
-                    _ = SensorPInvoke.AvSetMmThreadPriority(audio, AVRT_PRIORITY.AVRT_PRIORITY_CRITICAL);
-                }
-
-                return audio;
+                return audio.IsInvalid ? (audio, MmcssJoin.Refused)
+                    : SensorPInvoke.AvSetMmThreadPriority(audio, AVRT_PRIORITY.AVRT_PRIORITY_CRITICAL) ? (audio, MmcssJoin.Critical)
+                    : (audio, MmcssJoin.Class);
             }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
             {
-                return null;
+                return (null, MmcssJoin.Refused);
             }
         }
 

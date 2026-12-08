@@ -120,18 +120,18 @@ public static class SwitchHealth
         state.Probation is { } probation ? state with { Probation = probation with { Stopped = true } } : state;
 
     /// <summary>
-    /// A switch that went back without failing, which waits a check's interval: <paramref name="cut"/> when Windows gave up
+    /// A switch that went back without failing, which waits <see cref="UpdateSchedule.Hold"/>: <paramref name="cut"/> when Windows gave up
     /// on its start, which also counts towards failing the version.
     /// </summary>
     public static UpdateState HeldBack(UpdateState state, bool cut, DateTimeOffset now) =>
-        (cut ? Cut(state) : state with { Switch = null }) with { SwitchAfter = now + UpdateSchedule.Every };
+        (cut ? Cut(state) : state with { Switch = null }) with { SwitchAfter = now + UpdateSchedule.Hold };
 
     /// <summary>
-    /// Whether a switch forward to the version ready may begin now: a hold further ahead than one interval and a day was set by a
+    /// Whether a switch forward to the version ready may begin now: a hold further ahead than its length and a day was set by a
     /// clock that ran ahead, and holds nothing.
     /// </summary>
     public static bool MaySwitch(UpdateState state, DateTimeOffset now) =>
-        state.SwitchAfter is not { } after || after <= now || after - now > UpdateSchedule.Every + UpdatePlan.ClockSlack;
+        state.SwitchAfter is not { } after || after <= now || after - now > UpdateSchedule.Hold + UpdatePlan.ClockSlack;
 
     /// <summary>
     /// The version ready that <paramref name="self"/> switches to at a quiet moment or About's restart, or null: only a

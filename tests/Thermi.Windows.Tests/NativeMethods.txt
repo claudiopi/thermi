@@ -81,3 +81,9 @@ CompareObjectHandles
 CreateToolhelp32Snapshot
 Process32FirstW
 Process32NextW
+// A child held as a game starves it, each of its threads suspended, then let go
+Thread32First
+Thread32Next
+OpenThread
+SuspendThread
+ResumeThread

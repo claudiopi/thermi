@@ -639,9 +639,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $icon = "$(plutil -extract CFBundleIconFile raw "$app/Contents/Info.plist")".Trim()
           if (-not (Test-Path "$app/Contents/Resources/$icon.icns")) { "::error::thermi.app has no icon '$icon.icns'."; exit 1 }
-          # thermi-cli writes its version on stderr, as its stdout carries JSON alone.
+          # Each says its version on stdout alone, where the updater reads a new app's.
           foreach ($program in 'thermi', 'thermi-cli', 'thermi-sensors') {
-            $said = "$(& "$app/Contents/MacOS/$program" --version 2>&1)".Trim()
+            $said = "$(& "$app/Contents/MacOS/$program" --version 2>$null)".Trim()
             if ($LASTEXITCODE -ne 0 -or $said -ne $version) { "::error::$program --version said '$said' and exited with $LASTEXITCODE."; exit 1 }
           }
           $png = Join-Path $env:RUNNER_TEMP 'preview.png'
