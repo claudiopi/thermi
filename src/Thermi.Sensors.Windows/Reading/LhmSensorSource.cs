@@ -1,27 +1,30 @@
 using LibreHardwareMonitor.Hardware;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Service;
 
 namespace Thermi.Sensors.Windows.Reading;
 
 /// <summary>
-/// LibreHardwareMonitor in the host, or every device of it in a dump: the host's GPUs are read in a process of their own
-/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md), through <c>Gpus/LhmGpus.cs</c>, so it reads them only
-/// when <c>gpus</c> says, as for a dump. Drives are updated every <see cref="StorageEvery"/> and send their
+/// LibreHardwareMonitor in the host, or every device of it in a dump: the host's CPU and GPUs are read in processes of
+/// their own (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md,
+/// docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md), through <c>Cpu/LhmCpu.cs</c> and <c>Gpus/LhmGpus.cs</c>,
+/// so it reads them only when <c>all</c> says, as for a dump; and so only then does a thread of it pin itself to each core.
+/// Drives are updated every <see cref="StorageEvery"/> and send their
 /// last values between: each of their updates reads SMART and opens every volume, about 3 ms of CPU and a round of disk
 /// requests, for values that change slowly. A device whose update stalls past <c>patience</c> or fails holds back none
 /// of the others (<see cref="DeviceUpdates"/>), and <c>slow</c> is told its name, how long it took and how it failed.
 /// </summary>
-internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool gpus) : ISensorSource
+internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool all) : ISensorSource
 {
     public static readonly TimeSpan StorageEvery = TimeSpan.FromSeconds(5);
 
     private readonly Computer _computer = new()
     {
-        IsCpuEnabled = true,
-        IsGpuEnabled = gpus,
+        IsCpuEnabled = all,
+        IsGpuEnabled = all,
         IsMemoryEnabled = true,
         IsMotherboardEnabled = true,
         IsControllerEnabled = true,
@@ -117,12 +120,15 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
 
     private ReadPace PaceOf(IHardware hardware) => hardware.HardwareType == HardwareType.Storage ? _drives : _reads;
 
-    // Opening reads each core's id and clock with the thread pinned to it, as the CPU's update does.
+    /// <summary>How the last update that pinned joined MMCSS's class; null where none did, as in a host.</summary>
+    public MmcssJoin? Joined => _threads.Joined;
+
+    // Opening reads each core's id and clock with the thread pinned to it, as the CPU's update does: in a dump alone.
     private async Task OpenOrRescanAsync()
     {
         if (!_open)
         {
-            await _threads.Run(_computer.Open, pins: true);
+            await _threads.Run(_computer.Open, pins: all);
             NvidiaPowerTopology.LeaveAll(_computer);
             _open = true;
             _rescans.Updated();

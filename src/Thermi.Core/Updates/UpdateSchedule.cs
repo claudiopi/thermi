@@ -81,7 +81,10 @@ public static class UpdateSchedule
     /// <summary>After the service starts: long enough to stay out of Windows' own start.</summary>
     public static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1);
 
-    public static readonly TimeSpan Every = TimeSpan.FromHours(4);
+    public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+
+    /// <summary>How long a switch that went back without failing waits, so a slow start or a held pipe takes the sensors away seldom.</summary>
+    public static readonly TimeSpan Hold = TimeSpan.FromHours(4);
 
     public static readonly TimeSpan Idle = TimeSpan.FromMinutes(3);
 

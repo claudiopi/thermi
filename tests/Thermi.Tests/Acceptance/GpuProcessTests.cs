@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 using Thermi.Core.Sensors.Gpus;
 
 namespace Thermi.Tests.Acceptance;
@@ -33,15 +34,15 @@ public sealed class GpuProcessTests
     public void TheNextGpuChildWaitsItsRest(string script, string left)
     {
         var clock = new FakeTimeProvider();
-        var rests = new ChildRests(clock, ChildRests.FirstRest);
-        var silence = new ChildSilence(clock, ChildSilence.FirstLine, ChildSilence.Quiet);
+        var rests = new ChildRests(clock, ChildRests.FirstRest, ChildKind.Gpus.SilenceRests);
+        var silence = new ChildSilence(clock, ChildKind.Gpus, ChildKind.Gpus.FirstLine, ChildKind.Gpus.Quiet);
         var said = new List<string>();
         foreach (var word in script.Split(' '))
         {
             switch (word)
             {
                 case "die":
-                    rests.Died();
+                    rests.Died(fault: true);
                     said.Add(Rest(rests));
                     break;
                 case "ask":
@@ -55,7 +56,7 @@ public sealed class GpuProcessTests
                     rests.Read();
                     break;
                 case "line":
-                    silence.Line();
+                    silence.Line(new ChildLine([Gpu]));
                     break;
                 case ['t', .. var ticks]:
                     var silent = false;
@@ -97,32 +98,32 @@ public sealed class GpuProcessTests
         var other = Gpu with { Id = "/gpu-intel/0/temperature/0", HardwareType = "GpuIntel" };
         var (line, after) = kind switch
         {
-            "in time" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(-1, clock))), Slow = [Slow(0), Slow(24 * 60 * 60)] }, 2),
+            "in time" => (new ChildLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(-1, clock))), Slow = [Slow(0), Slow(24 * 60 * 60)] }, 2),
             "old" => (
-                new GpuLine([Gpu, Gpu with { Id = "/gpu-amd/0/temperature/0", HardwareType = "GpuAmd" }])
+                new ChildLine([Gpu, Gpu with { Id = "/gpu-amd/0/temperature/0", HardwareType = "GpuAmd" }])
                 {
                     Read = Stamps((Gpu, heard + Seconds(-1.5, clock))),
                 },
                 2),
-            "later" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(60, clock))) }, 4),
-            "before the counter" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, long.MinValue + 1)) }, 0),
-            "slow past belief" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(1e300)] }, 0),
-            "slow before it began" => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(-1e300)] }, 0),
-            "theirs" => (new GpuLine([Gpu with { HardwareType = "Cpu", Id = "/amdcpu/0/temperature/2" }, other, Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
-            _ => (new GpuLine([Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
+            "later" => (new ChildLine([Gpu]) { Read = Stamps((Gpu, heard + Seconds(60, clock))) }, 4),
+            "before the counter" => (new ChildLine([Gpu]) { Read = Stamps((Gpu, long.MinValue + 1)) }, 0),
+            "slow past belief" => (new ChildLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(1e300)] }, 0),
+            "slow before it began" => (new ChildLine([Gpu]) { Read = Stamps((Gpu, heard)), Slow = [Slow(-1e300)] }, 0),
+            "theirs" => (new ChildLine([Gpu with { HardwareType = "Cpu", Id = "/amdcpu/0/temperature/2" }, other, Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
+            _ => (new ChildLine([Gpu]) { Read = Stamps((Gpu, heard)) }, 0),
         };
-        var lines = new List<GpuLine?>();
-        var buffer = new LineBuffer(GpuLines.MaxLength, dropLong: true);
+        var lines = new List<ChildLine?>();
+        var buffer = new LineBuffer(ChildKind.Gpus.MaxLength, dropLong: true);
         foreach (var piece in ((byte[])[.. Bytes(line, kind), (byte)'\n']).Chunk(16 * 1024))
         {
-            buffer.Add(piece, each => lines.Add(GpuLines.Read(each)));
+            buffer.Add(piece, each => lines.Add(ChildLines.Read(each)));
         }
 
         var read = lines[0];
         clock.Advance(TimeSpan.FromSeconds(after));
         var values = read is null
             ? "missed"
-            : string.Join(' ', GpuLines.Take(GpuLines.Heard(read, heard), new HashSet<string> { other.Id }, clock.GetTimestamp(), clock)
+            : string.Join(' ', ChildLines.Take(ChildLines.Heard(read, heard), ChildKind.Gpus, new HashSet<string> { other.Id }, clock.GetTimestamp(), clock)
                 .Select(sensor => sensor.Value?.ToString(CultureInfo.InvariantCulture) ?? "-"));
 
         Assert.Equal(taken, values);
@@ -148,14 +149,17 @@ public sealed class GpuProcessTests
 
     // A line as the child writes it, padded by its sensor's name to exactly the cap, or, with another value, one byte past it
     // and then one in time; one whose sensor lacks its names; or one cut short, which is no JSON.
-    private static byte[] Bytes(GpuLine line, string kind)
+    private static byte[] Bytes(ChildLine line, string kind)
     {
         var written = Write(line);
         return kind switch
         {
-            "at the cap" => Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length) }] }),
+            "at the cap" => Write(line with { Sensors = [Gpu with { Name = new string('x', ChildKind.Gpus.MaxLength - written.Length + Gpu.Name.Length) }] }),
             "too long" => [
-                .. Write(line with { Sensors = [Gpu with { Name = new string('x', GpuLines.MaxLength - written.Length + Gpu.Name.Length + 1), Value = 60 }] }),
+                .. Write(line with
+                {
+                    Sensors = [Gpu with { Name = new string('x', ChildKind.Gpus.MaxLength - written.Length + Gpu.Name.Length + 1), Value = 60 }],
+                }),
                 (byte)'\n', .. written],
             "not a line" => Encoding.UTF8.GetBytes("{\"sensors\":[{\"id\":\"/gpu-nvidia/0/temperature/0\"}],\"read\":{}}"),
             "not JSON" => [.. written[..^1]],
@@ -163,10 +167,10 @@ public sealed class GpuProcessTests
         };
     }
 
-    private static byte[] Write(GpuLine line)
+    private static byte[] Write(ChildLine line)
     {
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
-        GpuLines.WriteLine(line, buffer);
+        ChildLines.WriteLine(line, buffer);
         return buffer.WrittenSpan[..^1].ToArray();
     }
 

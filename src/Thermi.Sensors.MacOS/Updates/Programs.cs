@@ -8,6 +8,9 @@ internal sealed record Ran(int Exit, string Out, string Error)
 {
     /// <summary>Whether it gave no verdict, which running it again may change.</summary>
     public bool Unanswered => Exit < 0;
+
+    /// <summary>Its last line on stdout, or else on stderr, where every release's <c>thermi-cli</c> up to 0.10.0 says its version.</summary>
+    public string Answer => Out.Length > 0 ? Out : Error;
 }
 
 /// <summary>A program the updater runs and waits for, bounded so none holds the service, and ended with it.</summary>
