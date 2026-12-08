@@ -1,6 +1,8 @@
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.MacOS.Tests.Desktop;
+using AppSwap = Thermi.Sensors.MacOS.Updates.AppSwap;
+using UpdateFolder = Thermi.Sensors.MacOS.Updates.UpdateFolder;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 
@@ -33,7 +35,7 @@ public sealed partial class PackageTests
     }
 
     // Spec 008, A43: a build that updates itself, installed where the person may not write, as an administrator's install
-    // leaves it: About says why it takes no update.
+    // leaves it: About says why it takes no update, and the service names the folder, as a standard account's Applications.
     [Fact(Timeout = Bound.Test)]
     public async Task AboutSaysWhyAnAppThePersonCannotWriteTakesNoUpdate()
     {
@@ -46,6 +48,9 @@ public sealed partial class PackageTests
         File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
+            var blocked = new AppSwap(installed, new UpdateFolder(Path.Combine(session.Home, "update")), team: null, TimeProvider.System).Blocked();
+            Assert.StartsWith($"{applications} ", blocked ?? "", StringComparison.Ordinal);
+
             // The page is looked at as soon as the window starts, before System Events knows its process or its window, as
             // it may still not a moment after the window is key: the look waits for them.
             var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);

@@ -298,7 +298,7 @@
     {
       "id": "A43",
       "covers": ["R3"],
-      "description": "Given a build with an update channel installed in an Applications folder the person cannot write, when the person opens About in its settings window, then About says why the app takes no update.",
+      "description": "Given a build with an update channel installed in an Applications folder the person cannot write, when the person opens About in its settings window, then About says why the app takes no update, and the service names the folder it may not write.",
       "check": "AboutSaysWhyAnAppThePersonCannotWriteTakesNoUpdate",
       "passes": true
     }

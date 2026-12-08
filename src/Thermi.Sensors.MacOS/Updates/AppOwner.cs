@@ -14,7 +14,19 @@ internal static partial class AppOwner
 
     private const int WriteOk = 0x2;
 
-    public static bool MayReplace(string app) => Writable(app) && Writable(Path.GetDirectoryName(app)!) && Owned(app);
+    public static bool MayReplace(string app) => Refusal(app) is null;
+
+    /// <summary>
+    /// Why the person may not replace <paramref name="app"/>, or null: a folder they may not write, as Applications is to a
+    /// standard account, is said apart from an app another account owns, as the fix for each is another.
+    /// </summary>
+    public static string? Refusal(string app)
+    {
+        var folder = Path.GetDirectoryName(app)!;
+        return !Writable(folder) ? $"{folder} is not this account's to write, as when it is a standard account and not an administrator"
+            : !Writable(app) || !Owned(app) ? $"{app} is not the person's to replace, as when another account installed it"
+            : null;
+    }
 
     private static bool Writable(string path) => Access(path, WriteOk) == 0;
 
