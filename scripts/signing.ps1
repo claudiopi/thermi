@@ -5,13 +5,34 @@ $TimestampServer = 'http://time.certum.pl'
 
 $CodeSigning = '1.3.6.1.5.5.7.3.3'
 
-# The code-signing certificate with its key in the user's store whose SHA-256 thumbprint is $Sha256, or with none given
-# the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when there is none.
+# The code-signing certificate with a key that opens in the user's store whose SHA-256 thumbprint is $Sha256, or with
+# none given the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when
+# there is none.
 function Find-SigningCertificate([string]$Sha256) {
     @(Get-ChildItem Cert:\CurrentUser\My | Where-Object {
             $_.HasPrivateKey -and $_.EnhancedKeyUsageList.ObjectId -contains $CodeSigning -and
-            ($Sha256 ? $_.GetCertHashString('SHA256') -eq $Sha256 : $_.Issuer -match 'Certum')
+            ($Sha256 ? $_.GetCertHashString('SHA256') -eq $Sha256 : $_.Issuer -match 'Certum') -and (Test-SigningKey $_)
         })[0]
+}
+
+# Whether the certificate's key opens. SimplySign Desktop, ended or never started in this session, leaves its certificate
+# in the store naming a key no one serves, and signtool then fails three times with "an unexpected internal error".
+# Silent, so a key on a card no one serves never waits on a dialog.
+function Test-SigningKey($Certificate) {
+    if (-not ('ThermiSigning.Keys' -as [type])) {
+        Add-Type -Namespace ThermiSigning -Name Keys -MemberDefinition (
+            '[DllImport("crypt32.dll")] public static extern bool CryptAcquireCertificatePrivateKey(' +
+            'System.IntPtr certificate, uint flags, System.IntPtr parameters, out System.IntPtr key, out uint keySpec, out bool free);' +
+            '[DllImport("ncrypt.dll")] public static extern int NCryptFreeObject(System.IntPtr handle);' +
+            '[DllImport("advapi32.dll")] public static extern bool CryptReleaseContext(System.IntPtr handle, uint flags);')
+    }
+    $silent, $preferNCrypt, $nCryptKey = 0x40, 0x20000, [uint32]::MaxValue
+    $key, $spec, $free = [IntPtr]::Zero, [uint32]0, $false
+    if (-not [ThermiSigning.Keys]::CryptAcquireCertificatePrivateKey(
+            $Certificate.Handle, $silent -bor $preferNCrypt, [IntPtr]::Zero, [ref]$key, [ref]$spec, [ref]$free)) { return $false }
+    if ($free -and $spec -eq $nCryptKey) { [void][ThermiSigning.Keys]::NCryptFreeObject($key) }
+    elseif ($free) { [void][ThermiSigning.Keys]::CryptReleaseContext($key, 0) }
+    $true
 }
 
 function Get-SignTool {
@@ -27,7 +48,10 @@ function Get-SignTool {
 # more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp.
 function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
     $certificate = Find-SigningCertificate $Sha256
-    if (-not $certificate) { throw "The user's store has no code-signing certificate with its key whose SHA-256 thumbprint is $Sha256." }
+    if (-not $certificate) {
+        throw ("The user's store has no code-signing certificate with a key that opens whose SHA-256 thumbprint is ${Sha256}: " +
+            "is SimplySign Desktop logged in, in this session? 'simplysign.ps1 connect' logs it in.")
+    }
     $signtool = Get-SignTool
     $stamp = if ($Timestamp) { '/tr', $Timestamp, '/td', 'sha256' } else { @() }
     # In batches, as a command line holds 32767 characters.

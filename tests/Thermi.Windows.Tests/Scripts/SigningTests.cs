@@ -59,6 +59,19 @@ public sealed class SigningTests : IDisposable
         Assert.Equal(!pinned, pc.Events.Any(said => said.Message.Contains("is not signed by thermi's certificate", StringComparison.Ordinal)));
     }
 
+    // SimplySign, ended without logging out, leaves its certificate in the store, and signtool then fails on the key no
+    // one serves with "an unexpected internal error": a certificate whose key opens no more is none to sign with.
+    [Fact]
+    public async Task ACertificateWhoseKeyOpensNoMoreIsNoneToSignWith()
+    {
+        using var signer = new TestSigner(trusted: false);
+        signer.ForgetKey();
+
+        var (_, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; [Console]::Error.Write([bool](Find-SigningCertificate '{signer.Sha256}'))");
+
+        Assert.Equal("False", said);
+    }
+
     // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
     [Theory]
     [InlineData("otpauth://totp/Certum:someone%40example.org?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8", "94287082")]
@@ -128,9 +141,12 @@ public sealed class SigningTests : IDisposable
 
         private readonly X509Certificate2 _root;
         private readonly X509Certificate2 _leaf;
+        private readonly bool _trusted;
+        private bool _keyGone;
 
-        public TestSigner()
+        public TestSigner(bool trusted = true)
         {
+            _trusted = trusted;
             var name = "thermi test " + Guid.NewGuid().ToString("N");
             using var rootKey = RSA.Create(2048);
             var rootRequest = new CertificateRequest($"CN={name} root", rootKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -150,7 +166,11 @@ public sealed class SigningTests : IDisposable
 
             try
             {
-                Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Add(_root));
+                if (trusted)
+                {
+                    Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Add(_root));
+                }
+
                 Store(StoreName.My, StoreLocation.CurrentUser, store => store.Add(_leaf));
             }
             catch
@@ -162,6 +182,13 @@ public sealed class SigningTests : IDisposable
 
         public string Sha256 => _leaf.GetCertHashString(HashAlgorithmName.SHA256);
 
+        /// <summary>Deletes the key, leaving the certificate in the store naming it, as SimplySign does when it ends logged in.</summary>
+        public void ForgetKey()
+        {
+            DeleteKey();
+            _keyGone = true;
+        }
+
         public void Dispose()
         {
             var leaf = _leaf;
@@ -169,24 +196,33 @@ public sealed class SigningTests : IDisposable
             try
             {
                 Store(StoreName.My, StoreLocation.CurrentUser, store => store.Remove(leaf));
-                Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Remove(root));
+                if (_trusted)
+                {
+                    Store(StoreName.Root, StoreLocation.LocalMachine, store => store.Remove(root));
+                }
             }
             finally
             {
                 // The key the import kept on disk, wherever Windows kept it, even when a store refused.
-                using (var key = leaf.GetRSAPrivateKey())
+                if (!_keyGone)
                 {
-                    if (key is RSACryptoServiceProvider legacy)
-                    {
-                        legacy.PersistKeyInCsp = false;
-                    }
-
-                    (key as RSACng)?.Key.Delete();
+                    DeleteKey();
                 }
 
                 _leaf.Dispose();
                 _root.Dispose();
             }
+        }
+
+        private void DeleteKey()
+        {
+            using var key = _leaf.GetRSAPrivateKey();
+            if (key is RSACryptoServiceProvider legacy)
+            {
+                legacy.PersistKeyInCsp = false;
+            }
+
+            (key as RSACng)?.Key.Delete();
         }
 
         private static void Store(StoreName name, StoreLocation location, Action<X509Store> change)

@@ -1,9 +1,9 @@
 # SimplySign Desktop on the signing PC, logged in unattended (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md):
 #   capture     asks for the otpauth:// URI of SimplySign's activation QR, in a hidden prompt, and keeps it encrypted for
 #               this account alone; shows the code it makes now, to compare with the SimplySign app's.
-#   connect     logs SimplySign in with the code of now, and waits until the certificate whose SHA-256 thumbprint is
-#               -Certificate shows in the user's store; without it, shows the thumbprint of Certum's, for
-#               THERMI_SIGNING_CERT (docs/RELEASES.md), and logs out.
+#   connect     logs SimplySign in with the code of now, unless the certificate whose SHA-256 thumbprint is
+#               -Certificate is in the user's store with a key that opens, and waits until it is; without it, shows the
+#               thumbprint of Certum's, for THERMI_SIGNING_CERT (docs/RELEASES.md), and logs out.
 #   disconnect  logs SimplySign out, and the certificate leaves the store.
 # Only the signing account runs it: whoever reads the kept seed can sign as thermi.
 param(
