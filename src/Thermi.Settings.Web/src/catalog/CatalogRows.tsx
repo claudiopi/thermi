@@ -31,6 +31,7 @@ const reasons: Record<NoValue, TextKey> = {
   'frames-need-newer-kernel': 'CatalogText.RowFramesNeedNewerKernel',
   'frames-need-layer': 'CatalogText.RowFramesNeedLayer',
   'frames-from-console': 'CatalogText.RowFramesFromConsole',
+  'frames-need-sign-in': 'CatalogText.RowFramesNeedSignIn',
   'no-lows': 'CatalogText.RowNoLows',
   'ping-off': 'CatalogText.RowPingOff',
   'ping-timed-out': 'CatalogText.RowPingTimedOut',

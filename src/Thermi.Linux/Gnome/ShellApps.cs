@@ -1,3 +1,4 @@
+using Thermi.Core.Frames;
 using Thermi.Linux.Frames;
 
 namespace Thermi.Linux.Gnome;
@@ -5,7 +6,7 @@ namespace Thermi.Linux.Gnome;
 /// <summary>
 /// The apps' windows on GNOME, which only the extension can tell (<c>Shell.Windows</c>), asked again each front, as the
 /// main loop never waits on the Shell. An extension of an earlier protocol, which the Shell keeps until the next sign-in,
-/// answers none, and so tells no game.
+/// has no such call, and so tells no game, which <see cref="Blocked"/> says.
 /// </summary>
 internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, TimeProvider time) : AskedApps(processes)
 {
@@ -15,6 +16,9 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
 
     private ShellFace _face = ShellFace.None;
     private DateTimeOffset _faceAt = DateTimeOffset.MinValue;
+    private volatile bool _earlier;
+
+    public override FrameBlock? Blocked => _earlier ? FrameBlock.SignInAgain : null;
 
     // Only what the running extension declares is called, as its face read again each minute tells, and only an answer of
     // the call's shape is read; a call that fails, as to an extension of an earlier protocol or none, leaves no windows.
@@ -31,7 +35,8 @@ internal sealed class ShellApps(Gio.DBusConnection bus, AppProcesses processes, 
                 _faceAt = time.GetUtcNow();
             }
 
-            if (!_face.Shows || _face.Lacks("Shell", "Windows", "()"))
+            _earlier = _face.Shows && _face.Lacks("Shell", "Windows", "()");
+            if (!_face.Shows || _earlier)
             {
                 return [];
             }
