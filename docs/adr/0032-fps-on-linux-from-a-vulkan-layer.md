@@ -1,6 +1,6 @@
 # 0032. FPS on Linux from a Vulkan layer thermi ships
 
-**Status**: Proposed
+**Status**: Accepted
 
 ## Context
 
