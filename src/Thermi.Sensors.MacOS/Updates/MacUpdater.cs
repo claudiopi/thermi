@@ -19,7 +19,7 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
 
     // launchd starts the service every hour to the second, a minute before the check it then makes: a check that
     // came this little short of an hour still counts as due, or every other start would skip one.
-    private static readonly TimeSpan Slack = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);
 
     private volatile bool _holding;
 

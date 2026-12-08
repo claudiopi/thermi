@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Sensors;
+using Thermi.Core.Updates;
 
 namespace Thermi.MacOS.Cli.Agents;
 
@@ -24,7 +25,7 @@ internal static class LaunchAgents
     private const string Listener = "Listener";
     private const int PersonOnly = 384;
 
-    private const int UpdateCheck = 60 * 60;
+    private static readonly int UpdateCheck = (int)UpdateSchedule.Every.TotalSeconds;
 
     // What makes a session for tests, as its user's name.
     private const string TestSession = "THERMI_TEST_SESSION";
