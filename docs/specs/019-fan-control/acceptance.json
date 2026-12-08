@@ -1,0 +1,68 @@
+{
+  "spec": "019-fan-control",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R3", "R6", "R7", "R8"],
+      "description": "Given the fans of both test PCs' boards recorded answering a CPU load, each fan calibrated, when Core's fan rules run a curve over them for a table of: a curve under the floor, a temperature that crosses the part's limit less 10 °C, one that falls past the hysteresis and one that wobbles inside it, and a chip on the list of those never offered, then each duty follows the curve, never under the floor, every held fan goes to 100 % at the limit and stays there until 10 °C below for 30 s, falls step by step after 2 °C and holds inside them, and the listed chip offers no fan.",
+      "check": "CurvesStayInsideTheLimits",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R9", "R10", "R11", "R12"],
+      "description": "Given the same recordings made into series, when Core's fan rules run a held fan for a table of: its curve's sensor missing, NaN or frozen, a reading older than 5 s, the fan at 0 RPM and under half its speed, its duty read back as another program set it, and a fan that cannot be given back, then each goes back to Auto with its reason, or to 100 % first when it stalls, is never fought over, and goes to 100 % where Auto cannot be.",
+      "check": "AFanThatCannotBeTrustedIsGivenBack",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R4"],
+      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of: a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, and one that rises 5 °C during it, then the first is paired with its stop and start duties, the next two are never offered, the fourth never starts, the fifth puts the control at 100 % and stops, and every one ends on Auto, never under its start for more than 5 s.",
+      "check": "ACalibrationPairsAndStopsWhenHot",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R5", "R13", "R18"],
+      "description": "Given fans.json and the fans' messages, when the service's rules take a table of: a fan never calibrated, a curve of 8 points from the hottest of two sensors, a message past 16 KB or malformed, a message from a network logon, and a start that finds a fan marked as held on Windows and on Linux, then the first is refused, the curve held, the bad message and the remote one refused and logged, the Windows fan set to 100 % before any read and the Linux one given back its own pwm_enable and pwm.",
+      "check": "TheServiceKeepsWhatItHolds",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R1", "R11", "R12", "R14", "R15", "R16", "R22"],
+      "description": "Given the Windows service over a fake chip that keeps its registers, as LibreHardwareMonitor's controls write them, with fan control turned on through the elevated mode's verb, when it holds a fan and then is stopped, shut down, switched by an update, turned off, resumed from sleep, its writing thread stalled, and a known fan program started, then every way out gives the fan back and logs it, a write the chip's lock refused is tried again, a resume sets it again after 5 s, a stalled thread gives it back from the second, the fan program has it given back and named, and it reads each second with no client while a fan is held, and only with one when none is.",
+      "check": "EveryWayOutGivesTheFansBack",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R13", "R14", "R21"],
+      "description": "Given the Linux service in the test's own manager, over a recorded hwmon tree whose pwm files it may write, when it holds a fan and is stopped, killed, restarted and its unit's stop runs after its death, then each gives back the pwm_enable and pwm the fan had, found by its device path and name in a tree whose hwmon numbers changed.",
+      "check": "LinuxGivesBackWhatItFound",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R19", "R20"],
+      "description": "Given thermi-cli over a test environment with held, Auto, stalled and not offered fans, when an agent asks fans, fans auto, fans full for 10 minutes and a curve, from a network logon, elevated, while agents only read, while fan control is off and while it may change settings, then fans answers every fan against its schema, auto and full are applied only in the last case, a curve is never open, each refusal comes in R20's order, and each goes to thermi-agents.log.",
+      "check": "AgentsOnlyMakeFansSafer",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R2", "R17"],
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows fan control off, a per-user install, a Mac, a fan on Auto and one on a curve, and a point of the curve is dragged under the floor and with the keyboard, then each state shows its reason and its one action, the curve holds at the floor drawn on it, the change is sent once, and undo sends back the curve it replaced.",
+      "check": "TheFansPageSetsACurveWithinItsFloor",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R1", "R2"],
+      "description": "Given the settings window's page, when fan control is turned on and the prompt is refused, cancelled and accepted, then a refused or cancelled prompt leaves it off with its reason, and an accepted one shows each fan to calibrate.",
+      "check": "TurningFanControlOnAsksTheOs",
+      "passes": false
+    }
+  ]
+}
