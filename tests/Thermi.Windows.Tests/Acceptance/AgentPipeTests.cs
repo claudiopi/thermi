@@ -177,7 +177,7 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    /// <summary>The feeds the calls made, each with its reader's clock, and whether the last one failed its first try.</summary>
+    /// <summary>The last feed a call made, with its reader's clock, and whether it failed its first try.</summary>
     private sealed class Made
     {
         private readonly Lock _lock = new();
