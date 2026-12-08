@@ -3,7 +3,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Thermi.Core.Pipe;
-using Thermi.Core.Sensors.Gpus;
+using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Service;
 using Windows.Win32;
@@ -11,9 +11,9 @@ using Windows.Win32.Foundation;
 using Windows.Win32.System.JobObjects;
 using Windows.Win32.System.Threading;
 
-namespace Thermi.Sensors.Windows.Gpus;
+namespace Thermi.Sensors.Windows.Children;
 
-internal interface IGpuChild : IDisposable
+internal interface IChild : IDisposable
 {
     int Id { get; }
 
@@ -25,17 +25,21 @@ internal interface IGpuChild : IDisposable
     void Kill();
 }
 
-/// <summary>Starts a GPUs' process, which hands each line it writes to <paramref name="line"/>, on a thread of its own.</summary>
-internal delegate IGpuChild GpuStart(Action<IGpuChild, GpuLine> line);
+/// <summary>
+/// Starts a child, which hands each line it writes to <paramref name="line"/>, on a thread of its own, and tells
+/// <paramref name="dropped"/> each line it dropped for its length.
+/// </summary>
+internal delegate IChild ChildStart(Action<IChild, ChildLine> line, Action<IChild> dropped);
 
 /// <summary>
-/// A GPUs' process, started as docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md says: in a job that ends it
-/// when the host ends, however the host ends; at the host's priority class; with the service's young generation
+/// A host's child, the GPUs' or the CPU's, started as docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md says: in
+/// a job that ends it when the host ends, however the host ends; at the host's priority class, but the real-time one
+/// (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md); with the service's young generation
 /// (docs/adr/0011-sensor-service-memory-budget.md) in its environment, whatever the host's own; and inheriting the write end
-/// of its pipe, as its standard output, and no other handle of the host's. Lines longer than <see cref="GpuLines.MaxLength"/>,
-/// or that are no line, are dropped as if never written.
+/// of its pipe, as its standard output, and no other handle of the host's. Lines longer than its kind's
+/// <see cref="ChildKind.MaxLength"/>, or that are no line, are dropped as if never written.
 /// </summary>
-internal sealed class GpuProcess : IGpuChild
+internal sealed class ChildProcess : IChild
 {
     // A job that could not be made is tried again for the next child, as a child that could not start is.
     private static readonly Lazy<SafeFileHandle> Job = new(MakeJob, LazyThreadSafetyMode.PublicationOnly);
@@ -45,7 +49,7 @@ internal sealed class GpuProcess : IGpuChild
     private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In, HandleInheritability.None);
     private readonly SafeFileHandle _process;
 
-    private GpuProcess(string exe, IReadOnlyList<string> args, Action<IGpuChild, GpuLine> line)
+    private ChildProcess(string exe, IReadOnlyList<string> args, int maxLength, Action<IChild, ChildLine> line, Action<IChild> dropped)
     {
         try
         {
@@ -61,7 +65,7 @@ internal sealed class GpuProcess : IGpuChild
 
         _pipe.DisposeLocalCopyOfClientHandle();
 
-        new Thread(() => Read(line)) { IsBackground = true, Name = "thermi GPUs' lines" }.Start();
+        new Thread(() => Read(maxLength, line, dropped)) { IsBackground = true, Name = "thermi child's lines" }.Start();
     }
 
     public int Id { get; }
@@ -71,13 +75,20 @@ internal sealed class GpuProcess : IGpuChild
             ? unchecked((int)code)
             : null;
 
-    /// <summary>What starts <paramref name="exe"/> with <paramref name="args"/> as a GPUs' process.</summary>
-    public static GpuStart Starter(string exe, IReadOnlyList<string> args) => line => new GpuProcess(exe, args, line);
+    public static ChildStart Starter(string exe, IReadOnlyList<string> args, ChildKind kind) =>
+        (line, dropped) => new ChildProcess(exe, args, kind.MaxLength, line, dropped);
+
+    /// <summary>
+    /// The class a child runs in: its host's, and the high class for a host in the real-time one, where most of a child's
+    /// threads, the runtime's own among them, would hold their cores from every thread below, input and audio included.
+    /// </summary>
+    public static PROCESS_CREATION_FLAGS ClassOf(PROCESS_CREATION_FLAGS host) =>
+        host == PROCESS_CREATION_FLAGS.REALTIME_PRIORITY_CLASS ? PROCESS_CREATION_FLAGS.HIGH_PRIORITY_CLASS : host;
 
     // The handle closes once a read under way returns, as the child's next line comes, which then finds the pipe broken.
     public void Close() => _pipe.Dispose();
 
-    public void Kill() => SensorPInvoke.TerminateProcess(_process, 1);
+    public void Kill() => SensorPInvoke.TerminateProcess(_process, ChildExits.Ended);
 
     public void Dispose()
     {
@@ -150,7 +161,7 @@ internal sealed class GpuProcess : IGpuChild
         startup.StartupInfo.cb = (uint)sizeof(STARTUPINFOEXW);
         startup.StartupInfo.dwFlags = STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdOutput = output;
-        var priority = (PROCESS_CREATION_FLAGS)SensorPInvoke.GetPriorityClass(SensorPInvoke.GetCurrentProcess());
+        var priority = ClassOf((PROCESS_CREATION_FLAGS)SensorPInvoke.GetPriorityClass(SensorPInvoke.GetCurrentProcess()));
         var flags = PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT | PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT
             | PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | priority;
         var line = (commandLine + "\0").ToCharArray();
@@ -178,10 +189,10 @@ internal sealed class GpuProcess : IGpuChild
     }
 
     // The reads end when the pipe breaks, as the child ended.
-    private void Read(Action<IGpuChild, GpuLine> line)
+    private void Read(int maxLength, Action<IChild, ChildLine> line, Action<IChild> dropped)
     {
         var chunk = new byte[16 * 1024];
-        var lines = new LineBuffer(GpuLines.MaxLength, dropLong: true);
+        var lines = new LineBuffer(maxLength, dropLong: true, dropped: () => dropped(this));
         try
         {
             int count;
@@ -189,7 +200,7 @@ internal sealed class GpuProcess : IGpuChild
             {
                 lines.Add(chunk.AsSpan(0, count), each =>
                 {
-                    if (GpuLines.Read(each) is { } read)
+                    if (ChildLines.Read(each) is { } read)
                     {
                         line(this, read);
                     }

@@ -4,9 +4,10 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Logging;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Frames;
-using Thermi.Sensors.Windows.Gpus;
+using Thermi.Sensors.Windows.Children;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Logging;
 using Thermi.Sensors.Windows.Pipe;
@@ -30,7 +31,7 @@ internal static class Program
 {
     private static Task<int> Main(string[] args)
     {
-        GpuChild.LoadLibrariesSafely();
+        ChildRun.LoadLibrariesSafely();
         return RunAsync(args, SensorHostEnvironment.Default, CancellationToken.None);
     }
 
@@ -54,9 +55,11 @@ internal static class Program
         }
 
         // It has no log of its own: what its host logs of it is the host's, and .NET's own event in the event log tells a failure.
-        if (request is SensorGpus)
+        if (request is SensorChild child)
         {
-            return environment.OpenGpus is { } gpus ? await GpuChild.RunAsync(gpus, environment.Time, stop) : 2;
+            return (child.Kind == ChildKind.Cpu ? environment.OpenCpu : environment.OpenGpus) is { } open
+                ? await ChildRun.RunAsync(open, environment.Time, stop)
+                : 2;
         }
 
         using var log = HostLogs.For(request, environment);
@@ -86,7 +89,8 @@ internal static class Program
         }
 
         var say = log.Warns();
-        using var source = HostSensorSource.Open(environment, say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)));
+        using var source = HostSensorSource.Open(
+            environment, said => log.Said(LogLevel.Information, said), say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)));
         return await RunOrServeAsync(source, environment, log, service: request is not SensorServe { Console: true }, stop);
     }
 

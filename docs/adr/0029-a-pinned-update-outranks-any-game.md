@@ -1,6 +1,6 @@
 # 0029. A pinned update outranks any game, and a stuck device ends the service only after minutes
 
-**Status**: Accepted
+**Status**: Accepted; amended by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: its pinned update and opening run in the CPU's process, not the service.
 
 ## Context
 

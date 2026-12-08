@@ -1,15 +1,19 @@
-namespace Thermi.Core.Sensors.Gpus;
+namespace Thermi.Core.Sensors.Children;
 
 /// <summary>
-/// When the next GPUs' process may start (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). A death rests the
-/// GPUs <see cref="FirstRest"/>, doubling while children keep dying up to ten first rests, and back to the first once the
-/// GPUs read for ten first rests with no death: a death is the strongest sign of a resetting driver. An ask for a successor
-/// less than ten first rests after the last one was answered is held back the same way, so a GPU that fails in every child
-/// costs one opening each rest. Tests give a shorter first rest, and the rest scale with it.
+/// When a host's next child may start (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md,
+/// docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). A death rests the next <see cref="FirstRest"/>, doubling while
+/// children keep dying, up to ten first rests after a fault, which the next child would repeat, and up to
+/// <c>silenceRests</c> after a silence, as a game that starves every CPU's child; deaths of both kinds share one count, and
+/// the last one's kind sets the cap. Back to the first once the child read for ten first rests with no death. An ask for a
+/// successor less than ten first rests after the last one was answered is held back the same way, so a GPU that fails in
+/// every child costs one opening each rest. Tests give a shorter first rest, and the rest scale with it.
 /// </summary>
-public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
+public sealed class ChildRests(TimeProvider time, TimeSpan firstRest, int silenceRests)
 {
     public static readonly TimeSpan FirstRest = TimeSpan.FromMinutes(1);
+
+    private const int FaultRests = 10;
 
     private int _deaths;
     private int _asks;
@@ -22,7 +26,7 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
 
     public void Read() => _readingSince ??= time.GetTimestamp();
 
-    public void Died()
+    public void Died(bool fault)
     {
         var now = time.GetTimestamp();
         // Reading counts only past the last rest: an old child read on through it, as successors kept dying, is no quiet.
@@ -32,7 +36,7 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
         }
 
         _readingSince = null;
-        Hold(now, Rest(_deaths++));
+        Hold(now, Rest(_deaths++, fault ? FaultRests : silenceRests));
     }
 
     public void Asked()
@@ -41,7 +45,7 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
         var soon = _answered is { } answered && time.GetElapsedTime(answered, now) < firstRest * 10;
         _asks = soon ? _asks : 0;
         _asked = true;
-        Hold(now, soon ? Rest(_asks++) : TimeSpan.Zero);
+        Hold(now, soon ? Rest(_asks++, FaultRests) : TimeSpan.Zero);
     }
 
     public void Started()
@@ -53,7 +57,7 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest)
         }
     }
 
-    private TimeSpan Rest(int before) => before >= 4 ? firstRest * 10 : firstRest * (1 << before);
+    private TimeSpan Rest(int before, int cap) => firstRest * Math.Min(1 << Math.Min(before, 4), cap);
 
     private void Hold(long now, TimeSpan rest)
     {
