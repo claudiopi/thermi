@@ -7,7 +7,6 @@ using Thermi.MacOS.Tests.Desktop;
 using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
 using AppUnpacker = Thermi.Sensors.MacOS.Updates.AppUnpacker;
 using BuildVersion = Thermi.Core.Install.BuildVersion;
-using Programs = Thermi.Sensors.MacOS.Updates.Programs;
 using ServiceProbe = Thermi.Sensors.MacOS.Updates.ServiceProbe;
 
 namespace Thermi.MacOS.Tests.Acceptance;
@@ -155,8 +154,8 @@ public sealed partial class PackageTests
         var answers = new List<string>();
         foreach (var program in row == Probed.Serves ? ["thermi-sensors", "thermi-cli"] : Array.Empty<string>())
         {
-            var ran = await Programs.RunAsync(Path.Combine(app, "Contents", "MacOS", program), ["--version"], Bound.Line, TimeProvider.System, cancel);
-            answers.Add($"{program} {ran.Exit} {ran.Out}");
+            var ran = await session.RunAsync(Path.Combine(app, "Contents", "MacOS", program), ["--version"], cancel: cancel);
+            answers.Add($"{program} {ran.Exit} {ran.Out.Trim()}");
         }
 
         // The build's service hands a snapshot on a socket of its own; one that ends before it serves is refused for good,
