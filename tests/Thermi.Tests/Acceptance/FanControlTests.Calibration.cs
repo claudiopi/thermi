@@ -1,0 +1,154 @@
+using Thermi.Core.Fans;
+
+namespace Thermi.Tests.Acceptance;
+
+/// <summary>A calibration over the Intel board's recorded fan, a header with none, and one a fan follows the wrong way.</summary>
+public sealed partial class FanControlTests
+{
+    private const string Ryzen9950X = "AMD Ryzen 9 9950X";
+
+    // The CPU fan stops at 20 % and starts again from 25 %, as the board's fans answer, unless a row says otherwise: one
+    // that never stops within the 5 s under 30 %, one that stops at 10 % and starts only at 30 %, and one that never starts
+    // again. The CPU is at 50 °C, 50 under its limit. Each row gives, for each case it names, what a calibration ended with:
+    // its outcome, the fan paired, the duties it stopped at and started from, the duty it leaves set and the pump's mark; or
+    // why it cannot start.
+    [Theory]
+    [InlineData("follows")]
+    [InlineData("follows-never-stopping")]
+    [InlineData("follows-starting-late")]
+    [InlineData("never-starts-again")]
+    [InlineData("pump")]
+    [InlineData("no-fan")]
+    [InlineData("wrong-way")]
+    [InlineData("cannot-start")]
+    [InlineData("stops-at-full")]
+    public void ACalibrationPairsAndStopsWhenHot(string row)
+    {
+        (string, object?)[] expected = row switch
+        {
+            "follows" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25))],
+            "follows-never-stopping" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, null, 5))],
+            "follows-starting-late" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 10, 30))],
+            "never-starts-again" => [(row, new Calibrated(CalibrationOutcome.Stalled, IntelFan, 20))],
+            "pump" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan) { Pump = true })],
+            "no-fan" => [(row, new Calibrated(CalibrationOutcome.NoFanFollows))],
+            "wrong-way" => [(row, new Calibrated(CalibrationOutcome.FollowsTheWrongWay))],
+
+            // A Ryzen at 75 °C: the 9950X's limit is 95 °C, a 7800X3D's 89 and a 9800X3D's 95 again.
+            "cannot-start" => [("9950x", null), ("7800x3d", CalibrationOutcome.TooHot), ("9800x3d", null), ("no-cpu", CalibrationOutcome.NoCpuTemperature)],
+
+            // The CPU's own reads no number and the board's reading of it rises 5 °C; a suspend; snapshots that stop; the CPU's
+            // temperature lost; and the fan's speed lost once it is paired.
+            _ =>
+            [
+                ("rise-on-board-cpu", new Calibrated(CalibrationOutcome.Rose) { Duty = 100 }),
+                ("suspend", new Calibrated(CalibrationOutcome.Suspended) { Duty = 100 }),
+                ("readings-stop", new Calibrated(CalibrationOutcome.ReadingsStopped) { Duty = 100 }),
+                ("cpu-lost", new Calibrated(CalibrationOutcome.NoCpuTemperature) { Duty = 100 }),
+                ("speed-lost", new Calibrated(CalibrationOutcome.SpeedLost) { Duty = 100 }),
+            ],
+        };
+        Func<string, object?> calibrate = row switch
+        {
+            "cannot-start" => name => CannotStartOn(name),
+            "stops-at-full" => Interrupted,
+            _ => Ended,
+        };
+
+        Assert.Equal(expected, expected.Select(each => (each.Item1, calibrate(each.Item1))));
+    }
+
+    // A whole calibration, never more than 5 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as
+    // it starts, so its 99 °C later never stops it. What it found is asked for again on another chip or board.
+    private static Calibrated Ended(string row)
+    {
+        var board = Intel();
+        var control = row switch
+        {
+            "no-fan" => EmptyControl,
+            "wrong-way" => WrongWayControl,
+            _ => IntelControl,
+        };
+        (board.StopsUnder, board.StartsFrom) = row switch
+        {
+            "follows-never-stopping" => (0, 0),
+            "follows-starting-late" => (12, 30),
+            "never-starts-again" => (22, 101),
+            _ => (board.StopsUnder, board.StartsFrom),
+        };
+        var duties = new List<double?>();
+        Put(board, GpuCore, double.NaN);
+        var calibration = Calibrate(
+            board,
+            control,
+            FanCalibration.NamedPump(row == "pump" ? "W_PUMP" : "Fan #2"),
+            (second, _) => Put(board, GpuCore, second < 3 ? double.NaN : 99),
+            duties);
+
+        Assert.InRange(duties.Count(duty => duty < FanCalibration.Low), 0, (int)FanCalibration.MostUnderLow.TotalSeconds);
+        Assert.InRange(duties.Min() ?? 0, row == "pump" ? FanCurves.PumpFloor : 0, 100);
+        var result = calibration.Result!;
+        var moved = board.Read();
+        board.Chips["Nuvoton NCT6798D"] = "Nuvoton NCT6799D";
+        Assert.Equal(
+            new[] { false, true, true },
+            new[] { result.Outdated(moved, TestBoard), result.Outdated(moved, "Another"), result.Outdated(board.Read(), TestBoard) });
+        return new Calibrated(calibration.Outcome, result.Fan, result.Stop, result.Start) { Duty = calibration.Duty, Pump = result.Pump };
+    }
+
+    private static Calibrated Interrupted(string name)
+    {
+        var board = Intel();
+        Put(board, IntelCpu, name == "rise-on-board-cpu" ? double.NaN : 50);
+        Func<int, FanCalibration, bool> during = name switch
+        {
+            "rise-on-board-cpu" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 55),
+            "suspend" => (second, calibration) => second != 3 || Suspend(calibration),
+            "readings-stop" => (second, _) => second < 3,
+            "cpu-lost" => (second, _) => second < 3 || (Put(board, IntelCpu, null) && Put(board, IntelBoardCpu, null)),
+            _ => (second, _) => second < 12 || Put(board, IntelFan, double.NaN),
+        };
+
+        var calibration = Calibrate(board, IntelControl, false, during);
+        return new Calibrated(calibration.Outcome) { Duty = calibration.Duty };
+    }
+
+    // Each sets something during a calibration, and lets that second's snapshot come.
+    private static bool Put(Board board, string id, double? value)
+    {
+        board.Values[id] = value;
+        return true;
+    }
+
+    private static bool Suspend(FanCalibration calibration)
+    {
+        calibration.Suspend();
+        return true;
+    }
+
+    // A Ryzen at 75 °C as itself or as another model, or with no CPU temperature, and why a calibration cannot start on it.
+    private static CalibrationOutcome? CannotStartOn(string name)
+    {
+        var board = Ryzen();
+        board.Values[RyzenCpu] = name == "no-cpu" ? null : 75;
+        if (name.EndsWith("x3d", StringComparison.Ordinal))
+        {
+            board.Chips[Ryzen9950X] = $"AMD Ryzen 7 {name.ToUpperInvariant()}";
+        }
+
+        var refusal = FanCalibration.CannotStart(board.Read());
+        if (refusal is not null)
+        {
+            Assert.Throws<ArgumentException>(() => new FanCalibration(RyzenControl, false, board.Read(), board.Time));
+        }
+
+        return refusal;
+    }
+
+    private sealed record Calibrated(CalibrationOutcome? Outcome, string? Fan = null, double? Stop = null, double? Start = null)
+    {
+        public double? Duty { get; init; }
+
+        public bool Pump { get; init; }
+    }
+}

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Thermi.Core.Fans;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Core.Settings;
@@ -175,21 +176,9 @@ public sealed record Threshold
         _ => null,
     };
 
-    // An Intel CPU reports how far each core is under its limit, TjMax, so the limit is a temperature plus its distance:
-    // the sensor's own, or the CPU's first. A temperature of 0 is the driver's missing one, which has no limit to add to.
-    private static double CpuLimit(RawSensor? sensor, Snapshot snapshot)
-    {
-        if (sensor is not { HardwareType: "Cpu", Value: { } value } || value.Equals(0d))
-        {
-            return DefaultCpuLimit;
-        }
-
-        var distances = snapshot.Sensors
-            .Where(each => each.Hardware == sensor.Hardware && SensorMap.IsDistanceToTjMax(each) && each.Value is not null)
-            .ToList();
-        var distance = distances.FirstOrDefault(each => each.Name == $"{sensor.Name} {SensorMap.DistanceToTjMax}") ?? distances.FirstOrDefault();
-        return distance?.Value is { } below ? Math.Round(value + below) : DefaultCpuLimit;
-    }
+    // An Intel CPU reports how far each core is under its limit, TjMax, so the limit is a temperature plus its distance.
+    // Apart from the fans' PartLimits.CpuLimit, whose vendor table would move the lines every Ryzen's settings start with.
+    private static double CpuLimit(RawSensor? sensor, Snapshot snapshot) => PartLimits.TjMax(sensor, snapshot) ?? DefaultCpuLimit;
 
     private static bool Finite(double? value) => value is not { } number || double.IsFinite(number);
 
