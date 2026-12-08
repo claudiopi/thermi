@@ -63,7 +63,7 @@ internal sealed class SettingsBeacon : IDisposable
                 var raised = received switch
                 {
                     Raise raise => raise.Overlay,
-                    Select { How: not (SelectHow.Click or SelectHow.PointIn or SelectHow.PointOut) } select => select.Overlay,
+                    Select { How: not (SelectHow.Click or SelectHow.PointIn or SelectHow.PointOut or SelectHow.Restart) } select => select.Overlay,
                     _ => (int?)null,
                 };
                 if (raised is { } overlay)

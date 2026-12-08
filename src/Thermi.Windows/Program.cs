@@ -278,6 +278,7 @@ internal static class Program
             Archive = archive,
             Recorded = () => feed.Latest,
             Received = message => updates.Heard(message),
+            Restart = updates.MenuRestart(),
         };
         feed.Follow(() => settings.Loaded ? settings.Config : null);
         try

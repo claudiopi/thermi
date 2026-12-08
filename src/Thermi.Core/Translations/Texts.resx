@@ -1464,6 +1464,9 @@
   <data name="MenuEntry.Update" xml:space="preserve">
     <value>thermi {0} is out</value>
   </data>
+  <data name="MenuEntry.RestartToUpdate" xml:space="preserve">
+    <value>Restart to update</value>
+  </data>
   <data name="MenuEntry.Exit" xml:space="preserve">
     <value>Exit thermi</value>
   </data>

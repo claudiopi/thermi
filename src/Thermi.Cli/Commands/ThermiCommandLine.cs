@@ -148,7 +148,7 @@ internal static class ThermiCommandLine
         SelectHow.ProcessesByCpu => [ProcessesOption, "cpu"],
         SelectHow.ProcessesByMemory => [ProcessesOption, "memory"],
         SelectHow.About => [AboutOption],
-        SelectHow.Click or SelectHow.DoubleClick or SelectHow.PointIn or SelectHow.PointOut => [],
+        SelectHow.Click or SelectHow.DoubleClick or SelectHow.PointIn or SelectHow.PointOut or SelectHow.Restart => [],
         _ => [],
     };
 

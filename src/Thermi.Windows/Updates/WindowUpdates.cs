@@ -43,6 +43,21 @@ internal sealed record UpdatesReach(
             StartOverlay = StartsOverlay,
         };
 
+    /// <summary>
+    /// The overlay's own, for its menus' Restart to update with no window open: the version it runs, and the hand-over
+    /// it <paramref name="asks"/> of itself in place of the window's message.
+    /// </summary>
+    public static UpdatesReach OfOverlay(Action asks) =>
+        new(UpdatesHere.Policy, UpdatesHere.State, UpdatesHere.Tell, UpdatesHere.PerUser, () => { }, _ => Task.FromResult<int?>(null))
+        {
+            Own = ReleaseVersion.Parse(BuildVersion.Of(typeof(UpdatesReach).Assembly)),
+            HandOver = () =>
+            {
+                asks();
+                return true;
+            },
+        };
+
     /// <summary>The session's overlay's program, and the version it runs where it is an installed one.</summary>
     public static (string Program, ReleaseVersion? Version)? RunningOverlay() =>
         HiddenWindow.RunningProgram(HiddenWindow.HostClass) is { } program

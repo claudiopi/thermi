@@ -173,6 +173,9 @@ internal sealed class WindowLink : IWindowChannel
         _end.OpenProcesses(overlay, by);
     }
 
+    /// <summary>Restart to update from a menu: the open window's, or else <paramref name="handsOver"/>.</summary>
+    public void Restart(Action handsOver) => _end.Restart(handsOver);
+
     /// <summary>The place of the overlay the open window edits, or null while it is closed or edits none.</summary>
     public int? Editing(int count) => _end.Editing(count);
 
