@@ -256,7 +256,7 @@
     {
       "id": "A37",
       "covers": ["R3"],
-      "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, and the one that ends is refused for good.",
+      "description": "Given a new app's service (a table of the build's, and one that ends at once), when the updater probes it before the swap, then the build's serves a snapshot on a socket of its own, its thermi-sensors and thermi-cli answer their version on stdout, which every updater shipped reads, and the one that ends is refused for good.",
       "check": "ANewAppsServiceServesBeforeItIsSwappedIn",
       "passes": true
     },
@@ -270,7 +270,7 @@
     {
       "id": "A39",
       "covers": ["R3"],
-      "description": "Given an installed app and the one the updater swaps for it, each answering as a version (a table of a new app that answers as the version offered in place, one that does not, a kept app that answers as the version before, one that does not, and a new version that ends twice on probation in a build signed ad hoc), when the service swaps them, then the app in place is always one that answered there, whole, the one before is kept to go back to while the new one stays, a new one refused leaves the app kept before as it was, and the probation goes back only to a kept app the build can check.",
+      "description": "Given an installed app and the one the updater swaps for it, each answering as a version, thermi-cli on stderr as every release's up to 0.10.0 does (a table of a new app that answers as the version offered in place, one that does not, a kept app that answers as the version before, one that does not, and a new version that ends twice on probation in a build signed ad hoc), when the service swaps them, then the app in place is always one that answered there, whole, the one before is kept to go back to while the new one stays, a new one refused leaves the app kept before as it was, and the probation goes back only to a kept app the build can check.",
       "check": "TheAppIsSwappedInWholeAndBackOnlyToOneThatAnswers",
       "passes": true
     },

@@ -162,9 +162,9 @@ internal sealed class AppSwap(string app, UpdateFolder folder, string? team, Tim
         foreach (var program in Answering)
         {
             var ran = await Programs.RunAsync(Path.Combine(candidate, "Contents", "MacOS", program), ["--version"], Answer, time, stop);
-            if (ran.Exit != 0 || ran.Out != version.ToString())
+            if (ran.Exit != 0 || ran.Answer != version.ToString())
             {
-                return new Refusal($"its {program} answered {ran.Exit} and \"{ran.Out}\", not {version}", ForTheApp: !ran.Unanswered);
+                return new Refusal($"its {program} answered {ran.Exit} and \"{ran.Answer}\", not {version}", ForTheApp: !ran.Unanswered);
             }
         }
 
