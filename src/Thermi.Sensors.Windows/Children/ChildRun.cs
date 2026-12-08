@@ -1,19 +1,26 @@
 using System.Buffers;
 using Microsoft.Win32.SafeHandles;
-using Thermi.Core.Sensors.Gpus;
+using Thermi.Core.Sensors.Children;
 using Windows.Win32;
 using Windows.Win32.System.Console;
 using Windows.Win32.System.ErrorReporting;
 using Windows.Win32.System.LibraryLoader;
 
-namespace Thermi.Sensors.Windows.Gpus;
+namespace Thermi.Sensors.Windows.Children;
+
+/// <summary>What a child reads a line from each second: the library's devices of its kind, or in tests a recording's.</summary>
+internal interface IChildSource : IDisposable
+{
+    Task<ChildLine> ReadAsync(CancellationToken stop);
+}
 
 /// <summary>
-/// <c>thermi-sensors --gpus</c>, the GPUs' process its host starts (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md):
-/// each second it writes a line of its GPUs to its standard output, the pipe its host reads, and never reads from it; it
-/// exits once the host closes the pipe, or the host ends it.
+/// A child its host starts, <c>thermi-sensors --gpus</c> or <c>--cpu</c>
+/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md, docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md):
+/// each second it writes a line of its devices to its standard output, the pipe its host reads, and never reads from it;
+/// it exits once the host closes the pipe, or the host ends it.
 /// </summary>
-internal static class GpuChild
+internal static class ChildRun
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
 
@@ -26,10 +33,11 @@ internal static class GpuChild
         SensorPInvoke.SetDefaultDllDirectories(LOAD_LIBRARY_FLAGS.LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_FLAGS.LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
 
     /// <summary>
-    /// Reads the GPUs of <paramref name="open"/> each second, from its start: a fault in a vendor's library ends the process
-    /// with no dialog, under the user's host too, once Windows wrote its report and the event that names the faulting module.
+    /// Reads the devices of <paramref name="open"/> each second, from its start: a fault in a driver's or a vendor's library
+    /// ends the process with no dialog, under the user's host too, once Windows wrote its report and the event that names
+    /// the faulting module.
     /// </summary>
-    public static async Task<int> RunAsync(Func<IGpuSource> open, TimeProvider time, CancellationToken stop)
+    public static async Task<int> RunAsync(Func<IChildSource> open, TimeProvider time, CancellationToken stop)
     {
         _ = SensorPInvoke.WerSetFlags((WER_FAULT_REPORTING)SensorPInvoke.WER_FAULT_REPORTING_NO_UI);
         using var source = open();
@@ -40,7 +48,7 @@ internal static class GpuChild
         return await WriteAsync(source, output, time, stop);
     }
 
-    public static async Task<int> WriteAsync(IGpuSource source, Stream output, TimeProvider time, CancellationToken stop)
+    public static async Task<int> WriteAsync(IChildSource source, Stream output, TimeProvider time, CancellationToken stop)
     {
         using var tick = new PeriodicTimer(Every, time);
         var line = new ArrayBufferWriter<byte>();
@@ -49,7 +57,7 @@ internal static class GpuChild
             do
             {
                 line.ResetWrittenCount();
-                GpuLines.WriteLine(await source.ReadAsync(stop), line);
+                ChildLines.WriteLine(await source.ReadAsync(stop), line);
                 await output.WriteAsync(line.WrittenMemory, stop);
                 await output.FlushAsync(stop);
             }
@@ -61,5 +69,15 @@ internal static class GpuChild
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Ends this process with <paramref name="code"/> at once: not a crash, so it leaves no dump, and not
+    /// <c>Environment.Exit</c>, whose handlers could wait on the collection a stuck thread holds back.
+    /// </summary>
+    public static void EndNow(int code)
+    {
+        using var self = SensorPInvoke.GetCurrentProcess_SafeHandle();
+        _ = SensorPInvoke.TerminateProcess(self, unchecked((uint)code));
     }
 }

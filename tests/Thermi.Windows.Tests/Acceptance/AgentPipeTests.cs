@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Pipe;
+using Thermi.App.Sensors;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
@@ -121,10 +122,21 @@ public sealed class AgentPipeTests : IDisposable
             _pipe, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, system);
         using var stop = new CancellationTokenSource();
         var listening = server.WaitForConnectionAsync(stop.Token);
-        var ticking = Seconds(stop.Token);
+        var busy = $"{_pipe}-busy";
+        using var held = new NamedPipeServerStream(busy, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var holder = new NamedPipeClientStream(".", busy, PipeDirection.In);
+        await Task.WhenAll(held.WaitForConnectionAsync(stop.Token), holder.ConnectAsync(stop.Token));
+        var made = new Made();
+        var ticking = EndFirstWaits(made, stop.Token);
         var environment = new AgentEnvironment(
             _folder.File,
-            () => new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new FixedPipe(_pipe, _ => true)), _clock),
+            () =>
+            {
+                var reader = new FakeTimeProvider();
+                var feed = new SystemFeed(new SensorClient(reader, NullLogger.Instance, new RetriedPipe(_pipe, busy)), _clock);
+                made.Add(feed, reader);
+                return feed;
+            },
             new StartWithWindows(@"Software\thermi-tests\unused", @"Software\thermi-tests\unused", "thermi.exe"),
             NullLogger.Instance)
         {
@@ -152,13 +164,56 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    // The agents' clock, a second each few milliseconds, so a read's wait for its first snapshot ends soon.
-    private async Task Seconds(CancellationToken stop)
+    // Once the last call's feed failed its first try, its reader's own clock starts its next try, and the call's clock ends
+    // the call's wait for a first snapshot, at every turn, as the call may not wait yet. A clock that ran on its own would
+    // end the pipe's two seconds to answer first, on a PC slow to run the connect, and the call would take a service that
+    // never answered for a stopped one; on one clock, a jump that came before the call's wait would leave it waiting for good.
+    private async Task EndFirstWaits(Made made, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            _clock.Advance(TimeSpan.FromSeconds(1));
+            made.EndFirstWait(_clock);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>The last feed a call made, with its reader's clock, and whether it failed its first try.</summary>
+    private sealed class Made
+    {
+        private readonly Lock _lock = new();
+        private (ISensorFeed Feed, FakeTimeProvider Clock)? _last;
+        private bool _failed;
+
+        public void Add(ISensorFeed feed, FakeTimeProvider clock)
+        {
+            lock (_lock)
+            {
+                _last = (feed, clock);
+                _failed = false;
+            }
+        }
+
+        // Under the lock a call's feed is made in, so no jump ends the wait of a call whose feed has yet to fail.
+        public void EndFirstWait(FakeTimeProvider calls)
+        {
+            lock (_lock)
+            {
+                if (_last is not { } last)
+                {
+                    return;
+                }
+
+                if (!_failed && last.Feed.State == ServiceState.Stopped)
+                {
+                    _failed = true;
+                    last.Clock.Advance(SensorReader.Retry);
+                }
+
+                if (_failed)
+                {
+                    calls.Advance(AgentSamples.FirstWait);
+                }
+            }
         }
     }
 
@@ -175,6 +230,24 @@ public sealed class AgentPipeTests : IDisposable
             _service.Advance(TimeSpan.FromMilliseconds(100));
             _feeds.Step(_clock);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>
+    /// The refused pipe at a feed's first try, and one whose every instance is taken at the next, which waits until the call
+    /// ends: what the first try told of the pipe must stand past a try the call's end cancelled.
+    /// </summary>
+    private sealed class RetriedPipe(string refused, string busy) : ISensorPipe
+    {
+        private int _tries;
+
+        public string Name => Interlocked.Increment(ref _tries) == 1 ? refused : busy;
+
+        public bool Trusts(NamedPipeClientStream pipe) => true;
+
+        public void Missing()
+        {
+            // No service restarts here.
         }
     }
 

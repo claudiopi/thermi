@@ -47,9 +47,8 @@ CreateProcessAsUser
 SAFER_SCOPEID_USER
 SAFER_LEVELID_NORMALUSER
 SAFER_LEVEL_OPEN
+// A test's timer ended
 KillTimer
-// A message box answered
-WM_COMMAND
 // A test's window without the input methods' own thread
 ImmDisableIME
 // Esc or Alt down as a drag's message is sent
@@ -81,3 +80,9 @@ CompareObjectHandles
 CreateToolhelp32Snapshot
 Process32FirstW
 Process32NextW
+// A child held as a game starves it, each of its threads suspended, then let go
+Thread32First
+Thread32Next
+OpenThread
+SuspendThread
+ResumeThread

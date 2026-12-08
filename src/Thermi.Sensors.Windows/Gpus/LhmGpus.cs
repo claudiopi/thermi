@@ -1,6 +1,8 @@
 using LibreHardwareMonitor.Hardware;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 using Thermi.Core.Sensors.Gpus;
+using Thermi.Sensors.Windows.Children;
 using Thermi.Sensors.Windows.Reading;
 using Windows.Win32;
 using Windows.Win32.Devices.DeviceAndDriverInstallation;
@@ -8,24 +10,12 @@ using Windows.Win32.Foundation;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
-/// <summary>What the GPUs' process reads a line from each second: the library's GPUs, or in tests a recording's.</summary>
-internal interface IGpuSource : IDisposable
-{
-    Task<GpuLine> ReadAsync(CancellationToken stop);
-}
-
-/// <summary>The GPUs to read, opened once.</summary>
-internal interface IGpuDevices : IDisposable
-{
-    Task<IReadOnlyList<GpuDevice>> OpenAsync();
-}
-
 /// <summary>
 /// LibreHardwareMonitor's GPUs, in the GPUs' process alone. The CPU group opens too where Windows lists an Intel display
 /// adapter, or cannot list them, since the library builds Intel's GPUs only with it; it is never updated. Opening reads
 /// each core with the thread pinned to it, above any game's thread (docs/adr/0029-a-pinned-update-outranks-any-game.md).
 /// </summary>
-internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
+internal sealed class LhmGpus(bool cpuGroup) : IChildDevices
 {
     // The display adapters' setup class, as devmgmt.msc lists them.
     private const string DisplayClass = "{4d36e968-e325-11ce-bfc1-08002be10318}";
@@ -36,7 +26,10 @@ internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
     /// <summary>The GPUs, with the CPU group as Windows' display adapters ask.</summary>
     public static LhmGpus OfThisPc() => new(IntelAdapters.OpenCpuGroup(DisplayAdapters()));
 
-    public async Task<IReadOnlyList<GpuDevice>> OpenAsync()
+    /// <summary>None: the GPUs' child tells no join of the CPU group's opening, which never updates it.</summary>
+    public MmcssJoin? Joined => null;
+
+    public async Task<IReadOnlyList<ChildDevice>> OpenAsync()
     {
         await _threads.Run(_computer.Open, pins: true);
         NvidiaPowerTopology.LeaveAll(_computer);
@@ -44,7 +37,7 @@ internal sealed class LhmGpus(bool cpuGroup) : IGpuDevices
         return [.. _computer.Hardware
             .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
             .SelectMany(LhmSensorSource.Each)
-            .Select(device => new GpuDevice(device.Identifier.ToString(), device.Name, () => _threads.Run(device.Update), read => Sensors(device, read)))];
+            .Select(device => new ChildDevice(device.Identifier.ToString(), device.Name, () => _threads.Run(device.Update), read => Sensors(device, read)))];
     }
 
     // The library is left to the process's end, which closes its handles even under an update still running.

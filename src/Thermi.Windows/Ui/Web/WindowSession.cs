@@ -6,7 +6,6 @@ using Thermi.Core.Translations;
 using Thermi.Windows.Overlay;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Win32;
-using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
 
@@ -74,15 +73,18 @@ internal static class WindowSession
         catch (Exception ex) when (ex is FileLoadException or FileNotFoundException or BadImageFormatException)
         {
             start.Environment.Log.WebViewRefused(ex);
-            CannotOpen(start.Texts, WindowText.WebViewRefused, MESSAGEBOX_STYLE.MB_OK);
+            CannotOpen(start, WindowText.WebViewRefused, MESSAGEBOX_STYLE.MB_OK);
             return true;
         }
     }
 
-    /// <summary>The message box that shows in place of the window, with no window to own it, and its answer.</summary>
-    public static MESSAGEBOX_RESULT CannotOpen(Texts texts, WindowText why, MESSAGEBOX_STYLE answers) =>
-        PInvoke.MessageBox(
-            HWND.Null, texts.Of(why), texts.Of(WindowText.WebViewMissingTitle), answers | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
+    /// <summary>The message box that shows in place of the window, with no window to own it.</summary>
+    public static MESSAGEBOX_RESULT CannotOpen(WindowStart start, WindowText why, MESSAGEBOX_STYLE answers) =>
+        start.Environment.Box(
+            HWND.Null,
+            start.Texts.Of(why),
+            start.Texts.Of(WindowText.WebViewMissingTitle),
+            answers | MESSAGEBOX_STYLE.MB_ICONWARNING | MESSAGEBOX_STYLE.MB_SETFOREGROUND);
 
     // Off the window's thread, so a busy overlay never holds the page.
     private static void Tell(WindowMessage message) => _ = Task.Run(() => HiddenWindow.Send(HiddenWindow.HostClass, message));

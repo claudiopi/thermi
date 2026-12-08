@@ -1,6 +1,6 @@
 # 0011. The sensor service's memory budget
 
-**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`, which splits the budget between the host and its GPUs' process.
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`, which splits the budget between the host and its GPUs' process, and by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`, which adds the CPU's process to it.
 
 ## Context
 
