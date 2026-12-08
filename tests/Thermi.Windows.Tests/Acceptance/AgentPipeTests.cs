@@ -122,13 +122,17 @@ public sealed class AgentPipeTests : IDisposable
             _pipe, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, system);
         using var stop = new CancellationTokenSource();
         var listening = server.WaitForConnectionAsync(stop.Token);
+        var busy = $"{_pipe}-busy";
+        using var held = new NamedPipeServerStream(busy, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var holder = new NamedPipeClientStream(".", busy, PipeDirection.In);
+        await Task.WhenAll(held.WaitForConnectionAsync(stop.Token), holder.ConnectAsync(stop.Token));
         var made = new ConcurrentQueue<ISensorFeed>();
         var ticking = Refused(made, stop.Token);
         var environment = new AgentEnvironment(
             _folder.File,
             () =>
             {
-                var feed = new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new FixedPipe(_pipe, _ => true)), _clock);
+                var feed = new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new RetriedPipe(_pipe, busy)), _clock);
                 made.Enqueue(feed);
                 return feed;
             },
@@ -159,14 +163,14 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    // The agents' clock ends each call's wait for its first snapshot at once, but only after the pipe refused that call's
-    // feed: a clock that ran on its own would end the pipe's two seconds to answer first, on a PC slow to run the connect,
-    // and the call would take a service that never answered for a stopped one.
+    // The agents' clock ends each call's wait for its first snapshot at once, once the first try of that call's feed ended:
+    // a clock that ran on its own would end the pipe's two seconds to answer first, on a PC slow to run the connect, and
+    // the call would take a service that never answered for a stopped one.
     private async Task Refused(ConcurrentQueue<ISensorFeed> made, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            if (made.TryPeek(out var feed) && feed.PipeDenied)
+            if (made.TryPeek(out var feed) && feed.State == ServiceState.Stopped)
             {
                 made.TryDequeue(out _);
                 _clock.Advance(AgentSamples.FirstWait);
@@ -189,6 +193,24 @@ public sealed class AgentPipeTests : IDisposable
             _service.Advance(TimeSpan.FromMilliseconds(100));
             _feeds.Step(_clock);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>
+    /// The refused pipe at a feed's first try, and one whose every instance is taken at the next, which waits until the call
+    /// ends: what the first try told of the pipe must stand past a try the call's end cancelled.
+    /// </summary>
+    private sealed class RetriedPipe(string refused, string busy) : ISensorPipe
+    {
+        private int _tries;
+
+        public string Name => Interlocked.Increment(ref _tries) == 1 ? refused : busy;
+
+        public bool Trusts(NamedPipeClientStream pipe) => true;
+
+        public void Missing()
+        {
+            // No service restarts here.
         }
     }
 

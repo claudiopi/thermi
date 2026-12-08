@@ -207,7 +207,8 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
             Volatile.Write(ref _denied, false);
             return reached;
         }
-        catch (Exception ex)
+        // A try cut short, by a wake or by its reader's end, told nothing of the pipe: the last that ended still stands.
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Volatile.Write(ref _denied, ex is UnauthorizedAccessException);
             throw;
