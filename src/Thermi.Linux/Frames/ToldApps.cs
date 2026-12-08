@@ -67,7 +67,8 @@ internal abstract class AskedApps(AppProcesses processes) : ToldApps(processes)
         }
     }
 
-    protected abstract Task<IReadOnlyList<ToldWindow>> AskAsync();
+    // Internal too, so a test asks once and reads what the desktop told.
+    protected internal abstract Task<IReadOnlyList<ToldWindow>> AskAsync();
 
     private async Task AskedAsync()
     {
