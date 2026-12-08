@@ -1,0 +1,34 @@
+using Thermi.Core.Sensors.Children;
+
+namespace Thermi.Sensors.Windows.Children;
+
+/// <summary>A child as its <see cref="ChildHost"/> keeps it: its process, its silence, and what the host said of it.</summary>
+internal sealed class HostedChild(IChild process, ChildSilence silence, long started)
+{
+    public IChild Process { get; } = process;
+
+    public ChildSilence Silence { get; } = silence;
+
+    public long Started { get; } = started;
+
+    public TaskCompletionSource First { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public bool Heard { get; set; }
+
+    public bool Asked { get; set; }
+
+    /// <summary>Why the host ended it, once it did, and when.</summary>
+    public string? How { get; set; }
+
+    public long Ended { get; set; }
+
+    public bool SaidThere { get; set; }
+
+    public bool SaidDropped { get; set; }
+
+    public bool SaidRefused { get; set; }
+
+    public long SaidSince { get; set; } = started;
+
+    public int Said { get; set; }
+}

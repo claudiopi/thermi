@@ -13,20 +13,24 @@ using Thermi.Windows.Tests.Processes;
 using Windows.Win32;
 using Windows.Win32.System.Diagnostics.ToolHelp;
 
-namespace Thermi.Windows.Tests.Sensors.Gpus;
+namespace Thermi.Windows.Tests.Sensors.Children;
 
 /// <summary>
-/// A test's sensor host and its GPUs' processes (<see cref="GpuTestModes"/>): the host, this assembly again, unelevated on
-/// a desktop of its own; the pipe each of its GPUs' processes joins to take the test's signals; the host's pipe, read as a
-/// client reads it, each snapshot kept with when it came; and what the host logs. Every wait is bound by the real clock.
+/// A test's sensor host and its children (<see cref="ChildTestModes"/>): the host, this assembly again, unelevated on a
+/// desktop of its own; the pipe each of its children joins to take the test's signals; the host's pipe, read as a client
+/// reads it, each snapshot kept with when it came; and what the host logs. Every wait is bound by the real clock.
 /// </summary>
-internal sealed class GpuRig : IAsyncDisposable
+internal sealed class ChildRig : IAsyncDisposable
 {
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-    private readonly string _signals = "thermi-test-gpu-" + Guid.NewGuid().ToString("N");
+    private readonly string _signals = "thermi-test-child-" + Guid.NewGuid().ToString("N");
     private readonly string _pipe = "thermi-test-" + Guid.NewGuid().ToString("N");
-    private readonly Channel<GpuTestChild> _children = Channel.CreateUnbounded<GpuTestChild>();
+    private readonly Dictionary<string, Channel<TestChild>> _children = new(StringComparer.Ordinal)
+    {
+        ["cpu"] = Channel.CreateUnbounded<TestChild>(),
+        ["gpus"] = Channel.CreateUnbounded<TestChild>(),
+    };
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<(long At, Snapshot Snapshot)> _snapshots = new();
     private readonly CancellationTokenSource _stop = new();
@@ -36,12 +40,14 @@ internal sealed class GpuRig : IAsyncDisposable
     private NamedPipeClientStream? _client;
 
     /// <param name="mode">
-    /// "console" or "user", <c>thermi-sensors</c>' mode the host runs; or "driver" and an executable, which starts a GPUs'
-    /// process alone.
+    /// "console" or "user", <c>thermi-sensors</c>' mode the host runs; "driver", a kind and an executable, which starts a
+    /// child alone; or "library", which reads the host's own library once.
     /// </param>
-    /// <param name="periods">The host's periods, as <see cref="GpuTestModes"/> reads them.</param>
-    /// <param name="folder">The host's working folder, which its GPUs' processes take.</param>
-    public GpuRig(string mode, string periods = "", string? folder = null)
+    /// <param name="periods">The host's periods, as <see cref="ChildTestModes"/> reads them.</param>
+    /// <param name="folder">The host's working folder, which its children take.</param>
+    /// <param name="children">The kinds of children the host starts, "gpus" or "cpu gpus".</param>
+    /// <param name="recording">The recording the host and its children replay.</param>
+    public ChildRig(string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin)
     {
         Folder = folder;
         UserLog = Path.Combine(AppContext.BaseDirectory, "dumps", Guid.NewGuid().ToString("N") + ".log");
@@ -49,12 +55,14 @@ internal sealed class GpuRig : IAsyncDisposable
         _serving = ServeAsync(_stop.Token);
         var variables = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [GpuTestModes.HostVariable] = mode.StartsWith("driver", StringComparison.Ordinal) ? mode : $"{mode} {_pipe}",
-            [GpuTestModes.PeriodsVariable] = periods,
-            [GpuTestModes.LogVariable] = UserLog,
-            [GpuTestModes.ChildVariable] = _signals,
+            [ChildTestModes.HostVariable] = mode is "console" or "user" ? $"{mode} {_pipe}" : mode,
+            [ChildTestModes.PeriodsVariable] = periods,
+            [ChildTestModes.LogVariable] = UserLog,
+            [ChildTestModes.SignalsVariable] = _signals,
+            [ChildTestModes.ChildrenVariable] = children,
+            [ChildTestModes.RecordingVariable] = recording,
         };
-        Host = DesktopProcess.Start(GpuTestModes.Exe, [], variables, talks: true, unelevated: true, folder: folder);
+        Host = DesktopProcess.Start(ChildTestModes.Exe, [], variables, talks: true, unelevated: true, folder: folder);
         _logging = Task.Run(LogAsync, CancellationToken.None);
         Pipe = mode == "user" ? UserMode.PipeOf(_pipe, WindowsIdentity.GetCurrent().User!) : _pipe;
     }
@@ -103,20 +111,20 @@ internal sealed class GpuRig : IAsyncDisposable
         _client = null;
     }
 
-    /// <summary>Whether a GPUs' process joined that <see cref="NextChildAsync"/> did not take yet.</summary>
-    public bool ChildJoined => _children.Reader.TryPeek(out _);
+    /// <summary>Whether a child of <paramref name="kind"/> joined that <see cref="NextChildAsync"/> did not take yet.</summary>
+    public bool ChildJoined(string kind = "gpus") => _children[kind].Reader.TryPeek(out _);
 
-    /// <summary>The next GPUs' process that joined, in the order they started.</summary>
-    public async Task<GpuTestChild> NextChildAsync()
+    /// <summary>The next child of <paramref name="kind"/>, "cpu" or "gpus", that joined, in the order they started.</summary>
+    public async Task<TestChild> NextChildAsync(string kind = "gpus")
     {
         try
         {
-            return await _children.Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
+            return await _children[kind].Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
                 .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
         }
         catch (TimeoutException timeout)
         {
-            throw new TimeoutException($"No GPUs' process joined in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+            throw new TimeoutException($"No {kind} child joined in {Patience.TotalSeconds:0} s. {Said()}", timeout);
         }
     }
 
@@ -157,14 +165,22 @@ internal sealed class GpuRig : IAsyncDisposable
     private string Said() =>
         $"The host {(Host.WaitForExit(TimeSpan.Zero) ? $"exited with {Host.ExitCode}" : "runs")} and said: {string.Join(" | ", Log)}";
 
-    public static bool HasGpus(Snapshot snapshot) => snapshot.Sensors.Any(sensor => GpuTestModes.IsGpu(sensor) && sensor.Value is not null);
+    public static bool HasGpus(Snapshot snapshot) => snapshot.Sensors.Any(sensor => ChildTestModes.IsGpu(sensor) && sensor.Value is not null);
 
-    public static bool HasNoGpus(Snapshot snapshot) => snapshot.Sensors.All(sensor => !GpuTestModes.IsGpu(sensor) || sensor.Value is null);
+    public static bool HasNoGpus(Snapshot snapshot) => snapshot.Sensors.All(sensor => !ChildTestModes.IsGpu(sensor) || sensor.Value is null);
+
+    public static bool HasCpu(Snapshot snapshot) => snapshot.Sensors.Any(sensor => ChildTestModes.IsCpu(sensor) && sensor.Value is not null);
+
+    public static bool HasNoCpu(Snapshot snapshot) => snapshot.Sensors.All(sensor => !ChildTestModes.IsCpu(sensor) || sensor.Value is null);
 
     /// <summary>Whether the CPU's and the fans' values are there, as the recording has them.</summary>
     public static bool HasOwn(Snapshot snapshot) =>
+        HasBoard(snapshot) && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Cpu" && sensor.Type == "Temperature" && sensor.Value is not null);
+
+    /// <summary>Whether the fans' and the memory's values are there, which the host reads itself.</summary>
+    public static bool HasBoard(Snapshot snapshot) =>
         snapshot.Sensors.Any(sensor => sensor.Type == "Fan" && sensor.Value is not null)
-        && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Cpu" && sensor.Type == "Temperature" && sensor.Value is not null);
+        && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Memory" && sensor.Value is not null);
 
     public async ValueTask DisposeAsync()
     {
@@ -197,7 +213,7 @@ internal sealed class GpuRig : IAsyncDisposable
         return security;
     }
 
-    // Each GPUs' process joins on an instance of its own and says its id first.
+    // Each child joins on an instance of its own and says its kind and id first.
     private async Task ServeAsync(CancellationToken stop)
     {
         try
@@ -211,9 +227,11 @@ internal sealed class GpuRig : IAsyncDisposable
 #pragma warning restore CA2000
                 await server.WaitForConnectionAsync(stop);
                 using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
-                var id = int.Parse((await reader.ReadLineAsync(stop))!, CultureInfo.InvariantCulture);
+                var (kind, id) = (await reader.ReadLineAsync(stop))!.Split(' ') is [var said, var number]
+                    ? (said, int.Parse(number, CultureInfo.InvariantCulture))
+                    : throw new InvalidDataException("A child joined without its kind and id.");
 #pragma warning disable CA2000 // The test it is handed to disposes it.
-                await _children.Writer.WriteAsync(new GpuTestChild(id, server), stop);
+                await _children[kind].Writer.WriteAsync(new TestChild(id, server), stop);
 #pragma warning restore CA2000
             }
         }
@@ -279,8 +297,8 @@ internal static class ProcessParents
     }
 }
 
-/// <summary>A GPUs' process of a test's host, by its id, and the pipe its test signals it down.</summary>
-internal sealed class GpuTestChild(int id, NamedPipeServerStream signals) : IDisposable
+/// <summary>A child of a test's host, by its id, and the pipe its test signals it down.</summary>
+internal sealed class TestChild(int id, NamedPipeServerStream signals) : IDisposable
 {
     public int Id { get; } = id;
 
