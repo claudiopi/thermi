@@ -18,7 +18,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
         ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
-        ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started, with its silence and what it last wrote",
+        ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",

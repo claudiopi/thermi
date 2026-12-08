@@ -38,11 +38,8 @@ internal static class ChildProcesses
     public static IDisposable Held(int id)
     {
         var threads = Threads(id);
-        foreach (var thread in threads)
-        {
-            _ = TestPInvoke.SuspendThread(thread);
-        }
-
+        var held = threads.Count(thread => !thread.IsInvalid && TestPInvoke.SuspendThread(thread) != uint.MaxValue);
+        Assert.True(held > 0 && held == threads.Count, $"Only {held} of the {threads.Count} threads of process {id} were suspended.");
         return new Letting(threads);
     }
 

@@ -16,11 +16,6 @@ public sealed class ChildSilence(TimeProvider time, ChildKind kind, TimeSpan fir
     private bool _heard;
     private long _ticked = time.GetTimestamp();
 
-    public ChildSilence(TimeProvider time, ChildKind kind)
-        : this(time, kind, kind.FirstLine, kind.Quiet)
-    {
-    }
-
     /// <summary>
     /// The host's tick, each second while the child runs: whether it has been silent past its limit. A tick that came more
     /// than <see cref="Late"/> after the last starts the count over.

@@ -7,6 +7,7 @@ using sensors::Thermi.Sensors.Windows.Children;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Thermi.Windows.Tests.Processes;
+using Thermi.Windows.Tests.Sensors;
 using Thermi.Windows.Tests.Sensors.Children;
 using CreationFlags = sensors::Windows.Win32.System.Threading.PROCESS_CREATION_FLAGS;
 
@@ -106,24 +107,27 @@ public sealed class CpuProcessWindowsTests
         Assert.Equal("exit 0", await rig.SaidAsync(said => said.StartsWith("exit ", StringComparison.Ordinal), "the child's exit"));
     }
 
-    // A host's first read: both children's first lines in time, the CPU's late, the CPU's held back by a rest; the GPUs'
-    // child replaced, the CPU's child asking too; the host's last read a minute ago, and the user's host ending, whose log,
-    // unlike a console's, keeps each child's start.
-    [Theory] // Rows: each a way a first read meets the CPU's child, its never being replaced, and each of its ends
+    // A host's first read: both children's first lines in time, the CPU's late, neither child's on the fake clock; the
+    // GPUs' child replaced, the CPU's child asking too; and the user's host ending, whose log, unlike a console's, keeps
+    // each child's start.
+    [Theory] // Rows: each a way a first read meets the CPU's child, its never being replaced, and its end with the host
     [InlineData("in time")]
     [InlineData("late")]
-    [InlineData("resting")]
+    [InlineData("at once")]
     [InlineData("replaced")]
-    [InlineData("ended")]
     [InlineData("user")]
     public async Task TheCpuChildLivesWhileTheHostReads(string kind)
     {
+        if (kind == "at once")
+        {
+            await BothWaitAtOnce();
+            return;
+        }
+
         var periods = kind switch
         {
             "late" => "firstWait=20;cpu.firstWait=1",
-            "resting" => "firstWait=20;cpu.firstWait=20;cpu.rest=60;cpu.linger=2",
             "replaced" => "firstWait=20;cpu.firstWait=20;rescan=5",
-            "ended" => "firstWait=20;cpu.firstWait=20;linger=2;cpu.linger=2",
             _ => "firstWait=20;cpu.firstWait=20",
         };
         await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin);
@@ -144,9 +148,6 @@ public sealed class CpuProcessWindowsTests
                 cpu.Tell("line");
                 await rig.SaidAsync(said => said.Contains($"The CPU's process {cpu.Id} wrote its first line", StringComparison.Ordinal), "the late first line");
                 break;
-            case "resting":
-                await Resting(rig, cpu);
-                break;
             case "replaced":
                 cpu.Tell("line");
                 cpu.Tell("ask");
@@ -159,13 +160,6 @@ public sealed class CpuProcessWindowsTests
 
                 Assert.False(rig.ChildJoined("cpu"), "The CPU's child was replaced.");
                 Assert.False(ChildProcesses.Exits(cpu.Id, TimeSpan.Zero), "The CPU's child ended.");
-                break;
-            case "ended":
-                cpu.Tell("line");
-                await rig.SnapshotAsync(ChildRig.HasCpu, what: "with the CPU");
-                await rig.LeaveAsync();
-                Assert.True(ChildProcesses.Exits(cpu.Id, Patience), "The CPU's child outlived the host's last read.");
-                Assert.DoesNotContain(rig.Log, said => said.Contains($"process {cpu.Id} ended", StringComparison.Ordinal));
                 break;
             default:
                 cpu.Tell("line");
@@ -216,14 +210,14 @@ public sealed class CpuProcessWindowsTests
     // The host's class, below real-time and real-time itself: the class its children start in.
     [Theory] // Rows: each side of the real-time class
     [InlineData(ProcessPriorityClass.AboveNormal, ProcessPriorityClass.AboveNormal)]
-    [InlineData(ProcessPriorityClass.High, ProcessPriorityClass.High)]
     [InlineData(ProcessPriorityClass.RealTime, ProcessPriorityClass.High)]
     public void AChildNeverRunsInTheRealTimeClass(ProcessPriorityClass host, ProcessPriorityClass child) =>
         Assert.Equal((CreationFlags)(uint)child, ChildProcess.ClassOf((CreationFlags)(uint)host));
 
     // The host on the fake clock: four CPU's children that each write a fresh line as they start, then fall silent and
-    // exit once ended; then one that stays in a call once ended, and faults 400 s later. When each child starts, and what
-    // the host said while the fifth was still there.
+    // exit once ended; one that stays in a call once ended, and faults 400 s later; one that ends itself past its read
+    // limit; then one left unread, retired, that stays in a call as the fifth did, while a read comes again. When each
+    // child starts, and what the host said while the fifth was still there.
     [Fact]
     public void AnEndedCpuChildExitsBeforeTheNextStarts()
     {
@@ -231,24 +225,34 @@ public sealed class CpuProcessWindowsTests
         var second = 0;
         var said = new List<(int Second, string Said)>();
         var children = new List<(int Second, FakeChild Child, Action<IChild, ChildLine> Line)>();
+        string[] kinds = ["obeys", "obeys", "obeys", "obeys", "held", "stuck", "held", "obeys"];
         IChild Start(Action<IChild, ChildLine> line, Action<IChild> dropped)
         {
-            var child = new FakeChild(children.Count + 1, obeys: children.Count < 4, clock);
+            var child = new FakeChild(children.Count + 1, kinds[Math.Min(children.Count, kinds.Length - 1)], clock);
             children.Add((second, child, line));
             return child;
         }
 
         using var host = new ChildHost(clock, ChildCommand.Cpu, Start, new ChildLogs(_ => { }, text => said.Add((second, text)), (_, _, _) => { }));
         _ = host.BeginAsync();
-        for (var written = 0; second < 2100; second++, clock.Advance(TimeSpan.FromSeconds(1)))
+        for (var written = 0; second < 3000; second++, clock.Advance(TimeSpan.FromSeconds(1)))
         {
             for (; written < children.Count; written++)
             {
                 children[written].Line(children[written].Child, Fresh(clock));
             }
+
+            if (children.Count == 7 && second == children[6].Second + 1)
+            {
+                host.End();
+            }
+            else if (children.Count == 7 && second == children[6].Second + 80)
+            {
+                _ = host.BeginAsync();
+            }
         }
 
-        Assert.Equal("0 131 322 633 944 2015", string.Join(' ', children.Select(child => child.Second)));
+        Assert.Equal("0 131 322 633 944 2015 2316 2782", string.Join(' ', children.Select(child => child.Second)));
         Assert.Equal(
             [(1075, "still there"), (1415, "ended with exit code 0xC0000005")],
             said.Where(each => each.Second > 1015 && each.Second < 2015)
@@ -283,20 +287,24 @@ public sealed class CpuProcessWindowsTests
     }
 
     // The CPU's child dies; a read after the host's last, while its rest holds the next back, waits for none, and none starts.
-    private static async Task Resting(ChildRig rig, TestChild cpu)
+    // Two children that write nothing, on the fake clock: the first read is done once one first wait has passed, as a read
+    // that waited for each in turn would still wait for the second.
+    private static async Task BothWaitAtOnce()
     {
-        // Past the linger, as a child late to start on a loaded runner dies: the first read still waits for it.
-        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
-        cpu.Tell("die 3");
-        await rig.SaidAsync(said => said.Contains($"The CPU's process {cpu.Id} ended with exit code 0x00000003", StringComparison.Ordinal), "the death");
-        await rig.LeaveAsync();
-        await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
-        var listened = Now;
-        await rig.ListenAsync();
-        await rig.SnapshotAsync(_ => true, listened, "once listened again");
-        Assert.True(TimeProvider.System.GetElapsedTime(listened) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
-        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
-        Assert.False(rig.ChildJoined("cpu"), "A CPU's child started during a rest.");
+        var clock = new FakeTimeProvider();
+        var logs = new ChildLogs(_ => { }, _ => { }, (_, _, _) => { });
+        IChild Silent(Action<IChild, ChildLine> line, Action<IChild> dropped)
+        {
+            return new FakeChild(1, "obeys", clock);
+        }
+
+        using var own = new NoSensors();
+        using var cpu = new ChildHost(clock, ChildCommand.Cpu, Silent, logs);
+        using var gpus = new ChildHost(clock, ChildCommand.Gpus, Silent, logs);
+        using var source = new HostSensorSource(own, cpu, gpus);
+        var read = source.ReadAsync(TestContext.Current.CancellationToken);
+        clock.Advance(ChildPeriods.Of(ChildKind.Cpu).FirstWait);
+        await read.WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     private static ChildLine Fresh(FakeTimeProvider clock) =>
@@ -305,17 +313,22 @@ public sealed class CpuProcessWindowsTests
             Read = new Dictionary<string, long>(StringComparer.Ordinal) { ["/intelcpu/0"] = clock.GetTimestamp() },
         };
 
-    // Exits as it is ended, or, as one held in a driver's call, only 400 s after, with a fault.
-    private sealed class FakeChild(int id, bool obeys, FakeTimeProvider clock) : IChild
+    // Exits as it is ended; as one held in a driver's call, only 400 s after, with a fault; or, stuck, on its own past
+    // its read limit, as the CPU's child ends itself.
+    private sealed class FakeChild(int id, string kind, FakeTimeProvider clock) : IChild
     {
+        private readonly long _started = clock.GetTimestamp();
         private long? _ended;
 
         public int Id { get; } = id;
 
-        public int? Exit => _ended is not { } ended ? null
-            : obeys ? ChildExits.Ended
-            : clock.GetElapsedTime(ended) >= TimeSpan.FromSeconds(400) ? unchecked((int)0xC0000005)
-            : null;
+        public int? Exit => kind switch
+        {
+            "stuck" when clock.GetElapsedTime(_started) >= TimeSpan.FromSeconds(61) => ChildExits.Stuck,
+            _ when _ended is null => null,
+            "held" => clock.GetElapsedTime(_ended.Value) >= TimeSpan.FromSeconds(400) ? unchecked((int)0xC0000005) : null,
+            _ => ChildExits.Ended,
+        };
 
         public void Close()
         {

@@ -23,10 +23,10 @@ function Get-Descendants([object[]]$All, [int[]]$Roots) {
 # What the sensor host logged since $Since, each line with when: the service in the Application log, whose source only a
 # machine install registers, and a per-user host in its own file and those it rolled to, each line opening with when, with
 # its offset, as ThermiLog writes it.
-function Get-HostLog([datetime]$Since = [datetime]::MinValue) {
+function Get-HostLog([datetimeoffset]$Since = [datetimeoffset]::MinValue) {
     $at = [datetimeoffset]::MinValue
     $filter = @{ LogName = 'Application'; ProviderName = 'thermi-sensors' }
-    if ($Since -gt [datetime]::MinValue) { $filter.StartTime = $Since }
+    if ($Since -gt [datetimeoffset]::MinValue) { $filter.StartTime = $Since.LocalDateTime }
     try {
         Get-WinEvent -FilterHashtable $filter -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ At = $_.TimeCreated; Text = $_.Message } }
     }
@@ -37,7 +37,7 @@ function Get-HostLog([datetime]$Since = [datetime]::MinValue) {
         finally { $stream.Dispose() }
         foreach ($line in $text -split "`n") {
             if ($line.Length -gt 30 -and [datetimeoffset]::TryParseExact($line.Substring(0, 30), 'yyyy-MM-dd HH:mm:ss.fff zzz', $null, 'None', [ref]$at) -and
-                $at -ge [datetimeoffset]$Since) {
+                $at -ge $Since) {
                 [pscustomobject]@{ At = $at.LocalDateTime; Text = $line }
             }
         }

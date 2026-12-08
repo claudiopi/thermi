@@ -114,8 +114,8 @@ internal sealed class ChildHost : IDisposable
         }
     }
 
-    // A new child pins what the one ended may still be in, as a driver's call, beside it: none starts while one is.
-    private bool MayStart => _ending.Count == 0 && _rests.Left == TimeSpan.Zero;
+    // A new child pins what the one ended or retired may still be in, as a driver's call, beside it: none starts while one is.
+    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _rests.Left == TimeSpan.Zero;
 
     private void Ticked()
     {

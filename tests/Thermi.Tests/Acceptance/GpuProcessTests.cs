@@ -35,7 +35,7 @@ public sealed class GpuProcessTests
     {
         var clock = new FakeTimeProvider();
         var rests = new ChildRests(clock, ChildRests.FirstRest, ChildKind.Gpus.SilenceRests);
-        var silence = new ChildSilence(clock, ChildKind.Gpus);
+        var silence = new ChildSilence(clock, ChildKind.Gpus, ChildKind.Gpus.FirstLine, ChildKind.Gpus.Quiet);
         var said = new List<string>();
         foreach (var word in script.Split(' '))
         {

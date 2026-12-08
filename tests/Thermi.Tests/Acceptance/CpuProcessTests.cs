@@ -17,6 +17,7 @@ public sealed class CpuProcessTests
     private static readonly RawSensor Memory = Sensor("/ram/load/0", "Memory", "Load");
     private static readonly RawSensor Gpu = Sensor("/gpu-nvidia/0/temperature/0", "GpuNvidia", "Temperature");
     private static readonly RawSensor Drive = Sensor("/nvme/0/temperature/0", "Storage", "Temperature");
+    private const int Fault = unchecked((int)0xC0000005);
 
     // Lines as each child writes them, read through a line buffer at the child's cap, beside the host's own board, memory
     // and drive: what goes out, by kind, in the snapshot's order, or "missed" for a line the buffer dropped.
@@ -55,31 +56,31 @@ public sealed class CpuProcessTests
 
     // A script of a CPU's child on the counter, a second a step: "rN" N seconds each with a read of the CPU and a line,
     // "lN" each with a line whose CPU keeps its last stamp, or none before a read, "bN" each with a line that lists no CPU,
-    // "tN" each with no line, "+N" N seconds with no tick of the host's, as in a sleep; "silence" and "fault" a death, "read"
-    // a line read. What the seconds leave is whether the child is dead by their end; what a death leaves, the next one's rest.
+    // "tN" each with no line, "+N" N seconds with no tick of the host's, as in a sleep; "ended", "stuck" and "fault" a death
+    // by its exit code: the host's end, the child's own past its read limit, and a fault; "read" a line read. What the seconds leave is whether the child is dead by their end; what a death leaves, the next one's rest.
     [Theory] // Rows: each a way the silence counts, its limit's boundary, a late tick, and each death's rest and cap
     [InlineData("r100 l70 l1", "alive alive dead")]
     [InlineData("l70 l1", "alive dead")]
     [InlineData("t70 t1", "alive dead")]
     [InlineData("b100 t70 t1", "alive alive dead")]
     [InlineData("r1 +60 l71 l1", "alive alive dead")]
-    [InlineData("silence silence silence silence silence", "60 120 240 240 240")]
+    [InlineData("ended stuck ended stuck ended", "60 120 240 240 240")]
     [InlineData("fault fault fault fault fault fault", "60 120 240 480 600 600")]
-    [InlineData("silence silence silence fault +480 silence", "60 120 240 480 240")]
-    [InlineData("silence fault +120 read +600 silence fault", "60 120 60 120")]
+    [InlineData("ended ended stuck fault +480 ended", "60 120 240 480 240")]
+    [InlineData("ended fault +120 read +600 stuck fault", "60 120 60 120")]
     public void ACpuChildIsDeadOnceItsCpuStopsReading(string script, string left)
     {
         var clock = new FakeTimeProvider();
         var rests = new ChildRests(clock, ChildRests.FirstRest, ChildKind.Cpu.SilenceRests);
-        var silence = new ChildSilence(clock, ChildKind.Cpu);
+        var silence = new ChildSilence(clock, ChildKind.Cpu, ChildKind.Cpu.FirstLine, ChildKind.Cpu.Quiet);
         long? stamp = null;
         var said = new List<string>();
         foreach (var word in script.Split(' '))
         {
             switch (word)
             {
-                case "silence" or "fault":
-                    rests.Died(fault: word == "fault");
+                case "ended" or "stuck" or "fault":
+                    rests.Died(fault: !ChildExits.IsSilence(word switch { "ended" => ChildExits.Ended, "stuck" => ChildExits.Stuck, _ => Fault }));
                     said.Add(rests.Left.TotalSeconds.ToString(CultureInfo.InvariantCulture));
                     break;
                 case "read":
@@ -131,17 +132,23 @@ public sealed class CpuProcessTests
         return line with { Sensors = [Cpu with { Name = new string('x', length - written + Cpu.Name.Length) }, Gpu] };
     }
 
-    // A line written, then read through the buffer the host reads the child with; null when the buffer dropped it.
+    // A line written, then read through the buffer the host reads the child with; null when the buffer said it dropped it.
     private static ChildLine? Through(ChildLine line, ChildKind kind)
     {
         ChildLine? read = null;
-        var buffer = new LineBuffer(kind.MaxLength, dropLong: true);
+        var dropped = 0;
+        var buffer = new LineBuffer(kind.MaxLength, dropLong: true, () => dropped++);
         foreach (var piece in ((byte[])[.. Written(line), (byte)'\n']).Chunk(16 * 1024))
         {
             buffer.Add(piece, each => read = ChildLines.Read(each));
         }
 
-        return read;
+        return (dropped, read) switch
+        {
+            (0, { } taken) => taken,
+            (1, null) => null,
+            _ => throw new InvalidOperationException($"The buffer read {(read is null ? "no line" : "a line")} and said it dropped {dropped}."),
+        };
     }
 
     private static byte[] Written(ChildLine line)

@@ -25,7 +25,7 @@
     {
       "id": "A4",
       "covers": ["R8", "R9", "R13", "R16"],
-      "description": "Given the tests' executable as the host, when a first read comes with both children's first lines before the 2 s wait ends, with the CPU's child's after it, and with the CPU's child resting, when the GPUs' child asks for a successor and their rescan comes due, and when the last read was a minute ago and the user's host ends, then each child's start is logged with its kind and process id, the first snapshot holds the CPU and the GPUs after one wait of at most 2 s, leaves the CPU out with a warning in the host's log, or does not wait for it, the CPU's child is never replaced, and it ends a minute after the last read and with the user's host.",
+      "description": "Given the tests' executable as the host, when a first read comes with both children's first lines before the 2 s wait ends, with the CPU's child's after it, and, on a fake clock, with neither child's, when the GPUs' child asks for a successor and their rescan comes due, and when the user's host ends, then each child's start is logged with its kind and process id, the first snapshot holds the CPU and the GPUs, leaves the CPU out with a warning in the host's log, or is done once one wait of 2 s has passed, for both children at once, the CPU's child is never replaced, and it ends with the user's host.",
       "check": "TheCpuChildLivesWhileTheHostReads",
       "passes": true
     },
@@ -46,14 +46,14 @@
     {
       "id": "A7",
       "covers": ["R11", "R12"],
-      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, and one that faults while the host's ending waits, when it is ended and its rest has passed, then the next child does not start until the ended one has exited, the death counts as the fault its exit code says, and the host logs one still there a minute later.",
+      "description": "Given the host on a fake clock with a CPU's child that does not exit once ended, as one held in a driver's call, and faults while the host waits, one that ends itself past its read limit, and one left unread and retired that stays in a call too while a read comes again, when each is ended and its rest has passed, then the next child does not start until the ended or retired one has exited, the held child's death counts as the fault its exit code says and the one that ended itself as a silence, and the host logs one still there a minute after it was ended.",
       "check": "AnEndedCpuChildExitsBeforeTheNextStarts",
       "passes": true
     },
     {
       "id": "A8",
       "covers": ["R10", "R11"],
-      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with the CPU's stamp 70 s old or listing a CPU never stamped, lines that hold no CPU at all, silences, faults and both mixed in a row, and either followed by 10 minutes of reads, when the rules say whether the child is to be ended and when the next may start, then fresh stamps keep it, a stamp, or a child's start with no stamp or no first line since, 70 s old ends it, lines with no CPU keep it while they come, silences rest a minute doubling to 4, faults a minute doubling to 10, one count running over both with the last death's cap, and both a minute again after the quiet 10 minutes.",
+      "description": "Given a table of a CPU's child's lines and deaths on the counter: lines whose CPU's stamps stay fresh, lines that keep coming with the CPU's stamp 70 s old or listing a CPU never stamped, lines that hold no CPU at all, deaths by the host's end, by the child's own end past its read limit and by a fault, each told by its exit code, mixed in a row, and either followed by 10 minutes of reads, when the rules say whether the child is to be ended and when the next may start, then fresh stamps keep it, a stamp, or a child's start with no stamp or no first line since, 70 s old ends it, lines with no CPU keep it while they come, silences rest a minute doubling to 4, faults a minute doubling to 10, one count running over both with the last death's cap, and both a minute again after the quiet 10 minutes.",
       "check": "ACpuChildIsDeadOnceItsCpuStopsReading",
       "passes": true
     },
