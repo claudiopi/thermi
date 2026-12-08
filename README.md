@@ -15,13 +15,13 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/claudiopi/thermi/stats/badges/license.json"></a>
 </p>
 
-A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. On Windows and Linux, with the game's FPS, and new on Apple silicon Macs, with [less there yet](#on-a-mac). Free and open source, with no telemetry and no account.
+A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. On Windows and Linux, with the game's FPS, and new on Apple silicon Macs, with [less there yet](#on-a-mac). Free and open source, with no telemetry and no account, and it [updates itself](#download), signed, on every OS.
 
 <p align="center">
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
 </p>
 
-<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.9.4</p>
+<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.10.0</p>
 
 ## Download
 
@@ -104,7 +104,6 @@ On a Mac, press Add to PATH in the settings window first, or name it by its path
 ## Roadmap
 
 - Real vs generated FPS
-- Silent updates on every OS
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
 
