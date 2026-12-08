@@ -10,7 +10,6 @@ namespace Thermi.Linux.Tests.Frames;
 /// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it,
 /// and the layer as the package installs it.
 /// </summary>
-[Trait("Page", "None")]
 public sealed class GameInFrontTests
 {
     private static readonly TestMonitor Monitor = new(1280, 720);

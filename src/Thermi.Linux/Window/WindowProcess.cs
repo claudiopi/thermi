@@ -120,7 +120,7 @@ internal static class WindowProcess
     // reading goes on a little longer; --trace says each the window reads.
     private static Unfollowed Follow(GameFeed games, LinuxHost host, TraceEvents? trace)
     {
-        games.Told = host.Game;
+        games.Told = host.Overlay.Game;
         if (trace is not null)
         {
             games.Picked = trace.WriteGame;
