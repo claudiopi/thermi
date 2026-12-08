@@ -14,13 +14,20 @@ declare global {
 /** What is wrong with the page in each theme and width: what axe finds, and what is cut or overflows. */
 async function faults(page: Page, summary: Summary): Promise<string[]> {
   await page.route('**/api/summary', (route) => route.fulfill({ json: summary }));
+  // One load: each load parses the bundle and mounts Fluent again, this test's slowest work on a busy PC.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(summary.cards.length);
+  await page.evaluate(axe);
   const found: string[] = [];
   for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    // The page follows the theme as it changes: wait until it paints the dark or light background.
+    await page.waitForFunction((dark) => {
+      const [red, green, blue] = (getComputedStyle(document.querySelector('main') ?? document.body).backgroundColor.match(/\d+/g) ?? []).map(Number);
+      return (red ?? 0) + (green ?? 0) + (blue ?? 0) < 384 === dark;
+    }, colorScheme === 'dark');
     for (const width of [360, 2560]) {
-      await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/');
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(summary.cards.length);
       const at = `${colorScheme} at ${width} px`;
       const overflowing = await page.evaluate(() =>
         [document.documentElement, ...document.querySelectorAll('main *')]
@@ -31,7 +38,6 @@ async function faults(page: Page, summary: Summary): Promise<string[]> {
           }),
       );
       found.push(...overflowing.map((tag) => `${at}: a ${tag} overflows`));
-      await page.evaluate(axe);
       const violations = await page.evaluate(async () => (await window.axe.run()).violations);
       found.push(...violations.flatMap((violation) => violation.nodes.map((node) => `${at}: ${violation.id} on ${node.target.join(' ')}`)));
     }
