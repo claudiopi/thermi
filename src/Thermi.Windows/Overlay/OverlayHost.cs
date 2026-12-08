@@ -363,39 +363,6 @@ internal sealed partial class OverlayHost : IDisposable
         RequestPaint();
     }
 
-    private void Repaint()
-    {
-        if (!_settings.Loaded || !Seen)
-        {
-            return;
-        }
-
-        var config = _settings.Config;
-        var screens = _desktop.Screens();
-        var scene = Scene(config, screens);
-        var windows = scene.View;
-        OnePerWindow(windows);
-
-        var editing = _link.Editing(config.Overlays.Count);
-        var (fullScreen, remote) = Covered(windows.Config, screens);
-        var shown = _visibility.Decide(windows.Config, fullScreen, remote);
-        for (var at = 0; at < _overlays.Count; at++)
-        {
-            if (shown[at] == OverlayShown.Shown)
-            {
-                _overlays[at].Marks = _link.Marks(windows.Shown[at].Overlay, editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
-                _overlays[at].Repaint(scene);
-            }
-            else
-            {
-                _overlays[at].Hide();
-            }
-        }
-
-        Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
-        _log.Painted();
-    }
-
     private OverlayScene Scene(Core.Settings.ThermiConfig config, IReadOnlyList<Screen> screens) =>
         new(config, _settings.Problem, _latest(), screens, _desktop.LightTaskbar(), _desktop.HighContrast(), _link.WindowOpen)
         {

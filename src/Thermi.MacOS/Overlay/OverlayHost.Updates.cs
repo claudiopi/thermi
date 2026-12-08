@@ -14,7 +14,9 @@ internal sealed partial class OverlayHost
     /// </summary>
     public IDisposable Follow(OverlayUpdates updates)
     {
-        _parts.Restart = new UpdateRestart(() => updates.Waits, () => _parts.Window.Restart(updates.HandOverNow));
+        // About's own line, which the window's restart reads too, so a menu never offers what the window would refuse.
+        var about = new AboutUpdates(_parts.Time, _parts.Log);
+        _parts.Restart = new UpdateRestart(() => updates.Waits && about.Line().Restart, () => _parts.Window.Restart(updates.HandOverNow));
         return _parts.Time.CreateTimer(
             _ => Post(() => updates.Tick(_parts.Window.WindowOpen, _overlays.Exists(overlay => overlay.Pointer.Pressed))),
             null,

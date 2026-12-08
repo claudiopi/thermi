@@ -91,10 +91,16 @@ internal sealed partial class OverlayLinks : IDisposable
         var folder = _folder = new ProgramFolder(_parts.Time, _parts.Log);
         var idle = new SessionIdle(_bus, _parts.Log);
         var handOver = _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);
-        // About's line, for the version a package put in place of this overlay's, and its restart, which hands over at once.
+        // The menus offer the restart for the version a package put in place, as About does. No window holds the hand-over back
+        // here, and one opened since the package is the new version's, which offers none, so the overlay hands over itself
+        // and an open window is told too, to follow it from where it is.
         _parts.Restart = new UpdateRestart(
             () => Agents.LinuxAbout.Updates(folder.InPlace()).Restart,
-            () => _parts.Window.Restart(() => handOver.Heard(new RestartAsked())));
+            () =>
+            {
+                handOver.Heard(new RestartAsked());
+                _parts.Window.Restart(() => { });
+            });
         _portal = new DesktopPortal(_bus, Looked, _parts.Log);
         Watch();
         Looked();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
-import type { DesktopPick, Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
+import type { Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
 import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
@@ -24,6 +24,7 @@ import { useInputKind } from './useInputKind';
 import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
+import { overlayOfRow, placeOf } from './places';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -52,24 +53,6 @@ function useSelection(data: WindowData | null): [string, (key: string) => void] 
   const first = overlays[0]?.items[0];
   const fallback = first === undefined ? overlayKey(0) : itemKey(first.id);
   return [chosen !== null && exists(chosen) ? chosen : fallback, setChosen];
-}
-
-/** Where the window is, which the one that comes back after Restart to update opens on: About for the settings' page. */
-function placeOf(data: WindowData, key: string, sort: ProgramSort): DesktopPick {
-  if (key === settingsKey || key === processesKey) {
-    return { overlay: 0, item: null, how: key === settingsKey ? 'about' : sort === 'memory' ? 'processes-by-memory' : 'processes-by-cpu' };
-  }
-  const item = key.startsWith(itemKey('')) ? key.slice(itemKey('').length) : null;
-  return { overlay: overlayOfRow(data, key), item, how: 'double-click' };
-}
-
-/** The overlay of the selected row, which the catalog adds to unless its picker says otherwise. */
-function overlayOfRow(data: WindowData, key: string): number {
-  const own = /^[op]:(\d+)/.exec(key);
-  if (own !== null) {
-    return Number(own[1]);
-  }
-  return Math.max(0, data.settings.overlays.findIndex((overlay) => overlay.items.some((item) => key === itemKey(item.id))));
 }
 
 function Window({ data }: { data: WindowData }) {
@@ -247,7 +230,7 @@ function Window({ data }: { data: WindowData }) {
     closeList();
     focusTo(size ? sizeRow : narrow ? 'pane' : key);
   };
-  // The title bar's Restart to update, and a menu's, which the overlay hands the open window.
+  // A menu's Restart to update reaches the page as a pick, so it restarts from where the window is, as the title bar's does.
   const restart = (): void => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort));
   const pointedValue = useDesktop(
     {

@@ -62,7 +62,7 @@ public enum MenuEntry
     /// </summary>
     Busiest,
 
-    /// <summary>Above Exit while About would offer it: what the settings window's Restart to update does (spec 004, R44).</summary>
+    /// <summary>Above Exit while About would offer it: what the settings window's Restart to update does.</summary>
     RestartToUpdate,
 }
 

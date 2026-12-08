@@ -48,8 +48,8 @@ public abstract record WindowMessage;
 public sealed record HistoryAsked : WindowMessage;
 
 /// <summary>
-/// The window's Restart to update: the overlay hands over to the version in place of its own as soon as the window closed,
-/// with no wait for the person to leave.
+/// The window's Restart to update, or a menu's with no window open: the overlay hands over to the version in place of its
+/// own as soon as no window is open, with no wait for the person to leave.
 /// </summary>
 public sealed record RestartAsked : WindowMessage;
 
