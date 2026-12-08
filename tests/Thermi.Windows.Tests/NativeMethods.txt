@@ -47,6 +47,7 @@ CreateProcessAsUser
 SAFER_SCOPEID_USER
 SAFER_LEVELID_NORMALUSER
 SAFER_LEVEL_OPEN
+// A test's timer ended
 KillTimer
 // A test's window without the input methods' own thread
 ImmDisableIME

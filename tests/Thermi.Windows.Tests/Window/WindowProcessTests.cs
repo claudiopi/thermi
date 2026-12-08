@@ -84,10 +84,10 @@ public sealed class WindowProcessTests : IDisposable
         var environment = Environment() with
         {
             DataFolder = Path.GetDirectoryName(_folder.File)!,
-            Box = (_, _, _, _) =>
+            Box = (_, _, _, style) =>
             {
                 mutexFree ??= MutexFree();
-                return MESSAGEBOX_RESULT.IDNO;
+                return style.HasFlag(MESSAGEBOX_STYLE.MB_YESNO) ? MESSAGEBOX_RESULT.IDNO : MESSAGEBOX_RESULT.IDOK;
             },
         };
         environment = refused
