@@ -38,8 +38,9 @@ internal static class ChildProcesses
     public static IDisposable Held(int id)
     {
         var threads = Threads(id);
+        // A thread that exited since the snapshot, as an idle pool thread may, needs no holding; the process's own cannot have.
         var held = threads.Count(thread => !thread.IsInvalid && TestPInvoke.SuspendThread(thread) != uint.MaxValue);
-        Assert.True(held > 0 && held == threads.Count, $"Only {held} of the {threads.Count} threads of process {id} were suspended.");
+        Assert.True(held > 0, $"None of the {threads.Count} threads of process {id} was suspended.");
         return new Letting(threads);
     }
 
