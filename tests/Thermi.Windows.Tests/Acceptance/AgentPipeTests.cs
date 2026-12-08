@@ -1,6 +1,5 @@
 extern alias sensors;
 
-using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -8,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Pipe;
+using Thermi.App.Sensors;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
@@ -126,14 +126,15 @@ public sealed class AgentPipeTests : IDisposable
         using var held = new NamedPipeServerStream(busy, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using var holder = new NamedPipeClientStream(".", busy, PipeDirection.In);
         await Task.WhenAll(held.WaitForConnectionAsync(stop.Token), holder.ConnectAsync(stop.Token));
-        var made = new ConcurrentQueue<ISensorFeed>();
-        var ticking = Refused(made, stop.Token);
+        var made = new Made();
+        var ticking = EndFirstWaits(made, stop.Token);
         var environment = new AgentEnvironment(
             _folder.File,
             () =>
             {
-                var feed = new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new RetriedPipe(_pipe, busy)), _clock);
-                made.Enqueue(feed);
+                var reader = new FakeTimeProvider();
+                var feed = new SystemFeed(new SensorClient(reader, NullLogger.Instance, new RetriedPipe(_pipe, busy)), _clock);
+                made.Add(feed, reader);
                 return feed;
             },
             new StartWithWindows(@"Software\thermi-tests\unused", @"Software\thermi-tests\unused", "thermi.exe"),
@@ -163,20 +164,56 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    // The agents' clock ends each call's wait for its first snapshot at once, once the first try of that call's feed ended:
-    // a clock that ran on its own would end the pipe's two seconds to answer first, on a PC slow to run the connect, and
-    // the call would take a service that never answered for a stopped one.
-    private async Task Refused(ConcurrentQueue<ISensorFeed> made, CancellationToken stop)
+    // Once the last call's feed failed its first try, its reader's own clock starts its next try, and the call's clock ends
+    // the call's wait for a first snapshot, at every turn, as the call may not wait yet. A clock that ran on its own would
+    // end the pipe's two seconds to answer first, on a PC slow to run the connect, and the call would take a service that
+    // never answered for a stopped one; on one clock, a jump that came before the call's wait would leave it waiting for good.
+    private async Task EndFirstWaits(Made made, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            if (made.TryPeek(out var feed) && feed.State == ServiceState.Stopped)
-            {
-                made.TryDequeue(out _);
-                _clock.Advance(AgentSamples.FirstWait);
-            }
-
+            made.EndFirstWait(_clock);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>The feeds the calls made, each with its reader's clock, and whether the last one failed its first try.</summary>
+    private sealed class Made
+    {
+        private readonly Lock _lock = new();
+        private (ISensorFeed Feed, FakeTimeProvider Clock)? _last;
+        private bool _failed;
+
+        public void Add(ISensorFeed feed, FakeTimeProvider clock)
+        {
+            lock (_lock)
+            {
+                _last = (feed, clock);
+                _failed = false;
+            }
+        }
+
+        // Under the lock a call's feed is made in, so no jump ends the wait of a call whose feed has yet to fail.
+        public void EndFirstWait(FakeTimeProvider calls)
+        {
+            lock (_lock)
+            {
+                if (_last is not { } last)
+                {
+                    return;
+                }
+
+                if (!_failed && last.Feed.State == ServiceState.Stopped)
+                {
+                    _failed = true;
+                    last.Clock.Advance(SensorReader.Retry);
+                }
+
+                if (_failed)
+                {
+                    calls.Advance(AgentSamples.FirstWait);
+                }
+            }
         }
     }
 
