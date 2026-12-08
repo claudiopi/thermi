@@ -152,6 +152,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
 
     public bool OverlayRunning() => _overlay.Running;
 
+    /// <summary>The game the running overlay picked, as <see cref="OverlayLink.Game"/> says, from any thread.</summary>
+    public int? Game() => _overlay.Game();
+
     public void RestHotkeys(bool rest)
     {
         // The overlay's hotkeys are the desktop's own on Linux, which a field of the page does not take while it listens.
