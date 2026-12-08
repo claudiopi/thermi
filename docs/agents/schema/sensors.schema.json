@@ -92,6 +92,7 @@
                     "frames-need-newer-kernel",
                     "frames-need-layer",
                     "frames-from-console",
+                    "frames-need-sign-in",
                     "no-lows",
                     "ping-off",
                     "ping-timed-out",

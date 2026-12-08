@@ -77,6 +77,9 @@ public enum NoValue
     /// <summary>The game's sensors from a <c>thermi-sensors --console</c> of a person's own on Linux, which reads no frames.</summary>
     FramesFromConsole,
 
+    /// <summary>The game's sensors on GNOME while its Shell runs thermi's extension of an earlier protocol, until the next sign-in.</summary>
+    FramesNeedSignIn,
+
     /// <summary>The game's lows from a service of an earlier version, which reads FPS but sends no lows.</summary>
     NoLows,
 
@@ -383,6 +386,7 @@ public static class SensorCatalog
         [GameSensors.OldKernel] = NoValue.FramesNeedNewerKernel,
         [GameSensors.NoLayer] = NoValue.FramesNeedLayer,
         [GameSensors.Console] = NoValue.FramesFromConsole,
+        [GameSensors.SignInAgain] = NoValue.FramesNeedSignIn,
         [GameSensors.NoLows] = NoValue.NoLows,
     };
 

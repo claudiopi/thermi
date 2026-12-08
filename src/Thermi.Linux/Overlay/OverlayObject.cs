@@ -9,7 +9,10 @@ namespace Thermi.Linux.Overlay;
 /// <param name="State">What it tells agents.</param>
 /// <param name="Heard">A message of the settings window's, Core's payload in base64, and who on the bus sent it.</param>
 /// <param name="Launch">Another start of thermi's ask, with the token the desktop gave that start, or empty.</param>
-/// <param name="Game">The process of the game it picked, or null for none.</param>
+/// <param name="Game">
+/// The process of the game it picked, or below 0 why the desktop tells no window in front
+/// (<see cref="App.Sensors.GameFeed.Answer"/>), or null for none.
+/// </param>
 internal sealed record OverlayAnswers(
     Func<long> HotkeyStatus, Func<OverlayState> State, Action<string, string> Heard, Action<string, LaunchAsk> Launch, Func<int?> Game);
 

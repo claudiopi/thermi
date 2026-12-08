@@ -16,6 +16,8 @@ internal sealed class X11FrontApps(Gdk.Display display, AppProcesses processes) 
 {
     private IReadOnlyList<XClient> _clients = [];
 
+    public FrameBlock? Blocked => null;
+
     public FrontWindow? Front()
     {
         var (active, stacked) = XWindows.Clients(display);

@@ -47,6 +47,8 @@ internal abstract class ToldApps(AppProcesses processes) : IFrontApps
 
     public AppName NameOf(FrameRate rate) => processes.NameOf(rate, process => _windows.Any(window => window.Process == process));
 
+    public virtual FrameBlock? Blocked => null;
+
     protected abstract void Ask();
 }
 

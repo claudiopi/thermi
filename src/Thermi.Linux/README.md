@@ -17,7 +17,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
 | `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
-| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. |
+| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. Below 0, why the desktop tells no window, as GNOME's extension of an earlier protocol until the next sign-in. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
