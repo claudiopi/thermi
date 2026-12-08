@@ -74,7 +74,12 @@ internal sealed partial class OverlayMenu(OverlayParts parts, Action exit, IRead
         var config = Settings.Config;
         var shown = overlay < Math.Min(config.Overlays.Count, overlays.Count) ? overlay : null;
         var (now, place) = MenuChoices.Now(Settings, parts.Gestures, parts.Visibility.HideOverlays, service, parts.Culture, known, shown);
-        var state = now with { Screens = screens().Screens, CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null };
+        var state = now with
+        {
+            Screens = screens().Screens,
+            CanCopy = shown is { } on && overlays[surface ?? on].Painted is not null,
+            Restart = parts.Restart.Offered(),
+        };
         var menu = shown is { } at ? Menus.OfOverlay(config, at, state, item, fromTray) : Menus.Thermis(config, state);
         var (all, rows) = Flattened(menu, place, keys: !fromTray && parts.MarksAccessKeys);
         return new ShownMenu(all, rows, shown);
@@ -153,6 +158,10 @@ internal sealed partial class OverlayMenu(OverlayParts parts, Action exit, IRead
         else if (entry == MenuEntry.CopyImage && (_choosing ?? overlay) is var surface && surface < overlays.Count && overlays[surface].Png() is { } png)
         {
             _ = parts.Call(parts.Surfaces.Copy(png));
+        }
+        else if (entry == MenuEntry.RestartToUpdate)
+        {
+            parts.Restart.Run();
         }
     }
 

@@ -1,0 +1,21 @@
+import type { DesktopPick, ProgramSort } from '../bridge/bridge.g';
+import type { WindowData } from '../bridge/useWindow';
+import { itemKey, processesKey, settingsKey } from '../list/rows';
+
+/** Where the window is, which the one that comes back after Restart to update opens on: About for the settings' page. */
+export function placeOf(data: WindowData, key: string, sort: ProgramSort): DesktopPick {
+  if (key === settingsKey || key === processesKey) {
+    return { overlay: 0, item: null, how: key === settingsKey ? 'about' : sort === 'memory' ? 'processes-by-memory' : 'processes-by-cpu' };
+  }
+  const item = key.startsWith(itemKey('')) ? key.slice(itemKey('').length) : null;
+  return { overlay: overlayOfRow(data, key), item, how: 'double-click' };
+}
+
+/** The overlay of the selected row, which the catalog adds to unless its picker says otherwise. */
+export function overlayOfRow(data: WindowData, key: string): number {
+  const own = /^[op]:(\d+)/.exec(key);
+  if (own !== null) {
+    return Number(own[1]);
+  }
+  return Math.max(0, data.settings.overlays.findIndex((overlay) => overlay.items.some((item) => key === itemKey(item.id))));
+}

@@ -55,6 +55,10 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
         {
             parts.Actions.Busiest(Window);
         }
+        else if (entry == MenuEntry.RestartToUpdate)
+        {
+            parts.Restart.Run();
+        }
         else if ((Window ?? overlay) is var window && window < parts.Overlays.Count && parts.Overlays[window].Picture() is { } picture)
         {
             using (picture)
