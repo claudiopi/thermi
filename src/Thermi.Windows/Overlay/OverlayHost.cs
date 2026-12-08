@@ -112,6 +112,9 @@ internal sealed partial class OverlayHost : IDisposable
     /// <summary>Windows woke from sleep or hibernation: the sensors are read again at once.</summary>
     internal Action Resumed { get; init; } = () => { };
 
+    /// <summary>The menus' Restart to update where no window takes it: About's line for this overlay, and its hand-over.</summary>
+    internal App.Gestures.UpdateRestart Restart { get; init; } = App.Gestures.UpdateRestart.None;
+
     /// <summary>Each message from the window, decoded, on the window's thread, after the host has acted on it.</summary>
     internal Action<WindowMessage>? Received { get => _link.Received; init => _link.Received = value; }
 
@@ -135,7 +138,12 @@ internal sealed partial class OverlayHost : IDisposable
         _hotkeys = new HotkeyRegistry(Hwnd);
         _hotkeys.Register(_settings.Config.Hotkeys);
         WatchSight();
-        Tray = new ThermiTray(new TrayParts(Hwnd, _settings, _visibility, _overlays, _actions, _environment, Service), _log);
+        Tray = new ThermiTray(
+            new TrayParts(Hwnd, _settings, _visibility, _overlays, _actions, _environment, Service)
+            {
+                Restart = new App.Gestures.UpdateRestart(Restart.Offered, () => _link.Restart(Restart.Run)),
+            },
+            _log);
         _link.Start(FirstStart);
 
         // The overlays show once the file is read, so they never show the defaults in place of the user's settings; those
@@ -353,39 +361,6 @@ internal sealed partial class OverlayHost : IDisposable
         Tray?.Critical(config, snapshot, _fullScreen);
         _readAt = _actions.Time.GetTimestamp();
         RequestPaint();
-    }
-
-    private void Repaint()
-    {
-        if (!_settings.Loaded || !Seen)
-        {
-            return;
-        }
-
-        var config = _settings.Config;
-        var screens = _desktop.Screens();
-        var scene = Scene(config, screens);
-        var windows = scene.View;
-        OnePerWindow(windows);
-
-        var editing = _link.Editing(config.Overlays.Count);
-        var (fullScreen, remote) = Covered(windows.Config, screens);
-        var shown = _visibility.Decide(windows.Config, fullScreen, remote);
-        for (var at = 0; at < _overlays.Count; at++)
-        {
-            if (shown[at] == OverlayShown.Shown)
-            {
-                _overlays[at].Marks = _link.Marks(windows.Shown[at].Overlay, editing, windows.Config.Overlays[at], scene.LightTaskbar, scene.Accent);
-                _overlays[at].Repaint(scene);
-            }
-            else
-            {
-                _overlays[at].Hide();
-            }
-        }
-
-        Tray?.Refresh(new TrayState(scene, _link.WindowOpen));
-        _log.Painted();
     }
 
     private OverlayScene Scene(Core.Settings.ThermiConfig config, IReadOnlyList<Screen> screens) =>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Thermi.App.Gestures;
 using Thermi.Core.Install;
 using Thermi.Core.Messages;
 using Thermi.Core.Updates;
@@ -15,7 +16,7 @@ namespace Thermi.Windows.Updates;
 /// <summary>
 /// The overlay's side of updates (docs/adr/0008-updates.md), once a second on a timer of its own. While the service has a
 /// version ready, a quiet session tells it so with code 128. Once the service runs another version, the overlay switches
-/// itself at its own quiet moment, or at once after the window's Restart to update, once the fixed launcher starts that
+/// itself at its own quiet moment, or at once after the window's or a menu's Restart to update, once the fixed launcher starts that
 /// version: it closes as its tray's "Exit thermi" does, lets go of its single-instance mutex, starts the launcher, and is
 /// done once the new overlay's host window shows;
 /// past 60 of its ticks it ends that process, runs its overlay again and leaves that version alone. A per-user overlay
@@ -38,20 +39,30 @@ internal sealed class OverlayUpdates(Func<SessionFacts> facts, Action close, Tim
     private string? _perUser;
     private bool _looked;
 
-    // The window's Restart to update, heard on the overlay's thread and taken by the next tick, and the version it asked for,
+    // The window's or a menu's Restart to update, heard on the overlay's thread and taken by the next tick, and the version it asked for,
     // which alone hands over without the person's leaving.
     private int _asked;
     private ReleaseVersion? _restartTo;
 
     public ReleaseVersion? Leaving { get; private set; }
 
-    /// <summary>The window's Restart to update, which the next tick turns into the version to hand over to as soon as the window closed.</summary>
+    /// <summary>The window's or a menu's Restart to update, which the next tick turns into the version to hand over to as soon as no window is open.</summary>
     public void Heard(WindowMessage message)
     {
         if (message is RestartAsked)
         {
             Interlocked.Exchange(ref _asked, 1);
         }
+    }
+
+    /// <summary>
+    /// The menus' Restart to update where no window takes it: About's line for this overlay's version, and About's restart,
+    /// which asks the service as About's does and this overlay in place of the window's message.
+    /// </summary>
+    public UpdateRestart MenuRestart()
+    {
+        var about = new WindowUpdates(time, log, UpdatesReach.OfOverlay(() => Heard(new RestartAsked())));
+        return new UpdateRestart(() => about.Line().Restart, () => about.Restart());
     }
 
     public void Tick()

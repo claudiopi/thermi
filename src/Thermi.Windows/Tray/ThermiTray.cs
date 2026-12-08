@@ -27,7 +27,10 @@ internal sealed record TrayParts(
     IReadOnlyList<OverlayWindow> Overlays,
     OverlayActions Actions,
     HostEnvironment Environment,
-    Func<ServiceState> Service);
+    Func<ServiceState> Service)
+{
+    public UpdateRestart Restart { get; init; } = UpdateRestart.None;
+}
 
 /// <summary>
 /// thermi's icon and the items' icons, in the host's process: their refresh with thermi's mark, the notices from
@@ -188,7 +191,7 @@ internal sealed class ThermiTray(TrayParts parts, ILogger log) : IDisposable
     internal (IReadOnlyList<MenuRow> Rows, MenuPlace Place) RowsOf(int? overlay, bool fromTray = false, string? item = null)
     {
         var (now, place) = MenuChoices.Now(Settings, Actions.Gestures, parts.Visibility.HideOverlays, parts.Service(), Actions.Culture, _known, overlay);
-        var state = now with { Screens = _screens };
+        var state = now with { Screens = _screens, Restart = parts.Restart.Offered() };
         var rows = overlay is { } shown ? Menus.OfOverlay(place.Config, shown, state, item, fromTray) : Menus.Thermis(place.Config, state);
         return (rows, place);
     }
