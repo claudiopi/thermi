@@ -1,5 +1,6 @@
 extern alias sensors;
 
+using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -121,10 +122,16 @@ public sealed class AgentPipeTests : IDisposable
             _pipe, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, system);
         using var stop = new CancellationTokenSource();
         var listening = server.WaitForConnectionAsync(stop.Token);
-        var ticking = Seconds(stop.Token);
+        var made = new ConcurrentQueue<ISensorFeed>();
+        var ticking = Refused(made, stop.Token);
         var environment = new AgentEnvironment(
             _folder.File,
-            () => new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new FixedPipe(_pipe, _ => true)), _clock),
+            () =>
+            {
+                var feed = new SystemFeed(new SensorClient(_clock, NullLogger.Instance, new FixedPipe(_pipe, _ => true)), _clock);
+                made.Enqueue(feed);
+                return feed;
+            },
             new StartWithWindows(@"Software\thermi-tests\unused", @"Software\thermi-tests\unused", "thermi.exe"),
             NullLogger.Instance)
         {
@@ -152,12 +159,19 @@ public sealed class AgentPipeTests : IDisposable
         }
     }
 
-    // The agents' clock, a second each few milliseconds, so a read's wait for its first snapshot ends soon.
-    private async Task Seconds(CancellationToken stop)
+    // The agents' clock ends each call's wait for its first snapshot at once, but only after the pipe refused that call's
+    // feed: a clock that ran on its own would end the pipe's two seconds to answer first, on a PC slow to run the connect,
+    // and the call would take a service that never answered for a stopped one.
+    private async Task Refused(ConcurrentQueue<ISensorFeed> made, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
-            _clock.Advance(TimeSpan.FromSeconds(1));
+            if (made.TryPeek(out var feed) && feed.PipeDenied)
+            {
+                made.TryDequeue(out _);
+                _clock.Advance(AgentSamples.FirstWait);
+            }
+
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
