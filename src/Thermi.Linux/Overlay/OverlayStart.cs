@@ -12,6 +12,7 @@ using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Frames;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Hyprland;
 using Thermi.Linux.Kwin;
 using Thermi.Linux.Logging;
 using Thermi.Linux.Overlay.Link;
@@ -61,6 +62,8 @@ internal static class OverlayStart
             SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
             SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
             SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
+            // Hyprland's is found only while it runs, and a SWAYSOCK systemd kept from a Sway on another seat may remain.
+            SurfaceKind.Layer when HyprlandApps.Find() is { } hyprland => new HyprlandApps(hyprland, processes, trace.Time, log),
             SurfaceKind.Layer when SwayApps.Find() is { } sway => new SwayApps(sway, processes, trace.Time, log),
             SurfaceKind.X11 or SurfaceKind.Layer or SurfaceKind.None or SurfaceKind.NoLayerShell or SurfaceKind.NoDisplay => null,
             _ => null,
