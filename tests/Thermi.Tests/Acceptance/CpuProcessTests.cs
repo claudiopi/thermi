@@ -57,7 +57,8 @@ public sealed class CpuProcessTests
     // A script of a CPU's child on the counter, a second a step: "rN" N seconds each with a read of the CPU and a line,
     // "lN" each with a line whose CPU keeps its last stamp, or none before a read, "bN" each with a line that lists no CPU,
     // "tN" each with no line, "+N" N seconds with no tick of the host's, as in a sleep; "ended", "stuck" and "fault" a death
-    // by its exit code: the host's end, the child's own past its read limit, and a fault; "read" a line read. What the seconds leave is whether the child is dead by their end; what a death leaves, the next one's rest.
+    // by its exit code: the host's end, the child's own past its read limit, and a fault; "read" a line read. What the
+    // seconds leave is whether the child is dead by their end; what a death leaves, the next one's rest.
     [Theory] // Rows: each a way the silence counts, its limit's boundary, a late tick, and each death's rest and cap
     [InlineData("r100 l70 l1", "alive alive dead")]
     [InlineData("l70 l1", "alive dead")]
