@@ -81,7 +81,7 @@
     {
       "id": "A12",
       "covers": ["R3", "R26"],
-      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi ships does, when it holds fans for a table of (an NCT6687D, one header of a Gigabyte board with its second controller, a Gigabyte board after a crash then Give control back to the board), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, and after the crash every header runs at 100 % until the give-back writes each to the board's smart mode, turns the controller on and thermi holds none.",
+      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, one header of a Gigabyte board with its second controller, the service's crash and restart in the same boot, the restart where the saved state cannot be written, Give control back to the board), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, the restart gives the controller and each header back to the board as they were before the first hold, and where it cannot, every header runs at 100 % until the give-back lands.",
       "check": "GigabyteAndMsiBoardsGoBackToTheBoard",
       "passes": false
     },

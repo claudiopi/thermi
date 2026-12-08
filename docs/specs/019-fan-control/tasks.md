@@ -7,7 +7,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B1. Red first
 
 - [ ] T1. LibreHardwareMonitor 0.9.7, which gives the NCT668x chips back: a decision of its own, as ADR 0025 asks, with the settings' migration of the sensor ids it renames, its PawnIO module checked against the driver ADR 0010 pins, pinned exactly and kept from Renovate; A12's MSI row waits for it (R3).
-- [ ] T2. Upstream to LibreHardwareMonitor: a public way to read whether a Gigabyte board's second fan controller is on, and to write each header back to the board's smart mode and turn it on, whatever a crashed process left; Gigabyte's fan control ships with the first release on nuget.org that has it, and A12's Gigabyte rows wait for it (R26).
+- [ ] T2. Gigabyte's way back after a crash, A12's Gigabyte rows: the controller's state and each header's mode kept in the mark and written back into LibreHardwareMonitor's saved values by reflection on the pinned version, both of its controller kinds, checked against its code and the board's chips; and upstream, a public way to read the controller's state and give it back, which replaces the reflection from its first release on nuget.org (R26).
 
 - [ ] T3. The recordings: each test PC's fans and controls answering `thermi cpu-load`, with the controls' duty as read, no name of a person or PC; and the acceptance tests, skipped until their code lands (R1–R26).
 
