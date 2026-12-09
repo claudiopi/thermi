@@ -179,12 +179,12 @@ describe('the list', () => {
 
   const three = settings(overlay('A', ...ids('a', 'b', 'c')), overlay('B', ...ids('d', 'e')), overlay('C', ...ids('f')));
 
-  // Rows: the next item, the one before, the overlay, and settings once nothing is left, each a line of its own.
+  // Rows: the next item, the one before, the overlay, and the first overlay for an item already gone, each a line of its own.
   test.each([
     { id: 'a', selected: 'i:b' },
     { id: 'e', selected: 'i:d' },
     { id: 'f', selected: 'o:2' },
-    { id: 'gone', selected: 'settings' },
+    { id: 'gone', selected: 'o:0' },
   ])('selects $selected once $id goes', ({ id, selected }) => {
     expect(afterRemoving(three, id)).toBe(selected);
   });
