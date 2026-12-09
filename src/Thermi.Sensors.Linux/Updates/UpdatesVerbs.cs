@@ -1,4 +1,5 @@
 using Thermi.Core.Updates.Choice;
+using Thermi.Sensors.Linux.Serving;
 
 namespace Thermi.Sensors.Linux.Updates;
 
@@ -11,6 +12,9 @@ namespace Thermi.Sensors.Linux.Updates;
 /// </summary>
 internal static class UpdatesVerbs
 {
+    /// <summary>The verbs it takes, and no other.</summary>
+    public static readonly string[] Verbs = ["on", "off", "beta", "stable"];
+
     public static async Task<int> RunAsync(string verb, TextWriter error)
     {
         if (!Environment.IsPrivilegedProcess)
@@ -25,6 +29,12 @@ internal static class UpdatesVerbs
     /// <summary>The verb on the files under <paramref name="root"/>, the system's own where it is empty.</summary>
     internal static async Task<int> ApplyAsync(string verb, string root, TextWriter error)
     {
+        if (!Verbs.Contains(verb, StringComparer.Ordinal))
+        {
+            await error.WriteLineAsync($"updates takes one of {string.Join(", ", Verbs)}, not {verb}.");
+            return 2;
+        }
+
         var (apt, dnf) = (root + RepositoryFile.AptPath, root + RepositoryFile.DnfPath);
         try
         {
@@ -59,19 +69,12 @@ internal static class UpdatesVerbs
 
     private static string? Text(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
 
-    // Swapped in whole, with the file's own mode, so apt or dnf reading it meanwhile never sees half of it.
     private static void Write(string path, string was, string text)
     {
-        if (text == was)
+        if (text != was)
         {
-            return;
+            RootFile.Replace(path, text, File.GetUnixFileMode(path));
         }
-
-        var next = path + ".new";
-        File.Delete(next);
-        File.WriteAllText(next, text);
-        File.SetUnixFileMode(next, File.GetUnixFileMode(path));
-        File.Move(next, path, overwrite: true);
     }
 
     private static void KeepDropIn(string path, bool on)
@@ -82,8 +85,7 @@ internal static class UpdatesVerbs
         }
         else if (!File.Exists(path))
         {
-            File.WriteAllText(path, RepositoryFile.DropIn);
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+            RootFile.Replace(path, RepositoryFile.DropIn, RootFile.Readable);
         }
     }
 }

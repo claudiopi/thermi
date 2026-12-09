@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Bridge;
 using Thermi.Core.Updates.Choice;
 using Thermi.Linux.Updates;
+using Thermi.Sensors.Linux.Serving;
 using Thermi.Sensors.Linux.Updates;
 
 namespace Thermi.Linux.Tests.Acceptance;
@@ -18,7 +19,8 @@ public sealed partial class UpdatesSwitchTests
 
     // A8. pkexec as polkit leaves it after each prompt: the program run once a password is given, which the test then runs
     // as root would, on a tree of its own; the prompt dismissed, 126; refused, 127; and no agent to show it, 127 too, which
-    // only pkexec's stderr tells apart. Each row also hands the verb an argument it does not take.
+    // only pkexec's stderr tells apart. Each row also hands the verb an argument it does not take, which its command line
+    // refuses, and which the verb itself, run as root on the tree, refuses too, writing nothing.
     [Theory(Timeout = Bound.Test)]
     [InlineData(0, "", UpdatesChange.Done, "sideways")]
     [InlineData(126, "", UpdatesChange.Cancelled, "")]
@@ -41,8 +43,8 @@ public sealed partial class UpdatesSwitchTests
             }
 
             var before = await File.ReadAllTextAsync(root.FullName + RepositoryFile.AptPath, cancel);
-            var otherExit = await Thermi.Sensors.Linux.Program.RunAsync(
-                ["updates", .. other.Split(' ', StringSplitOptions.RemoveEmptyEntries)], TimeProvider.System, TextWriter.Null, TextWriter.Null, cancel);
+            var parsed = SensorCommands.Parse(["updates", .. other.Split(' ', StringSplitOptions.RemoveEmptyEntries)], out var errors);
+            var otherExit = await UpdatesVerbs.ApplyAsync(other, root.FullName, TextWriter.Null);
             var after = updates.Switch();
             var done = answer == UpdatesChange.Done;
             string[] runs = done ? [$"{SystemUpdates.Verbs} updates beta", $"{SystemUpdates.Verbs} updates off"] : [];
@@ -50,6 +52,8 @@ public sealed partial class UpdatesSwitchTests
             Assert.Equal(
                 (answer, answer, !done, done, !done),
                 (changes.Item1, changes.Item2, after.On, after.Channel?.Beta == true, File.Exists(root.FullName + RepositoryFile.DropInPath)));
+            Assert.Null(parsed);
+            Assert.NotEmpty(errors);
             Assert.DoesNotContain(otherExit, (int[])[0, 126, 127]);
             Assert.Equal(before, await File.ReadAllTextAsync(root.FullName + RepositoryFile.AptPath, cancel));
         }

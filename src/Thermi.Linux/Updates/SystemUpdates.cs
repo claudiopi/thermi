@@ -27,10 +27,14 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
     public UpdatesSwitch Switch() => UpdatesSwitch.OnLinux(
         Text(RepositoryFile.AptPath), Text(RepositoryFile.DnfPath), LinuxAbout.FromAur(root), ReleaseAsk.Tells, LinuxAbout.NoticeOff() ? false : null);
 
-    /// <summary>Turns thermi's repository on or off; refused with no prompt where the switch cannot change.</summary>
+    /// <summary>
+    /// Turns thermi's repository on or off; with no prompt, refused where a lock holds the switch, and failed where it only
+    /// tells of a newer version, as no repository is there to turn.
+    /// </summary>
     public Task<UpdatesChange> SetAutoUpdates(bool on) => Switch() switch
     {
-        { Lock: not null } or { NoticeOnly: true } => Task.FromResult(UpdatesChange.Refused),
+        { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
+        { NoticeOnly: true } => Task.FromResult(UpdatesChange.Failed),
         var shown when shown.On == on => Task.FromResult(UpdatesChange.Done),
         _ => ChangeAsync(on ? "on" : "off"),
     };
@@ -46,7 +50,7 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
         _ => ChangeAsync(beta ? "beta" : "stable"),
     };
 
-    public static UpdatesChange Change(int exit, string error) => exit switch
+    private static UpdatesChange Change(int exit, string error) => exit switch
     {
         0 => UpdatesChange.Done,
         Dismissed => UpdatesChange.Cancelled,

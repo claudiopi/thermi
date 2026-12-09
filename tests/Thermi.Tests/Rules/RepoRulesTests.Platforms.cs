@@ -84,15 +84,15 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
         ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
+        ["Thermi.Sensors.Linux/Serving/RootFile.cs"] = "a file under /etc the Linux verbs swap in as root through pkexec, with a Unix mode from its creation",
         ["Thermi.Sensors.Linux/Fans/FanControl.Calibrate.cs"] = "FanControl's calibration and its answers to the fans' socket, beside it",
         ["Thermi.Sensors.Linux/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs of hwmon's pwm files, beside it",
         ["Thermi.Sensors.Linux/Fans/FanLoop.cs"] = "the Linux service's fans' thread, which tells systemd's watchdog each second",
         ["Thermi.Sensors.Linux/Fans/FanPrograms.cs"] = "the fan programs running as systemd's units, from the invocations systemd keeps under /run",
         ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off and calibrate: /etc/thermi/fans and the unit's start at boot, through systemctl",
         ["Thermi.Sensors.Linux/Fans/FansSocket.cs"] = "the fans' Unix socket systemd hands the service, and logind's session of each client",
-        ["Thermi.Sensors.Linux/Updates/UpdatesVerbs.cs"] =
-            "updates on, off, beta and stable: apt's or dnf's repository file and unattended-upgrades' drop-in under /etc, as root",
         ["Thermi.Sensors.Linux/Fans/FansStore.cs"] = "fans.json in the state folder systemd makes the Linux service, with Unix modes only its user reads",
+        ["Thermi.Sensors.Linux/Updates/UpdatesVerbs.cs"] = "the updates verbs: apt's or dnf's repository file and unattended-upgrades' drop-in, as root",
     };
 
     // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
