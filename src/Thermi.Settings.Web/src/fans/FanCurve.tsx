@@ -1,9 +1,8 @@
 import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 import type { CurvePoint, FanRow } from '../bridge/bridge.g';
 import { useText } from '../texts/Texts';
+import { coolest, hottest } from './fanWords';
 
-// The chart's frame: temperatures from 20 to 100 °C across, speeds from 0 to 100 % up.
-const [coolest, hottest] = [20, 100];
 const [width, height, pad] = [600, 200, 28];
 const x = (temperature: number): number => pad + ((temperature - coolest) / (hottest - coolest)) * (width - 2 * pad);
 const y = (duty: number): number => height - pad - (duty / 100) * (height - 2 * pad);

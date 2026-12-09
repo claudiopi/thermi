@@ -1,6 +1,9 @@
 import type { FanMode, FanRow, FansPageView } from '../bridge/bridge.g';
 import type { TextKey } from '../texts/Texts';
 
+/** The temperatures a curve's chart spans, in °C, which a point's temperature stays within. */
+export const [coolest, hottest] = [20, 100];
+
 /** The presets "All fans" and each fan's drop-down offer, in their order. */
 export const presets: readonly FanMode[] = ['auto', 'quiet', 'balanced', 'max'];
 

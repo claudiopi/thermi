@@ -1,9 +1,7 @@
 import type { CurvePoint, FanChoice, FanRow, FansPageView } from '../bridge/bridge.g';
 import { Button, CardRow, Dropdown, Icon, NumberField, Switch } from '../kit';
 import { useText } from '../texts/Texts';
-
-// The chart's temperatures, which a point's temperature stays within.
-const [coolest, hottest] = [20, 100];
+import { coolest, hottest } from './fanWords';
 
 export interface FanAdvancedProps {
   row: FanRow;
