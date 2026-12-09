@@ -5,13 +5,38 @@ $TimestampServer = 'http://time.certum.pl'
 
 $CodeSigning = '1.3.6.1.5.5.7.3.3'
 
-# The code-signing certificate with its key in the user's store whose SHA-256 thumbprint is $Sha256, or with none given
-# the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when there is none.
+# SimplySign's log, a file a local day, where it says each answer of Certum's to a signature, and its line of one refused.
+$SimplySignLogs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SimplySignLog'
+$Refused = 'signRSACert\([^)]*\) error: (\d{3})'
+
+# The code-signing certificate with a key that opens in the user's store whose SHA-256 thumbprint is $Sha256, or with
+# none given the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when
+# there is none.
 function Find-SigningCertificate([string]$Sha256) {
     @(Get-ChildItem Cert:\CurrentUser\My | Where-Object {
             $_.HasPrivateKey -and $_.EnhancedKeyUsageList.ObjectId -contains $CodeSigning -and
-            ($Sha256 ? $_.GetCertHashString('SHA256') -eq $Sha256 : $_.Issuer -match 'Certum')
+            ($Sha256 ? $_.GetCertHashString('SHA256') -eq $Sha256 : $_.Issuer -match 'Certum') -and (Test-SigningKey $_)
         })[0]
+}
+
+# Whether the certificate's key opens. SimplySign Desktop, ended or never started in this session, leaves its certificate
+# in the store naming a key no one serves, and signtool then fails three times with "an unexpected internal error".
+# Silent, so a key on a card no one serves never waits on a dialog.
+function Test-SigningKey($Certificate) {
+    if (-not ('ThermiSigning.Keys' -as [type])) {
+        Add-Type -Namespace ThermiSigning -Name Keys -MemberDefinition (
+            '[DllImport("crypt32.dll")] public static extern bool CryptAcquireCertificatePrivateKey(' +
+            'System.IntPtr certificate, uint flags, System.IntPtr parameters, out System.IntPtr key, out uint keySpec, out bool free);' +
+            '[DllImport("ncrypt.dll")] public static extern int NCryptFreeObject(System.IntPtr handle);' +
+            '[DllImport("advapi32.dll")] public static extern bool CryptReleaseContext(System.IntPtr handle, uint flags);')
+    }
+    $silent, $preferNCrypt, $nCryptKey = 0x40, 0x20000, [uint32]::MaxValue
+    $key, $spec, $free = [IntPtr]::Zero, [uint32]0, $false
+    if (-not [ThermiSigning.Keys]::CryptAcquireCertificatePrivateKey(
+            $Certificate.Handle, $silent -bor $preferNCrypt, [IntPtr]::Zero, [ref]$key, [ref]$spec, [ref]$free)) { return $false }
+    if ($free -and $spec -eq $nCryptKey) { [void][ThermiSigning.Keys]::NCryptFreeObject($key) }
+    elseif ($free) { [void][ThermiSigning.Keys]::CryptReleaseContext($key, 0) }
+    $true
 }
 
 function Get-SignTool {
@@ -23,19 +48,46 @@ function Get-SignTool {
     $tool.FullName
 }
 
+# How many signatures Certum refused in each of SimplySign's logs of today and yesterday, its days local.
+function Get-CertumRefusals([string]$Logs = $SimplySignLogs) {
+    $counts = @{}
+    $now = Get-Date
+    foreach ($day in $now, $now.AddDays(-1)) {
+        $log = Join-Path $Logs ('SimplySign_{0:yyyy_MM_dd}_log.txt' -f $day)
+        # Only to say why signtool failed: a log it cannot read counts as none.
+        if (Test-Path $log) { $counts[$log] = @(Get-Content $log -ErrorAction SilentlyContinue | Select-String $Refused).Count }
+    }
+    $counts
+}
+
+# The HTTP status of a signature Certum refused since $Before, Get-CertumRefusals' counts then; null when it refused none.
+function Get-CertumRefusal([hashtable]$Before, [string]$Logs = $SimplySignLogs) {
+    foreach ($log in (Get-CertumRefusals $Logs).GetEnumerator() | Where-Object { $_.Value -gt [int]$Before[$_.Key] }) {
+        return (@(Get-Content $log.Key -ErrorAction SilentlyContinue | Select-String $Refused)[-1]).Matches[0].Groups[1].Value
+    }
+}
+
 # An empty $Timestamp signs with none, as only a test's own certificate does. A failing timestamp server is tried twice
-# more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp.
+# more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp. A signature Certum
+# refused is never tried again, as each try counts against its quota.
 function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
     $certificate = Find-SigningCertificate $Sha256
-    if (-not $certificate) { throw "The user's store has no code-signing certificate with its key whose SHA-256 thumbprint is $Sha256." }
+    if (-not $certificate) {
+        throw ("The user's store has no code-signing certificate with a key that opens whose SHA-256 thumbprint is ${Sha256}: " +
+            "is SimplySign Desktop logged in, in this session? 'simplysign.ps1 connect' logs it in.")
+    }
     $signtool = Get-SignTool
     $stamp = if ($Timestamp) { '/tr', $Timestamp, '/td', 'sha256' } else { @() }
     # In batches, as a command line holds 32767 characters.
     for ($first = 0; $first -lt $Files.Count; $first += 40) {
         $batch = $Files[$first..([Math]::Min($first + 39, $Files.Count - 1))]
+        $refusals = Get-CertumRefusals
         foreach ($try in 1..3) {
             & $signtool sign /q /sha1 $certificate.Thumbprint /fd sha256 @stamp /d thermi /du 'https://github.com/claudiopi/thermi' @batch
             if ($LASTEXITCODE -eq 0) { break }
+            if ($status = Get-CertumRefusal $refusals) {
+                throw "Certum refused the signature (maintenance, quota or block): see Certum's status. HTTP $status, in SimplySign's log in $SimplySignLogs."
+            }
             if ($try -eq 3) { throw "signtool failed on $($batch -join ', ')." }
             Start-Sleep -Seconds 10
         }
