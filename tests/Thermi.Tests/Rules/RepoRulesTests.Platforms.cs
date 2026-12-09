@@ -13,7 +13,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Windows/Tray/TrayChoices.cs"] = "what a row of the tray's and an overlay's Win32 menus does",
         ["Thermi.Windows/Ui/Views/WindowAgents.cs"] = "the AI agents section's answers from Windows: the machine's and user's PATH, the launcher's folder",
         ["Thermi.Windows/Ui/Web/WindowLinks.cs"] = "opens a file or a link through Windows' Explorer, by its full path",
-        ["Thermi.Windows/Ui/Web/WindowsFans.cs"] = "the fans' pipe of the Windows service, and the elevated mode's verbs behind UAC",
         ["Thermi.Windows/Updates/WindowReopen.cs"] = "when the window Restart to update closed opens again, from the overlay's thermi.exe or its own",
         ["Thermi.Windows/Updates/ThermiPaths.cs"] = "Windows' install layout: Program Files, the per-user folder, the .exe names",
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
@@ -58,6 +57,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Agents/SystemProgram.cs"] =
             "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl, nmcli and find, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",
+        ["Thermi.Linux/Fans/LinuxFans.cs"] = "the Linux service's fans: its socket, as the sensors' is trusted, and its verbs behind polkit's prompt",
         ["Thermi.Linux/Commands/Preview.cs"] = "thermi preview on Linux: the shared preview painted by Linux's Cairo painter, as Windows' paints it with GDI+",
         ["Thermi.Linux/Frames/ToldApps.cs"] = "the windows a Linux desktop tells, as GNOME's extension, KWin's script and Sway's tree tell them",
         ["Thermi.Linux/Gnome/ShellSurfaces.cs"] = "GNOME's surfaces, thermi's Shell extension, spoken to through the link to it on the session's bus",

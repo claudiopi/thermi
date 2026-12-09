@@ -1,8 +1,23 @@
-import type { FanMode, FanRow, FansPageView } from '../bridge/bridge.g';
+import type { CurvePoint, FanMode, FanRow, FansPageView, Part } from '../bridge/bridge.g';
 import type { TextKey } from '../texts/Texts';
 
 /** The temperatures a curve's chart spans, in °C, which a point's temperature stays within. */
 export const [coolest, hottest] = [20, 100];
+
+/** A point's temperature as a drag or a typed one moves it: within the chart, and a degree from each neighbour's. */
+export function between(points: readonly CurvePoint[], at: number, temperature: number): number {
+  const low = at === 0 ? coolest : (points[at - 1]?.temperature ?? coolest) + 1;
+  const high = at === points.length - 1 ? hottest : (points[at + 1]?.temperature ?? hottest) - 1;
+  return Math.round(Math.min(high, Math.max(low, temperature)));
+}
+
+const followsText: Record<Part, TextKey> = {
+  cpu: 'FanText.FollowsCpu',
+  'gpu-core': 'FanText.FollowsGpu',
+  'gpu-hot-spot': 'FanText.FollowsGpu',
+  'gpu-memory': 'FanText.FollowsGpu',
+  board: 'FanText.FollowsBoard',
+};
 
 /** The presets "All fans" and each fan's drop-down offer, in their order. */
 export const presets: readonly FanMode[] = ['auto', 'quiet', 'balanced', 'max'];
@@ -26,7 +41,8 @@ export function saysOf(row: FanRow, view: FansPageView): Said | null {
   if (row.state === 'temperature-lost' || row.state === 'cpu-temperature-lost') return ['FanText.LostLine'];
   if (!view.on) return ['FanText.BoardRuns'];
   if (!row.settable) return ['FanText.BoardUntilCalibrated'];
-  if (row.state === 'held' && row.mode !== 'auto') return ['FanText.Follows', temperature, duty];
+  // A held fan's temperature reads, or it would be given back: what its curve follows is C#'s.
+  if (row.state === 'held' && row.mode !== 'auto') return [followsText[row.follows ?? 'cpu'], temperature, duty];
   return row.state === 'auto' ? ['FanText.BoardRuns'] : ['FanText.AutoHeld', duty];
 }
 

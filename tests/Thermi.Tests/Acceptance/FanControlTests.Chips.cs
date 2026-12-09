@@ -223,7 +223,7 @@ public sealed partial class FanControlTests
         var answered = Encoding.UTF8.GetString(connection.ToArray().AsSpan(sent)).TrimEnd('\n').Split('\n')[^1];
         Assert.InRange(asked, 0, 1);
         Assert.Null(received?.Choice?.Unknown);
-        var taken = received is not null && new FansFile().Took(received, [IntelControl]) is not null;
+        var taken = received is not null && Took(received);
         return received switch
         {
             null => Enum.Parse<FanMessageRefusal>(JsonNode.Parse(answered)!["refused"]!.GetValue<string>(), ignoreCase: true),
@@ -231,6 +231,30 @@ public sealed partial class FanControlTests
             { Choice: { } choice } => (choice.Mode, taken),
             { Kind: FanMessageKind.Full } => ((int)received.Full.TotalMinutes, taken),
             _ => (received.Kind, taken),
+        };
+    }
+
+    // Whether fans.json takes the message as its kind says, for the Intel fan alone offered; "All fans" and "Same" from a
+    // file whose choice of all is Balanced, where the Intel fan has a fixed speed of its own and the empty header, offered
+    // too, is met for the first time: "All fans" leaves the Intel fan's own and gives the new one the choice of all, and
+    // "Same" takes the Intel fan back to Balanced. A fan met first runs the choice of all.
+    private static bool Took(FanMessage message)
+    {
+        var all = new FanChoice { Mode = FanMode.Balanced };
+        var own = new FanChoice { Mode = FanMode.Fixed, Duty = 60 };
+        var file = new FansFile { All = all }.Chose(IntelControl, own);
+        return message.Kind switch
+        {
+            FanMessageKind.All => file.Took(message, [IntelControl, EmptyControl]) is { } took
+                && took.Find(IntelControl) is { Own: true } intel && intel.Choice == own
+                && took.Find(EmptyControl) is { Own: false } met && met.Choice == message.Choice && took.All == message.Choice,
+            FanMessageKind.Same => file.Took(message, [IntelControl]) is { } took
+                && took.Find(IntelControl) is { Own: false } intel && intel.Choice == all,
+            // A pump's mark on a fan met first, not yet calibrated, leaves it running the choice of all.
+            FanMessageKind.Pump => new FansFile { All = all }.Took(message, [IntelControl]) is { } took && took.Find(IntelControl)?.Choice == all,
+            FanMessageKind.Read or FanMessageKind.Set or FanMessageKind.Full or FanMessageKind.GiveBack =>
+                new FansFile().Took(message, [IntelControl]) is not null,
+            _ => false,
         };
     }
 

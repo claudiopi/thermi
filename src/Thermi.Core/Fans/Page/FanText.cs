@@ -81,9 +81,6 @@ public enum FanText
     /// <summary>A fan's drop-down at a fixed speed.</summary>
     FixedSpeed,
 
-    /// <summary>The drop-down's group under a curve or fixed speed of the fan's own.</summary>
-    DropsIt,
-
     /// <summary>Asked before a curve of its own is dropped; {0} names the fan.</summary>
     DropTitle,
 
@@ -99,8 +96,14 @@ public enum FanText
     /// <summary>The drop-down's name for a screen reader; {0} names the fan.</summary>
     FanSpeed,
 
-    /// <summary>A held fan's line: {0} the temperature, {1} its duty.</summary>
-    Follows,
+    /// <summary>A held fan's line while its curve follows the CPU: {0} the temperature, {1} its duty.</summary>
+    FollowsCpu,
+
+    /// <summary>A held fan's line while its curve follows a GPU: {0} the temperature, {1} its duty.</summary>
+    FollowsGpu,
+
+    /// <summary>A held fan's line while its curve follows the board: {0} the temperature, {1} its duty.</summary>
+    FollowsBoard,
 
     /// <summary>A fan on Auto that thermi holds with its board, at {0}.</summary>
     AutoHeld,
@@ -159,9 +162,6 @@ public enum FanText
     /// <summary>The opened row's folded options.</summary>
     Advanced,
 
-    /// <summary>Under Advanced.</summary>
-    AdvancedHint,
-
     /// <summary>The fixed speed's switch and slider.</summary>
     Fixed,
 
@@ -194,9 +194,6 @@ public enum FanText
 
     /// <summary>The safety ramp's area on the curve.</summary>
     SafeLimit,
-
-    /// <summary>The line of the temperature now.</summary>
-    Now,
 
     /// <summary>The calibration's row.</summary>
     Calibration,

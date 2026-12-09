@@ -52,18 +52,16 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
             return FansPage.Of(null, fans?.Blocked ?? FansBlocked.Mac, shown());
         }
 
-        if (FanMessage.Parse(Encoding.UTF8.GetBytes(message.Write())).Message is null)
-        {
-            throw new ArgumentException("The service's door refuses this fans' message.", nameof(message));
-        }
-
-        // A message refused answers no fans, so the page reads them again.
-        var answer = await fans.AskAsync(message);
-        if (answer is null && message.Kind != FanMessageKind.Read)
+        // A message the door would refuse is never sent, and one the service refused answers no fans: either way the page
+        // reads them again, and says the change was refused.
+        var valid = FanMessage.Parse(Encoding.UTF8.GetBytes(message.Write())).Message is not null;
+        var answer = valid ? await fans.AskAsync(message) : null;
+        var refused = answer is null && message.Kind != FanMessageKind.Read;
+        if (refused)
         {
             answer = await fans.AskAsync(Read);
         }
 
-        return FansPage.Of(answer, null, shown(), fans.OffersDriver);
+        return FansPage.Of(answer, null, shown(), fans.OffersDriver) with { Refused = refused && answer is not null };
     }
 }

@@ -3531,9 +3531,6 @@
   <data name="FanText.FixedSpeed" xml:space="preserve">
     <value>Velocidad fija, {0} %</value>
   </data>
-  <data name="FanText.DropsIt" xml:space="preserve">
-    <value>Elegir una la descarta</value>
-  </data>
   <data name="FanText.DropTitle" xml:space="preserve">
     <value>¿Descartar la curva de {0}?</value>
   </data>
@@ -3549,8 +3546,14 @@
   <data name="FanText.FanSpeed" xml:space="preserve">
     <value>Velocidad de {0}</value>
   </data>
-  <data name="FanText.Follows" xml:space="preserve">
+  <data name="FanText.FollowsCpu" xml:space="preserve">
     <value>sigue a la CPU {0} · velocidad {1} %</value>
+  </data>
+  <data name="FanText.FollowsGpu" xml:space="preserve">
+    <value>sigue a la GPU {0} · velocidad {1} %</value>
+  </data>
+  <data name="FanText.FollowsBoard" xml:space="preserve">
+    <value>sigue a la placa {0} · velocidad {1} %</value>
   </data>
   <data name="FanText.AutoHeld" xml:space="preserve">
     <value>Auto · velocidad {0} %</value>
@@ -3615,9 +3618,6 @@
   <data name="FanText.Advanced" xml:space="preserve">
     <value>Avanzado</value>
   </data>
-  <data name="FanText.AdvancedHint" xml:space="preserve">
-    <value>Temperatura, velocidad fija, puntos, bomba, calibración</value>
-  </data>
   <data name="FanText.Fixed" xml:space="preserve">
     <value>Velocidad fija</value>
   </data>
@@ -3650,9 +3650,6 @@
   </data>
   <data name="FanText.SafeLimit" xml:space="preserve">
     <value>límite seguro</value>
-  </data>
-  <data name="FanText.Now" xml:space="preserve">
-    <value>ahora {0} · velocidad {1} %</value>
   </data>
   <data name="FanText.Calibration" xml:space="preserve">
     <value>Calibración</value>

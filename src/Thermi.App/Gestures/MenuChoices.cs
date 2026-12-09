@@ -147,7 +147,7 @@ internal static class MenuChoices
         var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings))
         {
             Released = ReleaseWatch.Shown,
-            Fans = known?.Sensors.Any(IsFan) == true,
+            Fans = known?.Sensors.Any(SensorMap.IsFan) == true,
             FanItems = known is not null && overlay is { } at && at < config.Overlays.Count
                 ? FanItems(config.Overlays[at], known)
                 : new Dictionary<string, string>(),
@@ -157,17 +157,15 @@ internal static class MenuChoices
         return (state, place);
     }
 
-    private static bool IsFan(RawSensor sensor) => SensorMap.KindOf(sensor) is SensorKind.Fan or SensorKind.Control;
-
-    // Each item that reads a fan, its speed or its duty, as its own sensor or its metric's, with that sensor's id.
-    private static Dictionary<string, string> FanItems(OverlayConfig overlay, Snapshot known)
+    /// <summary>Each item that reads a fan, its speed or its duty, as its own sensor or its metric's, with that sensor's id.</summary>
+    internal static Dictionary<string, string> FanItems(OverlayConfig overlay, Snapshot known)
     {
         var chosen = SensorMap.Chosen(known, overlay);
         var fans = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in overlay.Items)
         {
             var sensor = item.Sensor is { } id ? SensorMap.Find(known, id) : chosen.GetValueOrDefault(item.Metric ?? "");
-            if (sensor is not null && IsFan(sensor))
+            if (sensor is not null && SensorMap.IsFan(sensor))
             {
                 fans[item.Id] = sensor.Id;
             }

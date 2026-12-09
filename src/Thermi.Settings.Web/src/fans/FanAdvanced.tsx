@@ -1,7 +1,7 @@
 import type { CurvePoint, FanChoice, FanRow, FansPageView } from '../bridge/bridge.g';
 import { Button, CardRow, Dropdown, Icon, NumberField, Switch } from '../kit';
 import { useText } from '../texts/Texts';
-import { coolest, hottest } from './fanWords';
+import { between, coolest, hottest } from './fanWords';
 
 export interface FanAdvancedProps {
   row: FanRow;
@@ -12,19 +12,18 @@ export interface FanAdvancedProps {
   onCalibrate: () => void;
 }
 
-/** A point added where the curve's points lie furthest apart, halfway between them. */
-function added(points: readonly CurvePoint[]): CurvePoint[] {
-  let at = points.length - 1;
-  for (let index = 1; index < points.length; index++) {
-    const [before, after] = [points[index - 1], points[index]];
-    const widest = [points[at - 1], points[at]];
-    if (before !== undefined && after !== undefined && widest[0] !== undefined && widest[1] !== undefined
-      && after.temperature - before.temperature > widest[1].temperature - widest[0].temperature) {
-      at = index;
-    }
+/**
+ * A point added where the curve's points lie furthest apart, halfway between them; null where every two are a degree
+ * apart, with no temperature between them for a point of its own.
+ */
+function added(points: readonly CurvePoint[]): CurvePoint[] | null {
+  const gap = (index: number): number => (points[index]?.temperature ?? 0) - (points[index - 1]?.temperature ?? 0);
+  let at = 1;
+  for (let index = 2; index < points.length; index++) {
+    if (gap(index) > gap(at)) at = index;
   }
   const [low, high] = [points[at - 1], points[at]];
-  if (low === undefined || high === undefined) return [...points];
+  if (low === undefined || high === undefined || gap(at) < 2) return null;
   const middle = { temperature: Math.round((low.temperature + high.temperature) / 2), duty: Math.round((low.duty + high.duty) / 2) };
   return [...points.slice(0, at), middle, ...points.slice(at)];
 }
@@ -39,8 +38,10 @@ export function FanAdvanced({ row, view, onChoice, onPump, onCalibrate }: FanAdv
   const fixed = row.own && row.mode === 'fixed';
   const points = row.curve ?? row.shape;
   const curve = (next: CurvePoint[], sources: string[] = [...row.sources]): void => onChoice({ mode: 'curve', points: next, sources });
+  // A typed temperature stays between its neighbours', as a dragged one does.
   const point = (at: number, temperature: number, duty: number): void =>
-    curve(points.map((each, index) => (index === at ? { temperature, duty } : each)));
+    curve(points.map((each, index) => (index === at ? { temperature: between(points, at, temperature), duty } : each)));
+  const more = added(points);
   const degrees = (value: number): string => `${Math.round(value)} °C`;
   return (
     <div className="fan-advanced">
@@ -75,7 +76,7 @@ export function FanAdvanced({ row, view, onChoice, onPump, onCalibrate }: FanAdv
           onChange={(on) => onChoice(on ? { mode: 'fixed', duty: Math.max(Math.round(row.floor), Math.round(row.duty ?? row.floor)) } : null)}
         />
       </CardRow>
-      {!fixed && (
+      {!fixed && row.sources.length > 0 && (
         <CardRow label={t('FanText.Points')} description={t('FanText.PointsHint')} wraps>
           <ol className="fan-points">
             {points.map((each, at) => (
@@ -107,7 +108,7 @@ export function FanAdvanced({ row, view, onChoice, onPump, onCalibrate }: FanAdv
               </li>
             ))}
           </ol>
-          <Button icon={<Icon name="add" />} disabled={points.length >= view.mostPoints} onClick={() => curve(added(points))}>
+          <Button icon={<Icon name="add" />} disabled={more === null || points.length >= view.mostPoints} onClick={() => more !== null && curve(more)}>
             {t('FanText.AddPoint')}
           </Button>
         </CardRow>

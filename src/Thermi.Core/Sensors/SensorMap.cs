@@ -146,6 +146,9 @@ public static class SensorMap
     /// <summary>What the sensor measures, or null for a type thermi does not show.</summary>
     public static SensorKind? KindOf(RawSensor sensor) => KindOfType(sensor.Type);
 
+    /// <summary>Whether the sensor reads a fan, its speed or its duty: where one reports, the Fans page and "Fan speed…" show.</summary>
+    public static bool IsFan(RawSensor sensor) => KindOf(sensor) is SensorKind.Fan or SensorKind.Control;
+
     /// <summary>
     /// What a sensor measures, from its id alone, which the library makes from its device, its type and its index, as
     /// "/lpc/it8689e/0/fan/1": so a meter's type is known while the service is not read. Null for an id of another shape.

@@ -26,7 +26,7 @@ public enum SelectHow
     /// <summary>Restart to update chosen in a menu, which the open window does as its title bar's would, where it is.</summary>
     Restart,
 
-    /// <summary>The Fans page, as the window comes back on it after Restart to update.</summary>
+    /// <summary>The Fans page, as "Fan speed…" in a menu opens it, and as the window comes back on it after Restart to update.</summary>
     Fans,
 }
 

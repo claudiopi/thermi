@@ -1,9 +1,10 @@
-using System.Net.Sockets;
 using Thermi.App.Fans;
+using Thermi.App.Sensors;
 using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Pipe;
 using Thermi.Linux.Agents;
+using Thermi.Linux.Sensors;
 
 namespace Thermi.Linux.Fans;
 
@@ -20,7 +21,7 @@ internal sealed class LinuxFans(TimeProvider time) : IFans
     private const int Dismissed = 126;
     private const int NotAuthorized = 127;
 
-    private readonly FansClient _client = new(ConnectAsync, time);
+    private readonly FansClient _client = new(cancel => ConnectAsync(time, cancel), time);
 
     public FansBlocked? Blocked => null;
 
@@ -43,20 +44,16 @@ internal sealed class LinuxFans(TimeProvider time) : IFans
         _ => throw new ArgumentOutOfRangeException(nameof(ask), ask, "No such change of the fans' switch."),
     };
 
-    private static async Task<Stream> ConnectAsync(CancellationToken cancel)
+    // Trusted as the sensors' socket is: anyone may listen at a path they can write while the service is stopped.
+    private static async Task<Stream> ConnectAsync(TimeProvider time, CancellationToken cancel)
     {
-#pragma warning disable CA2000 // The stream owns the socket once it connects, and a socket that fails is disposed below.
-        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-#pragma warning restore CA2000
-        try
+        var (connection, ours) = await SensorReader.ConnectAsync(FanDoor.SocketPath, SocketFeed.IsService, time, cancel);
+        if (!ours)
         {
-            await socket.ConnectAsync(new UnixDomainSocketEndPoint(FanDoor.SocketPath), cancel);
-            return new NetworkStream(socket, ownsSocket: true);
+            await connection.DisposeAsync();
+            throw new UnauthorizedAccessException("The fans' socket belongs to another program, not to thermi's sensor service.");
         }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
+
+        return connection;
     }
 }

@@ -73,15 +73,18 @@ public static class FansPage
             return [];
         }
 
-        var parts = new[] { PartLimits.Cpu(shown) ?? PartLimits.BoardCpu(shown) }.OfType<PartSensor>()
-            .Concat(PartLimits.Gpus(shown))
-            .Concat(PartLimits.Board(shown));
         return
         [
-            .. parts.Select(part => SensorMap.Find(shown, part.Id)).OfType<RawSensor>().DistinctBy(sensor => sensor.Id)
+            .. Parts(shown).Select(part => SensorMap.Find(shown, part.Id)).OfType<RawSensor>().DistinctBy(sensor => sensor.Id)
                 .Select(sensor => new FanTemperature(sensor.Id, $"{sensor.Hardware} · {sensor.Name}") { Value = SensorMap.ReadingOf(sensor)?.Usable }),
         ];
     }
+
+    // The temperatures a curve may follow: the CPU's, the GPUs' and the board's.
+    private static IEnumerable<PartSensor> Parts(Snapshot shown) =>
+        new[] { PartLimits.Cpu(shown) ?? PartLimits.BoardCpu(shown) }.OfType<PartSensor>()
+            .Concat(PartLimits.Gpus(shown))
+            .Concat(PartLimits.Board(shown));
 
     // The fans a snapshot reads, by their speed's sensor: none set, each only shown.
     private static IReadOnlyList<FanRow> Read(Snapshot? shown) =>
@@ -119,6 +122,7 @@ public static class FansPage
         var floor = fan.Floor ?? (fan.Pump ? FanCurves.PumpFloor : FanCurves.LowestFloor);
         var curve = fan.Curve is { Count: > 0 } points ? Held(points, floor, limit) : null;
         var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : cpu is null ? [] : [cpu.Id];
+        var (temperature, follows) = Hottest(shown, sources);
         return new FanRow(fan.Id, fan.Name)
         {
             Fan = fan.Fan,
@@ -131,9 +135,9 @@ public static class FansPage
             Shape = curve ?? Held(FanCurves.Preset(FanMode.Balanced, limit)!, floor, limit),
             Least = Least(floor, limit),
             Sources = sources,
-            Temperature = Hottest(shown, sources),
+            Temperature = temperature,
+            Follows = follows,
             Floor = floor,
-            Limit = limit,
             State = fan.State,
             Pump = fan.Pump,
             Stalled = fan.Stalled,
@@ -141,12 +145,26 @@ public static class FansPage
         };
     }
 
-    private static double? Hottest(Snapshot? shown, IReadOnlyList<string> sources) =>
-        shown is null
-            ? null
-            : sources.Select(id => SensorMap.Find(shown, id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null)
-                .OfType<double>()
-                .Select(value => (double?)value)
-                .DefaultIfEmpty(null)
-                .Max();
+    // The hottest of a curve's temperatures, and its part: one a curve may follow by its sensor, else by its device, as a
+    // temperature an agent named.
+    private static (double? Value, Part? Part) Hottest(Snapshot? shown, IReadOnlyList<string> sources)
+    {
+        var read = shown is null
+            ? []
+            : sources.Select(id => SensorMap.Find(shown, id)).OfType<RawSensor>()
+                .Select(sensor => (Sensor: sensor, Value: SensorMap.ReadingOf(sensor)?.Usable))
+                .Where(each => each.Value is not null)
+                .ToList();
+        if (read.Count == 0)
+        {
+            return (null, null);
+        }
+
+        var (sensor, value) = read.MaxBy(each => each.Value);
+        var part = Parts(shown!).FirstOrDefault(part => part.Id == sensor.Id)?.Part
+            ?? (sensor.HardwareType.StartsWith("Gpu", StringComparison.Ordinal) ? Part.GpuCore
+                : sensor.HardwareType == "Cpu" ? Part.Cpu
+                : Part.Board);
+        return (value, part);
+    }
 }

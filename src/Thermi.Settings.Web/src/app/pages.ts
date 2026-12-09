@@ -27,13 +27,8 @@ export interface PageTab {
 /** The title row's tabs. A new page joins here, and the pane draws it by its key. */
 export const pageTabs: readonly PageTab[] = [
   { key: overlaysPage, name: 'UiText.OverlaysPage', icon: 'monitor' },
-  // Only where a fan reports, by its speed or its control: the page sets it, or says why it cannot, as on a Mac.
-  {
-    key: fansKey,
-    name: 'FanText.FansTab',
-    icon: 'fan',
-    shown: (sensors) => sensors.sensors.some((sensor) => sensor.type === 'Fan' || sensor.type === 'Control'),
-  },
+  // Only where a fan reports, as C# tells: the page sets it, or says why it cannot, as on a Mac.
+  { key: fansKey, name: 'FanText.FansTab', icon: 'fan', shown: (sensors) => sensors.fans },
   { key: processesKey, name: 'ProcessText.ProcessesTab', icon: 'processes' },
 ];
 

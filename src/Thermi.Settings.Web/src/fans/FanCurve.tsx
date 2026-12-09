@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 import type { CurvePoint, FanRow } from '../bridge/bridge.g';
 import { useText } from '../texts/Texts';
-import { coolest, hottest } from './fanWords';
+import { between, coolest, hottest } from './fanWords';
 
 const [width, height, pad] = [600, 200, 28];
 const x = (temperature: number): number => pad + ((temperature - coolest) / (hottest - coolest)) * (width - 2 * pad);
@@ -11,8 +11,11 @@ const edge = (temperature: number, point: CurvePoint | undefined): CurvePoint[] 
 
 export interface FanCurveProps {
   row: FanRow;
-  /** Sends the curve once a point is let go or moved by a key: C# answers the curve it then holds, which this draws. */
-  onCurve: (points: CurvePoint[]) => void;
+  /**
+   * Sends the curve once a point is let go or moved by a key: C# answers the curve it then holds, which this draws. Null
+   * where no temperature is known for it to follow, whose curve is only drawn.
+   */
+  onCurve: ((points: CurvePoint[]) => void) | null;
 }
 
 /**
@@ -26,9 +29,7 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
   const points = dragged?.points ?? row.curve ?? row.shape;
   const faded = row.curve === undefined || row.curve === null;
   const moved = (at: number, temperature: number, duty: number): CurvePoint[] => {
-    const low = at === 0 ? coolest : (points[at - 1]?.temperature ?? coolest) + 1;
-    const high = at === points.length - 1 ? hottest : (points[at + 1]?.temperature ?? hottest) - 1;
-    const point = { temperature: Math.round(Math.min(high, Math.max(low, temperature))), duty: Math.round(Math.min(100, Math.max(0, duty))) };
+    const point = { temperature: between(points, at, temperature), duty: Math.round(Math.min(100, Math.max(0, duty))) };
     return points.map((each, index) => (index === at ? point : each));
   };
   const drag = (event: PointerEvent<SVGCircleElement>, at: number): void => {
@@ -46,7 +47,7 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
     const point = points[at];
     if ((dt === 0 && dd === 0) || point === undefined) return;
     event.preventDefault();
-    onCurve(moved(at, point.temperature + dt, point.duty + dd));
+    onCurve?.(moved(at, point.temperature + dt, point.duty + dd));
   };
   const least = row.least;
   const shade = [`${x(coolest)},${y(row.floor)}`, line(least), `${x(hottest)},${y(100)}`, `${x(hottest)},${y(0)}`, `${x(coolest)},${y(0)}`].join(' ');
@@ -63,7 +64,7 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
         <line className="fan-now" x1={x(row.temperature)} x2={x(row.temperature)} y1={y(100)} y2={y(0)} />
       )}
       <polyline className="fan-line" points={line([...edge(coolest, points[0]), ...points, ...edge(hottest, points.at(-1))])} />
-      {points.map((point, at) => (
+      {onCurve !== null && points.map((point, at) => (
         <circle
           // A point keeps its place in the curve, which is what names it.
           key={at}
@@ -85,7 +86,7 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
           }}
           onPointerMove={(event) => drag(event, at)}
           onPointerUp={() => {
-            if (dragged !== null) onCurve(dragged.points);
+            if (dragged !== null) onCurve?.(dragged.points);
             setDragged(null);
           }}
           // A drag the OS takes away sends nothing: the curve goes back to what the service holds.

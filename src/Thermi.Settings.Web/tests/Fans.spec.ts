@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { axeViolations, expect, fakeState, openWindow, test, text, type FansScene } from './fakeBridge';
+import { axeViolations, expect, fakeOf, fakeState, openWindow, test, text, type FansScene } from './fakeBridge';
 
 // Spec 019's page, against the fans the real bridge answers from the oracle's fake service: every state, choice and curve
 // it shows is C#'s.
@@ -82,10 +82,11 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toHaveValue(text('FanText.CustomCurve'));
       const [now, least] = await heldAt(point);
       expect(now).toBe(least);
+      expect((await fakeOf(page)).fansSet).toBe(1);
     },
   },
   {
-    name: "the curve's points moved with the keyboard",
+    name: "the curve's points moved with the keyboard, and a temperature typed past the next point's",
     fans: 'balanced',
     then: async (main, page) => {
       const curve = await openRow(main, fan1);
@@ -99,6 +100,14 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       const speed = curve.getByRole('spinbutton', { name: text('FanText.PointSpeed', 2) });
       await expect(speed).toHaveAttribute('aria-valuenow', String(before + 5));
       expect(await axeViolations(page)).toEqual([]);
+
+      // A temperature typed past the next point's stays a degree under it, as a drag does.
+      const next = Number(await curve.getByRole('spinbutton', { name: text('FanText.PointTemperature', 2) }).getAttribute('aria-valuenow'));
+      const first = curve.getByRole('spinbutton', { name: text('FanText.PointTemperature', 1) });
+      await first.fill(String(next + 10));
+      await first.press('Enter');
+      await expect(first).toHaveAttribute('aria-valuenow', String(next - 1));
+      expect((await fakeOf(page)).fansSet).toBe(2);
     },
   },
 ];

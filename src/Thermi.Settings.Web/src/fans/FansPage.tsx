@@ -61,8 +61,10 @@ function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
     );
   }
   const program = view.program ?? null;
+  // A change C# refused says so, as a prompt refused does.
+  const warning = said ?? (view.refused ? 'FanText.Refused' : null);
   const notice =
-    said !== null ? <InfoBar intent="warning" message={t(said)} />
+    warning !== null ? <InfoBar intent="warning" message={t(warning)} />
     : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
     : view.uncalibrated ? (
       <InfoBar

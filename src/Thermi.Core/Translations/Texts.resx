@@ -3474,9 +3474,6 @@
   <data name="FanText.FixedSpeed" xml:space="preserve">
     <value>Fixed speed, {0} %</value>
   </data>
-  <data name="FanText.DropsIt" xml:space="preserve">
-    <value>Choosing one drops it</value>
-  </data>
   <data name="FanText.DropTitle" xml:space="preserve">
     <value>Drop {0}'s curve?</value>
   </data>
@@ -3492,8 +3489,14 @@
   <data name="FanText.FanSpeed" xml:space="preserve">
     <value>{0}'s speed</value>
   </data>
-  <data name="FanText.Follows" xml:space="preserve">
+  <data name="FanText.FollowsCpu" xml:space="preserve">
     <value>follows the CPU {0} · speed {1} %</value>
+  </data>
+  <data name="FanText.FollowsGpu" xml:space="preserve">
+    <value>follows the GPU {0} · speed {1} %</value>
+  </data>
+  <data name="FanText.FollowsBoard" xml:space="preserve">
+    <value>follows the board {0} · speed {1} %</value>
   </data>
   <data name="FanText.AutoHeld" xml:space="preserve">
     <value>Auto · speed {0} %</value>
@@ -3558,9 +3561,6 @@
   <data name="FanText.Advanced" xml:space="preserve">
     <value>Advanced</value>
   </data>
-  <data name="FanText.AdvancedHint" xml:space="preserve">
-    <value>Temperature, fixed speed, points, pump, calibration</value>
-  </data>
   <data name="FanText.Fixed" xml:space="preserve">
     <value>Fixed speed</value>
   </data>
@@ -3593,9 +3593,6 @@
   </data>
   <data name="FanText.SafeLimit" xml:space="preserve">
     <value>safe limit</value>
-  </data>
-  <data name="FanText.Now" xml:space="preserve">
-    <value>now {0} · speed {1} %</value>
   </data>
   <data name="FanText.Calibration" xml:space="preserve">
     <value>Calibration</value>

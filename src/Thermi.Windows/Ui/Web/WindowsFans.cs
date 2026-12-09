@@ -1,10 +1,12 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 using Thermi.App.Fans;
 using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Pipe;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
+using Thermi.Windows.Overlay;
 
 namespace Thermi.Windows.Ui.Web;
 
@@ -14,7 +16,7 @@ namespace Thermi.Windows.Ui.Web;
 /// </summary>
 internal sealed class WindowsFans(Func<string, Task<int?>> elevate, TimeProvider time) : IFans
 {
-    private readonly FansClient _client = new(ConnectAsync, time);
+    private readonly FansClient _client = new(cancel => ConnectAsync(FanDoor.PipeName, SensorClient.IsTrustedOwner, cancel), time);
 
     public FansBlocked? Blocked => SensorPipes.PerUser ? FansBlocked.PerUserInstall : null;
 
@@ -41,13 +43,20 @@ internal sealed class WindowsFans(Func<string, Task<int?>> elevate, TimeProvider
         };
     }
 
-    private static async Task<Stream> ConnectAsync(CancellationToken cancel)
+    /// <summary>
+    /// The service's fans door, made and trusted as the sensors' pipe is (<see cref="SensorClient.IsTrustedOwner"/>): any
+    /// local user could make a pipe of its name while the service restarts, so one owned by anyone else is refused.
+    /// </summary>
+    internal static async Task<Stream> ConnectAsync(string name, Func<SecurityIdentifier?, bool> trusted, CancellationToken cancel)
     {
-        var pipe = new NamedPipeClientStream(".", FanDoor.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        // Identification: the service learns who asks, as it judges a network logon by its token, but never acts as this user.
+        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         try
         {
             await pipe.ConnectAsync(cancel);
-            return pipe;
+            return trusted(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier)
+                ? pipe
+                : throw new UnauthorizedAccessException("The fans' pipe belongs to another program, not to thermi's sensor service.");
         }
         catch
         {

@@ -159,8 +159,6 @@ export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
 export type FanMode = 'auto' | 'quiet' | 'balanced' | 'max' | 'fixed' | 'curve';
 
-export type FanRefusal = 'laptop' | 'embedded-controller' | 'usb-controller' | 'mac' | 'nvidia-on-linux' | 'not-on-allow-list' | 'library-version' | 'out-of-tree-driver' | 'resource-conflict' | 'ignores-its-duty';
-
 export interface FanRow {
   id: string;
   name: string;
@@ -176,12 +174,11 @@ export interface FanRow {
   least: CurvePoint[];
   sources: string[];
   temperature?: number;
+  follows?: Part;
   floor: number;
-  limit: number;
   state: FanState;
   pump: boolean;
   stalled: boolean;
-  refusal?: FanRefusal;
   settable: boolean;
 }
 
@@ -215,6 +212,7 @@ export interface FansPageView {
   temperatures: FanTemperature[];
   mostPoints: number;
   giveBack: boolean;
+  refused: boolean;
   fans: FanRow[];
 }
 
@@ -410,6 +408,8 @@ export interface OverlayPlace {
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
 
+export type Part = 'cpu' | 'gpu-core' | 'gpu-hot-spot' | 'gpu-memory' | 'board';
+
 export type PillLayout = 'pills' | 'each' | 'one';
 
 export type PillTheme = 'system' | 'dark' | 'light';
@@ -495,6 +495,7 @@ export interface SensorView {
   service: Service;
   sensors: Sensor[];
   taken?: boolean;
+  fans: boolean;
 }
 
 export type Service = 'running' | 'stopped' | 'stale';

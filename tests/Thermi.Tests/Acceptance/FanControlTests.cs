@@ -97,10 +97,21 @@ public sealed partial class FanControlTests
             Assert.InRange(duties.Min(), fan.Floor, 100);
         });
         var sources = held.Fans[0].Choice.Sources ?? [gigabyte ? RyzenCpu : IntelCpu];
+        var hottest = sources.MaxBy(id => Value(shown, id));
         Assert.Equal(sources, page.Fans[0].Sources);
-        Assert.Equal((true, sources.Max(id => Value(shown, id))), (page.Fans[0].Settable, page.Fans[0].Temperature));
-        Assert.All(Page(held.Fans, steps[^1], null).Fans, fan => Assert.Equal((PartLimits.Default, default(double?)), (fan.Limit, fan.Temperature)));
+        Assert.Equal((true, Value(shown, hottest!), PartOf(hottest!)), (page.Fans[0].Settable, page.Fans[0].Temperature, page.Fans[0].Follows));
+        Assert.All(
+            Page(held.Fans, steps[^1], null).Fans,
+            fan => Assert.Equal((PartLimits.Default - FanCurves.RampTo, null), (fan.Least[^1].Temperature, fan.Temperature)));
     }
+
+    // The part a curve's temperature is of, as the page names what the fan follows.
+    private static Part PartOf(string sensor) => sensor switch
+    {
+        GpuCore => Part.GpuCore,
+        IntelCpu or RyzenCpu => Part.Cpu,
+        _ => Part.Board,
+    };
 
     // The settings window's Fans page for the fans held, each offered, as a service answers them at a second's decisions:
     // fans.json marks a fan's stall as it stalls, and a known fan program is named while it runs.

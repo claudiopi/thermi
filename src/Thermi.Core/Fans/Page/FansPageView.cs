@@ -70,6 +70,9 @@ public sealed record FansPageView(bool On)
     /// <summary>A fan of a run that ended without giving it back runs at 100 %: "Give control back to the board" is offered.</summary>
     public bool GiveBack { get; init; }
 
+    /// <summary>The page's last change was refused, by the door's rules or by the service: nothing changed.</summary>
+    public bool Refused { get; init; }
+
     public IReadOnlyList<FanRow> Fans { get; init; } = [];
 }
 
@@ -126,18 +129,16 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>What its curve follows now, in °C, or null where that reads nothing.</summary>
     public double? Temperature { get; init; }
 
-    public double Floor { get; init; }
+    /// <summary>The part whose temperature, the hottest of <see cref="Sources"/>, its curve follows now, or null where none reads.</summary>
+    public Part? Follows { get; init; }
 
-    public double Limit { get; init; }
+    public double Floor { get; init; }
 
     public FanState State { get; init; }
 
     public bool Pump { get; init; }
 
     public bool Stalled { get; init; }
-
-    /// <summary>Why thermi does not set it, or null where it may.</summary>
-    public FanRefusal? Refusal { get; init; }
 
     /// <summary>Whether a person may choose for it now: control on, no fan program, offered, calibrated and trusted.</summary>
     public bool Settable { get; init; }

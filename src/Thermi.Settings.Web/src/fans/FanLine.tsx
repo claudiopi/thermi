@@ -17,25 +17,32 @@ export interface FanLineProps {
   opened?: boolean;
 }
 
+/** What a drag of a preset's curve does: it makes the curve the fan's own, from Balanced's where it has none. */
+function DragHint({ row }: { row: FanRow }) {
+  const t = useText();
+  const faded = row.curve === undefined || row.curve === null;
+  return (
+    <p className="fan-hint">
+      {faded ? `${t('FanText.Faded')} ` : ''}
+      {t('FanText.DragHint')}
+      {row.own ? '' : ` ${t('FanText.DragLeavesAll')}`}
+    </p>
+  );
+}
+
 /** A fan's opened row: why it stalled, its curve with what a drag does, its give-back to the board, and its advanced options. */
 function FanOpen({ id, row, view, onChoice, onPump, onCalibrate }: FanLineProps & { id: string }) {
   const t = useText();
   const [advanced, setAdvanced] = useState(false);
-  const curve = (points: CurvePoint[]): void => onChoice({ mode: 'curve', points, sources: [...row.sources] });
+  // A curve follows a temperature: with none known, Advanced's choice of one comes first.
+  const curve = row.sources.length === 0 ? null : (points: CurvePoint[]): void => onChoice({ mode: 'curve', points, sources: [...row.sources] });
   const settable = row.settable;
-  const faded = row.curve === undefined || row.curve === null;
   return (
     <div className="fan-open" id={id} role="group" aria-label={t('FanText.Curve', row.name)}>
       {row.stalled && <p className="fan-hint">{t('FanText.Stalled', row.name)}</p>}
       {settable && row.mode === 'auto' && <p className="fan-hint">{t('FanText.AutoSays')}</p>}
       {settable && row.mode !== 'fixed' && <FanCurve row={row} onCurve={curve} />}
-      {settable && row.mode !== 'curve' && (
-        <p className="fan-hint">
-          {faded ? `${t('FanText.Faded')} ` : ''}
-          {t('FanText.DragHint')}
-          {row.own ? '' : ` ${t('FanText.DragLeavesAll')}`}
-        </p>
-      )}
+      {settable && curve !== null && row.mode !== 'curve' && <DragHint row={row} />}
       {settable && (
         <div className="fan-actions">
           {row.mode !== 'auto' && <Button onClick={() => onChoice({ mode: 'auto' })}>{t('FanText.GiveFanBack')}</Button>}

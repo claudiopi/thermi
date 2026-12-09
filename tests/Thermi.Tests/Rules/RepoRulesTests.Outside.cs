@@ -51,7 +51,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Frames/FramesSocket.cs"] = "the abstract Unix socket thermi's Vulkan layer tells, which only this PC reaches",
         ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "a Unix socket never connected, asked whether the kernel tells a peer's pidfd",
         ["Thermi.Sensors.Linux/Serving/Systemd.cs"] = "the sensor service's Unix socket as systemd hands it, which only this PC reaches",
-        ["Thermi.Linux/Fans/LinuxFans.cs"] = "the Unix socket of the sensor service's fans on this PC, for the settings window, which reaches no network",
         ["Thermi.MacOS/Link/LinkSockets.cs"] = "the Unix sockets of the overlay and its window, in the person's temporary folder, which only this Mac reaches",
         ["Thermi.Sensors.MacOS/Updates/ServiceProbe.cs"] = "the Unix socket of a new app's service in the update folder, which only this Mac reaches",
         ["Thermi.Sensors.MacOS/Program.cs"] = "the sensor service's Unix socket as launchd hands it, or its own for --console, which only this Mac reaches",
