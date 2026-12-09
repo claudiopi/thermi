@@ -6,7 +6,8 @@ namespace Thermi.Cli.Commands;
 
 /// <summary>
 /// <c>top</c> and <c>end</c>, the busiest programs and their end (<c>docs/adr/0039-processes-are-measured-and-ended-as-the-person.md</c>),
-/// whose ranges Core's <see cref="ProcessAnswers"/> holds, as the MCP server's tools check them too.
+/// whose ranges Core's <see cref="ProcessAnswers"/> holds, as the MCP server's tools check them too; and <c>record-processes</c>,
+/// the tests' listings, which no MCP tool serves.
 /// </summary>
 internal static class ProcessCommandLine
 {
@@ -14,8 +15,16 @@ internal static class ProcessCommandLine
     {
         var (top, request) = Top();
         var (end, ended) = End();
-        return new() { [top] = request, [end] = ended };
+        var (record, recorded) = Record();
+        return new() { [top] = request, [end] = ended, [record] = recorded };
     }
+
+    private static Option<int> Seconds(string description) => new("--seconds")
+    {
+        Description = $"{description}, 1 to {ProcessAnswers.MaxSeconds}.",
+        DefaultValueFactory = _ => 1,
+        CustomParser = result => AgentCommandLine.Whole(result, "--seconds", 1, ProcessAnswers.MaxSeconds) ?? 1,
+    };
 
     private static (Command, Func<ParseResult, IThermiRequest>) Top()
     {
@@ -27,12 +36,7 @@ internal static class ProcessCommandLine
             DefaultValueFactory = _ => BusyPrograms.Listed,
             CustomParser = result => AgentCommandLine.Whole(result, "--count", 1, ProcessAnswers.MaxCount) ?? BusyPrograms.Listed,
         };
-        var seconds = new Option<int>("--seconds")
-        {
-            Description = $"Measures over this long, 1 to {ProcessAnswers.MaxSeconds}.",
-            DefaultValueFactory = _ => 1,
-            CustomParser = result => AgentCommandLine.Whole(result, "--seconds", 1, ProcessAnswers.MaxSeconds) ?? 1,
-        };
+        var seconds = Seconds("Measures over this long");
         var top = new Command("top", "Lists the programs busiest on the CPU or the memory, as thermi's Busiest processes page counts them.")
         {
             sort, count, seconds,
@@ -65,5 +69,18 @@ internal static class ProcessCommandLine
             }
         });
         return (end, it => new AgentRequest(AgentVerb.End) { Text = it.GetValue(program), Pid = it.GetValue(pid) });
+    }
+
+    // The tests' data, not an agent's, so its help lists it for no agent.
+    private static (Command, Func<ParseResult, IThermiRequest>) Record()
+    {
+        var file = new Argument<string>("file") { Description = "The JSON file the listings go to, written over if it is there." };
+        var seconds = Seconds("The listings this long apart");
+        var record = new Command("record-processes", "Records two listings of the processes for thermi's tests, while one core spins.")
+        {
+            file, seconds,
+        };
+        record.Hidden = true;
+        return (record, it => new AgentRequest(AgentVerb.RecordProcesses) { Out = it.GetValue(file), Seconds = it.GetValue(seconds) });
     }
 }

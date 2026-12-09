@@ -27,6 +27,12 @@ internal sealed class Updater(
     /// <summary>Held while the updater reads and writes the state, as another writer of it holds it too.</summary>
     public SemaphoreSlim Busy { get; } = new(1, 1);
 
+    /// <summary>
+    /// What gives every fan back to the board before a switch begins
+    /// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+    /// </summary>
+    public Action? Switching { get; init; }
+
     private volatile bool _checkSoon;
     private volatile bool _switchSoon;
     private DateTimeOffset _lastQuiet = DateTimeOffset.MinValue;
@@ -62,7 +68,7 @@ internal sealed class Updater(
         // tick. The watchdog waits for the service to run before it stops it.
         if (step == StartStep.RollBack && state.Previous is { } previous)
         {
-            _switcher.Begin(state, previous, build.Version, back: true);
+            Begin(state, previous, build.Version, back: true);
             return;
         }
 
@@ -252,7 +258,7 @@ internal sealed class Updater(
         {
             // From the state as it is now: a stop's mark written since the check's own write is kept. A start that
             // throws leaves the prune to the next check.
-            _switcher.Begin(folder.Read(), to, build.Version, back: to < build.Version);
+            Begin(folder.Read(), to, build.Version, back: to < build.Version);
         }
 
         folder.Prune(next, build.Version, say);
@@ -361,7 +367,7 @@ internal sealed class Updater(
             if (policy.Checks && !_switcher.UnderWay() && SwitchHealth.ReadyFor(state, build.Version, policy.Channel, time.GetUtcNow()) is { } ready
                 && Trusted())
             {
-                _switcher.Begin(state, ready, build.Version);
+                Begin(state, ready, build.Version);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException) // As a check: logged, never the updater's end nor a control handler's.
@@ -382,6 +388,12 @@ internal sealed class Updater(
         {
             Busy.Release();
         }
+    }
+
+    private void Begin(UpdateState state, ReleaseVersion to, ReleaseVersion self, bool back = false)
+    {
+        Switching?.Invoke();
+        _switcher.Begin(state, to, self, back);
     }
 
     private bool Trusted()

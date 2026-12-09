@@ -9,13 +9,14 @@ namespace Thermi.Linux.Tests.Acceptance;
 [Trait("Page", "None")]
 public sealed partial class PackageTests
 {
-    // What each package puts on the PC, as spec.md lists it: the sensors' service, its units and rule, and thermi-cli on
+    // What each package puts on the PC, as spec.md lists it: the sensors' service, its units, rule and fans' polkit action, and thermi-cli on
     // every PATH; then the overlay, its window, its user unit, its launcher's entry, the GNOME extension, what starts it
     // at sign-in where the desktop brings no graphical session for systemd, and the Vulkan layer, amd64's and 32-bit x86's.
     private static readonly string[] SensorsFiles =
     [
         "/usr/bin/thermi-cli", "/usr/lib/thermi/thermi-sensors", "/usr/lib/systemd/system/thermi-sensors.service",
         "/usr/lib/systemd/system/thermi-sensors.socket", "/usr/lib/udev/rules.d/60-thermi-sensors.rules", "/usr/lib/sysusers.d/thermi-sensors.conf",
+        "/usr/share/polkit-1/actions/io.github.claudiopi.thermi.fans.policy",
     ];
 
     private static readonly string[] ThermiFiles =

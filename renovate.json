@@ -69,6 +69,12 @@
       "matchUpdateTypes": ["major"],
       "schedule": ["at any time"],
       "labels": ["dependencies", "major"]
+    },
+    {
+      "description": "LibreHardwareMonitor is a preview pinned exactly: a later one moves sensor ids and fan code, so it is a change of its own, measured on real hardware (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md).",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["LibreHardwareMonitorLib"],
+      "enabled": false
     }
   ]
 }

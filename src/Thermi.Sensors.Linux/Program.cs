@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Sensors.Linux.Fans;
 using Thermi.Sensors.Linux.Frames;
 using Thermi.Sensors.Linux.Kernel;
 using Thermi.Sensors.Linux.Reading;
@@ -14,9 +16,10 @@ namespace Thermi.Sensors.Linux;
 
 /// <summary>
 /// The <c>thermi-sensors</c> service on Linux, which reads <c>hwmon</c>, NVML, <c>/proc</c> and <c>/sys</c>: started by
-/// systemd on its socket, it serves until no client came for a while; <c>--console</c> serves in a terminal, and
-/// <c>--dump</c> and <c>--tree</c> record, for a bug report or tests. Arguments that make no sense say why and exit with 2,
-/// before anything is read.
+/// systemd on its socket, or at boot while it controls the fans, it serves until no client came for a while and it holds
+/// no fan; <c>--console</c> serves in a terminal, <c>--dump</c> and <c>--tree</c> record, for a bug report or tests,
+/// <c>--give-back</c> is the unit's stop, and <c>fans</c> the switch's verbs. Arguments that make no sense say why and
+/// exit with 2, before anything is read.
 /// </summary>
 internal static class Program
 {
@@ -42,33 +45,46 @@ internal static class Program
             return await FrameRecording.RecordAsync(frames, time, error, stop);
         }
 
+        if (request is SensorFans fans)
+        {
+            return await FanVerbs.RunAsync(fans.Verb, error, stop);
+        }
+
         var root = request switch
         {
             SensorRecord record => record.Root,
             SensorServe serve => serve.Root,
+            SensorGiveBack giveBack => giveBack.Root,
             _ => null,
         };
-        if (root is not null && !Directory.Exists(root))
+        using var live = root is null ? new LiveKernel(time) : null;
+        var problem = "";
+        if (((IKernel?)live ?? Recorded(root!, out problem)) is not { } kernel)
         {
-            await error.WriteLineAsync($"{root} is no tree: record one with thermi-sensors --tree.");
+            await error.WriteLineAsync(problem);
             return 2;
         }
 
-        using var live = root is null ? new LiveKernel(time) : null;
-        IKernel kernel;
+        return request switch
+        {
+            SensorRecord recording => await RecordAsync(kernel, recording, time, stop),
+            SensorGiveBack => FoundBack.GiveBack(kernel, FansStore.OfUnit(), error),
+            _ => await ServeAsync(kernel, (SensorServe)request, time, output, error, stop),
+        };
+    }
+
+    private static RecordedKernel? Recorded(string root, out string problem)
+    {
+        problem = $"{root} is no tree: record one with thermi-sensors --tree.";
         try
         {
-            kernel = live ?? (IKernel)new RecordedKernel(root!);
+            return Directory.Exists(root) ? new RecordedKernel(root) : null;
         }
         catch (InvalidDataException ex)
         {
-            await error.WriteLineAsync(ex.Message);
-            return 2;
+            problem = ex.Message;
+            return null;
         }
-
-        return request is SensorRecord recording
-            ? await RecordAsync(kernel, recording, time, stop)
-            : await ServeAsync(new LinuxSensors(kernel), (SensorServe)request, time, output, error, stop);
     }
 
     // A dump names no address of the PC's, as a tree does not, so a bug report shares none.
@@ -82,11 +98,15 @@ internal static class Program
         return 0;
     }
 
-    // As systemd's service on the socket it hands, ending once idle; in a terminal on the user's own, until Ctrl+C.
+    // As systemd's service on the sockets it hands, the sensors' and the fans', ending once idle and holding no fan; in a
+    // terminal on the user's own, until Ctrl+C, setting no fan. The service's fans take their way back from a run that
+    // ended before the first read, and give every fan back on its stop, systemd's SIGTERM, and an unhandled exception.
     private static async Task<int> ServeAsync(
-        LinuxSensors sensors, SensorServe serve, TimeProvider time, TextWriter output, TextWriter error, CancellationToken stop)
+        IKernel kernel, SensorServe serve, TimeProvider time, TextWriter output, TextWriter error, CancellationToken stop)
     {
-        using var listener = serve.Console ? Own() : Systemd.Socket();
+        IReadOnlyList<Socket> handed = serve.Console ? [] : Systemd.Sockets();
+        using var fansListener = handed.FirstOrDefault(Systemd.IsFans);
+        using var listener = serve.Console ? Own() : handed.FirstOrDefault(socket => socket != fansListener);
         if (listener is null)
         {
             await error.WriteLineAsync(serve.Console
@@ -100,25 +120,60 @@ internal static class Program
             error.WriteLine(line);
         }
 
+        var sensors = new LinuxSensors(kernel);
         using var frames = new LayerFrames(LayerFrames.NameFor(serve.Console), time);
-        using var broadcast = new SnapshotBroadcast(_ => Task.FromResult(frames.With(sensors.Read())), time);
+        var read = new SharedRead(_ => Task.FromResult(frames.With(sensors.Read())), time);
+        using var fans = serve.Console ? null : Fans(new FanParts(kernel, FansStore.OfUnit(), time, Say) { Read = read.ReadAsync });
+        using var broadcast = new SnapshotBroadcast(read.ReadAsync, time);
         var server = new SocketServer(listener, broadcast, time);
         using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        using var terminated = serve.Console ? null : PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
+        {
+            signal.Cancel = true;
+            serving.Cancel();
+        });
         var framing = frames.RunAsync(Say, serving.Token);
         try
         {
-            return serve.Console ? await ConsoleAsync(server, listener, output, serving) : await ServiceAsync(server, serving.Token);
+            return serve.Console ? await ConsoleAsync(server, listener, output, serving) : await ServiceAsync(server, fans!, fansListener, time, Say, serving);
         }
         finally
         {
             await serving.CancelAsync();
             await framing;
+            fans?.Stop();
         }
     }
 
-    private static async Task<int> ServiceAsync(SocketServer server, CancellationToken stop)
+    // The way back from a run that ended comes before the first read; an unhandled exception gives every fan back.
+    private static FanControl Fans(FanParts parts)
     {
-        await server.RunAsync(idles: true, stop);
+        var fans = new FanControl(parts);
+        fans.Start();
+        AppDomain.CurrentDomain.UnhandledException += (_, failed) => fans.Failed(failed.ExceptionObject);
+        return fans;
+    }
+
+    private static async Task<int> ServiceAsync(
+        SocketServer server, FanControl fans, Socket? fansListener, TimeProvider time, Action<string> say, CancellationTokenSource serving)
+    {
+        void Failed(Exception error)
+        {
+            say($"A second of the fans failed; the next one runs as any other: {error}");
+        }
+
+        using var loop = new FanLoop(time, fans.Step, Failed, fans.Unstepped);
+        var door = fansListener is null ? Task.CompletedTask : new FansSocket(fansListener, fans.Answer, time, say).RunAsync(serving.Token);
+        try
+        {
+            await server.RunAsync(idles: true, () => fans.Holding, serving.Token);
+        }
+        finally
+        {
+            await serving.CancelAsync();
+            await door;
+        }
+
         return 0;
     }
 

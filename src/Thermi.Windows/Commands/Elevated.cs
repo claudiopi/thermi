@@ -21,7 +21,7 @@ internal sealed record ElevatedRequest(string Verb) : IThermiRequest;
 
 /// <summary>
 /// What the elevated mode reaches, which tests replace: the sensor service, the driver's install, the install's choice of
-/// updates, and its log.
+/// updates, the fans' switch, and its log.
 /// </summary>
 internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceManager, DriverParts> Driver)
 {
@@ -29,6 +29,8 @@ internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceMana
 
     /// <summary>The hive whose <c>SOFTWARE\thermi</c> holds the machine's choice of updates, which tests replace with their own.</summary>
     public RegistryKey Machine { get; init; } = Registry.LocalMachine;
+
+    public FanValues Fans { get; init; } = FanValues.Machine;
 
     public static ElevatedParts Windows(ILogger log) =>
         new(new WindowsServices(StartSensors.Service), services => DriverParts.Windows(services, log)) { Log = log };
@@ -57,7 +59,7 @@ internal static class Elevated
     /// <summary>The service that runs the mode as SYSTEM, which only administrators may start.</summary>
     public const string Service = "thermi-elevated";
 
-    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb, .. InstallChoice.Verbs];
+    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb, .. InstallChoice.Verbs, .. FanVerbs.All];
 
     /// <summary>How long a fix may take, past the service's own wait for the mode.</summary>
     public static readonly TimeSpan Wait = TimeSpan.FromMinutes(6);
@@ -75,6 +77,7 @@ internal static class Elevated
             StartSensors.Verb => StartSensors.RunAsync(parts.Services, time),
             InstallDriver.Verb => InstallDriver.RunAsync(parts.Driver(parts.Services), time),
             InstallChoice.On or InstallChoice.Off or InstallChoice.Beta or InstallChoice.Stable => Task.FromResult(WriteChoice(verb, parts)),
+            FanVerbs.On or FanVerbs.Off or FanVerbs.Calibrate => Task.FromResult(FanVerbs.Run(verb, parts.Fans)),
             _ => Task.FromResult(Unknown),
         }).ConfigureAwait(false);
         parts.Log.ElevatedModeEnded(verb, code);

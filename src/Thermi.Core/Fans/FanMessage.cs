@@ -62,12 +62,11 @@ public sealed record FanMessage(FanMessageKind Kind)
     /// <summary>How long <see cref="FanMessageKind.Full"/> holds, from 1 to 60 minutes; <see cref="DefaultMinutes"/> when not given.</summary>
     public int? Minutes { get; init; }
 
-    /// <summary>How long <see cref="FanMessageKind.Full"/> holds every held fan at 100 %.</summary>
     [JsonIgnore]
     public TimeSpan Full => TimeSpan.FromMinutes(Minutes ?? DefaultMinutes);
 
-    /// <summary>Reads one message; <paramref name="remote"/> for a caller whose logon is a network one. Never throws.</summary>
-    public static FanMessageRead Parse(ReadOnlySpan<byte> message, bool remote)
+    /// <summary>Reads one message, whoever sent it: the door refuses a network logon's that would change something. Never throws.</summary>
+    public static FanMessageRead Parse(ReadOnlySpan<byte> message)
     {
         if (message.Length > MaxBytes)
         {
@@ -84,8 +83,8 @@ public sealed record FanMessage(FanMessageKind Kind)
             return new FanMessageRead(null, FanMessageRefusal.Malformed);
         }
 
-        return read is null || !read.Valid ? new FanMessageRead(null, FanMessageRefusal.Malformed)
-            : remote && read.Kind != FanMessageKind.Read ? new FanMessageRead(null, FanMessageRefusal.ReadsOnly)
+        return read is null || !read.Valid
+            ? new FanMessageRead(null, FanMessageRefusal.Malformed)
             : new FanMessageRead(read with { Choice = Bare(read.Choice) });
     }
 
@@ -115,6 +114,30 @@ public sealed record FanMessage(FanMessageKind Kind)
         bare.Unknown = null;
         return bare;
     }
+}
+
+/// <summary>
+/// "thermi controls the fans" on Windows: the values the elevated mode writes under the install's <c>SOFTWARE\thermi</c>,
+/// which only administrators write, and the service's control code that has it read them again. The code carries nothing,
+/// so a user who sends it only makes the service read what an administrator wrote.
+/// </summary>
+public static class FanSwitch
+{
+    /// <summary>The service's control code, after ADR 0008's update codes.</summary>
+    public const int Code = 132;
+
+    /// <summary>1 while fan control is on; anything else is off.</summary>
+    public const string On = "Fans";
+
+    /// <summary>A calibration's number, raised by each "Calibrate fans", which the service runs once.</summary>
+    public const string Calibration = "FansCalibration";
+
+    /// <summary>The last calibration's number the service ran, which it writes beside <see cref="Calibration"/>.</summary>
+    public const string Calibrated = "FansCalibrated";
+
+    public static bool IsOn(object? value) => value is int on && on == 1;
+
+    public static int Number(object? value) => value is int number ? number : 0;
 }
 
 [JsonSourceGenerationOptions(

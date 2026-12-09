@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Logging;
 using Thermi.Core.Sensors;
 using Thermi.Core.Pipe;
@@ -20,21 +21,38 @@ internal interface ISensorSource : IDisposable
 }
 
 /// <summary>
+/// A source whose library holds the board's chips, which the fans set
+/// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+/// </summary>
+internal interface IBoardSource
+{
+    /// <summary>
+    /// The board's device, opened alone where nothing is open yet, or its group opened again; null on a PC whose board the
+    /// library does not read. The caller holds the board's bus, as the library finds its chips only if it takes the bus
+    /// within 100 ms, on the same thread.
+    /// </summary>
+    IHardware? Board(bool again);
+
+    /// <summary>Keeps the library from being closed in this process, as its close would restore a crashed run's duties.</summary>
+    void LeaveOpen();
+}
+
+/// <summary>
 /// What <c>thermi-sensors</c> reaches outside its own code, which tests replace with their own: the sensors, opened only
-/// once the arguments make sense, told where to say a device that updates slowly or fails, how long to wait for each
+/// once the arguments make sense, told where to say what a device's read leaves out and a device that updates slowly or fails, how long to wait for each
 /// device and whether to read every device, as a dump does, the clock, the terminal it answers in, the event log its
 /// services write to, the folders they keep their logs and dumps in, the pipe it serves, the traces of presents, and the
 /// children a host starts and what each of them reads.
 /// </summary>
 internal sealed record SensorHostEnvironment(
-    Func<Action<string, TimeSpan, Exception?>, TimeSpan, bool, ISensorSource> Open,
+    Func<Action<string>, Action<string, TimeSpan, Exception?>, TimeSpan, bool, ISensorSource> Open,
     TimeProvider Time,
     TextWriter Out,
     TextWriter Error,
     ILogger Events)
 {
     public static SensorHostEnvironment Default { get; } = new(
-        (slow, patience, all) => new LhmSensorSource(TimeProvider.System, slow, patience, all),
+        (say, slow, patience, all) => new LhmSensorSource(TimeProvider.System, say, slow, patience, all),
         TimeProvider.System,
         Console.Out,
         Console.Error,
@@ -46,7 +64,7 @@ internal sealed record SensorHostEnvironment(
         SessionEnds = User.SessionEnd.Watch,
         Gpus = ChildCommand.Gpus,
         Cpu = ChildCommand.Cpu,
-        OpenGpus = () => ChildReads.Gpus(TimeProvider.System, LhmGpus.OfThisPc(), SnapshotBroadcast.End),
+        OpenGpus = () => ChildReads.Gpus(TimeProvider.System, LhmGpus.OfThisPc(TimeProvider.System), SnapshotBroadcast.End),
         OpenCpu = () => ChildReads.Cpu(TimeProvider.System, new LhmCpu(), ChildRun.EndNow),
     };
 

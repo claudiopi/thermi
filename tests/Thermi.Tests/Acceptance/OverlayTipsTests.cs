@@ -10,6 +10,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Tests.Agents;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -126,39 +127,32 @@ public sealed class OverlayTipsTests
         Assert.Equal(TimeSpan.FromMilliseconds(60_600), clock.Running);
     }
 
-    // Where the OS has no counters of it, a critical CPU value's tooltip names the busiest program over the 2 s between two
-    // reads, every process of its name counted together; one that started or ended between them counts for nothing, a
-    // program that used under 1 % of every core is none, and reads with no time between them make no rate.
+    // A critical CPU value's tooltip names the busiest program between two reads as the busiest page counts it, on a Mac the
+    // recorder's spinner, one core of 10; a program that used under 1 % of the PC is none, and reads with no time between
+    // them make no rate. Its reader of the processes is its own, which forgets what it kept as the tooltip lets it go.
     [Fact]
-    public void TheBusiestProgramCountsEveryProcessOfItsName()
+    public void TheBusiestProgramIsCountedAsThePageCountsIt()
     {
-        var spent = 2.0 * Environment.ProcessorCount;
-        IReadOnlyList<BusiestNow.ProcessTime> listed =
-            [new(1, "thermi", default), new(2, "chrome", default), new(3, "chrome", default), new(4, "make", default)];
-        using var busiest = new BusiestNow(_time, () => listed);
+        var recorded = TestFiles.Processes(HostOs.MacOS);
+        var processes = new RecordedList(recorded, [], raised: false);
+        var busiest = new BusiestNow(_time, processes);
 
         var first = busiest.Read();
-        Pass(2000);
-        listed = [Used(1, "thermi", 0.3), Used(2, "chrome", 0.2), Used(3, "chrome", 0.2), Used(5, "ld", 0.9)];
+        _time.Advance(recorded.Between);
         var loaded = busiest.Read();
         Pass(2000);
-        listed = [Used(1, "thermi", 0.304), Used(2, "chrome", 0.204), Used(3, "chrome", 0.204)];
         var idle = busiest.Read();
         var still = busiest.Read();
+        busiest.Dispose();
 
         Assert.Null(first);
         Assert.Null(still);
-        Assert.Equal("chrome", loaded?.Cpu?.Name);
-        Assert.Equal(40, loaded?.Cpu?.Share ?? 0, 6);
+        Assert.Equal("thermi-cli", loaded?.Cpu?.Name);
+        Assert.InRange(loaded?.Cpu?.Share ?? 0, 9.5, 10.1);
         Assert.Null(loaded?.Gpu);
         Assert.NotNull(idle);
         Assert.Null(idle.Cpu);
-
-        // A process's CPU time so far, as a share of 2 s of every core.
-        BusiestNow.ProcessTime Used(int id, string name, double share)
-        {
-            return new(id, name, TimeSpan.FromSeconds(share * spent));
-        }
+        Assert.True(processes.Forgot);
     }
 
     // The host's loop stops the sampler without waiting on a read, whose reader goes only as that read ends, even when it

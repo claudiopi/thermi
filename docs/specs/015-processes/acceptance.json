@@ -4,7 +4,7 @@
     {
       "id": "A1",
       "covers": ["R3", "R4"],
-      "description": "Given two listings of the processes recorded a second apart on Windows, Linux and a Mac, each while a program of the recorder's own spun one core, when the rows are counted for a table of: a browser of many processes and an app with its helper, processes gone, new or reused between the reads, what the OS keeps from thermi, shells and other users' processes, and no time between the reads, then each program is one row with its processes' CPU share of the whole PC and the sum of their working sets, sorted by the measure asked, the spinner first at its one core's share, a Windows service and the kernel read too, the gone, new and reused adding no CPU, a Mac's other users' processes no row, each shell's process and each other user's processes a row apart, and no time between giving 0 %.",
+      "description": "Given two listings of the processes recorded a second apart on Windows, Linux and a Mac, each while a program of the recorder's own spun one core, when the rows are counted for a table of: a browser of many processes and an app with its helper, processes gone, new or reused between the reads, what the OS keeps from thermi, shells and other users' processes, and no time between the reads, then each program is one row with its processes' CPU share of the whole PC and the sum of their working sets, sorted by the measure asked, the spinner at its one core's share, a Windows service and the kernel read too, the gone, new and reused adding no CPU, a Mac's other users' processes no row, each shell's process and each other user's processes a row apart, and no time between giving 0 %.",
       "check": "TheBusiestAreCountedByProgram",
       "passes": true
     },

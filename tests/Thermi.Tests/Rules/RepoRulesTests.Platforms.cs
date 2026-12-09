@@ -18,10 +18,21 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
         ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
+        ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",
+        ["Thermi.Sensors.Windows/Fans/FanControl.cs"] = "the Windows service's fans, over LibreHardwareMonitor's board group and its bus mutex",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Board.cs"] = "FanControl's opening of the board, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Calibrate.cs"] = "FanControl's calibrations, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Crash.cs"] = "FanControl's way back after a crash, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Door.cs"] = "FanControl's answers to the fans' pipe, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs, beside it",
+        ["Thermi.Sensors.Windows/Fans/Host/FanHost.cs"] = "the fans in the Windows service: FanControl over the host's library, its threads and its pipe",
+        ["Thermi.Sensors.Windows/Fans/FanLog.cs"] = "the events of the Windows service's fans, which log nothing else",
+        ["Thermi.Sensors.Windows/Fans/Board/GigabyteSaved.cs"] = "a Gigabyte board's way back, by reflection on the LibreHardwareMonitor the service pins",
+        ["Thermi.Sensors.Windows/Fans/Board/IFanBoard.cs"] = "the board's headers as LibreHardwareMonitor's controls, which tests replace",
         ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
         ["Thermi.Sensors.Windows/Logging/HostLog.cs"] = "a mode's log of the Windows service: the event log beside its file",
         ["Thermi.Sensors.Windows/Logging/HostLogs.cs"] = "where each mode of the Windows service logs: the event log, %ProgramData% or the user's folder",
@@ -71,6 +82,13 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
         ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
+        ["Thermi.Sensors.Linux/Fans/FanControl.Calibrate.cs"] = "FanControl's calibration and its answers to the fans' socket, beside it",
+        ["Thermi.Sensors.Linux/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs of hwmon's pwm files, beside it",
+        ["Thermi.Sensors.Linux/Fans/FanLoop.cs"] = "the Linux service's fans' thread, which tells systemd's watchdog each second",
+        ["Thermi.Sensors.Linux/Fans/FanPrograms.cs"] = "the fan programs running as systemd's units, from the invocations systemd keeps under /run",
+        ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off and calibrate: /etc/thermi/fans and the unit's start at boot, through systemctl",
+        ["Thermi.Sensors.Linux/Fans/FansSocket.cs"] = "the fans' Unix socket systemd hands the service, and logind's session of each client",
+        ["Thermi.Sensors.Linux/Fans/FansStore.cs"] = "fans.json in the state folder systemd makes the Linux service, with Unix modes only its user reads",
     };
 
     // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
@@ -231,8 +249,7 @@ public sealed partial class RepoRulesTests
         AssertNone(shared.SelectMany(name => OsOnly(name, Path.Combine(Root, "src", name, $"{name}.csproj"))));
     }
 
-    // The project and every project it references, each whose target framework is not plain .NET, or that is Linux's or
-    // macOS's.
+    // The project and every project it references whose target framework is not plain .NET, or that is Linux's or macOS's.
     private static IEnumerable<string> OsOnly(string shared, string project)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -299,12 +316,6 @@ public sealed partial class RepoRulesTests
         MacOSApi().IsMatch(code)
         || (file.StartsWith("Thermi.MacOS/", StringComparison.Ordinal) && MacOSBindingType().IsMatch(code))
         || HandImport().Matches(code).Any(import => MacDeclaredByHand.ContainsKey(Library(import.Groups["library"].Value, code)));
-
-    private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
-        .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
-        .SelectMany(path => File.ReadLines(path).Select((line, index) => (Line: line, Number: index + 1))
-            .Where(entry => GirCoreEvent().IsMatch(entry.Line))
-            .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
 
     // Each file of the projects named for the OS that uses no API of its own, nor declares a type that derives from or
     // implements a type of its project that does, and is not listed with why; and each listed one that is gone or uses one.
@@ -379,9 +390,6 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex BaseList();
-
-    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex GirCoreEvent();
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeComment();

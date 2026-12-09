@@ -23,7 +23,7 @@ The sensor service.
 | Microsoft.Extensions.Primitives | MIT | https://github.com/dotnet/dotnet |
 | Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained | MIT | https://github.com/dotnet/dotnet/tree/v10.0.14 |
 | Mono.Posix.NETStandard | MIT | https://go.microsoft.com/fwlink/?linkid=869051 |
-| PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source beside each version's download | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules/tree/0.2.2 |
+| PawnIO.Modules 0.2.11, inside LibreHardwareMonitorLib, its source beside each version's download | LGPL-2.1-or-later | https://github.com/namazso/PawnIO.Modules/tree/0.2.11 |
 | RAMSPDToolkit-NDD | MPL-2.0 | https://github.com/Blacktempel/RAMSPDToolkit |
 | Serilog | Apache-2.0 | https://github.com/serilog/serilog |
 | Serilog.Extensions.Logging | Apache-2.0 | https://github.com/serilog/serilog-extensions-logging |
@@ -36,8 +36,9 @@ The sensor service.
 | System.IO.Ports | MIT | https://github.com/dotnet/dotnet |
 | System.Management | MIT | https://github.com/dotnet/dotnet |
 | System.ServiceProcess.ServiceController | MIT | https://github.com/dotnet/dotnet |
-| pci.ids 2025.11.16, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | https://pci-ids.ucw.cz/ |
-| usb.ids 2025.09.15, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | http://www.linux-usb.org/usb-ids.html |
+| System.Threading.AccessControl | MIT | https://github.com/dotnet/dotnet |
+| pci.ids 2026.05.20, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | https://pci-ids.ucw.cz/ |
+| usb.ids 2025.12.13, inside DiskInfoToolkit | GPL-2.0-or-later OR BSD-3-Clause | http://www.linux-usb.org/usb-ids.html |
 
 ## thermi on Windows
 
@@ -853,7 +854,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### BSD-3-Clause, text 3 of 3
 
-pci.ids 2025.11.16, inside DiskInfoToolkit; usb.ids 2025.09.15, inside DiskInfoToolkit
+pci.ids 2026.05.20, inside DiskInfoToolkit; usb.ids 2025.12.13, inside DiskInfoToolkit
 
 ````text
 Copyright (c) Martin Mares and Albert Pool
@@ -871,7 +872,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ### LGPL-2.1-or-later
 
-PawnIO.Modules 0.2.2, inside LibreHardwareMonitorLib, its source beside each version's download
+PawnIO.Modules 0.2.11, inside LibreHardwareMonitorLib, its source beside each version's download
 
 ````text
 Copyright (C) 2007 - 2014 Jean Delvare <jdelvare@suse.de>, in Linux's i2c-i801.c, which SmbusI801 was ported from
@@ -880,6 +881,8 @@ Copyright (C) 2023 namazso <admin@namazso.eu>
 Copyright (C) 2025 Adam Honse <calcprogrammer1@gmail.com>
 Copyright (C) 2025 Steve-Tech <me@stevetech.au>
 Copyright (C) 2025 namazso <admin@namazso.eu>
+Copyright (C) 2026 Blacktempel, Adam Honse <calcprogrammer1@gmail.com>
+Copyright (C) 2026 CapFrameX, Blacktempel
 Copyright (c) 1998 - 2002 Frodo Looijaard <frodol@dds.nl> and Philip Edelbrock <phil@netroedge.com>, in Linux's i2c-piix4.c (GPL-2.0-or-later), which SmbusPIIX4 was ported from
 Copyright (c) 1998 - 2002 Frodo Looijaard <frodol@dds.nl>, Philip Edelbrock <phil@netroedge.com>, and Mark D. Studebaker <mdsxyz123@yahoo.com>, in Linux's i2c-i801.c (GPL-2.0-or-later), which SmbusI801 was ported from
 
@@ -1063,7 +1066,7 @@ That's all there is to it!
 
 ### MIT, text 1 of 16
 
-@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained; Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained; Microsoft.macOS 26.5, .NET for macOS, self-contained; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
+@babel/runtime; @emotion/hash; @floating-ui/core; @floating-ui/devtools; @floating-ui/dom; @floating-ui/utils; @fluentui/react-icons, whose package holds no license file; GirCore.Cairo-1.0, whose package holds no license file; GirCore.FreeType2-2.0, whose package holds no license file; GirCore.GLib-2.0, whose package holds no license file; GirCore.GObject-2.0, whose package holds no license file; GirCore.Gdk-4.0, whose package holds no license file; GirCore.GdkPixbuf-2.0, whose package holds no license file; GirCore.Gio-2.0, whose package holds no license file; GirCore.Graphene-1.0, whose package holds no license file; GirCore.Gsk-4.0, whose package holds no license file; GirCore.Gtk-4.0, whose package holds no license file; GirCore.HarfBuzz-0.0, whose package holds no license file; GirCore.JavaScriptCore-6.0, whose package holds no license file; GirCore.Pango-1.0, whose package holds no license file; GirCore.PangoCairo-1.0, whose package holds no license file; GirCore.Soup-3.0, whose package holds no license file; GirCore.WebKit-6.0, whose package holds no license file; Microsoft.Extensions.AI.Abstractions, whose package holds no license file; Microsoft.Extensions.DependencyInjection, whose package holds no license file; Microsoft.Extensions.DependencyInjection.Abstractions, whose package holds no license file; Microsoft.Extensions.Logging, whose package holds no license file; Microsoft.Extensions.Logging.Abstractions, whose package holds no license file; Microsoft.Extensions.Options, whose package holds no license file; Microsoft.Extensions.Primitives, whose package holds no license file; Microsoft.NETCore.App 10.0.14, the .NET runtime, self-contained; Microsoft.WindowsDesktop.App 10.0.14, the .NET runtime, self-contained; Microsoft.macOS 26.5, .NET for macOS, self-contained; Mono.Posix.NETStandard, whose package holds no license file; System.CodeDom, whose package holds no license file; System.CommandLine, whose package holds no license file; System.Diagnostics.DiagnosticSource, whose package holds no license file; System.Diagnostics.EventLog, whose package holds no license file; System.IO.Ports, whose package holds no license file; System.Management, whose package holds no license file; System.ServiceProcess.ServiceController, whose package holds no license file; System.Threading.AccessControl, whose package holds no license file; embla-carousel, whose package holds no license file; embla-carousel-autoplay, whose package holds no license file; embla-carousel-fade, whose package holds no license file; react; react-dom; scheduler; stylis; use-sync-external-store
 
 ````text
 Copyright (c) .NET Foundation and Contributors

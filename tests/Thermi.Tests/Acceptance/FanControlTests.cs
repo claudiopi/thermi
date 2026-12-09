@@ -1,4 +1,5 @@
 using Thermi.Core.Fans;
+using Thermi.Core.Sensors;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -31,7 +32,7 @@ public sealed partial class FanControlTests
         var held = row switch
         {
             "curve-under-floor" => CurveUnderFloor(board, calibration),
-            "balanced-pump" => new Held([new(IntelControl, new FanChoice { Mode = FanMode.Balanced }) { Calibration = calibration },
+            "balanced-pump" => new Held([Kept(board, IntelControl, new FanChoice { Mode = FanMode.Balanced }, calibration),
                 new(GpuControl, new FanChoice { Mode = FanMode.Max }) { Minimum = GpuMinimum }])
             {
                 // Balanced asks 37.5 % at 50 °C, under a pump's floor, and 61.67 % at 70 °C, over the ramp's floor; Max, against
@@ -41,13 +42,13 @@ public sealed partial class FanControlTests
                 Change = second => board.Values[GpuCore] = second < 15 ? 30 : 45,
             },
             "ramp-on-gigabyte" => RampOnGigabyte(board, calibration),
-            "fall-past-hysteresis" => new Held([new(IntelControl, CpuCurve) { Calibration = calibration }])
+            "fall-past-hysteresis" => new Held([Kept(board, IntelControl, CpuCurve, calibration)])
             {
                 // From 73.33 % at 55 °C to 60 % at 45 °C, 5 points a second.
                 Cpu = [(1, 55), (10, 45)],
                 Duties = [(9, 0, 73.33), (10, 0, 68.33), (11, 0, 63.33), (12, 0, 60)],
             },
-            _ => new Held([new(IntelControl, CpuCurve) { Calibration = calibration }])
+            _ => new Held([Kept(board, IntelControl, CpuCurve, calibration)])
             {
                 // Falls of 1.5 and 1 °C hold the duty; one of 2 °C lets it fall.
                 Cpu = [(1, 55), (10, 53.5), (15, 55), (20, 54), (25, 53)],
@@ -66,7 +67,45 @@ public sealed partial class FanControlTests
 
         Assert.All(held.Duties, expected => Assert.Equal(expected.Duty, Rounded(steps[expected.Second][expected.Fan]).Item1));
         Assert.All(steps.Skip(1).SelectMany(step => step.Skip(2)), header => Assert.Equal(100, header.Duty));
+
+        // The window shows each fan at the duty it reads back, never under its floor, with the curve it follows.
+        var shown = board.Read();
+        Assert.All(held.Fans.Zip(steps[^1]), each =>
+        {
+            var (fan, decision) = each;
+            var entry = new FanEntry(fan.Control) { Choice = fan.Choice, Calibration = fan.Calibration };
+            var view = FanViewFan.Of(fan.Control, fan.Control, entry, null, shown, decision.State);
+            Assert.Equal(decision.Duty, view.Duty);
+            Assert.InRange(view.Duty ?? 100, view.Floor ?? 0, 100);
+            Assert.Equal(fan.Choice.Mode is not (FanMode.Auto or FanMode.Fixed), view.Curve is not null);
+
+            // Before any snapshot, neither a speed nor a duty, nor a preset's curve, which follows the CPU's limit; a fan on
+            // Auto may have no entry in fans.json yet. A fan shows off the allow list until its chip is offered.
+            var offered = new FanOffer(null);
+            var unread = FanViewFan.Of(fan.Control, fan.Control, fan.Choice.Mode == FanMode.Auto ? null : entry, offered, null, decision.State);
+            Assert.Equal((null, null, fan.Choice.Mode == FanMode.Curve), (unread.Speed, unread.Duty, unread.Curve is not null));
+            Assert.Equal((null, FanRefusal.NotOnAllowList), (unread.Refusal, view.Refusal));
+
+            // At full speed, as an agent asks, a fan a person chose for runs at 100 %, but one left on Auto or calibrated on
+            // no chip of this board; with fan control off, every fan is on Auto.
+            var chip = SensorMap.Find(shown, fan.Control)?.Hardware;
+            var full = fan.Calibration?.Chip is null || fan.Choice.Mode == FanMode.Auto
+                ? FanChoice.Auto
+                : new FanChoice { Mode = FanMode.Fixed, Duty = 100 };
+            Assert.Equal(full, FanSetup.Of(entry, on: true, chip, TestBoard, full: true).Choice);
+            Assert.Equal(FanChoice.Auto, FanSetup.Of(entry, on: false, chip, TestBoard, full: true).Choice);
+            Assert.Equal(FanChoice.Auto, FanSetup.Of(entry with { Choice = FanChoice.Auto }, on: true, chip, TestBoard, full: true).Choice);
+        });
     }
+
+    // A fan as fans.json keeps it, calibrated on this board's chip, with fan control on.
+    private static FanSetup Kept(Board board, string control, FanChoice choice, CalibratedFan? calibration) =>
+        FanSetup.Of(
+            new FanEntry(control) { Choice = choice, Calibration = calibration },
+            on: true,
+            SensorMap.Find(board.Read(), control)?.Hardware,
+            TestBoard,
+            full: false);
 
     [Fact(Skip = "Waiting for its code")]
     public void AgentsOnlyRunTheFansFaster()
@@ -82,7 +121,7 @@ public sealed partial class FanControlTests
         board.Values[IntelFirstCore] = double.NaN;
         var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(30, 10), new(90, 70)], Sources = [IntelBoardTemperature, IntelOtherBoardTemperature] };
         var cooler = new FanChoice { Mode = FanMode.Curve, Points = [new(40, 0), new(80, 60)], Sources = [GpuCore] };
-        return new Held([new(IntelControl, curve) { Calibration = calibration }, new(GpuControl, cooler) { Minimum = GpuMinimum }])
+        return new Held([Kept(board, IntelControl, curve, calibration), new(GpuControl, cooler) { Minimum = GpuMinimum }])
         {
             Cpu = [(1, 50), (10, 94)],
             Duties = [(4, 0, 35), (5, 0, 55), (10, 0, 74), (4, 1, null), (5, 1, GpuMinimum), (10, 1, 72)],
@@ -99,18 +138,16 @@ public sealed partial class FanControlTests
     // is 100 %; and every other header, which no fan follows, runs at 100 %.
     private static Held RampOnGigabyte(Board board, CalibratedFan? calibration)
     {
-        static FanSetup Auto(int header, double? start)
+        FanSetup Auto(int header, double? start)
         {
-            return new($"/lpc/it8689e/0/control/{header}", FanChoice.Auto)
-            {
-                Calibration = new CalibratedFan($"/lpc/it8689e/0/control/{header}", start is null ? null : $"/lpc/it8689e/0/fan/{header}") { Start = start },
-                Together = Gigabyte,
-            };
+            var control = $"/lpc/it8689e/0/control/{header}";
+            var fan = new CalibratedFan(control, start is null ? null : $"/lpc/it8689e/0/fan/{header}") { Start = start };
+            return Kept(board, control, FanChoice.Auto, fan) with { Together = Gigabyte };
         }
 
         return new Held(
             [
-                new(RyzenControl, new FanChoice { Mode = FanMode.Fixed, Duty = 40 }) { Calibration = calibration, Together = Gigabyte },
+                Kept(board, RyzenControl, new FanChoice { Mode = FanMode.Fixed, Duty = 40 }, calibration) with { Together = Gigabyte },
                 Auto(1, 25), Auto(2, 95), Auto(3, null), Auto(4, null), Auto(5, null),
             ])
         {

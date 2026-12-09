@@ -19,7 +19,7 @@ A GPU's vendor library runs inside the process that reads every sensor, and when
 ### The line
 
 - R6. Each second the child writes one line, in the format `thermi-sensors --dump --seconds` writes, with each GPU's values stamped with when that GPU was last read, on the system's monotonic counter; with its slow and failed reads since the last line; and with whether it asks for a successor. It writes through its pipe, reads nothing from it, and exits when it breaks.
-- R7. The host reads lines of at most 64 KB. A longer line, or one that does not parse, is a missed line: it counts as no line at all.
+- R7. The host reads lines of at most 192 KB, which hold thirteen NVIDIA cards (`docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md`). A longer line, or one that does not parse, is a missed line: it counts as no line at all.
 - R8. The host takes from a line only the GPUs, never an id it reads itself, as the CPU's an Intel child's opening lists. Each value goes out as missing once it is older than a snapshot may be (3 s), counted from its stamp; a stamp later than the host's counter is taken as now.
 - R9. The host writes the child's slow and failed reads to its log as it writes its own devices', only for a GPU R8 kept, each cut to 200 characters, and at most 10 entries a minute for the whole child, since the child names its own devices.
 

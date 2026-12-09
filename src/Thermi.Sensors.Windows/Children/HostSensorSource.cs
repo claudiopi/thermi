@@ -1,4 +1,5 @@
 using System.Globalization;
+using LibreHardwareMonitor.Hardware;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Reading;
@@ -12,7 +13,7 @@ namespace Thermi.Sensors.Windows.Children;
 /// docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). A first read after none starts the children first, and waits
 /// for both first lines at once while the host's own devices open and read.
 /// </summary>
-internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildHost? gpus) : ISensorSource
+internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildHost? gpus) : ISensorSource, IBoardSource
 {
     public async Task<Snapshot> ReadAsync(CancellationToken stop)
     {
@@ -33,6 +34,10 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
         }
     }
 
+    public IHardware? Board(bool again) => (own as IBoardSource)?.Board(again);
+
+    public void LeaveOpen() => (own as IBoardSource)?.LeaveOpen();
+
     public void Dispose()
     {
         cpu?.Dispose();
@@ -47,7 +52,7 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
     /// </summary>
     public static ISensorSource Open(SensorHostEnvironment environment, Action<string> tell, Action<string> say, Action<string, TimeSpan, string?> slow)
     {
-        var own = environment.Open((device, took, failed) => slow(device, took, Failure(failed)), DeviceUpdates.Patience, false);
+        var own = environment.Open(say, (device, took, failed) => slow(device, took, Failure(failed)), DeviceUpdates.Patience, false);
         if (environment.Cpu is null && environment.Gpus is null)
         {
             return own;

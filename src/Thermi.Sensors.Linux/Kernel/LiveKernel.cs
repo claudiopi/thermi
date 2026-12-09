@@ -30,6 +30,27 @@ internal sealed class LiveKernel(TimeProvider time) : IKernel, IDisposable
         }
     }
 
+    // A pwm file takes one write at its start, as the kernel's sysfs reads it, and says why it refused one, as EINVAL or
+    // EBUSY: so it is opened as it is, never created or truncated, and written unbuffered.
+    public bool Write(string path, string text)
+    {
+        if (!IKernel.IsPwm(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
+            file.Write(System.Text.Encoding.ASCII.GetBytes(text));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public IReadOnlyList<string> List(string folder)
     {
         try

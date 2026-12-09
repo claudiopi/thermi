@@ -137,9 +137,10 @@ public sealed partial class ServiceTests
 
         // The last client of the service's leaves between its row's stamp and the one its script's end makes.
         var (exit, said, error) = await pc.RunAsync($"set +e; {ClientScript(client)}; ended=$?; {Stamp}; exit $ended", cancel);
+        // When its process exited, before the unit's stop gives back any fan it held.
         var stopped = await pc.MustAsync(
             "pid=$(systemctl show -p MainPID --value thermi-sensors.service); [ \"$pid\" = 0 ] || tail --pid=$pid -f /dev/null; "
-                + "systemctl show -p InactiveEnterTimestampMonotonic --value thermi-sensors.service",
+                + "systemctl show -p ExecMainExitTimestampMonotonic --value thermi-sensors.service",
             cancel);
 
         var lines = said.Split('\n', StringSplitOptions.RemoveEmptyEntries);

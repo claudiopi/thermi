@@ -10,7 +10,8 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Sensors` | `src/Thermi.Sensors.Windows`: the pipe server, the service, a device that stalls, the command line, on recorded sensors. |
 | `Sensors/Frames` | The service's frames: the trace's life, and the processes that present, held while they run. |
 | `Sensors/Children` | A sensor host and its CPU's and GPUs' processes, this assembly again: the host on a recording's devices, and children that write its CPU or its GPUs, die or fall silent only as their test signals, or are held as a game starves them. |
-| `Sensors/Gpus` | What NVIDIA's power topology leaves out of the GPUs' process. |
+| `Sensors/Gpus` | What NVIDIA's power topology leaves out of the GPUs' process, and the library's NVIDIA loop it stops. |
+| `Sensors/Reading` | What the service makes of what LibreHardwareMonitor reads: the units it sends, and the ids, 0.9.6's for each sensor it had, replayed from recordings through fakes of the library's devices. |
 | `Games` | Which programs Windows knows as games, from a store of the test's own laid out as Game Bar's. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
 | `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |

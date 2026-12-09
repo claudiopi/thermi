@@ -99,10 +99,16 @@ public sealed record FanOffer(FanRefusal? Refusal, bool Together = false)
 /// </summary>
 public sealed class FanChips
 {
-    /// <summary>The LibreHardwareMonitor thermi pins, whose saved state of a Gigabyte board's controller thermi reads.</summary>
-    public const string Pinned = "0.9.6";
+    /// <summary>
+    /// The LibreHardwareMonitor thermi pins exactly (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md), which
+    /// gives the NCT668x chips back, and whose saved state of a Gigabyte board's controller thermi reads.
+    /// </summary>
+    public const string Pinned = "0.9.7-pre785";
 
-    /// <summary>The version that gives the NCT668x chips back.</summary>
+    /// <summary>
+    /// The release after the preview: it gives every chip back as the preview does, but where it keeps a Gigabyte
+    /// controller's state is unknown.
+    /// </summary>
     public const string Next = "0.9.7";
 
     // A driver's bool parameter reads Y or N in /sys/module/<driver>/parameters; the command line takes what the kernel's
@@ -122,7 +128,7 @@ public sealed class FanChips
         new(HostOs.Windows, "EmbeddedController") { Never = FanRefusal.EmbeddedController },
         new(HostOs.Windows, "Cooler") { Never = FanRefusal.UsbController },
         new(HostOs.Windows, "ITE IT8") { Board = "Gigabyte", Libraries = [Pinned], Together = true },
-        new(HostOs.Windows, "Nuvoton NCT668") { Libraries = [Next] },
+        new(HostOs.Windows, "Nuvoton NCT668") { Libraries = [Pinned, Next] },
         new(HostOs.Windows, "Nuvoton NCT67") { Libraries = [Pinned, Next] },
         new(HostOs.Windows, "Nuvoton NCT610") { Libraries = [Pinned, Next] },
         new(HostOs.Windows, "Nuvoton NCT5585D") { Libraries = [Pinned, Next] },
@@ -135,7 +141,6 @@ public sealed class FanChips
         new(HostOs.Linux, "GpuNvidia") { Never = FanRefusal.NvidiaOnLinux },
         new(HostOs.Linux, "nct6775"),
         new(HostOs.Linux, "it87") { Exclusive = true },
-        new(HostOs.Linux, "amdgpu") { NeedsReadBack = true },
     ]);
 
     /// <summary>An OS's entries, in the order they decide.</summary>

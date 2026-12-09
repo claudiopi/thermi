@@ -34,8 +34,13 @@ public sealed partial class FanControlTests
             "no-fan" => [(row, new Calibrated(CalibrationOutcome.NoFanFollows))],
             "wrong-way" => [(row, new Calibrated(CalibrationOutcome.FollowsTheWrongWay))],
 
-            // A Ryzen at 75 °C: the 9950X's limit is 95 °C, a 7800X3D's 89 and a 9800X3D's 95 again.
-            "cannot-start" => [("9950x", null), ("7800x3d", CalibrationOutcome.TooHot), ("9800x3d", null), ("no-cpu", CalibrationOutcome.NoCpuTemperature)],
+            // A Ryzen at 75 °C: the 9950X's limit is 95 °C, a 7800X3D's 89 and a 9800X3D's 95 again; an earlier Ryzen's and
+            // a CPU's thermi does not know, 90.
+            "cannot-start" =>
+            [
+                ("9950x", null), ("7800x3d", CalibrationOutcome.TooHot), ("9800x3d", null), ("5800x3d", null), ("epyc", null),
+                ("no-cpu", CalibrationOutcome.NoCpuTemperature),
+            ],
 
             // The CPU's own reads no number and the board's reading of it rises 5 °C; a suspend; snapshots that stop; the CPU's
             // temperature lost; and the fan's speed lost once it is paired.
@@ -59,7 +64,8 @@ public sealed partial class FanControlTests
     }
 
     // A whole calibration, never more than 5 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as
-    // it starts, so its 99 °C later never stops it. What it found is asked for again on another chip or board.
+    // it starts, so its 99 °C later never stops it. What it found is asked for again on another chip or board, or once its
+    // chip is gone.
     private static Calibrated Ended(string row)
     {
         var board = Intel();
@@ -91,8 +97,12 @@ public sealed partial class FanControlTests
         var moved = board.Read();
         board.Chips["Nuvoton NCT6798D"] = "Nuvoton NCT6799D";
         Assert.Equal(
-            new[] { false, true, true },
-            new[] { result.Outdated(moved, TestBoard), result.Outdated(moved, "Another"), result.Outdated(board.Read(), TestBoard) });
+            new[] { false, true, true, true },
+            new[]
+            {
+                result.Outdated(moved, TestBoard), result.Outdated(moved, "Another"), result.Outdated(board.Read(), TestBoard),
+                result.Outdated(new([]), TestBoard),
+            });
         return new Calibrated(calibration.Outcome, result.Fan, result.Stop, result.Start) { Duty = calibration.Duty, Pump = result.Pump };
     }
 
@@ -100,7 +110,7 @@ public sealed partial class FanControlTests
     {
         var board = Intel();
         Put(board, IntelCpu, name == "rise-on-board-cpu" ? double.NaN : 50);
-        Func<int, FanCalibration, bool> during = name switch
+        Func<int, FanCalibrations, bool> during = name switch
         {
             "rise-on-board-cpu" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 55),
             "suspend" => (second, calibration) => second != 3 || Suspend(calibration),
@@ -120,9 +130,10 @@ public sealed partial class FanControlTests
         return true;
     }
 
-    private static bool Suspend(FanCalibration calibration)
+    private static bool Suspend(FanCalibrations calibrations)
     {
-        calibration.Suspend();
+        Assert.Equal(CalibrationOutcome.Suspended, calibrations.Suspend()?.Outcome);
+        Assert.Null(calibrations.Suspend());
         return true;
     }
 
@@ -131,18 +142,22 @@ public sealed partial class FanControlTests
     {
         var board = Ryzen();
         board.Values[RyzenCpu] = name == "no-cpu" ? null : 75;
-        if (name.EndsWith("x3d", StringComparison.Ordinal))
+        if (name is not ("9950x" or "no-cpu"))
         {
-            board.Chips[Ryzen9950X] = $"AMD Ryzen 7 {name.ToUpperInvariant()}";
+            board.Chips[Ryzen9950X] = name == "epyc" ? "AMD EPYC 4564P" : $"AMD Ryzen 7 {name.ToUpperInvariant()}";
         }
 
-        var refusal = FanCalibration.CannotStart(board.Read());
+        var calibrations = new FanCalibrations();
+        calibrations.Ask([RyzenControl]);
+        var refusal = calibrations
+            .Step(board.Read(), [], new Dictionary<string, double>(), (each, first) => new FanCalibration(each, false, first, board.Time))
+            .Refused;
         if (refusal is not null)
         {
             Assert.Throws<ArgumentException>(() => new FanCalibration(RyzenControl, false, board.Read(), board.Time));
         }
 
-        return refusal;
+        return refusal?.Why;
     }
 
     private sealed record Calibrated(CalibrationOutcome? Outcome, string? Fan = null, double? Stop = null, double? Start = null)
