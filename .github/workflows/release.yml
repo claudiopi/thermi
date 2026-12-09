@@ -438,6 +438,22 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # Then the files of the versions no channel keeps go: each beta past the last three, which grow the bucket by gigabytes
+      # a day; the summary lists them.
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1 -MacOS
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
 
   # The same version's Linux packages, signed with thermi's repository key, published to the channel's apt and dnf
   # repositories under linux/ (docs/adr/0019-linux.md); a release also goes to the AUR as thermi-bin.
@@ -535,6 +551,13 @@ jobs:
       - if: steps.sync.outputs.published != 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 up -Linux
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: steps.sync.outputs.published != 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1 -Linux
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
