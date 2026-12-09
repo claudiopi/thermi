@@ -55,7 +55,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
             var runs = OverlayLayout.Runs(overlay, texts);
             var labels = runs.Select(run => LabelOf(ItemsOf(overlay, run), run, shown)).ToList();
             pills.Add([.. runs.Select((run, at) => new PillView(labels[at] ?? "", [.. ItemsOf(overlay, run).Select(item => item.Id)]))]);
-            var (chosen, unreported) = (readings.ChosenOf(known, overlay), Unreported(overlay, now, input));
+            var (chosen, unreported) = (SensorMap.Chosen(known, overlay), Unreported(overlay, now, input));
             foreach (var (run, at) in runs.Select((run, at) => (run, at)))
             {
                 foreach (var item in ItemsOf(overlay, run))
