@@ -14,7 +14,7 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B3. Listing and ending, in App
 
-- [ ] T3. Each OS's listing and end behind `IProcesses`, read once a second while the page shows and let go as it closes: Windows' `NtQuerySystemInformation` and one handle; Linux's `/proc` and one `pidfd`; a Mac's libproc, checked before `kill`; each program's icon and title from its file; the log line before each end and the notice's count (R3, R6, R8–R10). Left: the command that records two listings for the tests, and the recordings made again with it, as Windows' listing gives no path and a Mac's only the person's processes; and the critical tooltip's busiest taking Core's count.
+- [ ] T3. Each OS's listing and end behind `IProcesses`, read once a second while the page shows and let go as it closes: Windows' `NtQuerySystemInformation` and one handle; Linux's `/proc` and one `pidfd`; a Mac's libproc, checked before `kill`; each program's icon and title from its file; the log line before each end and the notice's count (R3, R6, R8–R10). Left: the recordings made again with `thermi-cli record-processes`, as Windows' listing gives no path and a Mac's only the person's processes; and the critical tooltip's busiest taking Core's count.
 
 ## B4. The page
 
