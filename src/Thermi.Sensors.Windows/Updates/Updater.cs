@@ -175,7 +175,7 @@ internal sealed class Updater(
     // With updates off, a step due is kept rather than spent, so the first tick once they are on again takes it.
     private async Task TickAsync(CancellationToken stop)
     {
-        if (!(_switchSoon || time.GetUtcNow() >= _due || _checkSoon) || Off())
+        if (!(_switchSoon || time.GetUtcNow() >= _due || _checkSoon) || _host.Off(build))
         {
             return;
         }
@@ -190,19 +190,6 @@ internal sealed class Updater(
             _checkSoon = false;
             _due = time.GetUtcNow() + UpdateSchedule.Every;
             await CheckAsync(stop);
-        }
-    }
-
-    // A registry that cannot be read lets the step run, which reads it again and logs why.
-    private bool Off()
-    {
-        try
-        {
-            return !_host.Policy(build).Checks;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return false;
         }
     }
 
