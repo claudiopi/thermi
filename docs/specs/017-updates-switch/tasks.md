@@ -1,12 +1,12 @@
 # 017-updates-switch: Tasks
 
-**Status**: draft, approved by a person on 2026-12-05, with the channel (R15 to R17) on 2026-12-08, turning `approved` with T1's tests. Progress: 0 of 8 tasks. Current block: B1, for 0.11.0, Windows first, then Linux, then the Mac.
+**Status**: approved on 2026-12-05, with the channel (R15 to R17) on 2026-12-08. Progress: 1 of 8 tasks. Current block: B2, for 0.11.0, Windows first, then Linux, then the Mac.
 
 Each step's layer: A1, A4, A6, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `PageBridge` with a host of the test's and the contract; A2, A3 and A12 in the page's Playwright tests; A5 and A13 in `Thermi.Windows.Tests`; A6's and A13's Mac rows in `Thermi.MacOS.Tests` where Core cannot hold them; A8 and A9 in `Thermi.Linux.Tests`, A9 in `PackageTests`' containers.
 
 ## B1. Red first
 
-- [ ] T1. The acceptance tests, skipped until their code lands (R1 to R17).
+- [x] T1. The acceptance tests, skipped until their code lands (R1 to R17).
 
 ## B2. The rules and the bridge
 
