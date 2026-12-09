@@ -25,7 +25,8 @@ public sealed class ReleaseGatesTests : IDisposable
 
     private static readonly string[] Inputs =
     [
-        "EVENT", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX",
+        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC",
+        "PICK_LINUX",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -64,17 +65,28 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Equal(gates, opened);
     }
 
-    // A merge, to beta on every platform on; the monthly signing; a tag's call, on the platforms it built for their
-    // channels alone; a release by hand, to stable whichever channel it was given; and a run by hand that reaches none.
+    // The day's beta of main's head, on every platform on, and none when a beta published that head already; the monthly
+    // signing; a tag's call, on the platforms it built for their channels alone; a beta by hand; a release by hand, to
+    // stable whichever channel it was given; and a run by hand that reaches none.
     [Theory]
-    [InlineData("EVENT=push;RUN=7;WINDOWS=false;MAC=true;LINUX=true", "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
-    [InlineData("EVENT=schedule;WINDOWS=true;MAC=true;LINUX=false", "windows=true mac=true linux=false lever=refresh channel= levers=true")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;WINDOWS=false;MAC=true;LINUX=true",
+        "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=8;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=true",
+        "lever=none builds=false publishes=false levers=false")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=a1;WINDOWS=true;MAC=true;LINUX=false",
+        "windows=true mac=true linux=false lever=refresh channel= levers=true")]
     [InlineData(
         "EVENT=push;TAG=v0.9.9;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=true",
         "windows=false mac=true linux=true version=0.9.9 lever=release channel=stable rollout=10 tag=true builds=false publishes=true")]
     [InlineData(
         "EVENT=workflow_dispatch;LEVER=release;CHANNEL=beta;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=false",
         "windows=false mac=true linux=false lever=release channel=stable builds=true")]
+    [InlineData(
+        "EVENT=workflow_dispatch;LEVER=beta;RUN=9;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=true;PICK_MAC=false;PICK_LINUX=false",
+        "windows=true mac=false linux=false lever=beta channel=beta builds=true")]
     [InlineData("EVENT=workflow_dispatch;LEVER=rollback;CHANNEL=stable;WINDOWS=false;MAC=true;LINUX=false;PICK_WINDOWS=true;PICK_MAC=false", null)]
     public async Task ARunActsOnThePlatformsItPicksWhoseGateIsOn(string run, string? plan)
     {

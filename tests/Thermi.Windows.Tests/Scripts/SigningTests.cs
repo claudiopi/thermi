@@ -38,10 +38,7 @@ public sealed class SigningTests : IDisposable
     [InlineData(false)]
     public async Task TheUpdaterTakesAVersionOnlyWhenThePinnedCertificateSignedIt(bool pinned)
     {
-        // Never skipped on the CI, whose runner is an administrator: there a green run proves the chain.
-        Assert.SkipUnless(
-            new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true",
-            "Trusting the test's own root takes an administrator, as the CI's runner is.");
+        Assert.SkipUnless(CanTrustARoot, TrustTakesAnAdministrator);
         using var signer = new TestSigner();
         await using var pc = new UpdatePc();
         var version = Lay(Path.Combine(_folder, "version"));
@@ -57,6 +54,32 @@ public sealed class SigningTests : IDisposable
 
         Assert.Equal(pinned ? UpdatePc.Built : null, pc.State.Ready);
         Assert.Equal(!pinned, pc.Events.Any(said => said.Message.Contains("is not signed by thermi's certificate", StringComparison.Ordinal)));
+    }
+
+    // Each signature spends Certum's quota: a file signed before, the same bytes, is put back from the signing account's
+    // copies rather than signed again, and one whose bytes changed is left to sign.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileSignedBeforeIsPutBackRatherThanSignedAgain(bool changed)
+    {
+        Assert.SkipUnless(CanTrustARoot, TrustTakesAnAdministrator);
+        using var signer = new TestSigner();
+        var cache = Path.Combine(_folder, "cache");
+        var first = Lay(Path.Combine(_folder, "first"));
+        var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{first}' '{signer.Sha256}' '' '{cache}'");
+        Assert.True(signed == 0, said);
+        var program = Path.Combine(Lay(Path.Combine(_folder, "second")), "thermi.exe");
+        if (changed)
+        {
+            await File.AppendAllBytesAsync(program, [0], TestContext.Current.CancellationToken);
+        }
+
+        var (_, left) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; [Console]::Error.Write((Restore-Signed '{program}' '{signer.Sha256}' '{cache}') -join ',')");
+
+        Assert.Equal(changed ? program : "", left);
+        Assert.Equal(!changed, Authenticode.SignedBy(program, [signer.Sha256]));
     }
 
     // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
@@ -90,6 +113,12 @@ public sealed class SigningTests : IDisposable
 
         Assert.Equal(code, ran);
     }
+
+    // Never false on the CI, whose runner is an administrator: there a green run proves what needs the test's root trusted.
+    private static bool CanTrustARoot =>
+        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true";
+
+    private const string TrustTakesAnAdministrator = "Trusting the test's own root takes an administrator, as the CI's runner is.";
 
     private static Task<(int Code, string Said)> PowerShellAsync(string command) =>
         DesktopProcess.RunAsync(
