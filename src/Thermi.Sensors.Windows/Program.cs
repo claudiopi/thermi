@@ -222,6 +222,7 @@ internal static class Program
     private static async Task<int> DumpAsync(SensorHostEnvironment environment, SensorDump dump)
     {
         using var source = environment.Open(
+            environment.Error.WriteLine,
             (device, took, failed) => environment.Error.WriteLine(HostSensorSource.Slow(device, took, HostSensorSource.Failure(failed))),
             dump.Seconds is null ? Timeout.InfiniteTimeSpan : DeviceUpdates.Patience,
             true);

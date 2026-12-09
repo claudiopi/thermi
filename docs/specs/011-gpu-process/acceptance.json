@@ -32,7 +32,7 @@
     {
       "id": "A5",
       "covers": ["R7", "R8"],
-      "description": "Given a table of the child's lines: one in time, one over 64 KB or not JSON, one stamped later than the host's counter, one holding the CPU's ids beside the GPUs', and values whose stamp is older than 3 s, when the host takes each, then the first counts, the second counts as no line, the third is taken as read now, the CPU's ids are dropped, and the old values go out as missing.",
+      "description": "Given a table of the child's lines: one in time, one over 192 KB or not JSON, one stamped later than the host's counter, one holding the CPU's ids beside the GPUs', and values whose stamp is older than 3 s, when the host takes each, then the first counts, the second counts as no line, the third is taken as read now, the CPU's ids are dropped, and the old values go out as missing.",
       "check": "TheHostTrustsNoGpuLineBlindly",
       "passes": true
     },

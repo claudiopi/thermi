@@ -195,7 +195,12 @@ internal static class ChildTestModes
 
     // The host reads the recording's devices but those of the kinds its children read.
     private static SensorHostEnvironment Setup(bool cpuChild) =>
-        new((_, _, all) => new RecordedDevices(all, cpuChild, TimeProvider.System), TimeProvider.System, Console.Out, Console.Out, new TerminalLog(Console.Out))
+        new(
+            (_, _, _, all) => new RecordedDevices(all, cpuChild, TimeProvider.System),
+            TimeProvider.System,
+            Console.Out,
+            Console.Out,
+            new TerminalLog(Console.Out))
         {
             Machine = LogPc.Nowhere,
         };
