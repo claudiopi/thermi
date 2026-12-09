@@ -38,15 +38,13 @@ public sealed class SigningTests : IDisposable
     [InlineData(false)]
     public async Task TheUpdaterTakesAVersionOnlyWhenThePinnedCertificateSignedIt(bool pinned)
     {
-        // Never skipped on the CI, whose runner is an administrator: there a green run proves the chain.
-        Assert.SkipUnless(
-            new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true",
-            "Trusting the test's own root takes an administrator, as the CI's runner is.");
+        Assert.SkipUnless(CanTrustARoot, TrustTakesAnAdministrator);
         using var signer = new TestSigner();
         await using var pc = new UpdatePc();
         var version = Lay(Path.Combine(_folder, "version"));
 
-        var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' ''");
+        var (signed, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' '' '{Path.Combine(_folder, "cache")}'");
         Assert.True(signed == 0, said);
         Assert.True(Authenticode.SignedBy(Path.Combine(version, "launchers", "thermi.exe"), [signer.Sha256]));
         Assert.Equal(Authenticode.Signer(Runtime), Authenticode.Signer(Path.Combine(version, "coreclr.dll")));
@@ -57,6 +55,47 @@ public sealed class SigningTests : IDisposable
 
         Assert.Equal(pinned ? UpdatePc.Built : null, pc.State.Ready);
         Assert.Equal(!pinned, pc.Events.Any(said => said.Message.Contains("is not signed by thermi's certificate", StringComparison.Ordinal)));
+    }
+
+    // Each signature spends Certum's quota: a version's files signed before, the same bytes, are put back from the signing
+    // account's copies, and its catalog alone is signed again; a file whose bytes changed is signed, and so is every file
+    // when the copies are another certificate's. A signtool of the test's own says what it signs, then signs it.
+    [Theory]
+    [InlineData("the same", false)]
+    [InlineData("changed", true)]
+    [InlineData("another signer's", true)]
+    public async Task AFileSignedBeforeIsPutBackRatherThanSignedAgain(string second, bool signsTheProgram)
+    {
+        Assert.SkipUnless(CanTrustARoot, TrustTakesAnAdministrator);
+        using var signer = new TestSigner();
+        using var other = second == "another signer's" ? new TestSigner() : null;
+        var cache = Path.Combine(_folder, "cache");
+        var first = Lay(Path.Combine(_folder, "first"));
+        var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{first}' '{signer.Sha256}' '' '{cache}'");
+        Assert.True(signed == 0, said);
+        var version = Lay(Path.Combine(_folder, "second"));
+        if (second == "changed")
+        {
+            await File.AppendAllBytesAsync(Path.Combine(version, "thermi.exe"), [0], TestContext.Current.CancellationToken);
+        }
+
+        var log = Path.Combine(_folder, "signed.txt");
+        var signtool = Path.Combine(_folder, "signtool.cmd");
+        await File.WriteAllLinesAsync(signtool, ["@echo off", $"echo %* >> \"{log}\"", "\"%THERMI_SIGNTOOL%\" %*"], TestContext.Current.CancellationToken);
+
+        (signed, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; $env:THERMI_SIGNTOOL = Get-SignTool; function Get-SignTool {{ '{signtool}' }}; " +
+            $"Protect-Version '{version}' '{(other ?? signer).Sha256}' '' '{cache}'");
+
+        Assert.True(signed == 0, said);
+        var names = (await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken))
+            .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => Path.GetExtension(word) is ".exe" or ".dll" or ".cat")
+            .Select(word => Path.GetRelativePath(version, word))
+            .ToList();
+        Assert.Contains("thermi.cat", names);
+        Assert.Equal(signsTheProgram, names.Contains("thermi.exe"));
+        Assert.Equal(second == "the same", names.SequenceEqual(["thermi.cat"]));
     }
 
     // SimplySign, ended without logging out, leaves its certificate in the store, and signtool then fails on the key no
@@ -138,6 +177,26 @@ public sealed class SigningTests : IDisposable
 
         Assert.Equal(code, ran);
     }
+
+    // cmd, ssh's shell on Living, takes no ; between commands, so pwsh got "-ScriptsOnly;" and two words more: the setup
+    // ran whole, as the switch bound to nothing. An argument the setup does not know ends it before it does anything.
+    [Fact]
+    public async Task TheSetupRefusesAnArgumentItDoesNotKnow()
+    {
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(Scripts, "signing-setup.ps1"), "-ScriptsOnly;", "echo", "exit=0"],
+            TimeSpan.FromMinutes(1));
+
+        Assert.True(code != 0, said);
+        Assert.Contains("ScriptsOnly;", said, StringComparison.Ordinal);
+    }
+
+    // Never false on the CI, whose runner is an administrator: there a green run proves what needs the test's root trusted.
+    private static bool CanTrustARoot =>
+        new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true";
+
+    private const string TrustTakesAnAdministrator = "Trusting the test's own root takes an administrator, as the CI's runner is.";
 
     private static Task<(int Code, string Said)> PowerShellAsync(string command) =>
         DesktopProcess.RunAsync(
