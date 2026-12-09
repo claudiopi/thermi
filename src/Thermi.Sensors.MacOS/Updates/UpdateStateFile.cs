@@ -12,9 +12,37 @@ internal sealed class UpdateStateFile(string update)
 {
     private const UnixFileMode PersonOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
+    /// <summary>How long a choice waits for a check to let go of the lock: a download on a slow network may hold it longer.</summary>
+    public static readonly TimeSpan LockWait = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan LockTry = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// The person's folder of thermi's updates, <c>~/Library/Application Support/thermi</c>, from their home alone: a build
+    /// tried with a profile of its own, as <c>APPDATA</c> names one, still reads and writes the state the service reads.
+    /// </summary>
+    public static string PersonTop { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "thermi");
+
+    /// <summary>The person's own state, which the service, the window and the notice of a new version all read.</summary>
+    public static UpdateStateFile OfPerson { get; } = new(Path.Combine(PersonTop, "update"));
+
     private string StatePath => Path.Combine(update, UpdateState.FileName);
 
     public UpdateState Read() => UpdateState.Read(File.Exists(StatePath) ? File.ReadAllText(StatePath) : null);
+
+    /// <summary>The state as <see cref="Read"/> finds it, or none where it cannot be read now, which turns nothing off.</summary>
+    public UpdateState ReadOrNone()
+    {
+        try
+        {
+            return Read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new UpdateState();
+        }
+    }
 
     /// <summary>
     /// Writes the state whole or not at all, as a power cut midway leaves the one before: on the disk itself before the
@@ -47,6 +75,32 @@ internal sealed class UpdateStateFile(string update)
         catch (IOException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Writes the person's <paramref name="change"/> once no check holds the lock, trying again on <paramref name="time"/>:
+    /// false, with nothing written, when one held it through <see cref="LockWait"/>, for the person to try again.
+    /// </summary>
+    public async Task<bool> ChangeAsync(Func<UpdateState, UpdateState> change, TimeProvider time, CancellationToken cancel = default)
+    {
+        var since = time.GetTimestamp();
+        var held = Hold();
+        while (held is null && time.GetElapsedTime(since) < LockWait)
+        {
+            await Task.Delay(LockTry, time, cancel);
+            held = Hold();
+        }
+
+        using (held)
+        {
+            if (held is null)
+            {
+                return false;
+            }
+
+            Write(change(Read()));
+            return true;
         }
     }
 }

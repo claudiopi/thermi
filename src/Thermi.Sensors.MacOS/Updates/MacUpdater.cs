@@ -27,10 +27,11 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     /// <summary>Whether a check is due or under way, which the service serves through rather than end idle with its socket unanswered.</summary>
     public bool Holding => _holding;
 
-    public bool Due()
+    // None while updates are off, so launchd's hourly start of a service with no client ends idle rather than wait for one.
+    private bool Due(UpdateState state)
     {
         var now = time.GetUtcNow();
-        return build.Built && (folder.Read().LastCheck is not { } last || now - last >= UpdateSchedule.Every - Slack || last > now);
+        return !Off(state) && (state.LastCheck is not { } last || now - last >= UpdateSchedule.Every - Slack || last > now);
     }
 
     /// <summary>
@@ -103,22 +104,23 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         using var either = CancellationTokenSource.CreateLinkedTokenSource(served, stop);
         try
         {
-            var due = Due();
+            var state = folder.Read();
+            var due = Due(state);
             _holding = due;
             var until = due ? stop : either.Token;
+            var wait = due || Off(state) ? UpdateSchedule.FirstCheck : UpdateSchedule.Every;
             while (true)
             {
-                await Task.Delay(due ? UpdateSchedule.FirstCheck : UpdateSchedule.Every, time, until);
+                await Task.Delay(wait, time, until);
                 until = either.Token;
-                due = Off(folder.Read());
-                if (due)
-                {
-                    _holding = false;
-                }
-                else if (await CheckAsync(stop))
+                var off = Off(folder.Read());
+                if (!off && await CheckAsync(stop))
                 {
                     return true;
                 }
+
+                _holding = false;
+                wait = off ? UpdateSchedule.FirstCheck : UpdateSchedule.Every;
             }
         }
         catch (OperationCanceledException) when (either.IsCancellationRequested)
@@ -178,7 +180,7 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     {
         folder.Sweep();
         var now = time.GetUtcNow();
-        var channel = UpdatePolicy.ChannelOf(read.Channel);
+        var channel = UpdatePolicy.OnMac(build.Built, read).Channel;
         var state = UpdateCheck.Begun(read, now, () => RandomNumberGenerator.GetInt32(100));
         folder.Write(state);
 
@@ -310,7 +312,7 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         return (SwitchHealth.Stopped(done with { Previous = kept ? done.Previous : null, InstalledUrgent = urgent }), true);
     }
 
-    private static bool Off(UpdateState state) => state.AutoUpdates == false;
+    private bool Off(UpdateState state) => UpdatePolicy.OnMac(build.Built, state).OffByChoice;
 
     private async Task<bool> FailedProbationAsync(UpdateState state, ReleaseVersion previous, CancellationToken stop)
     {

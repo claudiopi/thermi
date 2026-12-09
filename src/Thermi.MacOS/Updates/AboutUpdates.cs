@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Releases;
-using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
@@ -23,12 +22,6 @@ namespace Thermi.MacOS.Updates;
 internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 {
     private static readonly MacUpdateBuild Build = MacUpdateBuild.Of(typeof(AboutUpdates).Assembly);
-
-    private static readonly UpdateStateFile StateFile = new(Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "update"));
-
-    // A check's download on a slow network may hold the lock longer: the change then fails, logged, for the person to try again.
-    private static readonly TimeSpan LockTry = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan LockWait = TimeSpan.FromMinutes(1);
 
     private readonly AppInPlace _app = AppInPlace.OfThisProcess();
     private DateTimeOffset? _asked;
@@ -84,8 +77,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     /// <summary>General's switch and channel, from the state the service reads before each check.</summary>
     public UpdatesSwitch Switch()
     {
-        var state = State();
-        return UpdatesSwitch.OnMac(Build.Built, ReleaseAsk.Tells, state.AutoUpdates, state.Channel, Replaceable());
+        return UpdatesSwitch.OnMac(Policy(UpdateStateFile.OfPerson.ReadOrNone()), Replaceable());
     }
 
     /// <summary>
@@ -96,7 +88,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     {
         { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
         var shown when shown.On == on => Task.FromResult(UpdatesChange.Done),
-        _ => WriteAsync(state => state with { AutoUpdates = on }, on ? "on" : "off"),
+        _ => WriteAsync(state => state with { AutoUpdates = on }, "automatic updates", on ? "on" : "off"),
     };
 
     /// <summary>
@@ -107,7 +99,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     {
         null or { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
         var shown when shown.Beta == beta => Task.FromResult(UpdatesChange.Done),
-        _ => WriteAsync(state => state with { Channel = beta ? Manifest.Beta : Manifest.Stable }, beta ? Manifest.Beta : Manifest.Stable),
+        _ => WriteAsync(state => state with { Channel = beta ? Manifest.Beta : Manifest.Stable }, "the update channel", beta ? Manifest.Beta : Manifest.Stable),
     };
 
     private bool Replaceable() => _replaceable ??= AppOwner.MayReplace(_app.Bundle);
@@ -115,58 +107,34 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
     {
         var app = new MacApp(Build.Version, _app.Swapped, Replaceable());
-        var state = State();
-        var policy = new UpdatePolicy(Build.Built, TurnedOff: false, UpdatePolicy.ChannelOf(state.Channel), OffByChoice: state.AutoUpdates == false);
+        var state = UpdateStateFile.OfPerson.ReadOrNone();
+        var policy = Policy(state);
         var line = UpdateStatus.OnMac(policy, state, app, now, asked);
 
         // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
-        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, ReleaseAsk.MacTurnedOff()));
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, policy.OffByChoice));
     }
 
-    private static UpdateState State()
-    {
-        try
-        {
-            return StateFile.Read();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new UpdateState();
-        }
-    }
+    private static UpdatePolicy Policy(UpdateState state) => UpdatePolicy.OnMac(Build.Built, state) with { Tells = ReleaseAsk.Tells };
 
     // The service writes the state it read as a check ends, so a choice waits for one under way to let go of the lock.
-    private async Task<UpdatesChange> WriteAsync(Func<UpdateState, UpdateState> change, string choice)
+    private async Task<UpdatesChange> WriteAsync(Func<UpdateState, UpdateState> change, string control, string choice)
     {
         try
         {
-            using var held = await HoldAsync();
-            if (held is null)
+            if (await UpdateStateFile.OfPerson.ChangeAsync(change, time))
             {
-                NotChanged(log, choice, "a check of updates held their state for a minute");
-                return UpdatesChange.Failed;
+                return UpdatesChange.Done;
             }
 
-            StateFile.Write(change(StateFile.Read()));
-            return UpdatesChange.Done;
+            NotChanged(log, control, choice, "a check of updates held their state for a minute");
+            return UpdatesChange.Failed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            NotChanged(log, choice, ex.Message);
+            NotChanged(log, control, choice, ex.Message);
             return UpdatesChange.Failed;
         }
-    }
-
-    private async Task<FileStream?> HoldAsync()
-    {
-        var held = StateFile.Hold();
-        for (var waited = TimeSpan.Zero; held is null && waited < LockWait; waited += LockTry)
-        {
-            await Task.Delay(LockTry, time);
-            held = StateFile.Hold();
-        }
-
-        return held;
     }
 
     // Nothing waits for the check here: the service writes down what it found, which the line reads. A start with no shell
@@ -190,6 +158,6 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     [LoggerMessage(Level = LogLevel.Warning, Message = "About could not check for updates with {Service}: {Why}")]
     private static partial void NotChecked(ILogger logger, string service, string why);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The window could not set automatic updates to {Choice}: {Why}")]
-    private static partial void NotChanged(ILogger logger, string choice, string why);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The window could not set {Control} to {Choice}: {Why}")]
+    private static partial void NotChanged(ILogger logger, string control, string choice, string why);
 }

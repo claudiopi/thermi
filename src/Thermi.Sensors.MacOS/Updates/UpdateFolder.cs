@@ -10,10 +10,9 @@ namespace Thermi.Sensors.MacOS.Updates;
 /// </summary>
 internal sealed class UpdateFolder(string top)
 {
-    public static UpdateFolder OfPerson() =>
-        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "thermi"));
+    public static UpdateFolder OfPerson() => new(UpdateStateFile.PersonTop);
 
-    public string Update => Path.Combine(top, "update");
+    public string Update { get; } = Path.Combine(top, "update");
 
     /// <summary>The socket a new app's service is probed on, short enough for macOS wherever the app is.</summary>
     public string Probe => Path.Combine(Update, "probe.sock");
@@ -24,8 +23,7 @@ internal sealed class UpdateFolder(string top)
     /// <summary>Where the app a swap replaced waits, beside <see cref="Previous"/>, until the new one answered in place.</summary>
     public string Keeping => Path.Combine(top, "previous", "keeping", "thermi.app");
 
-    /// <summary>The state and the check's lock, which the settings window reaches too.</summary>
-    public UpdateStateFile State { get; } = new(Path.Combine(top, "update"));
+    private UpdateStateFile State => field ??= new(Update);
 
     public UpdateState Read() => State.Read();
 

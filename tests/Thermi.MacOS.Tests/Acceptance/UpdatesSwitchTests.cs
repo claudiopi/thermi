@@ -8,6 +8,7 @@ using MacUpdateBuild = Thermi.Sensors.MacOS.Updates.MacUpdateBuild;
 using MacUpdater = Thermi.Sensors.MacOS.Updates.MacUpdater;
 using ManifestClient = Thermi.Sensors.Windows.Updates.ManifestClient;
 using UpdateFolder = Thermi.Sensors.MacOS.Updates.UpdateFolder;
+using UpdateStateFile = Thermi.Sensors.MacOS.Updates.UpdateStateFile;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 
@@ -29,9 +30,9 @@ public sealed class UpdatesSwitchTests
     private static readonly ReleaseVersion NewerBeta = new(1, 1, 0, "beta", 1);
 
     // A6's Mac rows: updates turned off with a check due and a version on offer, the service's check by hand, as About's
-    // and --check-updates run it, and its timer's check ask the channel nothing and write no check down, so it stays due;
-    // turned on again, with no restart, the timer's next minute takes the check. A Mac swaps a version at once, so it never
-    // holds one ready to switch to.
+    // and --check-updates run it, and its timer's check ask the channel nothing and write no check down, so it stays due,
+    // and hold the service for none; turned on again, with no restart, the timer's next minute takes the check. A Mac swaps
+    // a version at once, so it never holds one ready to switch to.
     [Fact(Timeout = Bound.Test)]
     public async Task OffUpdatesTakeNoStep()
     {
@@ -44,10 +45,11 @@ public sealed class UpdatesSwitchTests
         using var served = new CancellationTokenSource();
 
         var running = updater.RunAsync(served.Token, stop);
+        var heldAtStart = updater.Holding;
         await updater.CheckAsync(stop);
         await mac.Clock.StepAsync(Minute);
         await mac.Clock.SettledAsync();
-        var (askedOff, checkedOff) = (mac.Asked, mac.Folder.Read().LastCheck);
+        var (askedOff, checkedOff, held) = (mac.Asked, mac.Folder.Read().LastCheck, heldAtStart || updater.Holding);
         mac.Folder.Write(mac.Folder.Read() with { AutoUpdates = true });
         await mac.Clock.StepAsync(Minute);
         await mac.Clock.SettledAsync();
@@ -55,7 +57,39 @@ public sealed class UpdatesSwitchTests
         await served.CancelAsync();
 
         Assert.False(await running);
-        Assert.Equal(("", (DateTimeOffset?)due, Manifest.Stable), (askedOff, checkedOff, onAgain));
+        Assert.Equal(("", (DateTimeOffset?)due, false, Manifest.Stable), (askedOff, checkedOff, held, onAgain));
+    }
+
+    // The window's switch and channel, written while a check holds the state, as one run by hand or launchd's does: a choice
+    // tries again on the clock until the check lets go, then is written; one the check held for a minute writes nothing and
+    // fails, for the person to try again.
+    [Fact(Timeout = Bound.Test)]
+    public async Task TheWindowsChoiceWaitsForTheCheck()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        await using var mac = new UpdateMac();
+        mac.Folder.Write(new UpdateState { Installed = Running });
+        var window = new UpdateStateFile(mac.Folder.Update);
+        bool heldThrough;
+        UpdateState afterFailing;
+        Task<bool> waiting;
+        using (mac.Folder.Hold())
+        {
+            var failing = window.ChangeAsync(state => state with { AutoUpdates = false }, mac.Clock, stop);
+            await mac.Clock.StepAsync(UpdateStateFile.LockWait);
+            heldThrough = await failing;
+            afterFailing = mac.Folder.Read();
+
+            waiting = window.ChangeAsync(state => state with { Channel = Manifest.Beta }, mac.Clock, stop);
+            await mac.Clock.StepAsync(UpdateStateFile.LockWait - TimeSpan.FromSeconds(1));
+            await mac.Clock.SettledAsync();
+        }
+
+        await mac.Clock.StepAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(
+            (false, null, true, (string?)Manifest.Beta, Running),
+            (heldThrough, afterFailing.AutoUpdates, await waiting, mac.Folder.Read().Channel, mac.Folder.Read().Installed));
     }
 
     // A13's Mac rows: thermi running a beta, for a table of the channels the state names, its next check, after one on the

@@ -17,9 +17,9 @@ public sealed record Probation(ReleaseVersion From, DateTimeOffset At, int Crash
 public sealed record PendingSwitch(ReleaseVersion From, ReleaseVersion To, int Cuts = 0, bool Running = false, bool Back = false);
 
 /// <summary>
-/// What the service knows of its updates, in <c>update\state.json</c>, which only it writes and the overlay and the window
-/// read: the versions installed, kept and ready, the ones that failed here, the last sequence taken of each channel, the
-/// PC's rollout number, its checks, and a switch on probation. On a Mac it also keeps the person's choices, which the
+/// What the service knows of its updates, in <c>update\state.json</c>, which the overlay and the window read: the versions
+/// installed, kept and ready, the ones that failed here, the last sequence taken of each channel, the PC's rollout number,
+/// its checks, and a switch on probation. The service alone writes all of it, but on a Mac the person's choices, which the
 /// settings window writes while it holds the check's lock.
 /// </summary>
 public sealed record UpdateState

@@ -36,25 +36,6 @@ public static class ReleaseNotice
     /// <summary>The environment's switch on Linux, as Windows' <see cref="UpdatePolicy.UpdatesValue"/>.</summary>
     public const string LinuxSwitch = "THERMI_UPDATES";
 
-    /// <summary>
-    /// Whether a Mac's choice turned updates off: <c>autoUpdates</c> false in the service's <c>update/state.json</c>, on
-    /// unless false; a file missing or broken turns nothing off.
-    /// </summary>
-    public static bool MacTurnedOff(string? state)
-    {
-        try
-        {
-            using var read = state is null ? null : JsonDocument.Parse(state);
-            return read?.RootElement.ValueKind == JsonValueKind.Object
-                && read.RootElement.TryGetProperty("autoUpdates", out var on)
-                && on.ValueKind == JsonValueKind.False;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>The longest answer read: a release's notes and files fit many times over.</summary>
     public const int Longest = 1024 * 1024;
 

@@ -1,6 +1,6 @@
 # 017-updates-switch: Tasks
 
-**Status**: approved on 2026-12-05, with the channel (R15 to R17) on 2026-12-08. Progress: 5 of 8 tasks. Current block: B4, for 0.11.0.
+**Status**: approved on 2026-12-05, with the channel (R15 to R17) on 2026-12-08. Progress: 5 of 8 tasks. Current block: B3, for 0.11.0, Windows first, then Linux, then the Mac.
 
 Each step's layer: A1, A4, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `PageBridge` with a host of the test's and the contract; A2, A3 and A12 in the page's Playwright tests; A5, A6 and A13 in `Thermi.Windows.Tests`; A6's and A13's Mac rows in `Thermi.MacOS.Tests` where Core cannot hold them; A8 and A9 in `Thermi.Linux.Tests`, A9 in `PackageTests`' containers.
 
@@ -17,7 +17,7 @@ Each step's layer: A1, A4, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `
 
 - [x] T4. Windows: `updates-off`, `channel-beta` and `channel-stable` in the elevated mode, the per-user values, the service's and the user's host's read before each step, and About without "Turn on updates" (R6 to R8, R16, R17).
 - [x] T5. Linux: the `updates` verb with `on`, `off`, `beta` and `stable`, the polkit action, pkexec's exit codes, the drop-in in `postinstall.sh` and out in `postremove.sh` (R10 to R12, R16).
-- [x] T6. macOS: `autoUpdates` and `channel` in the state, written under the check's lock, read before each check, the channel's manifest under `v1/macos/` (R9, R16, R17).
+- [ ] T6. macOS: `autoUpdates` and `channel` in the state, written under the check's lock, read before each check, the channel's manifest under `v1/macos/` (R9, R16, R17).
 
 ## B4. Agents and docs
 
