@@ -1,5 +1,4 @@
 using Thermi.Core.Fans;
-using Thermi.Core.Sensors;
 using Thermi.Sensors.Windows.Fans.Board;
 
 namespace Thermi.Sensors.Windows.Fans;
@@ -52,32 +51,12 @@ internal sealed partial class FanControl
         };
     }
 
-    private FanViewFan Viewed(FanHeader header)
-    {
-        var entry = _file.Find(header.Control) ?? new FanEntry(header.Control);
-        var offer = _offers.GetValueOrDefault(header.Control) ?? new FanOffer(FanRefusal.NotOnAllowList);
-        var reading = _shown is null ? null : SensorMap.Find(_shown, header.Control);
-        var fan = entry.Calibration?.Fan ?? SensorMap.OwnFan(header.Control);
-        return new FanViewFan(header.Control, header.Name)
-        {
-            Speed = fan is null || _shown is null ? null : SensorMap.Find(_shown, fan) is { } speed ? SensorMap.ReadingOf(speed)?.Usable : null,
-            Duty = reading is null ? null : SensorMap.ReadingOf(reading)?.Usable,
-            Choice = entry.Choice,
-            Curve = Curve(entry.Choice),
-            Floor = entry.Calibration is { } calibration ? FanCurves.Floor(calibration) : null,
-            State = _crashed.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto),
-            Pump = entry.Calibration?.Pump == true,
-            Stalled = entry.Stalled,
-            Refusal = offer.Refusal,
-        };
-    }
-
-    // A curve's own points, or a preset's against the CPU's limit, which a board's fan follows.
-    private IReadOnlyList<CurvePoint>? Curve(FanChoice choice) => choice.Mode switch
-    {
-        FanMode.Curve => choice.Points,
-        FanMode.Quiet or FanMode.Balanced or FanMode.Max when _shown is not null => FanCurves.Preset(choice.Mode, PartLimits.CpuLimit(_shown)),
-        FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max or FanMode.Fixed => null,
-        _ => null,
-    };
+    private FanViewFan Viewed(FanHeader header) =>
+        FanViewFan.Of(
+            header.Control,
+            header.Name,
+            _file.Find(header.Control),
+            _offers.GetValueOrDefault(header.Control),
+            _shown,
+            _crashed.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto));
 }

@@ -33,7 +33,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Fans/FanLog.cs"] = "the events of the Windows service's fans, which log nothing else",
         ["Thermi.Sensors.Windows/Fans/Board/GigabyteSaved.cs"] = "a Gigabyte board's way back, by reflection on the LibreHardwareMonitor the service pins",
         ["Thermi.Sensors.Windows/Fans/Board/IFanBoard.cs"] = "the board's headers as LibreHardwareMonitor's controls, which tests replace",
-        ["Thermi.Sensors.Windows/Reading/SharedRead.cs"] = "one read of LibreHardwareMonitor for the service's two readers, the sensor pipe and the fans",
         ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
         ["Thermi.Sensors.Windows/Logging/HostLog.cs"] = "a mode's log of the Windows service: the event log beside its file",
         ["Thermi.Sensors.Windows/Logging/HostLogs.cs"] = "where each mode of the Windows service logs: the event log, %ProgramData% or the user's folder",
@@ -83,6 +82,13 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
         ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
+        ["Thermi.Sensors.Linux/Fans/FanControl.Calibrate.cs"] = "FanControl's calibration and its answers to the fans' socket, beside it",
+        ["Thermi.Sensors.Linux/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs of hwmon's pwm files, beside it",
+        ["Thermi.Sensors.Linux/Fans/FanLoop.cs"] = "the Linux service's fans' thread, which tells systemd's watchdog each second",
+        ["Thermi.Sensors.Linux/Fans/FanPrograms.cs"] = "the fan programs running as systemd's units, from the invocations systemd keeps under /run",
+        ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off and calibrate: /etc/thermi/fans and the unit's start at boot, through systemctl",
+        ["Thermi.Sensors.Linux/Fans/FansSocket.cs"] = "the fans' Unix socket systemd hands the service, and logind's session of each client",
+        ["Thermi.Sensors.Linux/Fans/FansStore.cs"] = "fans.json in the state folder systemd makes the Linux service, with Unix modes only its user reads",
     };
 
     // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
@@ -311,12 +317,6 @@ public sealed partial class RepoRulesTests
         || (file.StartsWith("Thermi.MacOS/", StringComparison.Ordinal) && MacOSBindingType().IsMatch(code))
         || HandImport().Matches(code).Any(import => MacDeclaredByHand.ContainsKey(Library(import.Groups["library"].Value, code)));
 
-    private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
-        .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
-        .SelectMany(path => File.ReadLines(path).Select((line, index) => (Line: line, Number: index + 1))
-            .Where(entry => GirCoreEvent().IsMatch(entry.Line))
-            .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
-
     // Each file of the projects named for the OS that uses no API of its own, nor declares a type that derives from or
     // implements a type of its project that does, and is not listed with why; and each listed one that is gone or uses one.
     private static IEnumerable<string> OsProjectFindings(string os, Func<string, string, bool> uses, Dictionary<string, string> listed)
@@ -390,9 +390,6 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex BaseList();
-
-    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex GirCoreEvent();
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeComment();

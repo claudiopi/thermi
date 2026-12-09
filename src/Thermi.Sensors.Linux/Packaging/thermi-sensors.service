@@ -1,7 +1,10 @@
 # thermi's sensors (docs/adr/0019-linux.md): started by thermi-sensors.socket, ended by itself 10 s after its last client
-# left. It runs as a user of its own, with no capability, and reads only the kernel's files, which any user may read,
-# the energy counters, which 60-thermi-sensors.rules lets its group read, NVIDIA's devices through NVML, and the
-# present times thermi's Vulkan layer sends on an abstract socket any process may reach, whose shape alone it trusts.
+# left; while it controls the fans (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md), started
+# at boot too, which `thermi-sensors fans on` enables, and never ended for want of a client. It runs as a user of its own,
+# with no capability, and reads only the kernel's files, which any user may read, the energy counters, which
+# 60-thermi-sensors.rules lets its group read, NVIDIA's devices through NVML, and the present times thermi's Vulkan layer
+# sends on an abstract socket any process may reach, whose shape alone it trusts. It writes only the pwm files of the
+# fans the same rule lets its group write, and its own state.
 [Unit]
 Description=thermi's sensors
 Documentation=https://github.com/claudiopi/thermi
@@ -10,10 +13,16 @@ After=thermi-sensors.socket
 
 [Service]
 ExecStart=/usr/lib/thermi/thermi-sensors
+# Every fan a run held goes back as it was found, from the marks the run kept, even after it died.
+ExecStopPost=/usr/lib/thermi/thermi-sensors --give-back
 User=thermi
 Group=thermi
 Restart=on-failure
 UMask=0077
+# The fans' thread tells systemd after each step that completes; one that hangs or keeps failing is ended, its fans given
+# back, and started again.
+WatchdogSec=10
+NotifyAccess=main
 # glibc gives each new thread's allocations an arena of their own, up to eight a core, which keep what they freed: as .NET
 # starts and ends pool threads, a 24-core PC's process held 18 MB in them within an hour. Two hold the same for a little.
 Environment=MALLOC_ARENA_MAX=2
@@ -22,8 +31,14 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 NoNewPrivileges=yes
 
-# It writes nothing: its socket is systemd's, and it logs to the journal.
+# Its sockets are systemd's, and it logs to the journal. It writes fans.json, the fans' marks, in /var/lib/thermi, which
+# only it and root may read, and the fans' pwm files, which the kernel's tunables would hold read only: the Super I/O
+# chips the allow list names, nct6775's and it87's, are platform devices, writable here, and the rule's group and mode
+# let it write those files alone.
 ProtectSystem=strict
+StateDirectory=thermi
+StateDirectoryMode=0700
+ReadWritePaths=/sys/devices/platform
 ProtectHome=yes
 PrivateTmp=yes
 ProtectKernelTunables=yes
@@ -41,7 +56,8 @@ DevicePolicy=closed
 DeviceAllow=char-nvidia-frontend rw
 DeviceAllow=char-nvidia rw
 
-# A datagram socket that sends nothing finds the local address its default route goes out from; nothing is let out.
+# A datagram socket that sends nothing finds the local address its default route goes out from; nothing is let out. The
+# system's bus, on a Unix socket, tells it which of logind's sessions a client of the fans' socket runs in.
 RestrictAddressFamilies=AF_UNIX AF_INET
 IPAddressDeny=any
 
@@ -55,3 +71,6 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged
 SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

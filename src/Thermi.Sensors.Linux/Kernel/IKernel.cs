@@ -33,8 +33,25 @@ internal interface IKernel
     /// <summary>The CPU time the service has spent so far, which tells what a read cost; a replay reads files and spends none.</summary>
     TimeSpan Spent();
 
+    /// <summary>
+    /// Writes a fan's <c>pwmN</c> or <c>pwmN_enable</c>, the only files the service writes, and says whether it landed; a
+    /// recording writes nothing.
+    /// </summary>
+    bool Write(string path, string text) => false;
+
     /// <summary>Whether a path is the kernel's, under <c>/sys</c> or <c>/proc</c>: all a reader reads, and all a tree keeps.</summary>
     static bool Holds(string path) => path.StartsWith("/sys/", StringComparison.Ordinal) || path.StartsWith("/proc/", StringComparison.Ordinal);
+
+    /// <summary>Whether a path is a fan's <c>pwmN</c> or <c>pwmN_enable</c> of a <c>hwmon</c> chip, as <c>/sys/class/hwmon</c> lists it.</summary>
+    static bool IsPwm(string path) =>
+        path.StartsWith(HwmonRoot, StringComparison.Ordinal)
+        && path[HwmonRoot.Length..].Split('/') is [var chip, var file]
+        && chip.StartsWith("hwmon", StringComparison.Ordinal) && chip.Length > 5 && chip[5..].All(char.IsAsciiDigit)
+        && file.StartsWith("pwm", StringComparison.Ordinal)
+        && (file.EndsWith("_enable", StringComparison.Ordinal) ? file[3..^7] : file[3..]) is { Length: > 0 and <= 2 } number
+        && number.All(char.IsAsciiDigit);
+
+    private const string HwmonRoot = "/sys/class/hwmon/";
 }
 
 /// <summary>
