@@ -6,7 +6,7 @@
 | --- | --- |
 | `Agents` | The Mac's environment for the agents' commands, Open at login as the overlay's agent and launchd say it, the plists of the two LaunchAgents and `launchctl`, which `thermi` builds in too, to write and load them on `thermi register`; and the running overlay's monitors, which `thermi` writes and `monitors` reads. |
 | `Native` | The calls declared by hand into libSystem, which `thermi` builds in too: `geteuid`, the person this process acts as, and `lstat` and `realpath`, who owns the socket's file and the folders on its way, and which file thermi's program is; and the clock of `thermi` and `thermi-cli`, which counts the time the Mac slept; and, for `thermi-cli` alone, the Security framework's session of a login over SSH, where it only reads. |
-| `Processes` | The person's own processes as libproc tells them, which `top` lists and `end` ends, and which `thermi` builds in too, for its Busiest processes page. |
+| `Processes` | The person's own processes as libproc tells them, which `top` lists and `end` ends, and which `thermi` builds in too, for its Busiest processes page and a critical value's tooltip. |
 | `Sensors` | The service's socket, read only when the person serves it, or launchd from a file of the person's, which the overlay reads too. |
 
 It targets plain `net10.0`, marked for macOS in `Program.cs`. Its tests, from zsh, bash and SSH, are in `tests/Thermi.MacOS.Tests`.

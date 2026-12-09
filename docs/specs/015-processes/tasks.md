@@ -1,6 +1,6 @@
 # 015-processes: Tasks
 
-**Status**: approved by a person on 2026-12-04. Progress: 7 of 9 tasks. Current block: B3 and B6. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
+**Status**: approved by a person on 2026-12-04. Progress: 8 of 9 tasks. Current block: B6. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
 
 Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests.
 
@@ -14,7 +14,7 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 
 ## B3. Listing and ending, in App
 
-- [ ] T3. Each OS's listing and end behind `IProcesses`, read once a second while the page shows and let go as it closes: Windows' `NtQuerySystemInformation` and one handle; Linux's `/proc` and one `pidfd`; a Mac's libproc, checked before `kill`; each program's icon and title from its file; the log line before each end and the notice's count (R3, R6, R8–R10). Left: the command that records two listings for the tests, and the recordings made again with it, as Windows' listing gives no path and a Mac's only the person's processes; and the critical tooltip's busiest taking Core's count.
+- [x] T3. Each OS's listing and end behind `IProcesses`, read once a second while the page shows and let go as it closes: Windows' `NtQuerySystemInformation` and one handle; Linux's `/proc` and one `pidfd`; a Mac's libproc, checked before `kill`; each program's icon and title from its file; the log line before each end and the notice's count (R3, R6, R8–R10). The listings recorded again with `thermi-cli record-processes`, whose spinner is thermi's own, which no end reaches: Windows' gives no path and a Mac's only the person's processes, beside an app with a helper of the recorder's and a web view with no window; and the critical tooltip's busiest takes Core's count.
 
 ## B4. The page
 
