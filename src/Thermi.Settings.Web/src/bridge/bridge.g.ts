@@ -10,7 +10,7 @@ export interface About {
   restart: boolean;
   repository: boolean;
   release: boolean;
-  autoUpdates: AutoUpdates;
+  autoUpdates: AutoUpdates | null;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -542,7 +542,7 @@ export type UpdatesChange = 'done' | 'cancelled' | 'refused' | 'failed';
 
 export interface UpdatesChannel {
   beta: boolean;
-  lock?: UpdatesLock;
+  lock: UpdatesLock | null;
 }
 
 export type UpdatesLock = 'not-built' | 'policy' | 'not-owner' | 'aur' | 'no-repository' | 'switch-off';
