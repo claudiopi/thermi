@@ -1,6 +1,7 @@
 extern alias sensors;
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -93,7 +94,8 @@ internal sealed class DesktopProcess : IDisposable
 
     /// <summary>
     /// Runs <paramref name="exe"/> to its end, on a desktop of its own, and gives its exit code and what it wrote to its
-    /// error stream; one that runs past <paramref name="patience"/>, as on a message box nobody can see, is ended, with -1.
+    /// error stream; one that runs past <paramref name="patience"/>, as on a message box nobody can see, is ended, with -1, and
+    /// what it said ends with what each of its threads waited on and the CPU it had used, which tell a hang from a slow start.
     /// </summary>
     public static async Task<(int Code, string Said)> RunAsync(
         string exe,
@@ -104,13 +106,32 @@ internal sealed class DesktopProcess : IDisposable
         using var process = Start(exe, args, environment);
         process.Input.Close();
         var code = await Task.Run(() => process.WaitForExit(patience)) ? process.ExitCode : -1;
+        var stuck = "";
         if (code == -1)
         {
+            stuck = Stuck(process.Id, patience);
             process.Kill();
         }
 
         await process.Told;
-        return (code, await process.Said);
+        return (code, await process.Said + stuck);
+    }
+
+    private static string Stuck(int id, TimeSpan patience)
+    {
+        try
+        {
+            using var stuck = Process.GetProcessById(id);
+            var threads = stuck.Threads.Cast<ProcessThread>()
+                .Select(thread => thread.ThreadState == System.Diagnostics.ThreadState.Wait ? $"waiting on {thread.WaitReason}" : thread.ThreadState.ToString())
+                .GroupBy(state => state, StringComparer.Ordinal).Select(each => $"{each.Count()} {each.Key}");
+            return $" It ran past {patience.TotalSeconds:0.#} s, having used {stuck.TotalProcessorTime.TotalSeconds:0.0} s of CPU, "
+                + $"its threads: {string.Join(", ", threads)}.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return $" It ran past {patience.TotalSeconds:0.#} s and could not be looked at: {ex.Message}";
+        }
     }
 
     /// <summary>Waits up to <paramref name="patience"/> for it to end, on the real clock, which only bounds a hang.</summary>

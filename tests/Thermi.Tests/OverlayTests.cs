@@ -277,4 +277,33 @@ public sealed class OverlayTests
             _ => last,
         }));
     }
+
+    // Each overlay picks its own sensors of a snapshot, and reads it once however often it asks, as the tray, the notices
+    // and the paint each do every second, until more overlays than are kept were read of it since.
+    [Fact]
+    public void ReadsEachOverlayOfASnapshotOnce()
+    {
+        var snapshot = Desktop;
+        var cpu = Metrics.CpuTemperature.Id;
+        var temperatures = snapshot.Sensors.Where(sensor => sensor is { HardwareType: "Cpu", Type: "Temperature" }).Select(sensor => sensor.Id)
+            .Distinct().Take(2).ToList();
+        OverlayConfig Naming(string id)
+        {
+            return new() { Items = [new ItemConfig { Id = cpu, Auto = cpu, Sensor = id }] };
+        }
+
+        var (first, second) = (Naming(temperatures[0]), Naming(temperatures[1]));
+
+        var read = SensorMap.Read(snapshot, first);
+
+        Assert.Equal(temperatures, [SensorMap.Chosen(snapshot, first)[cpu]!.Id, SensorMap.Chosen(snapshot, second)[cpu]!.Id]);
+        Assert.Same(read, SensorMap.Read(snapshot, first));
+        Assert.NotSame(read, SensorMap.Read(snapshot, first, drive: "/nvme/0"));
+        foreach (var other in Enumerable.Range(0, 16))
+        {
+            SensorMap.Read(snapshot, Naming(temperatures[other % 2]));
+        }
+
+        Assert.NotSame(read, SensorMap.Read(snapshot, first));
+    }
 }
