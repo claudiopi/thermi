@@ -62,14 +62,14 @@
       "covers": ["R2", "R17"],
       "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off, a known fan program running, a Gigabyte board after a crash with a header it lost, a Mac, a Balanced fan opened from its value's menu whose curve is dragged under the floor or moved by keys and its points' list), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, a Mac listing its fans with nothing to set, the fan's drop-down reads Custom curve, the curve holds at the floor drawn on it, and each change is sent once.",
       "check": "TheFansPageSetsACurveWithinItsFloor",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A10",
       "covers": ["R1"],
       "description": "Given the settings window's page, when the switch \"thermi controls the fans\" is turned on and the prompt is refused and then accepted, and then turned off, then the refusal leaves it off with its reason, the acceptance turns it on and calibrates the board's fans in the same prompt, showing the calibration's progress, and turning it off hands every fan back.",
       "check": "TurningFanControlOnAsksTheOs",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A11",

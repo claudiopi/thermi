@@ -1,6 +1,6 @@
 # 019-fan-control: Tasks
 
-**Status**: approved, with ADR 0044. Progress: 5 of 14 tasks.
+**Status**: approved, with ADR 0044. Progress: 6 of 14 tasks.
 
 Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of the two test PCs recorded answering a CPU load, and series made from them; A5, A6 and A11 to A13 in `Thermi.Windows.Tests`, on the service over fake chips, NVIDIA controls and ADLX that save and restore as the real ones do, never a real one; A7 in `Thermi.Linux.Tests`, on the service run by systemd in a container under `OwnSession` with the `.deb` installed, as only the system's own manager applies the unit's bounding set and kernel protections, over a recorded `hwmon` tree it may write; A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment; A9 and A10 in the page's Playwright tests. No test writes to a real fan: what only a real board shows is the release checks "Fan control" and "Fan control on Linux", which a test PC that runs FanControl takes with FanControl exited from its tray and its service stopped.
 
@@ -24,7 +24,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B4. The page and the agents
 
-- [ ] T9. The settings window's "Fans" page, a mockup shown to its owner first: the switch, one "All fans" choice, one row per fan with its live speed and its drop-down, "Same as all" or a preset, its curve dragged in place into a custom one, the advanced options folded, a pump's mark, the give-back to the board on the fan's opened row, outside them, turning control on and off and calibrating behind the prompt, the give-back to a Gigabyte board, every reason it cannot, a header the board lost, its tab's "New" badge, "Fan speed…" in the menus, and its texts in English and Spanish (R1, R2, R4, R5, R17, R26).
+- [x] T9. The settings window's "Fans" page, a mockup shown to its owner first: the switch, one "All fans" choice, one row per fan with its live speed and its drop-down, "Same as all" or a preset, its curve dragged in place into a custom one, the advanced options folded, a pump's mark, the give-back to the board on the fan's opened row, outside them, turning control on and off and calibrating behind the prompt, the give-back to a Gigabyte board, every reason it cannot, a header the board lost, its tab's "New" badge, "Fan speed…" in the menus, and its texts in English and Spanish (R1, R2, R4, R5, R17, R26).
 - [ ] T10. `thermi-cli fans` and `fans full`, their MCP tools, schemas and refusals, and `thermi-agents.log` (R19, R20).
 
 ## B5. The GPUs
