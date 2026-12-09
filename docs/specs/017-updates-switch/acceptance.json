@@ -3,8 +3,8 @@
   "steps": [
     {
       "id": "A1",
-      "covers": ["R5", "R6", "R9", "R10"],
-      "description": "Given what each OS keeps, for a table of facts (Windows' install value with and without a policy; a build with no update channel; a Mac's state and an app the person cannot write; Linux's repository files in every state; the AUR), when the switch's state is made, then the switch is on or off, changeable or not, with the reason where it is not.",
+      "covers": ["R5", "R6", "R9", "R10", "R15", "R16"],
+      "description": "Given what each OS keeps, for a table of facts (Windows' install value with and without a policy; a build with no update channel; a Mac's state and an app the person cannot write; Linux's repository files in every state; the AUR), when the switch's and the channel's state are made, then the switch is on or off and the channel stable or beta, a policy's channel over the install's, each changeable or not, with the reason where it is not, and the channel's row hidden where the switch has nothing to turn.",
       "check": "TheUpdatesSwitchReadsEachOs",
       "passes": false
     },
@@ -31,8 +31,8 @@
     },
     {
       "id": "A5",
-      "covers": ["R4", "R7"],
-      "description": "Given a machine install and a per-user one on a desktop of the tests' own, for a table of changes (the elevated mode's updates-off and updates-on; a refused UAC prompt; a per-user change), when the switch turns off and on, then the machine's value is written only by the elevated mode, with nothing else under its key, the per-user value with no prompt, and a refused prompt changes nothing.",
+      "covers": ["R4", "R7", "R16"],
+      "description": "Given a machine install and a per-user one on a desktop of the tests' own, for a table of changes (the elevated mode's updates-off, updates-on, channel-beta and channel-stable; a refused UAC prompt; a per-user change), when the switch turns off and on and the channel changes, then the machine's values are written only by the elevated mode, with nothing else under its key, the per-user value with no prompt, and a refused prompt changes nothing.",
       "check": "TheUpdatesSwitchWritesTheInstallsChoice",
       "passes": false
     },
@@ -45,15 +45,15 @@
     },
     {
       "id": "A7",
-      "covers": ["R10"],
-      "description": "Given thermi's apt sources and dnf repo files, for a table of files (as the package writes them; with lines a person added; already on or off; with the beta channel), when one is turned on or off, then only its Enabled or enabled line changes, and the drop-in is written or deleted with the apt one.",
+      "covers": ["R10", "R16"],
+      "description": "Given thermi's apt sources and dnf repo files, for a table of files (as the package writes them; with lines a person added; already on or off; with the beta channel), when one is turned on or off, or moved to the other channel, then only its Enabled or enabled line, or its Suites or baseurl line, changes, and the drop-in is written or deleted with the apt one.",
       "check": "TheRepositoryFileTurnsOnAndOff",
       "passes": false
     },
     {
       "id": "A8",
-      "covers": ["R4", "R11"],
-      "description": "Given a stand-in pkexec in the test's own session, for a table of prompts (a password given; a cancelled prompt; a refusal; no polkit agent), when the Linux window turns the switch off, then the verb ran with off alone on the first, and the others put the switch back, each with its reason, the last told from a refusal by pkexec's stderr; and thermi-sensors updates with any other argument writes nothing and fails with a code other than 126 or 127.",
+      "covers": ["R4", "R11", "R16"],
+      "description": "Given a stand-in pkexec in the test's own session, for a table of prompts (a password given; a cancelled prompt; a refusal; no polkit agent), when the Linux window turns the switch off, then the verb ran with off alone on the first, and with beta alone when the channel changes, and the others put the switch back, each with its reason, the last told from a refusal by pkexec's stderr; and thermi-sensors updates with any other argument writes nothing and fails with a code other than 126 or 127.",
       "check": "TheUpdatesVerbRunsBehindPkexec",
       "passes": false
     },
@@ -66,8 +66,8 @@
     },
     {
       "id": "A10",
-      "covers": ["R13"],
-      "description": "Given the switch on, off, under a policy and with nothing to turn, when an agent asks status, then autoUpdates says on, off, the policy's word or null, the answer validates against the grown schema, and no command or tool sets it.",
+      "covers": ["R13", "R17"],
+      "description": "Given the switch on, off, under a policy and with nothing to turn, when an agent asks status, then autoUpdates says on, off, the policy's word or null, updateChannel the channel the updater follows or null, the answer validates against the grown schema, and no command or tool sets it.",
       "check": "StatusSaysWhetherUpdatesAreAutomatic",
       "passes": false
     },
@@ -76,6 +76,20 @@
       "covers": ["R14"],
       "description": "Given a build with no update channel that names thermi's releases, for a table of sources (Windows' install value; a Mac's state; Linux's updates.json), when the switch is off and then on, then spec 016's notice asks nothing and hides what it found while off, and asks at its next time once on, with no environment variable or default deciding it.",
       "check": "TheSwitchTurnsTheNewVersionNoticeOff",
+      "passes": false
+    },
+    {
+      "id": "A12",
+      "covers": ["R15"],
+      "description": "Given the window on the stable channel with automatic updates on, when the person picks Beta and cancels, then picks it and confirms, then picks Stable, then the dialog shows before anything changes, Cancel and Esc leave Stable, the confirmed choice reaches the bridge, and Stable asks nothing; and with the switch off, the channel is grayed out and nothing reaches the bridge.",
+      "check": "ChoosingBetaAsksFirst",
+      "passes": false
+    },
+    {
+      "id": "A13",
+      "covers": ["R16", "R17"],
+      "description": "Given the Windows service, the user's host and the Mac's service running a beta version, for a table of choices (beta with a newer beta on offer; stable with an older stable; stable with a newer stable; a policy's stable over the install's beta), when each takes its next check, then it reads the chosen channel's manifest, takes the newer version and never the older, with no restart.",
+      "check": "TheChosenChannelIsTheOneChecked",
       "passes": false
     }
   ]

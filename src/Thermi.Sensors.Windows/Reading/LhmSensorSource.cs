@@ -15,11 +15,17 @@ namespace Thermi.Sensors.Windows.Reading;
 /// Drives are updated every <see cref="StorageEvery"/> and send their
 /// last values between: each of their updates reads SMART and opens every volume, about 3 ms of CPU and a round of disk
 /// requests, for values that change slowly. A device whose update stalls past <c>patience</c> or fails holds back none
-/// of the others (<see cref="DeviceUpdates"/>), and <c>slow</c> is told its name, how long it took and how it failed.
+/// of the others (<see cref="DeviceUpdates"/>), and <c>slow</c> is told its name, how long it took and how it failed;
+/// <c>say</c> is told a drive whose sensors go out under new ids (<see cref="SensorIds"/>).
 /// </summary>
-internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool all) : ISensorSource
+internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Action<string, TimeSpan, Exception?> slow, TimeSpan patience, bool all)
+    : ISensorSource
 {
     public static readonly TimeSpan StorageEvery = TimeSpan.FromSeconds(5);
+
+    private const int FreeSpace = 31;
+    private const int TotalSpace = 32;
+    private const double Gibibyte = 1L << 30;
 
     private readonly Computer _computer = new()
     {
@@ -42,6 +48,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
     private readonly ReadPace _rescans = new(time, RescanEvery);
     private readonly DeviceUpdates _updates = DeviceUpdates.Host(time, slow, patience, SnapshotBroadcast.End);
     private readonly UpdateThreads _threads = new();
+    private readonly SensorIds _ids = new(say);
     private bool _open;
 
     /// <summary>
@@ -83,11 +90,12 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
             var sensors = new List<RawSensor>();
             foreach (var (device, pace) in devices)
             {
-                Collect(device, sensors, read[device.Identifier.ToString()], pace.SpeedsHold);
+                Collect(device, sensors, read[device.Identifier.ToString()], pace.SpeedsHold, _ids);
             }
 
             List<string> virtualAdapters = [.. adapters.Where(adapter => adapter.Value == AdapterKind.Virtual).Select(adapter => adapter.Key)];
-            return new Snapshot(ReadingRules.Sampled(sensors)) { VirtualAdapters = virtualAdapters.Count > 0 ? virtualAdapters : null };
+            var sampled = ReadingRules.Sampled(sensors);
+            return new Snapshot(sampled) { VirtualAdapters = virtualAdapters.Count > 0 ? virtualAdapters : null };
         }
         finally
         {
@@ -129,6 +137,7 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         if (!_open)
         {
             await _threads.Run(_computer.Open, pins: all);
+            await NvidiaLoop.StopAsync(_computer, time);
             NvidiaPowerTopology.LeaveAll(_computer);
             _open = true;
             _rescans.Updated();
@@ -155,16 +164,24 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
         _drives.Found();
     }
 
+    /// <summary>
+    /// What a sensor reads as thermi counts it. The library gives data in bytes, as it did not before 0.9.7, and thermi in GB,
+    /// as Linux's and the Mac's readers do (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md): a drive's free and
+    /// total space in 10^9 bytes, as 0.9.6 counted them, and the rest in 2^30.
+    /// </summary>
+    internal static double? ValueOf(IHardware device, ISensor sensor) =>
+        sensor is { SensorType: SensorType.Data, Value: { } bytes }
+            ? bytes / (device.HardwareType == HardwareType.Storage && sensor.Index is FreeSpace or TotalSpace ? 1e9 : Gibibyte)
+            : sensor.Value;
+
     // A device not updated now sends its last values, and with speeds that do not hold, no speed; one that never read
-    // has no values to send, so it is left out and shows as missing.
-    internal static void Collect(IHardware device, List<RawSensor> sensors, DeviceRead read, bool speedsHold)
+    // has no values to send, so it is left out and shows as missing. Each sensor goes out under thermi's id. Its sensors
+    // are listed only once its update ended, as one still running on another thread changes them.
+    internal static void Collect(IHardware device, List<RawSensor> sensors, DeviceRead read, bool speedsHold, SensorIds ids)
     {
-        // The library keeps a day of each sensor's values unless told not to, which nothing of thermi's reads, and holds them
-        // in arrays that double as they fill: tens of megabytes by the end of the day. The sensors an update adds, a failed
-        // one's too, keep none either, as each read reaches them.
-        foreach (var sensor in device.Sensors)
+        if (read is DeviceRead.Updated or DeviceRead.Failed)
         {
-            sensor.ValuesTimeWindow = TimeSpan.Zero;
+            KeepNoValues(device);
         }
 
         if (read == DeviceRead.Failed)
@@ -172,22 +189,33 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string, TimeSpan
             return;
         }
 
-        foreach (var sensor in device.Sensors)
+        foreach (var (sensor, id, type, name) in ids.Of(device, read))
         {
-            var speed = sensor.SensorType == SensorType.Throughput;
+            var speed = type == SensorType.Throughput;
             var raw = new RawSensor(
-                sensor.Identifier.ToString(),
+                id,
                 device.HardwareType.ToString(),
                 ReadingRules.NameOf(device.Name),
-                sensor.SensorType.ToString(),
-                sensor.Name,
-                read == DeviceRead.Missing || (speed && !speedsHold) ? null : sensor.Value);
+                type.ToString(),
+                name,
+                sensor is null || read == DeviceRead.Missing || (speed && !speedsHold) ? null : ValueOf(device, sensor));
 
             // The types thermi cannot show (currents, energy, ...) never leave this process.
             if (SensorMap.KindOf(raw) is not null)
             {
                 sensors.Add(raw);
             }
+        }
+    }
+
+    // The library keeps a day of each sensor's values unless told not to, which nothing of thermi's reads, and holds them
+    // in arrays that double as they fill: tens of megabytes by the end of the day. The sensors an update adds, a failed
+    // one's too, keep none either, as each read reaches them.
+    private static void KeepNoValues(IHardware device)
+    {
+        foreach (var sensor in device.Sensors)
+        {
+            sensor.ValuesTimeWindow = TimeSpan.Zero;
         }
     }
 }

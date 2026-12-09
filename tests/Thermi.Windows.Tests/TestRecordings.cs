@@ -34,6 +34,21 @@ internal static class TestRecordings
     /// </summary>
     public const string AdminVoltages = "ryzen-9950x-rtx-5060-ti-admin-voltages.json";
 
+    /// <summary>
+    /// Derived from <see cref="AdminVoltages"/>, not recorded: the same PC as LibreHardwareMonitor 0.9.7 lists it, with the
+    /// library's own ids and its data in bytes. The CPU's Core VIDs and the voltages behind them, the CCDs' temperatures
+    /// behind each core's, "GPU Memory" right after NVIDIA's other loads, the card's hot spots, memory temperatures and
+    /// memory in data, both GPUs' memory, and the NVMe drive's spare levels at 25 to 27
+    /// (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md).
+    /// </summary>
+    public const string AdminVoltagesLhm097Derived = "ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-derived.json";
+
+    /// <summary>
+    /// As <see cref="AdminVoltagesLhm097Derived"/>, with Granite Ridge's PM table 0x00621202, which 0.9.7 reads and 0.9.6
+    /// did not: its SMU's sensors ahead of each core's, and each core's temperature; and "GPU Memory" listed ahead of the bus.
+    /// </summary>
+    public const string AdminVoltagesLhm097SmuDerived = "ryzen-9950x-rtx-5060-ti-admin-voltages-lhm-097-smu-derived.json";
+
     /// <summary>Without admin rights: no board, and every core's VID the same 1.55 V, which no core asks for at rest.</summary>
     public const string NoAdminVoltages = "ryzen-9950x-rtx-5060-ti-no-admin-voltages.json";
 

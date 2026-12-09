@@ -315,7 +315,7 @@ public sealed class SensorProgramTests : IAsyncDisposable
 
     private Task<int> RunAsync(string[] args)
     {
-        var environment = new SensorHostEnvironment((_, wait, _) => _sensors.Open(_clock, wait), _host, _out, _error, _logged)
+        var environment = new SensorHostEnvironment((_, _, wait, _) => _sensors.Open(_clock, wait), _host, _out, _error, _logged)
         {
             Machine = Logging.LogPc.Nowhere,
             PipeName = _pipeName,
