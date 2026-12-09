@@ -6,6 +6,7 @@ using Thermi.App.Processes;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Fans;
 using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -20,7 +21,7 @@ namespace Thermi.Cli.Agents;
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
 /// monitors, the apps running with a window, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter,
-/// the processes <c>top</c> lists and <c>end</c> ends, and what a report gathers of the OS's: the log folders, the event log or the journal, the
+/// the service's fans door, the processes <c>top</c> lists and <c>end</c> ends, and what a report gathers of the OS's: the log folders, the event log or the journal, the
 /// core dumps and the PC's names.
 /// </summary>
 internal interface IAgentEnvironment
@@ -42,6 +43,13 @@ internal interface IAgentEnvironment
 
     /// <summary>Whether this is a per-user install with no service, whose own host the sensors are read from.</summary>
     bool PerUser();
+
+    /// <summary>
+    /// Asks the sensor service's fans door, its pipe or its socket, <paramref name="message"/> over a connection of its own,
+    /// trusted only where the service made it; null where none of the service's answers, as one stopped, a per-user install's
+    /// host or a Mac's, whose service sets no fan.
+    /// </summary>
+    Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) => Task.FromResult<FanDoorAnswer?>(null);
 
     /// <summary>Whether an overlay runs in this session.</summary>
     bool Overlay();

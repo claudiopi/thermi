@@ -2889,6 +2889,9 @@
   <data name="AgentDid.End" xml:space="preserve">
     <value>Ended a program</value>
   </data>
+  <data name="AgentDid.FansFull" xml:space="preserve">
+    <value>Ran the fans at full speed</value>
+  </data>
   <data name="AgentAccess.Change" xml:space="preserve">
     <value>Change settings</value>
   </data>
@@ -3182,6 +3185,9 @@
   </data>
   <data name="Refusal.ProcessNotYours" xml:space="preserve">
     <value>This program runs as another user or as administrator, so the person may not end it.</value>
+  </data>
+  <data name="Refusal.FansOff" xml:space="preserve">
+    <value>thermi does not control the fans on this PC: an administrator turns it on in thermi's Settings, under Fans.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, from the history</value>

@@ -2938,6 +2938,9 @@
   <data name="AgentDid.End" xml:space="preserve">
     <value>Terminó un programa</value>
   </data>
+  <data name="AgentDid.FansFull" xml:space="preserve">
+    <value>Puso los ventiladores a toda velocidad</value>
+  </data>
   <data name="AgentAccess.Change" xml:space="preserve">
     <value>Cambian la configuración</value>
   </data>
@@ -3234,6 +3237,9 @@
   </data>
   <data name="Refusal.ProcessNotYours" xml:space="preserve">
     <value>Este programa se ejecuta como otro usuario o como administrador, así que la persona no puede terminarlo.</value>
+  </data>
+  <data name="Refusal.FansOff" xml:space="preserve">
+    <value>thermi no controla los ventiladores en este PC: un administrador lo activa en la Configuración de thermi, en Ventiladores.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, del historial</value>
