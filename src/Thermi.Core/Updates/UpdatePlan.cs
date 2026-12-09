@@ -28,7 +28,15 @@ public enum PlanKind
     Wait,
 }
 
-public sealed record Plan(PlanKind Kind, ReleaseVersion? Version = null, Package? Package = null, bool Urgent = false, string? Refused = null, int Rollout = 0);
+/// <summary><see cref="Channel"/>: the channel that offered <see cref="Version"/>, which a version it makes ready keeps.</summary>
+public sealed record Plan(
+    PlanKind Kind,
+    ReleaseVersion? Version = null,
+    Package? Package = null,
+    bool Urgent = false,
+    string? Refused = null,
+    int Rollout = 0,
+    string? Channel = null);
 
 /// <summary>What became of a download a plan asked for.</summary>
 public enum Fetched
@@ -85,7 +93,7 @@ public static class UpdatePlan
             return Dropped(state);
         }
 
-        return state.Ready == offered.Version ? offered with { Kind = PlanKind.Keep, Package = null } : offered;
+        return state.Ready == offered.Version ? offered with { Kind = PlanKind.Keep, Package = null, Channel = channel } : offered with { Channel = channel };
     }
 
     /// <summary>
@@ -104,18 +112,19 @@ public static class UpdatePlan
     {
         if (plan is { Kind: PlanKind.Download, Version: { } version, Package: { } package })
         {
-            return Downloaded(state, version, package, plan.Urgent, fetched);
+            return Downloaded(state, version, package, plan, fetched);
         }
 
-        return plan.Kind == PlanKind.Keep ? (state with { ReadyUrgent = plan.Urgent }, plan.Urgent ? state.Ready : null)
-            : plan.Kind == PlanKind.DropReady ? (state with { Ready = null, ReadyUrgent = false }, null)
+        return plan.Kind == PlanKind.Keep ? (state with { ReadyUrgent = plan.Urgent, ReadyChannel = plan.Channel }, plan.Urgent ? state.Ready : null)
+            : plan.Kind == PlanKind.DropReady ? (state with { Ready = null, ReadyUrgent = false, ReadyChannel = null }, null)
             : plan.Kind == PlanKind.RollBack ? (state, plan.Version)
             : (state, null);
     }
 
     private static (UpdateState State, ReleaseVersion? SwitchTo) Downloaded(
-        UpdateState state, ReleaseVersion version, Package package, bool urgent, Fetched fetched) =>
-        fetched == Fetched.Ready ? (state with { Ready = version, ReadyUrgent = urgent, Refused = null }, urgent ? version : null)
+        UpdateState state, ReleaseVersion version, Package package, Plan plan, Fetched fetched) =>
+        fetched == Fetched.Ready
+            ? (state with { Ready = version, ReadyUrgent = plan.Urgent, ReadyChannel = plan.Channel, Refused = null }, plan.Urgent ? version : null)
             : fetched == Fetched.Refused ? (state with { Refused = package.Sha256 }, null)
             : (state, null);
 

@@ -9,8 +9,8 @@ public enum UpdateLineKind
 
     TurnedOff,
 
-    /// <summary>The person who installed thermi turned checks off, which About may turn back on.</summary>
-    OffAtInstall,
+    /// <summary>The person turned checks off, as they installed thermi or with General's switch, which turns them back on.</summary>
+    OffByChoice,
 
     /// <summary>A version waits for a quiet moment.</summary>
     Ready,
@@ -47,8 +47,6 @@ public enum UpdateLineKind
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
 public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false)
 {
-    public bool TurnOn => Kind == UpdateLineKind.OffAtInstall;
-
     /// <summary>
     /// Whether the system's updates come from the repository thermi's package added, which the welcome names and the person
     /// may turn off; an AUR package's come with the system's too, from no repository of thermi's.
@@ -85,15 +83,18 @@ public static class UpdateStatus
             return new UpdateLine(UpdateLineKind.TurnedOff, beta);
         }
 
-        if (policy.OffAtInstall)
+        if (policy.OffByChoice)
         {
-            return new UpdateLine(UpdateLineKind.OffAtInstall, beta);
+            return new UpdateLine(UpdateLineKind.OffByChoice, beta);
         }
 
         if (!policy.Built)
         {
             return new UpdateLine(UpdateLineKind.NotUpdating, Beta: false);
         }
+
+        // A version another channel made ready waits for this one's next check, so About offers no restart to it.
+        state = state with { Ready = SwitchHealth.ReadyOn(state, policy.Channel) };
 
         // A restart asked while a check runs switches once it ends, so the check takes nothing away from it.
         var restart = state.Ready is not null && SwitchHealth.MaySwitch(state, now);
@@ -155,7 +156,7 @@ public static class UpdateStatus
         {
             UpdateLineKind.NotUpdating => texts.Of(WindowText.UpdatesNotUpdating),
             UpdateLineKind.TurnedOff => texts.Of(WindowText.UpdatesTurnedOff),
-            UpdateLineKind.OffAtInstall => texts.Of(WindowText.UpdatesOffAtInstall),
+            UpdateLineKind.OffByChoice => texts.Of(WindowText.UpdatesOffAtInstall),
             UpdateLineKind.Ready => texts.Format(numbers, WindowText.UpdatesReady, line.Version),
             UpdateLineKind.Unreached => texts.Format(numbers, WindowText.UpdatesUnreached, date),
             UpdateLineKind.UpToDate => texts.Format(numbers, WindowText.UpdatesUpToDate, date),

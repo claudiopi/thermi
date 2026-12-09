@@ -144,6 +144,8 @@ public sealed record HostDesktop(
                 [Texts.Key(Refusal.PasteFailed)] = Texts.Key(WindowText.PasteFailedOnLinux),
                 [Texts.Key(HotkeyRefusal.WithWin)] = Texts.Key(WindowText.HotkeyWithSuper),
                 [Texts.Key(HotkeyRefusal.SystemKeys)] = Texts.Key(WindowText.HotkeyKeptByDesktop),
+                [Texts.Key(WindowText.AutoUpdatesLine)] = Texts.Key(WindowText.AutoUpdatesLineOnLinux),
+                [Texts.Key(WindowText.UpdatesOffByHand)] = Texts.Key(WindowText.UpdatesOffByHandOnLinux),
             },
             [HostOs.MacOS] = new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -162,6 +164,7 @@ public sealed record HostDesktop(
                 [Texts.Key(WindowText.RedoStep)] = Texts.Key(WindowText.RedoStepOnMac),
                 [Texts.Key(OverlayPageText.OverlayDeleted)] = Texts.Key(WindowText.OverlayDeletedOnMac),
                 [Texts.Key(WindowText.UpdatesInstalled)] = Texts.Key(WindowText.UpdatesInstalledOnMac),
+                [Texts.Key(WindowText.UpdatesOffByHand)] = Texts.Key(WindowText.UpdatesOffByHandOnMac),
             },
         };
 

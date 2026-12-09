@@ -11,6 +11,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 using Thermi.Windows.Install;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Overlay;
@@ -138,7 +139,11 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
         }
     }
 
-    public Task TurnUpdatesOn() => _updates.TurnOn();
+    public UpdatesSwitch AutoUpdates() => _updates.Switch();
+
+    public Task<UpdatesChange> SetAutoUpdates(bool on) => _updates.SetAutoUpdates(on);
+
+    public Task<UpdatesChange> SetUpdateChannel(bool beta) => _updates.SetChannel(beta);
 
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => WindowAgents.View(format, zone);
 

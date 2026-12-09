@@ -123,8 +123,8 @@ internal static partial class LogEvents
     [LoggerMessage(Level = LogLevel.Warning, Message = "The window could not open again from {Program} after Restart to update: {Why}")]
     public static partial void WindowNotReopened(this ILogger logger, string program, string why);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Updates could not be turned back on: {Why}")]
-    public static partial void UpdatesNotTurnedOn(this ILogger logger, string why);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The choice of updates {Verb} was not written: {Why}")]
+    public static partial void UpdatesNotChanged(this ILogger logger, string verb, string why);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The user's sensor host {Path} did not start: {Why}")]
     public static partial void UserHostNotStarted(this ILogger logger, string path, string why);

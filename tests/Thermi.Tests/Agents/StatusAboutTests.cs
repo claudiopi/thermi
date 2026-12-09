@@ -5,6 +5,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Tray;
 using Thermi.Core.Translations;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Tests.Agents;
 
@@ -55,7 +56,8 @@ public sealed class StatusAboutTests
         Assert.All(Texts.Languages, language =>
         {
             var format = new ValueFormat(Texts.Of(language), CultureInfo.GetCultureInfo(language));
-            var shown = WindowFacts.About("1.2.3", CultureInfo.InvariantCulture, line, format, TimeZoneInfo.Utc);
+            var shown = WindowFacts.About(
+                "1.2.3", CultureInfo.InvariantCulture, line, UpdatesSwitch.OnLinux(aptSources, dnfRepo, aur, tells: false, null), format, TimeZoneInfo.Utc);
             Assert.Equal((true, installed && repository is not null), (shown.Updates.Length > 0, shown.Repository));
         });
     }

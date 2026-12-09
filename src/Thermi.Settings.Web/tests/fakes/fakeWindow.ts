@@ -1,4 +1,4 @@
-import type { DesktopAnswer, HotkeyRole, WindowStatus } from '../bridgeTypes';
+import type { AutoUpdates, DesktopAnswer, HotkeyRole, WindowStatus } from '../bridgeTypes';
 
 // The C# side's window status, About and the AI agents section, as the fake gives them. What Core decides of the desktop,
 // the fixes it offers, its caption and the words it says them in, is Core's answer, which the fake asks the oracle for; the
@@ -71,15 +71,15 @@ export function installFakeWindow(): void {
     version: '0.6.0',
     languages: state.languages,
     windows: state.languages[0]?.name ?? '',
-    updates: state.updatesOff
+    updates: !state.autoUpdates.on
       ? say('WindowText.UpdatesOffAtInstall')
       : state.released !== null
         ? say('WindowText.UpdatesReleased', state.released)
         : 'Up to date',
     restart: state.updateReady,
-    turnOn: state.updatesOff,
     repository: state.repository,
-    release: !state.updatesOff && state.released !== null,
+    release: state.autoUpdates.on && state.released !== null,
+    autoUpdates: structuredClone(state.autoUpdates),
   });
   // The switch begun, which closes the window, only while a version waits, as C# checks it again.
   bridge.restartToUpdate = async (at) => {
@@ -87,9 +87,26 @@ export function installFakeWindow(): void {
       state.restarts.push(at);
     }
   };
-  // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
-  bridge.turnUpdatesOn = async () => {
-    state.updatesOff = false;
+  // The OS's prompt answers as the test set it, and a change made is what the OS then holds, which C# reads back; whether
+  // the switch may change, and the channel's row that follows from it, are Core's, which the test sets in the state. Off,
+  // C# answers the channel locked by the switch; on again, the channel as it was before.
+  let channelOn: AutoUpdates['channel'] = null;
+  bridge.setAutoUpdates = async (on) => {
+    state.updatesAsked.push({ call: 'setAutoUpdates', to: on });
+    const { channel } = state.autoUpdates;
+    if (state.updatesAnswer === 'done') {
+      const turned = channel === null ? null : on ? (channelOn ?? channel) : { ...channel, lock: 'switch-off' as const };
+      channelOn = on ? null : channel;
+      state.autoUpdates = { ...state.autoUpdates, on, channel: turned };
+    }
+    return state.updatesAnswer;
+  };
+  bridge.setUpdateChannel = async (beta) => {
+    state.updatesAsked.push({ call: 'setUpdateChannel', to: beta });
+    if (state.updatesAnswer === 'done' && state.autoUpdates.channel !== null) {
+      state.autoUpdates = { ...state.autoUpdates, channel: { ...state.autoUpdates.channel, beta } };
+    }
+    return state.updatesAnswer;
   };
   bridge.open = async (what) => {
     state.opened.push(what);

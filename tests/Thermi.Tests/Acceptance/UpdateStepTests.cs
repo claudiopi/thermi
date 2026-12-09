@@ -65,7 +65,7 @@ public sealed class UpdateStepTests
             SwitchAfter = held ? Now.AddHours(1) : null,
         };
 
-        Assert.Equal(switched, SwitchHealth.ReadyFor(state, V("1.2.0"), Now)?.ToString());
+        Assert.Equal(switched, SwitchHealth.ReadyFor(state, V("1.2.0"), Manifest.Stable, Now)?.ToString());
     }
 
     // A file is the package only at its size and SHA-256; one longer is refused as such, as the download stops reading there.

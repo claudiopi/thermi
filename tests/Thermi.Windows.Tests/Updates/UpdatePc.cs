@@ -51,7 +51,7 @@ internal sealed class UpdatePc : IAsyncDisposable
 
     public WaitingClock Clock { get; } = new(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
 
-    public (object? Updates, object? Channel, object? Installed) Policy { get; set; }
+    public (object? Updates, object? Channel, object? Installed, object? InstalledChannel) Policy { get; set; }
 
     public bool Metered { get; set; }
 
@@ -70,6 +70,10 @@ internal sealed class UpdatePc : IAsyncDisposable
             }
         }
     }
+
+    /// <summary>What the PC asked the channel for, in order: each manifest by its channel's name, and each zip as <c>zip</c>.</summary>
+    public string Asked => string.Join(' ', Channel.Paths.Select(path =>
+        path.StartsWith("/v1/zips/", StringComparison.Ordinal) ? "zip" : Path.GetFileNameWithoutExtension(path)));
 
     public UpdateState State => Folder().Read();
 

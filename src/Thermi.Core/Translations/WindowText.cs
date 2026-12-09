@@ -50,7 +50,6 @@ public enum WindowText
     UpdatesReleased,
     UpdatesTurnedOff,
     UpdatesOffAtInstall,
-    TurnUpdatesOn,
     UpdatesReady,
     UpdatesUnreached,
     UpdatesUpToDate,
@@ -68,6 +67,55 @@ public enum WindowText
     /// <summary>A Mac's words for <see cref="UpdatesInstalled"/>: its app is in place in a version this process is not.</summary>
     UpdatesInstalledOnMac,
     RestartToUpdate,
+
+    /// <summary>General's switch, and its line: what it turns, where thermi installs its own versions.</summary>
+    AutoUpdates,
+    AutoUpdatesLine,
+
+    /// <summary>Linux's words for <see cref="AutoUpdatesLine"/>: the system's updater brings thermi's versions, at its own next check.</summary>
+    AutoUpdatesLineOnLinux,
+
+    /// <summary>The switch's line where it holds only the notice of a new version, in a build that installs nothing.</summary>
+    AutoUpdatesNotice,
+
+    /// <summary>
+    /// The switch's or the channel's line where it cannot change, one for each reason but a build that updates nothing,
+    /// which <see cref="UpdatesNotUpdating"/> says.
+    /// </summary>
+    UpdatesLockPolicy,
+    UpdatesLockNotOwner,
+    UpdatesLockAur,
+    UpdatesLockNoRepository,
+    UpdatesLockSwitchOff,
+
+    /// <summary>The line under the switch or the channel after the OS's prompt was cancelled or refused, or the change failed.</summary>
+    UpdatesChangeCancelled,
+    UpdatesChangeRefused,
+    UpdatesChangeFailed,
+
+    /// <summary>The dialog before the switch turns off: what the person loses, how to update by hand, and its button.</summary>
+    UpdatesOffTitle,
+    UpdatesOffLoses,
+    UpdatesOffByHand,
+
+    /// <summary>A Mac's and Linux's words for <see cref="UpdatesOffByHand"/>.</summary>
+    UpdatesOffByHandOnMac,
+    UpdatesOffByHandOnLinux,
+
+    /// <summary>The dialog's words where the switch holds only the notice of a new version.</summary>
+    UpdatesOffNotice,
+    UpdatesTurnOff,
+
+    /// <summary>General's channel, its two choices and its line.</summary>
+    UpdateChannel,
+    ChannelStable,
+    ChannelBeta,
+    ChannelLine,
+
+    /// <summary>The dialog before the channel moves to beta, and its button.</summary>
+    BetaTitle,
+    BetaBody,
+    UseBeta,
     SourceCode,
     ReportProblem,
     ThirdPartyNotices,
