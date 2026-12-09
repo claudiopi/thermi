@@ -100,7 +100,7 @@ public sealed class WindowsReportTests : IDisposable
 
         // Only the dumps directly in dumps: no other kind, deeper, link to anyone's file, nor any folder set aside, which
         // the report names instead; one being written is said, and never left empty.
-        Assert.Equal(0, code);
+        Assert.True(code == 0, $"It ended with {code}: {said}");
         Assert.Equal(tree == "held", said.Contains(Writing, StringComparison.Ordinal));
         Assert.Equal(
             tree == "held" ? ["thermi-sensors.exe.4120.dmp"] : ["thermi-sensors.exe.4120.dmp", Writing],

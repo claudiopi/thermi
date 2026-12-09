@@ -28,7 +28,7 @@ internal sealed class DatagramEcho(TimeProvider time) : IEcho
 
     private ushort _sequence;
 
-    public bool NetworkUp() => NetworkInterface.GetIsNetworkAvailable();
+    public bool NetworkUp() => NetworkWatch.Up();
 
     // The reader's stop already holds its second, which bounds the name's lookup, the send and the wait alike.
     public async Task<(IPStatus Status, long RoundTrip)> SendAsync(string host, TimeSpan timeout, CancellationToken stop)
