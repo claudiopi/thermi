@@ -8,6 +8,7 @@ const [width, height, pad] = [600, 200, 28];
 const x = (temperature: number): number => pad + ((temperature - coolest) / (hottest - coolest)) * (width - 2 * pad);
 const y = (duty: number): number => height - pad - (duty / 100) * (height - 2 * pad);
 const line = (points: readonly CurvePoint[]): string => points.map((point) => `${x(point.temperature)},${y(point.duty)}`).join(' ');
+const edge = (temperature: number, point: CurvePoint | undefined): CurvePoint[] => [{ temperature, duty: point?.duty ?? 0 }];
 
 export interface FanCurveProps {
   row: FanRow;
@@ -62,7 +63,7 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
       {row.temperature !== undefined && row.temperature !== null && (
         <line className="fan-now" x1={x(row.temperature)} x2={x(row.temperature)} y1={y(100)} y2={y(0)} />
       )}
-      <polyline className="fan-line" points={line([{ temperature: coolest, duty: points[0]?.duty ?? 0 }, ...points, { temperature: hottest, duty: points.at(-1)?.duty ?? 0 }])} />
+      <polyline className="fan-line" points={line([...edge(coolest, points[0]), ...points, ...edge(hottest, points.at(-1))])} />
       {points.map((point, at) => (
         <circle
           // A point keeps its place in the curve, which is what names it.

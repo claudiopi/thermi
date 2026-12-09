@@ -13,6 +13,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Windows/Tray/TrayChoices.cs"] = "what a row of the tray's and an overlay's Win32 menus does",
         ["Thermi.Windows/Ui/Views/WindowAgents.cs"] = "the AI agents section's answers from Windows: the machine's and user's PATH, the launcher's folder",
         ["Thermi.Windows/Ui/Web/WindowLinks.cs"] = "opens a file or a link through Windows' Explorer, by its full path",
+        ["Thermi.Windows/Ui/Web/WindowsFans.cs"] = "the fans' pipe of the Windows service, and the elevated mode's verbs behind UAC",
         ["Thermi.Windows/Updates/WindowReopen.cs"] = "when the window Restart to update closed opens again, from the overlay's thermi.exe or its own",
         ["Thermi.Windows/Updates/ThermiPaths.cs"] = "Windows' install layout: Program Files, the per-user folder, the .exe names",
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",

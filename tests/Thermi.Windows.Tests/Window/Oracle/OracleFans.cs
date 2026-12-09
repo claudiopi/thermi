@@ -111,7 +111,8 @@ internal sealed class OracleFans : IFans
         All = _file.All,
         Program = _on ? _program : null,
         Calibrating = _calibrating,
-        Fans = [.. Headers.Select(header => FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
+        Fans = [.. Headers.Select(header =>
+            FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
     };
 
     private FanState State(string control) =>

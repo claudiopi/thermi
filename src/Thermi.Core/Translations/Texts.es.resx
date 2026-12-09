@@ -3508,6 +3508,7 @@
   </data>
   <data name="FanText.Auto" xml:space="preserve">
     <value>Auto</value>
+    <comment>The same word in Spanish, as a board's fan settings say it.</comment>
   </data>
   <data name="FanText.Quiet" xml:space="preserve">
     <value>Silencioso</value>

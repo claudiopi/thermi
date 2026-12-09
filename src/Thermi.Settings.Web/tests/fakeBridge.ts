@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Bridge, DesktopPick, Edit, FakeState, Item, OracleCall, Overlay, Settings, Undone, UndoSteps, WindowReadings } from './bridgeTypes';
 import { installFakeCatalog } from './fakes/fakeCatalog';
+import { installFakeFans } from './fakes/fakeFans';
 import { installFakeFixes } from './fakes/fakeFixes';
 import { installFakeHistory } from './fakes/fakeHistory';
 import { installFakeLooks } from './fakes/fakeLooks';
@@ -93,18 +94,6 @@ function installFake(initial: FakeState): void {
     return answer.result ?? null;
   };
 
-  // As `ask`, for the fans' calls, whose answers are the service's and C#'s and change no settings, look or undo step.
-  const askFans = async <T>(method: OracleCall['method'], ...args: unknown[]): Promise<T> => {
-    const answer = await answered(window.thermiOracle?.({ method, args: args.map((arg) => arg ?? null) }));
-    if (answer === undefined || answer === null || 'missing' in answer) {
-      throw new Error(`The oracle has no answer: ${answer?.missing ?? 'it is not installed'}.`);
-    }
-    if (answer.error !== undefined) {
-      throw new Error(answer.error);
-    }
-    return answer.result as T;
-  };
-
   // What the window opened on, held while the state holds it late, as a busy C# side answers it after the settings.
   const startsHeld: (() => void)[] = [];
   window.thermiFake = {
@@ -138,7 +127,7 @@ function installFake(initial: FakeState): void {
       }),
   };
 
-  // The views, the look files, the pictures, the catalog, the history, the finder and the window's status are each installed apart, after this.
+  // The views, the look files, the pictures, the catalog, the history, the fans, the finder and the window's status are each installed apart, after this.
   const notInstalled = async (): Promise<never> => Promise.reject(new Error('A part of the fake is not installed.'));
   window.thermi = {
     settings: async () => {
@@ -167,11 +156,11 @@ function installFake(initial: FakeState): void {
     exitThermi: async () => undefined,
     runningApps: async () => state.runningApps,
     processes: async (sort) => (sort === null ? null : state.processes),
-    fans: async () => askFans('fans'),
-    setFan: async (fan, choice) => askFans('setFan', fan, choice),
-    markPump: async (fan) => askFans('markPump', fan),
-    giveFansBack: async () => askFans('giveFansBack'),
-    switchFans: async (ask) => askFans('switchFans', ask),
+    fans: notInstalled,
+    setFan: notInstalled,
+    markPump: notInstalled,
+    giveFansBack: notInstalled,
+    switchFans: notInstalled,
     endProgram: async () => null,
     programFace: async () => null,
     systemMonitor: async () => state.systemMonitor,
@@ -345,6 +334,7 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeCatalog);
   await page.addInitScript(installFakeFixes);
   await page.addInitScript(installFakeHistory);
+  await page.addInitScript(installFakeFans);
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
   await page.goto('/');

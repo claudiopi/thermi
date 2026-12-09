@@ -236,6 +236,22 @@ body:has([data-modal]) .t-title.t-lights::after {
   }
 }
 
+/* Under 760 px, the long languages' tabs would push the row's last buttons past its end: the row closes up, and the app's
+   name gives way, the mark staying. */
+@media (max-width: 759px) {
+  .t-title {
+    gap: 4px;
+  }
+
+  .t-tabs {
+    margin-inline-start: 0;
+  }
+
+  .t-tab {
+    padding: 0 8px;
+  }
+}
+
 /* The folded list's button keeps its room on the other pages, so the tabs never move. */
 .t-away {
   visibility: hidden;
@@ -491,16 +507,27 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 2px;
 }
 
-/* Read, never seen: live news, a button's name beside its icon, and the app's name giving way to the narrow list's button. */
+/* Read, never seen: live news, a button's name beside its icon, and, under 760 px, the app's name giving way to the tabs
+   and the narrow list's button. */
 .t-announce,
-.t-proc-hidden,
-.t-narrow .t-app > span {
+.t-proc-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (max-width: 759px) {
+  .t-app > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .t-keys {

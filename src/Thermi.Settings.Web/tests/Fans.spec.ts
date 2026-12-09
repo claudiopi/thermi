@@ -100,12 +100,14 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
   },
 ];
 
-for (const each of shows) {
-  test(`TheFansPageSetsACurveWithinItsFloor: ${each.name}`, async ({ page }) => {
-    const main = await openFans(page, each.fans);
-    await each.then(main, page);
-  });
-}
+test.describe('TheFansPageSetsACurveWithinItsFloor', () => {
+  for (const each of shows) {
+    test(each.name, async ({ page }) => {
+      const main = await openFans(page, each.fans);
+      await each.then(main, page);
+    });
+  }
+});
 
 // The switch asks the OS: refused, it stays off and says so; accepted, the same prompt turns control on and calibrates the
 // board's fans, whose progress it shows; and off again, every fan is the board's.

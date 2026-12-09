@@ -60,7 +60,10 @@ public sealed record FanMessage(FanMessageKind Kind)
 
     private const int MaxControlLength = 256;
 
-    /// <summary>The fan's control, by its sensor's id, for <see cref="FanMessageKind.Set"/>, <see cref="FanMessageKind.Same"/> and <see cref="FanMessageKind.Pump"/>.</summary>
+    /// <summary>
+    /// The fan's control, by its sensor's id, for <see cref="FanMessageKind.Set"/>, <see cref="FanMessageKind.Same"/>
+    /// and <see cref="FanMessageKind.Pump"/>.
+    /// </summary>
     public string? Control { get; init; }
 
     public FanChoice? Choice { get; init; }
