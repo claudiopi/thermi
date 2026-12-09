@@ -22,6 +22,9 @@ internal sealed class OracleFans : IFans
     private readonly Func<Snapshot?> _shown;
     private readonly string? _program;
     private readonly bool _none;
+
+    // A header the crashed run held that the board no longer shows, which stays so until the PC restarts.
+    private readonly IReadOnlyList<string> _lost = [];
     private FanCalibrating? _calibrating;
     private FansFile _file = new();
     private bool _on;
@@ -41,6 +44,7 @@ internal sealed class OracleFans : IFans
 
         _on = scene != "off";
         _crashed = scene == "crash";
+        _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
         _program = scene == "program" ? "FanControl" : null;
         _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
         if (scene is not ("off" or "calibrating"))
@@ -111,6 +115,7 @@ internal sealed class OracleFans : IFans
         All = _file.All,
         Program = _on ? _program : null,
         Calibrating = _calibrating,
+        Lost = _lost,
         Fans = [.. Headers.Select(header =>
             FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
     };

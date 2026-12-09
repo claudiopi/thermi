@@ -26,7 +26,8 @@ public sealed class WelcomeTests : IDisposable
     // A6. Only a first start, which found no settings file, opens the window, on the welcome, and only where the overlay is
     // installed. The welcome offers each choice drawn as the first overlay holding it shows on this PC, what it leaves out
     // left out, and is read with the names of what it draws, until the tips after it show, which the settings keep. A10's
-    // "Start from a preset…" is offered the same at any start, after the tips too, for an overlay the settings hold.
+    // "Start from a preset…" is offered the same at any start, after the tips too, for an overlay the settings hold. The Fans
+    // tab opened is kept too, which takes its "New" badge off.
     [Theory] // Rows: each start
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
@@ -45,7 +46,7 @@ public sealed class WelcomeTests : IDisposable
         Assert.True(JsonNode.DeepEquals(welcomes ? Recorded("taskbar") : new JsonArray(), Shown(choices)), Shown(choices).ToJsonString());
         Assert.True(JsonNode.DeepEquals(Recorded("taskbar"), Shown(presets)), Shown(presets).ToJsonString());
         Assert.True(JsonNode.DeepEquals(Recorded("corner"), Shown(corner)), Shown(corner).ToJsonString());
-        Assert.True(settings.Config.TipsSeen);
+        Assert.True(settings.Config is { TipsSeen: true, FansSeen: true });
     }
 
     // What the page reads of each choice, its picture aside.
@@ -77,6 +78,7 @@ public sealed class WelcomeTests : IDisposable
 
         var choices = await bridge.Welcome();
         await bridge.TipsSeen();
+        await bridge.FansSeen();
         Assert.Empty(await bridge.Welcome());
         var presets = await bridge.Presets(0, 0, null);
         Assert.Empty(await bridge.Presets(1, 0, null));

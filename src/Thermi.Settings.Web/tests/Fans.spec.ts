@@ -45,9 +45,10 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     },
   },
   {
-    name: 'a Gigabyte board after a crash',
+    name: 'a Gigabyte board after a crash, with a header it no longer shows',
     fans: 'crash',
     then: async (main) => {
+      await expect(main.getByText(text('FanText.GoneLine'))).toBeVisible();
       const alert = main.getByRole('alert');
       await alert.getByRole('button', { name: text('FanText.GiveBack') }).click();
       await expect(alert).toHaveCount(0);
@@ -65,10 +66,12 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     },
   },
   {
-    name: 'a Balanced fan whose curve is dragged under its floor',
+    name: "a Balanced fan, opened from its value's menu, whose curve is dragged under its floor",
     fans: 'balanced',
     then: async (main, page) => {
-      const curve = await openRow(main, fan1);
+      // "Fan speed…" on the overlay's value of its speed opens its row.
+      await page.evaluate(() => window.thermiFake?.pick({ overlay: 0, item: '/lpc/it8689e/0/fan/0', how: 'fans' }));
+      const curve = main.getByRole('group', { name: text('FanText.Curve', fan1) });
       const point = curve.getByRole('slider').first();
       const box = await point.boundingBox();
       expect(box).not.toBeNull();

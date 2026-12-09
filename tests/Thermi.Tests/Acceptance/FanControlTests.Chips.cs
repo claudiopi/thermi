@@ -33,14 +33,14 @@ public sealed partial class FanControlTests
             "windows" =>
             [
                 ("nct6798d", Offered), ("nct610xd", Offered), ("nct5585d", Offered), ("nvidia", Offered), ("mac", FanRefusal.Mac),
-                ("laptop", FanRefusal.Laptop), ("page", 4), ("page-off", 0), ("page:laptop", FansBlocked.Laptop),
+                ("laptop", FanRefusal.Laptop), ("page", (4, 1)), ("page-off", (0, 0)), ("page:laptop", FansBlocked.Laptop),
                 ("page-mac", (FansBlocked.Mac, 8)), ("page-mac-unread", FansBlocked.Mac), ("page-stopped", FansBlocked.ServiceStopped),
                 ("page-per-user", FansBlocked.PerUserInstall), ("page-no-driver", FansBlocked.DriverMissing), ("page-none", FansBlocked.NoFanOffered),
             ],
             "linux" =>
             [
                 ("nct6775", Offered), ("nvidia", FanRefusal.NvidiaOnLinux), ("asus-ec", FanRefusal.EmbeddedController),
-                ("amdgpu", FanRefusal.NotOnAllowList), ("page", 1), ("page:asus-ec", FansBlocked.Laptop), ("page:amdgpu", FansBlocked.NoFanOffered),
+                ("amdgpu", FanRefusal.NotOnAllowList), ("page", (1, 0)), ("page:asus-ec", FansBlocked.Laptop), ("page:amdgpu", FansBlocked.NoFanOffered),
             ],
             "gigabyte-ite" => [("pinned", Together), ("next", FanRefusal.LibraryVersion), ("not-gigabyte", Offered)],
             "nct6687d" => [("0.9.6", FanRefusal.LibraryVersion), ("pinned", Offered)],
@@ -115,10 +115,13 @@ public sealed partial class FanControlTests
         _ => Offered,
     };
 
+    private const string LostControl = "/lpc/nct6798d/0/control/7";
+
     // The settings window's Fans page for the row's chips' fans, each calibrated, as their service answers them: how many a
-    // person may set, or why none, with the fans a Mac lists. "page:" names one chip; "-off" turns fan control off; "-unread" comes before
-    // any snapshot; the others show the page where the service is stopped, thermi is installed for one user, the host is a Mac, or no fan
-    // is offered, on an AMD PC that reads its CPU's temperature as zero without the driver or on the Intel one with it.
+    // person may set and the controls a crashed run held that the board lost, shown with no choice, or why none, with the fans
+    // a Mac lists. "page:" names one chip; "-off" turns fan control off; "-unread" comes before any snapshot; the others show
+    // the page where the service is stopped, thermi is installed for one user, the host is a Mac, or no fan is offered, on an
+    // AMD PC that reads its CPU's temperature as zero without the driver or on the Intel one with it.
     private static object PageOf(string row, string name, IReadOnlyList<string> chips)
     {
         var shown = row == "linux" ? LinuxPc : TestRecordings.Read(name == "page-no-driver" ? TestRecordings.NoAdmin : TestRecordings.IntelAdmin);
@@ -126,6 +129,7 @@ public sealed partial class FanControlTests
         var answer = new FanView(On: name != "page-off")
         {
             Fans = [.. fans.Select(chip => new FanViewFan(chip, chip) { Floor = 35, Refusal = FanChips.Default.Offer(ChipOf(row, chip)).Refusal })],
+            Lost = row == "windows" && name == "page" ? [LostControl] : [],
         };
         FansBlocked? host = name switch
         {
@@ -136,7 +140,7 @@ public sealed partial class FanControlTests
         var page = FansPage.Of(name == "page-stopped" ? null : answer, host, name == "page-mac-unread" ? null : shown, driver: row == "windows");
         if (page.Blocked is not { } blocked)
         {
-            return page.Fans.Count(fan => fan.Settable);
+            return (page.Fans.Count(fan => fan.Settable), page.Fans.Count(fan => fan is { Lost: true, Settable: false, Name: LostControl }));
         }
 
         return page.Fans.Count > 0 ? (blocked, page.Fans.Count(fan => fan.Speed is not null)) : blocked;

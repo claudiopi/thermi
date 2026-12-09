@@ -180,8 +180,14 @@ body:has([data-modal]) .t-title.t-lights::after {
   display: inline-block;
 }
 
+/* Three tabs' icons and the narrow list's button still fit beside the tools at 600 px: the row closes up. */
 .t-compact .t-tab {
-  padding: 0 8px;
+  padding: 0 6px;
+}
+
+.t-compact .t-tabs,
+.t-narrow .t-compact .t-app {
+  margin-inline-start: 0;
 }
 
 .t-tab {

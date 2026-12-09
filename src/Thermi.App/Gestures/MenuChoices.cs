@@ -148,7 +148,9 @@ internal static class MenuChoices
         {
             Released = ReleaseWatch.Shown,
             Fans = known?.Sensors.Any(IsFan) == true,
-            FanItems = known is not null && overlay is { } at && at < config.Overlays.Count ? FanItems(config.Overlays[at], known) : new Dictionary<string, string>(),
+            FanItems = known is not null && overlay is { } at && at < config.Overlays.Count
+                ? FanItems(config.Overlays[at], known)
+                : new Dictionary<string, string>(),
         };
         var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);
         var place = new MenuPlace(config, texts, culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
