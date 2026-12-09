@@ -1,6 +1,6 @@
 # 0025. A GPU whose driver resets is left alone a minute
 
-**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the GPUs are opened again in a new process, not in place.
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the GPUs are opened again in a new process, not in place; and by `docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md`: LibreHardwareMonitor 0.9.7, whose ids thermi keeps as 0.9.6 gave them.
 
 ## Context
 

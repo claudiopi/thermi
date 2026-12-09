@@ -14,7 +14,7 @@ namespace Thermi.Sensors.Windows.Children;
 /// <see cref="ChildRests"/> allows, while its last values age out. Each second a tick of the host's own counts the
 /// silences, ends a replaced child that has not exited, and every child a minute after the host's last read.
 /// </summary>
-internal sealed class ChildHost : IDisposable
+internal sealed partial class ChildHost : IDisposable
 {
     private const int SaidPerMinute = 10;
 
@@ -45,6 +45,29 @@ internal sealed class ChildHost : IDisposable
     }
 
     private string Name => _command.Name;
+
+    /// <summary>
+    /// Whether the GPUs' child heard first since it started stopped the library's NVIDIA loop: thermi offers no GPU fan
+    /// control while it did not (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md). False for the CPU's host.
+    /// </summary>
+    public bool NvidiaLoopStopped
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return field;
+            }
+        }
+
+        private set
+        {
+            lock (_lock)
+            {
+                field = value;
+            }
+        }
+    }
 
     /// <summary>
     /// A read begins. The first after none, with no child, none ended still there and no rest holding the next back, starts
@@ -289,6 +312,7 @@ internal sealed class ChildHost : IDisposable
             if (!child.Heard)
             {
                 First(child);
+                Loop(child, line);
             }
 
             _last = heard;
@@ -305,34 +329,6 @@ internal sealed class ChildHost : IDisposable
     }
 
     private HostedChild? Of(IChild process) => _read?.Process == process ? _read : _starting?.Process == process ? _starting : null;
-
-    // On the child's own thread, as a line too long for its kind's cap is dropped: once a child, as it counts as silence.
-    private void Dropped(IChild process)
-    {
-        lock (_lock)
-        {
-            if (Of(process) is { SaidDropped: false } child)
-            {
-                child.SaidDropped = true;
-                _logs.Warn(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The {Name} process {process.Id} wrote a line longer than {_command.Kind.MaxLength / 1024} KB, which is not read; "
-                        + $"until it writes a shorter one it counts as silent."));
-            }
-        }
-    }
-
-    // A pinned read left at 15 is one a game's thread starves (docs/adr/0029-a-pinned-update-outranks-any-game.md).
-    private void Refused(HostedChild child, ChildLine line)
-    {
-        if (line.Joined == MmcssJoin.Refused && !child.SaidRefused)
-        {
-            child.SaidRefused = true;
-            _logs.Warn(string.Create(
-                CultureInfo.InvariantCulture,
-                $"The {Name} process {child.Process.Id} could not join MMCSS's \"Pro Audio\" class, so a game's thread may starve its reads."));
-        }
-    }
 
     // The first line makes a starting child the one read, and closes the pipe of the one it replaces.
     private void First(HostedChild child)
@@ -351,30 +347,4 @@ internal sealed class ChildHost : IDisposable
         (_read, _starting) = (child, null);
         child.First.TrySetResult();
     }
-
-    // Only a device the host took, by the name its sensors go out under: the child names its own devices, so it is held to
-    // a few entries a minute, each cut short.
-    private void Say(HostedChild child, ChildLine line)
-    {
-        if (line.Slow.Count == 0)
-        {
-            return;
-        }
-
-        var kept = ChildLines.Take(line, _command.Kind, _own, _time.GetTimestamp(), _time).Select(sensor => sensor.Hardware).ToHashSet(StringComparer.Ordinal);
-        foreach (var slow in line.Slow.Where(slow => kept.Contains(slow.Name)))
-        {
-            if (_time.GetElapsedTime(child.SaidSince) >= TimeSpan.FromMinutes(1))
-            {
-                (child.SaidSince, child.Said) = (_time.GetTimestamp(), 0);
-            }
-
-            if (child.Said++ < SaidPerMinute)
-            {
-                _logs.Slow(Cut(slow.Name), TimeSpan.FromSeconds(slow.Seconds), slow.Failed is { } failed ? Cut(failed) : null);
-            }
-        }
-    }
-
-    private static string Cut(string said) => said.Length > 200 ? said[..200] : said;
 }

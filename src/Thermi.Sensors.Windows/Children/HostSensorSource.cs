@@ -47,7 +47,7 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
     /// </summary>
     public static ISensorSource Open(SensorHostEnvironment environment, Action<string> tell, Action<string> say, Action<string, TimeSpan, string?> slow)
     {
-        var own = environment.Open((device, took, failed) => slow(device, took, Failure(failed)), DeviceUpdates.Patience, false);
+        var own = environment.Open(say, (device, took, failed) => slow(device, took, Failure(failed)), DeviceUpdates.Patience, false);
         if (environment.Cpu is null && environment.Gpus is null)
         {
             return own;

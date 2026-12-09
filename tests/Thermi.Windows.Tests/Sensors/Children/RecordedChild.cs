@@ -19,6 +19,9 @@ internal sealed class RecordedChild(string recording, Func<RawSensor, bool> kind
 
     public MmcssJoin? Joined => null;
 
+    // A recording runs no library, nor its loop.
+    public bool NvidiaLoopStopped => true;
+
     public int Updates(string id) => _updates.GetValueOrDefault(id);
 
     public Task<IReadOnlyList<ChildDevice>> OpenAsync()

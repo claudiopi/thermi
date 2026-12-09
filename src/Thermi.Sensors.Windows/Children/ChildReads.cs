@@ -13,6 +13,9 @@ internal interface IChildDevices : IDisposable
     /// <summary>How the thread that pins joined MMCSS's class, as the CPU's child tells its host; null where none pinned.</summary>
     MmcssJoin? Joined { get; }
 
+    /// <summary>Whether the library's NVIDIA loop, which may close and add GPUs under them, was stopped as they opened.</summary>
+    bool NvidiaLoopStopped { get; }
+
     Task<IReadOnlyList<ChildDevice>> OpenAsync();
 }
 
@@ -71,6 +74,7 @@ internal sealed class ChildReads : IChildSource
             Slow = slow,
             Successor = _devices.Any(device => _updates.Woke(device.Id)),
             Joined = _source.Joined,
+            NvidiaLoopStopped = _source.NvidiaLoopStopped,
         };
     }
 
