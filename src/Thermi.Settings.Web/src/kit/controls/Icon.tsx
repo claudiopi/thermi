@@ -18,7 +18,7 @@ import {
   EyeRegular,
   InfoRegular,
   MergeRegular,
-  MoreHorizontalRegular,
+  MoreHorizontalRegular,
   SearchRegular,
   SettingsRegular,
   SquareMultipleRegular,

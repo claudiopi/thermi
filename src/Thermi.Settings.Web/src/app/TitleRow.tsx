@@ -4,9 +4,8 @@ import { Button, Icon, Menu, steady, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
 import { AppName } from './AppName';
 import { CaptionButtons, useCaptionRow } from './Caption';
-import { overlaysPage } from './pages';
+import { overlaysPage, settingsKey } from './pages';
 import { PageTabs } from './PageTabs';
-import { settingsKey } from '../list/rows';
 
 export interface TitleRowProps {
   /** thermi's mark as the tray shows it now. */

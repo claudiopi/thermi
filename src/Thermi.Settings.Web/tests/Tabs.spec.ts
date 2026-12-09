@@ -56,5 +56,5 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(overlays).toHaveAttribute('aria-selected', 'true');
   await expect(list(page)).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  await expect(overlays).toBeFocused();
 });

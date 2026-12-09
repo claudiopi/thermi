@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { Edit, ProgramSort } from '../bridge/bridge.g';
 import type { WindowData } from '../bridge/useWindow';
 import { ItemPage } from '../item/ItemPage';
-import { processesKey, settingsKey } from '../list/rows';
+import { processesKey, settingsKey } from './pages';
 import { OverlayPage } from '../overlay/OverlayPage';
 import { ProcessesPage } from '../processes/ProcessesPage';
 import { SettingsPage } from '../settings/SettingsPage';

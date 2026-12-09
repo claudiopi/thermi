@@ -5,7 +5,7 @@ import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bri
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
 import { useAccent, useContrast } from '../kit';
 import { ItemList } from '../list/ItemList';
-import { itemKey, overlayKey, overlayName, processesKey, settingsKey } from '../list/rows';
+import { itemKey, overlayKey, overlayName } from '../list/rows';
 import { overlayOutcome } from '../overlay/overlayEdits';
 import { Bars } from '../status/Bars';
 import { BrokenPage } from '../status/BrokenPage';
@@ -16,7 +16,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { FirstRun } from './FirstRun';
 import { ShortcutSheet } from './Dialogs';
 import { Pane } from './Pane';
-import { keepInOpenList, lookDrop, rowOf, useFocusAsk } from './focusAsk';
+import { keepInOpenList, rowOf, useFocusAsk } from './focusAsk';
+import { lookDrop } from './lookDrop';
 import { sizeRow } from './paneFocus';
 import { useSelection } from './selection';
 import { AppName } from './AppName';
@@ -27,7 +28,7 @@ import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import { overlayOfRow, placeOf } from './places';
-import { overlaysPage, pageOf } from './pages';
+import { overlaysPage, pageOf, processesKey, settingsKey } from './pages';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -43,7 +44,7 @@ function Window({ data }: { data: WindowData }) {
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches);
   const [selected, choose, listRow] = useSelection(data);
   const page = pageOf(selected);
-  // The window opened on About, which the settings' page opens with until another row is chosen.
+  // The window opened on About, which the settings' page opens with until another page or row is chosen.
   const [aboutFirst, setAboutFirst] = useState(false);
   const select = (key: string): void => {
     if (key !== settingsKey) {

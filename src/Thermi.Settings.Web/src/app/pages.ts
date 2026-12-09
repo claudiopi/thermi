@@ -1,8 +1,13 @@
-import { processesKey, settingsKey } from '../list/rows';
 import type { TextKey } from '../texts/Texts';
 
 /** The Overlays tab's key: its page is the list beside what the list selects. */
 export const overlaysPage = 'overlays';
+
+/** The key of the Settings page, which the title row's gear opens. */
+export const settingsKey = 'settings';
+
+/** The key of the busiest processes' page. */
+export const processesKey = 'processes';
 
 /** A tab of the title row, whose key the window selects as it selects a row. */
 export interface PageTab {
