@@ -26,16 +26,18 @@ internal static class UpdatesHere
     public static UpdatePolicy Policy()
     {
         using var key = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
+        var (installed, installedChannel) = InstallChoice.Read(PerUser);
         var policy = UpdatePolicy.Of(
             Built && ThermiPaths.Updates is not null,
             key?.GetValue(UpdatePolicy.UpdatesValue),
             key?.GetValue(UpdatePolicy.ChannelValue),
-            InstallChoice.Read(PerUser));
+            installed,
+            installedChannel);
         return policy with { Tells = ReleaseAsk.Tells };
     }
 
     /// <summary>Whether the PC's policy or the install turned update checks off, which turns a release build's asks of GitHub off too.</summary>
-    public static bool TurnedOff() => Policy() is var policy && (policy.TurnedOff || policy.OffAtInstall);
+    public static bool TurnedOff() => Policy() is var policy && (policy.TurnedOff || policy.OffByChoice);
 
     /// <summary>
     /// Sends the service one of its update codes, which any signed-in user may, or in a per-user install sets the user's own

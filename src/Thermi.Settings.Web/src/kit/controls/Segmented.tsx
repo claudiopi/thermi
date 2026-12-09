@@ -10,6 +10,8 @@ export interface SegmentedProps {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** The id of what explains it, like the reason it cannot change, which Narrator reads after its name. */
+  describedBy?: string;
 }
 
 // Radios underneath, so the arrows choose and only the chosen one takes Tab, drawn as the prototype's segments.
@@ -109,7 +111,7 @@ function arrowsChoose(choices: readonly Choice[], value: string, onChange: (valu
 }
 
 /** Filters as a row of chips, one chosen: the arrows move and choose, and the row is one Tab stop. */
-function ChipsDrawn({ label, choices, value, onChange }: Omit<SegmentedProps, 'disabled'>) {
+function ChipsDrawn({ label, choices, value, onChange }: Omit<SegmentedProps, 'disabled' | 'describedBy'>) {
   const styles = useChipStyles();
   return (
     <RadioGroup
@@ -168,12 +170,13 @@ function ToggleChipDrawn({ text, pressed, onChange }: ToggleChipProps) {
 }
 
 /** A few exclusive choices side by side: the arrows move and choose, as in Windows' settings. */
-function SegmentedDrawn({ label, choices, value, onChange, disabled = false }: SegmentedProps) {
+function SegmentedDrawn({ label, choices, value, onChange, disabled = false, describedBy }: SegmentedProps) {
   const styles = useStyles();
   return (
     <RadioGroup
       className={styles.group}
       aria-label={label}
+      aria-describedby={describedBy}
       layout="horizontal"
       value={value}
       disabled={disabled}

@@ -37,6 +37,7 @@ internal sealed class Updater(
     private volatile bool _switchSoon;
     private DateTimeOffset _lastQuiet = DateTimeOffset.MinValue;
     private DateTimeOffset? _lastAsked;
+    private DateTimeOffset _due;
     private int _restarting;
 
     /// <summary>
@@ -155,29 +156,40 @@ internal sealed class Updater(
             return;
         }
 
-        var due = time.GetUtcNow() + UpdateSchedule.FirstCheck;
+        _due = time.GetUtcNow() + UpdateSchedule.FirstCheck;
         try
         {
             while (!stop.IsCancellationRequested)
             {
                 // A switch the start asked for waits a minute, for a boot's disk and antivirus to settle.
                 await Task.Delay(_switchSoon ? AfterStart : Tick, time, stop);
-                if (_switchSoon)
-                {
-                    _switchSoon = false;
-                    await SwitchReadyAsync(stop);
-                }
-                else if (time.GetUtcNow() >= due || _checkSoon)
-                {
-                    _checkSoon = false;
-                    due = time.GetUtcNow() + UpdateSchedule.Every;
-                    await CheckAsync(stop);
-                }
+                await TickAsync(stop);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             // Stopping is the normal way out.
+        }
+    }
+
+    // With updates off, a step due is kept rather than spent, so the first tick once they are on again takes it.
+    private async Task TickAsync(CancellationToken stop)
+    {
+        if (!(_switchSoon || time.GetUtcNow() >= _due || _checkSoon) || _host.Off(build))
+        {
+            return;
+        }
+
+        if (_switchSoon)
+        {
+            _switchSoon = false;
+            await SwitchReadyAsync(stop);
+        }
+        else
+        {
+            _checkSoon = false;
+            _due = time.GetUtcNow() + UpdateSchedule.Every;
+            await CheckAsync(stop);
         }
     }
 
@@ -332,12 +344,22 @@ internal sealed class Updater(
         : null;
 
     // A version ready switches when a quiet overlay or About's restart says so, or when the service starts; a PC no one signs in to has no overlay.
+    // Only one the channel followed now made ready: another's waits for this channel's next check, which keeps or drops it.
     private void SwitchReady()
     {
-        var state = folder.Read();
-        if (_host.Policy(build).Checks && !_switcher.UnderWay() && SwitchHealth.ReadyFor(state, build.Version, time.GetUtcNow()) is { } ready && Trusted())
+        try
         {
-            Begin(state, ready, build.Version);
+            var state = folder.Read();
+            var policy = _host.Policy(build);
+            if (policy.Checks && !_switcher.UnderWay() && SwitchHealth.ReadyFor(state, build.Version, policy.Channel, time.GetUtcNow()) is { } ready
+                && Trusted())
+            {
+                Begin(state, ready, build.Version);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) // As a check: logged, never the updater's end nor a control handler's.
+        {
+            say($"thermi could not switch to the version ready: {ex.Message}", EventLogEntryType.Warning);
         }
     }
 
@@ -348,10 +370,6 @@ internal sealed class Updater(
         try
         {
             SwitchReady();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested) // As a check: logged, never the updater's end.
-        {
-            say($"thermi could not switch to the version ready: {ex.Message}", EventLogEntryType.Warning);
         }
         finally
         {
