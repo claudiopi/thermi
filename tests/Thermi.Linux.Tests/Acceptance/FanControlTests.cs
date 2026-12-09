@@ -58,7 +58,7 @@ public sealed partial class FanControlTests
             await pc.MustAsync("systemctl stop thermi-sensors.service", cancel);
             var stopped = await ModesAsync(pc, "hwmon0", cancel);
             await pc.MustAsync("systemctl start thermi-sensors.service", cancel);
-            Assert.Equal(GivenBack, stopped);
+            Assert.True(stopped == GivenBack, $"The unit's stop gave back {stopped}");
         }
 
         await HeldAsync(pc, "hwmon0", cancel);
@@ -78,7 +78,7 @@ public sealed partial class FanControlTests
             cancel);
         var died = await ModesAsync(pc, chip, cancel);
 
-        Assert.Equal(GivenBack, died);
+        Assert.True(died == GivenBack, $"The unit's stop after the service died gave back {died}");
     }
 
     // The automatic mode as found, the manual duty above the floor as found, and the one under it at full.
