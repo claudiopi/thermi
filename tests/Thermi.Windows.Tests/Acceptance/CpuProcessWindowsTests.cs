@@ -40,8 +40,9 @@ public sealed class CpuProcessWindowsTests
         starved.Tell("free");
         await rig.SnapshotAsync(each => ChildRig.HasCpu(each) && ChildRig.HasGpus(each), what: "with the CPU and the GPUs");
 
+        var hushed = Now;
         starved.Tell("hush 6");
-        await rig.SnapshotAsync(ChildRig.HasNoCpu, Now, "with the CPU aged out");
+        await rig.SnapshotAsync(ChildRig.HasNoCpu, hushed, "with the CPU aged out");
 
         await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the CPU read again");
         Assert.DoesNotContain(

@@ -4,7 +4,7 @@
     {
       "id": "A1",
       "covers": ["R3", "R5", "R7", "R10", "R15"],
-      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child is suspended for less than its silence limit and then for longer, is killed, reports failed reads under its CPU's name and a GPU's, says its MMCSS class was refused, or writes a line over its cap, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child suspended for less than its limit is read again with no death, one past it or killed is ended and logged with its exit code, only the CPU's failed reads are logged, and the refused join and the dropped line are each logged once.",
+      "description": "Given the tests' executable as the host, reading recorded sensors of a PC with an Intel CPU and an NVIDIA GPU, whose CPU and GPUs two children replay, when the CPU's child writes nothing for less than its silence limit and is then suspended for longer, is killed, reports failed reads under its CPU's name and a GPU's, says its MMCSS class was refused, or writes a line over its cap, then the board's, the fans', the memory's and the GPUs' values go out every second throughout and the host never ends, the CPU's values go out as missing after 3 s, a child silent for less than its limit is read again with no death, one past it or killed is ended and logged with its exit code, only the CPU's failed reads are logged, and the refused join and the dropped line are each logged once.",
       "check": "ACpuChildThatStallsBlanksOnlyTheCpu",
       "passes": true
     },

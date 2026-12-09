@@ -16,15 +16,15 @@ namespace Thermi.Windows.Tests.Sensors.Children;
 /// <summary>
 /// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal its test
 /// sends down a pipe of the test's own, which it joins with its kind and process id, and never on a time unless told
-/// "free", so no step depends on the runner's speed. A signal is "line", "ask" for a line that asks for a successor, "slow" for one with slow
-/// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
-/// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
-/// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
-/// vendor's library does, "hush n" to write nothing for n seconds, on its own clock, as a game starves it for less than its
-/// host's silence, "deaf" to write on as "free" until its pipe to the host closes and nothing after, never exiting on
-/// its own, as a child stuck in a driver's call once its host is done with it, and "free" to write a line each second from
-/// then on, as a device would, taking each later signal as it comes: a test's process a loaded runner holds back then holds
-/// back no line.
+/// "free" or "hush n", on the child's own clock, so no step depends on the runner's speed. A signal is "line", "ask"
+/// for a line that asks for a successor, "slow" for one with slow reads under many names, "failed" for one with a
+/// failed read under the CPU's name and the GPU's, "refused" for one whose pinned thread was refused MMCSS's class,
+/// "long" for one past the CPU's cap, "report" for one whose slow read tells its own priority, young generation and
+/// whether it holds the host's event, "die n" to exit with n, "fault" to fault as a vendor's library does, "hush n" to
+/// write nothing for n seconds, on its own clock, as a game starves it for less than its host's silence, "deaf" to
+/// write on as "free" until its pipe to the host closes and nothing after, never exiting on its own, as a child stuck
+/// in a driver's call once its host is done with it, and "free" to write a line each second from then on, as a device
+/// would, taking each later signal as it comes: a test's process a loaded runner holds back then holds back no line.
 /// </summary>
 internal sealed class SignalledChild : IChildSource
 {
