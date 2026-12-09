@@ -19,7 +19,9 @@ internal sealed class CpuWatch(TimeProvider time) : IDisposable
 {
     private const string GpuEngines = @"\GPU Engine(*)\Utilization Percentage";
 
-    private readonly BusiestSampler _sampler = new(() => new CounterReader(new BusiestNow(time, new WindowsProcesses())));
+    // A critical value comes most often while a game runs, whose anti-cheat may note a handle opened on it with the right to
+    // end it: the tooltip's listing asks no process for it, so each program's processes count in one row, named as the page's.
+    private readonly BusiestSampler _sampler = new(() => new CounterReader(new BusiestNow(time, new WindowsProcesses(asksEndRight: false))));
 
     /// <summary>The CPU's base clock in MHz, or null where Windows does not say it.</summary>
     public double? BaseClock { get; } = ReadBaseClock();
