@@ -60,7 +60,7 @@
     {
       "id": "A9",
       "covers": ["R2", "R17"],
-      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off, a known fan program running, a Gigabyte board after a crash, a fan set to Balanced whose curve is then dragged under the floor, the curve's points moved with the keyboard), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back, the preset becomes Custom, the curve holds at the floor drawn on it, and each change is sent once.",
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off, a known fan program running, a Gigabyte board after a crash, a fan set to Balanced whose curve is then dragged under the floor, the curve's points moved with the keyboard), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back, the fan's drop-down reads Custom curve, the curve holds at the floor drawn on it, and each change is sent once.",
       "check": "TheFansPageSetsACurveWithinItsFloor",
       "passes": false
     },
