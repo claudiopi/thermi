@@ -1,12 +1,12 @@
 import type { KeyboardEvent } from 'react';
 import { useText } from '../texts/Texts';
-import { focusPane } from './paneFocus';
 import { pageTabs } from './pages';
 
 export interface PageTabsProps {
   /** The page that shows; Settings has no tab. */
   page: string;
-  onPick: (key: string) => void;
+  /** Opens a page, and with `into` puts the focus in it once it shows. */
+  onPick: (key: string, into?: boolean) => void;
 }
 
 /** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
@@ -24,7 +24,7 @@ export function PageTabs({ page, onPick }: PageTabsProps) {
     const next = pageTabs[to[event.key] ?? -1];
     if (event.key === 'Enter') {
       event.preventDefault();
-      focusPane();
+      onPick(pageTabs[index]?.key ?? page, true);
     } else if (next !== undefined) {
       event.preventDefault();
       onPick(next.key);
@@ -44,7 +44,11 @@ export function PageTabs({ page, onPick }: PageTabsProps) {
             data-page={tab.key}
             aria-selected={tab.key === page}
             tabIndex={tab.key === stop ? 0 : -1}
-            onClick={() => onPick(tab.key)}
+            onClick={(event) => {
+              // A Mac's WebKit leaves a clicked button without the focus, which the list hidden by the click had.
+              event.currentTarget.focus();
+              onPick(tab.key);
+            }}
             onKeyDown={(event) => keyDown(event, index)}
           >
             <span className="t-tab-name" data-name={name}>

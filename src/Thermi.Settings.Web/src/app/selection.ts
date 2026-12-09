@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { WindowData } from '../bridge/useWindow';
-import { itemKey, overlayKey, processesKey, settingsKey } from '../list/rows';
+import { itemKey, overlayKey } from '../list/rows';
 import { overlaysPage, pageOf } from './pages';
 
 /**
@@ -21,8 +21,7 @@ export function useSelection(data: WindowData | null): [string, (key: string) =>
   }
   const { overlays } = data.settings;
   const exists = (key: string): boolean =>
-    key === settingsKey ||
-    key === processesKey ||
+    pageOf(key) !== overlaysPage ||
     overlays.some(
       (overlay, index) =>
         key === overlayKey(index) || overlay.items.some((item) => key === itemKey(item.id) || key === `p:${index}:${item.id}`),

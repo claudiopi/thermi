@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
+import { overlaysPage, pageOf } from './pages';
 import { focusPane, sizeRow, sizeSlider } from './paneFocus';
 
 /** A row of the list by its key. */
@@ -6,7 +7,8 @@ export const rowOf = (key: string): HTMLElement | null => document.querySelector
 
 /**
  * Where the focus goes once React has drawn what an action changed: the pane, the list's button, the Size slider or a
- * row. A row an edit makes shows only once the data comes back, so the ask waits for it across refreshes.
+ * row, or into a page away from Overlays, which has no row. A row an edit makes shows only once the data comes back, so
+ * the ask waits for it across refreshes.
  */
 export function useFocusAsk(nav: RefObject<HTMLButtonElement | null>, version: number): (to: string) => void {
   const [focusAsk, askFocus] = useState<{ to: string; count: number } | null>(null);
@@ -15,8 +17,9 @@ export function useFocusAsk(nav: RefObject<HTMLButtonElement | null>, version: n
     if (focusAsk === null || focusDone.current === focusAsk.count) {
       return;
     }
-    const target = focusAsk.to === 'pane' ? null : focusAsk.to === 'nav' ? nav.current : focusAsk.to === sizeRow ? sizeSlider() : rowOf(focusAsk.to);
-    if (focusAsk.to === 'pane') {
+    const to = pageOf(focusAsk.to) === overlaysPage ? focusAsk.to : 'pane';
+    const target = to === 'pane' ? null : to === 'nav' ? nav.current : to === sizeRow ? sizeSlider() : rowOf(to);
+    if (to === 'pane') {
       focusPane();
     } else if (target === null) {
       return;
@@ -38,3 +41,19 @@ export function keepInOpenList(event: KeyboardEvent, button: HTMLElement | null)
     button?.focus();
   }
 }
+
+/** Lets a look file dropped on the window be read, for the overlay the list's row is on, as one pasted. */
+export const lookDrop = (wear: (text: string) => void) => ({
+  onDragOver: (event: DragEvent): void => {
+    if (event.dataTransfer.types.includes('Files')) {
+      event.preventDefault();
+    }
+  },
+  onDrop: (event: DragEvent): void => {
+    const file = event.dataTransfer.files[0];
+    if (file !== undefined) {
+      event.preventDefault();
+      void file.text().then(wear);
+    }
+  },
+});

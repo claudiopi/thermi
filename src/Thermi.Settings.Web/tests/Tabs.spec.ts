@@ -20,6 +20,10 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(overlays).toBeFocused();
   await expect(selectedRow(page)).toHaveAccessibleName(new RegExp(`^${text('MetricName.CpuLoad')}`));
+  await page.keyboard.press('ArrowRight');
+  await expect(processes).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(overlays).toBeFocused();
   await page.keyboard.press('End');
   await expect(processes).toBeFocused();
   await expect(heading('ProcessText.ProcessesPage')).toBeVisible();
@@ -35,15 +39,22 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   await expect(gear).toHaveAttribute('aria-current', 'page');
   await expect(tabs.getByRole('tab', { selected: true })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
+  await overlays.focus();
+  await page.keyboard.press('Enter');
+  await expect(list(page)).toBeVisible();
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
 
+  await page.keyboard.press('Control+Comma');
   await page.keyboard.press('Control+F');
   await expect(selectedRow(page)).toBeFocused();
   await expect(overlays).toHaveAttribute('aria-selected', 'true');
 
   await processes.click();
+  await page.keyboard.press('Enter');
   await page.keyboard.press('Control+N');
   await expect(page.getByRole('dialog', { name: text('UiText.Catalog') })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(overlays).toHaveAttribute('aria-selected', 'true');
   await expect(list(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
 });

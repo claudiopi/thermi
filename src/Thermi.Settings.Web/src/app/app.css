@@ -241,16 +241,6 @@ body:has([data-modal]) .t-title.t-lights::after {
   visibility: hidden;
 }
 
-/* The app's name gives way to the list's button, still read as the row's heading. */
-.t-narrow .t-app > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .t-tool > button {
   width: 40px;
   min-width: 40px;
@@ -501,7 +491,10 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 2px;
 }
 
-.t-announce {
+/* Read, never seen: live news, a button's name beside its icon, and the app's name giving way to the narrow list's button. */
+.t-announce,
+.t-proc-hidden,
+.t-narrow .t-app > span {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
 import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
@@ -16,7 +16,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { FirstRun } from './FirstRun';
 import { ShortcutSheet } from './Dialogs';
 import { Pane } from './Pane';
-import { keepInOpenList, rowOf, useFocusAsk } from './focusAsk';
+import { keepInOpenList, lookDrop, rowOf, useFocusAsk } from './focusAsk';
 import { sizeRow } from './paneFocus';
 import { useSelection } from './selection';
 import { AppName } from './AppName';
@@ -126,6 +126,10 @@ function Window({ data }: { data: WindowData }) {
     }
   };
   const openCatalog = (): void => {
+    // From another page, the control with the focus goes as the list comes back: the catalog gives it to the Overlays tab.
+    if (page !== overlaysPage) {
+      document.querySelector<HTMLElement>(`[data-page="${overlaysPage}"]`)?.focus();
+    }
     toPage(overlaysPage);
     setCatalog({ overlay: overlayOfRow(data, listRow) });
   };
@@ -172,19 +176,6 @@ function Window({ data }: { data: WindowData }) {
   useEffect(() => {
     undoFromToast.current = () => void stepBack('undo', true);
   });
-  // A look file dropped on the window is worn by the selected overlay, as one pasted.
-  const dragOver = (event: DragEvent): void => {
-    if (event.dataTransfer.types.includes('Files')) {
-      event.preventDefault();
-    }
-  };
-  const drop = (event: DragEvent): void => {
-    const file = event.dataTransfer.files[0];
-    if (file !== undefined) {
-      event.preventDefault();
-      void file.text().then((text) => news.api.importLook(overlayOfRow(data, selected), text));
-    }
-  };
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
   // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
@@ -213,7 +204,7 @@ function Window({ data }: { data: WindowData }) {
   const restart = (): void => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort));
   const pointedValue = useDesktop(
     {
-      overlay: selected === settingsKey || selected === processesKey ? null : overlayOfRow(data, selected),
+      overlay: page === overlaysPage ? overlayOfRow(data, selected) : null,
       selected: selected.startsWith(itemKey('')) ? selected.slice(itemKey('').length) : null,
       pointed: pointedRow,
     },
@@ -229,7 +220,7 @@ function Window({ data }: { data: WindowData }) {
   useShortcuts({
     undo: () => void stepBack('undo'),
     redo: () => void stepBack('redo'),
-    paste: () => void news.api.pasteLook(overlayOfRow(data, selected)),
+    paste: () => void news.api.pasteLook(overlayOfRow(data, listRow)),
     add: openCatalog,
     find: () => (narrow && listOpen ? rowOf(listRow)?.focus() : toList()),
     settings: toSettings,
@@ -248,15 +239,19 @@ function Window({ data }: { data: WindowData }) {
     <OnMac value={data.status.os === 'macos'}>
     <div
       className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}${page === overlaysPage ? '' : ' t-whole'}`}
-      onDragOver={dragOver}
-      onDrop={drop}
+      {...lookDrop((text) => news.api.importLook(overlayOfRow(data, listRow), text))}
     >
       <TitleRow
         mark={data.view.mark}
         caption={data.status.caption}
         narrow={narrow}
         page={page}
-        onPage={(key) => (key === settingsKey ? toSettings() : toPage(key))}
+        onPage={(key, into) => {
+          toPage(key);
+          if (into === true) {
+            focusTo('pane');
+          }
+        }}
         listOpen={listOpen}
         onShowList={() => (listOpen ? closeList() : openList())}
         steps={data.steps}

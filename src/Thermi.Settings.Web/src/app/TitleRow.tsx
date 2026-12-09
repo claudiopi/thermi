@@ -17,7 +17,7 @@ export interface TitleRowProps {
   narrow: boolean;
   /** The page that shows, whose tab, or the gear for Settings, is marked. */
   page: string;
-  onPage: (key: string) => void;
+  onPage: (key: string, into?: boolean) => void;
   listOpen: boolean;
   onShowList: () => void;
   /** The steps Undo and Redo would take, which their tooltips name; a button without one is unavailable. */
