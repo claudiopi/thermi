@@ -31,4 +31,3 @@ export function useSelection(data: WindowData | null): [string, (key: string) =>
   const listRow = row !== null && exists(row) ? row : fallback;
   return [chosen !== null && exists(chosen) ? chosen : listRow, choose, listRow];
 }
-

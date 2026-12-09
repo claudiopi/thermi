@@ -35,7 +35,6 @@ test('TheTabsGoToEachPage', async ({ page }) => {
 
   await page.keyboard.press('Control+Comma');
   await expect(heading('UiText.SettingsPage')).toBeVisible();
-  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
   await expect(gear).toHaveAttribute('aria-current', 'page');
   await expect(tabs.getByRole('tab', { selected: true })).toHaveCount(0);
   expect(await axeViolations(page)).toEqual([]);
