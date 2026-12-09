@@ -13,6 +13,12 @@ public sealed record FanView(bool On)
     /// <summary>The known fan program running, by its name, while every fan is given back to it.</summary>
     public string? Program { get; init; }
 
+    /// <summary>
+    /// The controls a run of thermi held before it ended that the board no longer shows, after it was opened again three
+    /// times: each stays as that run left it until the PC restarts, which the page asks for.
+    /// </summary>
+    public IReadOnlyList<string> Lost { get; init; } = [];
+
     public string Write() => JsonSerializer.Serialize(this, FansJson.Default.FanView);
 
     /// <summary>The answer read from its text, or null for one broken.</summary>
