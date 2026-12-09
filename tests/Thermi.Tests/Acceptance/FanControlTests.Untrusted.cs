@@ -138,17 +138,22 @@ public sealed partial class FanControlTests
         Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
     };
 
-    // FanControl runs from 5 s to 9 s; the second fan, held by a crashed run, has no way back but 100 %.
+    // FanControl runs from 5 s to 9 s; the second fan, held by a crashed run, has no way back but 100 %. At 16 s the steps
+    // stall and the first fan goes back to its recorded duty outside them; the next step holds it again, not taken.
     private static Untrusted FanProgram(List<FanSetup> fans)
     {
         fans.Add(new FanSetup(EmptyControl, new FanChoice { Mode = FanMode.Fixed, Duty = 60 }) { CanGiveBack = false });
         return new(
             [
                 (4, 0, 50, FanState.Held), (4, 1, 60, FanState.Held), (5, 0, null, FanState.FanProgram), (5, 1, 100, FanState.FanProgram),
-                (10, 0, 50, FanState.Held), (10, 1, 60, FanState.Held),
+                (10, 0, 50, FanState.Held), (10, 1, 60, FanState.Held), (16, 0, 50, FanState.Held), (22, 0, 50, FanState.Held),
             ])
         {
-            Timeline = new Timeline { Running = second => second is >= 5 and < 10 ? ["FanControl.exe", "explorer.exe"] : ["explorer.exe"] },
+            Timeline = new Timeline
+            {
+                Running = second => second is >= 5 and < 10 ? ["FanControl.exe", "explorer.exe"] : ["explorer.exe"],
+                GaveBack = 16,
+            },
         };
     }
 
