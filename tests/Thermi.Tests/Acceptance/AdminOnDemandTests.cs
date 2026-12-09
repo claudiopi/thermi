@@ -281,8 +281,7 @@ public sealed class AdminOnDemandTests
         Assert.Equal(2, all.Count(element => element.Name.LocalName == "ComponentRef" && (string?)element.Attribute("Id") == "Updates"));
     }
 
-    // Either MSI lays down every file of the version it ships, even one older than the install before's: Windows' installer
-    // keeps a newer file in place by default, which the upgrade's removal of that install then takes away.
+    // Windows' installer keeps a newer file by default, which the upgrade's removal of the install before then takes away.
     [Fact]
     public void AnMsiReplacesEveryFileWhateverItsVersion()
     {
