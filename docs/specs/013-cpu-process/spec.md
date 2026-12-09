@@ -1,6 +1,6 @@
 # 013. The CPU's own process
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 28 .NET and 0 page cases
 
