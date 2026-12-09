@@ -1,6 +1,6 @@
 # 0046. The person picks the update channel, where an administrator's policy does not
 
-**Status**: Proposed
+**Status**: Accepted, approved by Claudio (channel, 8/12) and Thermi under his delegation (9/12).
 
 ## Context
 
