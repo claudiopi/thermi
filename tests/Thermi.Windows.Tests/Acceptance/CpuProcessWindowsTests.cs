@@ -147,7 +147,6 @@ public sealed class CpuProcessWindowsTests
                 gpus.Tell("ask");
                 using (var next = await rig.NextChildAsync("gpus"))
                 {
-                    next.Tell("free");
                     using var after = await rig.NextChildAsync("gpus");
                 }
 
