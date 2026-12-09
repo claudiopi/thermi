@@ -28,7 +28,7 @@ import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import { overlayOfRow, placeOf } from './places';
-import { overlaysPage, pageOf, processesKey, settingsKey, shownTabs } from './pages';
+import { fansKey, overlaysPage, pageOf, processesKey, settingsKey, shownTabs } from './pages';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -181,12 +181,12 @@ function Window({ data }: { data: WindowData }) {
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
   // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
-    if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about') {
-      const key = how === 'about' ? settingsKey : processesKey;
+    if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about' || how === 'fans') {
+      const key = how === 'about' ? settingsKey : how === 'fans' ? fansKey : processesKey;
       if (how === 'about') {
         askAbout((before) => before + 1);
         setAboutFirst(true);
-      } else {
+      } else if (how !== 'fans') {
         askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
       }
       select(key);

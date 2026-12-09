@@ -24,8 +24,8 @@ export interface PageTab {
 /** The title row's tabs. A new page joins here, and the pane draws it by its key. */
 export const pageTabs: readonly PageTab[] = [
   { key: overlaysPage, name: 'UiText.OverlaysPage' },
-  // Only where a fan reports a control, the one thing thermi could set.
-  { key: fansKey, name: 'FanText.FansTab', shown: (sensors) => sensors.sensors.some((sensor) => sensor.type === 'Control') },
+  // Only where a fan reports, by its speed or its control: the page sets it, or says why it cannot, as on a Mac.
+  { key: fansKey, name: 'FanText.FansTab', shown: (sensors) => sensors.sensors.some((sensor) => sensor.type === 'Fan' || sensor.type === 'Control') },
   { key: processesKey, name: 'ProcessText.ProcessesTab' },
 ];
 

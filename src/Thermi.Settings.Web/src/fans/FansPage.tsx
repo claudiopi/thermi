@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { FanChoice, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
-import { Button, Card, CardRow, CardStack, InfoBar, Segmented, Switch } from '../kit';
+import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
-import { FanLine, presets, presetText } from './FanLine';
+import { FanLine } from './FanLine';
+import { presets, presetText } from './fanWords';
 import './fans.css';
 
 const blockedText: Record<FansBlocked, TextKey> = {
@@ -13,6 +14,12 @@ const blockedText: Record<FansBlocked, TextKey> = {
   laptop: 'FanText.BlockedLaptop',
   mac: 'FanText.BlockedMac',
   'no-fan-offered': 'FanText.BlockedNoFan',
+};
+
+// The reasons a fix of thermi's own lifts, each with its button: the install for everyone brings the driver too.
+const fixText: Partial<Record<FansBlocked, TextKey>> = {
+  'per-user-install': 'WindowText.InstallForEveryone',
+  'driver-missing': 'WindowText.InstallDriver',
 };
 
 export interface FansPageProps {
@@ -26,6 +33,77 @@ function switchKey(view: FansPageView): TextKey {
   if (view.program !== undefined && view.program !== null) return 'FanText.SwitchProgram';
   if (!view.on) return 'FanText.SwitchOff';
   return view.fans.some((fan) => fan.state === 'held' || fan.state === 'held-with-chip') ? 'FanText.SwitchOn' : 'FanText.SwitchOnAuto';
+}
+
+interface NoticeProps {
+  view: FansPageView;
+  said: TextKey | null;
+  busy: boolean;
+  onCalibrate: () => void;
+}
+
+/** At most one block between the switch and All fans: the calibration under way, what the prompt ended in, a fan program, or the calibration still due. */
+function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
+  const t = useText();
+  const calibrating = view.calibrating ?? null;
+  if (calibrating !== null) {
+    return (
+      <Card>
+        <div role="status">
+          <CardRow label={t('FanText.CalibratingFan', calibrating.name, calibrating.at, calibrating.of)} description={t('FanText.CalibratingText')} />
+        </div>
+        <div className="fans-progress">
+          <Progress label={t('FanText.Calibration')} value={(calibrating.at - 1) / calibrating.of} />
+        </div>
+      </Card>
+    );
+  }
+  const program = view.program ?? null;
+  const notice =
+    said !== null ? <InfoBar intent="warning" message={t(said)} />
+    : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
+    : view.uncalibrated ? (
+      <InfoBar
+        intent="info"
+        message={t('FanText.Uncalibrated')}
+        actions={
+          <Button shield disabled={busy} onClick={onCalibrate}>
+            {t('FanText.Calibrate')}
+          </Button>
+        }
+      />
+    ) : null;
+  return notice === null ? null : <div role="status">{notice}</div>;
+}
+
+/** Why fan control cannot be, with the fix of thermi's own where one lifts it; a Mac's fans listed under it, only shown. */
+function Blocked({ view, blocked, onFix }: { view: FansPageView; blocked: FansBlocked; onFix: () => void }) {
+  const t = useText();
+  const fix = fixText[blocked];
+  return (
+    <CardStack>
+      <div role="status">
+        <InfoBar
+          intent="info"
+          message={t(blockedText[blocked])}
+          actions={
+            fix === undefined ? undefined : (
+              <Button shield onClick={onFix}>
+                {t(fix)}
+              </Button>
+            )
+          }
+        />
+      </div>
+      {view.fans.length > 0 && (
+        <Card>
+          {view.fans.map((row) => (
+            <FanLine key={row.id} row={row} view={view} onChoice={() => undefined} onPump={() => undefined} onCalibrate={() => undefined} />
+          ))}
+        </Card>
+      )}
+    </CardStack>
+  );
 }
 
 /**
@@ -46,30 +124,28 @@ export function FansPage({ version }: FansPageProps) {
   }, [version]);
   if (view === null) return null;
   const answered = (next: Promise<FansPageView> | undefined): void => void next?.then(setView);
+  // One prompt: turning control on where the fans wait for their calibration calibrates them too, as C# decides.
   const ask = async (what: FanSwitchAsk): Promise<void> => {
     const from = bridge();
     if (from === null) return;
     setBusy(true);
-    const answer = await from.switchFans(what);
-    setSaid(answer === 'refused' ? 'FanText.Refused' : answer === 'failed' ? 'FanText.Failed' : null);
-    if (answer === 'done') setView(await from.fans());
-    setBusy(false);
+    try {
+      const answer = await from.switchFans(what);
+      setSaid(answer === 'refused' ? 'FanText.Refused' : answer === 'failed' ? 'FanText.Failed' : null);
+      if (answer === 'done') setView(await from.fans());
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fix = async (): Promise<void> => {
+    const from = bridge();
+    if (from === null) return;
+    const ended = await from.installDriver().catch(() => 'not-installed' as const);
+    setSaid(ended === 'refused' ? 'FanText.Refused' : ended === 'not-installed' ? 'FanText.Failed' : null);
+    setView(await from.fans());
   };
   const program = view.program ?? null;
-  const notice =
-    said !== null ? <InfoBar intent="warning" message={t(said)} />
-    : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
-    : view.uncalibrated ? (
-      <InfoBar
-        intent="info"
-        message={t('FanText.Uncalibrated')}
-        actions={
-          <Button shield disabled={busy} onClick={() => void ask('calibrate')}>
-            {t('FanText.Calibrate')}
-          </Button>
-        }
-      />
-    ) : null;
+  const calibrating = view.calibrating !== undefined && view.calibrating !== null;
   const choose = (fan: string | null, choice: FanChoice | null): void => answered(bridge()?.setFan(fan, choice));
   return (
     <div className="fans-page">
@@ -88,9 +164,7 @@ export function FansPage({ version }: FansPageProps) {
         </div>
       )}
       {view.blocked !== undefined && view.blocked !== null ? (
-        <div role="status">
-          <InfoBar intent="info" message={t(blockedText[view.blocked])} />
-        </div>
+        <Blocked view={view} blocked={view.blocked} onFix={() => void fix()} />
       ) : (
         <CardStack>
           <Card>
@@ -99,12 +173,13 @@ export function FansPage({ version }: FansPageProps) {
                 label={t('FanText.Switch')}
                 stateText={t(view.on ? 'FanText.On' : 'FanText.Off')}
                 checked={view.on}
+                // Turning it off while a calibration runs is how a person stops it, as it gives every fan back.
                 disabled={busy || view.giveBack}
                 onChange={(on) => void ask(on ? 'on' : 'off')}
               />
             </CardRow>
           </Card>
-          {notice !== null && <div role="status">{notice}</div>}
+          <Notice view={view} said={said} busy={busy} onCalibrate={() => void ask('calibrate')} />
           {view.on && program === null && !view.giveBack && (
             <Card>
               <CardRow label={t('FanText.All')} description={t('FanText.AllHint')}>
@@ -112,7 +187,7 @@ export function FansPage({ version }: FansPageProps) {
                   label={t('FanText.All')}
                   choices={presets.map((mode) => ({ value: mode, text: t(presetText[mode] ?? 'FanText.Auto') }))}
                   value={view.all}
-                  disabled={view.uncalibrated}
+                  disabled={view.uncalibrated || calibrating}
                   onChange={(mode) => choose(null, { mode: mode as FanChoice['mode'] })}
                 />
               </CardRow>

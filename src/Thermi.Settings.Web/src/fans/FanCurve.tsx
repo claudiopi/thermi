@@ -66,7 +66,6 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
       {points.map((point, at) => (
         <circle
           // A point keeps its place in the curve, which is what names it.
-          // eslint-disable-next-line react/no-array-index-key
           key={at}
           className="fan-point"
           cx={x(point.temperature)}
@@ -89,6 +88,8 @@ export function FanCurve({ row, onCurve }: FanCurveProps) {
             if (dragged !== null) onCurve(dragged.points);
             setDragged(null);
           }}
+          // A drag the OS takes away sends nothing: the curve goes back to what the service holds.
+          onPointerCancel={() => setDragged(null)}
         />
       ))}
     </svg>

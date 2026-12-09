@@ -49,6 +49,22 @@ const pages: View[] = [
   { name: 'Settings', open: (page) => page.keyboard.press('Control+Comma') },
 ];
 
+// The Fans page with a fan's row and its advanced options open, and with a calibration under way; axe judges them in
+// Fans.spec.ts, whose cases open them.
+const fansPage = (fans: 'balanced' | 'calibrating'): View => ({
+  name: `the Fans page, ${fans}`,
+  state: { fans },
+  open: async (page, say) => {
+    await page.getByRole('tab', { name: say('FanText.FansTab') }).click();
+    const main = page.getByRole('main');
+    if (fans === 'balanced') {
+      await main.getByRole('button', { name: say('FanText.Open').replace('{0}', 'Fan #1') }).click();
+      await main.getByRole('button', { name: say('FanText.Advanced'), expanded: false }).click();
+    }
+  },
+});
+const fans: View[] = [fansPage('balanced'), fansPage('calibrating')];
+
 const dialogsAndMenus: View[] = [
   { name: 'the catalog', open: (page) => page.keyboard.press('Control+N') },
   // A search marks what matched in each row, and the metric a sensor feeds where its name does not say it.
@@ -123,7 +139,7 @@ async function openOn(page: Page, view: View, say: Say = text): Promise<void> {
 // A212: every page, dialog and menu at every size, at 100 % and 200 % text, in English and the long pseudo-language.
 test('EveryPageFitsAtEverySize', async ({ context }) => {
   test.fixme(process.platform === 'darwin', "A Mac's font cuts Windows' words for the language, which T23 says as the Mac's");
-  // Twenty-two views, in two text sizes and two languages, at seven sizes each.
+  // Twenty-four views, in two text sizes and two languages, at seven sizes each.
   test.setTimeout(360_000);
   const sizes: { width: number; height: number; folds: boolean }[] = [
     { width: 2560, height: 1440, folds: false },
@@ -139,7 +155,7 @@ test('EveryPageFitsAtEverySize', async ({ context }) => {
       // Where the list folds depends on the size, the text's and the language alone, so it is checked once for them: each
       // view checking it again doubled a test whose length grows with how busy the PC is.
       let foldsChecked = false;
-      for (const view of [...pages, ...dialogsAndMenus, ...barsAndToasts, ...firstStart]) {
+      for (const view of [...pages, ...fans, ...dialogsAndMenus, ...barsAndToasts, ...firstStart]) {
         await test.step(`${view.name}, text at ${scale * 100} %, ${language}`, async () => {
           const shown = language === 'pseudo' ? pseudo(texts()) : texts();
           const say: Say = (key) => shown[key] ?? key;

@@ -223,7 +223,7 @@ export interface OracleStart {
 }
 
 /** A scene of the fans the oracle's fake service starts from, as Thermi.Windows.Tests' `OracleFans` builds it. */
-export type FansScene = 'off' | 'program' | 'crash' | 'balanced';
+export type FansScene = 'off' | 'program' | 'crash' | 'balanced' | 'calibrating' | 'mac';
 
 interface FakeControl {
   state: FakeState;

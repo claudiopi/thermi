@@ -7,6 +7,7 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   const tabs = page.getByRole('tablist', { name: text('UiText.Pages') });
   const overlays = tabs.getByRole('tab', { name: text('UiText.OverlaysPage') });
   const processes = tabs.getByRole('tab', { name: text('ProcessText.ProcessesTab') });
+  const fans = tabs.getByRole('tab', { name: text('FanText.FansTab') });
   const gear = page.getByRole('banner').getByRole('button', { name: text('UiText.SettingsPage') });
   const heading = (key: Parameters<typeof text>[0]) => page.getByRole('main').getByRole('heading', { name: text(key), level: 2 });
 
@@ -18,8 +19,12 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   expect(await axeViolations(page)).toEqual([]);
 
   await page.keyboard.press('ArrowLeft');
+  await expect(fans).toBeFocused();
+  await expect(heading('FanText.FansTab')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
   await expect(overlays).toBeFocused();
   await expect(selectedRow(page)).toHaveAccessibleName(new RegExp(`^${text('MetricName.CpuLoad')}`));
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(processes).toBeFocused();
   await page.keyboard.press('ArrowRight');

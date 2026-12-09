@@ -167,7 +167,9 @@ export async function layoutFaults(page: Page): Promise<string[]> {
     for (const element of shown) {
       const overflow = getComputedStyle(element).overflowX;
       const scrolls = overflow === 'auto' || overflow === 'scroll';
-      if (!scrolls && element.childElementCount === 0 && (element.textContent ?? '').trim() !== '' && element.scrollWidth > element.clientWidth + 1) {
+      // A chart's text has no box of its own that could cut it, as its drawing scales to fit: its widths read as nothing.
+      const drawn = element instanceof SVGElement;
+      if (!scrolls && !drawn && element.childElementCount === 0 && (element.textContent ?? '').trim() !== '' && element.scrollWidth > element.clientWidth + 1) {
         faults.push(`cut: ${named(element)}`);
       }
       // A box's text is its value, as a dropdown shows its choice.

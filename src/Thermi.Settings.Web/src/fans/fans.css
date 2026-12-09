@@ -95,11 +95,35 @@
   font-size: 11px;
 }
 
-.fan-actions,
-.fan-advanced {
+.fan-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-top: 8px;
+}
+
+.fan-advanced {
+  margin-top: 8px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.fan-points {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fan-points li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fans-progress {
+  padding: 0 16px 12px;
 }
