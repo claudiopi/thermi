@@ -13,6 +13,9 @@ public interface IFans
     /// <summary>What this PC lacks for fan control, as a per-user install, or null where the service decides.</summary>
     FansBlocked? Blocked { get; }
 
+    /// <summary>Whether the board's chip reads through a driver thermi offers, whose lack keeps every fan from it.</summary>
+    bool OffersDriver => false;
+
     /// <summary>The service's answer to a message, or null where it gave none, as when it is not running.</summary>
     Task<FanView?> AskAsync(FanMessage message);
 

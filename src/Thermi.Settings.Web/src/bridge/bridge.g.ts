@@ -189,7 +189,19 @@ export type FanSwitchAnswer = 'done' | 'refused' | 'failed';
 
 export type FanSwitchAsk = 'on' | 'off' | 'calibrate';
 
+export interface FanTemperature {
+  id: string;
+  name: string;
+  value?: number;
+}
+
 export type FansBlocked = 'service-stopped' | 'per-user-install' | 'driver-missing' | 'laptop' | 'mac' | 'no-fan-offered';
+
+export interface FansCalibrating {
+  name: string;
+  at: number;
+  of: number;
+}
 
 export interface FansPageView {
   on: boolean;
@@ -197,6 +209,9 @@ export interface FansPageView {
   program?: string;
   all: FanMode;
   uncalibrated: boolean;
+  calibrating?: FansCalibrating;
+  temperatures: FanTemperature[];
+  mostPoints: number;
   giveBack: boolean;
   fans: FanRow[];
 }
@@ -456,7 +471,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart' | 'fans';
 
 export interface Sensor {
   id: string;

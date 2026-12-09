@@ -58,10 +58,28 @@ public sealed record FansPageView(bool On)
     /// <summary>Fan control is on, and a fan offered waits for its calibration before thermi sets it.</summary>
     public bool Uncalibrated { get; init; }
 
+    /// <summary>The calibration under way, or null where none runs or waits.</summary>
+    public FansCalibrating? Calibrating { get; init; }
+
+    /// <summary>The temperatures a curve may follow: the CPU's, the GPUs' and the board's, each with what it reads now.</summary>
+    public IReadOnlyList<FanTemperature> Temperatures { get; init; } = [];
+
+    /// <summary>The most points a curve holds.</summary>
+    public int MostPoints { get; init; } = FanChoice.MaxPoints;
+
     /// <summary>A fan of a run that ended without giving it back runs at 100 %: "Give control back to the board" is offered.</summary>
     public bool GiveBack { get; init; }
 
     public IReadOnlyList<FanRow> Fans { get; init; } = [];
+}
+
+/// <summary>A calibration under way as the page says it: the fan by its name, its place from 1, and how many it calibrates.</summary>
+public sealed record FansCalibrating(string Name, int At, int Of);
+
+/// <summary>A temperature a curve may follow, by its sensor's id, with its device's and its own name and what it reads now.</summary>
+public sealed record FanTemperature(string Id, string Name)
+{
+    public double? Value { get; init; }
 }
 
 /// <summary>

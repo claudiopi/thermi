@@ -17,6 +17,9 @@ public sealed record FanView(bool On)
     /// <summary>The known fan program running, by its name, while every fan is given back to it.</summary>
     public string? Program { get; init; }
 
+    /// <summary>The calibration under way, or null where none runs or waits.</summary>
+    public FanCalibrating? Calibrating { get; init; }
+
     /// <summary>
     /// The controls a run of thermi held before it ended that the board no longer shows, after it was opened again three
     /// times: each stays as that run left it until the PC restarts, which the page asks for.

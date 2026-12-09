@@ -69,6 +69,8 @@ internal static class ThermiCommandLine
 
     public const string AboutOption = "--about";
 
+    public const string FansOption = "--fans";
+
     public const string PseudoOption = "--pseudo";
 
     /// <summary>
@@ -130,13 +132,14 @@ internal static class ThermiCommandLine
 
         var welcome = new Option<bool>(WelcomeOption) { Hidden = true };
         var about = new Option<bool>(AboutOption) { Hidden = true };
+        var fans = new Option<bool>(FansOption) { Hidden = true };
         request = it => new SettingsRequest(it.GetValue(overlay), it.GetValue(trace), it.GetValue(pseudo))
         {
             Item = it.GetValue(item),
-            How = it.GetValue(about) ? SelectHow.About : HowOf(it.GetValue(size), it.GetValue(processes)),
+            How = it.GetValue(about) ? SelectHow.About : it.GetValue(fans) ? SelectHow.Fans : HowOf(it.GetValue(size), it.GetValue(processes)),
             Welcome = it.GetValue(welcome),
         };
-        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, processes, about, welcome };
+        var window = new Command(Launches.SettingsCommand, "Opens the settings window.") { overlay, item, size, processes, about, fans, welcome };
         window.Hidden = door;
         return window;
     }
@@ -148,6 +151,7 @@ internal static class ThermiCommandLine
         SelectHow.ProcessesByCpu => [ProcessesOption, "cpu"],
         SelectHow.ProcessesByMemory => [ProcessesOption, "memory"],
         SelectHow.About => [AboutOption],
+        SelectHow.Fans => [FansOption],
         SelectHow.Click or SelectHow.DoubleClick or SelectHow.PointIn or SelectHow.PointOut or SelectHow.Restart => [],
         _ => [],
     };

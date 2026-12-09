@@ -37,7 +37,7 @@ internal sealed partial class FanControl
             Save();
         }
     }
-
+
     private FanView View()
     {
         var program = _states.ContainsValue(FanState.FanProgram) ? _program : null;
@@ -46,6 +46,7 @@ internal sealed partial class FanControl
             All = _file.All,
             Fans = [.. (_board?.Headers ?? []).Select(Viewed)],
             Program = program,
+            Calibrating = _calibrations.Progress,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],
         };
     }

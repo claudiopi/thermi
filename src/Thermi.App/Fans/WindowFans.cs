@@ -26,14 +26,30 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
 
     public Task<FansPageView> GiveBackAsync() => AskAsync(new FanMessage(FanMessageKind.GiveBack));
 
-    public Task<FanSwitchAnswer> SwitchAsync(FanSwitchAsk ask) =>
-        fans is null || fans.Blocked is not null ? Task.FromResult(FanSwitchAnswer.Failed) : fans.SwitchAsync(ask);
+    /// <summary>
+    /// The switch's change behind the OS's prompt; turning control on where a fan offered waits for its calibration asks
+    /// for the calibration instead, which turns control on too, so one prompt does both.
+    /// </summary>
+    public async Task<FanSwitchAnswer> SwitchAsync(FanSwitchAsk ask)
+    {
+        if (fans is null || fans.Blocked is not null)
+        {
+            return FanSwitchAnswer.Failed;
+        }
+
+        if (ask == FanSwitchAsk.On && await fans.AskAsync(Read) is { } now && FansPage.WaitsForCalibration(now))
+        {
+            ask = FanSwitchAsk.Calibrate;
+        }
+
+        return await fans.SwitchAsync(ask);
+    }
 
     private async Task<FansPageView> AskAsync(FanMessage message)
     {
         if (fans is null || fans.Blocked is not null)
         {
-            return FansPage.Of(null, fans?.Blocked ?? FansBlocked.Mac, null);
+            return FansPage.Of(null, fans?.Blocked ?? FansBlocked.Mac, shown());
         }
 
         if (FanMessage.Parse(Encoding.UTF8.GetBytes(message.Write())).Message is null)
@@ -48,6 +64,6 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
             answer = await fans.AskAsync(Read);
         }
 
-        return FansPage.Of(answer, null, shown());
+        return FansPage.Of(answer, null, shown(), fans.OffersDriver);
     }
 }

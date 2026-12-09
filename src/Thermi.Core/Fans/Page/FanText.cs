@@ -224,4 +224,19 @@ public enum FanText
 
     /// <summary>No chip on the allow list.</summary>
     BlockedNoFan,
+
+    /// <summary>The calibration's card: the fan {0} it calibrates, its place {1} and how many {2}.</summary>
+    CalibratingFan,
+
+    /// <summary>Under the calibration's card's title.</summary>
+    CalibratingText,
+
+    /// <summary>Advanced's choice of the temperature a curve follows.</summary>
+    Temperature,
+
+    /// <summary>Under the temperature a curve follows.</summary>
+    TemperatureHint,
+
+    /// <summary>The unit after a fan's speed.</summary>
+    Rpm,
 }

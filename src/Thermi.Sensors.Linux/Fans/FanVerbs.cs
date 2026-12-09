@@ -66,18 +66,13 @@ internal static class FanVerbs
             return 2;
         }
 
+        // Calibrating turns fan control on too, so the page's one prompt does both.
         var now = FanSwitchFile.Read(FanSwitchFile.Path);
-        if (verb == "calibrate" && !now.On)
-        {
-            await error.WriteLineAsync("thermi calibrates the fans only while it controls them: turn fan control on first.");
-            return 2;
-        }
-
         var next = verb switch
         {
             "on" => now with { On = true },
             "off" => now with { On = false },
-            _ => now with { Calibration = now.Calibration + 1 },
+            _ => now with { On = true, Calibration = now.Calibration + 1 },
         };
         if (!Write(next))
         {
@@ -87,9 +82,8 @@ internal static class FanVerbs
 
         string[] systemctl = verb switch
         {
-            "on" => ["enable", "--now", Unit],
             "off" => ["disable", Unit],
-            _ => ["start", Unit],
+            _ => ["enable", "--now", Unit],
         };
         return await SystemctlAsync(systemctl, error, stop);
     }

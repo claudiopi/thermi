@@ -3550,7 +3550,7 @@
     <value>Advanced</value>
   </data>
   <data name="FanText.AdvancedHint" xml:space="preserve">
-    <value>Fixed speed, points, pump, calibration</value>
+    <value>Temperature, fixed speed, points, pump, calibration</value>
   </data>
   <data name="FanText.Fixed" xml:space="preserve">
     <value>Fixed speed</value>
@@ -3614,5 +3614,20 @@
   </data>
   <data name="FanText.BlockedNoFan" xml:space="preserve">
     <value>No fan of this PC is one thermi knows how to give back to the board, so it sets none.</value>
+  </data>
+  <data name="FanText.CalibratingFan" xml:space="preserve">
+    <value>Calibrating {0} · {1} of {2}</value>
+  </data>
+  <data name="FanText.CalibratingText" xml:space="preserve">
+    <value>Your fans will get loud and quiet for about 40 s, and go to full if the CPU warms 5 °C.</value>
+  </data>
+  <data name="FanText.Temperature" xml:space="preserve">
+    <value>Temperature it follows</value>
+  </data>
+  <data name="FanText.TemperatureHint" xml:space="preserve">
+    <value>Its curve follows this. The safe limit always watches the CPU and the GPU.</value>
+  </data>
+  <data name="FanText.Rpm" xml:space="preserve">
+    <value>RPM</value>
   </data>
 </root>

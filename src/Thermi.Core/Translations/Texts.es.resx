@@ -3606,7 +3606,7 @@
     <value>Avanzado</value>
   </data>
   <data name="FanText.AdvancedHint" xml:space="preserve">
-    <value>Velocidad fija, puntos, bomba, calibración</value>
+    <value>Temperatura, velocidad fija, puntos, bomba, calibración</value>
   </data>
   <data name="FanText.Fixed" xml:space="preserve">
     <value>Velocidad fija</value>
@@ -3670,5 +3670,21 @@
   </data>
   <data name="FanText.BlockedNoFan" xml:space="preserve">
     <value>Ningún ventilador de este PC es uno que thermi sepa devolver a la placa, así que no maneja ninguno.</value>
+  </data>
+  <data name="FanText.CalibratingFan" xml:space="preserve">
+    <value>Calibrando {0} · {1} de {2}</value>
+  </data>
+  <data name="FanText.CalibratingText" xml:space="preserve">
+    <value>Los ventiladores van a sonar fuerte y suave unos 40 s, y van al máximo si la CPU sube 5 °C.</value>
+  </data>
+  <data name="FanText.Temperature" xml:space="preserve">
+    <value>Temperatura que sigue</value>
+  </data>
+  <data name="FanText.TemperatureHint" xml:space="preserve">
+    <value>Su curva sigue esta temperatura. El límite seguro siempre vigila la CPU y la GPU.</value>
+  </data>
+  <data name="FanText.Rpm" xml:space="preserve">
+    <value>RPM</value>
+    <comment>The unit, the same in Spanish.</comment>
   </data>
 </root>

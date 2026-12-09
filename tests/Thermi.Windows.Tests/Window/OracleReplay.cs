@@ -72,7 +72,8 @@ internal sealed class OracleReplay : IAsyncDisposable
         var environment = _folder.Window(feed) with
         {
             AltGrKeys = () => UsKeyboard,
-            Fans = start["fans"]?.GetValue<string>() is { } scene ? new Oracle.OracleFans(scene, () => feed.Latest) : null,
+            // Never the real pipe: a start without fans is a service that reports none.
+            Fans = new Oracle.OracleFans(start["fans"]?.GetValue<string>(), () => feed.Latest),
         };
         var texts = language == "pseudo" ? Texts.Pseudo() : Texts.Of(language);
         _bridge = new WindowBridge(

@@ -18,6 +18,8 @@ internal sealed class WindowsFans(Func<string, Task<int?>> elevate, TimeProvider
 
     public FansBlocked? Blocked => SensorPipes.PerUser ? FansBlocked.PerUserInstall : null;
 
+    public bool OffersDriver => true;
+
     public Task<FanView?> AskAsync(FanMessage message) => _client.AskAsync(message);
 
     public async Task<FanSwitchAnswer> SwitchAsync(FanSwitchAsk ask)

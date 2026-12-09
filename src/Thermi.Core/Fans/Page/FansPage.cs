@@ -8,12 +8,16 @@ namespace Thermi.Core.Fans.Page;
 /// </summary>
 public static class FansPage
 {
-    /// <summary>The page for the service's answer, or null where it gave none; <paramref name="host"/> for what this PC lacks.</summary>
-    public static FansPageView Of(FanView? answer, FansBlocked? host, Snapshot? shown)
+    /// <summary>
+    /// The page for the service's answer, or null where it gave none; <paramref name="host"/> for what this PC lacks, and
+    /// <paramref name="driver"/> where this OS's sensors read the board's chip through a driver thermi offers.
+    /// </summary>
+    public static FansPageView Of(FanView? answer, FansBlocked? host, Snapshot? shown, bool driver = false)
     {
         if (host is { } lacks)
         {
-            return new FansPageView(false) { Blocked = lacks };
+            // A Mac lists its fans as it reads them, and sets none.
+            return new FansPageView(false) { Blocked = lacks, Fans = lacks == FansBlocked.Mac ? Read(shown) : [] };
         }
 
         if (answer is null)
@@ -24,8 +28,7 @@ public static class FansPage
         var offered = answer.Fans.Where(fan => fan.Refusal is null).ToList();
         if (offered.Count == 0)
         {
-            var laptop = answer.Fans.Any(fan => fan.Refusal is FanRefusal.Laptop or FanRefusal.EmbeddedController);
-            return new FansPageView(answer.On) { Blocked = laptop ? FansBlocked.Laptop : FansBlocked.NoFanOffered };
+            return new FansPageView(answer.On) { Blocked = NoneOffered(answer, shown, driver) };
         }
 
         var limit = shown is null ? PartLimits.Default : PartLimits.CpuLimit(shown);
@@ -34,11 +37,56 @@ public static class FansPage
         {
             Program = answer.Program,
             All = answer.All.Mode,
-            Uncalibrated = answer.On && offered.Any(fan => fan.Floor is null),
+            Uncalibrated = answer.On && WaitsForCalibration(answer),
+            Calibrating = Calibrating(answer),
+            Temperatures = Temperatures(shown),
             GiveBack = answer.Fans.Any(fan => fan.State == FanState.NoWayBack),
             Fans = [.. offered.Select(fan => Row(fan, answer, limit, cpu, shown))],
         };
     }
+
+    /// <summary>Whether a fan offered waits for its calibration before thermi sets it.</summary>
+    public static bool WaitsForCalibration(FanView answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.Fans.Any(fan => fan.Refusal is null && fan.Floor is null);
+    }
+
+    private static FansBlocked NoneOffered(FanView answer, Snapshot? shown, bool driver) =>
+        answer.Fans.Any(fan => fan.Refusal is FanRefusal.Laptop or FanRefusal.EmbeddedController) ? FansBlocked.Laptop
+        : driver && shown is not null && SensorMap.DriverMayBeMissing(shown) ? FansBlocked.DriverMissing
+        : FansBlocked.NoFanOffered;
+
+    private static FansCalibrating? Calibrating(FanView answer) =>
+        answer.Calibrating is { } now
+            ? new FansCalibrating(answer.Fans.FirstOrDefault(fan => fan.Id == now.Control)?.Name ?? now.Control, now.At, now.Of)
+            : null;
+
+    private static IReadOnlyList<FanTemperature> Temperatures(Snapshot? shown)
+    {
+        if (shown is null)
+        {
+            return [];
+        }
+
+        var parts = new[] { PartLimits.Cpu(shown) ?? PartLimits.BoardCpu(shown) }.OfType<PartSensor>()
+            .Concat(PartLimits.Gpus(shown))
+            .Concat(PartLimits.Board(shown));
+        return
+        [
+            .. parts.Select(part => SensorMap.Find(shown, part.Id)).OfType<RawSensor>().DistinctBy(sensor => sensor.Id)
+                .Select(sensor => new FanTemperature(sensor.Id, $"{sensor.Hardware} · {sensor.Name}") { Value = SensorMap.ReadingOf(sensor)?.Usable }),
+        ];
+    }
+
+    // The fans a snapshot reads, by their speed's sensor: none set, each only shown.
+    private static IReadOnlyList<FanRow> Read(Snapshot? shown) =>
+        [
+            .. (shown?.Sensors ?? []).Where(sensor => sensor.Type == nameof(SensorKind.Fan)).Select(sensor => new FanRow(sensor.Id, sensor.Name)
+            {
+                Speed = SensorMap.ReadingOf(sensor)?.Usable,
+            }),
+        ];
 
     /// <summary>
     /// A curve as the rules hold it: no point under the floor or the safety ramp at its temperature, nor under the one

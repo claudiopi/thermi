@@ -21,18 +21,29 @@ internal sealed class OracleFans : IFans
 
     private readonly Func<Snapshot?> _shown;
     private readonly string? _program;
+    private readonly bool _none;
+    private FanCalibrating? _calibrating;
     private FansFile _file = new();
     private bool _on;
     private bool _crashed;
     private bool _asked;
 
-    public OracleFans(string scene, Func<Snapshot?> shown)
+    /// <summary>A scene by its name, as the page's tests give it; none, a service that reports no fan; "mac", a Mac.</summary>
+    public OracleFans(string? scene, Func<Snapshot?> shown)
     {
         _shown = shown;
+        _none = scene is null;
+        Blocked = scene == "mac" ? FansBlocked.Mac : null;
+        if (_none)
+        {
+            return;
+        }
+
         _on = scene != "off";
         _crashed = scene == "crash";
         _program = scene == "program" ? "FanControl" : null;
-        if (scene != "off")
+        _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
+        if (scene is not ("off" or "calibrating"))
         {
             Calibrate();
         }
@@ -43,7 +54,9 @@ internal sealed class OracleFans : IFans
         }
     }
 
-    public FansBlocked? Blocked => null;
+    public FansBlocked? Blocked { get; }
+
+    public bool OffersDriver => true;
 
     public Task<FanView?> AskAsync(FanMessage message)
     {
@@ -67,13 +80,17 @@ internal sealed class OracleFans : IFans
             return Task.FromResult(FanSwitchAnswer.Refused);
         }
 
+        // As both OSes' verbs, calibrating turns control on too; its first fan's calibration then runs until control is off.
         if (ask == FanSwitchAsk.Calibrate)
         {
             Calibrate();
+            _on = true;
+            _calibrating = new FanCalibrating(Headers[0].Control, 1, Headers.Length);
         }
         else
         {
             _on = ask == FanSwitchAsk.On;
+            _calibrating = _on ? _calibrating : null;
         }
 
         return Task.FromResult(FanSwitchAnswer.Done);
@@ -89,10 +106,11 @@ internal sealed class OracleFans : IFans
         }
     }
 
-    private FanView View() => new(_on)
+    private FanView View() => _none ? new FanView(false) : new(_on)
     {
         All = _file.All,
         Program = _on ? _program : null,
+        Calibrating = _calibrating,
         Fans = [.. Headers.Select(header => FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
     };
 
