@@ -125,7 +125,8 @@ internal sealed class DesktopProcess : IDisposable
             var threads = stuck.Threads.Cast<ProcessThread>()
                 .Select(thread => thread.ThreadState == System.Diagnostics.ThreadState.Wait ? $"waiting on {thread.WaitReason}" : thread.ThreadState.ToString())
                 .GroupBy(state => state, StringComparer.Ordinal).Select(each => $"{each.Count()} {each.Key}");
-            return $" It ran past {patience.TotalSeconds:0.#} s, having used {stuck.TotalProcessorTime.TotalSeconds:0.0} s of CPU, its threads: {string.Join(", ", threads)}.";
+            return $" It ran past {patience.TotalSeconds:0.#} s, having used {stuck.TotalProcessorTime.TotalSeconds:0.0} s of CPU, "
+                + $"its threads: {string.Join(", ", threads)}.";
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
         {
