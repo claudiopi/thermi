@@ -80,9 +80,21 @@ public sealed partial class FanControlTests
             Assert.Equal(fan.Choice.Mode is not (FanMode.Auto or FanMode.Fixed), view.Curve is not null);
 
             // Before any snapshot, neither a speed nor a duty, nor a preset's curve, which follows the CPU's limit; a fan on
-            // Auto may have no entry in fans.json yet.
-            var unread = FanViewFan.Of(fan.Control, fan.Control, fan.Choice.Mode == FanMode.Auto ? null : entry, null, null, decision.State);
+            // Auto may have no entry in fans.json yet. A fan shows off the allow list until its chip is offered.
+            var offered = new FanOffer(null);
+            var unread = FanViewFan.Of(fan.Control, fan.Control, fan.Choice.Mode == FanMode.Auto ? null : entry, offered, null, decision.State);
             Assert.Equal((null, null, fan.Choice.Mode == FanMode.Curve), (unread.Speed, unread.Duty, unread.Curve is not null));
+            Assert.Equal((null, FanRefusal.NotOnAllowList), (unread.Refusal, view.Refusal));
+
+            // At full speed, as an agent asks, a fan a person chose for runs at 100 %, but one left on Auto or calibrated on
+            // no chip of this board; with fan control off, every fan is on Auto.
+            var chip = SensorMap.Find(shown, fan.Control)?.Hardware;
+            var full = fan.Calibration?.Chip is null || fan.Choice.Mode == FanMode.Auto
+                ? FanChoice.Auto
+                : new FanChoice { Mode = FanMode.Fixed, Duty = 100 };
+            Assert.Equal(full, FanSetup.Of(entry, on: true, chip, TestBoard, full: true).Choice);
+            Assert.Equal(FanChoice.Auto, FanSetup.Of(entry, on: false, chip, TestBoard, full: true).Choice);
+            Assert.Equal(FanChoice.Auto, FanSetup.Of(entry with { Choice = FanChoice.Auto }, on: true, chip, TestBoard, full: true).Choice);
         });
     }
 
