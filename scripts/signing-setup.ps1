@@ -4,7 +4,9 @@
 # started at its sign-in, behind scripts/signing-hook.ps1. It asks, hidden, for the runner's registration token, from the
 # repository's Settings, Actions, Runners, New self-hosted runner. Then the owner signs in as thermi-signing, runs the
 # copy of scripts/simplysign.ps1 it leaves, `capture` and `connect`, and leaves the session signed in (docs/RELEASES.md).
-# -ScriptsOnly copies the scripts again, after a change to any of them: the job never runs the checkout's.
+# -ScriptsOnly copies the scripts again, after a change to any of them: the job never runs the checkout's. An argument
+# it does not know ends it before it does anything, as cmd, which takes no ; between commands, passes one.
+[CmdletBinding()]
 param([switch]$ScriptsOnly)
 
 $ErrorActionPreference = 'Stop'

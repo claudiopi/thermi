@@ -178,6 +178,20 @@ public sealed class SigningTests : IDisposable
         Assert.Equal(code, ran);
     }
 
+    // cmd, ssh's shell on Living, takes no ; between commands, so pwsh got "-ScriptsOnly;" and two words more: the setup
+    // ran whole, as the switch bound to nothing. An argument the setup does not know ends it before it does anything.
+    [Fact]
+    public async Task TheSetupRefusesAnArgumentItDoesNotKnow()
+    {
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-File", Path.Combine(Scripts, "signing-setup.ps1"), "-ScriptsOnly;", "echo", "exit=0"],
+            TimeSpan.FromMinutes(1));
+
+        Assert.True(code != 0, said);
+        Assert.Contains("ScriptsOnly;", said, StringComparison.Ordinal);
+    }
+
     // Never false on the CI, whose runner is an administrator: there a green run proves what needs the test's root trusted.
     private static bool CanTrustARoot =>
         new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator) || Environment.GetEnvironmentVariable("CI") == "true";
