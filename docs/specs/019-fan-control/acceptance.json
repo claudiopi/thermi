@@ -46,9 +46,9 @@
     {
       "id": "A7",
       "covers": ["R12", "R13", "R14", "R21"],
-      "description": "Given the Linux service in the test's own manager, with the unit as shipped, over a recorded hwmon tree whose pwm files it may write, when it holds a fan for a table of (a stop, a kill then a restart, the unit's stop after the service died, a found mode manual under the floor, hwmon numbers changed since the mark), then each writes back the pwm_enable and pwm found, by device path and name, and the low manual mode goes to full.",
+      "description": "Given the Linux service run by systemd in a container with the .deb installed, as a user manager cannot apply the unit's bounding set and kernel protections, its unit as shipped but for a drop-in that names a recorded hwmon tree whose pwm files it may write, when it holds a fan for a table of (a stop, a kill then a restart, the unit's stop alone after the service died, a found mode manual under the floor, hwmon numbers changed while it runs), then it holds the fan again where its chip went and each writes back the pwm_enable and pwm found, by device path and name, and the low manual mode goes to full.",
       "check": "LinuxGivesBackWhatItFound",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A8",

@@ -1,9 +1,8 @@
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
-using System.Text.Json;
 using Thermi.Core.Fans;
+using Thermi.Core.Pipe;
 using Windows.Win32;
 
 namespace Thermi.Sensors.Windows.Pipe;
@@ -23,14 +22,12 @@ internal sealed class FansPipeServer(Func<FanMessage, FanView> answer, TimeProvi
 
     public const int PerSession = 8;
 
-    public const int PerSecond = 10;
+    public const int PerSecond = FanDoor.PerSecond;
 
     private const int PipeBusy = unchecked((int)0x800700E7);
 
     /// <summary>How long it waits to create the pipe again while someone else holds its name.</summary>
     public static readonly TimeSpan Retry = TimeSpan.FromSeconds(5);
-
-    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     private static readonly SecurityIdentifier Network = new(WellKnownSidType.NetworkSid, null);
 
@@ -161,7 +158,7 @@ internal sealed class FansPipeServer(Func<FanMessage, FanView> answer, TimeProvi
         {
             if (taken)
             {
-                await AnswerAsync(pipe, Remote(pipe), stop);
+                await FanDoor.AnswerAsync(pipe, Remote(pipe), answer, time, stop);
             }
         }
 #pragma warning disable CA1031 // A connection's end is its own: the client left, the service stops, or its answer failed.
@@ -174,73 +171,6 @@ internal sealed class FansPipeServer(Func<FanMessage, FanView> answer, TimeProvi
         {
             await Ended(pipe, session);
         }
-    }
-
-    private async Task AnswerAsync(NamedPipeServerStream pipe, bool remote, CancellationToken stop)
-    {
-        var window = time.GetTimestamp();
-        var read = 0;
-        var buffered = new Buffered();
-        while (await LineAsync(pipe, buffered, stop) is { } line)
-        {
-            if (++read > PerSecond)
-            {
-                var left = Second - time.GetElapsedTime(window);
-                if (left > TimeSpan.Zero)
-                {
-                    await Task.Delay(left, time, stop);
-                }
-
-                (window, read) = (time.GetTimestamp(), 1);
-            }
-
-            var parsed = line.Length > FanMessage.MaxBytes
-                ? new FanMessageRead(null, FanMessageRefusal.TooLarge)
-                : FanMessage.Parse(line, remote);
-            var answered = parsed.Message is { } message ? answer(message).Write() : Refused(parsed.Refused!.Value);
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(answered + "\n"), stop);
-            if (parsed.Refused == FanMessageRefusal.TooLarge)
-            {
-                return;
-            }
-        }
-    }
-
-    // One line, or past the cap the bytes read so far, which the parser refuses unread; null once the client left. What
-    // came after a line waits in the buffer for the next.
-    private static async Task<byte[]?> LineAsync(Stream pipe, Buffered buffered, CancellationToken stop)
-    {
-        var line = new List<byte>();
-        while (line.Count <= FanMessage.MaxBytes)
-        {
-            if (buffered.Start == buffered.End)
-            {
-                (buffered.Start, buffered.End) = (0, await pipe.ReadAsync(buffered.Bytes, stop));
-                if (buffered.End == 0)
-                {
-                    return null;
-                }
-            }
-
-            var end = Array.IndexOf(buffered.Bytes, (byte)'\n', buffered.Start, buffered.End - buffered.Start);
-            line.AddRange(buffered.Bytes.AsSpan(buffered.Start, (end < 0 ? buffered.End : end) - buffered.Start));
-            buffered.Start = end < 0 ? buffered.End : end + 1;
-            if (end >= 0)
-            {
-                return [.. line];
-            }
-        }
-
-        return [.. line];
-    }
-
-    private sealed class Buffered
-    {
-        public byte[] Bytes { get; } = new byte[4096];
-
-        public int Start { get; set; }
-
-        public int End { get; set; }
     }
 
     private async Task Ended(NamedPipeServerStream pipe, uint? session)
@@ -277,9 +207,6 @@ internal sealed class FansPipeServer(Func<FanMessage, FanView> answer, TimeProvi
 
         return remote;
     }
-
-    private static string Refused(FanMessageRefusal refusal) =>
-        $"{{\"refused\":\"{JsonNamingPolicy.CamelCase.ConvertName(refusal.ToString())}\"}}";
 
     // Users signed in at the PC and network logons may write, which the server then reads; SYSTEM and administrators may do more.
     private static PipeSecurity Everyone()

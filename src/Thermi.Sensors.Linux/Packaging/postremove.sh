@@ -7,11 +7,12 @@ if [ ! -e /usr/lib/thermi/thermi-sensors ]; then
     if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = 0 ]; then
         rm -f /etc/apt/sources.list.d/thermi.sources /etc/yum.repos.d/thermi.repo
     fi
-    if [ "$1" = 0 ] && [ -d /run/systemd/system ]; then
-        systemctl stop thermi-sensors.socket thermi-sensors.service || true
-    fi
+    # The fans' switch, their marks and fans.json go too, with the link that started the service at boot.
     if [ "$1" = purge ] || [ "$1" = 0 ]; then
-        rm -f /etc/systemd/system/sockets.target.wants/thermi-sensors.socket
+        rm -f /etc/systemd/system/sockets.target.wants/thermi-sensors.socket /etc/systemd/system/multi-user.target.wants/thermi-sensors.service
+        rm -f /etc/thermi/fans
+        rmdir /etc/thermi 2>/dev/null || true
+        rm -rf /var/lib/thermi
     fi
 fi
 if [ -d /run/systemd/system ]; then

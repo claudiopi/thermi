@@ -23,7 +23,7 @@ public sealed partial class FanControlTests
         var board = gigabyte ? Ryzen() : Intel();
         var control = gigabyte ? RyzenControl : IntelControl;
         var choice = row.StartsWith("curve", StringComparison.Ordinal) ? BoardCurve : Fixed50;
-        List<FanSetup> fans = [new(control, choice) { Calibration = Calibrate(board, control).Result, Together = gigabyte ? Gigabyte : null }];
+        List<FanSetup> fans = [Kept(board, control, choice, Calibrate(board, control).Result) with { Together = gigabyte ? Gigabyte : null }];
         var untrusted = row switch
         {
             "curve-temperature-missing" => CurveTemperatureMissing(board, fans),

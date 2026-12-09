@@ -24,16 +24,34 @@ internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
 /// <summary><c>--help</c> or <c>--version</c>, which System.CommandLine answers itself.</summary>
 internal sealed record SensorBuiltIn(ParseResult Parsed) : ISensorRequest;
 
+/// <summary>
+/// <c>--give-back</c>, the unit's stop: every fan a run held goes back as it was found, from the marks alone; with
+/// <c>--root</c>, on a recorded tree.
+/// </summary>
+internal sealed record SensorGiveBack(string? Root) : ISensorRequest;
+
+/// <summary><c>fans on</c>, <c>fans off</c> or <c>fans calibrate</c>, as root, which polkit's action runs.</summary>
+internal sealed record SensorFans(string Verb) : ISensorRequest;
+
 /// <summary><c>thermi-sensors</c>' command line on Linux, parsed before the sensors are opened.</summary>
 internal static class SensorCommands
 {
+    private static readonly string[] FanVerbs = ["on", "off", "calibrate"];
+
     /// <summary>The request, or null with <paramref name="errors"/> saying why the arguments make no sense.</summary>
     public static ISensorRequest? Parse(IReadOnlyList<string> args, out IReadOnlyList<string> errors)
     {
+        if (args is ["fans", ..])
+        {
+            var fans = args is [_, var verb] && FanVerbs.Contains(verb, StringComparer.Ordinal) ? new SensorFans(verb) : null;
+            errors = fans is null ? ["fans takes one of on, off or calibrate, and nothing else."] : [];
+            return fans;
+        }
+
         var options = new Options();
         var command = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
-            options.Console, options.Dump, options.Tree, options.Frames, options.Seconds, options.Root,
+            options.Console, options.Dump, options.Tree, options.Frames, options.Seconds, options.Root, options.GiveBack,
         };
         command.Validators.Add(options.Validate);
         var parsed = command.Parse(args);
@@ -62,8 +80,19 @@ internal static class SensorCommands
 
         public Option<string> Root { get; } = new("--root") { Description = "Reads a tree --tree saved in place of the kernel's files." };
 
+        public Option<bool> GiveBack { get; } = new("--give-back")
+        {
+            Description = "Gives every fan a run of the service held back as it was found, as the service's unit does once it stops.",
+        };
+
         public void Validate(CommandResult result)
         {
+            if (result.GetResult(GiveBack) is not null
+                && new Option[] { Console, Dump, Tree, Frames, Seconds }.Any(option => result.GetResult(option) is not null))
+            {
+                result.AddError("--give-back goes alone, or with --root.");
+            }
+
             var records = result.GetResult(Dump) is not null || result.GetResult(Tree) is not null;
             var frames = result.GetResult(Frames) is not null;
             if (result.GetResult(Seconds) is not null && !records && !frames)
@@ -80,15 +109,12 @@ internal static class SensorCommands
             {
                 result.AddError("--console goes without --dump and --tree.");
             }
-
-            if (result.GetResult(Root) is not null && result.GetResult(Console) is null && !records)
-            {
-                result.AddError("--root needs --console, --dump or --tree.");
-            }
         }
 
+        // --root alone serves a tree as systemd's service, as the tests' unit runs it.
         public ISensorRequest Request(ParseResult parsed) =>
-            parsed.GetValue(Frames) is { } frames ? new SensorFrames(frames, parsed.GetValue(Seconds)!.Value)
+            parsed.GetValue(GiveBack) ? new SensorGiveBack(parsed.GetValue(Root))
+            : parsed.GetValue(Frames) is { } frames ? new SensorFrames(frames, parsed.GetValue(Seconds)!.Value)
             : parsed.GetValue(Dump) is not null || parsed.GetValue(Tree) is not null
                 ? new SensorRecord(parsed.GetValue(Dump), parsed.GetValue(Tree), parsed.GetValue(Seconds) ?? 1, parsed.GetValue(Root))
                 : new SensorServe(parsed.GetValue(Console), parsed.GetValue(Root));

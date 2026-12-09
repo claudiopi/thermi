@@ -34,6 +34,9 @@ internal enum AgentVerb
     History,
     Top,
     End,
+
+    /// <summary>The tests' listings of the processes, into <see cref="AgentRequest.Out"/>, which no MCP tool serves.</summary>
+    RecordProcesses,
     Mcp,
 }
 
@@ -74,7 +77,7 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
     /// <summary>For the finder, whether its fan becomes the CPU fan; for the start at sign-in, on or off, or null to ask.</summary>
     public bool? Switch { get; init; }
 
-    /// <summary>A report's zip, from the current folder when relative; one named for the time in it when null.</summary>
+    /// <summary>A report's zip or the recorded processes' file, from the current folder when relative; a zip named for the time in it when null.</summary>
     public string? Out { get; init; }
 
     /// <summary>Whether a report takes the core dumps the user may read, which only Linux lets it.</summary>
