@@ -46,7 +46,6 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
         _ => ChangeAsync(beta ? "beta" : "stable"),
     };
 
-    /// <summary>What pkexec's exit code and stderr say of the change.</summary>
     public static UpdatesChange Change(int exit, string error) => exit switch
     {
         0 => UpdatesChange.Done,

@@ -29,7 +29,7 @@ internal sealed record UpdateHost(
         return UpdatePolicy.Of(build.Built, updates, channel, installed, installedChannel);
     }
 
-    /// <summary>Whether updates are off; a registry that cannot be read says no, so the step runs, reads it again and logs why.</summary>
+    /// <summary>False where the registry cannot be read, so the step runs, reads it again and logs why.</summary>
     public bool Off(UpdateBuild build)
     {
         try

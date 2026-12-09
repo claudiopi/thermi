@@ -69,7 +69,6 @@ internal static class Program
         };
     }
 
-    // What runs with no kernel's files opened: the frames' recording and the switches' verbs as root.
     private static async Task<int?> KernelFreeAsync(ISensorRequest request, TimeProvider time, TextWriter error, CancellationToken stop) => request switch
     {
         SensorFrames frames => await FrameRecording.RecordAsync(frames, time, error, stop),
