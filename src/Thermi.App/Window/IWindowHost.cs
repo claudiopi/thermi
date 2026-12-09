@@ -127,6 +127,9 @@ internal interface IWindowHost
     /// <summary>The OS's processes, as the window lists and ends the busiest; none where this OS's are not listed yet.</summary>
     IProcesses? Processes() => null;
 
+    /// <summary>The fans, as the Fans page sets them; null where thermi sets no fans on this OS, as on a Mac.</summary>
+    Fans.IFans? Fans() => null;
+
     /// <summary>
     /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no
     /// install of thermi's turns them off, as on Linux, whose package manager updates it.

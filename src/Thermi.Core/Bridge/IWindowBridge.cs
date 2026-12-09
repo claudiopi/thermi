@@ -126,6 +126,24 @@ public interface IWindowBridge
     /// <summary>The icon and title of the busiest program the page last showed by <paramref name="name"/>, or null for one it did not.</summary>
     Task<Processes.ProgramFace?> ProgramFace(string name);
 
+    /// <summary>The Fans page: fan control, why it cannot be, and each fan as the service holds it, asked each second while it shows.</summary>
+    Task<Fans.Page.FansPageView> Fans();
+
+    /// <summary>
+    /// Sets a fan's choice; with no <paramref name="fan"/>, "All fans"; with no <paramref name="choice"/>, the fan back to "Same as all":
+    /// the page as the service answers after it, which holds the choice within the fan's limits.
+    /// </summary>
+    Task<Fans.Page.FansPageView> SetFan(string? fan, Fans.FanChoice? choice);
+
+    /// <summary>Marks a fan a pump, which only a calibration unmarks.</summary>
+    Task<Fans.Page.FansPageView> MarkPump(string fan);
+
+    /// <summary>"Give control back to the board": tries again to give a Gigabyte board's fans back after a crash.</summary>
+    Task<Fans.Page.FansPageView> GiveFansBack();
+
+    /// <summary>Turns fan control on or off, or calibrates the fans, behind the OS's prompt for an administrator.</summary>
+    Task<Fans.Page.FanSwitchAnswer> SwitchFans(Fans.Page.FanSwitchAsk ask);
+
     /// <summary>Undoes the last step: what it changed back, or null when there was none.</summary>
     Task<Undone?> Undo();
 

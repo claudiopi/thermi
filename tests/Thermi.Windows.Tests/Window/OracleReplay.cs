@@ -69,7 +69,11 @@ internal sealed class OracleReplay : IAsyncDisposable
         _feed = feed;
         var turn = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         var editor = new WindowEditor(_settings, turn.Enqueue, _folder.Log, _folder.Clock);
-        var environment = _folder.Window(feed) with { AltGrKeys = () => UsKeyboard };
+        var environment = _folder.Window(feed) with
+        {
+            AltGrKeys = () => UsKeyboard,
+            Fans = start["fans"]?.GetValue<string>() is { } scene ? new Oracle.OracleFans(scene, () => feed.Latest) : null,
+        };
         var texts = language == "pseudo" ? Texts.Pseudo() : Texts.Of(language);
         _bridge = new WindowBridge(
             new WindowStart(0, _settings, texts, environment, _folder.Clock) { Pseudo = language == "pseudo" },

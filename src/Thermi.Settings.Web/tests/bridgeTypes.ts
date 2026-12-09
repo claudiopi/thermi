@@ -66,6 +66,8 @@ export interface FakeState {
   runningApps: RunningApp[];
   /** The busiest programs C# lists; null where it lists none. */
   processes: ProcessView | null;
+  /** The sensor service's fans, a scene of the oracle's fake service by its name; none where it reports no fan. */
+  fans?: FansScene;
   /** The OS's own monitor the busiest page offers, null where none is found; and how often the page opened it. */
   systemMonitor: SystemMonitor | null;
   monitorOpened: number;
@@ -156,7 +158,8 @@ export interface FakeState {
 
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */
 export interface OracleCall {
-  method: 'edit' | 'gesture' | 'undo' | 'redo' | 'tipsSeen' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook';
+  method: 'edit' | 'gesture' | 'undo' | 'redo' | 'tipsSeen' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook'
+    | 'fans' | 'setFan' | 'markPump' | 'giveFansBack' | 'switchFans';
   args: unknown[];
 }
 
@@ -215,7 +218,12 @@ export interface OracleStart {
   service: Service;
   texts: 'en' | 'es' | 'pseudo';
   problem: Problem | null;
+  /** The fake service's fans by their scene, where the test gives one. */
+  fans?: FansScene;
 }
+
+/** A scene of the fans the oracle's fake service starts from, as Thermi.Windows.Tests' `OracleFans` builds it. */
+export type FansScene = 'off' | 'program' | 'crash' | 'balanced';
 
 interface FakeControl {
   state: FakeState;

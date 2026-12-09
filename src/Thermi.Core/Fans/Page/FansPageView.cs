@@ -1,0 +1,117 @@
+namespace Thermi.Core.Fans.Page;
+
+/// <summary>Why the Fans page offers no control, which it says in place of the switch.</summary>
+public enum FansBlocked
+{
+    /// <summary>The sensor service is not running, so nothing answers for the fans.</summary>
+    ServiceStopped,
+
+    /// <summary>A per-user install, whose service runs as the person and never as SYSTEM: "Install for everyone" fixes it.</summary>
+    PerUserInstall,
+
+    /// <summary>The driver that reaches the board's chip is missing; its fix installs it.</summary>
+    DriverMissing,
+
+    /// <summary>A laptop, whose fans are its embedded controller's.</summary>
+    Laptop,
+
+    /// <summary>A Mac, whose fans thermi never sets.</summary>
+    Mac,
+
+    /// <summary>No fan of this PC is on the allow list.</summary>
+    NoFanOffered,
+}
+
+/// <summary>What the switch asks the OS to do, behind its prompt.</summary>
+public enum FanSwitchAsk
+{
+    On,
+    Off,
+    Calibrate,
+}
+
+/// <summary>How the OS's prompt for the switch ended.</summary>
+public enum FanSwitchAnswer
+{
+    Done,
+
+    /// <summary>Refused or cancelled at the prompt: nothing changed.</summary>
+    Refused,
+
+    /// <summary>Accepted, but the change could not be made.</summary>
+    Failed,
+}
+
+/// <summary>
+/// The Fans page as C# decides it: whether fan control is on or why it cannot be, the known fan program running, the choice
+/// of all, whether the board's fans wait for a calibration, whether a Gigabyte board waits for its give-back, and each fan.
+/// </summary>
+public sealed record FansPageView(bool On)
+{
+    public FansBlocked? Blocked { get; init; }
+
+    public string? Program { get; init; }
+
+    /// <summary>"All fans": Auto or a preset, which every fan with none of its own runs.</summary>
+    public FanMode All { get; init; }
+
+    /// <summary>Fan control is on, and a fan offered waits for its calibration before thermi sets it.</summary>
+    public bool Uncalibrated { get; init; }
+
+    /// <summary>A fan of a run that ended without giving it back runs at 100 %: "Give control back to the board" is offered.</summary>
+    public bool GiveBack { get; init; }
+
+    public IReadOnlyList<FanRow> Fans { get; init; } = [];
+}
+
+/// <summary>
+/// A fan as the page shows it: its speed, what it runs and why, and its curve as the service holds it, every point at least
+/// its floor and the safety ramp and never falling as it warms, with the least it may run drawn under it.
+/// </summary>
+public sealed record FanRow(string Id, string Name)
+{
+    /// <summary>Its speed in RPM, or null where it reads nothing.</summary>
+    public double? Speed { get; init; }
+
+    /// <summary>Its duty now, in percent, or null where it reads nothing.</summary>
+    public double? Duty { get; init; }
+
+    /// <summary>Whether its choice is its own; otherwise it runs "All fans".</summary>
+    public bool Own { get; init; }
+
+    public FanMode Mode { get; init; }
+
+    /// <summary>A fixed speed's duty, for <see cref="FanMode.Fixed"/>.</summary>
+    public double? Fixed { get; init; }
+
+    /// <summary>The curve it runs, as held; null on Auto and at a fixed speed.</summary>
+    public IReadOnlyList<CurvePoint>? Curve { get; init; }
+
+    /// <summary>What a drag starts from: its curve, or Balanced's where it has none, as held.</summary>
+    public IReadOnlyList<CurvePoint> Shape { get; init; } = [];
+
+    /// <summary>The least it may run at each temperature: its floor, rising on the safety ramp to 100 % at its part's limit.</summary>
+    public IReadOnlyList<CurvePoint> Least { get; init; } = [];
+
+    /// <summary>The temperatures its curve follows, the hottest of them, by their sensors' ids.</summary>
+    public IReadOnlyList<string> Sources { get; init; } = [];
+
+    /// <summary>What its curve follows now, in °C, or null where that reads nothing.</summary>
+    public double? Temperature { get; init; }
+
+    public double Floor { get; init; }
+
+    public double Limit { get; init; }
+
+    public FanState State { get; init; }
+
+    public bool Pump { get; init; }
+
+    public bool Stalled { get; init; }
+
+    /// <summary>Why thermi does not set it, or null where it may.</summary>
+    public FanRefusal? Refusal { get; init; }
+
+    /// <summary>Whether a person may choose for it now: control on, no fan program, offered, calibrated and trusted.</summary>
+    public bool Settable { get; init; }
+}

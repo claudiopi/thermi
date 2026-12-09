@@ -14,7 +14,7 @@ They never touch the user's PC. Windows go on a desktop of the test's own (`Test
 | `Sensors/Reading` | What the service makes of what LibreHardwareMonitor reads: the units it sends, and the ids, 0.9.6's for each sensor it had, replayed from recordings through fakes of the library's devices. |
 | `Games` | Which programs Windows knows as games, from a store of the test's own laid out as Game Bar's. |
 | `OnTop` | Staying above the taskbar while another process raises its windows. |
-| `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file. |
+| `Window` | The settings window's process, editor, undo and fan finder, and a window on a test's settings file, and in `Oracle`, the fans the oracle's real bridge answers from. |
 | `Archives` | A history written from the recorded snapshots over ten days, which the window's tests and the oracle's history calls read, linked into `tests/Thermi.Tests` too. |
 | `Updates` | The updater, the watchdog's switch, a machine install, on a folder of the test's own, and a start beside the overlay before. |
 | `Updates/Catalog` | A release's files and its `thermi.cat`, byte for byte, for the catalog's check. |

@@ -103,6 +103,11 @@ export type Combine = 'max' | 'average' | 'sum';
 
 export type CornerStyle = 'round' | 'soft' | 'square';
 
+export interface CurvePoint {
+  temperature: number;
+  duty: number;
+}
+
 export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none' | 'menu-bar';
 
 export interface DesktopPick {
@@ -143,7 +148,58 @@ export type Edit =
 
 export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
+export interface FanChoice {
+  mode: FanMode;
+  duty?: number;
+  points?: CurvePoint[];
+  sources?: string[];
+}
+
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
+
+export type FanMode = 'auto' | 'quiet' | 'balanced' | 'max' | 'fixed' | 'curve';
+
+export type FanRefusal = 'laptop' | 'embedded-controller' | 'usb-controller' | 'mac' | 'nvidia-on-linux' | 'not-on-allow-list' | 'library-version' | 'out-of-tree-driver' | 'resource-conflict' | 'ignores-its-duty';
+
+export interface FanRow {
+  id: string;
+  name: string;
+  speed?: number;
+  duty?: number;
+  own: boolean;
+  mode: FanMode;
+  fixed?: number;
+  curve?: CurvePoint[];
+  shape: CurvePoint[];
+  least: CurvePoint[];
+  sources: string[];
+  temperature?: number;
+  floor: number;
+  limit: number;
+  state: FanState;
+  pump: boolean;
+  stalled: boolean;
+  refusal?: FanRefusal;
+  settable: boolean;
+}
+
+export type FanState = 'auto' | 'held' | 'held-with-chip' | 'checking' | 'temperature-lost' | 'cpu-temperature-lost' | 'speed-lost' | 'stalled' | 'taken' | 'fan-program' | 'no-way-back';
+
+export type FanSwitchAnswer = 'done' | 'refused' | 'failed';
+
+export type FanSwitchAsk = 'on' | 'off' | 'calibrate';
+
+export type FansBlocked = 'service-stopped' | 'per-user-install' | 'driver-missing' | 'laptop' | 'mac' | 'no-fan-offered';
+
+export interface FansPageView {
+  on: boolean;
+  blocked?: FansBlocked;
+  program?: string;
+  all: FanMode;
+  uncalibrated: boolean;
+  giveBack: boolean;
+  fans: FanRow[];
+}
 
 export interface Findable {
   title: string;
@@ -617,6 +673,11 @@ export interface Bridge {
   systemMonitor(): Promise<SystemMonitor | null>;
   openSystemMonitor(): Promise<void>;
   programFace(name: string): Promise<ProgramFace | null>;
+  fans(): Promise<FansPageView>;
+  setFan(fan: string | null, choice: FanChoice | null): Promise<FansPageView>;
+  markPump(fan: string): Promise<FansPageView>;
+  giveFansBack(): Promise<FansPageView>;
+  switchFans(ask: FanSwitchAsk): Promise<FanSwitchAnswer>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

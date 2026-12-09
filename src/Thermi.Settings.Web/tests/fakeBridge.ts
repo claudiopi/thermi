@@ -93,6 +93,18 @@ function installFake(initial: FakeState): void {
     return answer.result ?? null;
   };
 
+  // As `ask`, for the fans' calls, whose answers are the service's and C#'s and change no settings, look or undo step.
+  const askFans = async <T>(method: OracleCall['method'], ...args: unknown[]): Promise<T> => {
+    const answer = await answered(window.thermiOracle?.({ method, args: args.map((arg) => arg ?? null) }));
+    if (answer === undefined || answer === null || 'missing' in answer) {
+      throw new Error(`The oracle has no answer: ${answer?.missing ?? 'it is not installed'}.`);
+    }
+    if (answer.error !== undefined) {
+      throw new Error(answer.error);
+    }
+    return answer.result as T;
+  };
+
   // What the window opened on, held while the state holds it late, as a busy C# side answers it after the settings.
   const startsHeld: (() => void)[] = [];
   window.thermiFake = {
@@ -155,6 +167,11 @@ function installFake(initial: FakeState): void {
     exitThermi: async () => undefined,
     runningApps: async () => state.runningApps,
     processes: async (sort) => (sort === null ? null : state.processes),
+    fans: async () => askFans('fans'),
+    setFan: async (fan, choice) => askFans('setFan', fan, choice),
+    markPump: async (fan) => askFans('markPump', fan),
+    giveFansBack: async () => askFans('giveFansBack'),
+    switchFans: async (ask) => askFans('switchFans', ask),
     endProgram: async () => null,
     programFace: async () => null,
     systemMonitor: async () => state.systemMonitor,
