@@ -166,8 +166,10 @@ public sealed class GpuProcessWindowsTests
                 await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
                 var listened = Now;
                 await rig.ListenAsync();
-                await rig.SnapshotAsync(_ => true, listened, "once listened again");
-                Assert.True(TimeProvider.System.GetElapsedTime(listened) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
+                // On the host's own clock: a read that waited for a child holds the next back, and this process's delays count for none.
+                await rig.SnapshotAsync(_ => rig.Snapshots.Count(each => each.At > listened) > 1, listened, "twice once listened again");
+                var reads = rig.Snapshots.Where(each => each.At > listened).Take(2).Select(each => ChildTestModes.ReadAt(each.Snapshot)).ToList();
+                Assert.True(TimeProvider.System.GetElapsedTime(reads[0], reads[1]) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
                 await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
                 Assert.False(rig.ChildJoined(), "A child started during a rest.");
                 break;
