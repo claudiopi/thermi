@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace Thermi.Windows.Tests.Updates;
+namespace Thermi.Tests.Shared.Updates;
 
 /// <summary>
 /// An update server on this PC's loopback, as plain as R2 behind its cache: it answers each GET with the file at that

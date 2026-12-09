@@ -1,4 +1,3 @@
-using System.Text;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Updates;
 
@@ -11,8 +10,6 @@ namespace Thermi.Sensors.MacOS.Updates;
 /// </summary>
 internal sealed class UpdateFolder(string top)
 {
-    private const UnixFileMode PersonOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
-
     public static UpdateFolder OfPerson() =>
         new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "thermi"));
 
@@ -27,43 +24,15 @@ internal sealed class UpdateFolder(string top)
     /// <summary>Where the app a swap replaced waits, beside <see cref="Previous"/>, until the new one answered in place.</summary>
     public string Keeping => Path.Combine(top, "previous", "keeping", "thermi.app");
 
-    private string StatePath => Path.Combine(Update, UpdateState.FileName);
+    /// <summary>The state and the check's lock, which the settings window reaches too.</summary>
+    public UpdateStateFile State { get; } = new(Path.Combine(top, "update"));
 
-    public UpdateState Read() => UpdateState.Read(File.Exists(StatePath) ? File.ReadAllText(StatePath) : null);
+    public UpdateState Read() => State.Read();
 
-    /// <summary>
-    /// Writes the state whole or not at all, as a power cut midway leaves the one before: on the disk itself before the
-    /// rename, or the rename could land first and leave an empty file.
-    /// </summary>
-    public void Write(UpdateState state)
-    {
-        Directory.CreateDirectory(Update, PersonOnly);
-        var written = StatePath + ".new";
-        using (var file = new FileStream(written, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            file.Write(Encoding.UTF8.GetBytes(state.Write()));
-            file.Flush(flushToDisk: true);
-        }
+    public void Write(UpdateState state) => State.Write(state);
 
-        File.Move(written, StatePath, overwrite: true);
-    }
-
-    /// <summary>
-    /// Held through a check, so the service launchd started and one run by hand with <c>--check-updates</c> never swap the
-    /// app at once; null while another holds it.
-    /// </summary>
-    public FileStream? Hold()
-    {
-        Directory.CreateDirectory(Update, PersonOnly);
-        try
-        {
-            return new FileStream(Path.Combine(Update, "check.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-    }
+    /// <summary>Held through a check; null while another check, or the window's choice, holds it.</summary>
+    public FileStream? Hold() => State.Hold();
 
     /// <summary>Deletes the downloads a check left when it was killed, as a Mac deletes a file on close only when it is closed.</summary>
     public void Sweep()

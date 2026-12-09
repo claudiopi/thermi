@@ -11,6 +11,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Cli.Processes;
 using Thermi.MacOS.Desktop;
@@ -211,6 +212,12 @@ internal sealed partial class MacHost : IWindowHost, IDisposable
     public UpdateLine Updates() => _updates.Line();
 
     public void CheckUpdates() => _updates.Ask();
+
+    public UpdatesSwitch? AutoUpdates() => _updates.Switch();
+
+    public Task<UpdatesChange> SetAutoUpdates(bool on) => _updates.SetAutoUpdates(on);
+
+    public Task<UpdatesChange> SetUpdateChannel(bool beta) => _updates.SetChannel(beta);
 
     /// <summary>The window's way back after Restart to update closed it, run once its loop ended; null where none was asked.</summary>
     public Func<Task>? Reopen { get; private set; }
