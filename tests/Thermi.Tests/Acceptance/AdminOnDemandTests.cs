@@ -196,7 +196,8 @@ public sealed class AdminOnDemandTests
 
         Assert.Equal(
             [("Adopt", "WixQuietExec", "Adopt"), ("Undo", "WixQuietExec", "Undo"), ("Forget", "WixQuietExec", "Forget"),
-                ("TakeOff", "WixQuietExec", "TakeOff"), ("InstallDriver", "WixQuietExec", "InstallDriver"),
+                ("TakeOff", "WixQuietExec", "TakeOff"), ("ForgetChannel", "WixQuietExec", "ForgetChannel"),
+                ("InstallDriver", "WixQuietExec", "InstallDriver"),
                 ("StartOverlay", "WixUnelevatedShellExec", "WixUnelevatedShellExecTarget")],
             actions);
         Assert.Equal(
@@ -279,6 +280,19 @@ public sealed class AdminOnDemandTests
             OnlyWithUpdates(pages));
         Assert.Equal("WriteRegistryValues", (string?)all.Single(element => (string?)element.Attribute("Action") == "Undo").Attribute("After"));
         Assert.Equal(2, all.Count(element => element.Name.LocalName == "ComponentRef" && (string?)element.Attribute("Id") == "Updates"));
+    }
+
+    // Windows' installer keeps a newer file by default, which the upgrade's removal of the install before then takes away.
+    [Fact]
+    public void AnMsiReplacesEveryFileWhateverItsVersion()
+    {
+        var wix = XDocument.Load(Path.Combine(Root(), "src", "Thermi.Installer", "Package.wxs"));
+
+        var mode = wix.Descendants().Single(element => element.Name.LocalName == "Property" && (string?)element.Attribute("Id") == "REINSTALLMODE");
+        // Outside every <?if?>, so both scopes' MSIs carry it.
+        var open = mode.NodesBeforeSelf().OfType<XProcessingInstruction>().Sum(each => each.Target switch { "if" => 1, "endif" => -1, _ => 0 });
+
+        Assert.Equal(("Package", "amus", 0), (mode.Parent?.Name.LocalName, (string?)mode.Attribute("Value"), open));
     }
 
     // The machine's overlay finds the per-user product to remove by the UpgradeCode the per-user MSI is built with.

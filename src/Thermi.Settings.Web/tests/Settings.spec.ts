@@ -1,10 +1,9 @@
 import { chooseByKeys, expect, fakeOf, fakeState, list, openWindow, setFake, settingsOf, startingWith, test, text, texts } from './fakeBridge';
 
 // A211: the Settings page changes thermi's own fields; Start with Windows stays outside undo, hotkeys are recorded, refused,
-// cleared and cancelled while thermi's rest, Reset asks with Cancel as its default, and About turns updates back on where
-// the install turned them off (spec 004, R37).
+// cleared and cancelled while thermi's rest, and Reset asks with Cancel as its default.
 test('TheSettingsPageChangesThermi', async ({ page }) => {
-  await openWindow(page, fakeState({ heldHotkeys: ['Ctrl+Alt+J'], failingHotkeys: ['Ctrl+Alt+K'], updatesOff: true }));
+  await openWindow(page, fakeState({ heldHotkeys: ['Ctrl+Alt+J'], failingHotkeys: ['Ctrl+Alt+K'] }));
   await list(page).waitFor();
   await page.keyboard.press('Control+Comma');
   const pane = page.getByRole('main');
@@ -76,16 +75,6 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
     await dialog.getByRole('button', { name: text('WindowText.Reset'), exact: true }).press('Enter');
     await expect.poll(async () => (await settingsOf(page)).overlays.length).toBe(1);
   });
-
-  await test.step('About turns updates back on', async () => {
-    await open('WindowText.AboutThermi');
-    const turnOn = pane.getByRole('button', { name: text('WindowText.TurnUpdatesOn') });
-    await turnOn.press('Enter');
-    await expect.poll(async () => (await fakeOf(page)).updatesOff).toBe(false);
-    // About reads its line again with the next second's readings.
-    await setFake(page, { sensors: (await fakeOf(page)).sensors });
-    await expect(turnOn).toBeHidden();
-  });
 });
 
 // Spec 004, A52: a version ready whose switch is not held shows Restart to update in the title bar, as Chrome's toolbar does
@@ -105,7 +94,7 @@ test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
 });
 
 // Spec 004, A59: the window that comes back after Restart to update from About opens on it, About open, and About's own
-// restart says so; once another row is chosen, the settings open with About closed again.
+// restart says so; once another page is chosen, the settings open with About closed again.
 test('TheWindowComesBackOnAbout', async ({ page }) => {
   await openWindow(page, fakeState({ start: { overlay: 0, item: null, how: 'about' }, updateReady: true }));
   const pane = page.getByRole('main');
@@ -114,7 +103,7 @@ test('TheWindowComesBackOnAbout', async ({ page }) => {
   await restart.click();
 
   await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: null, how: 'about' }]);
-  await list(page).getByRole('treeitem').first().click();
+  await page.getByRole('tab', { name: text('UiText.OverlaysPage') }).click();
   await page.keyboard.press('Control+Comma');
   await expect(pane.getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false })).toBeVisible();
 });

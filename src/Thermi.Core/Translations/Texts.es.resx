@@ -861,6 +861,12 @@
   <data name="UiText.SettingsPage" xml:space="preserve">
     <value>Configuración</value>
   </data>
+  <data name="UiText.OverlaysPage" xml:space="preserve">
+    <value>Superposiciones</value>
+  </data>
+  <data name="UiText.Pages" xml:space="preserve">
+    <value>Páginas</value>
+  </data>
   <data name="UiText.KeyboardShortcuts" xml:space="preserve">
     <value>Atajos de teclado</value>
   </data>
@@ -868,7 +874,7 @@
     <value>Menú de thermi</value>
   </data>
   <data name="UiText.ShowList" xml:space="preserve">
-    <value>Navegación</value>
+    <value>Lista de superposiciones</value>
   </data>
   <data name="UiText.NotifyMe" xml:space="preserve">
     <value>Avisarme si llega a crítico</value>
@@ -2839,10 +2845,86 @@
     <value>Reiniciar para actualizar</value>
   </data>
   <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
-    <value>Las actualizaciones automáticas se apagaron al instalar thermi</value>
+    <value>Las actualizaciones automáticas están apagadas</value>
   </data>
-  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
-    <value>Encender las actualizaciones</value>
+  <data name="WindowText.AutoUpdates" xml:space="preserve">
+    <value>Actualizaciones automáticas</value>
+  </data>
+  <data name="WindowText.AutoUpdatesLine" xml:space="preserve">
+    <value>thermi descarga e instala solo sus nuevas versiones, con sus arreglos de seguridad y de errores</value>
+  </data>
+  <data name="WindowText.AutoUpdatesLineOnLinux" xml:space="preserve">
+    <value>El actualizador de tu sistema ofrece o instala la próxima versión de thermi en su próxima búsqueda. En Fedora, dnf-automatic la instala solo con apply_updates=yes</value>
+  </data>
+  <data name="WindowText.AutoUpdatesNotice" xml:space="preserve">
+    <value>thermi te avisa cuando sale una nueva versión, y no instala nada</value>
+  </data>
+  <data name="WindowText.UpdatesLockPolicy" xml:space="preserve">
+    <value>Lo decide la política de tu organización</value>
+  </data>
+  <data name="WindowText.UpdatesLockNotOwner" xml:space="preserve">
+    <value>La cuenta que instaló thermi es la que lo actualiza</value>
+  </data>
+  <data name="WindowText.UpdatesLockAur" xml:space="preserve">
+    <value>Las actualizaciones llegan por tu ayudante de AUR</value>
+  </data>
+  <data name="WindowText.UpdatesLockNoRepository" xml:space="preserve">
+    <value>Esta instalación no tiene el repositorio de thermi; las nuevas versiones están en la página de versiones</value>
+  </data>
+  <data name="WindowText.UpdatesLockSwitchOff" xml:space="preserve">
+    <value>Se aplica cuando las actualizaciones automáticas están encendidas</value>
+  </data>
+  <data name="WindowText.UpdatesChangeCancelled" xml:space="preserve">
+    <value>Se canceló el pedido de permiso, así que nada cambió</value>
+  </data>
+  <data name="WindowText.UpdatesChangeRefused" xml:space="preserve">
+    <value>Se rechazó el cambio, así que nada cambió</value>
+  </data>
+  <data name="WindowText.UpdatesChangeFailed" xml:space="preserve">
+    <value>El cambio falló, así que nada cambió. El registro de thermi dice por qué</value>
+  </data>
+  <data name="WindowText.UpdatesOffTitle" xml:space="preserve">
+    <value>¿Apagar las actualizaciones automáticas?</value>
+  </data>
+  <data name="WindowText.UpdatesOffLoses" xml:space="preserve">
+    <value>thermi ya no recibirá solo sus arreglos de seguridad y de errores.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHand" xml:space="preserve">
+    <value>Para actualizar a mano, descarga la nueva versión de la página de versiones de thermi e instálala sobre esta.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHandOnMac" xml:space="preserve">
+    <value>Para actualizar a mano, descarga el nuevo .dmg de la página de versiones de thermi y arrastra thermi a Aplicaciones.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHandOnLinux" xml:space="preserve">
+    <value>Para actualizar, vuelve a encender este interruptor y actualiza con el actualizador de tu sistema, o instala el nuevo paquete de la página de versiones de thermi.</value>
+  </data>
+  <data name="WindowText.UpdatesOffNotice" xml:space="preserve">
+    <value>thermi ya no te avisará cuando salga una nueva versión.</value>
+  </data>
+  <data name="WindowText.UpdatesTurnOff" xml:space="preserve">
+    <value>Apagar</value>
+  </data>
+  <data name="WindowText.UpdateChannel" xml:space="preserve">
+    <value>Canal de actualizaciones</value>
+  </data>
+  <data name="WindowText.ChannelStable" xml:space="preserve">
+    <value>Estable</value>
+  </data>
+  <data name="WindowText.ChannelBeta" xml:space="preserve">
+    <value>Beta</value>
+    <comment>The same word in Spanish.</comment>
+  </data>
+  <data name="WindowText.ChannelLine" xml:space="preserve">
+    <value>Beta trae cada día la compilación con lo más nuevo de thermi, antes y menos probada</value>
+  </data>
+  <data name="WindowText.BetaTitle" xml:space="preserve">
+    <value>¿Pasar al canal beta?</value>
+  </data>
+  <data name="WindowText.BetaBody" xml:space="preserve">
+    <value>Beta trae cada día la compilación con lo más nuevo de thermi: llega antes y está menos probada. Al volver a Estable, thermi mantiene la versión beta hasta que Estable la supere.</value>
+  </data>
+  <data name="WindowText.UseBeta" xml:space="preserve">
+    <value>Usar beta</value>
   </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Se actualiza con las actualizaciones del sistema</value>
@@ -3354,6 +3436,9 @@
   </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
+  </data>
+  <data name="ProcessText.ProcessesTab" xml:space="preserve">
+    <value>Procesos</value>
   </data>
   <data name="ProcessText.ProcessesHint" xml:space="preserve">
     <value>Lo que más usa el procesador y la memoria ahora mismo, leído cada segundo mientras esta página está abierta.</value>

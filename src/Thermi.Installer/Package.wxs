@@ -34,6 +34,8 @@
                   DowngradeErrorMessage="A newer thermi is installed. Uninstall it from Installed apps first." />
     <MediaTemplate EmbedCab="yes" />
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <!-- Overwrites a newer file the install before left, whose removal on upgrade would take it away; the bootstrap is thermi's alone. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
     <UIRef Id="ThermiPages" />
 <?if $(var.Scope) = "perUser" ?>
     <StandardDirectory Id="LocalAppDataFolder">
@@ -70,7 +72,7 @@
          overlay asks GitHub for a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md): AUTOUPDATES=0 or the first
          page's box unchecked writes 0 under the scope's own key, read beneath the policy's (docs/adr/0008-updates.md).
          Secure, so a standard user's answer reaches the elevated part; an install that says nothing keeps the value the
-         install before wrote, which About's "Turn on updates" may have set to 1 since, or where the machine holds none, the
+         install before wrote, which General's "Automatic updates" switch may have changed since, or where the machine holds none, the
          0 of the person's own per-user install. Any value but 1 turns them off, so a mistyped "no" never turns them on. -->
     <Property Id="AUTOUPDATES" Secure="yes" />
     <Property Id="AUTOUPDATESBEFORE" Secure="yes">
@@ -167,6 +169,13 @@
     <SetProperty Id="TakeOff" Before="TakeOff" Sequence="execute" Value="&quot;[setupfolder]thermi-sensors.exe&quot; --remove$(var.User)" />
     <CustomAction Id="TakeOff" BinaryRef="$(var.UtilCA)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="$(var.Impersonate)"
                   Return="check" />
+    <!-- The channel General's switch chose, which no component owns, as no install writes it, goes with a removal, never
+         an upgrade's, as the Updates value beside it does: by Windows' own reg.exe, whose failure where none was chosen
+         changes nothing. -->
+    <SetProperty Id="ForgetChannel" Before="ForgetChannel" Sequence="execute"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;$(var.Hive)\SOFTWARE\thermi&quot; /v UpdateChannel /f" />
+    <CustomAction Id="ForgetChannel" BinaryRef="$(var.UtilCA)" DllEntry="WixQuietExec" Execute="deferred" Impersonate="$(var.Impersonate)"
+                  Return="ignore" />
     <!-- The driver comes through the thermi-elevated service, as the window's fix does (docs/adr/0010-driver-and-service-from-the-window.md),
          never from the install itself; a driver that fails leaves thermi installed and the fix offered. A commit action, it
          runs only once the install has succeeded, so a Cancel or a failure that rolls thermi back never leaves the driver. -->
@@ -186,6 +195,7 @@
 
     <InstallExecuteSequence>
       <Custom Action="TakeOff" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="ForgetChannel" Before="RemoveRegistryValues" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <!-- After the registry, so the service Adopt starts reads the install's choice of updates from its first check. -->
       <Custom Action="Undo" After="WriteRegistryValues" Condition="NOT REMOVE" />
       <Custom Action="Adopt" After="Undo" Condition="NOT REMOVE" />

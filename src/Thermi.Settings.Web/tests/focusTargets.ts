@@ -58,6 +58,7 @@ export const role =
   (page) =>
     page.getByRole(kind, { name: text(key) });
 export const button = (key: string): Target => role('button', key);
+export const tab = (key: string): Target => role('tab', key);
 export const row =
   (name: () => string): Target =>
   (page) =>

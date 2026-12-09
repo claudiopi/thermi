@@ -106,7 +106,7 @@ test('UndoAndRedoWorkFromTheKeysAndTheTitleRow', async ({ page }) => {
   expect(itemOf(await settingsOf(page), 'cpu.temperature').threshold).toEqual({ warning: 90, critical: 95 });
   await expect(knob).toBeFocused();
 
-  await select(page, text('UiText.SettingsPage'));
+  await page.getByRole('button', { name: text('UiText.SettingsPage') }).click();
   await redo.click();
   await expect.poll(tray).toBe(true);
   await expect(page.getByRole('heading', { name: text('MetricName.CpuTemperature') })).toBeVisible();

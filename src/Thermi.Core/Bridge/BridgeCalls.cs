@@ -236,6 +236,7 @@ internal sealed class BridgeEnums : JsonConverterFactory
 [JsonSerializable(typeof(UndoSteps))]
 [JsonSerializable(typeof(CaptionAction))]
 [JsonSerializable(typeof(About))]
+[JsonSerializable(typeof(UpdatesChange))]
 [JsonSerializable(typeof(Agents.AgentsView))]
 [JsonSerializable(typeof(Opened))]
 [JsonSerializable(typeof(string))]

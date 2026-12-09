@@ -182,13 +182,11 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task<UndoSteps> Steps() => Task.FromResult(WindowFacts.Steps(_editor.UndoName, _editor.RedoName, _views.Format(_texts)));
 
     public Task<About> About() => Task.FromResult(
-        WindowFacts.About(Version, CultureInfo.CurrentUICulture, Updates(), _views.Format(_texts), _start.Time.LocalTimeZone));
+        WindowFacts.About(Version, CultureInfo.CurrentUICulture, Updates(), _host.AutoUpdates(), _views.Format(_texts), _start.Time.LocalTimeZone));
 
     public Task CheckUpdates() => Done(_host.CheckUpdates);
 
     public Task RestartToUpdate(DesktopPickEventArgs at) => Done(() => _host.RestartToUpdate(at));
-
-    public Task TurnUpdatesOn() => _host.TurnUpdatesOn();
 
     public Task<AgentsView> Agents() => Task.FromResult(_host.Agents(_views.Format(_texts), _start.Time.LocalTimeZone));
 

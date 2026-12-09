@@ -8,7 +8,8 @@ namespace Thermi.App.Window;
 
 /// <summary>
 /// What the window reaches outside thermi: what its links open, the settings file, the agents' log, thermi's pages and the
-/// third-party notices; the apps running, and the busiest processes, which it lists and ends.
+/// third-party notices; the apps running, and the busiest processes, which it lists and ends; and where the OS keeps the
+/// choice of updates.
 /// </summary>
 internal partial class PageBridge
 {
@@ -69,6 +70,20 @@ internal partial class PageBridge
     }
 
     private static string NoticesOnline(string version) => $"{Repository}/blob/{(Tagged(version) ? "v" + version : "main")}/{Notices}";
+
+    public async Task<UpdatesChange> SetAutoUpdates(bool on) => CheckedAfter(await _host.SetAutoUpdates(on), on);
+
+    public async Task<UpdatesChange> SetUpdateChannel(bool beta) => CheckedAfter(await _host.SetUpdateChannel(beta), check: true);
+
+    private UpdatesChange CheckedAfter(UpdatesChange change, bool check)
+    {
+        if (change == UpdatesChange.Done && check && _host.ChecksUpdates)
+        {
+            _host.CheckUpdates();
+        }
+
+        return change;
+    }
 
     private Core.Updates.UpdateLine Updates()
     {

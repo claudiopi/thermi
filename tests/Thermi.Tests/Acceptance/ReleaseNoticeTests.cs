@@ -125,7 +125,7 @@ public sealed class ReleaseNoticeTests : IDisposable
         var newer = ReleaseNotice.Newer(asks: true, new ReleaseNews(Started, ReleaseVersion.Parse(found)), "0.9.4");
         var state = new MenuState(false, false, ServiceState.Running, null, []) { Released = newer };
         // Turned off at install, as nothing then shows, About still says so and offers to turn the asks back on.
-        var policy = new UpdatePolicy(Built: false, TurnedOff: false, Manifest.Stable, OffAtInstall: !shown) { Tells = true };
+        var policy = new UpdatePolicy(Built: false, TurnedOff: false, Manifest.Stable, OffByChoice: !shown) { Tells = true };
         var line = ReleaseNotice.Line(UpdateStatus.Of(policy, new UpdateState(), Started), newer);
 
         foreach (var (rows, overlay) in new[] { (Menus.Thermis(ThermiConfig.New, state), (int?)null), (Menus.OfOverlay(ThermiConfig.New, 0, state), 0) })
@@ -137,7 +137,7 @@ public sealed class ReleaseNoticeTests : IDisposable
             Assert.Equal(shown ? ReleaseNotice.Page(newer!) : null, update?.Release is { } release ? ReleaseNotice.Page(release) : null);
         }
 
-        Assert.Equal((shown ? UpdateLineKind.Released : UpdateLineKind.OffAtInstall, !shown), (line.Kind, line.TurnOn));
+        Assert.Equal(shown ? UpdateLineKind.Released : UpdateLineKind.OffByChoice, line.Kind);
         Assert.All(Texts.Languages, language =>
         {
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);

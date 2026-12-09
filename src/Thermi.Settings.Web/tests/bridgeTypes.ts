@@ -2,6 +2,7 @@
 
 import type {
   AgentsView,
+  AutoUpdates,
   ChartView,
   DesktopBar,
   DesktopPick,
@@ -24,6 +25,7 @@ import type {
   SpanAsk,
   Style,
   UndoSteps,
+  UpdatesChange,
   WindowCaption,
   WornLook,
 } from '../src/bridge/bridge.g';
@@ -70,8 +72,11 @@ export interface FakeState {
   systemMonitor: SystemMonitor | null;
   monitorOpened: number;
   startWithWindows: boolean;
-  /** Whether the install turned updates off, which About offers to turn back on. */
-  updatesOff: boolean;
+  /** General's updates switch and channel as C# reads them from the OS, which About carries. */
+  autoUpdates: AutoUpdates;
+  /** How the OS's prompt answers each change of the switch or the channel, as the test sets it; and each change that reached C#. */
+  updatesAnswer: UpdatesChange;
+  updatesAsked: { call: 'setAutoUpdates' | 'setUpdateChannel'; to: boolean }[];
   /** Whether a version ready waits with its switch not held, which About and the title bar offer to restart into; and where the window was as each did. */
   updateReady: boolean;
   restarts: DesktopPick[];

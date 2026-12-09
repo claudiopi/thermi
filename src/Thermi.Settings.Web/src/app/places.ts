@@ -1,6 +1,7 @@
 import type { DesktopPick, ProgramSort } from '../bridge/bridge.g';
 import type { WindowData } from '../bridge/useWindow';
-import { itemKey, processesKey, settingsKey } from '../list/rows';
+import { itemKey } from '../list/rows';
+import { processesKey, settingsKey } from './pages';
 
 /** Where the window is, which the one that comes back after Restart to update opens on: About for the settings' page. */
 export function placeOf(data: WindowData, key: string, sort: ProgramSort): DesktopPick {

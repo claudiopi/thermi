@@ -108,7 +108,6 @@
   border-radius: 6px;
   background: color-mix(in srgb, currentColor 3%, transparent);
   color: inherit;
-  font: inherit;
 }
 
 .t-look:hover {
@@ -294,7 +293,6 @@
   border-radius: 4px;
   background: none;
   color: inherit;
-  font: inherit;
   text-align: start;
 }
 

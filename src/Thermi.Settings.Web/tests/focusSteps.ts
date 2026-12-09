@@ -2,11 +2,11 @@ import { itemOf, list, overlayOf, text } from './fakeBridge';
 import {
   role,
   button,
-  row,
   metric,
   overlay,
   pill,
   focusIn,
+  main,
   selected,
   menuItem,
   renameBox,
@@ -108,7 +108,7 @@ export const firstRun: FocusStep[] = [
   },
   { name: 'F1 opens the sheet', acts: ['F1'], focus: focusIn(role('dialog', 'UiText.KeyboardShortcuts')) },
   { name: 'Esc closes it, back where it was', acts: ['Escape'], focus: theme },
-  { name: 'Ctrl+, goes to Settings', acts: ['Control+Comma'], focus: row(() => text('UiText.SettingsPage')) },
+  { name: 'Ctrl+, goes into Settings', acts: ['Control+Comma'], focus: focusIn(main) },
   { name: 'A hotkey starts listening', acts: [opened('WindowText.HotkeysField'), { focus: hotkey }, 'Enter'] },
   { name: 'A combination ends it, on its button', acts: ['Control+Alt+H'], focus: hotkey, holds: (fake) => fake.settings.hotkeys?.toggle === 'Ctrl+Alt+H' },
   {

@@ -53,6 +53,13 @@ try {
   }
   await page.waitForTimeout(settle * 3);
   await expectShown(page, 'after clicking back and forth');
+  // The pages away from the list: each tab, then Settings' gear, the button its shortcut names.
+  const pages = [...(await page.getByRole('tab').all()), page.locator('button[aria-keyshortcuts$="Comma"]')];
+  for (const [at, one] of pages.entries()) {
+    await one.click();
+    await page.waitForTimeout(settle);
+    await expectShown(page, `after page ${at + 1} of ${pages.length}`);
+  }
 } finally {
   await browser.close().catch(() => {});
 }
@@ -63,9 +70,9 @@ if (errors.length > 0) {
 }
 console.log('The window showed every screen without an error.');
 
-// A page that failed to render leaves no tree behind.
+// A page that failed to render leaves no pane behind.
 async function expectShown(page, when) {
-  if ((await page.getByRole('tree').count()) === 0) {
+  if ((await page.getByRole('main').count()) === 0) {
     errors.push(`the page went blank ${when}`);
     throw new Error(errors.join('\n\n'));
   }

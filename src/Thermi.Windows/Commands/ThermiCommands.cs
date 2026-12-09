@@ -33,7 +33,12 @@ internal static class ThermiCommands
     // The mode thermi starts behind a UAC prompt, with its verb and nothing else (docs/adr/0010-driver-and-service-from-the-window.md).
     private static Command ElevatedCommand(Argument<string> verb)
     {
-        var elevated = new Command(Elevated.Command, "Starts the sensor service, installs the sensor driver or turns updates on, as administrator.") { verb };
+        var elevated = new Command(
+            Elevated.Command,
+            "Starts the sensor service, installs the sensor driver, or turns updates on or off or picks their channel, as administrator.")
+        {
+            verb,
+        };
         elevated.Hidden = true;
         return elevated;
     }
