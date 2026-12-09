@@ -73,7 +73,7 @@ internal sealed partial class OverlayHost : IDisposable
         };
         _bar = new ThermiBar(_parts, _overlays, feed, trace, _window) { Owed = ask };
         _press = new PressWatch(_parts, _overlays);
-        _busiest = BusiestNow.Sampler(trace.Time, found => trace.Write(TraceEvents.Busiest, found.Cpu?.Name));
+        _busiest = BusiestNow.Sampler(trace.Time, () => new Cli.Processes.MacProcesses(), found => trace.Write(TraceEvents.Busiest, found.Cpu?.Name));
         _window.Changed = () =>
         {
             _parts.Window.LookForWindow();

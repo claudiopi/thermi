@@ -19,9 +19,10 @@ namespace Thermi.Windows.Processes;
 /// Windows' processes as Task Manager reads them: every process's CPU time, working set, parent and start from one call,
 /// without opening any, so a service counts too; whether Windows grants this process the right to end each, asked once
 /// for each process while the page shows; and an end on one handle, checked by its start first; and each program's icon and
-/// title, from its file.
+/// title, from its file. Without <c>asksEndRight</c>, it opens no process and lists each as one the person may
+/// not end.
 /// </summary>
-internal sealed class WindowsProcesses : IProcesses
+internal sealed class WindowsProcesses(bool asksEndRight = true) : IProcesses
 {
     // The start and the CPU times, which SYSTEM_PROCESS_INFORMATION's metadata leaves in its first reserved bytes, where
     // NtQuerySystemInformation's SystemProcessInformation writes them.
@@ -172,7 +173,7 @@ internal sealed class WindowsProcesses : IProcesses
             : new string(entry->ImageName.Buffer.Value, 0, entry->ImageName.Length / 2);
         var name = image.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? image[..^".exe".Length] : image;
         var started = created == 0 ? 0 : DateTime.FromFileTimeUtc(created).Ticks;
-        var may = _mayEnd.TryGetValue((id, started), out var asked) ? asked : MayEnd(id);
+        var may = asksEndRight && (_mayEnd.TryGetValue((id, started), out var asked) ? asked : MayEnd(id));
         known[(id, started)] = may;
         return new ListedProcess(id, parent, started, name, null, cpu, (long)entry->WorkingSetSize, may ? EndRight.Yours : EndRight.NotYours);
     }
