@@ -410,6 +410,8 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      # release.yml's ready job reads which commit was published last.
+      actions: read
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.version.outputs.tag }}

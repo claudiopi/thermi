@@ -10,7 +10,6 @@ namespace Thermi.Linux.Tests.Frames;
 /// FPS on Linux beyond the layer (<c>docs/specs/007-fps-linux/spec.md</c>): the game in front as each desktop tells it,
 /// and the layer as the package installs it.
 /// </summary>
-[Trait("Page", "None")]
 public sealed class GameInFrontTests
 {
     private static readonly TestMonitor Monitor = new(1280, 720);
@@ -25,8 +24,8 @@ public sealed class GameInFrontTests
 
     // A game that fills its monitor, full screen or on Sway as its workspace's only tiled window, which Steam started, as its
     // environment says, then another presenting faster in a window, which takes the focus: the game stays the one in
-    // front, as no window of the other fills a monitor. A third full screen
-    // in front then takes over, as the game in front beats one behind it.
+    // front, as no window of the other fills a monitor, and the settings window reads it as thermi-cli does. A third full
+    // screen in front then takes over, as the game in front beats one behind it.
     [Theory(Timeout = Bound.Test)] // Rows: each a desktop that tells the window in front its own way.
     [InlineData(Desktop.Gnome)]
     [InlineData(Desktop.Kwin)]
@@ -59,9 +58,17 @@ public sealed class GameInFrontTests
         var (_, game) = await layer.PresentAsync(60, 60, cancel, [desktop == Desktop.Sway ? windowed : full], steam);
         var first = await picked;
         var read = await FpsAsync(shown.Session, cancel);
+        // On Sway the window floats, as the second program does, or it would tile beside the game.
+        await FloatAsync(shown.Session, desktop, "[app_id=\"io.github.claudiopi.thermi\"]", cancel);
+        var window = await shown.StartThermiAsync(["settings", "--trace"], cancel);
+        var windowRead = await Traced.NextAsync(window.Error, Traced.Game, cancel);
+        // SIGTERM closes it as a sign-out does, past the host's end while its reading goes on.
+        await shown.Session.RunAsync("kill", ["-TERM", Invariant(window.Id)], cancel: cancel);
+        await window.WaitForExitAsync(cancel);
+        var closed = window.ExitCode;
         // A second start, as a launcher's, hands its show to the running overlay and ends, which leaves what it follows be.
         await (await shown.StartThermiAsync(["show"], cancel)).ToEndAsync(cancel);
-        await FloatAsync(shown.Session, desktop, cancel);
+        await FloatAsync(shown.Session, desktop, "[title=\"presenter\"]", cancel);
         var changed = Traced.NextAsync(thermi.Error, Traced.Game, cancel);
         var (_, other) = await layer.PresentAsync(90, 30, cancel, [windowed], steam);
         var activated = await FrontAsync(shown.Session, desktop, other, cancel);
@@ -83,6 +90,8 @@ public sealed class GameInFrontTests
         var alone = await FpsAsync(shown.Session, cancel);
 
         Assert.Equal(Invariant(game), first.About);
+        Assert.Equal(Invariant(game), windowRead.About);
+        Assert.Equal(0, closed);
         Assert.Equal(0, activated.Exit);
         Assert.False(faulted, thermi.Error.Text);
         Assert.Null(changedTo);
@@ -125,11 +134,11 @@ public sealed class GameInFrontTests
         return (described.Out, "@av []");
     }
 
-    private static async Task FloatAsync(OwnSession session, Desktop desktop, CancellationToken cancel)
+    private static async Task FloatAsync(OwnSession session, Desktop desktop, string criteria, CancellationToken cancel)
     {
         if (desktop == Desktop.Sway)
         {
-            await session.SwayAsync("for_window [title=\"presenter\"] floating enable", cancel);
+            await session.SwayAsync($"for_window {criteria} floating enable", cancel);
         }
     }
 

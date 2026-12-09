@@ -26,7 +26,7 @@ In LibreHardwareMonitor 0.9.6 only the CPU's code pins its thread: the opening r
 
 ### The budget
 
-| Process, to confirm with the first build's measure | Private memory | One core |
+| Process | Private memory | One core |
 | --- | --- | --- |
 | The host, without the CPU and the GPUs | under 80 MB | under 3 % |
 | The GPUs' process | under 48 MB, as ADR 0027 measured it | under 1 % for each GPU |
@@ -34,6 +34,8 @@ In LibreHardwareMonitor 0.9.6 only the CPU's code pins its thread: the opening r
 | All three, averaged over a minute | under 110 MB | under 2.5 % plus 1 % for each GPU |
 
 The totals stay ADR 0027's: the CPU's update moves out of the host rather than adding one, and only a runtime is added. On a PC with an Intel HD 630, 0.9's service measured 31.9 MB and 1.77 %, and its GPUs' process 12.0 MB and 0.36 %. With an NVIDIA card, 0.9.2's service and GPUs' process held 81 to 85 MB together, so with the CPU's process at its 30 MB line the total holds there only if the host sheds up to 5 MB as the CPU's update moves out.
+
+0.10.2's first beta measured each within its line over a minute, on a Ryzen 9 9950X with an RTX 5060 Ti and an AMD iGPU: the host 36.7 MB and 0.74 %, the GPUs' process 38.6 MB and 1.53 % for its two GPUs, the CPU's process 12.0 MB and 0.23 %, and all three 87.2 MB and 2.49 %.
 
 ## Rejected
 
