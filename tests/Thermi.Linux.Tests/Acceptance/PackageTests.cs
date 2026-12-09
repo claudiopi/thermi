@@ -204,7 +204,6 @@ public sealed partial class PackageTests
         var tool = Tool.Of(row);
         var channel = Path.Combine(session.Home, "channel");
         await File.WriteAllTextAsync(Path.Combine(session.Home, "hold.py"), Holder, cancel);
-        await File.WriteAllTextAsync(Path.Combine(session.Home, "serve.py"), Server, cancel);
         await using var pc = await Container.BootAsync(session, tool.Image, session.Home, cancel);
         var levers = new Levers(session, channel);
         // The build and a newer one, each published as the release workflow publishes a version from the packages it packed:
@@ -220,12 +219,8 @@ public sealed partial class PackageTests
                 + $" && {tool.InstallFromChannel("thermi-sensors", first)} && {tool.Served()}",
             cancel);
         const string Serving = "systemctl show -p MainPID --value thermi-sensors.service";
-        // The server and the holder alone run in the background, each's output to a pipe the shell reads once, so the shell ends.
-        await pc.MustAsync(
-            "mkfifo /tmp/served /tmp/held"
-                + $" && (python3 {Container.Work}/serve.py > /tmp/served 2>/dev/null < /dev/null &) && read -r _ < /tmp/served"
-                + $" && (python3 {Container.Work}/hold.py > /tmp/held 2>/dev/null < /dev/null &) && read -r _ < /tmp/held",
-            cancel);
+        await ServeAsync(pc, session.Home, cancel);
+        await pc.MustAsync(InBackground("hold.py", "/tmp/held"), cancel);
         var before = (await pc.MustAsync(Serving, cancel)).Trim();
 
         await levers.RunAsync(["publish", next, "--channel", "beta"], cancel, Built.Newer);
@@ -290,6 +285,18 @@ public sealed partial class PackageTests
         Assert.Equal(heldRestored, heldOlder);
     }
 
+    /// <summary>The levers' channel in the test's folder, served in <paramref name="pc"/> where <see cref="Tool.Served"/> points the repository.</summary>
+    internal static async Task ServeAsync(Container pc, string home, CancellationToken cancel)
+    {
+        await File.WriteAllTextAsync(Path.Combine(home, "serve.py"), Server, cancel);
+        await pc.MustAsync(InBackground("serve.py", "/tmp/served"), cancel);
+    }
+
+    // A script of the test's folder run in the background once it says it is ready, its output to a pipe the shell reads
+    // once, so the shell ends.
+    private static string InBackground(string script, string pipe) =>
+        $"mkfifo {pipe} && (python3 {Container.Work}/{script} > {pipe} 2>/dev/null < /dev/null &) && read -r _ < {pipe}";
+
     // The version the system's updater installed, after it looked for updates.
     private static async Task<string> UpdatedAsync(Container pc, Tool tool, CancellationToken cancel)
     {
@@ -298,7 +305,7 @@ public sealed partial class PackageTests
     }
 
     /// <summary>The owner's levers of spec 004 on a channel's repositories, as the release workflow pulls them.</summary>
-    private sealed class Levers(OwnSession session, string channel)
+    internal sealed class Levers(OwnSession session, string channel)
     {
         public async Task RunAsync(IEnumerable<string> args, CancellationToken cancel, string? packages = null)
         {
