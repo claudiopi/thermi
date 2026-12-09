@@ -64,7 +64,7 @@ public sealed class UpdateAskTests
 
         var line = UpdateStatus.Of(policy, state, Now);
 
-        Assert.Equal((kind, kind == UpdateLineKind.OffAtInstall), (line.Kind, line.TurnOn));
+        Assert.Equal(kind, line.Kind);
         Assert.Equal(policy.Built && kind is not (UpdateLineKind.TurnedOff or UpdateLineKind.OffAtInstall), policy.Checks);
         Assert.Equal(beta, line.Beta);
         Assert.All(Texts.Languages, language =>

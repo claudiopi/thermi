@@ -100,7 +100,17 @@ internal sealed class DesktopHost(HostDesktop desktop) : IWindowHost
 
     public UpdateLine Updates() => Line;
 
-    public void CheckUpdates() => throw Refused();
+    /// <summary>How many checks for updates the window asked for.</summary>
+    public int Checks { get; private set; }
+
+    public void CheckUpdates() => Checks++;
+
+    /// <summary>How a change of the updates switch or channel ends, as the OS's prompt and its writing make it.</summary>
+    public UpdatesChange Change { get; set; } = UpdatesChange.Failed;
+
+    public Task<UpdatesChange> SetAutoUpdates(bool on) => Task.FromResult(Change);
+
+    public Task<UpdatesChange> SetUpdateChannel(bool beta) => Task.FromResult(Change);
 
     public void RestartToUpdate(DesktopPickEventArgs at) => throw Refused();
 

@@ -77,9 +77,9 @@ export function installFakeWindow(): void {
         ? say('WindowText.UpdatesReleased', state.released)
         : 'Up to date',
     restart: state.updateReady,
-    turnOn: state.updatesOff,
     repository: state.repository,
     release: !state.updatesOff && state.released !== null,
+    autoUpdates: { on: !state.updatesOff, lock: null, noticeOnly: false, channel: { beta: false } },
   });
   // The switch begun, which closes the window, only while a version waits, as C# checks it again.
   bridge.restartToUpdate = async (at) => {
@@ -88,8 +88,9 @@ export function installFakeWindow(): void {
     }
   };
   // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
-  bridge.turnUpdatesOn = async () => {
-    state.updatesOff = false;
+  bridge.setAutoUpdates = async (on) => {
+    state.updatesOff = !on;
+    return 'done';
   };
   bridge.open = async (what) => {
     state.opened.push(what);

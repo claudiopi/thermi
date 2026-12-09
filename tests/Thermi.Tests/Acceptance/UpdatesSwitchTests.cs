@@ -1,6 +1,15 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
+using Thermi.App.Window;
+using Thermi.Core.Bridge;
+using Thermi.Core.Look;
+using Thermi.Core.Settings;
+using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 using Thermi.Core.Updates;
 using Thermi.Core.Updates.Choice;
+using Thermi.Tests.Agents;
+using Thermi.Tests.Bridge;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -47,16 +56,31 @@ public sealed class UpdatesSwitchTests
             (updates.NoticeOnly, !updates.Turns));
     }
 
-    [Fact(Skip = "Waiting for its code")]
-    public void TurningUpdatesOnChecksWhereThermiChecks()
+    // A4: a host of each OS whose change ends as said turns the switch on or off, or picks a channel: the window asks it for
+    // a check right after a change made that turns updates on or moves the channel, where thermi checks itself, the host
+    // keeping About's once-a-minute limit; never on Linux, after an off, or after a prompt cancelled.
+    [Theory]
+    [InlineData(HostOs.Windows, "on", UpdatesChange.Done, 1)]
+    [InlineData(HostOs.MacOS, "on", UpdatesChange.Done, 1)]
+    [InlineData(HostOs.Linux, "on", UpdatesChange.Done, 0)]
+    [InlineData(HostOs.Windows, "off", UpdatesChange.Done, 0)]
+    [InlineData(HostOs.Windows, "on", UpdatesChange.Cancelled, 0)]
+    [InlineData(HostOs.MacOS, "beta", UpdatesChange.Done, 1)]
+    public async Task TurningUpdatesOnChecksWhereThermiChecks(HostOs os, string change, UpdatesChange ends, int checks)
     {
-        // A4, written in spec 017's tasks.
-    }
+        using var folder = new SettingsFolder();
+        await using var settings = await folder.LoadedAsync(new ThermiConfig());
+        var host = new DesktopHost(new HostDesktop(os)) { Change = ends };
+        var start = new PageStart(1, Texts.English, folder.Clock, new RecordedFeed([], ServiceState.Stopped), folder.File, NullLogger.Instance)
+        {
+            Load = _ => { },
+        };
+        using var bridge = new PageBridge(
+            host, start, new WindowEditor(settings, _ => { }, folder.Log, folder.Clock), new ChartHistory(folder.Clock), _ => { });
 
-    [Fact(Skip = "Waiting for its code")]
-    public void OffUpdatesTakeNoStep()
-    {
-        // A6, written in spec 017's tasks.
+        var answer = change == "beta" ? await bridge.SetUpdateChannel(beta: true) : await bridge.SetAutoUpdates(change == "on");
+
+        Assert.Equal((ends, checks), (answer, host.Checks));
     }
 
     // A7: thermi's repository file, "apt|dnf channel enabled", with the person's own lines and CRLF line endings where said,

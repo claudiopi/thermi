@@ -146,11 +146,6 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
             </Button>
           </div>
         )}
-        {about?.turnOn === true && (
-          <div>
-            <Button onClick={() => void bridge()?.turnUpdatesOn()}>{t('WindowText.TurnUpdatesOn')}</Button>
-          </div>
-        )}
         <div className="t-about-license">{t('WindowText.License')}</div>
       </div>
     </Expander>

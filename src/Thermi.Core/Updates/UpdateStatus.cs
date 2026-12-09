@@ -47,8 +47,6 @@ public enum UpdateLineKind
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
 public sealed record UpdateLine(UpdateLineKind Kind, bool Beta, ReleaseVersion? Version = null, DateTimeOffset? At = null, bool Restart = false)
 {
-    public bool TurnOn => Kind == UpdateLineKind.OffAtInstall;
-
     /// <summary>
     /// Whether the system's updates come from the repository thermi's package added, which the welcome names and the person
     /// may turn off; an AUR package's come with the system's too, from no repository of thermi's.

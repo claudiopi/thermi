@@ -137,7 +137,7 @@ public sealed class ReleaseNoticeTests : IDisposable
             Assert.Equal(shown ? ReleaseNotice.Page(newer!) : null, update?.Release is { } release ? ReleaseNotice.Page(release) : null);
         }
 
-        Assert.Equal((shown ? UpdateLineKind.Released : UpdateLineKind.OffAtInstall, !shown), (line.Kind, line.TurnOn));
+        Assert.Equal(shown ? UpdateLineKind.Released : UpdateLineKind.OffAtInstall, line.Kind);
         Assert.All(Texts.Languages, language =>
         {
             var said = UpdateStatus.Say(line, Texts.Of(language), CultureInfo.GetCultureInfo(language), TimeZoneInfo.Utc);
