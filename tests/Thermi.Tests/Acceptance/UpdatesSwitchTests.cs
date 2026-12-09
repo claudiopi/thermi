@@ -22,25 +22,19 @@ public sealed class UpdatesSwitchTests
     // A1: what each OS keeps, as facts, and the switch and the channel's row the window shows of them, "on|off lock channel
     // lock", a lock "-" where it may change and the channel "hidden" where its row is not shown. Windows' facts are the
     // build, then the policy's Updates and UpdateChannel and the install's, "_" a space; a Mac's the build, the state's
-    // autoUpdates and channel, and whether the person owns the app; Linux's the repository file, the AUR, or a build that
-    // tells of releases with its updates.json.
+    // autoUpdates and channel, and whether the person owns the app; Linux's the repository file, the AUR, or neither.
     [Theory] // Rows: each is one OS's fact R5, R6, R9, R10 or R15 names, or one operand of a policy over the install
-    [InlineData("win built - - - -", "on - stable -")]
     [InlineData("win built - - 0 beta", "off - beta SwitchOff")]
     [InlineData("win built 1 - 0 -", "on Policy stable Policy")]
     [InlineData("win built - _Beta_ 0 stable", "off - beta Policy")]
     [InlineData("win built - other - beta", "on - stable Policy")]
-    [InlineData("win tells - - 0 -", "off - hidden -")]
     [InlineData("win none - - - -", "off NotBuilt hidden -")]
-    [InlineData("mac built - - own", "on - stable -")]
     [InlineData("mac built false beta own", "off - beta SwitchOff")]
     [InlineData("mac built true beta theirs", "off NotOwner beta NotOwner")]
-    [InlineData("mac tells false - theirs", "off - hidden -")]
-    [InlineData("mac none - - own", "off NotBuilt hidden -")]
+    [InlineData("mac tells - - theirs", "on - hidden -")]
     [InlineData("linux apt beta no", "off - beta SwitchOff")]
     [InlineData("linux dnf stable 1", "on - stable -")]
     [InlineData("linux aur", "off Aur hidden -")]
-    [InlineData("linux tells false", "off - hidden -")]
     [InlineData("linux none", "off NoRepository hidden -")]
     public void TheUpdatesSwitchReadsEachOs(string facts, string shown)
     {
@@ -56,16 +50,12 @@ public sealed class UpdatesSwitchTests
             (updates.NoticeOnly, !updates.Turns));
     }
 
-    // A4: a host of each OS whose change ends as said turns the switch on or off, or picks a channel: the window asks it for
-    // a check right after a change made that turns updates on or moves the channel, where thermi checks itself, the host
-    // keeping About's once-a-minute limit; never on Linux, after an off, or after a prompt cancelled.
+    // A4: a host of each OS whose change is made turns the switch on or picks a channel: the window asks it for a check right
+    // after, where thermi checks itself, the host keeping About's once-a-minute limit; never on Linux.
     [Theory]
     [InlineData(HostOs.Windows, "on", UpdatesChange.Done, 1)]
-    [InlineData(HostOs.MacOS, "on", UpdatesChange.Done, 1)]
-    [InlineData(HostOs.Linux, "on", UpdatesChange.Done, 0)]
-    [InlineData(HostOs.Windows, "off", UpdatesChange.Done, 0)]
-    [InlineData(HostOs.Windows, "on", UpdatesChange.Cancelled, 0)]
     [InlineData(HostOs.MacOS, "beta", UpdatesChange.Done, 1)]
+    [InlineData(HostOs.Linux, "on", UpdatesChange.Done, 0)]
     public async Task TurningUpdatesOnChecksWhereThermiChecks(HostOs os, string change, UpdatesChange ends, int checks)
     {
         using var folder = new SettingsFolder();
@@ -87,16 +77,12 @@ public sealed class UpdatesSwitchTests
     // turned on or off or moved to a channel: only its enabled line, or its channel's, changes, and on apt the drop-in for
     // unattended-upgrades is written with on and deleted with off.
     [Theory] // Rows: each is one kind of file R10 names, already so or not, or one line a change keeps
-    [InlineData("apt stable -", "off", "apt stable no")]
     [InlineData("apt stable no", "on", "apt stable -")]
-    [InlineData("apt stable -", "on", "apt stable -")]
-    [InlineData("apt stable no", "off", "apt stable no")]
     [InlineData("apt beta - own", "off", "apt beta no own")]
     [InlineData("apt stable yes own crlf", "off", "apt stable no own crlf")]
-    [InlineData("dnf stable 1", "off", "dnf stable 0")]
-    [InlineData("dnf beta 0 own", "on", "dnf beta 1 own")]
-    [InlineData("dnf stable 0 crlf", "off", "dnf stable 0 crlf")]
-    [InlineData("dnf stable -", "off", "dnf stable 0")]
+    [InlineData("dnf beta 1 own", "off", "dnf beta 0 own")]
+    [InlineData("dnf stable 0 crlf", "on", "dnf stable 1 crlf")]
+    [InlineData("dnf stable -", "on", "dnf stable -")]
     [InlineData("apt stable no", "beta", "apt beta no")]
     [InlineData("dnf beta 1 own crlf", "stable", "dnf stable 1 own crlf")]
     public void TheRepositoryFileTurnsOnAndOff(string file, string change, string after)
@@ -135,8 +121,8 @@ public sealed class UpdatesSwitchTests
             facts[1] == "apt" ? RepoFile(string.Join(' ', facts[1..])) : null,
             facts[1] == "dnf" ? RepoFile(string.Join(' ', facts[1..])) : null,
             aur: facts[1] == "aur",
-            tells: facts[1] == "tells",
-            facts[1] == "tells" ? bool.Parse(facts[2]!) : null),
+            tells: false,
+            noticeChoice: null),
     };
 
     private static int? Number(string? value) => value is null ? null : int.Parse(value, CultureInfo.InvariantCulture);

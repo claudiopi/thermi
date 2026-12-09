@@ -3,9 +3,10 @@ namespace Thermi.Core.Updates;
 /// <summary>
 /// Whether the service checks at all, and which channel: only a build with a key checks, and an administrator's policy,
 /// under <c>HKLM\SOFTWARE\Policies\thermi</c>, turns checks off or picks the channel. Beneath the policy, the install's own
-/// values hold the person's choices: checks turned off, <see cref="OffAtInstall"/>, and the channel.
+/// values hold the person's choices, made as they installed thermi or with General's switch: checks turned off,
+/// <see cref="OffByChoice"/>, and the channel.
 /// </summary>
-public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bool OffAtInstall = false)
+public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bool OffByChoice = false)
 {
     public const string Key = @"SOFTWARE\Policies\thermi";
 
@@ -19,7 +20,7 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
 
     public const string ChannelValue = "UpdateChannel";
 
-    public bool Checks => Built && !TurnedOff && !OffAtInstall;
+    public bool Checks => Built && !TurnedOff && !OffByChoice;
 
     /// <summary>
     /// A build with no channel that tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md),

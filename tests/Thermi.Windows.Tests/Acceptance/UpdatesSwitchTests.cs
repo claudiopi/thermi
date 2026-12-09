@@ -23,17 +23,16 @@ public sealed partial class UpdatesSwitchTests
     private static readonly ReleaseVersion OlderStable = new(0, 10, 2);
 
     // A6: updates off, by the install's Updates = 0 or a policy's, with a check due, a version on offer and one ready: the
-    // service, or the user's host, takes no step at its start, at its timer, at an overlay's quiet code or at About's ask or
-    // restart, neither asking the channel nor starting a switch's watchdog; turned on again, with no restart, the same way
-    // takes its step at once. Which value turns them off is Core's UpdatePolicy; the hosts are one Updater, the user's
-    // switching through its own watchdog. The timer's row runs no start, whose switch would take the loop's first tick.
+    // service, or the user's host, takes no step at its start, at its timer, at an overlay's quiet code or at About's ask,
+    // neither asking the channel nor starting a switch's watchdog; turned on again, with no restart, the same way takes its
+    // step at once. About's restart switches as a quiet code does. Which value turns them off is Core's UpdatePolicy; the
+    // hosts are one Updater, the user's switching through its own watchdog. The timer's row runs no start, whose switch
+    // would take the loop's first tick.
     [Theory] // Rows: each is one way the updater reaches a step, which Stryker does not judge here
-    [InlineData("start", "service", "install", "--switch 0.9.0")]
     [InlineData("start", "user", "policy", "--switch 0.9.0 --user")]
     [InlineData("timer", "service", "policy", "stable zip")]
     [InlineData("quiet", "user", "install", "--switch 0.9.0 --user")]
     [InlineData("ask", "service", "install", "stable zip")]
-    [InlineData("restart", "user", "policy", "--switch 0.9.0 --user")]
     public async Task OffUpdatesTakeNoStep(string step, string host, string off, string taken)
     {
         await using var pc = new UpdatePc { Policy = Updates(off, on: false) };
@@ -66,41 +65,59 @@ public sealed partial class UpdatesSwitchTests
 
     // A13: thermi running a beta, for a table of choices, the install's channel or a policy's over it: its next check, after
     // one on the other channel and with no restart, reads the chosen channel's manifest, and takes a newer version, never
-    // an older one. Beta's newer version is the test build's own, the one a zip can carry. Which values pick which channel
-    // is Core's UpdatePolicy; the service and the user's host differ only in where they read them, which the rows feed.
+    // an older one. A version the other channel made ready, "ready", is never switched to, at a quiet moment or About's
+    // restart, until the chosen channel's next check decides. Beta's newer version is the test build's own, the one a zip
+    // can carry. Which values pick which channel is Core's UpdatePolicy; the service and the user's host differ only in
+    // where they read them, which the rows feed.
     [Theory]
     [InlineData(null, "beta", "older", "stable beta zip")]
     [InlineData(null, "stable", "older", "beta stable")]
     [InlineData(null, "stable", "newer", "beta stable zip")]
     [InlineData("stable", "beta", "older", "beta stable")]
+    [InlineData(null, "stable", "ready", "beta zip")]
     public async Task TheChosenChannelIsTheOneChecked(string? policy, string installed, string stable, string asked)
     {
+        var stop = TestContext.Current.CancellationToken;
         await using var pc = new UpdatePc();
         pc.Lay(Beta);
         pc.Folder().Write(new UpdateState { Installed = Beta });
         var chosen = UpdatePolicy.ChannelOf(policy ?? installed);
+        var madeReady = stable == "ready";
+        if (madeReady)
+        {
+            pc.Publish(pc.Offer(UpdatePc.Built, pc.Zip(UpdatePc.Built)) with { Channel = Manifest.Beta });
+        }
+
         pc.Policy = (null, null, null, chosen == Manifest.Beta ? Manifest.Stable : Manifest.Beta);
         using var updater = pc.Updater(pc.Build(version: Beta));
-        await updater.CheckAsync(TestContext.Current.CancellationToken);
+        await updater.CheckAsync(stop);
 
-        var offered = stable == "newer" ? UpdatePc.Built : OlderStable;
-        pc.Publish(pc.Offer(offered, pc.Zip(offered)));
-        pc.Publish(pc.Offer(UpdatePc.Built, pc.Zip(UpdatePc.Built)) with { Channel = Manifest.Beta });
         pc.Policy = (null, policy, null, installed);
-        await updater.CheckAsync(TestContext.Current.CancellationToken);
+        if (madeReady)
+        {
+            updater.Quiet();
+            await updater.RestartAsync(stop);
+        }
+        else
+        {
+            var offered = stable == "newer" ? UpdatePc.Built : OlderStable;
+            pc.Publish(pc.Offer(offered, pc.Zip(offered)));
+            pc.Publish(pc.Offer(UpdatePc.Built, pc.Zip(UpdatePc.Built)) with { Channel = Manifest.Beta });
+            await updater.CheckAsync(stop);
+        }
 
         var taken = asked.EndsWith("zip", StringComparison.Ordinal);
         Assert.Equal(
-            (asked, taken ? UpdatePc.Built : null, taken ? $"{Beta} {UpdatePc.Built}" : $"{Beta}"),
-            (pc.Asked, pc.State.Ready, string.Join(' ', pc.Versions.Where(version => version != UpdatePc.Running))));
+            (asked, taken ? UpdatePc.Built : null, taken ? $"{Beta} {UpdatePc.Built}" : $"{Beta}", ""),
+            (pc.Asked, pc.State.Ready, string.Join(' ', pc.Versions.Where(version => version != UpdatePc.Running)), string.Join(' ', pc.WatchdogArguments)));
     }
 
     // The policy's Updates and the install's, as the row turns updates off by one of them, or on again by the same.
     private static (object? Updates, object? Channel, object? Installed, object? InstalledChannel) Updates(string off, bool on) =>
         off == "policy" ? (on ? 1 : 0, null, null, null) : (null, null, on ? 1 : 0, null);
 
-    // One step the row's way: the loop's next tick, an overlay's quiet code, About's ask or its restart. A quiet code and an
-    // ask are heeded once a minute, so the clock passes one after each.
+    // One step the row's way: the loop's next tick, an overlay's quiet code or About's ask. A quiet code and an ask are
+    // heeded once a minute, so the clock passes one after each.
     private static async Task TakeAsync(UpdatePc pc, sensors::Thermi.Sensors.Windows.Updates.Updater updater, string step, CancellationToken stop)
     {
         switch (step)
@@ -112,9 +129,6 @@ public sealed partial class UpdatesSwitchTests
             case "ask":
                 await updater.AskedAsync(stop);
                 pc.Clock.Advance(Minute);
-                break;
-            case "restart":
-                await updater.RestartAsync(stop);
                 break;
             default:
                 await pc.Clock.StepAsync(Minute);

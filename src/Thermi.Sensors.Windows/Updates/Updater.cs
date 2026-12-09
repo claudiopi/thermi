@@ -351,12 +351,22 @@ internal sealed class Updater(
         : null;
 
     // A version ready switches when a quiet overlay or About's restart says so, or when the service starts; a PC no one signs in to has no overlay.
+    // Only one the channel followed now made ready: another's waits for this channel's next check, which keeps or drops it.
     private void SwitchReady()
     {
-        var state = folder.Read();
-        if (_host.Policy(build).Checks && !_switcher.UnderWay() && SwitchHealth.ReadyFor(state, build.Version, time.GetUtcNow()) is { } ready && Trusted())
+        try
         {
-            _switcher.Begin(state, ready, build.Version);
+            var state = folder.Read();
+            var policy = _host.Policy(build);
+            if (policy.Checks && !_switcher.UnderWay() && SwitchHealth.ReadyFor(state, build.Version, policy.Channel, time.GetUtcNow()) is { } ready
+                && Trusted())
+            {
+                _switcher.Begin(state, ready, build.Version);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) // As a check: logged, never the updater's end nor a control handler's.
+        {
+            say($"thermi could not switch to the version ready: {ex.Message}", EventLogEntryType.Warning);
         }
     }
 
@@ -367,10 +377,6 @@ internal sealed class Updater(
         try
         {
             SwitchReady();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested) // As a check: logged, never the updater's end.
-        {
-            say($"thermi could not switch to the version ready: {ex.Message}", EventLogEntryType.Warning);
         }
         finally
         {

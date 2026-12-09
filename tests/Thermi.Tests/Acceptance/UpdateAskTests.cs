@@ -43,7 +43,7 @@ public sealed class UpdateAskTests
     [InlineData("https://u/v1/", "- -", null, 1, null, false, UpdateLineKind.NotUpdating)]
     [InlineData("http://127.0.0.1:8765/v1/", "- -", null, 1, null, false, UpdateLineKind.UpToDate)]
     [InlineData("https://u/v1/ AB", "0 -", null, 1, null, false, UpdateLineKind.TurnedOff)]
-    [InlineData("https://u/v1/ AB", "- 0", null, 1, null, true, UpdateLineKind.OffAtInstall)]
+    [InlineData("https://u/v1/ AB", "- 0", null, 1, null, true, UpdateLineKind.OffByChoice)]
     [InlineData("https://u/v1/ AB", "1 0", null, 1, null, false, UpdateLineKind.UpToDate)]
     [InlineData("https://u/v1/ AB", "- 1", "1.3.0", 20, null, false, UpdateLineKind.Ready)]
     [InlineData("https://u/v1/ AB", "- -", null, 13, null, true, UpdateLineKind.UpToDate)]
@@ -65,7 +65,7 @@ public sealed class UpdateAskTests
         var line = UpdateStatus.Of(policy, state, Now);
 
         Assert.Equal(kind, line.Kind);
-        Assert.Equal(policy.Built && kind is not (UpdateLineKind.TurnedOff or UpdateLineKind.OffAtInstall), policy.Checks);
+        Assert.Equal(policy.Built && kind is not (UpdateLineKind.TurnedOff or UpdateLineKind.OffByChoice), policy.Checks);
         Assert.Equal(beta, line.Beta);
         Assert.All(Texts.Languages, language =>
         {

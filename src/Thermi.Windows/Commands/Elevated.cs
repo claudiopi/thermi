@@ -90,6 +90,7 @@ internal static class Elevated
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         {
+            parts.Log.UpdatesNotChanged(verb, ex.Message);
             return StartSensors.Failed;
         }
     }
@@ -107,7 +108,8 @@ internal static class Elevated
     /// No code of thermi's is elevated from the user's environment, which any of their programs can set to load code
     /// into .NET before Main: the prompt is for Windows' sc.exe, which starts the <see cref="Service"/> with the verb, and
     /// the answer is the exit code the service stops with. A service not installed answers
-    /// <see cref="StartSensors.Missing"/>, as an install is what it lacks.
+    /// <see cref="StartSensors.Missing"/>, as an install is what it lacks. A service already running is another verb's
+    /// run, whose end says nothing of a choice of updates, which then fails.
     /// </summary>
     internal static async Task<int?> AskAsync(string verb, ElevatedAsk ask, TimeProvider time)
     {
@@ -122,6 +124,8 @@ internal static class Elevated
                 return null;
             case ServiceNotInstalled:
                 return StartSensors.Missing;
+            case AlreadyRunning when InstallChoice.Verbs.Contains(verb, StringComparer.Ordinal):
+                return StartSensors.Failed;
             case 0 or AlreadyRunning:
                 break;
             default:

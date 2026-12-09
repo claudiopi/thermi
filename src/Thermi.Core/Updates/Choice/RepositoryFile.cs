@@ -41,6 +41,16 @@ public static class RepositoryFile
     public static Repository? Of(string? aptSources, string? dnfRepo) =>
         aptSources is not null ? new(RepositoryKind.Apt, aptSources) : dnfRepo is not null ? new(RepositoryKind.Dnf, dnfRepo) : null;
 
+    /// <summary>
+    /// The channel the repository follows: beta where apt's <c>Suites</c>, or the last part of dnf's <c>baseurl</c>, says
+    /// beta, else stable, as the packages add.
+    /// </summary>
+    public static string Channel(RepositoryKind kind, string text)
+    {
+        var named = Lines(text).Where(line => Named(kind, line, ChannelKey(kind))).Select(line => Field(kind, line.Content)!.Value).FirstOrDefault();
+        return named?.TrimEnd('/').EndsWith(Manifest.Beta, StringComparison.Ordinal) == true ? Manifest.Beta : Manifest.Stable;
+    }
+
     /// <summary>Whether the repository is enabled: apt's unless an <c>Enabled</c> line says no, dnf's unless <c>enabled</c> says 0.</summary>
     public static bool IsOn(RepositoryKind kind, string text) =>
         !Lines(text).Any(line => Named(kind, line, EnabledKey(kind)) && SaysNo(kind, Field(kind, line.Content)!.Value));

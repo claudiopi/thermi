@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Thermi.Core.Updates.Choice;
 
 /// <summary>Why the switch or the channel cannot change, which the window says as its line.</summary>
@@ -23,7 +25,7 @@ public enum UpdatesLock
 }
 
 /// <summary>The channel's row: beta or stable, and why it cannot change, null where it can.</summary>
-public sealed record UpdatesChannel(bool Beta, UpdatesLock? Lock);
+public sealed record UpdatesChannel(bool Beta, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] UpdatesLock? Lock);
 
 /// <summary>
 /// What the settings window shows of thermi's updates: the switch, and why it cannot change, null where it can; and the
@@ -50,7 +52,7 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
         }
 
         var noticeOnly = !policy.Built;
-        var on = !policy.TurnedOff && !policy.OffAtInstall;
+        var on = !policy.TurnedOff && !policy.OffByChoice;
         var locked = policy.UpdatesByPolicy ? UpdatesLock.Policy : (UpdatesLock?)null;
         var channel = noticeOnly
             ? null
@@ -97,7 +99,7 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
         if (RepositoryFile.Of(aptSources, dnfRepo) is { } repository)
         {
             var on = RepositoryFile.IsOn(repository.Kind, repository.Text);
-            return new(on, Lock: null, new UpdatesChannel(SystemRepository.Channel(aptSources, dnfRepo) == Manifest.Beta, OffLock(on)));
+            return new(on, Lock: null, new UpdatesChannel(RepositoryFile.Channel(repository.Kind, repository.Text) == Manifest.Beta, OffLock(on)));
         }
 
         return tells

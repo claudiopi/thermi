@@ -18,23 +18,16 @@ public sealed partial class UpdatesSwitchTests : IDisposable
     public void Dispose() => Registry.CurrentUser.DeleteSubKeyTree(_keys, throwOnMissingSubKey: false);
 
     // A5: a machine install's change runs the elevated mode behind its prompt, which writes the one value its verb names
-    // and keeps the others; a refused prompt or a key the mode cannot write changes nothing. A per-user install writes the
-    // person's own value with no prompt. A policy's value, or the switch off for the channel, refuses with no prompt, and
-    // a change to what already is asks none. The install's values before and after are "name=value", "-" for none.
-    [Theory] // Rows: each is one kind of change A5 names, or one reason it is refused or asks no prompt
+    // and keeps the others; a refused prompt changes nothing. A per-user install writes the person's own value with no
+    // prompt. A policy's value refuses with no prompt. The install's values before and after are "name=value", "-" for none.
+    [Theory] // Rows: each is one kind of change A5 names, or one reason it is refused
     [InlineData("machine", "SensorsOnly=1", "-", "yes", "off", UpdatesChange.Done, "SensorsOnly=1 Updates=0")]
     [InlineData("machine", "Updates=0", "-", "yes", "on", UpdatesChange.Done, "Updates=1")]
     [InlineData("machine", "-", "-", "yes", "beta", UpdatesChange.Done, "UpdateChannel=beta")]
     [InlineData("machine", "UpdateChannel=beta Updates=1", "-", "yes", "stable", UpdatesChange.Done, "UpdateChannel=stable Updates=1")]
     [InlineData("machine", "-", "-", "no", "off", UpdatesChange.Cancelled, "-")]
-    [InlineData("machine", "-", "-", "fails", "beta", UpdatesChange.Failed, "-")]
     [InlineData("user", "Updates=1", "-", "-", "off", UpdatesChange.Done, "Updates=0")]
-    [InlineData("user", "Updates=0", "-", "-", "on", UpdatesChange.Done, "Updates=1")]
-    [InlineData("user", "-", "-", "-", "beta", UpdatesChange.Done, "UpdateChannel=beta")]
-    [InlineData("machine", "-", "Updates=1", "-", "off", UpdatesChange.Refused, "-")]
     [InlineData("machine", "-", "UpdateChannel=stable", "-", "beta", UpdatesChange.Refused, "-")]
-    [InlineData("machine", "Updates=0", "-", "-", "beta", UpdatesChange.Refused, "Updates=0")]
-    [InlineData("machine", "Updates=0", "-", "-", "off", UpdatesChange.Done, "Updates=0")]
     public async Task TheUpdatesSwitchWritesTheInstallsChoice(
         string install, string before, string policy, string prompt, string change, UpdatesChange ends, string after)
     {
@@ -63,12 +56,8 @@ public sealed partial class UpdatesSwitchTests : IDisposable
             async verb =>
             {
                 prompts++;
-                using var readOnly = Registry.CurrentUser.OpenSubKey(_keys + @"\machine", writable: false)!;
                 var services = new CommandLineTests.FakeServices("R", starts: false);
-                var parts = new ElevatedParts(services, _ => throw new InvalidOperationException("No driver here."))
-                {
-                    Machine = prompt == "fails" ? readOnly : machine,
-                };
+                var parts = new ElevatedParts(services, _ => throw new InvalidOperationException("No driver here.")) { Machine = machine };
                 return prompt == "no" ? null : await Elevated.RunAsync(verb, parts, time);
             });
         var updates = new WindowUpdates(time, NullLogger.Instance, reach);

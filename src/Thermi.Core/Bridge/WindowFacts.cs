@@ -90,7 +90,8 @@ public sealed record Language(string Code, string Name);
 /// <summary>
 /// <see cref="Restart"/>: About offers to switch to the version ready now; <see cref="Repository"/>: the system's package
 /// manager brings the updates, from the repository thermi's package added, which the welcome says; <see cref="Release"/>:
-/// the line tells of a newer release, and opens its page; <see cref="AutoUpdates"/>: General's switch and channel.
+/// the line tells of a newer release, and opens its page; <see cref="AutoUpdates"/>: General's switch and channel, null
+/// where the host reads none, whose rows General leaves out.
 /// </summary>
 public sealed record About(
     string Version,
@@ -100,7 +101,7 @@ public sealed record About(
     bool Restart,
     bool Repository,
     bool Release,
-    AutoUpdates AutoUpdates);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] AutoUpdates? AutoUpdates);
 
 /// <summary>
 /// General's "Automatic updates" and "Update channel": why the switch cannot change, null where it can; whether it holds
@@ -202,7 +203,7 @@ public static class WindowFacts
     public static UndoSteps Steps(StepName? undo, StepName? redo, ValueFormat format) =>
         new(undo is null ? null : StepTexts.Of(undo, format), redo is null ? null : StepTexts.Of(redo, format));
 
-    public static About About(string version, CultureInfo windows, UpdateLine updates, UpdatesSwitch auto, ValueFormat format, TimeZoneInfo zone) =>
+    public static About About(string version, CultureInfo windows, UpdateLine updates, UpdatesSwitch? auto, ValueFormat format, TimeZoneInfo zone) =>
         new(
             version,
             [.. Texts.Languages.Select(code => new Language(code, Texts.Of(code).Of(UiText.LanguageName)))],
@@ -211,7 +212,7 @@ public static class WindowFacts
             updates.Restart,
             updates.Repository,
             updates.Kind == UpdateLineKind.Released,
-            AutoUpdates.Of(auto));
+            auto is null ? null : AutoUpdates.Of(auto));
 
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from

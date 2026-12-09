@@ -196,7 +196,8 @@ public sealed class AdminOnDemandTests
 
         Assert.Equal(
             [("Adopt", "WixQuietExec", "Adopt"), ("Undo", "WixQuietExec", "Undo"), ("Forget", "WixQuietExec", "Forget"),
-                ("TakeOff", "WixQuietExec", "TakeOff"), ("InstallDriver", "WixQuietExec", "InstallDriver"),
+                ("TakeOff", "WixQuietExec", "TakeOff"), ("ForgetChannel", "WixQuietExec", "ForgetChannel"),
+                ("InstallDriver", "WixQuietExec", "InstallDriver"),
                 ("StartOverlay", "WixUnelevatedShellExec", "WixUnelevatedShellExecTarget")],
             actions);
         Assert.Equal(
