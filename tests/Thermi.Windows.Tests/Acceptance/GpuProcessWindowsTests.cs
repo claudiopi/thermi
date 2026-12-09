@@ -174,7 +174,7 @@ public sealed class GpuProcessWindowsTests
                 Assert.False(rig.ChildJoined(), "A child started during a rest.");
                 break;
             case "ended":
-                child.Tell("line");
+                child.Tell("free");
                 await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
                 await rig.LeaveAsync();
                 Assert.True(ChildProcesses.Exits(child.Id, Patience), "The child outlived the host's last read.");
