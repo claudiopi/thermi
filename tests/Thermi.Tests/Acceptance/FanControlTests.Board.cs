@@ -72,29 +72,50 @@ public sealed partial class FanControlTests
     }
 
     /// <summary>
-    /// Calibrates a control on the board, a snapshot a second unless <paramref name="during"/>, which changes the board before
-    /// it, says none comes, and gives each second's duty to <paramref name="duties"/>.
+    /// Calibrates a control on the board as a service's "Calibrate fans" does, a snapshot a second unless
+    /// <paramref name="during"/>, which changes the board before it, says none comes, and gives each second's duty to
+    /// <paramref name="duties"/>. The GPU's cooler, held at 40 % as it started, never falls under that while it runs.
     /// </summary>
     private static FanCalibration Calibrate(
-        Board board, string control, bool pump = false, Func<int, FanCalibration, bool>? during = null, List<double?>? duties = null)
+        Board board, string control, bool pump = false, Func<int, FanCalibrations, bool>? during = null, List<double?>? duties = null)
     {
-        var calibration = new FanCalibration(control, pump, board.Read(), board.Time) { Board = TestBoard };
-        for (var second = 1; calibration.Outcome is null && second <= 60; second++)
+        var calibrations = new FanCalibrations();
+        Assert.True(calibrations.Ask([control]));
+        Assert.False(calibrations.Ask([control]));
+        FanCalibration? run = null;
+        var held = new Dictionary<string, double>(StringComparer.Ordinal) { [GpuControl] = 40 };
+        FanCalibrationStep Step(Snapshot? snapshot)
         {
-            board.Set(control, calibration.Duty);
-            duties?.Add(calibration.Duty);
-            var sent = during?.Invoke(second, calibration) ?? true;
-            board.Time.Advance(Second);
-            if (sent)
+            return calibrations.Step(snapshot, [new FanDecision(GpuControl, 30, FanState.Held)], held, (each, first) =>
+                run = new FanCalibration(each, pump, first, board.Time) { Board = TestBoard });
+        }
+
+        // It starts only on a snapshot.
+        Assert.Equal(30, Step(null).Decisions[0].Duty);
+        var snapshot = board.Read();
+        for (var second = 1; second <= 60; second++)
+        {
+            var step = Step(snapshot);
+            Assert.Equal(40, step.Decisions[0].Duty);
+            if (step.Ended is not null)
             {
-                calibration.Add(board.Read());
+                break;
             }
 
-            calibration.Tick();
+            board.Set(control, run!.Duty);
+            duties?.Add(run.Duty);
+            var sent = during?.Invoke(second, calibrations) ?? true;
+            if (calibrations.Idle)
+            {
+                break;
+            }
+
+            board.Time.Advance(Second);
+            snapshot = sent ? board.Read() : null;
         }
 
         board.Set(control, null);
-        return calibration;
+        return run!;
     }
 
     /// <summary>

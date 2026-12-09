@@ -259,6 +259,7 @@ public sealed class PipeTests
             uint?[] said = [PeerCredentials.UserOf(server), PeerCredentials.UserOf(client)];
             Assert.Equal(OperatingSystem.IsMacOS() ? [said[0] ?? uint.MaxValue, said[0] ?? uint.MaxValue] : [own, own], said);
             Assert.True(!OperatingSystem.IsMacOS() || said[0] is not 0);
+            Assert.Equal(OperatingSystem.IsLinux() ? Environment.ProcessId : null, PeerCredentials.ProcessOf(server));
         }
         finally
         {
@@ -274,7 +275,15 @@ public sealed class PipeTests
     public async Task TheBroadcastSharesItsSeatsAndLetsGoOfWhoStopsReading()
     {
         var time = new FakeTimeProvider();
-        using var broadcast = new SnapshotBroadcast(_ => Task.FromResult(Fan), time);
+        var reads = 0;
+        var shared = new SharedRead(
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Fan);
+            },
+            time);
+        using var broadcast = new SnapshotBroadcast(shared.ReadAsync, time);
         using var stop = new CancellationTokenSource();
         var owners = new List<Listener>();
         for (var i = 0; i <= SnapshotBroadcast.PerOwner; i++)
@@ -292,6 +301,11 @@ public sealed class PipeTests
             .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
         var seated = broadcast.Clients;
         var heard = owners.SkipLast(1).Select(listener => new SnapshotLines().Add(listener.Lines[0]).Single().Sensors).ToList();
+
+        // The fans, asking within half a second of the clients' read, take that read.
+        var clients = reads;
+        var fans = await shared.ReadAsync(TestContext.Current.CancellationToken);
+        var both = reads;
         foreach (var listener in owners)
         {
             listener.Fails = true;
@@ -305,6 +319,7 @@ public sealed class PipeTests
         Assert.Equal(Enumerable.Repeat(true, SnapshotBroadcast.PerOwner).Append(false), taken);
         Assert.Equal(SnapshotBroadcast.PerOwner, seated);
         Assert.All(heard, sensors => Assert.Equal(Fan.Sensors, sensors));
+        Assert.Equal((Fan, clients), (fans, both));
         Assert.Equal((0, true), (broadcast.Seats.Clients, broadcast.Seats.EmptySince is not null));
     }
 #pragma warning restore VSTHRD003

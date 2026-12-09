@@ -57,7 +57,7 @@ public static class FanDoor
 
             var parsed = line.Length > FanMessage.MaxBytes
                 ? new FanMessageRead(null, FanMessageRefusal.TooLarge)
-                : FanMessage.Parse(line, remote: false);
+                : FanMessage.Parse(line);
             if (parsed.Message is { Kind: not FanMessageKind.Read } && (reads ??= await remote(stop)))
             {
                 parsed = new FanMessageRead(null, FanMessageRefusal.ReadsOnly);
