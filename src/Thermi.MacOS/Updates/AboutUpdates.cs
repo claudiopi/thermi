@@ -24,11 +24,9 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 {
     private static readonly MacUpdateBuild Build = MacUpdateBuild.Of(typeof(AboutUpdates).Assembly);
 
-    // The state the service writes beside the settings, in the person's Application Support.
     private static readonly UpdateStateFile StateFile = new(Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "update"));
 
-    // How often a change tries the check's lock, and for how long: a check's download on a slow network may hold it
-    // longer, and the change then fails, logged, for the person to try again.
+    // A check's download on a slow network may hold the lock longer: the change then fails, logged, for the person to try again.
     private static readonly TimeSpan LockTry = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan LockWait = TimeSpan.FromMinutes(1);
 
@@ -171,9 +169,8 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         return held;
     }
 
-    // The service in the app in place, which checks the channel the person follows, swaps a version that passes in, and writes
-    // down and logs what it found, which the line reads: nothing waits for it here. A start with no shell gives its process
-    // or throws.
+    // Nothing waits for the check here: the service writes down what it found, which the line reads. A start with no shell
+    // gives its process or throws.
     private void Check()
     {
         var service = Path.Combine(Path.GetDirectoryName(_app.Program)!, "thermi-sensors");

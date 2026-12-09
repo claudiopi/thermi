@@ -20,8 +20,7 @@ internal sealed record SensorRecord(string? Dump, string? Raw, int Seconds, stri
 
 /// <summary>
 /// <c>--check-updates</c>, one check now of the channel the person follows, none with their updates off, as launchd's
-/// agent makes every hour; with
-/// <c>--from &lt;url&gt;</c>, of a test channel the build's keys sign, in place of the build's own.
+/// agent makes every hour; with <c>--from &lt;url&gt;</c>, of a test channel the build's keys sign, in place of the build's own.
 /// </summary>
 internal sealed record SensorCheck(Uri? From) : ISensorRequest;
 

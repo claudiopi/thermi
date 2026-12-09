@@ -31,7 +31,6 @@ internal sealed class UpdateFolder(string top)
 
     public void Write(UpdateState state) => State.Write(state);
 
-    /// <summary>Held through a check; null while another check, or the window's choice, holds it.</summary>
     public FileStream? Hold() => State.Hold();
 
     /// <summary>Deletes the downloads a check left when it was killed, as a Mac deletes a file on close only when it is closed.</summary>
