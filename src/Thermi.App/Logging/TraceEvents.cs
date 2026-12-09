@@ -117,6 +117,9 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// <summary>Whether it writes: a process it starts is then traced too, on the same standard error.</summary>
     public bool On => writer is not null;
 
+    /// <summary>Says the game picked, or none.</summary>
+    public void WriteGame(int? game) => Write(Game, game?.ToString(CultureInfo.InvariantCulture));
+
     public void Write(string name, string? about = null)
     {
         if (writer is null)

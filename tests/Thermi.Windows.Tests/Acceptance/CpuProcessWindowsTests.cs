@@ -127,7 +127,7 @@ public sealed class CpuProcessWindowsTests
         await rig.ListenAsync();
         using var gpus = await rig.NextChildAsync("gpus");
         using var cpu = await rig.NextChildAsync("cpu");
-        gpus.Tell("line");
+        gpus.Tell("free");
         switch (kind)
         {
             case "in time":
@@ -147,7 +147,7 @@ public sealed class CpuProcessWindowsTests
                 gpus.Tell("ask");
                 using (var next = await rig.NextChildAsync("gpus"))
                 {
-                    next.Tell("line");
+                    next.Tell("free");
                     using var after = await rig.NextChildAsync("gpus");
                 }
 

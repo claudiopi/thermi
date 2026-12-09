@@ -266,7 +266,7 @@ public sealed partial class OverlayTests
         await ShellSetAsync(desktop, "enabled-extensions", "[]", cancel);
         var (window, _) = await WindowAsync(desktop, cancel);
         var turned = Traced.NextAsync(window.Error, Traced.ExtensionFix, cancel);
-        await Accessible.PressExtensionFixAsync(desktop.Session, cancel);
+        await Accessible.PressAsync(desktop.Session, "t-extension-fix", cancel);
         var fix = await turned;
         window.Kill();
         await window.WaitForExitAsync(cancel);
