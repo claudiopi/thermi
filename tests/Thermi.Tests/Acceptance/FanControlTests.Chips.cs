@@ -31,8 +31,8 @@ public sealed partial class FanControlTests
         {
             "windows" =>
             [
-                ("nct6798d", Offered), ("nct610xd", Offered), ("nct5585d", Offered), ("nvidia", Offered), ("mac", FanRefusal.Mac),
-                ("laptop", FanRefusal.Laptop),
+                ("nct6798d", Offered), ("nct610xd", Offered), ("nct5585d", Offered), ("nvidia", Offered), ("amd", FanRefusal.IgnoresItsDuty),
+                ("amd-read-back", Offered), ("mac", FanRefusal.Mac), ("laptop", FanRefusal.Laptop),
             ],
             "linux" =>
             [
@@ -49,9 +49,11 @@ public sealed partial class FanControlTests
             _ =>
             [
                 ("too-large", FanMessageRefusal.TooLarge), ("malformed", FanMessageRefusal.Malformed), ("nine-points", FanMessageRefusal.Malformed),
+                ("set-unnamed", FanMessageRefusal.Malformed), ("set-no-choice", FanMessageRefusal.Malformed),
+                ("fixed-101", FanMessageRefusal.Malformed), ("fixed-no-duty", FanMessageRefusal.Malformed),
                 ("remote-set", FanMessageRefusal.ReadsOnly), ("remote-read", FanMessageKind.Read), ("set", FanMode.Curve),
-                ("full", FanMessage.DefaultMinutes), ("full-61", FanMessageRefusal.Malformed), ("pump", FanMessageKind.Pump),
-                ("pump-unnamed", FanMessageRefusal.Malformed), ("give-back", FanMessageKind.GiveBack),
+                ("full", FanMessage.DefaultMinutes), ("full-0", FanMessageRefusal.Malformed), ("full-61", FanMessageRefusal.Malformed),
+                ("pump", FanMessageKind.Pump), ("pump-unnamed", FanMessageRefusal.Malformed), ("give-back", FanMessageKind.GiveBack),
                 ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)),
             ],
         };
@@ -64,8 +66,9 @@ public sealed partial class FanControlTests
         Assert.Equal(expected, decided);
     }
 
-    // Each row's chip by its name: the Intel desktop's on Windows, the Linux desktop's, the Ryzen's Gigabyte ITE, one as the
-    // NCT6687D, and the Linux Nuvoton as it87; nct6775 shares its chip with the firmware as boards need it to.
+    // Each row's chip by its name: the Intel desktop's on Windows, with an AMD card whose duty reads back or not, the Linux
+    // desktop's, the Ryzen's Gigabyte ITE, one as the NCT6687D, and the Linux Nuvoton as it87, where an empty value sets
+    // nothing; nct6775 shares its chip with the firmware as boards need it to.
     private static FanChip ChipOf(string row, string name)
     {
         var intel = TestRecordings.Read(TestRecordings.IntelAdmin);
@@ -77,6 +80,11 @@ public sealed partial class FanControlTests
             ("windows", "nct610xd") => Chip(intel, IntelControl, HostOs.Windows) with { Name = "Nuvoton NCT610XD" },
             ("windows", "nct5585d") => Chip(intel, IntelControl, HostOs.Windows) with { Name = "Nuvoton NCT5585D" },
             ("windows", "nvidia") => Chip(intel, "/gpu-nvidia/0/control/1", HostOs.Windows),
+            ("windows", "amd" or "amd-read-back") => new FanChip(HostOs.Windows, "GpuAmd", "AMD Radeon RX 6800")
+            {
+                Library = FanChips.Pinned,
+                ReadBack = name == "amd-read-back",
+            },
             ("windows", "mac") => Chip(intel, IntelControl, HostOs.MacOS),
             ("windows", _) => Chip(intel, IntelControl, HostOs.Windows) with { Laptop = true },
             ("linux", "nct6775") => nuvoton,
@@ -93,7 +101,11 @@ public sealed partial class FanControlTests
             },
             (_, "conflict") => nuvoton with { Driver = "it87", Options = ["quiet", "it87.ignore_resource_conflict=on"] },
             (_, "conflict-parameter") => nuvoton with { Driver = "it87", Options = ["ignore_resource_conflict=Y"] },
-            (_, "no-conflict-parameter") => nuvoton with { Driver = "it87", Options = ["ignore_resource_conflict=N", "acpi_enforce_resources=strict"] },
+            (_, "no-conflict-parameter") => nuvoton with
+            {
+                Driver = "it87",
+                Options = ["ignore_resource_conflict=N", "it87.ignore_resource_conflict=", "acpi_enforce_resources=strict"],
+            },
             (_, "lax") => nuvoton with { Driver = "it87", Options = ["acpi_enforce_resources=lax"] },
             (_, "out-of-tree") => nuvoton with { Driver = "it87", Taint = "OE" },
             (_, "nct6775-lax") => nuvoton with { Options = ["acpi_enforce_resources=lax"] },
@@ -141,6 +153,11 @@ public sealed partial class FanControlTests
             "too-large" => (Set(new string('a', FanMessage.MaxBytes), curve), false),
             "malformed" => ("""{"kind":"set","control":""", false),
             "nine-points" => (Set(IntelControl, $$"""{"mode":"curve","points":[{{nine}}],"sources":["a"]""" + "}"), false),
+            "set-unnamed" => (Set("", curve), false),
+            "set-no-choice" => ($$"""{"kind":"set","control":"{{IntelControl}}"}""", false),
+            "fixed-101" => (Set(IntelControl, """{"mode":"fixed","duty":101}"""), false),
+            "fixed-no-duty" => (Set(IntelControl, """{"mode":"fixed"}"""), false),
+            "full-0" => ("""{"kind":"full","minutes":0}""", false),
             "remote-set" => (Set(IntelControl, curve), true),
             "remote-read" => ("""{"kind":"read"}""", true),
             "full" => ("""{"kind":"full"}""", false),
