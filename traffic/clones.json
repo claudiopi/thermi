@@ -88,5 +88,10 @@
     "count": 1082,
     "timestamp": "2026-12-07T00:00:00Z",
     "uniques": 180
+  },
+  {
+    "count": 1978,
+    "timestamp": "2026-12-08T00:00:00Z",
+    "uniques": 247
   }
 ]
