@@ -100,6 +100,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.History => HistoryAsync(request, stop),
         AgentVerb.Top => _processes.TopAsync(request, stop),
         AgentVerb.End => OneAtATimeAsync(() => EndAsync(request), stop),
+        AgentVerb.RecordProcesses => _processes.RecordAsync(request, stop),
         AgentVerb.Watch or AgentVerb.Mcp => throw new ArgumentException($"{request.Verb} is served, not answered.", nameof(request)),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Verb, "Unknown agent command."),
     };

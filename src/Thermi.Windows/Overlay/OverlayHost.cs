@@ -49,7 +49,7 @@ internal sealed partial class OverlayHost : IDisposable
     private readonly OverlayVisibility _visibility = new();
     private readonly WindowLink _link;
     private readonly DesktopReads _desktop;
-    private readonly CpuWatch _cpu = new();
+    private readonly CpuWatch _cpu;
     private readonly App.Processes.BusiestClick _busiest;
 
     // Every paint, the tick's included, goes through it, and each comes out on the window's thread.
@@ -69,6 +69,7 @@ internal sealed partial class OverlayHost : IDisposable
         _procedure = WndProc;
         _paints = new Throttle<bool>(Settings.Interval, _ => PInvoke.PostMessage(Hwnd, PaintNow, 0, 0), time);
         _desktop = _environment.Reads();
+        _cpu = new CpuWatch(time);
         _busiest = new App.Processes.BusiestClick(time, TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime())) { Due = () => Post(BusiestDue) };
         var history = new Core.Look.ItemHistory(time);
         _link = new WindowLink(new LinkParts(settings, history, _environment, time, log, RequestPaint)) { Launched = ask => Tray?.Launched(ask) == true };
