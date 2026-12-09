@@ -5,6 +5,9 @@ $TimestampServer = 'http://time.certum.pl'
 
 $CodeSigning = '1.3.6.1.5.5.7.3.3'
 
+# SimplySign's log, a file a local day, where it says each answer of Certum's to a signature.
+$SimplySignLogs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SimplySignLog'
+
 # The code-signing certificate with a key that opens in the user's store whose SHA-256 thumbprint is $Sha256, or with
 # none given the first Certum issued: on the signing PC, Certum's virtual card while SimplySign is logged in. Null when
 # there is none.
@@ -44,8 +47,27 @@ function Get-SignTool {
     $tool.FullName
 }
 
+# How many signatures Certum refused in each of SimplySign's logs of today and yesterday, its days local.
+function Get-CertumRefusals([string]$Logs = $SimplySignLogs) {
+    $counts = @{}
+    foreach ($day in (Get-Date), (Get-Date).AddDays(-1)) {
+        $log = Join-Path $Logs ('SimplySign_{0:yyyy_MM_dd}_log.txt' -f $day)
+        # Get-Content shares the file SimplySign writes to.
+        if (Test-Path $log) { $counts[$log] = @(Get-Content $log | Select-String 'signRSACert\([^)]*\) error: (\d{3})').Count }
+    }
+    $counts
+}
+
+# The HTTP status of a signature Certum refused since $Before, Get-CertumRefusals' counts then; null when it refused none.
+function Get-CertumRefusal([hashtable]$Before, [string]$Logs = $SimplySignLogs) {
+    foreach ($log in (Get-CertumRefusals $Logs).GetEnumerator() | Where-Object { $_.Value -gt [int]$Before[$_.Key] }) {
+        return (@(Get-Content $log.Key | Select-String 'signRSACert\([^)]*\) error: (\d{3})')[-1]).Matches[0].Groups[1].Value
+    }
+}
+
 # An empty $Timestamp signs with none, as only a test's own certificate does. A failing timestamp server is tried twice
-# more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp.
+# more, as Certum's sometimes refuses one request; a file is never shipped signed without a timestamp. A signature Certum
+# refused is never tried again, as each try counts against its quota.
 function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
     $certificate = Find-SigningCertificate $Sha256
     if (-not $certificate) {
@@ -58,8 +80,12 @@ function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp =
     for ($first = 0; $first -lt $Files.Count; $first += 40) {
         $batch = $Files[$first..([Math]::Min($first + 39, $Files.Count - 1))]
         foreach ($try in 1..3) {
+            $refusals = Get-CertumRefusals
             & $signtool sign /q /sha1 $certificate.Thumbprint /fd sha256 @stamp /d thermi /du 'https://github.com/claudiopi/thermi' @batch
             if ($LASTEXITCODE -eq 0) { break }
+            if ($status = Get-CertumRefusal $refusals) {
+                throw "Certum refused the signature (maintenance, quota or block): see Certum's status. HTTP $status, in SimplySign's log in $SimplySignLogs."
+            }
             if ($try -eq 3) { throw "signtool failed on $($batch -join ', ')." }
             Start-Sleep -Seconds 10
         }

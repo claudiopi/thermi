@@ -72,6 +72,24 @@ public sealed class SigningTests : IDisposable
         Assert.Equal("False", said);
     }
 
+    // Certum answering 403 to every signature, its quota spent, read as signtool's "unexpected internal error" thrice a
+    // batch, each try spending more: a refusal since the count before the batch is told, and its status said.
+    [Fact]
+    public async Task ARefusalCertumAnsweredSinceTheBatchBeganIsTold()
+    {
+        // SimplySign names its log by the local day, as the script reads it.
+        var log = Path.Combine(_folder, $"SimplySign_{TimeProvider.System.GetLocalNow():yyyy_MM_dd}_log.txt");
+        string[] lines = ["23:15:40;SCSSIGN->signRSACert(1) error: 403; <!DOCTYPE HTML>", "23:15:41;SCSSIGN->signRSACert(1) ok"];
+        await File.WriteAllLinesAsync(log, lines, TestContext.Current.CancellationToken);
+        var refused = "23:15:45;SCSSIGN->signRSACert(1) error: 429; <!DOCTYPE HTML>";
+
+        var (_, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; $before = Get-CertumRefusals '{_folder}'; [Console]::Error.Write(\"[$(Get-CertumRefusal $before '{_folder}')]\"); " +
+            $"Add-Content '{log}' '{refused}'; [Console]::Error.Write((Get-CertumRefusal $before '{_folder}'))");
+
+        Assert.Equal("[]429", said);
+    }
+
     // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
     [Theory]
     [InlineData("otpauth://totp/Certum:someone%40example.org?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8", "94287082")]
