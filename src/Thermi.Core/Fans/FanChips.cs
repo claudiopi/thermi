@@ -164,9 +164,10 @@ public sealed class FanChips
         : null;
 
     // it87's own ignore_resource_conflict, or the kernel's acpi_enforce_resources=lax, which lets any driver share a chip.
+    // The kernel reads a boolean option named without a value as on.
     private static bool Shares(string option)
     {
-        var (name, value) = option.Split('=', 2) is [var key, var set] ? (key, set) : (option, "");
+        var (name, value) = option.Split('=', 2) is [var key, var set] ? (key, set) : (option, "y");
         return (name.EndsWith("ignore_resource_conflict", StringComparison.Ordinal) && Yes(value))
             || (name == "acpi_enforce_resources" && value == "lax");
     }

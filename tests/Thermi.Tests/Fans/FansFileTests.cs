@@ -28,13 +28,30 @@ public sealed class FansFileTests
         Assert.Equal(("next run", false, false), (again.Held!.Boot, again.Stalled, again.Calibration!.Pump));
         Assert.True(file.Calibrated(Calibration, CalibrationOutcome.Stalled).Find(Control)!.Stalled);
 
-        // A calibration and a choice read again are the same ones, which a stall's mark and a taken fan are kept against.
-        var calibrated = FansFile.Read(new FansFile().Calibrated(Calibration, CalibrationOutcome.Paired).Write())!.Find(Control)!.Calibration;
-        Assert.Equal((true, false), (Calibration.Equals(calibrated), Calibration.Equals(calibrated! with { Start = 30 })));
+        // What LibreHardwareMonitor saved at the first write stays in the mark, never a later run's, nor on a fan never held;
+        // another fan's choice changes none of it.
+        var saved = new Dictionary<string, JsonElement> { ["first"] = JsonSerializer.SerializeToElement(1) };
+        var kept = file.Saved(Control, saved).Saved(Control, new Dictionary<string, JsonElement>()).Saved("other", saved)
+            .Chose("other", new FanChoice { Mode = FanMode.Fixed, Duty = 60 });
+        Assert.Equal(
+            (true, true, 60),
+            (ReferenceEquals(saved, kept.Find(Control)!.Held!.Saved), kept.Find("other")!.Held is null, kept.Find("other")!.Choice.Duty));
+
+        // A calibration and a choice read again are the same ones, and only they, which a stall's mark and a taken fan are
+        // kept against.
+        var calibrated = FansFile.Read(new FansFile().Calibrated(Calibration, CalibrationOutcome.Paired).Write())!.Find(Control)!.Calibration!;
+        var none = JsonSerializer.Deserialize<CalibratedFan>("null");
+        Assert.Equal((true, false, false), (Calibration.Equals(calibrated), Calibration.Equals(calibrated with { Start = 30 }), Calibration.Equals(none)));
+        Assert.Single(new HashSet<CalibratedFan> { Calibration, calibrated });
         var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(40, 30), new(80, 100)], Sources = [Control] };
         var choice = JsonSerializer.Deserialize<FanChoice>(JsonSerializer.Serialize(curve));
         var other = choice! with { Sources = ["other"] };
         Assert.Equal((true, false, 1), (curve.Equals(choice), curve.Equals(other), new HashSet<FanChoice> { curve, choice }.Count));
+        var fixedDuty = new FanChoice { Mode = FanMode.Fixed, Duty = 50 };
+        var fixedAgain = JsonSerializer.Deserialize<FanChoice>(JsonSerializer.Serialize(fixedDuty))!;
+        var noChoice = JsonSerializer.Deserialize<FanChoice>("null");
+        Assert.Equal((false, false, false, 2), (curve.Equals(noChoice), fixedDuty.Equals(fixedAgain with { Duty = 60 }), fixedDuty.Equals(curve),
+            new HashSet<FanChoice> { fixedDuty, fixedAgain, curve }.Count));
 
         // What a later version wrote is kept; a broken or oversized file is no file.
         var later = JsonNode.Parse(FansFile.Read(
@@ -42,6 +59,10 @@ public sealed class FansFileTests
         Assert.Equal((true, 1, 2), ((bool)later["later"]!, (int)later["fans"]![0]!["later"]!["a"]!, (int)later["fans"]![0]!["calibration"]!["later"]!));
         Assert.Null(FansFile.Read("""{"fans":"""));
         Assert.Null(FansFile.Read(new string(' ', FansFile.MaxLength + 1)));
+
+        // Beside fans.json, the switch an administrator writes is on only at 1, and a calibration's number reads 0 until one
+        // was asked, whatever else either holds.
+        Assert.Equal((true, false, false, 3, 0), (FanSwitch.IsOn(1), FanSwitch.IsOn(2), FanSwitch.IsOn("1"), FanSwitch.Number(3), FanSwitch.Number("3")));
 
         // The fans' answer reads back as it was written.
         var view = new FanView(true) { Fans = [new FanViewFan(Control, "Fan #2") { State = FanState.Held, Stalled = true, Floor = 35 }], Program = "fan2go" };

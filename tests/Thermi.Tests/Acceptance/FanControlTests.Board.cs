@@ -114,8 +114,13 @@ public sealed partial class FanControlTests
             snapshot = sent ? board.Read() : null;
         }
 
+        // One that ended stays as it ended, whatever comes after.
+        var ended = (run!.Outcome, run.Duty);
+        run.Add(board.Read());
+        run.Suspend();
+        Assert.Equal(ended, (run.Outcome, run.Duty));
         board.Set(control, null);
-        return run!;
+        return run;
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Thermi.Linux.Tests.Acceptance;
 
 namespace Thermi.Linux.Tests.Desktops;
 
@@ -139,6 +141,32 @@ internal sealed partial class UserUnits
         }
 
         return waiting;
+    }
+
+    /// <summary>
+    /// Starts the overlay's unit as <see cref="StartWaitingAsync"/> does, once thermi showed its overlays, failing with what
+    /// the unit said if it ended first.
+    /// </summary>
+    public async Task<SessionProcess> StartShownAsync(CancellationToken cancel)
+    {
+        var shown = Traced.NextAsync(Trace, Traced.Shown, cancel);
+        var running = await StartWaitingAsync(cancel).ConfigureAwait(false);
+        if (await Task.WhenAny(shown, running.WaitForExitAsync(cancel)).ConfigureAwait(false) != shown)
+        {
+            var said = await running.Error.ToEndAsync(cancel).ConfigureAwait(false);
+            var status = await SystemctlAsync(["status", "--no-pager", "thermi.service"], cancel).ConfigureAwait(false);
+            throw new InvalidOperationException($"thermi's unit ended before it showed: {said}{status}");
+        }
+
+        return running;
+    }
+
+    /// <summary>The unit's thermi, its main process, and the settings window it started.</summary>
+    public async Task<(int Overlay, int Window)> WindowAsync(CancellationToken cancel)
+    {
+        var main = await SystemctlAsync(["show", "-p", "MainPID", "--value", "thermi.service"], cancel).ConfigureAwait(false);
+        var overlay = int.Parse(main, CultureInfo.InvariantCulture);
+        return (overlay, ProcessTree.Under(overlay).Single(pid => ProcessTree.CommandOf(pid) is [_, "settings", ..]));
     }
 
     // A listener that ended before it heard the start end heard nothing, and the race this wait closes would pass unseen.

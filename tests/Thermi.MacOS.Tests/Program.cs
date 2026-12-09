@@ -30,9 +30,9 @@ internal static class Program
             return Spinner.Run(child);
         }
 
-        if (args is [Spinner.Wait])
+        if (args is [SpinnerStart.Wait])
         {
-            return await Spinner.WaitAsync().ConfigureAwait(false);
+            return await SpinnerStart.WaitAsync().ConfigureAwait(false);
         }
 
         return args.Any(arg => arg is "--server" or "--internal-msbuild-node")

@@ -21,6 +21,7 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
     private int? _picked;
     private FrameBlock? _blocked;
     private volatile IFrontApps? _apps;
+    private volatile Func<int?>? _told;
     private volatile int _asker;
 
     public event EventHandler? Received
@@ -42,8 +43,20 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
 
     /// <summary>
     /// The running overlay's <see cref="Answer"/>, asked only while an app presents: on Linux only it may ask the desktop.
+    /// Set on any thread, as the window's feed is made before its link to the overlay; once set, no ask of the one before is
+    /// under way.
     /// </summary>
-    public Func<int?>? Told { get; init; }
+    public Func<int?>? Told
+    {
+        get => _told;
+        set
+        {
+            lock (_gate)
+            {
+                _told = value;
+            }
+        }
+    }
 
     /// <summary>
     /// The game as the overlay tells its own programs: the process picked; or, while an app presents and the desktop tells no
