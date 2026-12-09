@@ -53,25 +53,26 @@ $copyrights = @{
 # What a package's DLLs carry as resources that is a package's own: the trimmer's instructions and WebView2's toolbox icons.
 $ownResources = 'ILLink.*.xml', 'Microsoft.Web.WebView2.*.bmp'
 $pawnIO = @(
-    'AMDFamily0F', 'AMDFamily10', 'AMDFamily17', 'IntelMSR', 'IsaBridgeEC', 'LpcACPIEC', 'LpcCrOSEC', 'LpcIO', 'RyzenSMU', 'SmbusI801',
-    'SmbusNCT6793', 'SmbusPIIX4'
+    'AMDFamily0F', 'AMDFamily10', 'AMDFamily17', 'IntelMSR', 'IsaBridgeEC', 'LpcACPIEC', 'LpcCrOSEC', 'LpcIO', 'Nvidia', 'RyzenSMU', 'SmbusI801',
+    'SmbusIntelSkylakeIMC', 'SmbusNCT6793', 'SmbusPIIX4'
 )
 # Every other resource of a package's DLLs, by the package and version it was read in, with what it holds. One no entry
 # names fails the script until a person reads it and adds it here.
 $embedded = @{
     # The PawnIO modules it loads into the driver, each copyright of their sources, and of the code they were ported
     # from. The helpers they include are 0BSD, which asks for no notice.
-    'LibreHardwareMonitorLib 0.9.6' = @{
+    'LibreHardwareMonitorLib 0.9.7-pre785' = @{
         Resources = @($pawnIO | ForEach-Object { "LibreHardwareMonitor.Resources.PawnIo.$_.bin" })
         Rows = @(
             [pscustomobject]@{
-                Name = 'PawnIO.Modules'; Version = '0.2.2'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules/tree/0.2.2'
+                Name = 'PawnIO.Modules'; Version = '0.2.11'; License = 'LGPL-2.1-or-later'; Source = 'https://github.com/namazso/PawnIO.Modules/tree/0.2.11'
                 Licenses = @(); Notices = @(); Note = 'inside LibreHardwareMonitorLib, its source beside each version''s download'
                 # The SHA-256 of GitHub's archive of the tag, which scripts/lgpl-sources.ps1 attaches to each release.
-                Sha256 = '27a6c0bb267f5dce3ebbb4b316501bfcbe7b1b1cf8bd3b21c7fa562520c73053'
+                Sha256 = 'afe6ec8b43189376107d860d9ba875a0d481dbc2a5a5e965d6232d6ce267cc4a'
                 Copyright = @(
                     'Copyright (C) 2023 namazso <admin@namazso.eu>', 'Copyright (C) 2025 namazso <admin@namazso.eu>'
                     'Copyright (C) 2025 Steve-Tech <me@stevetech.au>', 'Copyright (C) 2025 Adam Honse <calcprogrammer1@gmail.com>'
+                    'Copyright (C) 2026 CapFrameX, Blacktempel', 'Copyright (C) 2026 Blacktempel, Adam Honse <calcprogrammer1@gmail.com>'
                     ('Copyright (c) 1998 - 2002 Frodo Looijaard <frodol@dds.nl>, Philip Edelbrock <phil@netroedge.com>, and Mark D. ' +
                     'Studebaker <mdsxyz123@yahoo.com>, in Linux''s i2c-i801.c (GPL-2.0-or-later), which SmbusI801 was ported from')
                     'Copyright (C) 2007 - 2014 Jean Delvare <jdelvare@suse.de>, in Linux''s i2c-i801.c, which SmbusI801 was ported from'
@@ -89,16 +90,16 @@ $embedded = @{
     }
     # The PCI and USB ID databases, each taken under BSD-3-Clause of the two licenses it offers. The USB one states no
     # copyright, in the file or on its site.
-    'DiskInfoToolkit 1.1.2' = @{
+    'DiskInfoToolkit 2.2.2' = @{
         Resources = 'DiskInfoToolkit.Resources.pci.ids.gz', 'DiskInfoToolkit.Resources.usb.ids.gz'
         Rows = @(
             [pscustomobject]@{
-                Name = 'pci.ids'; Version = '2025.11.16'; License = 'GPL-2.0-or-later OR BSD-3-Clause'; Text = 'BSD-3-Clause'
+                Name = 'pci.ids'; Version = '2026.05.20'; License = 'GPL-2.0-or-later OR BSD-3-Clause'; Text = 'BSD-3-Clause'
                 Source = 'https://pci-ids.ucw.cz/'; Licenses = @(); Notices = @(); Note = 'inside DiskInfoToolkit'
                 Copyright = 'Martin Mares and Albert Pool'
             }
             [pscustomobject]@{
-                Name = 'usb.ids'; Version = '2025.09.15'; License = 'GPL-2.0-or-later OR BSD-3-Clause'; Text = 'BSD-3-Clause'
+                Name = 'usb.ids'; Version = '2025.12.13'; License = 'GPL-2.0-or-later OR BSD-3-Clause'; Text = 'BSD-3-Clause'
                 Source = 'http://www.linux-usb.org/usb-ids.html'; Licenses = @(); Notices = @(); Note = 'inside DiskInfoToolkit'
             }
         )

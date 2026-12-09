@@ -21,12 +21,13 @@ public sealed class SensorHistoryTests
         try
         {
             var devices = computer.Hardware.SelectMany(LhmSensorSource.Each).ToList();
+            var ids = new SensorIds();
             for (var read = 0; read < 12; read++)
             {
                 foreach (var device in devices)
                 {
                     device.Update();
-                    LhmSensorSource.Collect(device, [], DeviceRead.Updated, speedsHold: true);
+                    LhmSensorSource.Collect(device, [], DeviceRead.Updated, speedsHold: true, ids);
                 }
             }
 
