@@ -36,13 +36,16 @@ internal sealed class SocketFeed(TimeProvider time, ILogger log) : SensorReader(
 
         try
         {
-            return await ConnectAsync(SnapshotJson.SocketPath, [Root, UserId(ServiceUser)], stop);
+            return await ConnectAsync(SnapshotJson.SocketPath, ServesAsService, stop);
         }
         catch (IOException) when (Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtime)
         {
             return await ConnectAsync(Path.Combine(runtime, SnapshotJson.RuntimeSocket), [OwnUserId(), Root], stop);
         }
     }
+
+    /// <summary>Whether <paramref name="peer"/>, the user the kernel tells at a socket's other end, is root or the service's user.</summary>
+    public static bool ServesAsService(uint? peer) => peer is { } user && (user == Root || user == UserId(ServiceUser));
 
     /// <summary>The user this process acts as, its effective user id from <c>/proc/self/status</c>, or null where it cannot be read.</summary>
     public static uint? OwnUserId()

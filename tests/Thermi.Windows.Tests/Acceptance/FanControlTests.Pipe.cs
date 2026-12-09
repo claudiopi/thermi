@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Pipe;
 using Thermi.Core.Fans;
+using Thermi.Windows.Agents;
 
 namespace Thermi.Windows.Tests.Acceptance;
 
@@ -18,12 +19,13 @@ public sealed partial class FanControlTests
 
     // Each row talks to the pipe as a client of this PC: lines split anyhow, one past 16 KB, refused and closed, and one
     // whose answer fails, which ends its connection alone; 11 messages at once, the last answered a second later; 9
-    // connections of one session, the last closed unanswered; and a client that lets no one impersonate it, which only reads.
+    // connections of one session, the last closed unanswered; and the callers: one that lets no one impersonate it, which
+    // only reads, and thermi-cli's own, judged by its logon, which reads no pipe of an owner it does not trust, nor a stopped one.
     [Theory]
     [InlineData("lines")]
     [InlineData("rate")]
     [InlineData("sessions")]
-    [InlineData("anonymous")]
+    [InlineData("callers")]
     public async Task TheFansPipeTakesOnlyWhatItShould(string row)
     {
         var name = $"thermi-test-{Guid.NewGuid():N}";
@@ -54,17 +56,38 @@ public sealed partial class FanControlTests
                 await Sessions(name);
                 break;
             default:
-                await using (var client = await Client.Connect(name, TokenImpersonationLevel.Anonymous))
-                {
-                    Assert.Contains("readsOnly", await client.Ask(new FanMessage(FanMessageKind.Full).Write() + "\n"), StringComparison.Ordinal);
-                    Assert.DoesNotContain("refused", await client.Ask(Asked), StringComparison.Ordinal);
-                }
-
+                await Callers(name);
                 break;
         }
 
         await stop.CancelAsync();
         await server.WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        if (row == "callers")
+        {
+            var clock = new FakeTimeProvider();
+            var asking = new FanPipe(name, _ => true).AskAsync(new FanMessage(FanMessageKind.Read), clock, TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromSeconds(2));
+            Assert.Null(await asking);
+        }
+    }
+
+    private static async Task Callers(string name)
+    {
+        var full = new FanMessage(FanMessageKind.Full);
+        await using (var client = await Client.Connect(name, TokenImpersonationLevel.Anonymous))
+        {
+            Assert.Contains("readsOnly", await client.Ask(full.Write() + "\n"), StringComparison.Ordinal);
+            Assert.DoesNotContain("refused", await client.Ask(Asked), StringComparison.Ordinal);
+        }
+
+        // Run over SSH, the tests hold a network logon, which only reads.
+        using var self = WindowsIdentity.GetCurrent();
+        var remote = self.Groups?.Contains(new SecurityIdentifier(WellKnownSidType.NetworkSid, null)) == true;
+        var never = new FakeTimeProvider();
+        var cli = await new FanPipe(name, owner => owner is not null).AskAsync(full, never, TestContext.Current.CancellationToken);
+        Assert.Equal(remote ? FanMessageRefusal.ReadsOnly : null, cli?.Refused);
+        Assert.Equal(!remote, cli?.View?.On == true);
+        Assert.Null(await new FanPipe(name, _ => false).AskAsync(full, never, TestContext.Current.CancellationToken));
     }
 
     private static async Task Lines(string name)

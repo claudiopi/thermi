@@ -103,7 +103,7 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public IProcesses Processes() => new LinuxProcesses();
 
-    public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) => FanSocket.AskAsync(message, time, stop);
+    public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) => new FanSocket().AskAsync(message, time, stop);
 
     // chrt runs thermi-cli in its place, so ending the process it started ends the load; thermi-cli, which every package
     // installs, where thermi comes only with the overlay's.

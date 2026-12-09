@@ -99,7 +99,7 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
             logs.CreateLogger("Thermi.Agents"))
         {
             RunningApps = () => Win32.Games.RunningApps.List(games),
-            Fans = (message, stop) => FanPipe.AskAsync(message, time, stop),
+            Fans = (message, stop) => new FanPipe().AskAsync(message, time, stop),
         };
     }
 
