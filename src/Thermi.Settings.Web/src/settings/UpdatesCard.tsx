@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import type { About, UpdatesChange, UpdatesLock } from '../bridge/bridge.g';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { About, AutoUpdates, UpdatesChange, UpdatesLock } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { SwitchLine } from '../app/SwitchLine';
 import { Card, CardRow, Dialog, Segmented } from '../kit';
@@ -27,8 +27,8 @@ const changeLines: Record<Missed, TextKey> = {
 };
 
 /** A control's line: why its last change did not happen, else why it cannot change, else what it does. */
-const lineOf = (missed: Missed | null, lock: UpdatesLock | null, otherwise: TextKey): TextKey =>
-  missed !== null ? changeLines[missed] : lock !== null ? lockLines[lock] : otherwise;
+const lineOf = (missed: Missed | null, lock: UpdatesLock | null | undefined, otherwise: TextKey): TextKey =>
+  missed !== null ? changeLines[missed] : lock != null ? lockLines[lock] : otherwise;
 
 /**
  * A change on its way, shown at once while the OS's prompt asks; once made, until About is read again, whose answer then
@@ -50,7 +50,17 @@ export function UpdatesCard({ about, onChanged }: { about: About; onChanged: () 
   const [asking, setAsking] = useState<Control | null>(null);
   const [pending, setPending] = useState<Record<Control, Pending | null>>({ switch: null, channel: null });
   const [missed, setMissed] = useState<Record<Control, Missed | null>>({ switch: null, channel: null });
-  const { on, lock, noticeOnly, channel } = about.autoUpdates;
+  // About is read again each second while its card is open, so a change's answer waits on the latest read, not the click's.
+  const latest = useRef(about);
+  useEffect(() => {
+    latest.current = about;
+  }, [about]);
+  // A host whose updates thermi cannot turn shows no row at all.
+  const updates: AutoUpdates | null | undefined = about.autoUpdates;
+  if (updates == null) {
+    return null;
+  }
+  const { on, lock, noticeOnly, channel } = updates;
 
   const shown = (control: Control, value: boolean): boolean => {
     const waiting = pending[control];
@@ -62,7 +72,7 @@ export function UpdatesCard({ about, onChanged }: { about: About; onChanged: () 
     setPending((before) => ({ ...before, [control]: { to, at: null } }));
     const from = bridge();
     const answer = (await (control === 'switch' ? from?.setAutoUpdates(to) : from?.setUpdateChannel(to))) ?? 'failed';
-    setPending((before) => ({ ...before, [control]: answer === 'done' ? { to, at: about } : null }));
+    setPending((before) => ({ ...before, [control]: answer === 'done' ? { to, at: latest.current } : null }));
     setMissed((before) => ({ ...before, [control]: answer === 'done' ? null : answer }));
     onChanged();
   };
@@ -80,7 +90,7 @@ export function UpdatesCard({ about, onChanged }: { about: About; onChanged: () 
       {channel !== null && (
         <CardRow
           label={t('WindowText.UpdateChannel')}
-          description={t(lineOf(missed.channel, channel.lock ?? null, 'WindowText.ChannelLine'))}
+          description={t(lineOf(missed.channel, channel.lock, 'WindowText.ChannelLine'))}
           descriptionId={channelLine}
         >
           <Segmented
@@ -90,7 +100,7 @@ export function UpdatesCard({ about, onChanged }: { about: About; onChanged: () 
               { value: 'beta', text: t('WindowText.ChannelBeta') },
             ]}
             value={beta ? 'beta' : 'stable'}
-            disabled={channel.lock !== undefined}
+            disabled={channel.lock != null}
             describedBy={channelLine}
             onChange={(value) => (value === 'beta' ? setAsking('channel') : void change('channel', false))}
           />
