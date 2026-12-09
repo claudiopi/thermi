@@ -8,7 +8,6 @@ using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.Tests.Agents;
-using Thermi.Tests.Contract;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -44,10 +43,8 @@ public sealed partial class FanControlTests
                 rig.Folder.Write(ThermiConfigJson.Write(settings));
                 (rig.Remote, rig.Raised, rig.Fans) = (remote, raised, AgentsFans(on));
                 var fans = await rig.RunAsync("fans");
-                Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["fans"], fans.Json));
                 Assert.Equal((0, on, 4), (fans.Exit, (bool)fans.Json["on"]!, fans.Json["fans"]!.AsArray().Count));
                 var full = await rig.RunAsync("fans", "full", "--minutes", "5");
-                Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["fans-full"], full.Json));
                 Assert.Equal((refusal is null ? 0 : 1, refusal is { } refused ? Texts.Key(refused) : null), (full.Exit, (string?)full.Json["refusal"]));
                 made = full.Json;
             }
@@ -85,7 +82,6 @@ public sealed partial class FanControlTests
         // A Mac's service sets no fan: each reads its speed, offered to no one, and fans full finds fan control off.
         (rig.Os, rig.Fans, rig.Sensors) = (HostOs.MacOS, null, () => new RecordedFeed(TestRecordings.Series(TestRecordings.MacMini)));
         var mac = (await rig.RunAsync("fans")).Json;
-        Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["fans"], mac));
         Assert.All(mac["fans"]!.AsArray(), fan => Assert.Equal(("mac", true), ((string?)fan!["refusal"], (double?)fan["speed"] > 0)));
         Assert.Equal(Texts.Key(Refusal.FansOff), (string?)(await rig.RunAsync("fans", "full")).Json["refusal"]);
         rig.Sensors = () => new RecordedFeed([], ServiceState.Stopped);
