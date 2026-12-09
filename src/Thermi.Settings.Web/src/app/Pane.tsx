@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { Edit, ProgramSort } from '../bridge/bridge.g';
 import type { WindowData } from '../bridge/useWindow';
+import { FansPage } from '../fans/FansPage';
 import { ItemPage } from '../item/ItemPage';
-import { processesKey, settingsKey } from './pages';
+import { fansKey, processesKey, settingsKey } from './pages';
 import { OverlayPage } from '../overlay/OverlayPage';
 import { ProcessesPage } from '../processes/ProcessesPage';
 import { SettingsPage } from '../settings/SettingsPage';
@@ -39,6 +40,7 @@ export function Pane({ data, selected, inert, labelAsked, onOverlayEdit, process
       <div className="t-pane-in">
         <div>
           {selected === settingsKey && <SettingsPage key={about.asked} data={data} aboutOpen={about.first} />}
+          {selected === fansKey && <FansPage version={data.version} />}
           {selected === processesKey && <ProcessesPage key={processes.asked} sort={processes.sort} />}
           {item !== null && <ItemPage key={item} data={data} id={item} labelAsked={labelAsked} />}
           {(kind === 'o' || kind === 'p') && <OverlayPage key={overlay} data={data} overlay={Number(overlay)} onOverlayEdit={onOverlayEdit} />}

@@ -1,8 +1,10 @@
 import type { KeyboardEvent } from 'react';
 import { useText } from '../texts/Texts';
-import { pageTabs } from './pages';
+import type { PageTab } from './pages';
 
 export interface PageTabsProps {
+  /** The tabs that show now. */
+  tabs: readonly PageTab[];
   /** The page that shows; Settings has no tab. */
   page: string;
   /** Opens a page, and with `into` puts the focus in it once it shows. */
@@ -10,7 +12,7 @@ export interface PageTabsProps {
 }
 
 /** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
-export function PageTabs({ page, onPick }: PageTabsProps) {
+export function PageTabs({ tabs: pageTabs, page, onPick }: PageTabsProps) {
   const t = useText();
   const stop = pageTabs.some((tab) => tab.key === page) ? page : pageTabs[0]?.key;
   const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {

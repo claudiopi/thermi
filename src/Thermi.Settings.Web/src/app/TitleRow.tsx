@@ -4,7 +4,7 @@ import { Button, Icon, Menu, steady, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
 import { AppName } from './AppName';
 import { CaptionButtons, useCaptionRow } from './Caption';
-import { overlaysPage, settingsKey } from './pages';
+import { overlaysPage, settingsKey, type PageTab } from './pages';
 import { PageTabs } from './PageTabs';
 
 export interface TitleRowProps {
@@ -16,6 +16,8 @@ export interface TitleRowProps {
   narrow: boolean;
   /** The page that shows, whose tab, or the gear for Settings, is marked. */
   page: string;
+  /** The tabs that show now. */
+  tabs: readonly PageTab[];
   onPage: (key: string, into?: boolean) => void;
   listOpen: boolean;
   onShowList: () => void;
@@ -40,7 +42,7 @@ export interface TitleRowProps {
  * does on a Mac, whose title bar draws its buttons over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
-  const { mark, caption, narrow, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
+  const { mark, caption, narrow, tabs, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
   const { canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
   const settings = page === settingsKey;
   const t = useText();
@@ -55,7 +57,7 @@ function TitleRowDrawn(props: TitleRowProps) {
         </span>
       )}
       <AppName mark={mark} />
-      <PageTabs page={page} onPick={onPage} />
+      <PageTabs tabs={tabs} page={page} onPick={onPage} />
       <span className="t-grow" />
       <span className="t-tool">
         <Tooltip text={steps.undo === null ? t('UiText.Undo') : t('WindowText.UndoStep', steps.undo)}>

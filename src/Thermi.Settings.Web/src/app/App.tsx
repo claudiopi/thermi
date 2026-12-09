@@ -28,7 +28,7 @@ import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import { overlayOfRow, placeOf } from './places';
-import { overlaysPage, pageOf, processesKey, settingsKey } from './pages';
+import { overlaysPage, pageOf, processesKey, settingsKey, shownTabs } from './pages';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -243,6 +243,7 @@ function Window({ data }: { data: WindowData }) {
       {...lookDrop((text) => news.api.importLook(overlayOfRow(data, listRow), text))}
     >
       <TitleRow
+        tabs={shownTabs(data.sensors)}
         mark={data.view.mark}
         caption={data.status.caption}
         narrow={narrow}
