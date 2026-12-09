@@ -182,6 +182,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         {
             parts.Say("The fans' steps keep failing, so every fan thermi held goes back.");
             GiveBackAll("the fans' steps keep failing");
+            _rules.GaveBack();
             _steps++;
             Save();
         }

@@ -143,7 +143,8 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
 
     /// <summary>
     /// One second of the second thread: once the fans' thread has not stepped for <see cref="Silence"/>, every fan it held
-    /// goes back; while that thread holds them, past the bus's wait, they stay as they are, said once each second.
+    /// goes back, and the next step that completes holds them again; while that thread holds them, past the bus's wait, they
+    /// stay as they are, said once each second.
     /// </summary>
     public void Watch()
     {
@@ -161,7 +162,10 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         try
         {
             parts.Log.Stalled();
-            GiveBackAll("the fans' thread stalled");
+            if (GiveBackAll("the fans' thread stalled"))
+            {
+                _rules.GaveBack();
+            }
         }
         finally
         {

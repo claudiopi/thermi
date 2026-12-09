@@ -180,8 +180,8 @@ public sealed partial class FanControlTests
         run.Until(fans, Held);
     }
 
-    // The fans' thread steps each second of the clock; steps that fail for 5 s give every fan back, and after steps that
-    // complete again, the service's failure gives back for good whatever they held.
+    // The fans' thread steps each second of the clock; steps that fail for 5 s give every fan back, steps that complete
+    // again hold every fan again, the ones found in their manual mode too, and the service's failure gives them back for good.
     private static async Task FailedAsync(Steps run, CancellationToken cancel)
     {
         using var fans = run.Control();
@@ -206,7 +206,8 @@ public sealed partial class FanControlTests
             Assert.True(await gaveUp.WaitAsync(Bound.Line, cancel));
             Assert.Equal(Back, run.Modes());
             failing.Value = false;
-            await Seconds(3);
+            await Seconds(30, Held);
+            Assert.Equal(Held, run.Modes());
         }
 
         fans.Failed(new InvalidOperationException("A test's failure."));

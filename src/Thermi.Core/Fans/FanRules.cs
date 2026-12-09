@@ -53,6 +53,19 @@ public sealed partial class FanRules(TimeProvider time)
     public void Resumed() => _resumedAt = time.GetTimestamp();
 
     /// <summary>
+    /// Every fan went back outside the steps, which stalled or kept failing: each duty set and each check in progress is forgotten,
+    /// so the next step holds each fan again rather than judge the way back thermi itself wrote as another program's. What a
+    /// fan lost, its stall, what another program took, a watch and no way back are kept, which no give-back undoes.
+    /// </summary>
+    public void GaveBack()
+    {
+        foreach (var track in _fans.Values)
+        {
+            (track.Duty, track.CheckingSince) = (null, null);
+        }
+    }
+
+    /// <summary>
     /// Whether a fan given back is still watched, for <see cref="Watched"/> after it: the steps go on while it is, though
     /// no fan is held and control is off, so a duty the board never took back still goes to 100 %.
     /// </summary>
