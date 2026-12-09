@@ -4,14 +4,20 @@ import { Button, Icon, Menu, steady, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
 import { AppName } from './AppName';
 import { CaptionButtons, useCaptionRow } from './Caption';
+import { overlaysPage } from './pages';
+import { PageTabs } from './PageTabs';
+import { settingsKey } from '../list/rows';
 
 export interface TitleRowProps {
   /** thermi's mark as the tray shows it now. */
   mark: MarkState;
   /** The caption buttons the page draws where the OS draws none, or null where it draws its own. */
   caption: WindowCaption | null;
-  /** Whether the list folds into the Navigation button, under `WindowRoom.FoldsUnder`. */
+  /** Whether the list folds into its button, under `WindowRoom.FoldsUnder`. */
   narrow: boolean;
+  /** The page that shows, whose tab, or the gear for Settings, is marked. */
+  page: string;
+  onPage: (key: string) => void;
   listOpen: boolean;
   onShowList: () => void;
   /** The steps Undo and Redo would take, which their tooltips name; a button without one is unavailable. */
@@ -30,26 +36,27 @@ export interface TitleRowProps {
 }
 
 /**
- * The title row's content: the mark, the list's button while it folds, Undo, Redo, Restart to update while it waits, and "…". Windows draws the caption
- * buttons at its end and takes the rest of the row as caption, so it drags and snaps the window; where the OS draws
- * none, the page draws them and the row asks the window to move, as it does on a Mac, whose title bar draws its buttons
- * over the row's start.
+ * The title row's content. Windows draws the caption buttons at its end and takes the rest of the row as caption, so it
+ * drags and snaps the window; where the OS draws none, the page draws them and the row asks the window to move, as it
+ * does on a Mac, whose title bar draws its buttons over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
-  const { mark, caption, narrow, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart, canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } =
-    props;
+  const { mark, caption, narrow, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
+  const { canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
+  const settings = page === settingsKey;
   const t = useText();
   const row = useCaptionRow(caption);
   return (
     <header className={caption !== null && !caption.buttons ? 't-title t-lights' : 't-title'} {...row}>
       {narrow && (
-        <span className="t-tool">
+        <span className={page === overlaysPage ? 't-tool' : 't-tool t-away'}>
           <Tooltip text={t('UiText.ShowList')} names>
-            <Button ref={navRef} kind="subtle" icon={<Icon name="menu" />} keys="Control+F" aria-expanded={listOpen} onClick={onShowList} />
+            <Button ref={navRef} kind="subtle" icon={<Icon name="list" />} keys="Control+F" aria-expanded={listOpen} onClick={onShowList} />
           </Tooltip>
         </span>
       )}
       <AppName mark={mark} />
+      <PageTabs page={page} onPick={onPage} />
       <span className="t-grow" />
       <span className="t-tool">
         <Tooltip text={steps.undo === null ? t('UiText.Undo') : t('WindowText.UndoStep', steps.undo)}>
@@ -66,6 +73,17 @@ function TitleRowDrawn(props: TitleRowProps) {
           {t('WindowText.RestartToUpdate')}
         </Button>
       )}
+      <span className={settings ? 't-tool t-gear t-on' : 't-tool t-gear'}>
+        <Tooltip text={t('UiText.SettingsPage')} names>
+          <Button
+            kind="subtle"
+            icon={<Icon name="settings" />}
+            keys="Control+Comma"
+            aria-current={settings ? 'page' : undefined}
+            onClick={() => onPage(settingsKey)}
+          />
+        </Tooltip>
+      </span>
       <span className="t-tool">
         <Menu
           trigger={<Button kind="subtle" label={t('UiText.MoreActions')} icon={<Icon name="more" />} />}

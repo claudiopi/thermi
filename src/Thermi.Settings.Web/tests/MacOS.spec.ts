@@ -73,6 +73,7 @@ test('TheWindowSpeaksTheMacsWords', async ({ page }) => {
   await page.keyboard.press('F1');
   await shown('SheetText.AnywhereInWindows', 'SheetText.AnywhereOnTheMac');
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: text('UiText.OverlaysPage') }).click();
   await select(page, text('NameText.MenuBar'));
   await shown('PillTheme.System', 'OverlayPageText.MatchMenuBar');
   await shown('OverlayPageText.NoRoomHint', 'OverlayPageText.BelowMenuBar');

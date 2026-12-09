@@ -30,9 +30,10 @@ export interface Row {
   unreported?: string | null;
 }
 
-/** The key of the Settings row, below the list. */
+/** The key of the Settings page, which the title row's gear opens. */
 export const settingsKey = 'settings';
 
+/** The key of the busiest processes' page, a tab of the title row. */
 export const processesKey = 'processes';
 
 export const overlayKey = (index: number): string => `o:${index}`;

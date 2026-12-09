@@ -26,7 +26,7 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   };
   const state = fakeState({ processes: listed });
   await openWindow(page, state);
-  await page.getByRole('navigation').getByRole('treeitem', { name: text('ProcessText.ProcessesPage') }).click();
+  await page.getByRole('tab', { name: text('ProcessText.ProcessesTab') }).click();
   const main = page.getByRole('main');
 
   const busiest = main.getByRole('table', { name: text('ProcessText.ProcessesPage') });
@@ -62,10 +62,9 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
 test('ThePageOpensTheOsMonitor', async ({ page }) => {
   const names = [text('SystemMonitor.TaskManager'), text('SystemMonitor.ActivityMonitor'), text('SystemMonitor.SystemMonitor')];
   const processes = { programs: [program('Safari', 9)], kept: [], sort: 'cpu' as const, measured: true, ownOnly: true, raised: false };
-  const tree = page.getByRole('navigation');
   const shown = async (systemMonitor: SystemMonitor | null): Promise<void> => {
     await setFake(page, { systemMonitor });
-    await tree.getByRole('treeitem', { name: text('ProcessText.ProcessesPage') }).click();
+    await page.getByRole('tab', { name: text('ProcessText.ProcessesTab') }).click();
     await expect(page.getByRole('main').getByRole('row', { name: /Safari/ })).toBeVisible();
   };
   await openWindow(page, fakeState({ processes }));
@@ -73,7 +72,7 @@ test('ThePageOpensTheOsMonitor', async ({ page }) => {
   await shown(null);
   for (const name of names) await expect(page.getByRole('main').getByRole('button', { name })).toHaveCount(0);
 
-  await tree.getByRole('treeitem').first().click();
+  await page.getByRole('tab', { name: text('UiText.OverlaysPage') }).click();
   await shown('activity-monitor');
   await page.getByRole('main').getByRole('button', { name: text('SystemMonitor.ActivityMonitor') }).click();
   await expect.poll(async () => (await fakeOf(page)).monitorOpened).toBe(1);

@@ -861,6 +861,12 @@
   <data name="UiText.SettingsPage" xml:space="preserve">
     <value>Configuración</value>
   </data>
+  <data name="UiText.OverlaysPage" xml:space="preserve">
+    <value>Superposiciones</value>
+  </data>
+  <data name="UiText.Pages" xml:space="preserve">
+    <value>Páginas</value>
+  </data>
   <data name="UiText.KeyboardShortcuts" xml:space="preserve">
     <value>Atajos de teclado</value>
   </data>
@@ -868,7 +874,7 @@
     <value>Menú de thermi</value>
   </data>
   <data name="UiText.ShowList" xml:space="preserve">
-    <value>Navegación</value>
+    <value>Lista de superposiciones</value>
   </data>
   <data name="UiText.NotifyMe" xml:space="preserve">
     <value>Avisarme si llega a crítico</value>
@@ -3348,6 +3354,9 @@
   </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
+  </data>
+  <data name="ProcessText.ProcessesTab" xml:space="preserve">
+    <value>Procesos</value>
   </data>
   <data name="ProcessText.ProcessesHint" xml:space="preserve">
     <value>Lo que más usa el procesador y la memoria ahora mismo, leído cada segundo mientras esta página está abierta.</value>

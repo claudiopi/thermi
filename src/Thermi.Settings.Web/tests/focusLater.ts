@@ -72,7 +72,7 @@ export const laterRuns: FocusRun[] = [
       { name: 'Right unfolds it', acts: ['ArrowRight'], focus: pill(true) },
       { name: 'Shift+F10 on a pill opens its menu', acts: ['Shift+F10'], focus: focusIn(menu) },
       { name: 'Esc: back on the pill row', acts: ['Escape'], focus: pill() },
-      { name: 'End stays in the tree', acts: ['End'], focus: focusIn(list), away: row(() => text('UiText.SettingsPage')) },
+      { name: 'End stays in the tree', acts: ['End'], focus: focusIn(list), away: button('UiText.SettingsPage') },
       {
         name: 'Win+H is refused: Win belongs to Windows',
         acts: ['Control+Comma', opened('WindowText.HotkeysField'), ...refused('Meta+H')],

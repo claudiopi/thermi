@@ -1,0 +1,58 @@
+import type { KeyboardEvent } from 'react';
+import { useText } from '../texts/Texts';
+import { focusPane } from './paneFocus';
+import { pageTabs } from './pages';
+
+export interface PageTabsProps {
+  /** The page that shows; Settings has no tab. */
+  page: string;
+  onPick: (key: string) => void;
+}
+
+/** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
+export function PageTabs({ page, onPick }: PageTabsProps) {
+  const t = useText();
+  const stop = pageTabs.some((tab) => tab.key === page) ? page : pageTabs[0]?.key;
+  const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const last = pageTabs.length - 1;
+    const to: Record<string, number> = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    };
+    const next = pageTabs[to[event.key] ?? -1];
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      focusPane();
+    } else if (next !== undefined) {
+      event.preventDefault();
+      onPick(next.key);
+      event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-page="${CSS.escape(next.key)}"]`)?.focus();
+    }
+  };
+  return (
+    <div className="t-tabs" role="tablist" aria-label={t('UiText.Pages')}>
+      {pageTabs.map((tab, index) => {
+        const name = t(tab.name);
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            className="t-tab"
+            data-page={tab.key}
+            aria-selected={tab.key === page}
+            tabIndex={tab.key === stop ? 0 : -1}
+            onClick={() => onPick(tab.key)}
+            onKeyDown={(event) => keyDown(event, index)}
+          >
+            <span className="t-tab-name" data-name={name}>
+              {name}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
