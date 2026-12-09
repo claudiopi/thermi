@@ -246,7 +246,11 @@ function Window({ data }: { data: WindowData }) {
   return (
     <NewsProvider value={news.api}>
     <OnMac value={data.status.os === 'macos'}>
-    <div className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}${page === overlaysPage ? '' : ' t-whole'}`} onDragOver={dragOver} onDrop={drop}>
+    <div
+      className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}${page === overlaysPage ? '' : ' t-whole'}`}
+      onDragOver={dragOver}
+      onDrop={drop}
+    >
       <TitleRow
         mark={data.view.mark}
         caption={data.status.caption}
