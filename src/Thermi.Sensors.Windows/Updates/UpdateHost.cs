@@ -29,6 +29,19 @@ internal sealed record UpdateHost(
         return UpdatePolicy.Of(build.Built, updates, channel, installed, installedChannel);
     }
 
+    /// <summary>Whether updates are off; a registry that cannot be read says no, so the step runs, reads it again and logs why.</summary>
+    public bool Off(UpdateBuild build)
+    {
+        try
+        {
+            return !Policy(build).Checks;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
     private static (object? Updates, object? Channel, object? Installed, object? InstalledChannel) ReadPolicy(RegistryKey hive)
     {
         using var policy = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
