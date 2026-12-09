@@ -34,6 +34,8 @@
                   DowngradeErrorMessage="A newer thermi is installed. Uninstall it from Installed apps first." />
     <MediaTemplate EmbedCab="yes" />
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <!-- Overwrites a newer file the install before left, whose removal on upgrade would take it away; the bootstrap is thermi's alone. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
     <UIRef Id="ThermiPages" />
 <?if $(var.Scope) = "perUser" ?>
     <StandardDirectory Id="LocalAppDataFolder">
