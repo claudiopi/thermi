@@ -108,6 +108,33 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await first.press('Enter');
       await expect(first).toHaveAttribute('aria-valuenow', String(next - 1));
       expect((await fakeOf(page)).fansSet).toBe(2);
+
+      // A change C# refuses, as a speed past 100 % would be, says so still once the fans are read again, which C#
+      // answers unrefused.
+      await page.evaluate(() => {
+        const bridge = window.thermi!;
+        const set = bridge.setFan;
+        bridge.setFan = async (fan) => set(fan, { mode: 'fixed', duty: 101 });
+      });
+      await speed.fill('60');
+      await speed.press('Enter');
+      const refused = main.getByRole('status').filter({ hasText: text('FanText.Refused') });
+      await expect(refused).toBeVisible();
+      await page.evaluate(async () => {
+        const bridge = window.thermi!;
+        const read = bridge.fans;
+        const again = new Promise<void>((done) => {
+          bridge.fans = async () => {
+            const view = await read();
+            done();
+            return view;
+          };
+        });
+        window.thermiFake?.set({});
+        await again;
+      });
+      await fakeOf(page);
+      await expect(refused).toBeVisible();
     },
   },
 ];

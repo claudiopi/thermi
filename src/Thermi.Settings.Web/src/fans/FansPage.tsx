@@ -61,10 +61,8 @@ function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
     );
   }
   const program = view.program ?? null;
-  // A change C# refused says so, as a prompt refused does.
-  const warning = said ?? (view.refused ? 'FanText.Refused' : null);
   const notice =
-    warning !== null ? <InfoBar intent="warning" message={t(warning)} />
+    said !== null ? <InfoBar intent="warning" message={t(said)} />
     : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
     : view.uncalibrated ? (
       <InfoBar
@@ -127,7 +125,13 @@ export function FansPage({ version, open = null }: FansPageProps) {
     };
   }, [version]);
   if (view === null) return null;
-  const answered = (next: Promise<FansPageView> | undefined): void => void next?.then(setView);
+  // A change C# refused says so until the person's next change, as a prompt refused does: the fans read again each
+  // second come back unrefused.
+  const answered = (next: Promise<FansPageView> | undefined): void =>
+    void next?.then((answer) => {
+      setSaid(answer.refused ? 'FanText.Refused' : null);
+      setView(answer);
+    });
   // One prompt: turning control on where the fans wait for their calibration calibrates them too, as C# decides.
   const ask = async (what: FanSwitchAsk): Promise<void> => {
     const from = bridge();

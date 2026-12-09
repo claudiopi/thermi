@@ -47,7 +47,7 @@ internal sealed class WindowsFans(Func<string, Task<int?>> elevate, TimeProvider
     /// The service's fans door, made and trusted as the sensors' pipe is (<see cref="SensorClient.IsTrustedOwner"/>): any
     /// local user could make a pipe of its name while the service restarts, so one owned by anyone else is refused.
     /// </summary>
-    internal static async Task<Stream> ConnectAsync(string name, Func<SecurityIdentifier?, bool> trusted, CancellationToken cancel)
+    private static async Task<Stream> ConnectAsync(string name, Func<SecurityIdentifier?, bool> trusted, CancellationToken cancel)
     {
         // Identification: the service learns who asks, as it judges a network logon by its token, but never acts as this user.
         var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
