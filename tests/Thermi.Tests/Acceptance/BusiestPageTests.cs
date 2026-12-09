@@ -16,10 +16,10 @@ namespace Thermi.Tests.Acceptance;
 /// </summary>
 public sealed class BusiestPageTests
 {
-    private const int WindowsShell = 89732;
+    private const int WindowsShell = 55388;
 
     // The console Windows gave the shell, which counts as the shell's.
-    private const int Console = 17956;
+    private const int Console = 51468;
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
     private static readonly ValueFormat Format = new(Texts.English, CultureInfo.InvariantCulture);
 

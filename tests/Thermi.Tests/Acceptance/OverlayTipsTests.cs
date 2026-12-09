@@ -128,9 +128,9 @@ public sealed class OverlayTipsTests
         Assert.Equal(TimeSpan.FromMilliseconds(60_600), clock.Running);
     }
 
-    // A critical CPU value's tooltip names the busiest program between two reads as the busiest page counts it, a Mac's app
-    // with its helper as one; a program that used under 1 % of the PC is none, and reads with no time between them make no
-    // rate. Its reader of the processes is its own, which forgets what it kept as the tooltip lets it go.
+    // A critical CPU value's tooltip names the busiest program between two reads as the busiest page counts it, on a Mac the
+    // recorder's spinner, one core of 10; a program that used under 1 % of the PC is none, and reads with no time between
+    // them make no rate. Its reader of the processes is its own, which forgets what it kept as the tooltip lets it go.
     [Fact]
     public void TheBusiestProgramIsCountedAsThePageCountsIt()
     {
@@ -148,7 +148,7 @@ public sealed class OverlayTipsTests
 
         Assert.Null(first);
         Assert.Null(still);
-        Assert.Equal("Spinner", loaded?.Cpu?.Name);
+        Assert.Equal("thermi-cli", loaded?.Cpu?.Name);
         Assert.InRange(loaded?.Cpu?.Share ?? 0, 9.5, 10.1);
         Assert.Null(loaded?.Gpu);
         Assert.NotNull(idle);

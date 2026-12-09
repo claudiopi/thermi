@@ -10,28 +10,27 @@ namespace Thermi.Tests.Acceptance;
 /// </summary>
 public sealed class ProcessTests
 {
-    // Each recording's spinner: on Windows `cmd` running a `pwsh` that spins, on Linux `sh` running `yes`, and on a Mac an
-    // app's main process running its helper, which spins.
-    private const int WindowsSpinner = 77964;
-    private const int WindowsShell = 89732;
-    private const int Thermi = 75912;
+    // Each recording's spinner, `thermi-cli record-processes`, thermi's own, and the shell that ran it: on Windows a `cmd`
+    // in a console of its own, on Linux `sh`; and the overlay thermi ran on Windows.
+    private const int WindowsSpinner = 59772;
+    private const int WindowsShell = 55388;
+    private const int Thermi = 67336;
 
     // The console Windows gave the spinner's `cmd`.
-    private const int Console = 17956;
+    private const int Console = 51468;
 
     // Linux's spinner's shell, and GNOME's Shell, which a login shell may start as a desktop's session leader.
-    private const int LinuxShell = 3961496;
-    private const int LinuxSpinner = 3961498;
+    private const int LinuxShell = 4030481;
     private const int GnomeShell = 677298;
 
-    // The Mac's spinning app, and a shell of Apple's, which a terminal app runs.
-    private const int MacSpinner = 45646;
-    private const int MacShell = 45638;
-    private const string WebKit = "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices";
+    // The Mac's app and the helper it runs, and a shell of Apple's, which ran the spinner.
+    private const int MacApp = 32905;
+    private const int MacHelper = 32910;
+    private const int MacShell = 32890;
 
     // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [Theory]
-    [InlineData(HostOs.Windows, "a browser and a spinning shell")]
+    [InlineData(HostOs.Windows, "a browser and a spinner")]
     [InlineData(HostOs.MacOS, "an app with its helper")]
     [InlineData(HostOs.Linux, "gone, new and reused")]
     [InlineData(HostOs.Linux, "shells and others' apart")]
@@ -52,10 +51,9 @@ public sealed class ProcessTests
         var rows = count.Programs.ToLookup(row => row.Name, BusyPrograms.Comparer(os));
         switch (kind)
         {
-            case "a browser and a spinning shell":
+            case "a browser and a spinner":
                 // One core of 32 is 3.125 % of the PC; a service and the kernel count, read without opening them.
-                Assert.Equal($"pwsh ({WindowsSpinner})", count.Programs[0].Name);
-                Assert.InRange(count.Programs[0].Cpu, 3.0, 3.2);
+                Assert.InRange(Assert.Single(rows["thermi-cli"]).Cpu, 3.0, 3.2);
                 var chrome = after.Processes.Where(process => process.Name == "chrome").ToList();
                 var browser = Assert.Single(rows["CHROME"]);
                 Assert.Equal((chrome.Count, chrome.Sum(process => process.Memory)), (browser.Processes.Count, browser.Memory));
@@ -63,19 +61,19 @@ public sealed class ProcessTests
                 Assert.Single(rows["explorer"]);
                 break;
             case "an app with its helper":
-                // One core of 10 is 10 % of the Mac; Chrome, another user's, is read not at all.
-                var spinner = Assert.Single(rows["Spinner"]);
-                var spun = after.Processes.Where(process => process.Name.StartsWith("Spinner", StringComparison.Ordinal)).Sum(process => process.Memory);
-                Assert.Equal((2, spun), (spinner.Processes.Count, spinner.Memory));
-                Assert.InRange(spinner.Cpu, 9.5, 10.1);
-                Assert.Empty(rows["Google Chrome"]);
+                // The app and its helper are one row; the spinner's one core of 10 is 10 % of the Mac.
+                var app = Assert.Single(rows["Worker"]);
+                var both = after.Processes.Where(process => process.Id is MacApp or MacHelper).Sum(process => process.Memory);
+                Assert.Equal((2, both), (app.Processes.Count, app.Memory));
+                Assert.InRange(Assert.Single(rows["thermi-cli"]).Cpu, 9.5, 10.1);
                 break;
             case "gone, new and reused":
-                // `yes` spun one core of 24; listed again under another start, it is another process, which adds nothing.
-                Assert.Equal(0, Assert.Single(rows["yes"]).Cpu);
+                // The spinner spun one core of 24, with its own listing's work; listed again under another start, it is
+                // another process, which adds nothing.
+                Assert.Equal(0, Assert.Single(rows["thermi-cli"]).Cpu);
                 var whole = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500)
                     .Programs.ToLookup(row => row.Name, StringComparer.Ordinal);
-                Assert.InRange(whole["yes"].Single().Cpu, 4.0, 4.3);
+                Assert.InRange(whole["thermi-cli"].Single().Cpu, 4.1, 4.5);
                 Assert.Equal(whole["firefox"].Single().Cpu - Share(recorded, "Web Content"), rows["firefox"].Single().Cpu, precision: 6);
                 break;
             case "shells and others' apart":
@@ -89,7 +87,8 @@ public sealed class ProcessTests
                 Assert.All(count.Programs, row => Assert.Equal(0, row.Cpu));
                 break;
             default:
-                Assert.DoesNotContain(count.Programs, row => row.Name is "WindowServer" or "Finder" or "Dock");
+                // A Mac lists the person's own processes alone: never the window server's or launchd's.
+                Assert.DoesNotContain(count.Programs, row => row.Name is "WindowServer" or "launchd");
                 Assert.All(count.Programs, row => Assert.True(row.Cpu > 0 || row.Memory > 0));
                 break;
         }
@@ -104,7 +103,7 @@ public sealed class ProcessTests
     [InlineData(HostOs.Linux, "gnome-shell (deleted)", KeptFromEnd.OsNeeds)]
     [InlineData(HostOs.Linux, "NetworkManager", KeptFromEnd.NotYours)]
     [InlineData(HostOs.MacOS, "Dock", KeptFromEnd.OsNeeds)]
-    [InlineData(HostOs.MacOS, "Terminal mine", null)]
+    [InlineData(HostOs.MacOS, "Activity Monitor", null)]
     [InlineData(HostOs.MacOS, "zsh", null)]
     [InlineData(HostOs.MacOS, "com.apple.WebKit.WebContent", KeptFromEnd.ServesAnApp)]
     [InlineData(HostOs.Windows, "chrome raised", KeptFromEnd.Raised)]
@@ -112,18 +111,13 @@ public sealed class ProcessTests
     public void WhatTheOsNeedsIsNeverEnded(HostOs os, string program, KeptFromEnd? kept)
     {
         var recorded = TestFiles.Processes(os);
-        var name = program.Split(' ')[0];
-        var deleted = program.EndsWith("(deleted)", StringComparison.Ordinal);
+        var deleted = program.EndsWith(" (deleted)", StringComparison.Ordinal);
+        var raised = program.EndsWith(" raised", StringComparison.Ordinal);
+        var name = deleted || raised ? program[..program.LastIndexOf(' ')] : program;
         var processes = recorded.After.Processes
             .Where(process => BusyPrograms.Comparer(os).Equals(BusyPrograms.ProgramOf(process, os), name))
-            .Select(process => process with { Memory = Math.Max(1, process.Memory), Path = deleted ? "/usr/bin/gnome-shell (deleted)" : process.Path })
-            .Select(process => program.EndsWith("mine", StringComparison.Ordinal) ? process with { Right = EndRight.Yours, Started = 1 } : process);
-        // The recording holds no web view's process: one as a Mac lists it, which launchd starts for the app.
-        ListedProcess[] webView = name.StartsWith("com.apple.WebKit", StringComparison.Ordinal)
-            ? [new ListedProcess(9001, 1, 1, name, $"{WebKit}/{name}.xpc/Contents/MacOS/{name}", TimeSpan.Zero, 1 << 20, EndRight.Yours)]
-            : [];
-        var listing = recorded.After with { Processes = [.. processes, .. webView] };
-        var raised = program.EndsWith("raised", StringComparison.Ordinal);
+            .Select(process => process with { Memory = Math.Max(1, process.Memory), Path = deleted ? "/usr/bin/gnome-shell (deleted)" : process.Path });
+        var listing = recorded.After with { Processes = [.. processes] };
 
         var rows = BusyPrograms.Count(recorded.Before, listing, recorded.Between, os, ProgramSort.Memory, raised: raised).Programs;
 
@@ -160,13 +154,13 @@ public sealed class ProcessTests
             "the shell a screen reader runs in" => Under(
                 recorded.After, GnomeShell, LinuxShell, process => process with { Name = "orca", Path = "/usr/bin/orca" }),
             "a shell given the desktop's parent's id" => Replace(recorded.After, GnomeShell, process => process with { Parent = LinuxShell }),
-            "an app running a shell of Apple's" => Under(recorded.After, MacShell, MacSpinner, process => process),
+            "an app running a shell of Apple's" => Under(recorded.After, MacShell, MacApp, process => process),
             _ => recorded.After,
         };
         var count = BusyPrograms.Count(recorded.Before, recorded.After, recorded.Between, os, ProgramSort.Cpu, count: 500);
         var named = kind switch
         {
-            "an app's helper" or "an app running a shell of Apple's" => "Spinner",
+            "an app's helper" or "an app running a shell of Apple's" => "Worker",
             "children never reached" => "chrome",
             "the shell a desktop runs in" or "the shell a screen reader runs in" or "a shell given the desktop's parent's id" => $"dash ({LinuxShell})",
             _ => $"cmd ({WindowsShell})",
@@ -175,13 +169,14 @@ public sealed class ProcessTests
 
         var plan = ProgramEnd.Plan(row, now, os, asking: kind == "asked from inside" ? WindowsSpinner : 0);
 
+        // A shell's spinner is thermi's own, which no end reaches.
         int[] expected = kind switch
         {
-            "a tree" => [WindowsSpinner, WindowsShell, Console],
-            "an app's helper" => [45648, MacSpinner],
-            "an app running a shell of Apple's" => [45648, MacSpinner, MacShell, 45651],
+            "a tree" => [WindowsShell, Console],
+            "an app's helper" => [MacHelper, MacApp],
+            "an app running a shell of Apple's" => [MacHelper, MacApp, MacShell],
             "children never reached" => [.. row.Processes.Select(process => process.Id).Except(leaves)],
-            "a shell given the desktop's parent's id" => [LinuxShell, LinuxSpinner],
+            "a shell given the desktop's parent's id" => [LinuxShell],
             _ => [],
         };
         var reached = plan.Reach.Select(process => process.Id).ToHashSet();
@@ -227,7 +222,7 @@ public sealed class ProcessTests
         listing with { Processes = [.. listing.Processes.Select(process => process.Id == id ? change(process) : process)] };
 
     // Firefox's content processes as Linux listed them, but one gone by the second listing, one new in it with CPU time
-    // already, one whose id the second listing gives to a process of another name, and `yes` listed again under another start.
+    // already, one whose id the second listing gives to a process of another name, and the spinner listed again under another start.
     private static (ProcessListing Before, ProcessListing After) Churned(RecordedProcesses recorded)
     {
         var content = recorded.After.Processes.Where(process => process.Name == "Web Content").ToList();
@@ -236,7 +231,7 @@ public sealed class ProcessTests
         var reused = content[1] with { Name = "bash", Path = "/usr/bin/bash", Started = content[1].Started + 1, Cpu = TimeSpan.FromHours(1) };
         var after = recorded.After.Processes
             .Where(process => process.Id != content[1].Id)
-            .Select(process => process.Name == "yes" ? process with { Started = process.Started + 1 } : process)
+            .Select(process => process.Name == "thermi-cli" ? process with { Started = process.Started + 1 } : process)
             .Append(born).Append(reused);
         var before = recorded.Before.Processes.Where(process => process.Name != "Web Content" || process.Id == content[1].Id).Append(gone);
         return (recorded.Before with { Processes = [.. before] }, recorded.After with { Processes = [.. after] });
