@@ -86,3 +86,8 @@ Thread32Next
 OpenThread
 SuspendThread
 ResumeThread
+// When a child ended, as Windows tells it, whatever the test process was doing then
+GetProcessTimes
+// Whether a deaf child's pipe to its host closed, by a write of nothing
+GetStdHandle
+WriteFile

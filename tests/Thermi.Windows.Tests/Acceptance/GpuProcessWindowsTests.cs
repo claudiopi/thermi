@@ -104,11 +104,14 @@ public sealed class GpuProcessWindowsTests
 
         fourth.Tell("ask");
         using var fifth = await rig.NextChildAsync();
+        // Held from now, so Windows still tells when it ended once it did.
+        using var deaf = Process.GetProcessById(fourth.Id);
+        _ = deaf.SafeHandle;
         fourth.Tell("deaf");
         fifth.Tell("free");
-        var replaced = Now;
-        Assert.True(ChildProcesses.Exits(fourth.Id, TimeSpan.FromSeconds(10)), "The deaf child was not ended.");
-        var gone = TimeProvider.System.GetElapsedTime(replaced);
+        var replaced = TimeProvider.System.GetUtcNow();
+        Assert.True(deaf.WaitForExit(TimeSpan.FromSeconds(10)), "The deaf child was not ended.");
+        var gone = ChildProcesses.EndOf(deaf) - replaced;
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the deaf child's end");
 
         fifth.Tell("deaf");
