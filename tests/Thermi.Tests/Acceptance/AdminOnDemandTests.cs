@@ -281,6 +281,18 @@ public sealed class AdminOnDemandTests
         Assert.Equal(2, all.Count(element => element.Name.LocalName == "ComponentRef" && (string?)element.Attribute("Id") == "Updates"));
     }
 
+    // Either MSI lays down every file of the version it ships, even one older than the install before's: Windows' installer
+    // keeps a newer file in place by default, which the upgrade's removal of that install then takes away.
+    [Fact]
+    public void AnMsiReplacesEveryFileWhateverItsVersion()
+    {
+        var wix = XDocument.Load(Path.Combine(Root(), "src", "Thermi.Installer", "Package.wxs"));
+
+        var mode = wix.Descendants().Single(element => element.Name.LocalName == "Property" && (string?)element.Attribute("Id") == "REINSTALLMODE");
+
+        Assert.Equal(("Package", "amus"), (mode.Parent?.Name.LocalName, (string?)mode.Attribute("Value")));
+    }
+
     // The machine's overlay finds the per-user product to remove by the UpgradeCode the per-user MSI is built with.
     [Fact]
     public void ThePerUserMsiCarriesTheUpgradeCodeItIsRemovedBy()
