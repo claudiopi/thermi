@@ -43,7 +43,8 @@ public sealed class SigningTests : IDisposable
         await using var pc = new UpdatePc();
         var version = Lay(Path.Combine(_folder, "version"));
 
-        var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' ''");
+        var (signed, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; Protect-Version '{version}' '{signer.Sha256}' '' '{Path.Combine(_folder, "cache")}'");
         Assert.True(signed == 0, said);
         Assert.True(Authenticode.SignedBy(Path.Combine(version, "launchers", "thermi.exe"), [signer.Sha256]));
         Assert.Equal(Authenticode.Signer(Runtime), Authenticode.Signer(Path.Combine(version, "coreclr.dll")));
@@ -56,30 +57,45 @@ public sealed class SigningTests : IDisposable
         Assert.Equal(!pinned, pc.Events.Any(said => said.Message.Contains("is not signed by thermi's certificate", StringComparison.Ordinal)));
     }
 
-    // Each signature spends Certum's quota: a file signed before, the same bytes, is put back from the signing account's
-    // copies rather than signed again, and one whose bytes changed is left to sign.
+    // Each signature spends Certum's quota: a version's files signed before, the same bytes, are put back from the signing
+    // account's copies, and its catalog alone is signed again; a file whose bytes changed is signed, and so is every file
+    // when the copies are another certificate's. A signtool of the test's own says what it signs, then signs it.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AFileSignedBeforeIsPutBackRatherThanSignedAgain(bool changed)
+    [InlineData("the same", false)]
+    [InlineData("changed", true)]
+    [InlineData("another signer's", true)]
+    public async Task AFileSignedBeforeIsPutBackRatherThanSignedAgain(string second, bool signsTheProgram)
     {
         Assert.SkipUnless(CanTrustARoot, TrustTakesAnAdministrator);
         using var signer = new TestSigner();
+        using var other = second == "another signer's" ? new TestSigner() : null;
         var cache = Path.Combine(_folder, "cache");
         var first = Lay(Path.Combine(_folder, "first"));
         var (signed, said) = await PowerShellAsync($". '{Scripts}/signing.ps1'; Protect-Version '{first}' '{signer.Sha256}' '' '{cache}'");
         Assert.True(signed == 0, said);
-        var program = Path.Combine(Lay(Path.Combine(_folder, "second")), "thermi.exe");
-        if (changed)
+        var version = Lay(Path.Combine(_folder, "second"));
+        if (second == "changed")
         {
-            await File.AppendAllBytesAsync(program, [0], TestContext.Current.CancellationToken);
+            await File.AppendAllBytesAsync(Path.Combine(version, "thermi.exe"), [0], TestContext.Current.CancellationToken);
         }
 
-        var (_, left) = await PowerShellAsync(
-            $". '{Scripts}/signing.ps1'; [Console]::Error.Write((Restore-Signed '{program}' '{signer.Sha256}' '{cache}') -join ',')");
+        var log = Path.Combine(_folder, "signed.txt");
+        var signtool = Path.Combine(_folder, "signtool.cmd");
+        await File.WriteAllLinesAsync(signtool, ["@echo off", $"echo %* >> \"{log}\"", "\"%THERMI_SIGNTOOL%\" %*"], TestContext.Current.CancellationToken);
 
-        Assert.Equal(changed ? program : "", left);
-        Assert.Equal(!changed, Authenticode.SignedBy(program, [signer.Sha256]));
+        (signed, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; $env:THERMI_SIGNTOOL = Get-SignTool; function Get-SignTool {{ '{signtool}' }}; " +
+            $"Protect-Version '{version}' '{(other ?? signer).Sha256}' '' '{cache}'");
+
+        Assert.True(signed == 0, said);
+        var names = (await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken))
+            .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => Path.GetExtension(word) is ".exe" or ".dll" or ".cat")
+            .Select(word => Path.GetRelativePath(version, word))
+            .ToList();
+        Assert.Contains("thermi.cat", names);
+        Assert.Equal(signsTheProgram, names.Contains("thermi.exe"));
+        Assert.Equal(second == "the same", names.SequenceEqual(["thermi.cat"]));
     }
 
     // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.

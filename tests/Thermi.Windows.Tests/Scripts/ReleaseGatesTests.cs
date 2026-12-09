@@ -76,7 +76,7 @@ public sealed class ReleaseGatesTests : IDisposable
         "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=8;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=true",
         "lever=none builds=false publishes=false levers=false")]
     [InlineData(
-        "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=a1;WINDOWS=true;MAC=true;LINUX=false",
+        "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=false",
         "windows=true mac=true linux=false lever=refresh channel= levers=true")]
     [InlineData(
         "EVENT=push;TAG=v0.9.9;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=true",
@@ -97,6 +97,29 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.True(code == (plan is null ? 1 : 0), planned);
         Assert.Equal(plan is null, planned is null);
         Assert.Empty((plan?.Split(' ') ?? []).Except(planned?.Split(' ') ?? [], StringComparer.Ordinal));
+    }
+
+    // The commit published last, from GitHub's answers: the newest run whose publish or linux job passed, whatever else of
+    // it failed, a tag's run's called workflow too; and none when no run published.
+    [Theory]
+    [InlineData(
+        """{ "1": [{ "name": "publish", "conclusion": "success" }, { "name": "zip (x64)", "conclusion": "failure" }], """ +
+        """ "2": [{ "name": "publish", "conclusion": "failure" }] }""",
+        "a1")]
+    [InlineData("""{ "1": [{ "name": "publish", "conclusion": "success" }], "2": [{ "name": "channels / linux", "conclusion": "success" }] }""", "b2")]
+    [InlineData("""{ "1": [{ "name": "lever", "conclusion": "success" }], "2": [{ "name": "build (x64)", "conclusion": "success" }] }""", "")]
+    public async Task TheCommitPublishedLastIsTheNewestRunsThatPublished(string jobs, string sha)
+    {
+        const string Runs = """[{ "id": 2, "head_sha": "b2", "created_at": "2026-12-09T06:41:00Z" }, """ +
+            """{ "id": 1, "head_sha": "a1", "created_at": "2026-12-08T06:41:00Z" }]""";
+        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "last-published.ps1");
+        var step = $". '{script}'; $jobs = '{jobs}' | ConvertFrom-Json -AsHashtable; " +
+            $"[Console]::Error.Write((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}))";
+
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", step], TimeSpan.FromMinutes(1));
+
+        Assert.True(code == 0, said);
+        Assert.Equal(sha, said);
     }
 
     // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other

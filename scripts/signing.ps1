@@ -46,13 +46,14 @@ function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp =
 # as well read the seed beside it.
 $SignedCache = Join-Path $env:LOCALAPPDATA 'thermi-signing\signed'
 
-# Puts back, in place of each of $Files, the copy $Cache keeps of the same bytes signed with the certificate $Sha256 names,
-# valid still, and returns the files it had none of, which are left to sign. Copies no one used in 30 days go.
-function Restore-Signed([string[]]$Files, [string]$Sha256, [string]$Cache = $SignedCache) {
+# Puts back, in place of each of $Files, the copy $Cache keeps of the same bytes, by their hash in $Hashes, signed with the
+# certificate $Sha256 names, valid still, and returns the files it had none of, which are left to sign. Copies no one used
+# in 30 days go.
+function Restore-Signed([string[]]$Files, [hashtable]$Hashes, [string]$Sha256, [string]$Cache = $SignedCache) {
     New-Item $Cache -ItemType Directory -Force | Out-Null
     Get-ChildItem $Cache -File | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item
     foreach ($file in $Files) {
-        $kept = Join-Path $Cache "$((Get-FileHash $file -Algorithm SHA256).Hash)$([IO.Path]::GetExtension($file))"
+        $kept = Join-Path $Cache "$($Hashes[$file])$([IO.Path]::GetExtension($file))"
         $signature = (Test-Path $kept) ? (Get-AuthenticodeSignature $kept) : $null
         if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.GetCertHashString('SHA256') -eq $Sha256) {
             Copy-Item $kept $file -Force
@@ -77,7 +78,7 @@ function Protect-Version([string]$Folder, [string]$Sha256, [string]$Timestamp = 
     $unsigned = @($programs | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' }).FullName
     $hashes = @{}
     foreach ($file in $unsigned) { $hashes[$file] = (Get-FileHash $file -Algorithm SHA256).Hash }
-    $left = @(Restore-Signed $unsigned $Sha256 $Cache)
+    $left = @(Restore-Signed $unsigned $hashes $Sha256 $Cache)
     if ($left) {
         Invoke-SignTool $left $Sha256 $Timestamp
         Save-Signed $left $hashes $Cache
