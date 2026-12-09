@@ -30,22 +30,15 @@ public sealed class HeapSweepTests
         var table = new ConditionalWeakTable<object, object>();
         using var sweep = new HeapSweep(time);
 
-        Settle();
+        // What the tests before this one left, and the finalizers they queued, are freed first, so the sweeps freeing them
+        // hide no growth of this one's.
+        HeapSweep.Sweep();
         Seconds(150, time, table);
         var before = HeldAfterYoung();
         Seconds(3600, time, table);
         var after = HeldAfterYoung();
 
         Assert.True(after - before < Slack, $"The heap's objects grew from {before / 1024} KB to {after / 1024} KB in an hour.");
-    }
-
-    // What the tests before this one left, and the finalizers they queued, are freed first, so the sweeps freeing them hide no
-    // growth of this one's.
-    private static void Settle()
-    {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
     }
 
     private static void Seconds(int seconds, FakeTimeProvider time, ConditionalWeakTable<object, object> table)
