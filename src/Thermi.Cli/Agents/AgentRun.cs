@@ -38,8 +38,8 @@ internal static partial class AgentRun
                 await console.Error.FlushAsync();
             }
 
-            // An end logs its own refusal, as it does from the MCP server.
-            if (reply.Exit != AgentExit.Done && (request.Verb, reply.Exit) != (AgentVerb.End, AgentExit.Refused))
+            // An end and a fans full log their own refusals, as they do from the MCP server.
+            if (reply.Exit != AgentExit.Done && !(request.Verb is AgentVerb.End or AgentVerb.FansFull && reply.Exit == AgentExit.Refused))
             {
                 Ended(environment.Log, request.Verb, reply.Exit, reply.Error);
             }

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Fans;
 using Thermi.Core.Frames;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -104,6 +105,63 @@ public sealed record FinderAnswer(FanFinderOutcome? Outcome, bool Used)
 public sealed record StartAnswer(bool On, bool Overlay)
 {
     public int Schema { get; init; } = AgentSchema.Current;
+}
+
+/// <summary>
+/// <c>fans</c>: whether fan control is on, the known fan program every fan is given back to while it runs, and every fan as
+/// the service answers it; on a Mac, each fan the sensors read, which thermi never sets there.
+/// </summary>
+public sealed record FansAnswer(bool On, IReadOnlyList<FanViewFan> Fans)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    public string? Program { get; init; }
+
+    /// <summary>The controls a crashed run left that the board no longer shows, each as that run left it until the PC restarts.</summary>
+    public IReadOnlyList<string>? Lost { get; init; }
+
+    public static FansAnswer Of(FanView view) => new(view.On, view.Fans) { Program = view.Program, Lost = view.Lost.Count > 0 ? view.Lost : null };
+
+    /// <summary>A Mac's fans, by their speeds in <paramref name="snapshot"/>, offered to no one.</summary>
+    public static FansAnswer Mac(Snapshot snapshot) => new(
+        On: false,
+        [.. snapshot.Sensors.Where(sensor => sensor.Type == "Fan").Select(fan => new FanViewFan(fan.Id, fan.Name)
+        {
+            Speed = SensorMap.ReadingOf(fan)?.Usable,
+            Refusal = FanRefusal.Mac,
+        })]);
+}
+
+/// <summary>
+/// <c>fans full</c>: every held fan, by its control's id, at 100 % for <see cref="Minutes"/>, until <see cref="Until"/>, then
+/// back to its choice; or refused with its refusal's key, as "Refusal.FansOff", and the refusal in English.
+/// </summary>
+public sealed record FansFullAnswer(bool Done)
+{
+    public int Schema { get; init; } = AgentSchema.Current;
+
+    public int? Minutes { get; init; }
+
+    public DateTimeOffset? Until { get; init; }
+
+    public IReadOnlyList<string>? Fans { get; init; }
+
+    public string? Refusal { get; init; }
+
+    public string? Message { get; init; }
+
+    /// <summary>What a fans full made of <paramref name="view"/>, the service's answer to it, from <paramref name="now"/>.</summary>
+    public static FansFullAnswer Made(FanView view, int minutes, DateTimeOffset now) => new(Done: true)
+    {
+        Minutes = minutes,
+        Until = now.AddMinutes(minutes),
+        Fans = [.. view.Fans.Where(fan => fan.State is FanState.Held or FanState.HeldWithChip or FanState.Checking).Select(fan => fan.Id)],
+    };
+
+    public static FansFullAnswer Refused(Refusal refusal) => new(Done: false) { Refusal = Texts.Key(refusal), Message = Texts.English.Of(refusal) };
+
+    /// <summary>A fans full as the agents' log keeps it, which the window lists among the agents' last changes.</summary>
+    public static string Said(int minutes) => $"every held fan at 100 % for {minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)} minutes";
 }
 
 public static class AgentViews
