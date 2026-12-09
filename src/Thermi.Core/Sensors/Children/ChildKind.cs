@@ -16,13 +16,15 @@ namespace Thermi.Core.Sensors.Children;
 public sealed record ChildKind(DeviceKind Takes, int MaxLength, TimeSpan FirstLine, TimeSpan Quiet, bool Stamped, int SilenceRests)
 {
     /// <summary>
-    /// The GPUs' child: opening a GPU or a rescan takes seconds, never the read limit, and a GPU's read rests in the child
-    /// with no line missed.
+    /// The GPUs' child: about 14 KB an NVIDIA card with LibreHardwareMonitor 0.9.7's temperatures, so five cards pass 64 KB
+    /// (docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md); opening a GPU or a rescan takes seconds, never the
+    /// read limit, and a GPU's read rests in the child with no line missed.
     /// </summary>
-    public static ChildKind Gpus { get; } = new(DeviceKind.Gpu, 64 * 1024, Pipe.SnapshotBroadcast.ReadLimit, TimeSpan.FromSeconds(10), false, 10);
+    public static ChildKind Gpus { get; } = new(DeviceKind.Gpu, 192 * 1024, Pipe.SnapshotBroadcast.ReadLimit, TimeSpan.FromSeconds(10), false, 10);
 
     /// <summary>
-    /// The CPU's child: about half a KB a thread, so a 96-core CPU passes 64 KB; and past its own read limit, 60 s, it ends
+    /// The CPU's child: about half a KB a thread, so a 96-core CPU passes 64 KB, and 0.9.7's a 192-core one's in 256 KB; and
+    /// past its own read limit, 60 s, it ends
     /// itself first, so only a child whose lines stopped too is ended here.
     /// </summary>
     public static ChildKind Cpu { get; } = new(DeviceKind.Cpu, 256 * 1024, TimeSpan.FromSeconds(70), TimeSpan.FromSeconds(70), true, 4);

@@ -54,7 +54,7 @@ internal sealed class LogPc : IDisposable
 
     /// <summary>The host's environment on this PC, whose sensors fail to open with <paramref name="failure"/>, or never open.</summary>
     public SensorHostEnvironment Environment(Exception? failure = null) =>
-        new((_, _, _) => throw failure ?? new InvalidOperationException("No test opens the sensors here."), Clock, TextWriter.Null, Error, Events)
+        new((_, _, _, _) => throw failure ?? new InvalidOperationException("No test opens the sensors here."), Clock, TextWriter.Null, Error, Events)
         {
             Machine = new MachineSetup(Root, Access, System),
             Raised = true,

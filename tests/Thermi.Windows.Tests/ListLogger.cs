@@ -10,7 +10,11 @@ internal sealed class ListLogger(LogLevel minimum = LogLevel.Information) : ILog
 {
     private readonly List<Entry> _entries = [];
 
-    public sealed record Entry(LogLevel Level, string Message, Exception? Error);
+    public sealed record Entry(LogLevel Level, string Message, Exception? Error)
+    {
+        /// <summary>The event, as its <c>[LoggerMessage]</c> method names it.</summary>
+        public string? Event { get; init; }
+    }
 
     /// <summary>What it was told so far, oldest first.</summary>
     public IReadOnlyList<Entry> Entries
@@ -38,7 +42,7 @@ internal sealed class ListLogger(LogLevel minimum = LogLevel.Information) : ILog
 
         lock (_entries)
         {
-            _entries.Add(new Entry(logLevel, formatter(state, exception), exception));
+            _entries.Add(new Entry(logLevel, formatter(state, exception), exception) { Event = eventId.Name });
         }
     }
 }

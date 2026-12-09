@@ -52,6 +52,16 @@ public sealed record FansFile
     public FansFile Held(string control, FanMark mark) =>
         With(control, fan => fan.Held is null ? fan with { Held = mark } : fan);
 
+    /// <summary>
+    /// The file with what LibreHardwareMonitor saved at a held fan's first write kept in its mark, once: a later run's, as one
+    /// that reads a Gigabyte controller off after a crash, never replaces the first's.
+    /// </summary>
+    public FansFile Saved(string control, IReadOnlyDictionary<string, JsonElement> saved) =>
+        With(control, fan => fan.Held is { Saved: null } mark ? fan with { Held = mark with { Saved = saved } } : fan);
+
+    /// <summary>The file with a fan's choice, as a person or an agent set it.</summary>
+    public FansFile Chose(string control, FanChoice choice) => With(control, fan => fan with { Choice = choice });
+
     /// <summary>The file with a fan's mark cleared, once it is given back.</summary>
     public FansFile GivenBack(string control) => With(control, fan => fan with { Held = null });
 

@@ -8,6 +8,8 @@ using Thermi.Core.Sensors.Children;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Frames;
 using Thermi.Sensors.Windows.Children;
+using Thermi.Sensors.Windows.Fans;
+using Thermi.Sensors.Windows.Fans.Host;
 using Thermi.Sensors.Windows.Install;
 using Thermi.Sensors.Windows.Logging;
 using Thermi.Sensors.Windows.Pipe;
@@ -98,23 +100,27 @@ internal static class Program
         ISensorSource source, SensorHostEnvironment environment, HostLog log, bool service, CancellationToken stop)
     {
         using var framed = Framed(source, environment, log.Warns());
-        var read = (ISensorSource?)framed ?? source;
+        var read = new SharedRead(((ISensorSource?)framed ?? source).ReadAsync, environment.Time);
         using var server = new SensorPipeServer(read.ReadAsync, environment.Time, environment.PipeName)
         {
             Squatted = () => Squatted(environment, log),
         };
         if (service)
         {
-            return RunService(server, source, environment, log);
+            using var fans = FanHost.Open(source, read.ReadAsync, environment, log);
+            return RunService(server, fans, read, environment, log);
         }
 
         await ServeAsync(server, environment.Out, stop);
         return 0;
     }
 
-    // The updater runs beside the server and only in an installed layout; it never stops the service, whatever it meets.
-    private static int RunService(SensorPipeServer server, ISensorSource source, SensorHostEnvironment environment, ILogger log)
+    // The updater runs beside the server and only in an installed layout; it never stops the service, whatever it meets. The
+    // fans' way back from a crashed run is taken before the first read opens anything else, and every fan goes back before
+    // an unhandled exception ends the process.
+    private static int RunService(SensorPipeServer server, FanControl? fans, SharedRead read, SensorHostEnvironment environment, ILogger log)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, failed) => fans?.Failed(failed.ExceptionObject);
         var build = UpdateBuild.Of(typeof(Program).Assembly);
         var folder = InstallFolder.Of(AppContext.BaseDirectory, build.Version);
         if (build.Built && folder is null)
@@ -124,21 +130,31 @@ internal static class Program
         }
 
         using var client = new ManifestClient(environment.Time);
-        using var updater = folder is null ? null : new Updater(build, folder, client, environment.Time, log.Say);
+        using var updater = folder is null ? null : new Updater(build, folder, client, environment.Time, log.Say)
+        {
+            Switching = fans is null ? null : fans.Switching,
+        };
         using var service = new SensorService(
-            stop =>
+            async stop =>
             {
+                if (fans is not null)
+                {
+                    await FanHost.StartAsync(fans, stop);
+                }
+
                 _ = updater?.RunAsync(stop);
-                return server.RunAsync(stop);
+                await Task.WhenAll(server.RunAsync(stop), fans is null ? Task.CompletedTask : FanHost.RunAsync(fans, environment.Time, log, stop));
             },
             error => log.Said(LogLevel.Error, error.ToString()),
             resumed: () =>
             {
-                _ = source.ReadAsync(CancellationToken.None);
+                _ = read.ReadAsync(CancellationToken.None);
                 updater?.Resumed();
+                fans?.Resumed();
             })
         {
             Updates = updater,
+            Fans = fans,
         };
         ServiceBase.Run(service);
         return service.ExitCode;
@@ -222,6 +238,7 @@ internal static class Program
     private static async Task<int> DumpAsync(SensorHostEnvironment environment, SensorDump dump)
     {
         using var source = environment.Open(
+            environment.Error.WriteLine,
             (device, took, failed) => environment.Error.WriteLine(HostSensorSource.Slow(device, took, HostSensorSource.Failure(failed))),
             dump.Seconds is null ? Timeout.InfiniteTimeSpan : DeviceUpdates.Patience,
             true);
