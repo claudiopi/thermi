@@ -79,7 +79,8 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
         { Refused: { } refused } =>
             $"thermi's sensor service refused thermi-cli's message as {refused}: reinstall thermi, so both are of one version.",
         _ =>
-            "thermi's sensor service answered for the fans with what thermi-cli cannot read, malformed or too large: reinstall thermi, so both are of one version.",
+            "thermi's sensor service answered for the fans with what thermi-cli cannot read, malformed or too large: "
+            + "reinstall thermi, so both are of one version.",
     };
 
     private AgentReply Refused(Refusal refusal)
