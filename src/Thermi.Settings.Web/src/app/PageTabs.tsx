@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { Icon, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
 import { pageTabs } from './pages';
 
@@ -7,10 +8,12 @@ export interface PageTabsProps {
   page: string;
   /** Opens a page, and with `into` puts the focus in it once it shows. */
   onPick: (key: string, into?: boolean) => void;
+  /** Whether the row has room for the tabs' names; without, each shows its icon, its name in a tooltip. */
+  named: boolean;
 }
 
 /** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
-export function PageTabs({ page, onPick }: PageTabsProps) {
+export function PageTabs({ page, onPick, named }: PageTabsProps) {
   const t = useText();
   const stop = pageTabs.some((tab) => tab.key === page) ? page : pageTabs[0]?.key;
   const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -35,7 +38,7 @@ export function PageTabs({ page, onPick }: PageTabsProps) {
     <div className="t-tabs" role="tablist" aria-label={t('UiText.Pages')}>
       {pageTabs.map((tab, index) => {
         const name = t(tab.name);
-        return (
+        const button = (
           <button
             key={tab.key}
             type="button"
@@ -51,10 +54,18 @@ export function PageTabs({ page, onPick }: PageTabsProps) {
             }}
             onKeyDown={(event) => keyDown(event, index)}
           >
+            <Icon name={tab.icon} className="t-tab-icon" />
             <span className="t-tab-name" data-name={name}>
               {name}
             </span>
           </button>
+        );
+        return named ? (
+          button
+        ) : (
+          <Tooltip key={tab.key} text={name}>
+            {button}
+          </Tooltip>
         );
       })}
     </div>

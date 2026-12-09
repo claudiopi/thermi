@@ -1,3 +1,4 @@
+import type { IconName } from '../kit';
 import type { TextKey } from '../texts/Texts';
 
 /** The Overlays tab's key: its page is the list beside what the list selects. */
@@ -13,12 +14,14 @@ export const processesKey = 'processes';
 export interface PageTab {
   key: string;
   name: TextKey;
+  /** What the tab shows alone where the title row has no room for its name. */
+  icon: IconName;
 }
 
 /** The title row's tabs. A new page joins here, and the pane draws it by its key. */
 export const pageTabs: readonly PageTab[] = [
-  { key: overlaysPage, name: 'UiText.OverlaysPage' },
-  { key: processesKey, name: 'ProcessText.ProcessesTab' },
+  { key: overlaysPage, name: 'UiText.OverlaysPage', icon: 'monitor' },
+  { key: processesKey, name: 'ProcessText.ProcessesTab', icon: 'processes' },
 ];
 
 /** The page a selection shows: Settings, a tab's own page, or Overlays for a row of the list. */
