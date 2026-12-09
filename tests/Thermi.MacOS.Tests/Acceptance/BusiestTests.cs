@@ -60,7 +60,7 @@ public sealed class BusiestTests
     // the spinner's "End".
     private static async Task ThePageListsAndEndsTheSpinnerAsync(OwnSession session, CancellationToken cancel)
     {
-        using var spinner = await Spinner.StartAsync(session, cancel);
+        using var spinner = await session.StartSpinnerAsync(cancel);
         var clock = new FakeTimeProvider();
         var page = new WindowProcesses(new OwnProcesses(new MacProcesses()), clock, NullLogger.Instance);
 
