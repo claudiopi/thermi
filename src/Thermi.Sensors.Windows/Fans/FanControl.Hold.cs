@@ -21,7 +21,7 @@ internal sealed partial class FanControl
         Reopen();
         WriteFull();
         RetryBoards();
-        if (!Active() && _calibration is null && _toCalibrate.Count == 0)
+        if (!Active() && _calibrations.Idle)
         {
             return;
         }
@@ -55,19 +55,13 @@ internal sealed partial class FanControl
         var paused = Paused();
         var setups = new List<FanSetup>();
         var headers = _board!.Headers.Where(header =>
-            _offers[header.Control].Offered && header.Control != _calibration?.Control && !_boards.ContainsKey(header.Chip));
+            _offers[header.Control].Offered && header.Control != _calibrations.Current?.Control && !_boards.ContainsKey(header.Chip));
         foreach (var header in headers)
         {
             var entry = _file.Find(header.Control) ?? new FanEntry(header.Control);
-            var calibrated = entry.Calibration is { Offered: true } calibration && calibration.Chip == header.Chip && calibration.Board == _board.Name;
-            var choice = !_on || !calibrated || paused ? FanChoice.Auto
-                : full && entry.Choice.Mode != FanMode.Auto ? new FanChoice { Mode = FanMode.Fixed, Duty = 100 }
-                : entry.Choice;
-            setups.Add(new FanSetup(header.Control, choice)
+            setups.Add(FanSetup.Of(entry, _on && !paused, header.Chip, _board.Name, full) with
             {
-                Calibration = entry.Calibration,
                 Together = _offers[header.Control].Together ? _board.Maker : null,
-                Stalled = entry.Stalled,
                 CanGiveBack = !_crashed.Contains(header.Control) && !Calibrates(header),
             });
         }
@@ -159,8 +153,7 @@ internal sealed partial class FanControl
     // False where the bus was held past its wait, so nothing was given back.
     private bool GiveBackAll(string why)
     {
-        _calibration = null;
-        _toCalibrate.Clear();
+        _calibrations.Clear();
         if (_board is null || _held.Count + _crashed.Count == 0)
         {
             return true;

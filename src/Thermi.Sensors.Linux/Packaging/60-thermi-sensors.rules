@@ -1,3 +1,8 @@
 # The CPU's energy counters, which the kernel lets only root read since a side channel was found in them: readable by
 # thermi's sensors' group too, and no one else, for the CPU's power. Its value is only how much energy the package used.
 SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="/usr/bin/chgrp thermi /sys%p/energy_uj", RUN+="/usr/bin/chmod 0440 /sys%p/energy_uj"
+# The fans' pwm files of the drivers Core's allow list names on Linux, FanChips' entries: writable by thermi's sensors'
+# group too, which sets them only while an administrator turned fan control on, each fan within its limits. The service
+# offers a fan only once its own checks pass too, as its driver's taint and parameters
+# (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+SUBSYSTEM=="hwmon", DRIVERS=="nct6775|it87", RUN+="/bin/sh -c 'cd /sys%p && for f in pwm[0-9] pwm[0-9][0-9] pwm[0-9]_enable pwm[0-9][0-9]_enable; do [ -e $$f ] || continue; /usr/bin/chgrp thermi $$f && /usr/bin/chmod g+w $$f; done'"

@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Thermi.Core.Bridge;
+using Thermi.Core.Fans;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
 
@@ -56,6 +58,18 @@ public sealed partial class RepoRulesTests
         Assert.Contains("\"`$programs = ", Read("scripts", "install.ps1"), StringComparison.Ordinal);
         Assert.Contains($"foreach ($program in {programs})", Read("scripts", "publish.ps1"), StringComparison.Ordinal);
         Assert.Empty(listed);
+    }
+
+    // The Linux package's udev rule gives the service's group the pwm files of the drivers Core's allow list offers on
+    // Linux, those alone, so a chip Core refuses is one the service cannot write either.
+    [Fact]
+    public void TheUdevRuleGivesThePwmFilesOfTheAllowedDriversAlone()
+    {
+        var rule = Read("src", "Thermi.Sensors.Linux", "Packaging", "60-thermi-sensors.rules");
+        var drivers = Regex.Match(rule, "SUBSYSTEM==\"hwmon\", DRIVERS==\"(?<drivers>[^\"]+)\"", RegexOptions.None, TimeSpan.FromSeconds(1))
+            .Groups["drivers"].Value;
+
+        Assert.Equal(FanChips.Default.Rules(HostOs.Linux).Where(entry => entry.Never is null).Select(entry => entry.Chip), drivers.Split('|'));
     }
 
     private static string Read(params string[] path) => File.ReadAllText(Path.Combine([Root, .. path]));

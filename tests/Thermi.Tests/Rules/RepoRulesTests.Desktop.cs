@@ -216,4 +216,13 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex AsyncTest();
+
+    private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
+        .SelectMany(project => FilesUnder(project).Where(path => path.EndsWith(".cs", StringComparison.Ordinal)))
+        .SelectMany(path => File.ReadLines(path).Select((line, index) => (Line: line, Number: index + 1))
+            .Where(entry => GirCoreEvent().IsMatch(entry.Line))
+            .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
+
+    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex GirCoreEvent();
 }

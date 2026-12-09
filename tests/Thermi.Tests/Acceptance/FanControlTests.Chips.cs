@@ -34,7 +34,7 @@ public sealed partial class FanControlTests
             "linux" =>
             [
                 ("nct6775", Offered), ("nvidia", FanRefusal.NvidiaOnLinux), ("asus-ec", FanRefusal.EmbeddedController),
-                ("amdgpu", FanRefusal.IgnoresItsDuty), ("amdgpu-read-back", Offered),
+                ("amdgpu", FanRefusal.NotOnAllowList),
             ],
             "gigabyte-ite" => [("pinned", Together), ("next", FanRefusal.LibraryVersion), ("not-gigabyte", Offered)],
             "nct6687d" => [("0.9.6", FanRefusal.LibraryVersion), ("pinned", Offered)],
@@ -72,8 +72,7 @@ public sealed partial class FanControlTests
             ("windows", _) => Chip(intel, IntelControl, HostOs.Windows) with { Laptop = true },
             ("linux", "nct6775") => nuvoton,
             ("linux", "nvidia") => Chip(LinuxPc, "/gpu-nvidia/0/control/0", HostOs.Linux),
-            ("linux", "amdgpu") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 7800 XT") { Driver = "amdgpu", ReadBack = false },
-            ("linux", "amdgpu-read-back") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 6800") { Driver = "amdgpu", ReadBack = true },
+            ("linux", "amdgpu") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 6800") { Driver = "amdgpu", ReadBack = true },
             ("linux", _) => Chip(LinuxPc, "/asusec/platform/asus-ec-sensors/fan/0", HostOs.Linux),
             ("gigabyte-ite", "pinned") => ite with { Board = "Gigabyte" },
             ("gigabyte-ite", "next") => ite with { Board = "Gigabyte", Library = FanChips.Next },
