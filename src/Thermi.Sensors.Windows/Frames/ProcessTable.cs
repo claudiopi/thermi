@@ -178,21 +178,33 @@ internal sealed class HeldProcess(SafeFileHandle handle, ProcessFacts facts) : I
 /// <summary>Windows' list of every process, for one the service cannot open.</summary>
 internal static class ProcessList
 {
-    public static unsafe Dictionary<int, ProcessFacts> Take()
+    public static Dictionary<int, ProcessFacts> Take()
     {
         var known = new Dictionary<int, ProcessFacts>();
+        Each((id, parent, program) => known[id] = ProcessFacts.Of(parent, program));
+        return known;
+    }
+
+    /// <summary>Each process's program, by its file's name, for the known fan programs.</summary>
+    public static List<string> Names()
+    {
+        var names = new List<string>();
+        Each((_, _, program) => names.Add(program));
+        return names;
+    }
+
+    private static unsafe void Each(Action<int, int, string> found)
+    {
         using var snapshot = SensorPInvoke.CreateToolhelp32Snapshot_SafeHandle(CREATE_TOOLHELP_SNAPSHOT_FLAGS.TH32CS_SNAPPROCESS, 0);
         if (snapshot.IsInvalid)
         {
-            return known;
+            return;
         }
 
         var entry = new PROCESSENTRY32W { dwSize = (uint)sizeof(PROCESSENTRY32W) };
         for (var more = SensorPInvoke.Process32FirstW(snapshot, ref entry); more; more = SensorPInvoke.Process32NextW(snapshot, ref entry))
         {
-            known[(int)entry.th32ProcessID] = ProcessFacts.Of((int)entry.th32ParentProcessID, entry.szExeFile.ToString());
+            found((int)entry.th32ProcessID, (int)entry.th32ParentProcessID, entry.szExeFile.ToString());
         }
-
-        return known;
     }
 }

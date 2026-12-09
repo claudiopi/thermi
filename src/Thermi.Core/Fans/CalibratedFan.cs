@@ -10,9 +10,9 @@ public sealed record FanSpeed(double Duty, double Rpm);
 /// <summary>
 /// What a calibration found for a control: the fan whose speed follows it, or none, the duty that fan stopped at, the one it
 /// started from, its speeds and whether it is a pump; kept with the chip's and the board's names, so a calibration is asked
-/// for again when they change.
+/// for again when they change. A control no fan follows is written without its fan, so the fan reads back as optional.
 /// </summary>
-public sealed record CalibratedFan(string Control, string? Fan)
+public sealed record CalibratedFan(string Control, string? Fan = null)
 {
     /// <summary>A pump's mark, which a person sets on the calibration they have, so only a new calibration takes it off.</summary>
     public bool Pump { get; init; }

@@ -110,6 +110,15 @@ public sealed partial class FanControlTests
         {
             timeline?.Change?.Invoke(second);
             rules = second == timeline?.Restart ? new FanRules(board.Time) : rules;
+            if (second == timeline?.GaveBack)
+            {
+                rules.GaveBack();
+                foreach (var fan in fans.Where(fan => fan.CanGiveBack))
+                {
+                    board.Set(fan.Control, null);
+                }
+            }
+
             board.Time.Advance(Second);
             var decisions = rules.Step(timeline?.Silent?.Invoke(second) == true ? null : board.Read(), fans, timeline?.Running?.Invoke(second) ?? []);
             foreach (var decision in decisions)
@@ -130,8 +139,9 @@ public sealed partial class FanControlTests
 
     /// <summary>
     /// What happens to a board as the rules run: <see cref="Change"/> before each second's snapshot, which
-    /// <see cref="Silent"/> seconds never send, <see cref="Running"/> the programs that run, and the service restarted at
-    /// <see cref="Restart"/>, its rules new.
+    /// <see cref="Silent"/> seconds never send, <see cref="Running"/> the programs that run, the service restarted at
+    /// <see cref="Restart"/>, its rules new, and every fan that has a way back given back outside the steps at
+    /// <see cref="GaveBack"/>, as when they stall.
     /// </summary>
     private sealed record Timeline
     {
@@ -144,6 +154,8 @@ public sealed partial class FanControlTests
         public Func<int, string[]>? Running { get; init; }
 
         public int? Restart { get; init; }
+
+        public int? GaveBack { get; init; }
     }
 
     /// <summary>

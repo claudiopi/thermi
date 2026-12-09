@@ -106,7 +106,7 @@ internal sealed class UpdateThreads : IDisposable
             var thread = SensorPInvoke.GetCurrentThread();
             GROUP_AFFINITY before;
             var cores = SensorPInvoke.GetThreadGroupAffinity(thread, &before);
-            var (audio, joined) = JoinProAudio();
+            var (audio, joined) = ProAudio.Join();
             using var left = audio;
             bool raised = joined == MmcssJoin.Refused && SensorPInvoke.SetThreadPriority(thread, THREAD_PRIORITY.THREAD_PRIORITY_TIME_CRITICAL);
             try
@@ -127,24 +127,6 @@ internal sealed class UpdateThreads : IDisposable
             }
 
             return joined;
-        }
-
-        // A Windows without the scheduler's library cannot join it either. Should the critical level be refused, the class's
-        // own, 24, still beats a game's.
-        private static (AvRevertMmThreadCharacteristicsSafeHandle? Audio, MmcssJoin Joined) JoinProAudio()
-        {
-            try
-            {
-                uint index = 0;
-                var audio = SensorPInvoke.AvSetMmThreadCharacteristics("Pro Audio", ref index);
-                return audio.IsInvalid ? (audio, MmcssJoin.Refused)
-                    : SensorPInvoke.AvSetMmThreadPriority(audio, AVRT_PRIORITY.AVRT_PRIORITY_CRITICAL) ? (audio, MmcssJoin.Critical)
-                    : (audio, MmcssJoin.Class);
-            }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-            {
-                return (null, MmcssJoin.Refused);
-            }
         }
 
         private (Action Update, bool Pins, TaskCompletionSource Done)? Next()

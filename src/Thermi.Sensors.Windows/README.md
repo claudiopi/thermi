@@ -10,7 +10,10 @@ Fewer dependencies in a SYSTEM process is a security property, so its only loggi
 | `Children` | The host's children, which read the GPUs and the CPU apart: how a child starts and writes its lines, its reads, and the host's side, which starts, reads, replaces and ends each. |
 | `Gpus` | The GPUs read in `thermi-sensors --gpus`, so a driver's fault or reset ends only that process (`docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`). |
 | `Cpu` | The CPU read in `thermi-sensors --cpu`, so a read a game starves holds back only that process (`docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`). |
-| `Pipe` | The `thermi-sensors` pipe, whose clients it takes in and hands to Core's `SnapshotBroadcast`, which sends the whole snapshot once, then the values alone (`docs/adr/0012-sensor-pipe-catalog-once.md`). |
+| `Pipe` | The `thermi-sensors` pipe, whose clients it takes in and hands to Core's `SnapshotBroadcast`, which sends the whole snapshot once, then the values alone (`docs/adr/0012-sensor-pipe-catalog-once.md`); and the fans' pipe, `thermi-fans`. |
+| `Fans` | The fans the service sets in a machine install, when an administrator turned fan control on: Core's rules each second on their own thread, a second thread that gives them back when the first stalls, every way out, the marks in `fans.json` and the way back after a crash (`docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md`). |
+| `Fans/Host` | How the service runs its fans: its two threads, the pipe beside them, this boot's id, and the fan programs it looks for. |
+| `Fans/Board` | The board's headers as LibreHardwareMonitor controls them, its bus mutex, and a Gigabyte board's saved state, read and written back by reflection. |
 | `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes and About's "Turn on updates". |
 | `Frames` | The frames games present, from ETW (`docs/adr/0014-frames-from-etw.md`). |
 | `Updates` | The updater and the watchdog that switches versions and rolls back (`docs/adr/0008-updates.md`). |
@@ -21,7 +24,7 @@ Fewer dependencies in a SYSTEM process is a security property, so its only loggi
 Entry points worth knowing:
 
 - `Program.cs` reads the arguments and runs the service, a console, a dump, a watchdog, an install, or the GPUs' or the CPU's process.
-- `Reading/LhmSensorSource.cs`, `Gpus/LhmGpus.cs` and `Cpu/LhmCpu.cs` are the only classes that talk to LibreHardwareMonitor: the host's own devices, and the GPUs and the CPU in their own processes. `Gpus/NvidiaPowerTopology.cs` reaches into the library only to leave out NVIDIA's costliest read, `Gpus/NvidiaLoop.cs` only to stop its NVIDIA loop, and `Reading/DriveMedia.cs` only to read how DiskInfoToolkit reads a drive, each by reflection.
+- `Reading/LhmSensorSource.cs`, `Gpus/LhmGpus.cs` and `Cpu/LhmCpu.cs` are the only classes that open LibreHardwareMonitor and read it: the host's own devices, and the GPUs and the CPU in their own processes. `Gpus/NvidiaPowerTopology.cs` reaches into the library only to leave out NVIDIA's costliest read, `Gpus/NvidiaLoop.cs` only to stop its NVIDIA loop, and `Reading/DriveMedia.cs` only to read how DiskInfoToolkit reads a drive, each by reflection. Only the fans write through it: `Fans/Board/LhmFanBoard.cs` sets the board's headers through the library's controls, and `Fans/Board/GigabyteSaved.cs` reads and writes a Gigabyte board's saved state by reflection.
 - `Pipe/SensorPipeServer.cs` takes in each client of the pipe and hands it to Core's `SnapshotBroadcast`, which writes each snapshot to every client and ends the process when a read hangs past 60 s, so Windows restarts it.
 - `Updates/Updater.cs` checks the channel and takes a version only when its signatures hold; `Updates/UpdateBuild.cs` says whether this build updates at all.
 

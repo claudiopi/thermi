@@ -23,6 +23,17 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",
+        ["Thermi.Sensors.Windows/Fans/FanControl.cs"] = "the Windows service's fans, over LibreHardwareMonitor's board group and its bus mutex",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Board.cs"] = "FanControl's opening of the board, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Calibrate.cs"] = "FanControl's calibrations, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Crash.cs"] = "FanControl's way back after a crash, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Door.cs"] = "FanControl's answers to the fans' pipe, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs, beside it",
+        ["Thermi.Sensors.Windows/Fans/Host/FanHost.cs"] = "the fans in the Windows service: FanControl over the host's library, its threads and its pipe",
+        ["Thermi.Sensors.Windows/Fans/FanLog.cs"] = "the events of the Windows service's fans, which log nothing else",
+        ["Thermi.Sensors.Windows/Fans/Board/GigabyteSaved.cs"] = "a Gigabyte board's way back, by reflection on the LibreHardwareMonitor the service pins",
+        ["Thermi.Sensors.Windows/Fans/Board/IFanBoard.cs"] = "the board's headers as LibreHardwareMonitor's controls, which tests replace",
+        ["Thermi.Sensors.Windows/Reading/SharedRead.cs"] = "one read of LibreHardwareMonitor for the service's two readers, the sensor pipe and the fans",
         ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
         ["Thermi.Sensors.Windows/Logging/HostLog.cs"] = "a mode's log of the Windows service: the event log beside its file",
         ["Thermi.Sensors.Windows/Logging/HostLogs.cs"] = "where each mode of the Windows service logs: the event log, %ProgramData% or the user's folder",
@@ -232,8 +243,7 @@ public sealed partial class RepoRulesTests
         AssertNone(shared.SelectMany(name => OsOnly(name, Path.Combine(Root, "src", name, $"{name}.csproj"))));
     }
 
-    // The project and every project it references, each whose target framework is not plain .NET, or that is Linux's or
-    // macOS's.
+    // The project and every project it references whose target framework is not plain .NET, or that is Linux's or macOS's.
     private static IEnumerable<string> OsOnly(string shared, string project)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

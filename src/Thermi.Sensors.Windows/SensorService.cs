@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.ServiceProcess;
+using Thermi.Core.Fans;
 using Thermi.Core.Updates;
+using Thermi.Sensors.Windows.Fans;
+using Thermi.Sensors.Windows.Fans.Board;
 using Thermi.Sensors.Windows.Updates;
 
 namespace Thermi.Sensors.Windows;
@@ -15,6 +18,9 @@ internal sealed class SensorService : ServiceBase
     private readonly Action? _resumed;
     private readonly Action<Exception> _report;
     private readonly CancellationTokenSource _stop = new();
+
+    // Whether a read of the fans' switch waits for the pool: any signed-in user may send its code, so at most one queues.
+    private int _switchQueued;
     private Task _running = Task.CompletedTask;
 
     /// <param name="run">The server, until the token stops it.</param>
@@ -36,6 +42,12 @@ internal sealed class SensorService : ServiceBase
     }
 
     public Updater? Updates { get; init; }
+
+    /// <summary>The fans the service sets, which every way out gives back.</summary>
+    public FanControl? Fans { get; init; }
+
+    /// <summary>How many more times a stop tries to give the fans back while another program holds the board's bus.</summary>
+    public const int StopTries = 10;
 
     /// <summary>
     /// Runs the server. A failure stops the service with an error code, so the recovery actions restart it.
@@ -94,6 +106,16 @@ internal sealed class SensorService : ServiceBase
         {
             _ = Task.Run(() => asked.AskedAsync(_stop.Token), CancellationToken.None);
         }
+        else if (command == FanSwitch.Code && Fans is { } fans && Interlocked.Exchange(ref _switchQueued, 1) == 0)
+        {
+            _ = Task.Run(
+                () =>
+                {
+                    Interlocked.Exchange(ref _switchQueued, 0);
+                    fans.SwitchChanged();
+                },
+                CancellationToken.None);
+        }
 #if THERMI_CRASH_TEST
         else if (command == CrashTestCode)
         {
@@ -134,6 +156,10 @@ internal sealed class SensorService : ServiceBase
         {
             _ = Task.Run(resumed, CancellationToken.None);
         }
+        else if (powerStatus == PowerBroadcastStatus.Suspend)
+        {
+            Fans?.Suspended();
+        }
 
         return true;
     }
@@ -144,6 +170,20 @@ internal sealed class SensorService : ServiceBase
         if (ExitCode == 0)
         {
             Update(updates => updates.Stopped());
+        }
+
+        // Before the library may close: every held fan goes back to the board while the service still holds it, each try
+        // waiting for the board's bus, with more time asked of Windows for each.
+        for (var tries = 0; Fans?.Stop() == false && tries < StopTries; tries++)
+        {
+            try
+            {
+                RequestAdditionalTime((int)(2 * IsaBus.Wait.TotalMilliseconds));
+            }
+            catch (InvalidOperationException)
+            {
+                // Windows' shutdown, which waits on no stop pending, gives no more time: the tries go on within its own.
+            }
         }
 
         _stop.Cancel();
