@@ -1,12 +1,12 @@
 # 019-fan-control: Tasks
 
-**Status**: approved, with ADR 0044. Progress: 3 of 14 tasks.
+**Status**: approved, with ADR 0044. Progress: 4 of 14 tasks.
 
 Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of the two test PCs recorded answering a CPU load, and series made from them; A5, A6 and A11 to A13 in `Thermi.Windows.Tests`, on the service over fake chips, NVIDIA controls and ADLX that save and restore as the real ones do, never a real one; A7 in `Thermi.Linux.Tests`, on the service with its unit as shipped under `OwnSession`, over a recorded `hwmon` tree it may write; A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment; A9 and A10 in the page's Playwright tests. No test writes to a real fan: what only a real board shows is the release checks "Fan control" and "Fan control on Linux", which a test PC that runs FanControl takes with FanControl exited from its tray and its service stopped.
 
 ## B1. Red first
 
-- [ ] T1. LibreHardwareMonitor 0.9.7, which gives the NCT668x chips back: a decision of its own, as ADR 0025 asks, with the settings' migration of the sensor ids it renames, its PawnIO module checked against the driver ADR 0010 pins, pinned exactly and kept from Renovate; A12's MSI row waits for it (R3).
+- [x] T1. LibreHardwareMonitor 0.9.7, which gives the NCT668x chips back: a decision of its own, ADR 0045, as ADR 0025 asks, with the sensor ids it renames kept as they were by the service, its PawnIO module checked against the driver ADR 0010 pins, pinned exactly and kept from Renovate; A12's MSI row waits for it (R3).
 - [ ] T2. Gigabyte's way back after a crash, A12's Gigabyte rows: the controller's state and each header's mode kept in the mark and written back into LibreHardwareMonitor's saved values by reflection on the pinned version, both of its controller kinds, checked against its code and the board's chips; and upstream, a public way to read the controller's state and give it back, which replaces the reflection from its first release on nuget.org (R26).
 
 - [ ] T3. The recordings: each test PC's fans and controls answering `thermi cpu-load`, with the controls' duty as read, no name of a person or PC; and the acceptance tests, skipped until their code lands (R1–R26).

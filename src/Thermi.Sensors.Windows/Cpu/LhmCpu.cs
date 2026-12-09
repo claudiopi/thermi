@@ -16,8 +16,12 @@ internal sealed class LhmCpu : IChildDevices
 {
     private readonly Computer _computer = new() { IsCpuEnabled = true };
     private readonly UpdateThreads _threads = new();
+    private readonly SensorIds _ids = new();
 
     public MmcssJoin? Joined => _threads.Joined;
+
+    /// <summary>False: the CPU's child opens no GPU, so its host never asks.</summary>
+    public bool NvidiaLoopStopped => false;
 
     public async Task<IReadOnlyList<ChildDevice>> OpenAsync()
     {
@@ -31,10 +35,10 @@ internal sealed class LhmCpu : IChildDevices
     // The library is left to the process's end, which closes its handles even under an update still running.
     public void Dispose() => _threads.Dispose();
 
-    private static List<RawSensor> Sensors(IHardware device, DeviceRead read)
+    private List<RawSensor> Sensors(IHardware device, DeviceRead read)
     {
         var sensors = new List<RawSensor>();
-        LhmSensorSource.Collect(device, sensors, read, speedsHold: true);
+        LhmSensorSource.Collect(device, sensors, read, speedsHold: true, _ids);
         return sensors;
     }
 }
