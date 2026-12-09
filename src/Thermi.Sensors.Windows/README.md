@@ -11,7 +11,7 @@ Fewer dependencies in a SYSTEM process is a security property, so its only loggi
 | `Gpus` | The GPUs read in `thermi-sensors --gpus`, so a driver's fault or reset ends only that process (`docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`). |
 | `Cpu` | The CPU read in `thermi-sensors --cpu`, so a read a game starves holds back only that process (`docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`). |
 | `Pipe` | The `thermi-sensors` pipe, whose clients it takes in and hands to Core's `SnapshotBroadcast`, which sends the whole snapshot once, then the values alone (`docs/adr/0012-sensor-pipe-catalog-once.md`). |
-| `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes and About's "Turn on updates". |
+| `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes and each change of General's updates switch and channel. |
 | `Frames` | The frames games present, from ETW (`docs/adr/0014-frames-from-etw.md`). |
 | `Updates` | The updater and the watchdog that switches versions and rolls back (`docs/adr/0008-updates.md`). |
 | `Install` | `--adopt` and `--remove`: lay a version down or take thermi off, for the MSI and `scripts/install.ps1`; and the setup of `%ProgramData%\thermi`, where the services keep their logs and the service's dumps (`docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`). |
