@@ -288,8 +288,10 @@ public sealed class AdminOnDemandTests
         var wix = XDocument.Load(Path.Combine(Root(), "src", "Thermi.Installer", "Package.wxs"));
 
         var mode = wix.Descendants().Single(element => element.Name.LocalName == "Property" && (string?)element.Attribute("Id") == "REINSTALLMODE");
+        // Outside every <?if?>, so both scopes' MSIs carry it.
+        var open = mode.NodesBeforeSelf().OfType<XProcessingInstruction>().Sum(each => each.Target switch { "if" => 1, "endif" => -1, _ => 0 });
 
-        Assert.Equal(("Package", "amus"), (mode.Parent?.Name.LocalName, (string?)mode.Attribute("Value")));
+        Assert.Equal(("Package", "amus", 0), (mode.Parent?.Name.LocalName, (string?)mode.Attribute("Value"), open));
     }
 
     // The machine's overlay finds the per-user product to remove by the UpgradeCode the per-user MSI is built with.
