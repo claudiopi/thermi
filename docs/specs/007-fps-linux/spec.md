@@ -1,6 +1,6 @@
 # 007. FPS on Linux
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 32 .NET and 0 page cases
 
@@ -12,8 +12,10 @@ thermi reads FPS, frame time and the 1 % and 0.1 % lows on Linux as spec 005 rea
 
 - R1. On Linux, FPS, frame time and the 1 % and 0.1 % lows read as spec 005's R1, R4, R5 and R14 say, for every program that presents through Vulkan: native Vulkan games, and Direct3D 9 to 12 games under Proton or Wine through DXVK and VKD3D-Proton, 64-bit and 32-bit, windowed, borderless or full screen, on X11 and on Wayland, started by Steam, in its container or not, or by anything else.
   Release check: FPS on Linux.
+  Hardware report: Linux FPS.
 - R2. Which app's frames show follows spec 005's R2 and R6, from what the desktop says of the window in front and of the windows each presenting app shows, on GNOME, KDE Plasma 6, Hyprland, Sway and the X11 desktops; Plasma 5's KWin scripts lack the calls thermi's needs, so its Wayland session shows no game. The settings window and `thermi-cli` show the same game as the overlay; with no overlay running, `thermi-cli` reads FPS as no game, and says so.
   Release check: FPS on Linux.
+  Hardware report: Linux FPS.
 - R3. A program that presents through no layer reads no FPS: an OpenGL game, one started with `THERMI_FRAMES_DISABLE=1`, a game the layer's list keeps out, and a game in Steam's Flatpak or Snap, whose container loads no layer of the PC's. As spec 005 says of an app that presents nothing, FPS items take no room in the overlay and the window shows them as `–`; none ever reads 0.
 - R4. While frames cannot be read at all, FPS items take no room in the overlay, and the window and `status` say why, as spec 005's R6 says: a service of an earlier version; another process holding the frames' socket; a kernel before 6.5, which tells no process's pidfd; `thermi-sensors` installed alone, with no layer, which needs the `thermi` package; or a GNOME extension of an earlier protocol, which tells no window in front until the next sign-in.
 
@@ -25,6 +27,7 @@ thermi reads FPS, frame time and the 1 % and 0.1 % lows on Linux as spec 005 rea
 - R8. It sends nothing but times, and only to the service: to a server of the service's user, as the file beside the library names it, or root; in a user namespace that maps neither, as Steam's container, to the overflow user they both show as. `THERMI_FRAMES_SOCKET` names another socket, and then the person's own user is trusted too.
 - R9. Beside MangoHud and other implicit layers, in any order, the game runs as with them alone, and thermi counts the frames the game presents.
   Release check: FPS on Linux.
+  Hardware report: Linux FPS.
 
 ### The service
 
