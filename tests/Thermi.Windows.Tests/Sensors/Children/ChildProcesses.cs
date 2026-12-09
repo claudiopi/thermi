@@ -5,7 +5,10 @@ using Windows.Win32.System.Threading;
 
 namespace Thermi.Windows.Tests.Sensors.Children;
 
-/// <summary>What a test does to a child from outside: ends it, waits for its exit, or holds every thread of it, as a game starves it.</summary>
+/// <summary>
+/// What a test does to a child from outside: ends it, waits for its exit and tells when it came, or holds every thread of it,
+/// as a game starves it.
+/// </summary>
 internal static class ChildProcesses
 {
     public static void End(int id)
@@ -32,6 +35,13 @@ internal static class ChildProcesses
         {
             return true;
         }
+    }
+
+    /// <summary>When <paramref name="process"/>, which ended, exited: on Windows' clock, as <see cref="TimeProvider.GetUtcNow"/> reads it.</summary>
+    public static DateTimeOffset EndOf(Process process)
+    {
+        Assert.True(TestPInvoke.GetProcessTimes(process.SafeHandle, out _, out var exit, out _, out _), $"Process {process.Id}'s times could not be read.");
+        return DateTimeOffset.FromFileTime(((long)exit.dwHighDateTime << 32) | (uint)exit.dwLowDateTime);
     }
 
     /// <summary>Every thread of the process suspended until the answer is disposed, which lets each go.</summary>
