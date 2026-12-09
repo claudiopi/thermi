@@ -5,13 +5,14 @@ Deletes from the R2 bucket the files of the versions no channel needs any more (
 Mac app, and its Linux tarballs and packages, which a day of betas grew by gigabytes.
 
 .DESCRIPTION
-Keeps every stable version's files, the last three betas', what each channel offers, and what a rollback of each takes it
-back to: the version it published before, which no rollback withdrew. On Linux, also the version the history's state
-before names, which its levers check. A key of no shape it knows, a manifest, a history or an index, is never deleted.
+Keeps every stable version's files, the last three betas', any file younger than three days, which a PC that read an
+index or a manifest since may still fetch, and what each channel's history needs: on Windows and the Mac, the version it
+offers, the one a rollback offers instead (Levers.RollBack) and the Mac app the cask installs (ChannelHistory.MacApp); on
+Linux, the versions of its last two states, whose packages its levers check (Get-LeverFiles), and the one a rollback
+packs again. A key of no shape it knows, a manifest, a history or an index, is never deleted.
 Run after a publish, by the job that holds the bucket's credentials, on the channels folder scripts/channel-sync.ps1
-fetched: Windows' and the Mac's manifests, or with -Linux the repositories' histories. Writes what it deletes to the run's
-summary; -DryRun deletes nothing. The bucket's credentials come from AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and
-R2_ACCOUNT_ID.
+fetched, histories included. Writes what it deletes to the run's summary; -DryRun deletes nothing. The bucket's
+credentials come from AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and R2_ACCOUNT_ID.
 #>
 param(
     [string]$Folder = 'channels',
@@ -22,9 +23,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# How many betas keep their files, beside every stable version: a rollback of beta reaches the one before, and a PC that
-# read yesterday's index fetches the package it named.
+# How many betas keep their files, beside every stable version, and for how long any file stays: a rollback of beta
+# reaches the one before, and dnf keeps an index two days.
 $KeptBetas = 3
+$KeptDays = 3
 
 # The version a key holds a file of, in its own area; null for any other key.
 function Get-KeyVersion([string]$Key, [string]$Area) {
@@ -43,83 +45,88 @@ function Get-KeyVersion([string]$Key, [string]$Area) {
     }
 }
 
-# A beta's version, as <major>.<minor>.<patch>-beta.<run>, to sort by; null for a stable version or any other, all kept.
-function ConvertTo-Beta([string]$Version) {
-    if ($Version -match '^(?<core>\d+\.\d+\.\d+)-beta\.(?<run>\d+)$') { [pscustomobject]@{ Core = [version]$Matches.core; Run = [int]$Matches.run } }
+# A version as Core orders them, a release above its betas; null for one of another shape, as a rollback's .really.
+function ConvertTo-SemVer([string]$Version) {
+    $parsed = $null
+    if ([System.Management.Automation.SemanticVersion]::TryParse($Version, [ref]$parsed)) { $parsed }
 }
 
-# The versions whose files stay, of $Versions an area holds: every one not a beta, the last $KeptBetas betas, and each
-# channel's in $Channels, as @{ Offered; Before; Withdrawn }: what it offers, what its levers read before it, and, when it
-# offers a beta, what a rollback takes it back to, the highest version below that no rollback withdrew.
-function Get-KeptVersions([string[]]$Versions, [object[]]$Channels) {
-    $betas = @($Versions | Where-Object { ConvertTo-Beta $_ } | Sort-Object { ConvertTo-Order $_ })
-    @($Versions | Where-Object { -not (ConvertTo-Beta $_) })
+# The versions whose files stay, of $Versions an area holds: every one not a beta, the last $KeptBetas betas, and those
+# the channels' histories need, $Needed.
+function Get-KeptVersions([string[]]$Versions, [string[]]$Needed) {
+    $betas = @($Versions | Where-Object { $_ -match '^\d+\.\d+\.\d+-beta\.\d+$' } | Sort-Object { ConvertTo-SemVer $_ })
+    @($Versions | Where-Object { $_ -notin $betas })
     @($betas | Select-Object -Last $KeptBetas)
-    foreach ($channel in $Channels | Where-Object { $_.Offered }) {
-        $channel.Offered
-        $channel.Before
-        if (-not (ConvertTo-Beta $channel.Offered)) { continue }
-        $offered = ConvertTo-Order $channel.Offered
-        @($Versions | Where-Object { $_ -notin @($channel.Withdrawn) -and (ConvertTo-Order $_) -lt $offered } |
-                Sort-Object { ConvertTo-Order $_ } | Select-Object -Last 1)
-    }
+    @($Needed | Where-Object { $_ })
 }
 
-# A version as a string that sorts as versions do, a release above its betas.
-function ConvertTo-Order([string]$Version) {
-    if ($Version -notmatch '^(?<core>\d+\.\d+\.\d+)(-beta\.(?<run>\d+))?') { return '' }
-    $core = ([version]$Matches.core).ToString(3) -split '\.' | ForEach-Object { $_.PadLeft(6, '0') }
-    "$($core -join '.')-$(if ($Matches.run) { $Matches.run.PadLeft(9, '0') } else { 'z' })"
+# The keys of $Objects, as the bucket lists them with Key and LastModified, of an area's files of a version it no longer
+# keeps, and older than $KeptDays at $Now.
+function Select-Expired([object[]]$Objects, [string]$Area, [string[]]$Needed, [DateTimeOffset]$Now) {
+    $versions = @($Objects | ForEach-Object { Get-KeyVersion $_.Key $Area } | Where-Object { $_ } | Sort-Object -Unique)
+    $kept = @(Get-KeptVersions $versions $Needed)
+    @($Objects | Where-Object {
+            ($version = Get-KeyVersion $_.Key $Area) -and $version -notin $kept -and [DateTimeOffset]$_.LastModified -lt $Now.AddDays(-$KeptDays)
+        }).Key
 }
 
-# The keys of $Keys an area holds the files of a version it no longer keeps in.
-function Select-Expired([string[]]$Keys, [string]$Area, [object[]]$Channels) {
-    $versions = @($Keys | ForEach-Object { Get-KeyVersion $_ $Area } | Where-Object { $_ } | Sort-Object -Unique)
-    $kept = @(Get-KeptVersions $versions $Channels | Where-Object { $_ })
-    @($Keys | Where-Object { ($version = Get-KeyVersion $_ $Area) -and $version -notin $kept })
+# The versions a channel's history of Windows or the Mac needs: the one it offers, the one before it no rollback withdrew,
+# which a rollback offers, and the newest Mac app up to it not withdrawn, which the cask installs.
+function Get-ManifestsNeeded([object[]]$Published) {
+    $current = $Published[-1]
+    if (-not $current.version) { return }
+    $offered = ConvertTo-SemVer $current.version
+    $withdrawn = @($current.withdrawn) + $current.version
+    $current.version
+    @($Published | Where-Object { $_.version -and $_.version -notin $withdrawn -and (ConvertTo-SemVer $_.version) -lt $offered })[-1].version
+    @($Published | Where-Object { $_.mac -and $_.version -notin @($current.withdrawn) -and (ConvertTo-SemVer $_.version) -le $offered })[-1].version
 }
 
-# Each channel of the folder's, as Get-KeptVersions takes them: from Windows' or the Mac's signed manifests, whose
-# envelope holds the manifest in base64, or from the repositories' histories.
-function Read-Channels([string]$Folder, [string]$Area) {
-    foreach ($name in 'stable', 'beta') {
-        if ($Area -eq 'linux') {
-            $file = Join-Path $Folder 'linux' 'history' "$name.json"
-            if (-not (Test-Path $file)) { continue }
-            $history = Get-Content $file -Raw | ConvertFrom-Json
-            $states = @($history.states)
-            @{ Offered = $states[-1].version; Before = $states.Count -gt 1 ? $states[-2].version : $null; Withdrawn = @($history.withdrawn) }
-            continue
-        }
-        $file = Join-Path $Folder ($Area -eq 'macos' ? 'macos' : '') "$name.json"
-        if (-not (Test-Path $file)) { continue }
-        $envelope = Get-Content $file -Raw | ConvertFrom-Json
-        $manifest = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($envelope.manifest)) | ConvertFrom-Json
-        @{ Offered = $manifest.version; Before = $null; Withdrawn = @($manifest.withdrawn) }
+# The versions a channel's history of Linux's repositories needs: its last two states', whose packages its levers check,
+# and the one published before the offered one that no rollback withdrew, which a rollback packs again.
+function Get-StatesNeeded([pscustomobject]$History) {
+    $states = @($History.states)
+    @($states | Select-Object -Last 2).version
+    $current = $states[-1].version
+    if (-not $current) { return }
+    $published = @($History.published)
+    $at = [array]::IndexOf($published, $current)
+    if ($at -ge 1) { @($published[0..($at - 1)] | Where-Object { $_ -notin @($History.withdrawn) })[-1] }
+}
+
+# What each channel's history in the folder needs, from the signed histories scripts/channel-sync.ps1 fetched; Windows' and
+# the Mac's hold their manifests in base64.
+function Read-Needed([string]$Folder, [string]$Area) {
+    $histories = Join-Path ($Area -eq 'windows' ? $Folder : (Join-Path $Folder $Area)) 'history'
+    foreach ($file in 'stable.json', 'beta.json' | ForEach-Object { Join-Path $histories $_ } | Where-Object { Test-Path $_ }) {
+        $read = Get-Content $file -Raw | ConvertFrom-Json
+        if ($Area -eq 'linux') { Get-StatesNeeded $read; continue }
+        Get-ManifestsNeeded @(([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($read.manifest)) | ConvertFrom-Json).published)
     }
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 $area = $Linux ? 'linux' : $MacOS ? 'macos' : 'windows'
-$channels = @(Read-Channels $Folder $area)
-if (-not $channels) { throw "The channels folder $Folder holds no channel of ${area}: scripts/channel-sync.ps1 down fetches them first." }
+$needed = @(Read-Needed $Folder $area | Where-Object { $_ })
+if (-not $needed) { throw "The channels folder $Folder holds no history of ${area}: scripts/channel-sync.ps1 down fetches them first." }
 $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
 $prefix = @{ windows = 'v1/'; macos = 'v1/macos/'; linux = 'v1/linux/' }[$area]
-$listed = aws s3api list-objects-v2 --bucket $Bucket --prefix $prefix --query 'Contents[].[Key,Size]' --output json --endpoint-url $endpoint --region auto
+$listed = aws s3api list-objects-v2 --bucket $Bucket --prefix $prefix --query 'Contents[].{Key: Key, Size: Size, LastModified: LastModified}' `
+    --output json --endpoint-url $endpoint --region auto
 if ($LASTEXITCODE -ne 0) { throw "aws s3api list-objects-v2 failed (exit code $LASTEXITCODE)." }
-$sizes = @{}
-foreach ($pair in @($listed | ConvertFrom-Json)) { $sizes[$pair[0]] = [long]$pair[1] }
-$expired = @(Select-Expired @($sizes.Keys) $area $channels | Sort-Object)
+# A prefix with no objects lists null.
+$objects = @($listed | ConvertFrom-Json | Where-Object { $_ })
+$expired = @(Select-Expired $objects $area $needed ([DateTimeOffset]::UtcNow) | Sort-Object)
 
-$freed = ($expired | ForEach-Object { $sizes[$_] } | Measure-Object -Sum).Sum
+$freed = ($objects | Where-Object Key -in $expired | Measure-Object Size -Sum).Sum
 $summary = @("### Retention of $area's files$($DryRun ? ', a dry run' : '')", '',
-    "$($expired.Count) files of $($sizes.Count), $([Math]::Round($freed / 1GB, 2)) GB, of the versions no channel keeps:", '')
+    "$($expired.Count) files of $($objects.Count), $([Math]::Round($freed / 1GB, 2)) GB, of the versions no channel keeps:", '')
 $summary += $expired | ForEach-Object { "- ``$_``" }
 if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 } else { $summary }
 if ($DryRun -or -not $expired) { return }
 
-# A thousand keys a request, as S3's DeleteObjects takes.
+# A thousand keys a request, as S3's DeleteObjects takes; quiet, it answers nothing unless a key failed.
 for ($first = 0; $first -lt $expired.Count; $first += 1000) {
     $batch = $expired[$first..([Math]::Min($first + 999, $expired.Count - 1))]
     $request = Join-Path ([IO.Path]::GetTempPath()) "thermi-retention-$([guid]::NewGuid().ToString('N')).json"
@@ -127,5 +134,5 @@ for ($first = 0; $first -lt $expired.Count; $first += 1000) {
     $failed = aws s3api delete-objects --bucket $Bucket --delete "file://$request" --output json --endpoint-url $endpoint --region auto
     $code = $LASTEXITCODE
     Remove-Item $request
-    if ($code -ne 0 -or ($failed | ConvertFrom-Json).Errors) { throw "aws s3api delete-objects failed: $failed" }
+    if ($code -ne 0 -or ($failed -and ($failed | ConvertFrom-Json).Errors)) { throw "aws s3api delete-objects failed: $failed" }
 }
