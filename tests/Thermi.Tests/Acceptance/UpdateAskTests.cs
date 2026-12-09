@@ -54,7 +54,7 @@ public sealed class UpdateAskTests
     {
         var parts = build?.Split(' ');
         var values = updates.Split(' ').Select(value => value == "-" ? null : (object)int.Parse(value, CultureInfo.InvariantCulture)).ToList();
-        var policy = UpdatePolicy.Of(UpdatePolicy.Updates(parts?[0], parts?.ElementAtOrDefault(1)), values[0], beta ? " Beta " : "stable", values[1]);
+        var policy = UpdatePolicy.Of(UpdatePolicy.Updates(parts?[0], parts?.ElementAtOrDefault(1)), values[0], beta ? " Beta " : "stable", values[1], null);
         var state = new UpdateState
         {
             Ready = ready is null ? null : ReleaseVersion.Parse(ready),

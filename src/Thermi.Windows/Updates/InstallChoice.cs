@@ -11,10 +11,11 @@ internal static class InstallChoice
 {
     public const string Verb = "updates-on";
 
-    public static object? Read(bool perUser)
+    /// <summary>The install's <c>Updates</c> and <c>UpdateChannel</c> values, as read.</summary>
+    public static (object? Updates, object? Channel) Read(bool perUser)
     {
         using var key = Hive(perUser).OpenSubKey(UpdatePolicy.InstallKey);
-        return key?.GetValue(UpdatePolicy.UpdatesValue);
+        return (key?.GetValue(UpdatePolicy.UpdatesValue), key?.GetValue(UpdatePolicy.ChannelValue));
     }
 
     /// <summary>

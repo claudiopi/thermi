@@ -30,7 +30,7 @@ public sealed class AboutTurnOnTests
         var asked = new List<string>();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var reach = new UpdatesReach(
-            () => UpdatePolicy.Of(built: true, null, channel: null, null),
+            () => UpdatePolicy.Of(built: true, null, channel: null, null, null),
             () => new UpdateState { Ready = ReleaseVersion.Parse(ready), Installed = ReleaseVersion.Parse(installed), LastSuccess = time.GetUtcNow() },
             code => asked.Add(code.ToString(CultureInfo.InvariantCulture)),
             PerUser: false,
@@ -77,7 +77,7 @@ public sealed class AboutTurnOnTests
             UpdatesOn = () => machine[UpdatePolicy.UpdatesValue] = 1,
         };
         var reach = new UpdatesReach(
-            () => UpdatePolicy.Of(built: true, policy, channel: null, own[UpdatePolicy.UpdatesValue]),
+            () => UpdatePolicy.Of(built: true, policy, channel: null, own[UpdatePolicy.UpdatesValue], null),
             () => new UpdateState { LastCheck = time.GetUtcNow().AddHours(-1), LastSuccess = time.GetUtcNow().AddHours(-1) },
             _ => { },
             perUser,

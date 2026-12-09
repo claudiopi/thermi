@@ -34,7 +34,7 @@ public sealed class UpdaterTests
         bool keys, string updates, string? channel, bool fresh, bool metered, bool urgent, string asked)
     {
         var values = updates.Split(' ').Select(value => value == "-" ? null : (object)int.Parse(value, CultureInfo.InvariantCulture)).ToList();
-        await using var pc = new UpdatePc(fresh) { Policy = (values[0], channel, values[1]), Metered = metered };
+        await using var pc = new UpdatePc(fresh) { Policy = (values[0], channel, values[1], null), Metered = metered };
         var zip = pc.Zip(UpdatePc.Built);
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Urgent = urgent });
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Channel = Manifest.Beta, Urgent = urgent });

@@ -26,11 +26,13 @@ internal static class UpdatesHere
     public static UpdatePolicy Policy()
     {
         using var key = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
+        var (installed, installedChannel) = InstallChoice.Read(PerUser);
         var policy = UpdatePolicy.Of(
             Built && ThermiPaths.Updates is not null,
             key?.GetValue(UpdatePolicy.UpdatesValue),
             key?.GetValue(UpdatePolicy.ChannelValue),
-            InstallChoice.Read(PerUser));
+            installed,
+            installedChannel);
         return policy with { Tells = ReleaseAsk.Tells };
     }
 

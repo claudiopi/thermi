@@ -51,7 +51,7 @@ internal sealed class UpdatePc : IAsyncDisposable
 
     public WaitingClock Clock { get; } = new(new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero));
 
-    public (object? Updates, object? Channel, object? Installed) Policy { get; set; }
+    public (object? Updates, object? Channel, object? Installed, object? InstalledChannel) Policy { get; set; }
 
     public bool Metered { get; set; }
 

@@ -2,8 +2,8 @@ namespace Thermi.Core.Updates;
 
 /// <summary>
 /// Whether the service checks at all, and which channel: only a build with a key checks, and an administrator's policy,
-/// under <c>HKLM\SOFTWARE\Policies\thermi</c>, turns checks off or picks the beta channel. Beneath the policy, the person
-/// who installed thermi may have turned checks off, <see cref="OffAtInstall"/>, which About may turn back on.
+/// under <c>HKLM\SOFTWARE\Policies\thermi</c>, turns checks off or picks the channel. Beneath the policy, the install's own
+/// values hold the person's choices: checks turned off, <see cref="OffAtInstall"/>, and the channel.
 /// </summary>
 public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bool OffAtInstall = false)
 {
@@ -39,16 +39,31 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
     public static string[] Signers(string? signers) =>
         signers?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
+    /// <summary>Whether an administrator's policy sets <c>Updates</c>, on or off, so the person's switch cannot change it.</summary>
+    public bool UpdatesByPolicy { get; init; }
+
+    /// <summary>Whether an administrator's policy names the channel, of any value, so the person's choice cannot change it.</summary>
+    public bool ChannelByPolicy { get; init; }
+
     /// <summary>
-    /// The policy from the registry's values as read: <c>Updates</c> = 0 turns checks off, <c>UpdateChannel</c> = beta picks
-    /// beta, and the install's <c>Updates</c>, <paramref name="installed"/>, = 0 turns them off only where the policy sets no
-    /// number, as an administrator's word outranks the installer's.
+    /// The policy from the registry's values as read: <c>Updates</c> = 0 turns checks off, and the install's <c>Updates</c>,
+    /// <paramref name="installed"/>, = 0 turns them off only where the policy sets no number, as an administrator's word
+    /// outranks the installer's. The policy's <c>UpdateChannel</c>, of any value, picks the channel, beta for beta and stable
+    /// for anything else; without it the install's, <paramref name="installedChannel"/>, does, stable where there is none.
     /// </summary>
-    public static UpdatePolicy Of(bool built, object? updates, object? channel, object? installed) => new(
+    public static UpdatePolicy Of(bool built, object? updates, object? channel, object? installed, object? installedChannel) => new(
         built,
         updates is int off && off == 0,
-        channel is string named && string.Equals(named.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable,
-        updates is not int && installed is int chosen && chosen == 0);
+        ChannelOf(channel ?? installedChannel),
+        updates is not int && installed is int chosen && chosen == 0)
+    {
+        UpdatesByPolicy = updates is int,
+        ChannelByPolicy = channel is not null,
+    };
+
+    /// <summary>beta where <paramref name="named"/> says so, whatever its case and spaces around it, else stable.</summary>
+    public static string ChannelOf(object? named) =>
+        named is string text && string.Equals(text.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable;
 }
 
 public static class UpdateSchedule
