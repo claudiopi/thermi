@@ -6,6 +6,7 @@ import {
   listFolded,
   role,
   button,
+  tab,
   metric,
   overlay,
   focusIn,
@@ -142,6 +143,7 @@ export const focusContract: FocusRun[] = [
       {
         name: 'Color menu: Tab reaches the hex box',
         acts: [
+          { click: tab('UiText.OverlaysPage') },
           { click: overlay('Taskbar') },
           { focus: button('OverlayPageText.ColorsField') },
           'Enter',

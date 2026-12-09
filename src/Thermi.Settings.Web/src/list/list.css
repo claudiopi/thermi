@@ -207,17 +207,6 @@
   color: var(--thermi-critical);
 }
 
-.t-settings {
-  gap: 12px;
-  margin-top: 8px;
-  padding: 0 12px;
-  font-size: 14px;
-}
-
-.t-settings > i {
-  font-size: 16px;
-}
-
 .t-rename {
   flex: 1;
   min-width: 0;

@@ -49,7 +49,8 @@
   }
 }
 
-.t-window.t-narrow {
+.t-window.t-narrow,
+.t-window.t-whole {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -157,6 +158,101 @@ body:has([data-modal]) .t-title.t-lights::after {
 
 .t-grow {
   flex: 1;
+}
+
+/* The pages' tabs, as Windows 11's top navigation draws them: the selected one's name semibold over a 16 × 3 px accent
+   bar, each tab as wide as its name in semibold, so choosing one moves no other. */
+.t-tabs {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 12px;
+}
+
+/* A tab's icon shows only where the row has no room for its name, which it then stands for. */
+.t-tab-icon {
+  display: none;
+  font-size: 20px;
+}
+
+.t-compact .t-tab-icon {
+  display: inline-block;
+}
+
+.t-compact .t-tab {
+  padding: 0 8px;
+}
+
+.t-tab {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--thermi-text2);
+  font: inherit;
+  font-size: 14px;
+  app-region: no-drag;
+}
+
+.t-tab:hover {
+  background: var(--thermi-subtle-hover);
+  color: var(--thermi-text);
+}
+
+.t-tab[aria-selected='true'] {
+  color: var(--thermi-text);
+  font-weight: 600;
+}
+
+.t-tab-name {
+  display: inline-grid;
+}
+
+.t-tab-name::after {
+  content: attr(data-name);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.t-tab[aria-selected='true']::after,
+.t-gear.t-on > button::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 16px;
+  height: 3px;
+  margin-inline-start: -8px;
+  border-radius: 2px;
+  background: var(--colorCompoundBrandBackground);
+}
+
+:root[data-input='keys'] .t-tab:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+
+.t-gear.t-on > button {
+  position: relative;
+  background: var(--thermi-subtle-hover);
+}
+
+@media (forced-colors: active) {
+  .t-tab[aria-selected='true']::after,
+  .t-gear.t-on > button::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* The folded list's button keeps its room on the other pages, so the tabs never move. */
+.t-away {
+  visibility: hidden;
 }
 
 .t-tool > button {
@@ -407,7 +503,13 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 2px;
 }
 
-.t-announce {
+/* Read, never seen: live news, a button's name beside its icon, and the app's name and the tabs' giving way where the
+   title row has no room for them. */
+.t-announce,
+.t-proc-hidden,
+.t-narrow .t-app > span,
+.t-compact .t-app > span,
+.t-compact .t-tab-name {
   position: absolute;
   width: 1px;
   height: 1px;

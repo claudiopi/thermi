@@ -300,11 +300,3 @@
 .t-proc-tabs + .t-subtitle {
   margin: 0 0 12px;
 }
-
-.t-proc-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
