@@ -71,6 +71,10 @@ internal sealed class UpdatePc : IAsyncDisposable
         }
     }
 
+    /// <summary>What the PC asked the channel for, in order: each manifest by its channel's name, and each zip as <c>zip</c>.</summary>
+    public string Asked => string.Join(' ', Channel.Paths.Select(path =>
+        path.StartsWith("/v1/zips/", StringComparison.Ordinal) ? "zip" : Path.GetFileNameWithoutExtension(path)));
+
     public UpdateState State => Folder().Read();
 
     /// <summary>The versions with a folder at the top.</summary>
