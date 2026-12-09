@@ -4,7 +4,8 @@
 #   connect     logs SimplySign in with the code of now, unless the certificate whose SHA-256 thumbprint is
 #               -Certificate is in the user's store with a key that opens, and waits until it is; without it, shows the
 #               thumbprint of Certum's, for THERMI_SIGNING_CERT (docs/RELEASES.md), and logs out.
-#   disconnect  logs SimplySign out, and the certificate leaves the store.
+#   disconnect  logs SimplySign out, and the certificate leaves the store; ended otherwise, SimplySign may leave it there,
+#               with a key that opens no more.
 # Only the signing account runs it: whoever reads the kept seed can sign as thermi.
 param(
     [Parameter(Mandatory, Position = 0)][ValidateSet('capture', 'connect', 'disconnect')][string]$Command,
@@ -28,7 +29,8 @@ function Save-Seed {
     $secure = Read-Host "The otpauth:// URI of SimplySign's activation QR (hidden)" -AsSecureString
     $totp = ConvertFrom-OtpAuth ([Net.NetworkCredential]::new('', $secure).Password)
     New-Item (Split-Path $Seed) -ItemType Directory -Force | Out-Null
-    # SimplySign then takes the certificate out of the store when it logs out, so connect logs in whenever it is missing.
+    # SimplySign then takes the certificate out of the store when it logs out, so connect logs in whenever it is missing or
+    # its key opens no more.
     $settings = 'HKCU:\Software\Certum\SimplySign'
     if (-not (Test-Path $settings)) { New-Item $settings -Force | Out-Null }
     Set-ItemProperty $settings UnregisterCertificatesOnDisconnect 1 -Type DWord
@@ -58,8 +60,7 @@ function Connect-SimplySign {
             Disconnect-SimplySign
         }
         if (-not $found) {
-            $logs = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'SimplySignLog'
-            throw "SimplySign showed no certificate $Certificate after 3 logins: its logs are in $logs."
+            throw "SimplySign showed no certificate $Certificate with a key that opens after 3 logins: its logs are in $SimplySignLogs."
         }
     }
     if ($Certificate) { return Write-SigningExpiry $Certificate }

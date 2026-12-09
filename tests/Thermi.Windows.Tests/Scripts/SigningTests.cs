@@ -72,22 +72,39 @@ public sealed class SigningTests : IDisposable
         Assert.Equal("False", said);
     }
 
-    // Certum answering 403 to every signature, its quota spent, read as signtool's "unexpected internal error" thrice a
-    // batch, each try spending more: a refusal since the count before the batch is told, and its status said.
-    [Fact]
-    public async Task ARefusalCertumAnsweredSinceTheBatchBeganIsTold()
+    // Certum answering 403 to every signature, in maintenance or its quota spent, read as signtool's "unexpected internal
+    // error" thrice a batch, each try spending more: a refusal SimplySign logs during the batch, in today's log or, past
+    // midnight, in yesterday's, ends it at the first try. A signtool of the test's own fails as Certum's refusal does, and
+    // logs it as SimplySign does, after one refused before the batch.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ASignatureCertumRefusedIsNeverTriedAgain(int day)
     {
+        using var signer = new TestSigner(trusted: false);
         // SimplySign names its log by the local day, as the script reads it.
-        var log = Path.Combine(_folder, $"SimplySign_{TimeProvider.System.GetLocalNow():yyyy_MM_dd}_log.txt");
-        string[] lines = ["23:15:40;SCSSIGN->signRSACert(1) error: 403; <!DOCTYPE HTML>", "23:15:41;SCSSIGN->signRSACert(1) ok"];
-        await File.WriteAllLinesAsync(log, lines, TestContext.Current.CancellationToken);
-        var refused = "23:15:45;SCSSIGN->signRSACert(1) error: 429; <!DOCTYPE HTML>";
+        var log = Path.Combine(_folder, $"SimplySign_{TimeProvider.System.GetLocalNow().AddDays(day):yyyy_MM_dd}_log.txt");
+        string[] before = ["23:15:40;SCSSIGN->signRSACert(4096,SHA256,1,0A1B) ...", "... SCSSIGN->signRSACert(4096) error: 403; <!DOCTYPE HTML>"];
+        await File.WriteAllLinesAsync(log, [.. before, "23:15:41;SCSSIGN->signRSACert(4096) ok"], TestContext.Current.CancellationToken);
+        var signtool = Path.Combine(_folder, "signtool.cmd");
+        string[] refuses =
+        [
+            "@echo off",
+            $"echo 23:15:45;SCSSIGN-^>signRSACert(4096,SHA256,1,0A1B) ...>> \"{log}\"",
+            $"echo ... SCSSIGN-^>signRSACert(4096) error: 403; ^<!DOCTYPE HTML^>>> \"{log}\"",
+            "exit /b 1",
+        ];
+        await File.WriteAllLinesAsync(signtool, refuses, TestContext.Current.CancellationToken);
+        var program = Path.Combine(_folder, "thermi.exe");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Thermi.Windows.Tests.exe"), program);
 
-        var (_, said) = await PowerShellAsync(
-            $". '{Scripts}/signing.ps1'; $before = Get-CertumRefusals '{_folder}'; [Console]::Error.Write(\"[$(Get-CertumRefusal $before '{_folder}')]\"); " +
-            $"Add-Content '{log}' '{refused}'; [Console]::Error.Write((Get-CertumRefusal $before '{_folder}'))");
+        var (code, said) = await PowerShellAsync(
+            $". '{Scripts}/signing.ps1'; $SimplySignLogs = '{_folder}'; function Get-SignTool {{ '{signtool}' }}; " +
+            $"Invoke-SignTool '{program}' '{signer.Sha256}' ''");
 
-        Assert.Equal("[]429", said);
+        Assert.True(code != 0, said);
+        var lines = await File.ReadAllLinesAsync(log, TestContext.Current.CancellationToken);
+        Assert.Equal(2, lines.Count(line => line.Contains("error: 403", StringComparison.Ordinal)));
     }
 
     // Spec 004, A51: the codes SimplySign's login takes, from its activation QR's URI, as RFC 6238's own vectors give them.
