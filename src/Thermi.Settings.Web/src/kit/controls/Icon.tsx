@@ -19,12 +19,14 @@ import {
   InfoRegular,
   MergeRegular,
   MoreHorizontalRegular,
+  PulseRegular,
   SearchRegular,
   SettingsRegular,
   SquareMultipleRegular,
   SquareRegular,
   SubtractRegular,
   TextBulletListTreeRegular,
+  WeatherSquallsRegular,
   type FluentIcon,
 } from '@fluentui/react-icons';
 import { makeStyles, mergeClasses } from '@fluentui/react-components';
@@ -54,6 +56,9 @@ const icons = {
   edit: EditRegular,
   merge: MergeRegular,
   monitor: DesktopRegular,
+  processes: PulseRegular,
+  // Fluent draws no fan: the air it moves.
+  fan: WeatherSquallsRegular,
   minimize: SubtractRegular,
   maximize: SquareRegular,
   restore: SquareMultipleRegular,

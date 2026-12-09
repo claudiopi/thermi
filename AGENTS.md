@@ -17,7 +17,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `src/Thermi.Client` | The .NET SDK of the agents' contract, which starts `thermi-cli`: `net10.0`, MIT, no dependencies. |
 | `src/Thermi.Sensors.Windows` | The `thermi-sensors` service, the only program that loads LibreHardwareMonitor, with the CPU and the GPUs each in a child process of its own, and the updater, which runs only in a build given an update channel, as every release's from 0.10 is; the same host as the user's own process in a per-user install; the `thermi-elevated` service, which runs the window's two fixes and About's "Turn on updates" as SYSTEM; and where each logs, with the setup of `%ProgramData%\thermi`, the services' logs and the service's dumps. |
 | `src/Thermi.Trust` | The checks the window's fixes and the updater make with Windows' own means before they trust a file: a folder only administrators change, Authenticode signatures, signed catalogs and a held switch lock; and the event log both Windows hosts write to. |
-| `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, run by each merge, each release and the owner (`docs/RELEASES.md`). |
+| `src/Thermi.Releases` | `thermi-releases`, the owner's levers on the update channels, which sign each channel's manifest, run by each day's beta, each release and the owner (`docs/RELEASES.md`). |
 | `src/Thermi.Installer` | The MSI, built with WiX 5 from a published version. |
 | `src/Thermi.Admin` | The owner's dashboard at `admin.thermi.app`, which ships to no user: a Cloudflare Worker behind Access that gathers GitHub, the landing, the update server, mentions and the stores each day, and its React page. |
 | `src/Thermi.Sensors.Linux` | `thermi-sensors` on Linux: the service that reads `hwmon`, NVML, `/proc` and `/sys` as a user of its own, started by its socket, and the presents thermi's Vulkan layer sends from each game. |
@@ -32,7 +32,7 @@ This is the one guide for people and AI agents alike. Keep it short. New here? R
 | `tests/Thermi.Linux.Tests` | Tests that need Linux: the service on recorded trees, its socket, and thermi against compositors of the tests' own. |
 | `tests/Thermi.MacOS.Tests` | Tests that need macOS: the service on recordings of a Mac, its socket and launchd's agents, and thermi on the screen of a session made for tests. |
 | `tests/Thermi.MacOS.AppKit.Tests` | Tests that run thermi's AppKit code in their own process, an app of .NET for macOS, for what only that process shows, like the GC handles .NET's bindings leave. |
-| `tests/Shared` | What the Linux and macOS tests share, linked into each: a running program's lines, thermi's traced events, the SDK's reader and the bounds of a wait; and with Windows' tests too, the busiest processes' spinner loop and the test's own processes. |
+| `tests/Shared` | What the Linux and macOS tests share, linked into each: a running program's lines, thermi's traced events, the SDK's reader, the bounds of a wait and the busiest processes' spinner; and, linked into Windows' tests too, the spinner's loop and the test's own processes. |
 | `src/Thermi.Settings.Web/tests` | The page's Playwright tests, with axe. |
 | `docs/QUICKSTART.md`, `docs/ARCHITECTURE.md` | What thermi is, as a story, and how it is built, with the real names. |
 | `docs/agents` | The contract `thermi-cli` answers AI agents and other programs, with its JSON Schemas. |

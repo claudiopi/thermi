@@ -210,6 +210,17 @@ export async function layoutFaults(page: Page): Promise<string[]> {
         faults.push(`cut sideways: ${named(control)}`);
       }
     }
+    // The title row's end is the room Windows' caption buttons take, which nothing of the row's own may reach; a menu it
+    // opens comes over them.
+    for (const title of document.querySelectorAll<HTMLElement>('.t-title')) {
+      const room = title.getBoundingClientRect().right - parseFloat(getComputedStyle(title).paddingRight);
+      const own = controls.filter((one) => title.contains(one) && one.closest('.t-caption, [role="menu"], [role="dialog"]') === null);
+      for (const control of own) {
+        if (control.getBoundingClientRect().right > room + 0.5) {
+          faults.push(`under the caption buttons: ${named(control)}`);
+        }
+      }
+    }
     // The narrow list opens over the pane, as a layer of its own.
     const pane = document.querySelector('main')?.getBoundingClientRect();
     const overPane = [...document.querySelectorAll<HTMLElement>('nav')].filter((nav) => {

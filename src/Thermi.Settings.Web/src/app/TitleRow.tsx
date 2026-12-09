@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import { useRef, type Ref } from 'react';
 import type { MarkState, UndoSteps, WindowCaption } from '../bridge/bridge.g';
 import { Button, Icon, Menu, steady, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
@@ -6,6 +6,7 @@ import { AppName } from './AppName';
 import { CaptionButtons, useCaptionRow } from './Caption';
 import { overlaysPage, settingsKey, type PageTab } from './pages';
 import { PageTabs } from './PageTabs';
+import { useRowFits } from './rowFits';
 
 export interface TitleRowProps {
   /** thermi's mark as the tray shows it now. */
@@ -49,8 +50,11 @@ function TitleRowDrawn(props: TitleRowProps) {
   const settings = page === settingsKey;
   const t = useText();
   const row = useCaptionRow(caption);
+  const header = useRef<HTMLElement>(null);
+  const fits = useRowFits(header, [t, page, restart, narrow, tabs.length, fresh]);
+  const kind = `t-title${caption !== null && !caption.buttons ? ' t-lights' : ''}${fits ? '' : ' t-compact'}`;
   return (
-    <header className={caption !== null && !caption.buttons ? 't-title t-lights' : 't-title'} {...row}>
+    <header ref={header} className={kind} {...row}>
       {narrow && (
         <span className={page === overlaysPage ? 't-tool' : 't-tool t-away'}>
           <Tooltip text={t('UiText.ShowList')} names>
@@ -59,7 +63,7 @@ function TitleRowDrawn(props: TitleRowProps) {
         </span>
       )}
       <AppName mark={mark} />
-      <PageTabs tabs={tabs} page={page} onPick={onPage} fresh={fresh} />
+      <PageTabs tabs={tabs} page={page} onPick={onPage} named={fits} fresh={fresh} />
       <span className="t-grow" />
       <span className="t-tool">
         <Tooltip text={steps.undo === null ? t('UiText.Undo') : t('WindowText.UndoStep', steps.undo)}>
