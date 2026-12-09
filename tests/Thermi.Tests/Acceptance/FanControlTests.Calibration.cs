@@ -100,7 +100,7 @@ public sealed partial class FanControlTests
     {
         var board = Intel();
         Put(board, IntelCpu, name == "rise-on-board-cpu" ? double.NaN : 50);
-        Func<int, FanCalibration, bool> during = name switch
+        Func<int, FanCalibrations, bool> during = name switch
         {
             "rise-on-board-cpu" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 55),
             "suspend" => (second, calibration) => second != 3 || Suspend(calibration),
@@ -120,9 +120,10 @@ public sealed partial class FanControlTests
         return true;
     }
 
-    private static bool Suspend(FanCalibration calibration)
+    private static bool Suspend(FanCalibrations calibrations)
     {
-        calibration.Suspend();
+        Assert.Equal(CalibrationOutcome.Suspended, calibrations.Suspend()?.Outcome);
+        Assert.Null(calibrations.Suspend());
         return true;
     }
 
@@ -136,13 +137,17 @@ public sealed partial class FanControlTests
             board.Chips[Ryzen9950X] = $"AMD Ryzen 7 {name.ToUpperInvariant()}";
         }
 
-        var refusal = FanCalibration.CannotStart(board.Read());
+        var calibrations = new FanCalibrations();
+        calibrations.Ask([RyzenControl]);
+        var refusal = calibrations
+            .Step(board.Read(), [], new Dictionary<string, double>(), (each, first) => new FanCalibration(each, false, first, board.Time))
+            .Refused;
         if (refusal is not null)
         {
             Assert.Throws<ArgumentException>(() => new FanCalibration(RyzenControl, false, board.Read(), board.Time));
         }
 
-        return refusal;
+        return refusal?.Why;
     }
 
     private sealed record Calibrated(CalibrationOutcome? Outcome, string? Fan = null, double? Stop = null, double? Start = null)

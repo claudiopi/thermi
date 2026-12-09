@@ -1,6 +1,9 @@
 using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Bridge;
 using Thermi.Core.Fans;
+using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Tests.Acceptance;
@@ -22,7 +25,7 @@ public sealed partial class FanControlTests
     [InlineData("nct6687d")]
     [InlineData("it87-conflict")]
     [InlineData("messages")]
-    public void OnlyAllowedChipsAndMessagesReachTheFans(string row)
+    public async Task OnlyAllowedChipsAndMessagesReachTheFans(string row)
     {
         (string, object?)[] expected = row switch
         {
@@ -34,7 +37,7 @@ public sealed partial class FanControlTests
             "linux" =>
             [
                 ("nct6775", Offered), ("nvidia", FanRefusal.NvidiaOnLinux), ("asus-ec", FanRefusal.EmbeddedController),
-                ("amdgpu", FanRefusal.IgnoresItsDuty), ("amdgpu-read-back", Offered),
+                ("amdgpu", FanRefusal.NotOnAllowList),
             ],
             "gigabyte-ite" => [("pinned", Together), ("next", FanRefusal.LibraryVersion), ("not-gigabyte", Offered)],
             "nct6687d" => [("0.9.6", FanRefusal.LibraryVersion), ("pinned", Offered)],
@@ -47,12 +50,18 @@ public sealed partial class FanControlTests
             [
                 ("too-large", FanMessageRefusal.TooLarge), ("malformed", FanMessageRefusal.Malformed), ("nine-points", FanMessageRefusal.Malformed),
                 ("remote-set", FanMessageRefusal.ReadsOnly), ("remote-read", FanMessageKind.Read), ("set", FanMode.Curve),
-                ("full", FanMessage.DefaultMinutes), ("full-61", FanMessageRefusal.Malformed),
+                ("full", FanMessage.DefaultMinutes), ("full-61", FanMessageRefusal.Malformed), ("pump", FanMessageKind.Pump),
+                ("pump-unnamed", FanMessageRefusal.Malformed), ("give-back", FanMessageKind.GiveBack),
+                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)),
             ],
         };
-        Func<string, object?> decide = row == "messages" ? Message : name => Offer(ChipOf(row, name));
+        var decided = new List<(string, object?)>();
+        foreach (var (name, _) in expected)
+        {
+            decided.Add((name, row == "messages" ? await MessageAsync(name) : Offer(ChipOf(row, name))));
+        }
 
-        Assert.Equal(expected, expected.Select(each => (each.Item1, decide(each.Item1))));
+        Assert.Equal(expected, decided);
     }
 
     // Each row's chip by its name: the Intel desktop's on Windows, the Linux desktop's, the Ryzen's Gigabyte ITE, one as the
@@ -72,8 +81,7 @@ public sealed partial class FanControlTests
             ("windows", _) => Chip(intel, IntelControl, HostOs.Windows) with { Laptop = true },
             ("linux", "nct6775") => nuvoton,
             ("linux", "nvidia") => Chip(LinuxPc, "/gpu-nvidia/0/control/0", HostOs.Linux),
-            ("linux", "amdgpu") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 7800 XT") { Driver = "amdgpu", ReadBack = false },
-            ("linux", "amdgpu-read-back") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 6800") { Driver = "amdgpu", ReadBack = true },
+            ("linux", "amdgpu") => new FanChip(HostOs.Linux, "GpuAmd", "AMD Radeon RX 6800") { Driver = "amdgpu", ReadBack = true },
             ("linux", _) => Chip(LinuxPc, "/asusec/platform/asus-ec-sensors/fan/0", HostOs.Linux),
             ("gigabyte-ite", "pinned") => ite with { Board = "Gigabyte" },
             ("gigabyte-ite", "next") => ite with { Board = "Gigabyte", Library = FanChips.Next },
@@ -111,10 +119,16 @@ public sealed partial class FanControlTests
         };
     }
 
-    // A message by its name, a network logon's for the remote ones, and what it gives: the kind or the choice's mode it
+    // A message by its name, sent through the fans' door each service answers, twice for a network logon's, which
+    // Linux's socket asks once, as a message would change something, and what it gives: the kind or the choice's mode it
     // sets, or why it changes nothing. The curve carries a field no thermi knows, which never gets past the parser.
-    private static object? Message(string name)
+    private static async Task<object?> MessageAsync(string name)
     {
+        if (name == "eleven-at-once")
+        {
+            return await TenASecondAsync();
+        }
+
         var curve = $$"""{"mode":"curve","points":[{"temperature":40,"duty":30},{"temperature":70,"duty":80}],"sources":["{{IntelCpu}}"],"later":1""" + "}";
         var nine = string.Join(',', Enumerable.Range(0, 9).Select(point => $$"""{"temperature":{{30 + point}},"duty":50}"""));
         static string Set(string control, string choice)
@@ -131,16 +145,76 @@ public sealed partial class FanControlTests
             "remote-read" => ("""{"kind":"read"}""", true),
             "full" => ("""{"kind":"full"}""", false),
             "full-61" => ("""{"kind":"full","minutes":61}""", false),
+            "pump" => ($$"""{"kind":"pump","control":"{{IntelControl}}"}""", false),
+            "pump-unnamed" => ("""{"kind":"pump","control":""}""", false),
+            "give-back" => ("""{"kind":"giveBack"}""", false),
             _ => (Set(IntelControl, curve), false),
         };
-        var read = FanMessage.Parse(Encoding.UTF8.GetBytes(text), remote);
-        Assert.Null(read.Message?.Choice?.Unknown);
-        return read switch
+        using var connection = new MemoryStream();
+        var (time, stop) = (new FakeTimeProvider(), TestContext.Current.CancellationToken);
+        for (var times = remote ? 2 : 1; times > 0; times--)
         {
-            { Refused: { } refused } => refused,
-            { Message.Choice: { } choice } => choice.Mode,
-            { Message.Kind: FanMessageKind.Full } => (int)read.Message.Full.TotalMinutes,
-            _ => read.Message?.Kind,
+            await connection.WriteAsync(Encoding.UTF8.GetBytes(text + "\n"), stop);
+        }
+
+        var sent = (int)connection.Length;
+        connection.Position = 0;
+        FanMessage? received = null;
+        var view = new FanView(On: true);
+        FanView Answer(FanMessage message)
+        {
+            received = message;
+            return view;
+        }
+
+        var asked = 0;
+        Task<bool> Remote(CancellationToken _)
+        {
+            asked++;
+            return Task.FromResult(true);
+        }
+
+        await (remote
+            ? FanDoor.AnswerAsync(connection, Remote, TimeSpan.FromSeconds(10), Answer, time, stop)
+            : FanDoor.AnswerAsync(connection, remote: false, Answer, time, stop));
+        var answered = Encoding.UTF8.GetString(connection.ToArray().AsSpan(sent)).TrimEnd('\n').Split('\n')[^1];
+        Assert.InRange(asked, 0, 1);
+        Assert.Null(received?.Choice?.Unknown);
+        return received switch
+        {
+            null => Enum.Parse<FanMessageRefusal>(JsonNode.Parse(answered)!["refused"]!.GetValue<string>(), ignoreCase: true),
+            _ when answered != view.Write() => answered,
+            { Choice: { } choice } => choice.Mode,
+            { Kind: FanMessageKind.Full } => (int)received.Full.TotalMinutes,
+            _ => received.Kind,
         };
+    }
+
+    // Eleven reads sent at once on one connection: how many are answered within their second, and how many once it passed.
+    private static async Task<object> TenASecondAsync()
+    {
+        using var connection = new MemoryStream();
+        var (time, stop) = (new FakeTimeProvider(), TestContext.Current.CancellationToken);
+        for (var line = 0; line <= FanDoor.PerSecond; line++)
+        {
+            await connection.WriteAsync(Encoding.UTF8.GetBytes("""{"kind":"read"}""" + "\n"), stop);
+        }
+
+        connection.Position = 0;
+        var answers = 0;
+        var answering = FanDoor.AnswerAsync(
+            connection,
+            remote: false,
+            _ =>
+            {
+                answers++;
+                return new FanView(On: true);
+            },
+            time,
+            stop);
+        var within = answers;
+        time.Advance(Second);
+        await answering;
+        return (within, answers);
     }
 }

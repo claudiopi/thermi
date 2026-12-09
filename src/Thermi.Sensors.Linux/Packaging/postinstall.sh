@@ -8,16 +8,22 @@ set -e
 systemd-sysusers thermi-sensors.conf
 udevadm control --reload-rules 2>/dev/null || true
 udevadm trigger --subsystem-match=powercap --action=add 2>/dev/null || true
+udevadm trigger --subsystem-match=hwmon --action=add 2>/dev/null || true
 # Without systemd running, as in an image being built, the socket listens from its next boot.
 if [ "$1" = 1 ] || { [ "$1" = configure ] && [ -z "$2" ]; }; then
     systemctl enable thermi-sensors.socket
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
+    # Restarted, as an update's socket unit may listen on a socket the running one does not, as fans.sock; the service,
+    # which requires it, restarts with it. One an administrator started at boot to hold the fans starts again.
     if systemctl is-enabled --quiet thermi-sensors.socket; then
-        systemctl start thermi-sensors.socket
+        systemctl restart thermi-sensors.socket
     fi
     systemctl try-restart thermi-sensors.service
+    if systemctl is-enabled --quiet thermi-sensors.service; then
+        systemctl start thermi-sensors.service || true
+    fi
 fi
 
 # Written only when missing, so a person's choice of the beta channel stays across updates. The key each names is the

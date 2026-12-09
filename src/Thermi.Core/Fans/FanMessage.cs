@@ -65,8 +65,8 @@ public sealed record FanMessage(FanMessageKind Kind)
     [JsonIgnore]
     public TimeSpan Full => TimeSpan.FromMinutes(Minutes ?? DefaultMinutes);
 
-    /// <summary>Reads one message; <paramref name="remote"/> for a caller whose logon is a network one. Never throws.</summary>
-    public static FanMessageRead Parse(ReadOnlySpan<byte> message, bool remote)
+    /// <summary>Reads one message, whoever sent it: the door refuses a network logon's that would change something. Never throws.</summary>
+    public static FanMessageRead Parse(ReadOnlySpan<byte> message)
     {
         if (message.Length > MaxBytes)
         {
@@ -83,8 +83,8 @@ public sealed record FanMessage(FanMessageKind Kind)
             return new FanMessageRead(null, FanMessageRefusal.Malformed);
         }
 
-        return read is null || !read.Valid ? new FanMessageRead(null, FanMessageRefusal.Malformed)
-            : remote && read.Kind != FanMessageKind.Read ? new FanMessageRead(null, FanMessageRefusal.ReadsOnly)
+        return read is null || !read.Valid
+            ? new FanMessageRead(null, FanMessageRefusal.Malformed)
             : new FanMessageRead(read with { Choice = Bare(read.Choice) });
     }
 
