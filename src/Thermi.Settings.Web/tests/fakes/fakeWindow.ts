@@ -71,15 +71,15 @@ export function installFakeWindow(): void {
     version: '0.6.0',
     languages: state.languages,
     windows: state.languages[0]?.name ?? '',
-    updates: state.updatesOff
+    updates: !state.autoUpdates.on
       ? say('WindowText.UpdatesOffAtInstall')
       : state.released !== null
         ? say('WindowText.UpdatesReleased', state.released)
         : 'Up to date',
     restart: state.updateReady,
     repository: state.repository,
-    release: !state.updatesOff && state.released !== null,
-    autoUpdates: { on: !state.updatesOff, lock: null, noticeOnly: false, channel: { beta: false } },
+    release: state.autoUpdates.on && state.released !== null,
+    autoUpdates: structuredClone(state.autoUpdates),
   });
   // The switch begun, which closes the window, only while a version waits, as C# checks it again.
   bridge.restartToUpdate = async (at) => {
@@ -87,10 +87,21 @@ export function installFakeWindow(): void {
       state.restarts.push(at);
     }
   };
-  // The prompt accepted, as Windows' own sc.exe and the elevated mode answer it.
+  // The OS's prompt answers as the test set it, and a change made is what the OS then holds, which C# reads back; whether
+  // the switch may change, and the channel's row that follows from it, are Core's, which the test sets in the state.
   bridge.setAutoUpdates = async (on) => {
-    state.updatesOff = !on;
-    return 'done';
+    state.updatesAsked.push({ call: 'setAutoUpdates', to: on });
+    if (state.updatesAnswer === 'done') {
+      state.autoUpdates = { ...state.autoUpdates, on };
+    }
+    return state.updatesAnswer;
+  };
+  bridge.setUpdateChannel = async (beta) => {
+    state.updatesAsked.push({ call: 'setUpdateChannel', to: beta });
+    if (state.updatesAnswer === 'done' && state.autoUpdates.channel !== null) {
+      state.autoUpdates = { ...state.autoUpdates, channel: { ...state.autoUpdates.channel, beta } };
+    }
+    return state.updatesAnswer;
   };
   bridge.open = async (what) => {
     state.opened.push(what);
