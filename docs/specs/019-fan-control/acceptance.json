@@ -32,16 +32,16 @@
     {
       "id": "A5",
       "covers": ["R1", "R12", "R15", "R22"],
-      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as LibreHardwareMonitor 0.9.6 does, with fan control turned on through the elevated mode's value, when it holds a fan for a table of (a stop, an update's switch, fan control turned off, a resume, an unhandled exception), then each gives the fan back to the board's own mode and logs it, a resume sets it again after 5 s, and the service reads each second with no client while control is on.",
+      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as the LibreHardwareMonitor thermi pins does, with fan control turned on through the elevated mode's value, when it holds a fan for a table of (Windows' stop while another program holds the bus, an update's switch, fan control turned off, a resume or a sleep during a calibration, an unhandled exception while the bus is held), then each gives the fan back to the board's own mode and logs it, the stop and the failure trying again until it lands, a resume sets it again after 5 s, a sleep sets the calibrating fan to 100 % before the PC sleeps and never back to the calibration's duty, and the service reads each second with no client while control is on.",
       "check": "EveryWayOutGivesTheFansBack",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A6",
       "covers": ["R13", "R14", "R16"],
-      "description": "Given the same fake chip, when the service starts or runs for a table of (a mark of this boot then a clean stop, a mark of an earlier boot, the bus mutex held for good by another process, the fans' thread stalled, a give-back whose duty then stays still while the CPU warms), then the first opens the board alone, sets 100 % before any other read and still leaves 100 % after its stop, never calling Close, the second writes nothing, the held mutex is retried and told and the service keeps running, the stall gives the fans back from the second thread, and the still duty goes to 100 %.",
+      "description": "Given the same fake chip, when the service starts or runs for a table of (a crash's marks and an earlier boot's, a library that missed the chip, the bus held by another process as the service runs or stops or starts, the fans' thread stalled or a give-back whose duty then stays still while the CPU warms, fans.json's folder open to users with a start that fails before the board opens or the file unwritable), then the crash's fans go to 100 % before any other read and still after its stop, never calling Close, the earlier boot's mark is cleared writing nothing, the missed chip is told and the board opened again, the held bus is retried and told and the service keeps running, the stall gives the fans back from the second thread, the still duty goes to 100 %, an open folder and a failed start send the marked fans to 100 % with no curve once the board opens, and a mark that cannot be saved writes nothing to its fan.",
       "check": "ACrashLeavesTheFansFull",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",
@@ -81,9 +81,9 @@
     {
       "id": "A12",
       "covers": ["R3", "R26"],
-      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, one header of a Gigabyte board with its second controller, the service's crash and restart in the same boot, the restart where the saved state cannot be written, Give control back to the board), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, the restart gives the controller and each header back to the board as they were before the first hold, and where it cannot, every header runs at 100 % until the give-back lands.",
+      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, a Gigabyte board with its second controller crashed and restarted in the same boot, a restart where the controller does not read back on until Give control back to the board, a warm restart that leaves it off after its first read failed, a partial save or a saved mode under its floor), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, the restart gives the controller and each header back to the board as they were before the first hold, the warm restart's next run turns the controller on and clears the marks once it reads on, and where it cannot, or a save is partial or under its floor, every header runs at 100 % until the give-back lands.",
       "check": "GigabyteAndMsiBoardsGoBackToTheBoard",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A13",

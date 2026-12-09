@@ -347,7 +347,9 @@ internal sealed class Installation(InstallFolder folder, ISystemSetup system, Ti
         system.Sc(sensorsThere ? ["config", Sensors, "binPath=", path, "start=", "auto"]
             : ["create", Sensors, "binPath=", path, "start=", "auto", "DisplayName=", "thermi sensors"]);
         system.Sc("description", Sensors, "Reads hardware sensors for the thermi overlay.");
-        system.Sc("failure", Sensors, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/60000");
+        // The third failure of a day restarts as soon: a fan a crashed run held stays at its last duty until the service is
+        // back (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+        system.Sc("failure", Sensors, "reset=", "86400", "actions=", "restart/5000/restart/5000/restart/5000");
 
         // A service that stops itself with an error code counts as failed too, so it gets restarted.
         system.Sc("failureflag", Sensors, "1");

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Logging;
 using Thermi.Core.Sensors;
 using Thermi.Core.Pipe;
@@ -17,6 +18,23 @@ namespace Thermi.Sensors.Windows.Service;
 internal interface ISensorSource : IDisposable
 {
     Task<Snapshot> ReadAsync(CancellationToken stop);
+}
+
+/// <summary>
+/// A source whose library holds the board's chips, which the fans set
+/// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+/// </summary>
+internal interface IBoardSource
+{
+    /// <summary>
+    /// The board's device, opened alone where nothing is open yet, or its group opened again; null on a PC whose board the
+    /// library does not read. The caller holds the board's bus, as the library finds its chips only if it takes the bus
+    /// within 100 ms, on the same thread.
+    /// </summary>
+    IHardware? Board(bool again);
+
+    /// <summary>Keeps the library from being closed in this process, as its close would restore a crashed run's duties.</summary>
+    void LeaveOpen();
 }
 
 /// <summary>

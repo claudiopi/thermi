@@ -37,7 +37,7 @@ public sealed partial class FanControlTests
                 ("amdgpu", FanRefusal.IgnoresItsDuty), ("amdgpu-read-back", Offered),
             ],
             "gigabyte-ite" => [("pinned", Together), ("next", FanRefusal.LibraryVersion), ("not-gigabyte", Offered)],
-            "nct6687d" => [("pinned", FanRefusal.LibraryVersion), ("next", Offered)],
+            "nct6687d" => [("0.9.6", FanRefusal.LibraryVersion), ("pinned", Offered)],
             "it87-conflict" =>
             [
                 ("conflict", FanRefusal.ResourceConflict), ("conflict-parameter", FanRefusal.ResourceConflict), ("lax", FanRefusal.ResourceConflict),
@@ -81,7 +81,7 @@ public sealed partial class FanControlTests
             ("nct6687d", _) => Chip(intel, IntelControl, HostOs.Windows) with
             {
                 Name = "Nuvoton NCT6687D",
-                Library = name == "next" ? FanChips.Next : FanChips.Pinned,
+                Library = name == "0.9.6" ? name : FanChips.Pinned,
             },
             (_, "conflict") => nuvoton with { Driver = "it87", Options = ["quiet", "it87.ignore_resource_conflict=on"] },
             (_, "conflict-parameter") => nuvoton with { Driver = "it87", Options = ["ignore_resource_conflict=Y"] },
