@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Thermi.Core.Frames;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors.Rules;
@@ -13,6 +14,10 @@ namespace Thermi.Core.Sensors;
 public static class SensorMap
 {
     private const char RepeatMark = '#';
+
+    private static readonly ConditionalWeakTable<Snapshot, ReadsOf<Reading>> KeptReads = new();
+
+    private static readonly ConditionalWeakTable<Snapshot, ReadsOf<RawSensor?>> KeptPicks = new();
 
     internal const string Network = "Network";
 
@@ -50,7 +55,10 @@ public static class SensorMap
     /// Every metric, with the sensors an overlay's items and meters name in place of the automatic choice, and
     /// a reading under its own id for each sensor they name that the snapshot has, combined ones included.
     /// </summary>
-    public static IReadOnlyDictionary<string, Reading> Read(Snapshot snapshot, OverlayConfig overlay, string? drive = null)
+    public static IReadOnlyDictionary<string, Reading> Read(Snapshot snapshot, OverlayConfig overlay, string? drive = null) =>
+        KeptReads.GetValue(snapshot, _ => new ReadsOf<Reading>()).Of(overlay, drive, () => ReadAnew(snapshot, overlay, drive));
+
+    private static Dictionary<string, Reading> ReadAnew(Snapshot snapshot, OverlayConfig overlay, string? drive)
     {
         var readings = new Dictionary<string, Reading>(Read(snapshot, SourcesOf(overlay), drive), StringComparer.Ordinal);
         foreach (var id in overlay.Items.SelectMany(item => new[] { item.Sensor, item.WarnBy?.Sensor }.Concat(item.Sensors ?? [])).OfType<string>())
@@ -66,7 +74,7 @@ public static class SensorMap
 
     /// <summary>The sensor each metric reads for an overlay, by the metric's id, or null where none is found; the window names it beside "Auto".</summary>
     public static IReadOnlyDictionary<string, RawSensor?> Chosen(Snapshot snapshot, OverlayConfig overlay, string? drive = null) =>
-        Chosen(snapshot, SourcesOf(overlay), drive);
+        KeptPicks.GetValue(snapshot, _ => new ReadsOf<RawSensor?>()).Of(overlay, drive, () => Chosen(snapshot, SourcesOf(overlay), drive));
 
     /// <summary>
     /// Every sensor under the id an item names it by. The library reports some sensors under an id it already gave
@@ -337,4 +345,35 @@ public static class SensorMap
 
     private static string? BusiestDriveNow(Snapshot snapshot) =>
         DriveActivity(snapshot).OrderByDescending(drive => drive.Value).Select(drive => drive.Key).FirstOrDefault();
+
+    // The overlay, tray icon, tooltips, notices, history and settings window each read the same snapshot, and each read picks
+    // every metric anew.
+    private sealed class ReadsOf<T>
+    {
+        private const int MaxReads = 16;
+
+        private readonly Lock _gate = new();
+        private readonly List<(OverlayConfig Overlay, string? Drive, IReadOnlyDictionary<string, T> Readings)> _reads = [];
+
+        public IReadOnlyDictionary<string, T> Of(OverlayConfig overlay, string? drive, Func<Dictionary<string, T>> read)
+        {
+            lock (_gate)
+            {
+                if (_reads.Find(each => ReferenceEquals(each.Overlay, overlay) && each.Drive == drive) is { Readings: { } kept })
+                {
+                    return kept;
+                }
+
+                // A snapshot that outlives the overlays it was read with, as the settings make them anew, keeps only the last.
+                if (_reads.Count == MaxReads)
+                {
+                    _reads.RemoveAt(0);
+                }
+
+                var readings = read().AsReadOnly();
+                _reads.Add((overlay, drive, readings));
+                return readings;
+            }
+        }
+    }
 }
