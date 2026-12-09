@@ -74,7 +74,7 @@ public sealed partial class FanControlTests
         }
 
         await pc.MustAsync(
-            "systemctl kill -s SIGSTOP thermi-sensors.service; /usr/lib/thermi/thermi-sensors fans off; systemctl kill -s SIGKILL thermi-sensors.service",
+            "systemctl kill --kill-whom=main -s SIGSTOP thermi-sensors.service; /usr/lib/thermi/thermi-sensors fans off; systemctl kill --kill-whom=main -s SIGKILL thermi-sensors.service",
             cancel);
         var died = await ModesAsync(pc, chip, cancel);
 
