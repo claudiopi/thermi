@@ -94,14 +94,48 @@ function Invoke-SignTool([string[]]$Files, [string]$Sha256, [string]$Timestamp =
     }
 }
 
+# Where the signing account keeps each file it signed, by the SHA-256 of its bytes unsigned: whoever writes there could
+# as well read the seed beside it.
+$SignedCache = Join-Path $env:LOCALAPPDATA 'thermi-signing\signed'
+
+# Puts back, in place of each of $Files, the copy $Cache keeps of the same bytes, by their hash in $Hashes, signed with the
+# certificate $Sha256 names, valid still, and returns the files it had none of, which are left to sign. Copies no one used
+# in 30 days go.
+function Restore-Signed([string[]]$Files, [hashtable]$Hashes, [string]$Sha256, [string]$Cache = $SignedCache) {
+    New-Item $Cache -ItemType Directory -Force | Out-Null
+    Get-ChildItem $Cache -File | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item
+    foreach ($file in $Files) {
+        $kept = Join-Path $Cache "$($Hashes[$file])$([IO.Path]::GetExtension($file))"
+        $signature = (Test-Path $kept) ? (Get-AuthenticodeSignature $kept) : $null
+        if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.GetCertHashString('SHA256') -eq $Sha256) {
+            Copy-Item $kept $file -Force
+            (Get-Item $kept).LastWriteTime = Get-Date
+        }
+        else { $file }
+    }
+}
+
+# Keeps a signed copy of each of $Files, by the hash its bytes had unsigned, in $Hashes.
+function Save-Signed([string[]]$Files, [hashtable]$Hashes, [string]$Cache = $SignedCache) {
+    foreach ($file in $Files) { Copy-Item $file (Join-Path $Cache "$($Hashes[$file])$([IO.Path]::GetExtension($file))") -Force }
+}
+
 # Signs the version published in $Folder in place: every .exe and .dll that holds no valid signature, thermi's own and
-# the packages nuget.org ships unsigned, while a vendor's keeps its own; then the catalog over every file, which the
+# the packages nuget.org ships unsigned, while a vendor's keeps its own, each signed before put back from $Cache, as each
+# signature spends Certum's quota and most libraries change in no beta; then the catalog over every file, which the
 # updater takes a version by (docs/adr/0008-updates.md), signed too. Fails on any file left without a valid signature.
-function Protect-Version([string]$Folder, [string]$Sha256, [string]$Timestamp = $TimestampServer) {
+function Protect-Version([string]$Folder, [string]$Sha256, [string]$Timestamp = $TimestampServer, [string]$Cache = $SignedCache) {
     $Folder = (Resolve-Path $Folder).Path
     $programs = @(Get-ChildItem $Folder -Recurse -File -Include *.exe, *.dll)
     $unsigned = @($programs | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' }).FullName
-    if ($unsigned) { Invoke-SignTool $unsigned $Sha256 $Timestamp }
+    $hashes = @{}
+    foreach ($file in $unsigned) { $hashes[$file] = (Get-FileHash $file -Algorithm SHA256).Hash }
+    $left = @(Restore-Signed $unsigned $hashes $Sha256 $Cache)
+    if ($left) {
+        Invoke-SignTool $left $Sha256 $Timestamp
+        Save-Signed $left $hashes $Cache
+    }
+    "Signed $($left.Count + 1) files of $Folder, its catalog among them; $($unsigned.Count - $left.Count) more were signed before."
     $catalog = Join-Path $Folder 'thermi.cat'
     Remove-Item $catalog -ErrorAction SilentlyContinue
     # Made beside the folder, so the catalog never lists itself.
