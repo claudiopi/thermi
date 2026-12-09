@@ -128,10 +128,7 @@ internal interface IWindowHost
     /// <summary>The OS's processes, as the window lists and ends the busiest; none where this OS's are not listed yet.</summary>
     IProcesses? Processes() => null;
 
-    /// <summary>
-    /// The updates switch and channel General shows, read where this OS keeps them (docs/specs/017-updates-switch/spec.md);
-    /// nothing to turn on a host that keeps none yet.
-    /// </summary>
+    /// <summary>The updates switch and channel General shows, read where this OS keeps them; nothing to turn on a host that keeps none.</summary>
     UpdatesSwitch AutoUpdates() => new(On: false, UpdatesLock.NotBuilt, Channel: null);
 
     /// <summary>Writes the switch where this OS keeps it, behind the OS's prompt where it needs one.</summary>

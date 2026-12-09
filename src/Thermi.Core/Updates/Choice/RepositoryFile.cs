@@ -9,7 +9,6 @@ public enum RepositoryKind
     Dnf,
 }
 
-/// <summary>Thermi's repository file on this PC: which kind, and its text as read.</summary>
 public sealed record Repository(RepositoryKind Kind, string Text);
 
 /// <summary>
@@ -93,7 +92,6 @@ public static class RepositoryFile
         return Join(lines);
     }
 
-    // The address with its last part, before any final slash, named for the channel.
     private static string LastPart(string address, string channel)
     {
         var slash = address.EndsWith('/') ? "/" : "";
@@ -108,7 +106,6 @@ public static class RepositoryFile
     private static bool Named(RepositoryKind kind, Line line, string name) =>
         Field(kind, line.Content) is { } field && field.Key.Equals(name, StringComparison.OrdinalIgnoreCase);
 
-    // Whether a value turns the repository off, in the words apt and dnf read as no.
     private static bool SaysNo(RepositoryKind kind, string value) =>
         value.ToUpperInvariant() is "NO" or "FALSE" or "OFF" || (kind == RepositoryKind.Dnf && value == "0");
 
@@ -138,7 +135,6 @@ public static class RepositoryFile
     private static Line Replaced(RepositoryKind kind, Line line, string value) =>
         line with { Content = line.Content[..Field(kind, line.Content)!.At] + value };
 
-    // After the channel's line and its continuations, or at the end, with the file's own line ending.
     private static void Insert(List<Line> lines, RepositoryKind kind, string content)
     {
         var ending = lines.FirstOrDefault(line => line.Ending.Length > 0)?.Ending ?? "\n";

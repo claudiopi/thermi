@@ -75,7 +75,6 @@ internal partial class PageBridge
 
     public async Task<UpdatesChange> SetUpdateChannel(bool beta) => CheckedAfter(await _host.SetUpdateChannel(beta), check: true);
 
-    // Where thermi checks itself, a switch turned on or a channel changed asks at once, as About opening does, within its limit.
     private UpdatesChange CheckedAfter(UpdatesChange change, bool check)
     {
         if (change == UpdatesChange.Done && check && _host.ChecksUpdates)

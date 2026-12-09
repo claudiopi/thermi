@@ -103,9 +103,8 @@ public sealed record About(
     AutoUpdates AutoUpdates);
 
 /// <summary>
-/// General's "Automatic updates" and "Update channel" (docs/specs/017-updates-switch/spec.md): the switch, on or off, and
-/// why it cannot change, null where it can; whether it holds only the notice of a new version, whose dialog says so; and
-/// the channel's row, null where it is not shown.
+/// General's "Automatic updates" and "Update channel": why the switch cannot change, null where it can; whether it holds
+/// only the notice of a new version, whose dialog says so; and the channel's row, null where it is not shown.
 /// </summary>
 public sealed record AutoUpdates(
     bool On,

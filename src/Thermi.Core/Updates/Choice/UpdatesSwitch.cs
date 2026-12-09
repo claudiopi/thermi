@@ -26,9 +26,9 @@ public enum UpdatesLock
 public sealed record UpdatesChannel(bool Beta, UpdatesLock? Lock);
 
 /// <summary>
-/// What the settings window shows of thermi's updates (docs/specs/017-updates-switch/spec.md): the switch, on or off, and
-/// why it cannot change, null where it can; and the channel's row, null where it is not shown, as where the switch holds
-/// only the notice of a new version (<see cref="NoticeOnly"/>) or there is nothing of thermi's to turn.
+/// What the settings window shows of thermi's updates: the switch, and why it cannot change, null where it can; and the
+/// channel's row, null where it is not shown, as where the switch holds only the notice of a new version
+/// (<see cref="NoticeOnly"/>) or there is nothing of thermi's to turn.
 /// </summary>
 public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? Channel)
 {

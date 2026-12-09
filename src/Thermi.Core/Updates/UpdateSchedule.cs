@@ -61,7 +61,6 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
         ChannelByPolicy = channel is not null,
     };
 
-    /// <summary>beta where <paramref name="named"/> says so, whatever its case and spaces around it, else stable.</summary>
     public static string ChannelOf(object? named) =>
         named is string text && string.Equals(text.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable;
 }
