@@ -263,8 +263,8 @@
     {
       "id": "A47",
       "covers": ["R37"],
-      "description": "Given updates turned off at install, when About's Turn on updates runs, then in a machine install the prompt's elevated mode writes the install's value on and About asks for a check, a refused prompt leaves them off, a per-user install writes its own value with no prompt, and updates the policy turned off offer nothing to turn on.",
-      "check": "AboutTurnsUpdatesBackOn",
+      "description": "Given updates turned off at install, when About's Turn on updates runs, then in a machine install the prompt's elevated mode writes the install's value on and About asks for a check, a refused prompt leaves them off, a per-user install writes its own value with no prompt, and updates the policy turned off offer nothing to turn on. Spec 017's switch took its place, and its A5 checks it.",
+      "check": "TheUpdatesSwitchWritesTheInstallsChoice",
       "passes": true
     },
     {

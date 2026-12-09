@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Win32;
 using Thermi.Cli.Commands;
 using Thermi.Windows.Logging;
 using Thermi.Windows.Updates;
@@ -14,7 +15,7 @@ namespace Thermi.Windows.Commands;
 
 /// <summary>
 /// <c>thermi elevated &lt;verb&gt;</c>: one fix that needs administrator rights, behind one UAC prompt
-/// (docs/adr/0010-driver-and-service-from-the-window.md), or About's "Turn on updates" in a machine install.
+/// (docs/adr/0010-driver-and-service-from-the-window.md), or a change of the updates switch or channel in a machine install.
 /// </summary>
 internal sealed record ElevatedRequest(string Verb) : IThermiRequest;
 
@@ -26,7 +27,8 @@ internal sealed record ElevatedParts(IServiceManager Services, Func<IServiceMana
 {
     public ILogger Log { get; init; } = NullLogger.Instance;
 
-    public Action UpdatesOn { get; init; } = () => InstallChoice.TurnOn(perUser: false);
+    /// <summary>The hive whose <c>SOFTWARE\thermi</c> holds the machine's choice of updates, which tests replace with their own.</summary>
+    public RegistryKey Machine { get; init; } = Registry.LocalMachine;
 
     public FanValues Fans { get; init; } = FanValues.Machine;
 
@@ -57,7 +59,7 @@ internal static class Elevated
     /// <summary>The service that runs the mode as SYSTEM, which only administrators may start.</summary>
     public const string Service = "thermi-elevated";
 
-    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb, InstallChoice.Verb, .. FanVerbs.All];
+    public static readonly IReadOnlyList<string> Verbs = [StartSensors.Verb, InstallDriver.Verb, .. InstallChoice.Verbs, .. FanVerbs.All];
 
     /// <summary>How long a fix may take, past the service's own wait for the mode.</summary>
     public static readonly TimeSpan Wait = TimeSpan.FromMinutes(6);
@@ -74,7 +76,7 @@ internal static class Elevated
         {
             StartSensors.Verb => StartSensors.RunAsync(parts.Services, time),
             InstallDriver.Verb => InstallDriver.RunAsync(parts.Driver(parts.Services), time),
-            InstallChoice.Verb => Task.FromResult(TurnUpdatesOn(parts)),
+            InstallChoice.On or InstallChoice.Off or InstallChoice.Beta or InstallChoice.Stable => Task.FromResult(WriteChoice(verb, parts)),
             FanVerbs.On or FanVerbs.Off or FanVerbs.Calibrate => Task.FromResult(FanVerbs.Run(verb, parts.Fans)),
             _ => Task.FromResult(Unknown),
         }).ConfigureAwait(false);
@@ -82,15 +84,16 @@ internal static class Elevated
         return code;
     }
 
-    private static int TurnUpdatesOn(ElevatedParts parts)
+    private static int WriteChoice(string verb, ElevatedParts parts)
     {
         try
         {
-            parts.UpdatesOn();
+            InstallChoice.Write(parts.Machine, verb);
             return 0;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
         {
+            parts.Log.UpdatesNotChanged(verb, ex.Message);
             return StartSensors.Failed;
         }
     }
@@ -108,7 +111,8 @@ internal static class Elevated
     /// No code of thermi's is elevated from the user's environment, which any of their programs can set to load code
     /// into .NET before Main: the prompt is for Windows' sc.exe, which starts the <see cref="Service"/> with the verb, and
     /// the answer is the exit code the service stops with. A service not installed answers
-    /// <see cref="StartSensors.Missing"/>, as an install is what it lacks.
+    /// <see cref="StartSensors.Missing"/>, as an install is what it lacks. A service already running is another verb's
+    /// run, whose end says nothing of a choice of updates, which then fails.
     /// </summary>
     internal static async Task<int?> AskAsync(string verb, ElevatedAsk ask, TimeProvider time)
     {
@@ -123,6 +127,8 @@ internal static class Elevated
                 return null;
             case ServiceNotInstalled:
                 return StartSensors.Missing;
+            case AlreadyRunning when InstallChoice.Verbs.Contains(verb, StringComparer.Ordinal):
+                return StartSensors.Failed;
             case 0 or AlreadyRunning:
                 break;
             default:

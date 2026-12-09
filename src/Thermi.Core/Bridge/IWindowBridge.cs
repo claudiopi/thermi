@@ -168,8 +168,14 @@ public interface IWindowBridge
     /// </summary>
     Task RestartToUpdate(DesktopPickEventArgs at);
 
-    /// <summary>Turns updates back on when About offers it, where the install turned them off.</summary>
-    Task TurnUpdatesOn();
+    /// <summary>
+    /// Turns automatic updates on or off, behind the OS's prompt where it needs one, and after an on asks for a check where
+    /// thermi checks itself, within About's once-a-minute limit.
+    /// </summary>
+    Task<UpdatesChange> SetAutoUpdates(bool on);
+
+    /// <summary>Picks the beta channel, or else stable, as <see cref="SetAutoUpdates"/> turns the switch, and checks after it alike.</summary>
+    Task<UpdatesChange> SetUpdateChannel(bool beta);
 
     /// <summary>Opens the settings file in its editor, the agents' log, or one of About's pages in the browser.</summary>
     Task Open(Opened what);

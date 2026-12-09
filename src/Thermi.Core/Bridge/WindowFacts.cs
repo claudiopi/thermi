@@ -7,6 +7,7 @@ using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Core.Bridge;
 
@@ -87,13 +88,45 @@ public sealed record UndoSteps(
 public sealed record Language(string Code, string Name);
 
 /// <summary>
-/// <see cref="Restart"/>: About offers to switch to the version ready now; <see cref="TurnOn"/>: to turn updates back on,
-/// which the install turned off; <see cref="Repository"/>: the system's package manager brings the updates, from the
-/// repository thermi's package added, which the welcome says; <see cref="Release"/>: the line tells of a newer release, and
-/// opens its page.
+/// <see cref="Restart"/>: About offers to switch to the version ready now; <see cref="Repository"/>: the system's package
+/// manager brings the updates, from the repository thermi's package added, which the welcome says; <see cref="Release"/>:
+/// the line tells of a newer release, and opens its page; <see cref="AutoUpdates"/>: General's switch and channel, null
+/// where the host reads none, whose rows General leaves out.
 /// </summary>
 public sealed record About(
-    string Version, IReadOnlyList<Language> Languages, string Windows, string Updates, bool Restart, bool TurnOn, bool Repository, bool Release);
+    string Version,
+    IReadOnlyList<Language> Languages,
+    string Windows,
+    string Updates,
+    bool Restart,
+    bool Repository,
+    bool Release,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] AutoUpdates? AutoUpdates);
+
+/// <summary>
+/// General's "Automatic updates" and "Update channel": why the switch cannot change, null where it can; whether it holds
+/// only the notice of a new version, whose dialog says so; and the channel's row, null where it is not shown.
+/// </summary>
+public sealed record AutoUpdates(
+    bool On,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] UpdatesLock? Lock,
+    bool NoticeOnly,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] UpdatesChannel? Channel)
+{
+    public static AutoUpdates Of(UpdatesSwitch updates) => new(updates.On, updates.Lock, updates.NoticeOnly, updates.Channel);
+}
+
+/// <summary>
+/// How a change of the switch or the channel ended: made; cancelled at the OS's prompt; refused, by the prompt or by an
+/// administrator's policy, which asks none; or failed, which the window says until the next change.
+/// </summary>
+public enum UpdatesChange
+{
+    Done,
+    Cancelled,
+    Refused,
+    Failed,
+}
 
 /// <summary>What an undo or a redo changed back: the toast's words, and the item, or else the overlay, to show.</summary>
 public sealed record Undone(
@@ -170,16 +203,16 @@ public static class WindowFacts
     public static UndoSteps Steps(StepName? undo, StepName? redo, ValueFormat format) =>
         new(undo is null ? null : StepTexts.Of(undo, format), redo is null ? null : StepTexts.Of(redo, format));
 
-    public static About About(string version, CultureInfo windows, UpdateLine updates, ValueFormat format, TimeZoneInfo zone) =>
+    public static About About(string version, CultureInfo windows, UpdateLine updates, UpdatesSwitch? auto, ValueFormat format, TimeZoneInfo zone) =>
         new(
             version,
             [.. Texts.Languages.Select(code => new Language(code, Texts.Of(code).Of(UiText.LanguageName)))],
             Texts.For(null, windows).Of(UiText.LanguageName),
             UpdateStatus.Say(updates, format.Texts, format.Numbers, zone),
             updates.Restart,
-            updates.TurnOn,
             updates.Repository,
-            updates.Kind == UpdateLineKind.Released);
+            updates.Kind == UpdateLineKind.Released,
+            auto is null ? null : AutoUpdates.Of(auto));
 
     /// <summary>
     /// What a step taken back as <paramref name="step"/>, or made again on a <paramref name="redo"/>, changed from

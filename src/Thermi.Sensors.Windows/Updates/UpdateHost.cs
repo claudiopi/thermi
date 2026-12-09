@@ -12,7 +12,7 @@ namespace Thermi.Sensors.Windows.Updates;
 /// outlives the service.
 /// </summary>
 internal sealed record UpdateHost(
-    Func<(object? Updates, object? Channel, object? Installed)> PolicyValues, Func<bool> Metered, Action<ProcessStartInfo> Start)
+    Func<(object? Updates, object? Channel, object? Installed, object? InstalledChannel)> PolicyValues, Func<bool> Metered, Action<ProcessStartInfo> Start)
 {
     private const uint Costly = (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_FIXED | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_VARIABLE
         | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_OVERDATALIMIT | (uint)NLM_CONNECTION_COST.NLM_CONNECTION_COST_ROAMING;
@@ -25,15 +25,29 @@ internal sealed record UpdateHost(
 
     public UpdatePolicy Policy(UpdateBuild build)
     {
-        var (updates, channel, installed) = PolicyValues();
-        return UpdatePolicy.Of(build.Built, updates, channel, installed);
+        var (updates, channel, installed, installedChannel) = PolicyValues();
+        return UpdatePolicy.Of(build.Built, updates, channel, installed, installedChannel);
     }
 
-    private static (object? Updates, object? Channel, object? Installed) ReadPolicy(RegistryKey hive)
+    /// <summary>Whether updates are off; a registry that cannot be read says no, so the step runs, reads it again and logs why.</summary>
+    public bool Off(UpdateBuild build)
+    {
+        try
+        {
+            return !Policy(build).Checks;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private static (object? Updates, object? Channel, object? Installed, object? InstalledChannel) ReadPolicy(RegistryKey hive)
     {
         using var policy = Registry.LocalMachine.OpenSubKey(UpdatePolicy.Key);
         using var install = hive.OpenSubKey(UpdatePolicy.InstallKey);
-        return (policy?.GetValue(UpdatePolicy.UpdatesValue), policy?.GetValue(UpdatePolicy.ChannelValue), install?.GetValue(UpdatePolicy.UpdatesValue));
+        return (policy?.GetValue(UpdatePolicy.UpdatesValue), policy?.GetValue(UpdatePolicy.ChannelValue),
+            install?.GetValue(UpdatePolicy.UpdatesValue), install?.GetValue(UpdatePolicy.ChannelValue));
     }
 
     // Whether Windows counts the network as metered, as a phone's hotspot or a capped plan, where only an urgent version downloads.

@@ -62,7 +62,7 @@ public sealed class CommandLineTests : IDisposable
     [InlineData(false, "elevated", "--pseudo", StartSensors.Verb)]
     [InlineData(true, "elevated", StartSensors.Verb)]
     [InlineData(true, "elevated", InstallDriver.Verb)]
-    [InlineData(true, "elevated", InstallChoice.Verb)]
+    [InlineData(true, "elevated", InstallChoice.Off)]
     public void AWordItDoesNotKnowExitsWithTwo(bool known, params string[] words)
     {
         var request = ThermiCommands.Parse(words, door: false, out var errors);

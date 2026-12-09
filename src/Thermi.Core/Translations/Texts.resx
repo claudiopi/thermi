@@ -2797,10 +2797,85 @@
     <value>Restart to update</value>
   </data>
   <data name="WindowText.UpdatesOffAtInstall" xml:space="preserve">
-    <value>Automatic updates were turned off when thermi was installed</value>
+    <value>Automatic updates are turned off</value>
   </data>
-  <data name="WindowText.TurnUpdatesOn" xml:space="preserve">
-    <value>Turn on updates</value>
+  <data name="WindowText.AutoUpdates" xml:space="preserve">
+    <value>Automatic updates</value>
+  </data>
+  <data name="WindowText.AutoUpdatesLine" xml:space="preserve">
+    <value>thermi downloads and installs its new versions, with their security and bug fixes, by itself</value>
+  </data>
+  <data name="WindowText.AutoUpdatesLineOnLinux" xml:space="preserve">
+    <value>Your system's updater offers or installs thermi's next version at its next check. On Fedora, dnf-automatic installs it only with apply_updates=yes</value>
+  </data>
+  <data name="WindowText.AutoUpdatesNotice" xml:space="preserve">
+    <value>thermi tells you when a new version is out, and installs nothing</value>
+  </data>
+  <data name="WindowText.UpdatesLockPolicy" xml:space="preserve">
+    <value>Your organization's policy decides</value>
+  </data>
+  <data name="WindowText.UpdatesLockNotOwner" xml:space="preserve">
+    <value>The account that installed thermi updates it</value>
+  </data>
+  <data name="WindowText.UpdatesLockAur" xml:space="preserve">
+    <value>Updates come from your AUR helper</value>
+  </data>
+  <data name="WindowText.UpdatesLockNoRepository" xml:space="preserve">
+    <value>This install has no thermi repository; new versions are on the releases page</value>
+  </data>
+  <data name="WindowText.UpdatesLockSwitchOff" xml:space="preserve">
+    <value>Applies once automatic updates are on</value>
+  </data>
+  <data name="WindowText.UpdatesChangeCancelled" xml:space="preserve">
+    <value>The prompt was cancelled, so nothing changed</value>
+  </data>
+  <data name="WindowText.UpdatesChangeRefused" xml:space="preserve">
+    <value>The change was refused, so nothing changed</value>
+  </data>
+  <data name="WindowText.UpdatesChangeFailed" xml:space="preserve">
+    <value>The change failed, so nothing changed. thermi's log says why</value>
+  </data>
+  <data name="WindowText.UpdatesOffTitle" xml:space="preserve">
+    <value>Turn off automatic updates?</value>
+  </data>
+  <data name="WindowText.UpdatesOffLoses" xml:space="preserve">
+    <value>thermi will no longer get its security and bug fixes by itself.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHand" xml:space="preserve">
+    <value>To update by hand, download the new version from thermi's releases page and install it over this one.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHandOnMac" xml:space="preserve">
+    <value>To update by hand, download the new .dmg from thermi's releases page and drag thermi to Applications.</value>
+  </data>
+  <data name="WindowText.UpdatesOffByHandOnLinux" xml:space="preserve">
+    <value>To update, turn this switch back on and update with your system's updater, or install the new package from thermi's releases page.</value>
+  </data>
+  <data name="WindowText.UpdatesOffNotice" xml:space="preserve">
+    <value>thermi will no longer tell you when a new version is out.</value>
+  </data>
+  <data name="WindowText.UpdatesTurnOff" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
+  <data name="WindowText.UpdateChannel" xml:space="preserve">
+    <value>Update channel</value>
+  </data>
+  <data name="WindowText.ChannelStable" xml:space="preserve">
+    <value>Stable</value>
+  </data>
+  <data name="WindowText.ChannelBeta" xml:space="preserve">
+    <value>Beta</value>
+  </data>
+  <data name="WindowText.ChannelLine" xml:space="preserve">
+    <value>Beta brings each day's build of thermi's newest work, sooner and less tried</value>
+  </data>
+  <data name="WindowText.BetaTitle" xml:space="preserve">
+    <value>Switch to the beta channel?</value>
+  </data>
+  <data name="WindowText.BetaBody" xml:space="preserve">
+    <value>Beta brings each day's build of thermi's newest work: it comes sooner and is less tried. Going back to Stable keeps beta's version until Stable passes it.</value>
+  </data>
+  <data name="WindowText.UseBeta" xml:space="preserve">
+    <value>Use beta</value>
   </data>
   <data name="WindowText.UpdatesFromSystem" xml:space="preserve">
     <value>Updates come with the system's updates</value>

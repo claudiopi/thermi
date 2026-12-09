@@ -12,6 +12,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.App.Window;
 
@@ -131,10 +132,22 @@ internal interface IWindowHost
     Fans.IFans? Fans() => null;
 
     /// <summary>
-    /// Turns updates back on where the install turned them off, behind the OS's prompt where it needs one; nothing where no
-    /// install of thermi's turns them off, as on Linux, whose package manager updates it.
+    /// The updates switch and channel General shows, read where this OS keeps them; null on a host that reads none yet,
+    /// whose rows General leaves out rather than say something of the install it does not know.
     /// </summary>
-    Task TurnUpdatesOn() => Task.CompletedTask;
+    UpdatesSwitch? AutoUpdates() => null;
+
+    /// <summary>Writes the switch where this OS keeps it, behind the OS's prompt where it needs one.</summary>
+    Task<UpdatesChange> SetAutoUpdates(bool on) => Task.FromResult(UpdatesChange.Failed);
+
+    /// <summary>Writes the channel beside the switch, beta or else stable, by the same means.</summary>
+    Task<UpdatesChange> SetUpdateChannel(bool beta) => Task.FromResult(UpdatesChange.Failed);
+
+    /// <summary>
+    /// Whether thermi checks for its updates itself, so a switch turned on or a channel changed asks for a check: not on
+    /// Linux, whose system's updater takes thermi's versions at its own next check.
+    /// </summary>
+    bool ChecksUpdates => Desktop.Os != HostOs.Linux;
 
     /// <summary>The AI agents section: where thermi-cli is, the PATH, and the agents' log.</summary>
     AgentsView Agents(ValueFormat format, TimeZoneInfo zone);

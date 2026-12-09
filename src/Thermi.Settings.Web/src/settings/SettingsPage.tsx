@@ -11,6 +11,7 @@ import { useText } from '../texts/Texts';
 import { AgentsCard } from './AgentsCard';
 import { HistoryCard } from './HistoryCard';
 import { HotkeysCard } from './HotkeysCard';
+import { UpdatesCard } from './UpdatesCard';
 import './settings.css';
 
 /** The language choice that follows Windows', which the file writes as no language at all. */
@@ -24,7 +25,7 @@ const units = [
 
 const readAbout = (from: NonNullable<ReturnType<typeof bridge>>): Promise<About> => from.about();
 
-function General({ data, about }: { data: WindowData; about: About | null }) {
+function General({ data, about, onUpdatesChanged }: { data: WindowData; about: About | null; onUpdatesChanged: () => void }) {
   const t = useText();
   const edit = useEdit();
   const languages = [
@@ -67,6 +68,7 @@ function General({ data, about }: { data: WindowData; about: About | null }) {
       <Card>
         <SwitchLine label={t('UiText.StartWithWindows')} checked={data.startWithWindows} onChange={(on) => void bridge()?.setStartWithWindows(on)} />
       </Card>
+      {about !== null && <UpdatesCard about={about} onChanged={onUpdatesChanged} />}
     </CardStack>
   );
 }
@@ -146,11 +148,6 @@ function AboutCard({ about, open, onOpen }: { about: About | null; open: boolean
             </Button>
           </div>
         )}
-        {about?.turnOn === true && (
-          <div>
-            <Button onClick={() => void bridge()?.turnUpdatesOn()}>{t('WindowText.TurnUpdatesOn')}</Button>
-          </div>
-        )}
         <div className="t-about-license">{t('WindowText.License')}</div>
       </div>
     </Expander>
@@ -163,8 +160,10 @@ export function SettingsPage({ data, aboutOpen: aboutFirst = false }: { data: Wi
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(aboutFirst);
-  // Read again in a new language, which About's line on updates is worded in, and each second while About is open, as a check runs.
-  const about = useBridgeRead(readAbout, data.settings.language ?? '', 0, aboutOpen);
+  // Read again in a new language, which About's line on updates is worded in; each second while About is open, as a check
+  // runs; and after each change of General's updates switch or channel, whose state About carries.
+  const [updatesChanges, setUpdatesChanges] = useState(0);
+  const about = useBridgeRead(readAbout, data.settings.language ?? '', updatesChanges, aboutOpen);
   return (
     <div className="t-page">
       <div className="t-page-head">
@@ -175,7 +174,7 @@ export function SettingsPage({ data, aboutOpen: aboutFirst = false }: { data: Wi
       <div className="t-cols">
         <section className="t-col" aria-label={t('UiText.GeneralTab')}>
           <h3 className="t-pane-h">{t('UiText.GeneralTab')}</h3>
-          <General data={data} about={about} />
+          <General data={data} about={about} onUpdatesChanged={() => setUpdatesChanges((count) => count + 1)} />
           <HistoryCard data={data} />
           <HotkeysCard data={data} open={hotkeysOpen} onOpen={setHotkeysOpen} />
           <FileCard open={fileOpen} onOpen={setFileOpen} />
