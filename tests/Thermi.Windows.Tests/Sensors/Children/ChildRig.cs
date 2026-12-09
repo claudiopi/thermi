@@ -47,7 +47,12 @@ internal sealed class ChildRig : IAsyncDisposable
     /// <param name="folder">The host's working folder, which its children take.</param>
     /// <param name="children">The kinds of children the host starts, "gpus" or "cpu gpus".</param>
     /// <param name="recording">The recording the host and its children replay.</param>
-    public ChildRig(string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin)
+    /// <param name="first">
+    /// The signals each kind of child takes as it starts, before any its test sends, "gpus:free cpu:line": a first read then
+    /// waits on no step of the test's, which a loaded runner holds back.
+    /// </param>
+    public ChildRig(
+        string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin, string first = "")
     {
         Folder = folder;
         UserLog = Path.Combine(AppContext.BaseDirectory, "dumps", Guid.NewGuid().ToString("N") + ".log");
@@ -61,6 +66,7 @@ internal sealed class ChildRig : IAsyncDisposable
             [ChildTestModes.SignalsVariable] = _signals,
             [ChildTestModes.ChildrenVariable] = children,
             [ChildTestModes.RecordingVariable] = recording,
+            [ChildTestModes.FirstVariable] = first,
         };
         Host = DesktopProcess.Start(ChildTestModes.Exe, [], variables, talks: true, unelevated: true, folder: folder);
         _logging = Task.Run(LogAsync, CancellationToken.None);
