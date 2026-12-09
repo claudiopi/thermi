@@ -94,7 +94,7 @@ test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
 });
 
 // Spec 004, A59: the window that comes back after Restart to update from About opens on it, About open, and About's own
-// restart says so; once another row is chosen, the settings open with About closed again.
+// restart says so; once another page is chosen, the settings open with About closed again.
 test('TheWindowComesBackOnAbout', async ({ page }) => {
   await openWindow(page, fakeState({ start: { overlay: 0, item: null, how: 'about' }, updateReady: true }));
   const pane = page.getByRole('main');
@@ -103,7 +103,7 @@ test('TheWindowComesBackOnAbout', async ({ page }) => {
   await restart.click();
 
   await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: null, how: 'about' }]);
-  await list(page).getByRole('treeitem').first().click();
+  await page.getByRole('tab', { name: text('UiText.OverlaysPage') }).click();
   await page.keyboard.press('Control+Comma');
   await expect(pane.getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false })).toBeVisible();
 });

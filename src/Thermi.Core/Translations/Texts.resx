@@ -852,6 +852,12 @@
   <data name="UiText.SettingsPage" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="UiText.OverlaysPage" xml:space="preserve">
+    <value>Overlays</value>
+  </data>
+  <data name="UiText.Pages" xml:space="preserve">
+    <value>Pages</value>
+  </data>
   <data name="UiText.KeyboardShortcuts" xml:space="preserve">
     <value>Keyboard shortcuts</value>
   </data>
@@ -859,7 +865,7 @@
     <value>thermi menu</value>
   </data>
   <data name="UiText.ShowList" xml:space="preserve">
-    <value>Navigation</value>
+    <value>Overlays list</value>
   </data>
   <data name="UiText.NotifyMe" xml:space="preserve">
     <value>Notify me when critical</value>
@@ -3371,6 +3377,9 @@
   </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Busiest processes</value>
+  </data>
+  <data name="ProcessText.ProcessesTab" xml:space="preserve">
+    <value>Processes</value>
   </data>
   <data name="ProcessText.ProcessesHint" xml:space="preserve">
     <value>What uses the CPU and the memory most right now, read every second while this page is open.</value>

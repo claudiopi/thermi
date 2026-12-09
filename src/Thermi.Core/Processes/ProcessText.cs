@@ -6,8 +6,11 @@ namespace Thermi.Core.Processes;
 [Translated]
 public enum ProcessText
 {
-    /// <summary>The busiest processes' page, its row in the list and its title.</summary>
+    /// <summary>The busiest processes' page's title.</summary>
     ProcessesPage,
+
+    /// <summary>The busiest processes' tab in the window's title row.</summary>
+    ProcessesTab,
 
     /// <summary>What the busiest processes' page shows, under its title.</summary>
     ProcessesHint,

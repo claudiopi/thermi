@@ -20,12 +20,12 @@ import {
   MergeRegular,
   MoreHorizontalRegular,
   PulseRegular,
-  NavigationRegular,
   SearchRegular,
   SettingsRegular,
   SquareMultipleRegular,
   SquareRegular,
   SubtractRegular,
+  TextBulletListTreeRegular,
   type FluentIcon,
 } from '@fluentui/react-icons';
 import { makeStyles, mergeClasses } from '@fluentui/react-components';
@@ -40,7 +40,7 @@ const icons = {
   chevronRight: ChevronRightRegular,
   close: DismissRegular,
   delete: DeleteRegular,
-  menu: NavigationRegular,
+  list: TextBulletListTreeRegular,
   more: MoreHorizontalRegular,
   redo: ArrowRedoRegular,
   reset: ArrowClockwiseRegular,
