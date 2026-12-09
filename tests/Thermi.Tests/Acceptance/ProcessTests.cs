@@ -35,7 +35,7 @@ public sealed class ProcessTests
     [InlineData(HostOs.Linux, "gone, new and reused")]
     [InlineData(HostOs.Linux, "shells and others' apart")]
     [InlineData(HostOs.Windows, "no time between")]
-    [InlineData(HostOs.MacOS, "kept from thermi")]
+    [InlineData(HostOs.Linux, "kept from thermi")]
     public void TheBusiestAreCountedByProgram(HostOs os, string kind)
     {
         var recorded = TestFiles.Processes(os);
@@ -87,8 +87,9 @@ public sealed class ProcessTests
                 Assert.All(count.Programs, row => Assert.Equal(0, row.Cpu));
                 break;
             default:
-                // A Mac lists the person's own processes alone: never the window server's or launchd's.
-                Assert.DoesNotContain(count.Programs, row => row.Name is "WindowServer" or "launchd");
+                // The kernel's threads, which Linux reads no memory of and which spent no CPU between the reads, are no row.
+                Assert.Contains(after.Processes, process => process.Name == "cpuhp/0" && process.Memory == 0);
+                Assert.DoesNotContain(count.Programs, row => row.Processes.Any(process => process.Name == "cpuhp/0"));
                 Assert.All(count.Programs, row => Assert.True(row.Cpu > 0 || row.Memory > 0));
                 break;
         }

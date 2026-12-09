@@ -29,6 +29,8 @@ public sealed class ProcessEndTests
     // By CPU, the default, and by memory with a count and seconds, the programs as the page counts them, each with its
     // processes' ids and starts, the spinner among the first by CPU, each kept from an end with why; from elsewhere or elevated, none
     // may be ended. A count, seconds or sort out of range is a bad argument. The MCP tool answers and refuses as the command.
+    // record-processes writes the two listings it read as the tests read them back, any home folder made the system's own
+    // account's, on Linux and a Mac alike; a path no file has is refused, saying why.
     [Fact]
     public async Task AnAgentReadsTheBusiestPrograms()
     {
@@ -78,6 +80,19 @@ public sealed class ProcessEndTests
                 Assert.True((await session.CallAsync("top", new() { [name] = value })).Error);
             }
         });
+
+        rig.Listed = Homed(TestFiles.Processes(HostOs.Linux), "/home/ana");
+        var made = await rig.RunAsync("record-processes", "linux.json");
+        var file = Path.Combine(rig.Here, "linux.json");
+        var written = RecordedProcesses.Read(await System.IO.File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+        var linux = Homed(TestFiles.Processes(HostOs.Linux), "/root");
+        Assert.Equal((0, HostOs.Linux, linux.After.Processors), (made.Exit, written.Os, written.After.Processors));
+        Assert.Equal(linux.Before.Processes.Concat(linux.After.Processes), written.Before.Processes.Concat(written.After.Processes));
+        var mac = RecordedProcesses.Read(Homed(TestFiles.Processes(HostOs.MacOS), "/System/Volumes/Data/Users/ana").Write());
+        Assert.Equal(Homed(TestFiles.Processes(HostOs.MacOS), "/var/root").After.Processes, mac.After.Processes);
+        var empty = await rig.RunAsync("record-processes", "");
+        Assert.Equal(1, empty.Exit);
+        Assert.NotEmpty(empty.Error);
     }
 
     // Each end refused, in R12's order, each before what comes after it: while the person has not let agents end processes,
@@ -229,6 +244,19 @@ public sealed class ProcessEndTests
         Assert.Equal(AgentExit.Done, off.Exit);
         Assert.Equal((AgentExit.Refused, refusal), (undone.Exit, (string?)JsonNode.Parse(undone.Json!)!["refusal"]));
         Assert.False(ThermiConfigJson.Read(rig.Folder.Text()).Config.AgentsEnd);
+    }
+
+    // The recording with its last process's program moved into a home folder.
+    private static RecordedProcesses Homed(RecordedProcesses recorded, string home)
+    {
+        var moved = recorded.After.Processes[^1].Id;
+        ProcessListing Move(ProcessListing listing)
+        {
+            var processes = listing.Processes.Select(process => process.Id == moved ? process with { Path = $"{home}/bin/{process.Name}" } : process);
+            return listing with { Processes = [.. processes] };
+        }
+
+        return recorded with { Before = Move(recorded.Before), After = Move(recorded.After) };
     }
 
     private static async Task<List<JsonObject>> TopAsync(AgentRig rig, params string[] args)

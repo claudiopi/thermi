@@ -59,7 +59,8 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
             await File.WriteAllTextAsync(Path.GetFullPath(request.Out!, environment.Here), recorded.Write(), stop);
             return new AgentReply(AgentExit.Done);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        // An empty path, or one with a character no path may hold, is an ArgumentException of GetFullPath's.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return new AgentReply(AgentExit.Refused, Error: $"The listings could not be written: {ex.Message}");
         }

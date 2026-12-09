@@ -96,13 +96,12 @@ public sealed partial record RecordedProcesses(ProcessListing Before, ProcessLis
     }
 
     // Any user's home, not only the recorder's, as another user's process lists its path too; the system's own account's
-    // home is one every PC of the OS has, which names no one.
+    // home is one every PC of the OS has, which names no one. Windows' listing holds no path.
     private string Homeless(string path) => Os switch
     {
-        HostOs.Windows => WindowsHome().Replace(path, @"${drive}\Windows\System32\config\systemprofile"),
         HostOs.Linux => LinuxHome().Replace(path, "/root"),
         HostOs.MacOS => MacHome().Replace(path, "/var/root"),
-        _ => path,
+        HostOs.Windows or _ => path,
     };
 
     private static ListedProcess Listed(JsonNode? process) => new(
@@ -114,9 +113,6 @@ public sealed partial record RecordedProcesses(ProcessListing Before, ProcessLis
         process["cpu"] is { } cpu ? Seconds((double)cpu) : null,
         (long)process["memory"]!,
         (bool)process["yours"]! ? EndRight.Yours : EndRight.NotYours);
-
-    [GeneratedRegex(@"^(?<drive>[A-Z]:)\\Users\\(?!(?:Public|Default)(?:\\|$))[^\\]+", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 1000)]
-    private static partial Regex WindowsHome();
 
     [GeneratedRegex("^/home/[^/]+", RegexOptions.None, 1000)]
     private static partial Regex LinuxHome();

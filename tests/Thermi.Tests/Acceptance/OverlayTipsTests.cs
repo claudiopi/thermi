@@ -3,15 +3,14 @@ using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Gestures;
 using Thermi.App.Overlay;
-using Thermi.App.Processes;
 using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Painting;
 using Thermi.Core.Placement;
-using Thermi.Core.Processes;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Tests.Agents;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -135,7 +134,7 @@ public sealed class OverlayTipsTests
     public void TheBusiestProgramIsCountedAsThePageCountsIt()
     {
         var recorded = TestFiles.Processes(HostOs.MacOS);
-        var processes = new Listings([recorded.Before, recorded.After, recorded.After]);
+        var processes = new RecordedList(recorded, [], raised: false);
         var busiest = new BusiestNow(_time, processes);
 
         var first = busiest.Read();
@@ -210,24 +209,6 @@ public sealed class OverlayTipsTests
         }
 
         public void Dispose() => Disposed.TrySetResult();
-    }
-
-    // A Mac's processes as listed one after another, the last again from then on.
-    private sealed class Listings(IReadOnlyList<ProcessListing> listings) : IProcesses
-    {
-        private int _next;
-
-        public bool Forgot { get; private set; }
-
-        public HostOs Os => HostOs.MacOS;
-
-        public bool Raised => false;
-
-        public ProcessListing List() => listings[Math.Min(_next++, listings.Count - 1)];
-
-        public EndOutcome End(ListedProcess process) => throw new InvalidOperationException("The tooltip ends nothing.");
-
-        public void Forget() => Forgot = true;
     }
 
     // A desktop that draws each tooltip it is given, and runs what its timers post at once.

@@ -21,8 +21,8 @@ internal static class TestFiles
 
     /// <summary>
     /// Two listings of the processes a second apart on <paramref name="os"/>, as <c>thermi-cli record-processes</c> wrote
-    /// them, cut to the programs the tests name. They are written again and read back, so every test on a recording proves
-    /// the command writes what the tests read.
+    /// them, cut to the programs the tests name, then written again and read back, so every test on a recording reads it in
+    /// the shape the command writes.
     /// </summary>
     public static RecordedProcesses Processes(HostOs os)
     {
