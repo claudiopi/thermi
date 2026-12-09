@@ -19,7 +19,7 @@ internal interface IEcho
 /// <summary>Windows' own ping, which needs no administrator rights there; on Linux it would start the ping program.</summary>
 internal sealed class IcmpEcho : IEcho
 {
-    public bool NetworkUp() => NetworkInterface.GetIsNetworkAvailable();
+    public bool NetworkUp() => NetworkWatch.Up();
 
     public async Task<(IPStatus Status, long RoundTrip)> SendAsync(string host, TimeSpan timeout, CancellationToken stop)
     {
