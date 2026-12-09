@@ -43,7 +43,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         var items = new Dictionary<string, ItemView>(StringComparer.Ordinal);
         foreach (var overlay in config.Overlays)
         {
-            var now = snapshot is null ? NoReadings : readings.ReadOf(snapshot, overlay);
+            var now = snapshot is null ? NoReadings : SensorMap.Read(snapshot, overlay);
             var shown = OverlayLayout.Build(
                 overlay with { Style = overlay.Style with { Units = true } },
                 now,

@@ -35,7 +35,7 @@ internal sealed class WindowCharts(WindowEditor editor, ChartHistory chart, ISen
         if (sensors.Latest is { } snapshot)
         {
             Follow();
-            chart.Items.Add([.. editor.Config.Overlays.Select(overlay => (overlay, readings.ReadOf(snapshot, overlay)))], _pingHost);
+            chart.Items.Add([.. editor.Config.Overlays.Select(overlay => (overlay, SensorMap.Read(snapshot, overlay)))], _pingHost);
         }
     }
 

@@ -14,9 +14,7 @@ internal sealed class Readings(TimeProvider time)
 
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
-    // Each overlay's readings and picks of the last snapshot, by the overlay as the settings hold it, which the history,
-    // the charts and the view all read each second.
-    private readonly Dictionary<OverlayConfig, IReadOnlyDictionary<string, Reading>> _reads = new(ReferenceEqualityComparer.Instance);
+    // Keyed by reference: the charts and the view ask the same overlay each second.
     private readonly Dictionary<OverlayConfig, IReadOnlyDictionary<string, RawSensor?>> _picks = new(ReferenceEqualityComparer.Instance);
     private Snapshot? _readOf;
     private Snapshot? _built;
@@ -49,13 +47,22 @@ internal sealed class Readings(TimeProvider time)
         return _catalog;
     }
 
-    /// <summary>What an overlay reads of a snapshot, as <see cref="SensorMap.Read(Snapshot, OverlayConfig, string?)"/>, read once per snapshot.</summary>
-    public IReadOnlyDictionary<string, Reading> ReadOf(Snapshot snapshot, OverlayConfig overlay) =>
-        Kept(_reads, snapshot, overlay, () => SensorMap.Read(snapshot, overlay));
-
     /// <summary>The sensor each metric of an overlay reads, as <see cref="SensorMap.Chosen(Snapshot, OverlayConfig, string?)"/>, once per snapshot.</summary>
-    public IReadOnlyDictionary<string, RawSensor?> ChosenOf(Snapshot snapshot, OverlayConfig overlay) =>
-        Kept(_picks, snapshot, overlay, () => SensorMap.Chosen(snapshot, overlay));
+    public IReadOnlyDictionary<string, RawSensor?> ChosenOf(Snapshot snapshot, OverlayConfig overlay)
+    {
+        if (!ReferenceEquals(snapshot, _readOf))
+        {
+            _readOf = snapshot;
+            _picks.Clear();
+        }
+
+        if (!_picks.TryGetValue(overlay, out var picks))
+        {
+            _picks[overlay] = picks = SensorMap.Chosen(snapshot, overlay);
+        }
+
+        return picks;
+    }
 
     /// <summary>What names sensors and their types: the snapshot now, or while none comes the last fresh one, or none at all.</summary>
     public Snapshot Known(Snapshot? now) => now ?? Last ?? Nothing;
@@ -63,7 +70,7 @@ internal sealed class Readings(TimeProvider time)
     /// <summary>Keeps a fresh snapshot: every sensor of the catalog, and every metric as the overlay shown picks it.</summary>
     public void Record(Snapshot snapshot, OverlayConfig overlay)
     {
-        var readings = new Dictionary<string, Reading>(ReadOf(snapshot, overlay), StringComparer.Ordinal);
+        var readings = new Dictionary<string, Reading>(SensorMap.Read(snapshot, overlay), StringComparer.Ordinal);
         foreach (var sensor in CatalogOf(snapshot).SelectMany(device => device.Sensors))
         {
             readings[sensor.Id] = sensor.Reading;
@@ -75,22 +82,5 @@ internal sealed class Readings(TimeProvider time)
 
         Last = snapshot;
         History.Add(readings);
-    }
-
-    private T Kept<T>(Dictionary<OverlayConfig, T> kept, Snapshot snapshot, OverlayConfig overlay, Func<T> read)
-    {
-        if (!ReferenceEquals(snapshot, _readOf))
-        {
-            _readOf = snapshot;
-            _reads.Clear();
-            _picks.Clear();
-        }
-
-        if (!kept.TryGetValue(overlay, out var value))
-        {
-            kept[overlay] = value = read();
-        }
-
-        return value;
     }
 }
