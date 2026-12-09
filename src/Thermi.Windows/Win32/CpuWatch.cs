@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Thermi.App.Overlay;
 using Thermi.Core.Tray;
+using Thermi.Windows.Processes;
 using Windows.Win32;
 using Windows.Win32.System.Performance;
 
@@ -11,15 +12,14 @@ namespace Thermi.Windows.Win32;
 
 /// <summary>
 /// What the CPU's and the GPU's tooltips say of them beyond the sensors: the CPU's base clock, read once from what Windows
-/// found at boot, and what is busiest on each, read from Windows' performance counters, which need no admin rights, about
-/// 12 ms of CPU each read.
+/// found at boot, and what is busiest on each: on the CPU as the busiest page counts it, from a listing of the processes of
+/// its own, and on the GPU from Windows' performance counters, which need no admin rights.
 /// </summary>
-internal sealed class CpuWatch : IDisposable
+internal sealed class CpuWatch(TimeProvider time) : IDisposable
 {
-    private const string Processes = @"\Process(*)\% Processor Time";
     private const string GpuEngines = @"\GPU Engine(*)\Utilization Percentage";
 
-    private readonly BusiestSampler _sampler = new(() => new CounterReader());
+    private readonly BusiestSampler _sampler = new(() => new CounterReader(new BusiestNow(time, new WindowsProcesses())));
 
     /// <summary>The CPU's base clock in MHz, or null where Windows does not say it.</summary>
     public double? BaseClock { get; } = ReadBaseClock();
@@ -39,36 +39,39 @@ internal sealed class CpuWatch : IDisposable
         return key?.GetValue("~MHz") is int mhz && mhz > 0 ? mhz : null;
     }
 
-    // The processes' and the GPU engines' counters, opened at the first read that can, for as long as a value is critical:
-    // one that fails, as while the counters' service starts, is tried again at the next.
-    private sealed class CounterReader : IBusiestReader
+    // The busiest on the CPU from the processes' listings, and on the GPU from its engines' counters, opened at the first read
+    // that can, for as long as a value is critical: one that fails, as while the counters' service starts, is tried again
+    // at the next.
+    private sealed class CounterReader(BusiestNow programs) : IBusiestReader
     {
         private PdhQuery? _query;
         private bool _started;
 
         public Busiest? Read()
         {
-            _query ??= PdhQuery.Open(Processes, GpuEngines);
+            var cpu = programs.Read();
+            var gpu = Gpu();
+            return cpu is null ? null : cpu with { Gpu = gpu };
+        }
+
+        public void Dispose()
+        {
+            programs.Dispose();
+            _query?.Dispose();
+        }
+
+        private BusyProcess? Gpu()
+        {
+            _query ??= PdhQuery.Open(GpuEngines);
             if (_query is not { } query || !query.Collect())
             {
                 return null;
             }
 
-            var busiest = _started ? new Busiest(BusiestCpu(query.Values(0)), BusiestGpu(query.Values(1))) : null;
+            var busiest = _started ? BusiestGpu(query.Values(0)) : null;
             _started = true;
             return busiest;
         }
-
-        public void Dispose() => _query?.Dispose();
-
-        // A process's instances are "chrome", then "chrome" with a number after a hash, each counted over every logical processor.
-        private static BusyProcess? BusiestCpu(List<(string Name, double Value)> values) =>
-            values
-                .Where(value => value.Name is not "_Total" and not "Idle")
-                .GroupBy(value => value.Name.Split('#')[0], StringComparer.OrdinalIgnoreCase)
-                .Select(group => new BusyProcess(group.Key, group.Sum(value => value.Value) / Environment.ProcessorCount))
-                .Where(process => process.Share >= 1)
-                .MaxBy(process => process.Share);
 
         // An engine is "pid_1234_luid_…_engtype_3D": a process's share is that of its busiest kind of engine, as Task Manager's.
         private static BusyProcess? BusiestGpu(List<(string Name, double Value)> values) =>
