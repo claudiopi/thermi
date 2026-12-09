@@ -5,7 +5,7 @@
 set -e
 if [ ! -e /usr/lib/thermi/thermi-sensors ]; then
     if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = 0 ]; then
-        rm -f /etc/apt/sources.list.d/thermi.sources /etc/yum.repos.d/thermi.repo
+        rm -f /etc/apt/sources.list.d/thermi.sources /etc/yum.repos.d/thermi.repo /etc/apt/apt.conf.d/52thermi-unattended
     fi
     # The fans' switch, their marks and fans.json go too, with the link that started the service at boot.
     if [ "$1" = purge ] || [ "$1" = 0 ]; then

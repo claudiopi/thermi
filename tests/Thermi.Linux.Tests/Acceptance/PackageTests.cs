@@ -16,7 +16,7 @@ public sealed partial class PackageTests
     [
         "/usr/bin/thermi-cli", "/usr/lib/thermi/thermi-sensors", "/usr/lib/systemd/system/thermi-sensors.service",
         "/usr/lib/systemd/system/thermi-sensors.socket", "/usr/lib/udev/rules.d/60-thermi-sensors.rules", "/usr/lib/sysusers.d/thermi-sensors.conf",
-        "/usr/share/polkit-1/actions/io.github.claudiopi.thermi.fans.policy",
+        "/usr/share/polkit-1/actions/io.github.claudiopi.thermi.fans.policy", "/usr/share/polkit-1/actions/io.github.claudiopi.thermi.updates.policy",
     ];
 
     private static readonly string[] ThermiFiles =

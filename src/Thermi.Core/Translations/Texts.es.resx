@@ -2877,6 +2877,9 @@
   <data name="WindowText.UpdatesChangeFailed" xml:space="preserve">
     <value>El cambio falló, así que nada cambió. El registro de thermi dice por qué</value>
   </data>
+  <data name="WindowText.UpdatesChangeNoAgent" xml:space="preserve">
+    <value>Ningún agente de autenticación corre en este escritorio para pedirte la contraseña, así que nada cambió</value>
+  </data>
   <data name="WindowText.UpdatesOffTitle" xml:space="preserve">
     <value>¿Apagar las actualizaciones automáticas?</value>
   </data>

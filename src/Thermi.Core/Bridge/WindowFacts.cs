@@ -118,7 +118,8 @@ public sealed record AutoUpdates(
 
 /// <summary>
 /// How a change of the switch or the channel ended: made; cancelled at the OS's prompt; refused, by the prompt or by an
-/// administrator's policy, which asks none; or failed, which the window says until the next change.
+/// administrator's policy, which asks none; failed, which the window says until the next change; or, on Linux, not asked
+/// at all, as no polkit agent runs in the session to ask for the password.
 /// </summary>
 public enum UpdatesChange
 {
@@ -126,6 +127,7 @@ public enum UpdatesChange
     Cancelled,
     Refused,
     Failed,
+    NoAgent,
 }
 
 /// <summary>What an undo or a redo changed back: the toast's words, and the item, or else the overlay, to show.</summary>

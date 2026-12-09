@@ -24,6 +24,7 @@ const changeLines: Record<Missed, TextKey> = {
   cancelled: 'WindowText.UpdatesChangeCancelled',
   refused: 'WindowText.UpdatesChangeRefused',
   failed: 'WindowText.UpdatesChangeFailed',
+  'no-agent': 'WindowText.UpdatesChangeNoAgent',
 };
 
 /** A control's line: why its last change did not happen, else why it cannot change, else what it does. */

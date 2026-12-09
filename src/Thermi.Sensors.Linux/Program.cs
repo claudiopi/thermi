@@ -9,6 +9,7 @@ using Thermi.Sensors.Linux.Frames;
 using Thermi.Sensors.Linux.Kernel;
 using Thermi.Sensors.Linux.Reading;
 using Thermi.Sensors.Linux.Serving;
+using Thermi.Sensors.Linux.Updates;
 
 [assembly: SupportedOSPlatform("linux")]
 
@@ -18,8 +19,8 @@ namespace Thermi.Sensors.Linux;
 /// The <c>thermi-sensors</c> service on Linux, which reads <c>hwmon</c>, NVML, <c>/proc</c> and <c>/sys</c>: started by
 /// systemd on its socket, or at boot while it controls the fans, it serves until no client came for a while and it holds
 /// no fan; <c>--console</c> serves in a terminal, <c>--dump</c> and <c>--tree</c> record, for a bug report or tests,
-/// <c>--give-back</c> is the unit's stop, and <c>fans</c> the switch's verbs. Arguments that make no sense say why and
-/// exit with 2, before anything is read.
+/// <c>--give-back</c> is the unit's stop, <c>fans</c> the fans' switch's verbs and <c>updates</c> the updates' switch's.
+/// Arguments that make no sense say why and exit with 2, before anything is read.
 /// </summary>
 internal static class Program
 {
@@ -40,14 +41,9 @@ internal static class Program
             return await builtIn.Parsed.InvokeAsync(new InvocationConfiguration { Output = output, Error = error }, stop);
         }
 
-        if (request is SensorFrames frames)
+        if (await KernelFreeAsync(request, time, error, stop) is { } done)
         {
-            return await FrameRecording.RecordAsync(frames, time, error, stop);
-        }
-
-        if (request is SensorFans fans)
-        {
-            return await FanVerbs.RunAsync(fans.Verb, error, stop);
+            return done;
         }
 
         var root = request switch
@@ -72,6 +68,15 @@ internal static class Program
             _ => await ServeAsync(kernel, (SensorServe)request, time, output, error, stop),
         };
     }
+
+    // What runs with no kernel's files opened: the frames' recording and the switches' verbs as root.
+    private static async Task<int?> KernelFreeAsync(ISensorRequest request, TimeProvider time, TextWriter error, CancellationToken stop) => request switch
+    {
+        SensorFrames frames => await FrameRecording.RecordAsync(frames, time, error, stop),
+        SensorFans fans => await FanVerbs.RunAsync(fans.Verb, error, stop),
+        SensorUpdates updates => await UpdatesVerbs.RunAsync(updates.Verb, error),
+        _ => null,
+    };
 
     private static RecordedKernel? Recorded(string root, out string problem)
     {

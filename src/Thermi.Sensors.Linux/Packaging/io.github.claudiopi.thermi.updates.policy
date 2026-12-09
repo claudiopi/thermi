@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The updates switch and channel (docs/adr/0042-one-switch-turns-updates-on-and-off.md): pkexec runs thermi-sensors
+     updates on, off, beta or stable as root behind an administrator's password, every time, as turning off security fixes
+     is the system's choice. Each verb writes thermi's repository file, and on Debian and Ubuntu its drop-in for
+     unattended-upgrades, and takes nothing else. -->
+<policyconfig>
+  <vendor>thermi</vendor>
+  <vendor_url>https://github.com/claudiopi/thermi</vendor_url>
+  <action id="io.github.claudiopi.thermi.updates">
+    <description>Turn thermi's automatic updates on or off, or change their channel</description>
+    <message>thermi needs an administrator to change how this PC updates thermi</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/thermi/thermi-sensors</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">updates</annotate>
+  </action>
+</policyconfig>

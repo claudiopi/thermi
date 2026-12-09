@@ -164,8 +164,9 @@ function New-Trees([string]$Rid, [string]$Files) {
     Copy-Text (Join-Path $packaging 'thermi-sensors.service') (Join-Path $sensors 'usr/lib/systemd/system/thermi-sensors.service')
     Copy-Text (Join-Path $packaging 'thermi-sensors.conf') (Join-Path $sensors 'usr/lib/sysusers.d/thermi-sensors.conf')
     Copy-Text (Join-Path $packaging '60-thermi-sensors.rules') (Join-Path $sensors 'usr/lib/udev/rules.d/60-thermi-sensors.rules')
-    $fans = 'io.github.claudiopi.thermi.fans.policy'
-    Copy-Text (Join-Path $packaging $fans) (Join-Path $sensors "usr/share/polkit-1/actions/$fans")
+    foreach ($policy in 'io.github.claudiopi.thermi.fans.policy', 'io.github.claudiopi.thermi.updates.policy') {
+        Copy-Text (Join-Path $packaging $policy) (Join-Path $sensors "usr/share/polkit-1/actions/$policy")
+    }
 
     $packaging = Join-Path $root 'src' 'Thermi.Linux' 'Packaging'
     Copy-Text (Join-Path $packaging 'thermi.service') (Join-Path $thermi 'usr/lib/systemd/user/thermi.service')

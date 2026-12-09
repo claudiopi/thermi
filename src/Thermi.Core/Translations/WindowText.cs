@@ -88,10 +88,14 @@ public enum WindowText
     UpdatesLockNoRepository,
     UpdatesLockSwitchOff,
 
-    /// <summary>The line under the switch or the channel after the OS's prompt was cancelled or refused, or the change failed.</summary>
+    /// <summary>
+    /// The line under the switch or the channel after the OS's prompt was cancelled or refused, or the change failed; or, on
+    /// Linux, after no polkit agent ran to ask for the password.
+    /// </summary>
     UpdatesChangeCancelled,
     UpdatesChangeRefused,
     UpdatesChangeFailed,
+    UpdatesChangeNoAgent,
 
     /// <summary>The dialog before the switch turns off: what the person loses, how to update by hand, and its button.</summary>
     UpdatesOffTitle,

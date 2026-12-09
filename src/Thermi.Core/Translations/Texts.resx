@@ -2829,6 +2829,9 @@
   <data name="WindowText.UpdatesChangeFailed" xml:space="preserve">
     <value>The change failed, so nothing changed. thermi's log says why</value>
   </data>
+  <data name="WindowText.UpdatesChangeNoAgent" xml:space="preserve">
+    <value>No authentication agent runs on this desktop to ask for your password, so nothing changed</value>
+  </data>
   <data name="WindowText.UpdatesOffTitle" xml:space="preserve">
     <value>Turn off automatic updates?</value>
   </data>
