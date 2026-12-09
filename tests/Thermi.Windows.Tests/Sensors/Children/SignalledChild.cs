@@ -9,6 +9,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.Console;
 
 namespace Thermi.Windows.Tests.Sensors.Children;
 
@@ -19,8 +20,10 @@ namespace Thermi.Windows.Tests.Sensors.Children;
 /// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
 /// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
 /// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
-/// vendor's library does, "deaf" to write nothing again, and "free" to write a line each second from then on, as a device
-/// would, taking each later signal as it comes: a test's process a loaded runner holds back then holds back no line.
+/// vendor's library does, "deaf" to write on as "free" until its pipe to the host closes and nothing after, never exiting on
+/// its own, as a child stuck in a driver's call once its host is done with it, and "free" to write a line each second from
+/// then on, as a device would, taking each later signal as it comes: a test's process a loaded runner holds back then holds
+/// back no line.
 /// </summary>
 internal sealed class SignalledChild : IChildSource
 {
@@ -31,6 +34,7 @@ internal sealed class SignalledChild : IChildSource
     private readonly IReadOnlyList<RawSensor> _devices;
     private Task<string?>? _heard;
     private bool _free;
+    private bool _deaf;
 
     public SignalledChild(string signals, string kind)
     {
@@ -48,13 +52,19 @@ internal sealed class SignalledChild : IChildSource
         var signal = "line";
         if (!_free || _heard.IsCompleted)
         {
-            signal = await _heard ?? "deaf";
+            signal = await _heard ?? "hang";
             _heard = Hear(stop);
         }
 
-        if (signal == "free")
+        if (signal is "free" or "deaf")
         {
+            _deaf |= signal == "deaf";
             (_free, signal) = (true, "line");
+        }
+
+        if (_deaf && HostLeft())
+        {
+            signal = "hang";
         }
 
         switch (signal.Split(' '))
@@ -67,7 +77,7 @@ internal sealed class SignalledChild : IChildSource
             case ["fault"]:
                 Fault();
                 break;
-            case ["deaf"]:
+            case ["hang"]:
                 await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stop);
                 break;
             default:
@@ -84,6 +94,13 @@ internal sealed class SignalledChild : IChildSource
     {
         _reader.Dispose();
         _signals.Dispose();
+    }
+
+    // A write of nothing fails once the host closed its end, and puts nothing in the host's lines while it reads.
+    private static unsafe bool HostLeft()
+    {
+        uint written;
+        return !TestPInvoke.WriteFile(TestPInvoke.GetStdHandle(STD_HANDLE.STD_OUTPUT_HANDLE), null, 0, &written, null);
     }
 
     // A call into an address no code is at, outside managed code, as a vendor's library faults: .NET cannot catch it.
