@@ -10,9 +10,7 @@ namespace Thermi.Sensors.Windows.Fans;
 /// </summary>
 internal sealed partial class FanControl
 {
-    private readonly Queue<string> _toCalibrate = new();
-    private (string Control, FanCalibration Run)? _calibration;
-    private Dictionary<string, double> _notUnder = new(StringComparer.Ordinal);
+    private readonly FanCalibrations _calibrations = new();
 
     /// <summary>
     /// The PC goes to sleep: a calibration runs its fan at 100 % now, before the PC sleeps, and stops, so the fan is held at
@@ -22,15 +20,13 @@ internal sealed partial class FanControl
     {
         lock (_gate)
         {
-            if (_calibration is not { } calibration)
+            if (_calibrations.Suspend() is not { } ended)
             {
                 return;
             }
 
-            var (control, run) = calibration;
-            run.Suspend();
-            _toCalibrate.Clear();
-            Calibrated(control, run, CalibrationOutcome.Suspended);
+            Calibrated(ended);
+            var control = ended.Control;
             if (!_held.ContainsKey(control) || _board!.Headers.FirstOrDefault(header => header.Control == control) is not { } header)
             {
                 return;
@@ -55,87 +51,53 @@ internal sealed partial class FanControl
     private void AskedToCalibrate()
     {
         var asked = FanSwitch.Number(parts.Value(FanSwitch.Calibration));
-        if (asked <= FanSwitch.Number(parts.Value(FanSwitch.Calibrated)) || _calibration is not null || _toCalibrate.Count > 0)
+        if (asked <= FanSwitch.Number(parts.Value(FanSwitch.Calibrated)) || !_calibrations.Idle)
         {
             return;
         }
 
         parts.Write(FanSwitch.Calibrated, asked);
-        foreach (var header in _board!.Headers.Where(header => _offers[header.Control].Offered && !_crashed.Contains(header.Control)))
-        {
-            _toCalibrate.Enqueue(header.Control);
-        }
+        _calibrations.Ask(_board!.Headers
+            .Where(header => _offers[header.Control].Offered && !_crashed.Contains(header.Control))
+            .Select(header => header.Control));
     }
 
-    // The rules' decisions with the calibrating header's duty in its place, and no held fan under its duty at the start.
-    private List<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions)
+    // The rules' decisions with the calibrating header's duty in its place, the next header started on a snapshot that lets it.
+    private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions)
     {
-        if (_calibration is null && !StartNext(snapshot))
+        var step = _calibrations.Step(snapshot, decisions, _held, Start);
+        if (step.Refused is { } refused)
         {
-            return [.. decisions];
+            parts.Log.Calibrated(refused.Control, refused.Why);
         }
 
-        var (control, run) = _calibration!.Value;
-        if (snapshot is not null)
+        if (step.Ended is { } ended)
         {
-            run.Add(snapshot);
+            Calibrated(ended);
         }
 
-        run.Tick();
-        List<FanDecision> calibrating =
-        [
-            .. decisions.Select(decision => decision.Duty is { } duty && _notUnder.TryGetValue(decision.Control, out var least) && duty < least
-                ? decision with { Duty = least }
-                : decision),
-        ];
-        if (run.Duty is { } set)
-        {
-            calibrating.Add(new FanDecision(control, set, FanState.Held));
-        }
-
-        if (run.Outcome is { } outcome)
-        {
-            Calibrated(control, run, outcome);
-        }
-
-        return calibrating;
+        return step.Decisions;
     }
 
-    // The next header, on a snapshot that lets a calibration start; one that does not is said and left for the next "Calibrate fans".
-    private bool StartNext(Snapshot? snapshot)
+    private FanCalibration Start(string control, Snapshot snapshot)
     {
-        if (snapshot is null || !_toCalibrate.TryDequeue(out var control))
-        {
-            return false;
-        }
-
-        if (FanCalibration.CannotStart(snapshot) is { } refused)
-        {
-            parts.Log.Calibrated(control, refused);
-            _toCalibrate.Clear();
-            return false;
-        }
-
         var header = _board!.Headers.First(each => each.Control == control);
         var pump = _file.Find(control)?.Calibration?.Pump == true || FanCalibration.NamedPump(header.Name);
-        _calibration = (control, new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board.Name });
-        _notUnder = new Dictionary<string, double>(_held, StringComparer.Ordinal);
-        return true;
+        return new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board.Name };
     }
 
-    private void Calibrated(string control, FanCalibration run, CalibrationOutcome outcome)
+    private void Calibrated(FanCalibrationEnd ended)
     {
-        if (run.Result is { } result)
+        if (ended.Run.Result is { } result)
         {
-            _file = _file.Calibrated(result, outcome);
+            _file = _file.Calibrated(result, ended.Outcome);
             Save();
         }
 
-        parts.Log.Calibrated(control, outcome);
-        _calibration = null;
+        parts.Log.Calibrated(ended.Control, ended.Outcome);
     }
 
     // While a Gigabyte header calibrates, every header of its chip is held with it.
     private bool Calibrates(FanHeader header) =>
-        _calibration is { } calibration && _offers[header.Control].Together && _offers[calibration.Control].Together;
+        _calibrations.Current is { } calibration && _offers[header.Control].Together && _offers[calibration.Control].Together;
 }

@@ -33,6 +33,8 @@ contents:
     dst: /usr/lib/sysusers.d/thermi-sensors.conf
   - src: ${THERMI_FILES}/thermi-sensors/usr/lib/udev/rules.d/60-thermi-sensors.rules
     dst: /usr/lib/udev/rules.d/60-thermi-sensors.rules
+  - src: ${THERMI_FILES}/thermi-sensors/usr/share/polkit-1/actions/io.github.claudiopi.thermi.fans.policy
+    dst: /usr/share/polkit-1/actions/io.github.claudiopi.thermi.fans.policy
   - src: ${THERMI_FILES}/thermi-sensors/usr/share/doc/thermi-sensors/
     dst: /usr/share/doc/thermi-sensors/
     type: tree

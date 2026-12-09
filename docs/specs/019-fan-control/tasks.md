@@ -1,8 +1,8 @@
 # 019-fan-control: Tasks
 
-**Status**: approved, with ADR 0044. Progress: 4 of 14 tasks.
+**Status**: approved, with ADR 0044. Progress: 5 of 14 tasks.
 
-Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of the two test PCs recorded answering a CPU load, and series made from them; A5, A6 and A11 to A13 in `Thermi.Windows.Tests`, on the service over fake chips, NVIDIA controls and ADLX that save and restore as the real ones do, never a real one; A7 in `Thermi.Linux.Tests`, on the service with its unit as shipped under `OwnSession`, over a recorded `hwmon` tree it may write; A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment; A9 and A10 in the page's Playwright tests. No test writes to a real fan: what only a real board shows is the release checks "Fan control" and "Fan control on Linux", which a test PC that runs FanControl takes with FanControl exited from its tray and its service stopped.
+Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of the two test PCs recorded answering a CPU load, and series made from them; A5, A6 and A11 to A13 in `Thermi.Windows.Tests`, on the service over fake chips, NVIDIA controls and ADLX that save and restore as the real ones do, never a real one; A7 in `Thermi.Linux.Tests`, on the service run by systemd in a container under `OwnSession` with the `.deb` installed, as only the system's own manager applies the unit's bounding set and kernel protections, over a recorded `hwmon` tree it may write; A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment; A9 and A10 in the page's Playwright tests. No test writes to a real fan: what only a real board shows is the release checks "Fan control" and "Fan control on Linux", which a test PC that runs FanControl takes with FanControl exited from its tray and its service stopped.
 
 ## B1. Red first
 
@@ -20,7 +20,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B3. The service
 
 - [ ] T7. Windows, A5, A6 and A12: `FanControl` over the host's board group, the bus mutex, its thread and the second thread that watches it at the pinned priority, every way out, the mark's path at start, the resume, the known fan programs, the fans' pipe, the elevated mode's `fans-on`, `fans-off` and `fans-calibrate` and their control code, the recovery's third restart at 5 s, and reading each second while control is on (R1, R4, R11–R16, R22).
-- [ ] T8. Linux: the same over `hwmon`, with the values found kept by device path and name, the unit's `ExecStopPost`, watchdog, `StateDirectory`, write access to the allowed `pwm` files and start at boot, other fan programs from systemd's units, the fans' socket, the polkit action and the udev rule (R1, R4, R12–R15, R21, R22).
+- [x] T8. Linux: the same over `hwmon`, with the values found kept by device path and name, the unit's `ExecStopPost`, watchdog, `StateDirectory`, write access to the allowed `pwm` files and start at boot, other fan programs from systemd's units, the fans' socket, the polkit action and the udev rule (R1, R4, R12–R15, R21, R22). A7 runs the unit under systemd in a container with the `.deb` installed, as a user manager cannot apply its bounding set and kernel protections.
 
 ## B4. The page and the agents
 
@@ -29,7 +29,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B5. The GPUs
 
-- [ ] T11. NVIDIA's and AMD's older coolers through the GPUs' child, A11: the second pipe, the driver's minimum, 0 % as the card's own mode, the marks, the child's dead-man switch, one writer at a time on a replacement, and the child that only hands them back after a death (R23, R24).
+- [ ] T11. NVIDIA's and AMD's older coolers through the GPUs' child, A11: the second pipe, the driver's minimum, 0 % as the card's own mode, the marks, the child's dead-man switch, one writer at a time on a replacement, and the child that only hands them back after a death (R23, R24). On Linux, `amdgpu`'s `pwm1` with its read-back, which T8 leaves out of the allow list, the udev rule and the unit's `ReadWritePaths` (R3, R23).
 - [ ] T12. AMD's from RX 6000 on: its ADR on ADLX first, then A13 and the curves through it, asking before the first, and their way back (R25).
 
 ## B6. Checks and docs

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Thermi.App.Finder;
 using Thermi.App.Processes;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
@@ -32,6 +33,40 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
         }
         finally
         {
+            processes.Forget();
+        }
+    }
+
+    /// <summary>
+    /// <c>record-processes</c>: two listings the seconds asked apart into a file, as the tests read them, through the very
+    /// listing thermi reads as the person, while a thread of this process spins one core, so the recording holds a program
+    /// of known load. It prints nothing; a file it cannot write ends it refused, saying why.
+    /// </summary>
+    public async Task<AgentReply> RecordAsync(AgentRequest request, CancellationToken stop)
+    {
+        var processes = environment.Processes();
+        using var spin = new CancellationTokenSource();
+        try
+        {
+            CpuLoad.Load(1, "thermi recorder's load", spin.Token);
+            var before = processes.List();
+            var from = time.GetTimestamp();
+            await Task.Delay(TimeSpan.FromSeconds(request.Seconds), time, stop);
+            var after = processes.List();
+            var between = time.GetElapsedTime(from);
+            await spin.CancelAsync();
+            var recorded = new RecordedProcesses(before, after, between, processes.Os);
+            await File.WriteAllTextAsync(Path.GetFullPath(request.Out!, environment.Here), recorded.Write(), stop);
+            return new AgentReply(AgentExit.Done);
+        }
+        // An empty path, or one with a character no path may hold, is an ArgumentException of GetFullPath's.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return new AgentReply(AgentExit.Refused, Error: $"The listings could not be written: {ex.Message}");
+        }
+        finally
+        {
+            await spin.CancelAsync();
             processes.Forget();
         }
     }

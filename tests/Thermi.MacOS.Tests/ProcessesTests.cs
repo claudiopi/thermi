@@ -8,7 +8,7 @@ namespace Thermi.MacOS.Tests;
 public sealed class ProcessesTests
 {
     // A process of the person's is listed with its program, its parent and its start, and ends at once; once ended, an end
-    // of it again finds it gone.
+    // of it again finds it gone. Others' are not listed, as launchd, the system's first process, is not.
     [Fact(Timeout = Bound.Test)]
     public async Task APersonsProcessIsListedAndEnded()
     {
@@ -19,7 +19,8 @@ public sealed class ProcessesTests
         var sleeper = session.Start("sleep", ["600"]);
         var after = TimeProvider.System.GetUtcNow().AddSeconds(1);
 
-        var listed = processes.List().Processes.Single(process => process.Id == sleeper.Id);
+        var listing = processes.List().Processes;
+        var listed = listing.Single(process => process.Id == sleeper.Id);
         var ended = processes.End(listed);
         await sleeper.WaitForExitAsync(cancel);
         var again = processes.End(listed);
@@ -28,5 +29,6 @@ public sealed class ProcessesTests
         Assert.InRange(listed.Started, before.UtcTicks, after.UtcTicks);
         Assert.True(listed.Memory > 0 && listed.Cpu is not null, "Its memory and CPU time are read.");
         Assert.Equal((EndOutcome.Ended, EndOutcome.Gone), (ended, again));
+        Assert.True(processes.Raised || listing.All(process => process.Id != 1), "Only the person's own processes are listed.");
     }
 }
