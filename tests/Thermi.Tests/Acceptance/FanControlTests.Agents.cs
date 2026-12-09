@@ -6,6 +6,7 @@ using Thermi.Core.Editing;
 using Thermi.Core.Fans;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 using Thermi.Tests.Agents;
 using Thermi.Tests.Contract;
 
@@ -17,7 +18,8 @@ public sealed partial class FanControlTests
     // A service whose fans are held, on Auto, stalled and not offered. In R20's order, from a network logon, elevated, while
     // agents only read and while fan control is off, fans full is refused and the service is asked nothing but a read; let,
     // it asks every held fan at 100 % for its minutes, 10 when none. fans answers every fan each time, against its schema,
-    // and the agents' log says each fans full. The MCP tools answer as the commands, and a Mac's fans are read, never set.
+    // and the agents' log says each fans full. The door's own judgment of a network logon refuses too, and with no door or a
+    // broken settings file nothing is set. The MCP tools answer as the commands, and a Mac's fans are read, never set.
     [Fact]
     public async Task AgentsOnlyRunTheFansFaster()
     {
@@ -61,6 +63,16 @@ public sealed partial class FanControlTests
             AgentActivity.Changes(lines).Where(change => change.Did == AgentDid.FansFull).Select(change => change.What));
         Assert.Equal(2, (await rig.RunAsync("fans", "full", "--minutes", "61")).Exit);
 
+        // The door judges a network logon by its token too; with no door, or a broken settings file, nothing is set.
+        rig.DoorReadsOnly = true;
+        Assert.Equal(Texts.Key(Refusal.RemoteReadsOnly), (string?)(await rig.RunAsync("fans", "full")).Json["refusal"]);
+        (rig.DoorReadsOnly, rig.Fans) = (false, null);
+        Assert.Equal((3, 3), ((await rig.RunAsync("fans")).Exit, (await rig.RunAsync("fans", "full")).Exit));
+        rig.Folder.Write("{");
+        Assert.Equal(4, (await rig.RunAsync("fans", "full")).Exit);
+        rig.Fans = AgentsFans(on: true);
+        rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
+
         await McpSession.RunAsync(rig, async session =>
         {
             var (_, read) = await session.CallAsync("fans");
@@ -76,6 +88,8 @@ public sealed partial class FanControlTests
         Assert.Empty(SchemaCheck.Findings(AgentSchemas.Current["fans"], mac));
         Assert.All(mac["fans"]!.AsArray(), fan => Assert.Equal(("mac", true), ((string?)fan!["refusal"], (double?)fan["speed"] > 0)));
         Assert.Equal(Texts.Key(Refusal.FansOff), (string?)(await rig.RunAsync("fans", "full")).Json["refusal"]);
+        rig.Sensors = () => new RecordedFeed([], ServiceState.Stopped);
+        Assert.Equal(3, (await rig.RunAsync("fans")).Exit);
     }
 
     // The board's first header held on Balanced, the GPU's cooler on Auto, a header that stalled and one no fan of thermi's.

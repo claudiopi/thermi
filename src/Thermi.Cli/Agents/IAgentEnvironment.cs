@@ -21,8 +21,8 @@ namespace Thermi.Cli.Agents;
 /// settings file, the sensors, read with a new connection for each read, whether the service is installed or this is a
 /// per-user install, whether an overlay runs, whether this install is the sensors alone, the start at sign-in, the
 /// monitors, the apps running with a window, the keys AltGr types with, the fan finder's load and the file that says when it last ran, the painter,
-/// the service's fans door, the processes <c>top</c> lists and <c>end</c> ends, and what a report gathers of the OS's: the log folders, the event log or the journal, the
-/// core dumps and the PC's names.
+/// the service's fans door, the processes <c>top</c> lists and <c>end</c> ends, and what a report gathers of the OS's: the log folders,
+/// the event log or the journal, the core dumps and the PC's names.
 /// </summary>
 internal interface IAgentEnvironment
 {

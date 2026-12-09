@@ -55,7 +55,7 @@
       "covers": ["R19", "R20"],
       "description": "Given thermi-cli over a test environment with held, Auto, stalled and not offered fans, when an agent asks fans and fans full for a table of (a network logon, an elevated caller, agents that only read, fan control off, agents that may change settings), then fans answers every fan against its schema, fans full sets every held fan to 100 % for its minutes only in the last case, each refusal comes in R20's order, and each goes to thermi-agents.log.",
       "check": "AgentsOnlyRunTheFansFaster",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A9",

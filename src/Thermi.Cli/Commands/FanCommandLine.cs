@@ -17,7 +17,7 @@ internal static class FanCommandLine
             Description = $"How long, 1 to {FanMessage.MostMinutes} minutes; {FanMessage.DefaultMinutes} when none.",
             CustomParser = result => AgentCommandLine.Whole(result, "--minutes", 1, FanMessage.MostMinutes),
         };
-        var full = new Command("full", "Runs every fan thermi holds at 100 % for some minutes, then each goes back to its choice.") { minutes };
+        Command full = new("full", "Runs every fan thermi holds at 100 % for some minutes, then each goes back to its choice.") { minutes };
         var fans = new Command("fans", "Lists every fan, whether thermi controls the fans, and how it runs each.") { full };
         return new()
         {

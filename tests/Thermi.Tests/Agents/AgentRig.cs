@@ -20,6 +20,7 @@ using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
+using Thermi.Tests.Fans;
 
 namespace Thermi.Tests.Agents;
 
@@ -221,6 +222,9 @@ internal sealed class AgentRig : IDisposable
     /// <summary>Each message the fans door took, in order.</summary>
     public List<FanMessage> FanMessages { get; } = [];
 
+    /// <summary>Whether the door judges the caller a network logon by its own token, as the service does.</summary>
+    public bool DoorReadsOnly { get; set; }
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -331,16 +335,8 @@ internal sealed class AgentRig : IDisposable
 
         public int ProcessId => rig.ProcessId;
 
-        public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop)
-        {
-            if (rig.Fans is not { } fans)
-            {
-                return Task.FromResult<FanDoorAnswer?>(null);
-            }
-
-            rig.FanMessages.Add(message);
-            return Task.FromResult<FanDoorAnswer?>(new FanDoorAnswer(fans));
-        }
+        public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) =>
+            RigDoor.AskAsync(rig.Fans, rig.DoorReadsOnly, rig.FanMessages, rig.Folder.Clock, message, stop);
 
         public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 
