@@ -13,7 +13,7 @@ namespace Thermi.Cli.Fans;
 /// <c>fans</c> and <c>fans full</c> (<c>docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md</c>):
 /// every fan as the sensor service's fans door answers it, and every held fan at 100 % for some minutes, the one thing an
 /// agent may ask of the fans, which only runs them faster. The service holds the fans within their limits whoever asks; a
-/// Mac's sets none, so its fans are read from the sensors. Each fans full, and each refused one, goes to the agents' log.
+/// Mac's sets none, so its fans are read from the sensors.
 /// </summary>
 internal sealed partial class FanCommands(IAgentEnvironment environment, TimeProvider time)
 {
@@ -33,7 +33,6 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
         return answer?.View is { } view ? new AgentReply(AgentExit.Done, AgentJson.Write(FansAnswer.Of(view))) : Unanswered(answer);
     }
 
-    // The service is asked whether fan control is on only once the caller and the settings let the agent.
     public async Task<AgentReply> FullAsync(int? minutes, ThermiConfig settings, CancellationToken stop)
     {
         var caller = new AgentCaller(environment.Raised(), environment.Remote());
