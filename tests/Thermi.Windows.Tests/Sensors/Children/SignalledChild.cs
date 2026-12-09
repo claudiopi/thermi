@@ -1,0 +1,137 @@
+extern alias sensors;
+
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Pipes;
+using System.Text;
+using sensors::Thermi.Sensors.Windows.Children;
+using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+
+namespace Thermi.Windows.Tests.Sensors.Children;
+
+/// <summary>
+/// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal its test
+/// sends down a pipe of the test's own, which it joins with its kind and process id, and never on a time unless told
+/// "free", so no step depends on the runner's speed. A signal is "line", "ask" for a line that asks for a successor, "slow" for one with slow
+/// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
+/// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
+/// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
+/// vendor's library does, "deaf" to write nothing again, and "free" to write a line each second from then on, as a device
+/// would, taking each later signal as it comes: a test's process a loaded runner holds back then holds back no line.
+/// </summary>
+internal sealed class SignalledChild : IChildSource
+{
+    public const string Gpu = "NVIDIA GeForce RTX 5060 Ti";
+
+    private readonly NamedPipeClientStream _signals;
+    private readonly StreamReader _reader;
+    private readonly IReadOnlyList<RawSensor> _devices;
+    private Task<string?>? _heard;
+    private bool _free;
+
+    public SignalledChild(string signals, string kind)
+    {
+        _devices = [.. ChildTestModes.Recorded.Sensors.Where(sensor => ChildTestModes.Of(kind, sensor))];
+        _signals = new NamedPipeClientStream(".", signals, PipeDirection.InOut);
+        _signals.Connect(TimeSpan.FromSeconds(30));
+        _reader = new StreamReader(_signals, Encoding.UTF8);
+        var joined = Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{kind} {Environment.ProcessId}\n"));
+        _signals.Write(joined);
+    }
+
+    public async Task<ChildLine> ReadAsync(CancellationToken stop)
+    {
+        _heard ??= Hear(stop);
+        var signal = "line";
+        if (!_free || _heard.IsCompleted)
+        {
+            signal = await _heard ?? "deaf";
+            _heard = Hear(stop);
+        }
+
+        if (signal == "free")
+        {
+            (_free, signal) = (true, "line");
+        }
+
+        switch (signal.Split(' '))
+        {
+            case ["die", var code]:
+#pragma warning disable RS0030 // A child that dies, as the test asks.
+                Environment.Exit(int.Parse(code, CultureInfo.InvariantCulture));
+#pragma warning restore RS0030
+                break;
+            case ["fault"]:
+                Fault();
+                break;
+            case ["deaf"]:
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stop);
+                break;
+            default:
+                break;
+        }
+
+        return Line(signal);
+    }
+
+    // The next signal, read while the child writes on: one read at a time, started as soon as the last was taken.
+    private async Task<string?> Hear(CancellationToken stop) => await _reader.ReadLineAsync(stop);
+
+    public void Dispose()
+    {
+        _reader.Dispose();
+        _signals.Dispose();
+    }
+
+    // A call into an address no code is at, outside managed code, as a vendor's library faults: .NET cannot catch it.
+    private static unsafe void Fault() => ((delegate* unmanaged<void>)1)();
+
+    private ChildLine Line(string signal)
+    {
+        var now = TimeProvider.System.GetTimestamp();
+        IReadOnlyList<RawSensor> sensors = signal == "long"
+            ? [.. _devices, .. Enumerable.Range(0, 600).Select(index => _devices[0] with { Name = new string('x', 500), Id = $"{_devices[0].Id}/{index}" })]
+            : _devices;
+        return new ChildLine(sensors)
+        {
+            Read = _devices.Select(SensorMap.DeviceIdOf).Distinct().ToDictionary(id => id, _ => now, StringComparer.Ordinal),
+            Successor = signal == "ask",
+            Joined = signal == "refused" ? MmcssJoin.Refused : MmcssJoin.Critical,
+            Slow = signal switch
+            {
+                "slow" => [new SlowRead("Not a device of the host's", 0.7, null), .. Enumerable.Repeat(new SlowRead(Gpu, 0.7, new string('x', 300)), 15)],
+                "failed" => [.. new[] { "12th Gen Intel Core i9-12900K", "NVIDIA GeForce RTX 5050" }
+                    .Select(name => new SlowRead(name, 0.2, "IOException: It failed."))],
+                "report" => [new SlowRead(Report(), 0, null)],
+                _ => [],
+            },
+        };
+    }
+
+    private static string Report()
+    {
+        using var self = Process.GetCurrentProcess();
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"priority={self.PriorityClass} gc={Environment.GetEnvironmentVariable("DOTNET_GCgen0size")} held={HoldsTheHostsEvent()}");
+    }
+
+    // The host's event, named and its handle's value given: held when that value here is the very event the name opens.
+    private static string HoldsTheHostsEvent()
+    {
+        if (Environment.GetEnvironmentVariable(ChildTestModes.HeldVariable)?.Split(' ') is not [var name, var value])
+        {
+            return "unknown";
+        }
+
+        using var opened = EventWaitHandle.OpenExisting(name);
+#pragma warning disable S3869 // CompareObjectHandles takes raw handles; the event's is held while it compares.
+        return TestPInvoke.CompareObjectHandles((HANDLE)nint.Parse(value, CultureInfo.InvariantCulture), (HANDLE)opened.SafeWaitHandle.DangerousGetHandle())
+            ? "yes"
+            : "no";
+#pragma warning restore S3869
+    }
+}

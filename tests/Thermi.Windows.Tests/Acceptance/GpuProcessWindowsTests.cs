@@ -3,13 +3,13 @@ extern alias sensors;
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Time.Testing;
-using sensors::Thermi.Sensors.Windows.Gpus;
+using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Pipe;
 using sensors::Thermi.Sensors.Windows.Reading;
 using Thermi.Core.Sensors;
-using Thermi.Core.Sensors.Gpus;
+using Thermi.Core.Sensors.Children;
 using Thermi.Windows.Tests.Processes;
-using Thermi.Windows.Tests.Sensors.Gpus;
+using Thermi.Windows.Tests.Sensors.Children;
 
 namespace Thermi.Windows.Tests.Acceptance;
 
@@ -17,11 +17,11 @@ namespace Thermi.Windows.Tests.Acceptance;
 /// Spec 011: the GPUs read in a process of their own (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md). The
 /// host is this assembly above normal, unelevated on a desktop of its own, running <c>thermi-sensors</c>' own modes on
 /// the recording's devices, and its GPUs' processes are this assembly again, started by the real starter, writing the
-/// recording's GPUs only as the test signals them (<see cref="GpuRig"/>).
+/// recording's GPUs only as the test signals them (<see cref="ChildRig"/>).
 /// </summary>
 public sealed class GpuProcessWindowsTests
 {
-    private static readonly TimeSpan Patience = GpuRig.Patience;
+    private static readonly TimeSpan Patience = ChildRig.Patience;
 
     private static long Now => TimeProvider.System.GetTimestamp();
 
@@ -32,15 +32,15 @@ public sealed class GpuProcessWindowsTests
     {
         // The faulting child is told its first line only once the killed one's GPUs aged out, about 3 s after it started: its
         // first-line window leaves room for a loaded runner, where the host's ticks come late.
-        await using var rig = new GpuRig("console", "rest=1;firstLine=15;quiet=10");
+        await using var rig = new ChildRig("console", "rest=1;firstLine=15;quiet=10");
         await rig.ListenAsync();
 
         using var killed = await rig.NextChildAsync();
         killed.Tell("line");
-        await rig.SnapshotAsync(GpuRig.HasGpus, what: "with the GPUs");
-        End(killed.Id);
+        await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
+        ChildProcesses.End(killed.Id);
         await rig.SaidAsync(said => said.Contains($"process {killed.Id} ended with exit code", StringComparison.Ordinal), "the killed child's end");
-        await rig.SnapshotAsync(GpuRig.HasNoGpus, Now, "with the GPUs aged out");
+        await rig.SnapshotAsync(ChildRig.HasNoGpus, Now, "with the GPUs aged out");
 
         using var faulting = await rig.NextChildAsync();
         faulting.Tell("line");
@@ -56,18 +56,19 @@ public sealed class GpuProcessWindowsTests
 
         using var slow = await rig.NextChildAsync();
         slow.Tell("slow");
-        await rig.SnapshotAsync(GpuRig.HasGpus, Now, "with the slow child's GPUs");
+        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the slow child's GPUs");
         slow.Tell("slow");
-        await rig.SnapshotAsync(GpuRig.HasGpus, Now, "after the second slow line");
+        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the second slow line");
 
         var said = rig.Log.Where(line => line.StartsWith("Reading ", StringComparison.Ordinal)).ToList();
         Assert.Equal(10, said.Count);
-        Assert.All(said, line => Assert.Contains($"Reading {SignalledGpus.Gpu} failed after 0.7 s ({new string('x', 200)}).", line, StringComparison.Ordinal));
-        Assert.All(rig.Snapshots, each => Assert.True(GpuRig.HasOwn(each.Snapshot)));
+        Assert.All(said, line => Assert.Contains($"Reading {SignalledChild.Gpu} failed after 0.7 s ({new string('x', 200)}).", line, StringComparison.Ordinal));
+        Assert.All(rig.Snapshots, each => Assert.True(ChildRig.HasOwn(each.Snapshot)));
         // The first read waits for its child's first line (R10) after its devices' stamp, so its gap may hold that wait too.
-        var reads = rig.Snapshots.Select(each => GpuTestModes.ReadAt(each.Snapshot)).ToList();
+        var reads = rig.Snapshots.Select(each => ChildTestModes.ReadAt(each.Snapshot)).ToList();
         var gaps = reads.Zip(reads.Skip(1), TimeProvider.System.GetElapsedTime).ToList();
-        Assert.True(gaps[0] < new GpuPeriods().FirstWait + TimeSpan.FromSeconds(2.5), $"The host's first read took {gaps[0].TotalSeconds:0.0} s.");
+        var firstWait = ChildPeriods.Of(ChildKind.Gpus).FirstWait;
+        Assert.True(gaps[0] < firstWait + TimeSpan.FromSeconds(2.5), $"The host's first read took {gaps[0].TotalSeconds:0.0} s.");
         Assert.All(gaps.Skip(1), gap => Assert.True(
             gap < TimeSpan.FromSeconds(2.5), $"The host read its own devices {gap.TotalSeconds:0.0} s after the last."));
     }
@@ -78,55 +79,47 @@ public sealed class GpuProcessWindowsTests
     [Fact]
     public async Task TheHostReplacesAGpuChildWithoutABlank()
     {
-        await using var rig = new GpuRig("console", "rest=1;rescan=15");
-        using var feeding = new CancellationTokenSource();
-        var fed = new List<GpuTestChild>();
-        var feeder = FeedAsync(fed, feeding.Token);
+        await using var rig = new ChildRig("console", "rest=1;rescan=15");
         await rig.ListenAsync();
 
         using var first = await rig.NextChildAsync();
-        Feed(fed, first);
-        await rig.SnapshotAsync(GpuRig.HasGpus, what: "with the first child's GPUs");
+        first.Tell("free");
+        await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the first child's GPUs");
         first.Tell("ask");
         using var second = await rig.NextChildAsync();
         await Task.Delay(LatestSnapshot.MaxAge + TimeSpan.FromSeconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
-        Feed(fed, second);
-        Assert.True(Exits(first.Id, TimeSpan.FromSeconds(10)), "The replaced child did not exit once its pipe closed.");
+        second.Tell("free");
+        Assert.True(ChildProcesses.Exits(first.Id, TimeSpan.FromSeconds(10)), "The replaced child did not exit once its pipe closed.");
 
         using var third = await rig.NextChildAsync();
-        End(third.Id);
+        ChildProcesses.End(third.Id);
         await rig.SaidAsync(said => said.Contains($"process {third.Id} ended", StringComparison.Ordinal), "the successor's death");
         using var fourth = await rig.NextChildAsync();
         var blankFrom = Now;
-        Unfeed(fed, second);
-        End(second.Id);
-        await rig.SnapshotAsync(GpuRig.HasNoGpus, Now, "with the GPUs aged out");
-        Feed(fed, fourth);
-        await rig.SnapshotAsync(GpuRig.HasGpus, Now, "with the fourth child's GPUs");
+        ChildProcesses.End(second.Id);
+        await rig.SnapshotAsync(ChildRig.HasNoGpus, Now, "with the GPUs aged out");
+        fourth.Tell("free");
+        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the fourth child's GPUs");
         var blankTo = Now;
 
         fourth.Tell("ask");
         using var fifth = await rig.NextChildAsync();
-        Unfeed(fed, fourth);
         fourth.Tell("deaf");
-        Feed(fed, fifth);
+        fifth.Tell("free");
         var replaced = Now;
-        Assert.True(Exits(fourth.Id, TimeSpan.FromSeconds(10)), "The deaf child was not ended.");
+        Assert.True(ChildProcesses.Exits(fourth.Id, TimeSpan.FromSeconds(10)), "The deaf child was not ended.");
         var gone = TimeProvider.System.GetElapsedTime(replaced);
-        await rig.SnapshotAsync(GpuRig.HasGpus, Now, "after the deaf child's end");
+        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the deaf child's end");
 
-        Unfeed(fed, fifth);
         fifth.Tell("deaf");
         rig.Host.Kill();
-        var orphaned = Exits(fifth.Id, TimeSpan.FromSeconds(10));
-        await feeding.CancelAsync();
-        await feeder;
+        var orphaned = ChildProcesses.Exits(fifth.Id, TimeSpan.FromSeconds(10));
 
-        var read = rig.Snapshots.First(each => GpuRig.HasGpus(each.Snapshot)).At;
+        var read = rig.Snapshots.First(each => ChildRig.HasGpus(each.Snapshot)).At;
         Assert.All(
             rig.Snapshots.Where(each => each.At > read && (each.At < blankFrom || each.At > blankTo)),
-            each => Assert.True(GpuRig.HasGpus(each.Snapshot), "A second went out without the GPUs while a child was read."));
-        Assert.True(gone < TimeSpan.FromSeconds(10), $"The deaf child lived {gone.TotalSeconds:0.0} s after its successor was fed.");
+            each => Assert.True(ChildRig.HasGpus(each.Snapshot), "A second went out without the GPUs while a child was read."));
+        Assert.True(gone < TimeSpan.FromSeconds(10), $"The deaf child lived {gone.TotalSeconds:0.0} s after its successor began writing.");
         Assert.DoesNotContain(rig.Log, said => Died(said, first.Id) || Died(said, fourth.Id));
         Assert.True(orphaned, "Killing the host left its child running.");
     }
@@ -150,17 +143,17 @@ public sealed class GpuProcessWindowsTests
             "ended" => "firstWait=20;linger=2",
             _ => "firstWait=20",
         };
-        await using var rig = new GpuRig(kind == "user" ? "user" : "console", periods);
+        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods);
         await rig.ListenAsync();
         using var child = await rig.NextChildAsync();
         switch (kind)
         {
             case "in time":
                 child.Tell("line");
-                Assert.True(GpuRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));
+                Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));
                 break;
             case "late":
-                Assert.False(GpuRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));
+                Assert.False(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));
                 child.Tell("line");
                 await rig.SaidAsync(said => said.Contains($"process {child.Id} wrote its first line", StringComparison.Ordinal), "the late first line");
                 break;
@@ -173,21 +166,23 @@ public sealed class GpuProcessWindowsTests
                 await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
                 var listened = Now;
                 await rig.ListenAsync();
-                await rig.SnapshotAsync(_ => true, listened, "once listened again");
-                Assert.True(TimeProvider.System.GetElapsedTime(listened) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
+                // On the host's own clock: a read that waited for a child holds the next back, and this process's delays count for none.
+                await rig.SnapshotAsync(_ => rig.Snapshots.Count(each => each.At > listened) > 1, listened, "twice once listened again");
+                var reads = rig.Snapshots.Where(each => each.At > listened).Take(2).Select(each => ChildTestModes.ReadAt(each.Snapshot)).ToList();
+                Assert.True(TimeProvider.System.GetElapsedTime(reads[0], reads[1]) < TimeSpan.FromSeconds(10), "A read during a rest waited for a child.");
                 await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, TestContext.Current.CancellationToken);
-                Assert.False(rig.ChildJoined, "A child started during a rest.");
+                Assert.False(rig.ChildJoined(), "A child started during a rest.");
                 break;
             case "ended":
-                child.Tell("line");
-                await rig.SnapshotAsync(GpuRig.HasGpus, what: "with the GPUs");
+                child.Tell("free");
+                await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
                 await rig.LeaveAsync();
-                Assert.True(Exits(child.Id, Patience), "The child outlived the host's last read.");
+                Assert.True(ChildProcesses.Exits(child.Id, Patience), "The child outlived the host's last read.");
                 await rig.ListenAsync();
                 using (var next = await rig.NextChildAsync())
                 {
                     next.Tell("line");
-                    Assert.True(GpuRig.HasGpus(await rig.SnapshotAsync(_ => true, Now, "once listened again")));
+                    Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, Now, "once listened again")));
                 }
 
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
@@ -200,16 +195,16 @@ public sealed class GpuProcessWindowsTests
                     next.Tell("line");
                     next.Tell("ask");
                     await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
-                    Assert.False(rig.ChildJoined, "A second ask within ten rests was answered at once.");
+                    Assert.False(rig.ChildJoined(), "A second ask within ten rests was answered at once.");
                 }
 
                 break;
             default:
                 child.Tell("line");
-                await rig.SnapshotAsync(GpuRig.HasGpus, what: "with the GPUs");
+                await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
                 await rig.LeaveAsync();
                 Assert.True(rig.Host.WaitForExit(Patience), "The user's host outlived its last client.");
-                Assert.True(Exits(child.Id, TimeSpan.FromSeconds(5)), "The child outlived the user's host.");
+                Assert.True(ChildProcesses.Exits(child.Id, TimeSpan.FromSeconds(5)), "The child outlived the user's host.");
                 break;
         }
     }
@@ -227,7 +222,7 @@ public sealed class GpuProcessWindowsTests
         Array.ForEach(planted, each => File.Copy(Path.Combine(Environment.SystemDirectory, "version.dll"), each));
         var shipped = Path.Combine(AppContext.BaseDirectory, "thermi-sensors.exe");
 
-        await using (var rig = new GpuRig($"driver {shipped}", folder: folder))
+        await using (var rig = new ChildRig($"driver gpus {shipped}", folder: folder))
         {
             var said = await rig.SaidAsync(line => line.StartsWith("child ", StringComparison.Ordinal), "the child's id");
             var id = int.Parse(said["child ".Length..], CultureInfo.InvariantCulture);
@@ -235,17 +230,17 @@ public sealed class GpuProcessWindowsTests
             using var child = Process.GetProcessById(id);
             Assert.Equal(ProcessPriorityClass.AboveNormal, child.PriorityClass);
             Assert.Empty(planted.Intersect(Modules(child), StringComparer.OrdinalIgnoreCase));
-            var lines = rig.Log.Where(line => line.StartsWith('{')).Select(line => GpuLines.Read(System.Text.Encoding.UTF8.GetBytes(line))).ToList();
+            var lines = rig.Log.Where(line => line.StartsWith('{')).Select(line => ChildLines.Read(System.Text.Encoding.UTF8.GetBytes(line))).ToList();
             Assert.All(lines, line => Assert.True(line is not null && line.Read.Values.All(at => at <= Now)));
             await rig.Host.Input.WriteLineAsync("close");
             Assert.Equal("exit 0", await rig.SaidAsync(said => said.StartsWith("exit ", StringComparison.Ordinal), "the child's exit"));
         }
 
-        await using (var rig = new GpuRig($"driver {GpuTestModes.Exe}", folder: folder))
+        await using (var rig = new ChildRig($"driver gpus {ChildTestModes.Exe}", folder: folder))
         {
             using var child = await rig.NextChildAsync();
             child.Tell("report");
-            var report = GpuLines.Read(System.Text.Encoding.UTF8.GetBytes(await rig.SaidAsync(said => said.StartsWith('{'), "the report")))!;
+            var report = ChildLines.Read(System.Text.Encoding.UTF8.GetBytes(await rig.SaidAsync(said => said.StartsWith('{'), "the report")))!;
             Assert.Equal("priority=AboveNormal gc=200000 held=no", report.Slow.Single().Name);
         }
 
@@ -272,10 +267,15 @@ public sealed class GpuProcessWindowsTests
     public async Task AGpuBackFromItsRestMakesItsChildAskForASuccessor()
     {
         var clock = new FakeTimeProvider();
-        using var gpus = new RecordedGpus(clock);
+        using var gpus = new RecordedChild(TestRecordings.Admin, ChildTestModes.IsGpu, (id, count) => id switch
+        {
+            "/gpu-nvidia/0" when count == 2 => Task.FromException(new IOException("The driver reset.")),
+            "/gpu-amd/0" when count > 70 => Task.Delay(Timeout.InfiniteTimeSpan, clock),
+            _ => Task.CompletedTask,
+        });
         var hung = new List<int>();
         var second = 0;
-        using var reads = new GpuReads(clock, gpus, DeviceUpdates.Patience, () => hung.Add(second));
+        using var reads = ChildReads.Gpus(clock, gpus, () => hung.Add(second));
         var asked = new List<int>();
         for (; second < 135; second++)
         {
@@ -298,32 +298,6 @@ public sealed class GpuProcessWindowsTests
     // Whether the host told the child's death: an exit, or a silence it ended.
     private static bool Died(string said, int id) =>
         said.Contains($"process {id} ended", StringComparison.Ordinal) || said.Contains($"process {id} wrote no", StringComparison.Ordinal);
-
-    private static void End(int id)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(id);
-            process.Kill();
-        }
-        catch (ArgumentException)
-        {
-            // Already gone.
-        }
-    }
-
-    private static bool Exits(int id, TimeSpan within)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(id);
-            return process.WaitForExit(within);
-        }
-        catch (ArgumentException)
-        {
-            return true;
-        }
-    }
 
     private static string[] Modules(Process process)
     {
@@ -348,43 +322,6 @@ public sealed class GpuProcessWindowsTests
         using (process)
         {
             return ProcessParents.Of(process.Id);
-        }
-    }
-
-    // Lines a second to every child fed, as a child's own GPUs would come, until the test is done.
-    private static async Task FeedAsync(List<GpuTestChild> fed, CancellationToken stop)
-    {
-        // As fast as a child takes signals, a line a second: each line is stamped as the child writes it.
-        using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1), TimeProvider.System);
-        try
-        {
-            while (await tick.WaitForNextTickAsync(stop))
-            {
-                lock (fed)
-                {
-                    fed.ForEach(child => child.Tell("line"));
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // The test is done.
-        }
-    }
-
-    private static void Feed(List<GpuTestChild> fed, GpuTestChild child)
-    {
-        lock (fed)
-        {
-            fed.Add(child);
-        }
-    }
-
-    private static void Unfeed(List<GpuTestChild> fed, GpuTestChild child)
-    {
-        lock (fed)
-        {
-            fed.Remove(child);
         }
     }
 }

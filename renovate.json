@@ -41,15 +41,11 @@
       "groupName": "nuget minor and patch"
     },
     {
-      "description": "Build-only packages (analyzers, test tools) never ship to users: their minor and patch updates merge themselves once the CI gate is green. GitHub's auto-merge squashes the PR as a person would, and `rebaseWhen: conflicted` keeps each push to main from rebasing it and restarting the CI before it ever turns green.",
+      "description": "Build-only packages (analyzers, test tools): one weekly PR for minor and patch updates. Nothing merges itself, as what merges to main runs in the build Living signs with no approval (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md): an agent reviews each PR and the owner has it merged.",
       "matchManagers": ["nuget"],
       "matchPackageNames": ["/Analyzer/", "xunit*", "coverlet*"],
       "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "build tools",
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "rebaseWhen": "conflicted"
+      "groupName": "build tools"
     },
     {
       "description": "The settings window's page pins its npm packages exactly, beside the lockfile. Renovate takes a range strategy only in a rule that names no update type.",
@@ -63,19 +59,10 @@
       "groupName": "npm minor and patch"
     },
     {
-      "description": "GitHub Actions and the CI's tools in their own PR, merged automatically once the CI gate is green, as the build tools are.",
+      "description": "GitHub Actions and the CI's tools in their own PR, reviewed and merged as the build tools are.",
       "matchManagers": ["github-actions", "custom.regex"],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "github actions",
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "rebaseWhen": "conflicted"
-    },
-    {
-      "description": "The actions the signing job runs on Living, as the account that holds SimplySign's seed: a person reads each update before it merges (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md).",
-      "matchFileNames": [".github/workflows/sign.yml"],
-      "automerge": false
+      "groupName": "github actions"
     },
     {
       "description": "Major updates: one PR each, outside the weekly schedule once the 7-day wait is over, reviewed by a person.",

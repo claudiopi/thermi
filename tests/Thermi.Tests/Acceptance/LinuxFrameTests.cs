@@ -22,6 +22,7 @@ public sealed class LinuxFrameTests
         NameHeld,
         NoPidfd,
         NoLayer,
+        EarlierExtension,
     }
 
     // A process presenting where no game is in front, so its frames show nowhere.
@@ -33,12 +34,15 @@ public sealed class LinuxFrameTests
 
     // What each cause's service sends beside the sensors, its slots' state as the wire carries it to readers of every
     // version, and what the window's catalog, a read and status then say; an earlier service sends no game row to the catalog.
+    // GNOME's extension of an earlier protocol leaves frames read, but tells the overlay no window, which the running
+    // overlay answers as its game.
     private static readonly Dictionary<Cause, (RawSensor[] Slots, NoValue Why, bool InCatalog, AgentText Cause, AgentText Fix)> Causes = new()
     {
         [Cause.EarlierService] = ([], NoValue.FramesUnread, false, AgentText.FramesNotReadCause, AgentText.FramesNotReadFixLinux),
-        [Cause.NameHeld] = (Blocked(2), NoValue.FramesNameHeld, true, AgentText.FramesNameHeldCause, AgentText.FramesNameHeldFix),
-        [Cause.NoPidfd] = (Blocked(3), NoValue.FramesNeedNewerKernel, true, AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
-        [Cause.NoLayer] = (Blocked(4), NoValue.FramesNeedLayer, true, AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
+        [Cause.NameHeld] = (Unread(2), NoValue.FramesNameHeld, true, AgentText.FramesNameHeldCause, AgentText.FramesNameHeldFix),
+        [Cause.NoPidfd] = (Unread(3), NoValue.FramesNeedNewerKernel, true, AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
+        [Cause.NoLayer] = (Unread(4), NoValue.FramesNeedLayer, true, AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
+        [Cause.EarlierExtension] = (Presents(), NoValue.FramesNeedSignIn, true, AgentText.FramesSignInCause, AgentText.FramesSignInFix),
     };
 
     // Each cause, from Linux's snapshots through the reader that turns frame slots into the game's sensors: FPS takes no
@@ -49,30 +53,34 @@ public sealed class LinuxFrameTests
     [InlineData(Cause.NameHeld)]
     [InlineData(Cause.NoPidfd)]
     [InlineData(Cause.NoLayer)]
+    [InlineData(Cause.EarlierExtension)]
     public async Task LinuxSaysWhyFpsIsMissing(Cause cause)
     {
         var (slots, why, inCatalog, said, fix) = Causes[cause];
         var linux = TestRecordings.Series(TestRecordings.Linux)[0];
-        var blocked = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. slots] });
-        var presenting = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. FrameSlots.Of([new FrameRate(Presenting, 1, 60, 16.7, 50, 40)])] });
+        var sent = linux with { Sensors = [.. linux.Sensors, .. slots] };
+        var (overlay, feed) = await ReadAsync(sent, apps: cause == Cause.EarlierExtension ? new EarlierExtension() : null);
+        var (blocked, _) = await ReadAsync(sent, told: cause == Cause.EarlierExtension ? feed.Answer : null);
+        var (presenting, _) = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. Presents()] });
 
-        Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
+        Assert.All(new[] { overlay, blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
         Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
         Assert.Equal([why, NoValue.NoFrames], new[] { blocked, presenting }.Select(read => Single(read).Why));
         Assert.Equal([inCatalog ? why : null, NoValue.NoFrames], new[] { blocked, presenting }.Select(Catalog));
         Assert.Equal([(Texts.English.Of(said), Texts.English.Of(fix)), null], new[] { blocked, presenting }.Select(FramesNotRead));
     }
 
-    // The snapshot as Linux's overlay, window and thermi-cli read it, with no game picked from the slots.
-    private static async Task<Snapshot> ReadAsync(Snapshot sent)
+    // The snapshot as Linux's window and thermi-cli read it, with what the running overlay answers as its game: no game
+    // picked from the slots; or as the overlay reads it, from what the desktop tells of its apps.
+    private static async Task<(Snapshot Read, GameFeed Feed)> ReadAsync(Snapshot sent, int? told = null, IFrontApps? apps = null)
     {
-        var feed = new GameFeed(new RecordedFeed([sent]));
+        var feed = new GameFeed(new RecordedFeed([sent])) { Told = () => told, Apps = apps };
         using var stop = new CancellationTokenSource();
         var running = feed.RunAsync(stop.Token);
         var read = feed.Latest!;
         await stop.CancelAsync();
         await running;
-        return read;
+        return (read, feed);
     }
 
     // What the default overlay with a frame time item shows of FPS and the frame time.
@@ -95,7 +103,22 @@ public sealed class LinuxFrameTests
             .Problems.Where(problem => problem.Code == AgentProblem.FramesNotRead).Select(problem => ((string, string)?)(problem.Cause, problem.Fix))
             .SingleOrDefault();
 
+    // The slots of a service that reads an app presenting where no game is in front.
+    private static RawSensor[] Presents() => [.. FrameSlots.Of([new FrameRate(Presenting, 1, 60, 16.7, 50, 40)])];
+
     // The slots of a service that cannot read frames, with the state it sends, as a number, for the reason.
-    private static RawSensor[] Blocked(double state) =>
+    private static RawSensor[] Unread(double state) =>
         [.. FrameSlots.Of(null).Select(sensor => sensor.Type == "state" ? sensor with { Value = state } : sensor)];
+
+    // GNOME's Shell running thermi's extension of an earlier protocol, which tells no window.
+    private sealed class EarlierExtension : IFrontApps
+    {
+        public FrameBlock? Blocked => FrameBlock.SignInAgain;
+
+        public FrontWindow? Front() => null;
+
+        public IReadOnlyList<AppWindow> Windows(FrameRate rate) => [];
+
+        public AppName NameOf(FrameRate rate) => new(null, KnownGame: false);
+    }
 }

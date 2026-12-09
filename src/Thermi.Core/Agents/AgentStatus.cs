@@ -116,6 +116,8 @@ public enum AgentText
     FramesNoLayerFix,
     FramesConsoleCause,
     FramesConsoleFix,
+    FramesSignInCause,
+    FramesSignInFix,
 }
 
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
@@ -268,6 +270,7 @@ public static class AgentStatus
         [FrameBlock.OldKernel] = (AgentText.FramesOldKernelCause, AgentText.FramesOldKernelFix),
         [FrameBlock.NoLayer] = (AgentText.FramesNoLayerCause, AgentText.FramesNoLayerFix),
         [FrameBlock.Console] = (AgentText.FramesConsoleCause, AgentText.FramesConsoleFix),
+        [FrameBlock.SignInAgain] = (AgentText.FramesSignInCause, AgentText.FramesSignInFix),
     };
 
     private static (AgentText Cause, AgentText Fix)? OnLinux(

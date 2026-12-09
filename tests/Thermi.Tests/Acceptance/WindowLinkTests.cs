@@ -6,6 +6,7 @@ using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Tray;
 using ItemHistory = Thermi.Core.Look.ItemHistory;
 using WindowEdited = Thermi.Core.Messages.Edited;
 
@@ -194,6 +195,32 @@ public sealed class WindowLinkTests : IDisposable
         long[] landedAt = [first.Revision, second.Revision, third.Revision, told[^1].Revision];
         Assert.Equal(landedAt, told.Where(each => each.Settings is null).Select(each => each.Revision));
         Assert.Equal([3, 4], landings);
+    }
+
+    // Spec 004's R44: thermi's menu and each overlay's offer Restart to update above Exit whenever About would. Chosen, an
+    // open window restarts as its title bar's would, which brings it back, and with none the overlay hands over itself.
+    [Fact]
+    public async Task TheMenusOfferTheRestartAsAboutDoes()
+    {
+        await using var settings = await _folder.LoadedAsync(new ThermiConfig { Overlays = [new OverlayConfig()] });
+        var waits = new MenuState(false, false, ServiceState.Running, null, []) { Restart = true };
+        IReadOnlyList<MenuRow>[] menus = [Menus.Thermis(settings.Config, waits), Menus.OfOverlay(settings.Config, 0, waits)];
+        IReadOnlyList<MenuRow>[] none =
+            [Menus.Thermis(settings.Config, waits with { Restart = false }), Menus.OfOverlay(settings.Config, 0, waits with { Restart = false })];
+        var channel = new Channel { Running = true };
+        var end = new OverlayEnd(channel, settings, new ItemHistory(_folder.Clock), () => { });
+        var handedOver = 0;
+
+        end.Restart(() => handedOver++);
+        var (sent, whileOpen) = (channel.Sent.ToArray(), handedOver);
+        channel.Running = false;
+        channel.Sent.Clear();
+        end.Restart(() => handedOver++);
+
+        Assert.All(menus, rows => Assert.Equal((MenuEntry.RestartToUpdate, true, MenuEntry.Exit), (rows[^2].Entry, rows[^2].Starts, rows[^1].Entry)));
+        Assert.DoesNotContain(none.SelectMany(rows => rows), row => row.Entry == MenuEntry.RestartToUpdate);
+        Assert.Equal([(new Select(1, null, SelectHow.Restart), false)], sent);
+        Assert.Equal((0, 1), (whileOpen, handedOver));
     }
 
     private WindowEnd LinkOf(Settings settings, Action<WindowMessage> send) => new(

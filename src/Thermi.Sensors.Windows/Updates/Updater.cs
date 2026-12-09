@@ -6,7 +6,7 @@ using Thermi.Trust;
 namespace Thermi.Sensors.Windows.Updates;
 
 /// <summary>
-/// The service's updater (docs/adr/0008-updates.md): a minute after the service starts, every four hours and after a
+/// The service's updater (docs/adr/0008-updates.md): a minute after the service starts, every hour and after a
 /// resume, and when About opens, it reads the channel's manifest, and downloads, checks and unpacks the version it offers,
 /// which then waits for a quiet moment or About's restart. It decides nothing itself: Core's <see cref="UpdatePlan"/> and
 /// <see cref="SwitchHealth"/> do. Nothing it meets ever stops the service: every failure is written to the event log and
@@ -274,6 +274,10 @@ internal sealed class Updater(
         else if (plan.Kind == PlanKind.RollBack)
         {
             say($"thermi {state.Installed} was withdrawn, so the PC goes back to {plan.Version}.", EventLogEntryType.Warning);
+        }
+        else if (plan.Kind == PlanKind.Wait)
+        {
+            say($"{UpdateCheck.Waiting(state, plan)}.", EventLogEntryType.Information);
         }
 
         return Fetched.Later;

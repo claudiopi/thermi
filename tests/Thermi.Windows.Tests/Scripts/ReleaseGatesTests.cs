@@ -8,8 +8,9 @@ namespace Thermi.Windows.Tests.Scripts;
 /// What the release workflow acts on (docs/adr/0041-each-platform-releases-on-its-own.md), run by PowerShell 7 with the
 /// environment the test gives: which platforms' update channels scripts/release-gates.ps1 lets publish, each only once
 /// THERMI_CHANNELS lists it with its own variables set, and a variable set with what it needs missing fails the run; and
-/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; and whether scripts/linux-ready.ps1 lets a Linux
-/// job sign and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
+/// what scripts/release-plan.ps1 makes of a run's event, inputs and gates; the levers scripts/release-levers.ps1 pulls on
+/// Windows' and the Mac's channels and on Linux's repositories; and whether scripts/linux-ready.ps1 lets a Linux job sign
+/// and push, with the repositories' secret key, the AUR's pair, and a version the server publishes not yet.
 /// </summary>
 public sealed class ReleaseGatesTests : IDisposable
 {
@@ -24,7 +25,8 @@ public sealed class ReleaseGatesTests : IDisposable
 
     private static readonly string[] Inputs =
     [
-        "EVENT", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX",
+        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC",
+        "PICK_LINUX",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -63,17 +65,28 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Equal(gates, opened);
     }
 
-    // A merge, to beta on every platform on; the monthly signing; a tag's call, on the platforms it built for their
-    // channels alone; a release by hand, to stable whichever channel it was given; and a run by hand that reaches none.
+    // The day's beta of main's head, on every platform on, and none when a beta published that head already; the monthly
+    // signing; a tag's call, on the platforms it built for their channels alone; a beta by hand; a release by hand, to
+    // stable whichever channel it was given; and a run by hand that reaches none.
     [Theory]
-    [InlineData("EVENT=push;RUN=7;WINDOWS=false;MAC=true;LINUX=true", "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
-    [InlineData("EVENT=schedule;WINDOWS=true;MAC=true;LINUX=false", "windows=true mac=true linux=false lever=refresh channel= levers=true")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;WINDOWS=false;MAC=true;LINUX=true",
+        "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=8;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=true",
+        "lever=none builds=false publishes=false levers=false")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=false",
+        "windows=true mac=true linux=false lever=refresh channel= levers=true")]
     [InlineData(
         "EVENT=push;TAG=v0.9.9;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=true",
         "windows=false mac=true linux=true version=0.9.9 lever=release channel=stable rollout=10 tag=true builds=false publishes=true")]
     [InlineData(
         "EVENT=workflow_dispatch;LEVER=release;CHANNEL=beta;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=false",
         "windows=false mac=true linux=false lever=release channel=stable builds=true")]
+    [InlineData(
+        "EVENT=workflow_dispatch;LEVER=beta;RUN=9;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=true;PICK_MAC=false;PICK_LINUX=false",
+        "windows=true mac=false linux=false lever=beta channel=beta builds=true")]
     [InlineData("EVENT=workflow_dispatch;LEVER=rollback;CHANNEL=stable;WINDOWS=false;MAC=true;LINUX=false;PICK_WINDOWS=true;PICK_MAC=false", null)]
     public async Task ARunActsOnThePlatformsItPicksWhoseGateIsOn(string run, string? plan)
     {
@@ -84,6 +97,67 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.True(code == (plan is null ? 1 : 0), planned);
         Assert.Equal(plan is null, planned is null);
         Assert.Empty((plan?.Split(' ') ?? []).Except(planned?.Split(' ') ?? [], StringComparer.Ordinal));
+    }
+
+    // The commit published last, from GitHub's answers: the newest run whose publish or linux job passed, whatever else of
+    // it failed, a tag's run's called workflow too; and none when no run published.
+    [Theory]
+    [InlineData(
+        """{ "1": [{ "name": "publish", "conclusion": "success" }, { "name": "zip (x64)", "conclusion": "failure" }], """ +
+        """ "2": [{ "name": "publish", "conclusion": "failure" }] }""",
+        "a1")]
+    [InlineData("""{ "1": [{ "name": "publish", "conclusion": "success" }], "2": [{ "name": "channels / linux", "conclusion": "success" }] }""", "b2")]
+    [InlineData("""{ "1": [{ "name": "lever", "conclusion": "success" }], "2": [{ "name": "build (x64)", "conclusion": "success" }] }""", "")]
+    public async Task TheCommitPublishedLastIsTheNewestRunsThatPublished(string jobs, string sha)
+    {
+        const string Runs = """[{ "id": 2, "head_sha": "b2", "created_at": "2026-12-09T06:41:00Z" }, """ +
+            """{ "id": 1, "head_sha": "a1", "created_at": "2026-12-08T06:41:00Z" }]""";
+        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "last-published.ps1");
+        var step = $". '{script}'; $jobs = '{jobs}' | ConvertFrom-Json -AsHashtable; " +
+            $"[Console]::Error.Write((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}))";
+
+        var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", step], TimeSpan.FromMinutes(1));
+
+        Assert.True(code == 0, said);
+        Assert.Equal(sha, said);
+    }
+
+    // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other
+    // lever, on its channel; and the monthly refresh, of the channels the folder published to alone. On Linux's
+    // repositories, which have no rollout, a promotion from beta, none from stable, a lever with the server's address, and
+    // the refresh, as a new signature of each channel they published to.
+    [Theory] // Rows: each lever on each platform is its own path through a script, which Stryker never judges.
+    [InlineData("", "promote", "beta", "10", "promote --from beta --to stable --rollout 10")]
+    [InlineData("", "promote", "stable", "100", "promote --from stable --to stable --rollout 100")]
+    [InlineData("", "rollback", "stable", "", "rollback --channel stable")]
+    [InlineData("", "refresh", "", "", "refresh --channel beta")]
+    [InlineData("-Linux", "promote", "beta", "10", "promote --from beta --to stable")]
+    [InlineData("-Linux", "promote", "stable", "100", "")]
+    [InlineData("-Linux", "rollback", "stable", "", "rollback --channel stable --updates-from https://updates.test/v1/")]
+    [InlineData("-Linux", "refresh", "", "", "sign --channel beta")]
+    public async Task ALeverActsOnTheChannelItWasGiven(string platform, string lever, string channel, string rollout, string levers)
+    {
+        var channels = Path.Combine(_folder, "channels");
+        Directory.CreateDirectory(Path.Combine(channels, "history"));
+        await File.WriteAllTextAsync(Path.Combine(channels, "history", "beta.json"), "{}", TestContext.Current.CancellationToken);
+        var pulled = Path.Combine(_folder, "levers");
+        var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "release-levers.ps1");
+        var step = $"Set-Content '{pulled}' -Value @(@(& '{script}' '{channels}' {platform}) | ForEach-Object {{ $_ -join ' ' }})";
+
+        var (code, said) = await DesktopProcess.RunAsync(
+            "pwsh",
+            ["-NoProfile", "-NonInteractive", "-Command", step],
+            TimeSpan.FromMinutes(1),
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["LEVER"] = lever,
+                ["CHANNEL"] = channel,
+                ["ROLLOUT"] = rollout,
+                ["FROM"] = "https://updates.test/v1/",
+            });
+
+        Assert.True(code == 0, said);
+        Assert.Equal(levers, string.Join(';', await File.ReadAllLinesAsync(pulled, TestContext.Current.CancellationToken)));
     }
 
     // Both keys, with no version to look up; the repositories' alone, which publish without the AUR, on a server whose

@@ -21,7 +21,7 @@ public sealed partial class RepoRulesTests
     private static readonly string Root = TestFiles.Root;
 
     private static readonly string[] SkippedFolders =
-        ["bin", "obj", ".git", ".vs", "TestResults", "artifacts", "worktrees", "node_modules", "dist", "test-results", "playwright-report"];
+        ["bin", "obj", ".git", ".vs", "TestResults", "artifacts", "worktrees", "node_modules", "dist", "test-results", "playwright-report", ".wrangler"];
 
     private static readonly string[] CodeExtensions = [".cs", ".ps1", ".ts", ".tsx", ".js", ".mjs", ".c", ".h"];
 
@@ -182,7 +182,8 @@ public sealed partial class RepoRulesTests
     [Fact]
     public void RecordedDataNamesNoMachinePersonOrNetwork()
     {
-        string[] watched = [Path.Combine(Root, "tests"), Path.Combine(Root, "src", "Thermi.Settings.Web", "tests")];
+        string[] watched =
+            [Path.Combine(Root, "tests"), Path.Combine(Root, "src", "Thermi.Settings.Web", "tests"), Path.Combine(Root, "src", "Thermi.Admin", "tests")];
         var recordings = Path.Combine("tests", "Thermi.Tests", "Recordings");
         var trees = Path.Combine(recordings, "Trees");
         // The one recording that names a PC and its person on purpose, made up, for a report to replace every kind it holds.

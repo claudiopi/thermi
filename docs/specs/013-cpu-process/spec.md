@@ -1,6 +1,6 @@
 # 013. The CPU's own process
 
-**Status**: draft
+**Status**: done
 
 **Budget**: 28 .NET and 0 page cases
 
@@ -12,7 +12,7 @@ The CPU's update pins its thread to each core, and a game's thread that holds th
 
 - R1. Every host that reads sensors, the service, `thermi-sensors --user` and `--console`, reads its CPU through a child, `thermi-sensors --cpu`, the same executable from the host's own folder, beside the GPUs' child. The host's own library has its CPU group off, so nothing the host opens or updates pins its thread. `thermi-sensors --dump` reads every device in one process and starts no child.
 - R2. The host starts the CPU's child as spec 011's R2 starts the GPUs', and the child starts as spec 011's R4 and R5 say. No child, the CPU's or the GPUs', runs in the real-time class: a host in it starts its children in the high class.
-- R3. The CPU's child opens the library's CPU group alone, and runs its opening and each update on the thread that pins, raised as ADR 0029 raises it. Its lines say whether that thread joined MMCSS's class at its critical level, at the class's own level, or was refused, and the host logs a refusal once a child.
+- R3. The CPU's child opens the library's CPU group alone, and runs its opening and each update on the thread that pins, raised as `docs/adr/0029-a-pinned-update-outranks-any-game.md` raises it. Its lines say whether that thread joined MMCSS's class at its critical level, at the class's own level, or was refused, and the host logs a refusal once a child.
 
 ### The line
 
@@ -34,14 +34,15 @@ The CPU's update pins its thread to each core, and a game's thread that holds th
 ### What it isolates and costs
 
 - R15. While the CPU's child is stopped, silent or ended, every other device's values, the GPUs' included, go out each second, and the host neither stops nor ends.
+  Release check: A starved CPU.
 - R16. With both children running, the host stays under 80 MB of private memory and 3 % of one core, the GPUs' child under 48 MB and 1 % for each GPU, the CPU's under 30 MB and 1 %, and the three under 110 MB and 2.5 % plus 1 % for each GPU, averaged over a minute; the CPU's child's first line comes within 2 s of its start, and the host warns in its log when it does not.
   Release check: Costs at rest.
 
 ## Design
 
 - **The rules** (R5, R6, R10, R11) are pure, in `Thermi.Core`, where spec 011's are: its line, rests and silence become a child's, given the kind of device it takes, its line's cap, its silence and its rests, and the order of a snapshot places the CPU's sensors as it places the GPUs'. `Thermi.Tests` proves them, where Stryker and Core's coverage gate run.
-- **The child** (R2–R4, R14) is a mode of `Thermi.Sensors.Windows`, `--cpu`: the startup every child shares, the library with only its CPU group open, read as `GpuReads` reads the GPUs but with no rest and no ask, and the same writer of lines.
-- **The host's side** (R1, R7–R13, R15) is spec 011's `GpuHost`, made the host of any child, given its command, its periods and its kind, and `HostSensorSource` reading two of them. `LhmSensorSource` opens without the CPU group, and so without pinning. The class of a child is picked from the host's in one place, for both children.
+- **The child** (R2–R4, R14) is a mode of `Thermi.Sensors.Windows`, `--cpu`: the startup every child shares (`ChildRun`), the library with only its CPU group open (`LhmCpu`), read by the GPUs' `ChildReads` but with no rest and no ask, and the same writer of lines.
+- **The host's side** (R1, R7–R13, R15) is spec 011's host of the GPUs' child made the host of any child, `ChildHost`, given its command, its periods and its kind, and `HostSensorSource` reading two of them. `LhmSensorSource` opens without the CPU group, and so without pinning. The class of a child is picked from the host's in one place, for both children.
 - **Its tests** run as spec 011's do: the tests' own executable as the host, above normal, on a desktop of the tests' own and unelevated, starting itself again as two children that replay the CPU and the GPUs of `i9-12900k-rtx-5050-admin.json`, and stop, write or fall silent on the test's signal alone. What spec 011's tests prove of the shared code, as a fault, the 64 KB cap or a later stamp, is not proved again. One test starts the shipped `thermi-sensors --cpu` itself.
-- **`scripts/measure.ps1`** tells the two children apart by the process id their start's line in the host's log gives, since an unelevated measure cannot read the service's children's command lines, and still checks that the process is `thermi-sensors.exe`, a child of the host, started after that line, as ids are reused, and measures the three processes against R16.
+- **`scripts/measure.ps1`** tells the two children apart by the process id their start's line in the host's log gives, since an unelevated measure cannot read the service's children's command lines, and still checks that the process is `thermi-sensors.exe`, a child of the host, started no later than that line, as ids are reused, and measures the three processes against R16.
 - **Rejected**: the GPUs' 10 s silence limit for the CPU's child. It would end a child the game starves, which writes again once the game yields its core, and start another whose opening pins beside the same game, then rest the CPU a minute: a gap of 30 s would become one of 70 s. The 70 s limit leaves the child's own read limit to end it first.

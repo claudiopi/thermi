@@ -83,7 +83,7 @@ export function Placement({ data, overlay, shown, places, lockOpen, onLockOpen }
           />
         </div>
         {mirrors && (
-          <MirrorChoice shown={shown} mirror={mirror} own={own} onSet={(value) => set('mirror', value)} />
+          <MirrorChoice shown={shown} mirror={mirror} own={own} onSet={(value) => edit({ kind: 'overlay', overlay, field: 'mirror', value })} />
         )}
         <Card>
           <CardRow label={t('OverlayPageText.WhenToShowField')}>

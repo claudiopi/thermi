@@ -270,6 +270,9 @@
   <data name="CatalogText.RowFramesFromConsole" xml:space="preserve">
     <value>A sensor console reads no FPS</value>
   </data>
+  <data name="CatalogText.RowFramesNeedSignIn" xml:space="preserve">
+    <value>Sign out and in again to read FPS</value>
+  </data>
   <data name="CatalogText.RowPingOff" xml:space="preserve">
     <value>Pings only while an item of any overlay, shown or hidden, reads it</value>
   </data>
@@ -1461,6 +1464,9 @@
   <data name="MenuEntry.Update" xml:space="preserve">
     <value>thermi {0} is out</value>
   </data>
+  <data name="MenuEntry.RestartToUpdate" xml:space="preserve">
+    <value>Restart to update</value>
+  </data>
   <data name="MenuEntry.Exit" xml:space="preserve">
     <value>Exit thermi</value>
   </data>
@@ -1631,6 +1637,9 @@
   </data>
   <data name="NoValue.FramesFromConsole" xml:space="preserve">
     <value>reads no frames from a thermi-sensors --console, which leaves them to the sensor service</value>
+  </data>
+  <data name="NoValue.FramesNeedSignIn" xml:space="preserve">
+    <value>reads no game in front until the next sign-in, as GNOME runs the earlier version of thermi&apos;s extension</value>
   </data>
   <data name="NoValue.PingOff" xml:space="preserve">
     <value>pings only while an item of any overlay, shown or hidden, reads it</value>
@@ -2769,11 +2778,14 @@
   <data name="WindowText.UpdatesCheckedNow" xml:space="preserve">
     <value>Up to date, checked just now</value>
   </data>
-  <data name="WindowText.UpdatesInPlace" xml:space="preserve">
-    <value>Version {0} is installed, and thermi restarts into it when the Mac is quiet</value>
-  </data>
   <data name="WindowText.UpdatesCannotReplace" xml:space="preserve">
     <value>thermi cannot update itself here: another account installed it, or this one may not change it</value>
+  </data>
+  <data name="WindowText.UpdatesInstalled" xml:space="preserve">
+    <value>Version {0} is installed, and thermi switches to it when the PC is quiet</value>
+  </data>
+  <data name="WindowText.UpdatesInstalledOnMac" xml:space="preserve">
+    <value>Version {0} is installed, and thermi restarts into it when the Mac is quiet</value>
   </data>
   <data name="WindowText.RestartToUpdate" xml:space="preserve">
     <value>Restart to update</value>
@@ -3269,6 +3281,12 @@
   </data>
   <data name="AgentText.FramesConsoleFix" xml:space="preserve">
     <value>Nothing to fix unless the person wants FPS: then ask them to stop the console, so thermi reads the sensor service.</value>
+  </data>
+  <data name="AgentText.FramesSignInCause" xml:space="preserve">
+    <value>GNOME Shell runs the earlier version of thermi&apos;s extension, which reads only at sign-in and tells no window in front, so FPS reads no game.</value>
+  </data>
+  <data name="AgentText.FramesSignInFix" xml:space="preserve">
+    <value>Nothing to fix unless the person wants FPS: then ask them to sign out and in again. Do not restart GNOME Shell yourself.</value>
   </data>
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Processes…</value>

@@ -1,0 +1,318 @@
+extern alias sensors;
+
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using System.Threading.Channels;
+using sensors::Thermi.Sensors.Windows.User;
+using Thermi.Core.Sensors;
+using Thermi.Windows.Tests.Processes;
+using Windows.Win32;
+using Windows.Win32.System.Diagnostics.ToolHelp;
+
+namespace Thermi.Windows.Tests.Sensors.Children;
+
+/// <summary>
+/// A test's sensor host and its children (<see cref="ChildTestModes"/>): the host, this assembly again, unelevated on a
+/// desktop of its own; the pipe each of its children joins to take the test's signals; the host's pipe, read as a client
+/// reads it, each snapshot kept with when it came; and what the host logs. Every wait is bound by the real clock.
+/// </summary>
+internal sealed class ChildRig : IAsyncDisposable
+{
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private readonly string _signals = "thermi-test-child-" + Guid.NewGuid().ToString("N");
+    private readonly string _pipe = "thermi-test-" + Guid.NewGuid().ToString("N");
+    private readonly Dictionary<string, Channel<TestChild>> _children = new(StringComparer.Ordinal)
+    {
+        ["cpu"] = Channel.CreateUnbounded<TestChild>(),
+        ["gpus"] = Channel.CreateUnbounded<TestChild>(),
+    };
+    private readonly ConcurrentQueue<string> _log = new();
+    private readonly ConcurrentQueue<(long At, Snapshot Snapshot)> _snapshots = new();
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Task _serving;
+    private readonly Task _logging;
+    private Task _reading = Task.CompletedTask;
+    private NamedPipeClientStream? _client;
+
+    /// <param name="mode">
+    /// "console" or "user", <c>thermi-sensors</c>' mode the host runs; "driver", a kind and an executable, which starts a
+    /// child alone; or "library", which reads the host's own library once.
+    /// </param>
+    /// <param name="periods">The host's periods, as <see cref="ChildTestModes"/> reads them.</param>
+    /// <param name="folder">The host's working folder, which its children take.</param>
+    /// <param name="children">The kinds of children the host starts, "gpus" or "cpu gpus".</param>
+    /// <param name="recording">The recording the host and its children replay.</param>
+    public ChildRig(string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin)
+    {
+        Folder = folder;
+        UserLog = Path.Combine(AppContext.BaseDirectory, "dumps", Guid.NewGuid().ToString("N") + ".log");
+        Directory.CreateDirectory(Path.GetDirectoryName(UserLog)!);
+        _serving = ServeAsync(_stop.Token);
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [ChildTestModes.HostVariable] = mode is "console" or "user" ? $"{mode} {_pipe}" : mode,
+            [ChildTestModes.PeriodsVariable] = periods,
+            [ChildTestModes.LogVariable] = UserLog,
+            [ChildTestModes.SignalsVariable] = _signals,
+            [ChildTestModes.ChildrenVariable] = children,
+            [ChildTestModes.RecordingVariable] = recording,
+        };
+        Host = DesktopProcess.Start(ChildTestModes.Exe, [], variables, talks: true, unelevated: true, folder: folder);
+        _logging = Task.Run(LogAsync, CancellationToken.None);
+        Pipe = mode == "user" ? UserMode.PipeOf(_pipe, WindowsIdentity.GetCurrent().User!) : _pipe;
+    }
+
+    public DesktopProcess Host { get; }
+
+    public string? Folder { get; }
+
+    public string Pipe { get; }
+
+    public string UserLog { get; }
+
+    /// <summary>What the host said: on its output, or in a per-user host's own log.</summary>
+    public IReadOnlyList<string> Log => [.. _log, .. File.Exists(UserLog) ? ReadShared(UserLog) : []];
+
+    /// <summary>Every snapshot read so far, with when it came on the real clock.</summary>
+    public IReadOnlyList<(long At, Snapshot Snapshot)> Snapshots => [.. _snapshots];
+
+    /// <summary>Starts reading the host's pipe as a client does, which makes it read.</summary>
+    public async Task ListenAsync()
+    {
+        _client = new NamedPipeClientStream(".", Pipe, PipeDirection.In);
+        try
+        {
+            await _client.ConnectAsync(Patience, TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"The host's pipe never opened in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+        }
+
+        _reading = ReadAsync(_client, _stop.Token);
+    }
+
+    /// <summary>Stops reading, as the last client leaving does.</summary>
+    public async Task LeaveAsync()
+    {
+        if (_client is { } client)
+        {
+            await client.DisposeAsync();
+        }
+
+#pragma warning disable VSTHRD003 // The read this rig started, which the client's end ends.
+        await _reading.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+#pragma warning restore VSTHRD003
+        _client = null;
+    }
+
+    /// <summary>Whether a child of <paramref name="kind"/> joined that <see cref="NextChildAsync"/> did not take yet.</summary>
+    public bool ChildJoined(string kind = "gpus") => _children[kind].Reader.TryPeek(out _);
+
+    /// <summary>The next child of <paramref name="kind"/>, "cpu" or "gpus", that joined, in the order they started.</summary>
+    public async Task<TestChild> NextChildAsync(string kind = "gpus")
+    {
+        try
+        {
+            return await _children[kind].Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
+                .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"No {kind} child joined in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+        }
+    }
+
+    /// <summary>Waits for a snapshot that came after <paramref name="after"/> and holds what <paramref name="holds"/> asks.</summary>
+    public async Task<Snapshot> SnapshotAsync(Func<Snapshot, bool> holds, long after = 0, string? what = null)
+    {
+        var start = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(start) < Patience)
+        {
+            if (_snapshots.LastOrDefault(each => each.At > after && holds(each.Snapshot)) is { Snapshot: { } found })
+            {
+                return found;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException($"No snapshot {what} in {Patience.TotalSeconds:0} s. {Said()}");
+    }
+
+    /// <summary>Waits for the host to say what <paramref name="said"/> asks.</summary>
+    public async Task<string> SaidAsync(Func<string, bool> said, string what)
+    {
+        var start = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(start) < Patience)
+        {
+            if (Log.FirstOrDefault(said) is { } line)
+            {
+                return line;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException($"The host never said {what}. {Said()}");
+    }
+
+    private string Said() =>
+        $"The host {(Host.WaitForExit(TimeSpan.Zero) ? $"exited with {Host.ExitCode}" : "runs")} and said: {string.Join(" | ", Log)}";
+
+    public static bool HasGpus(Snapshot snapshot) => snapshot.Sensors.Any(sensor => ChildTestModes.IsGpu(sensor) && sensor.Value is not null);
+
+    public static bool HasNoGpus(Snapshot snapshot) => snapshot.Sensors.All(sensor => !ChildTestModes.IsGpu(sensor) || sensor.Value is null);
+
+    public static bool HasCpu(Snapshot snapshot) => snapshot.Sensors.Any(sensor => ChildTestModes.IsCpu(sensor) && sensor.Value is not null);
+
+    public static bool HasNoCpu(Snapshot snapshot) => snapshot.Sensors.All(sensor => !ChildTestModes.IsCpu(sensor) || sensor.Value is null);
+
+    /// <summary>Whether the CPU's and the fans' values are there, as the recording has them.</summary>
+    public static bool HasOwn(Snapshot snapshot) =>
+        HasBoard(snapshot) && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Cpu" && sensor.Type == "Temperature" && sensor.Value is not null);
+
+    /// <summary>Whether the fans' and the memory's values are there, which the host reads itself.</summary>
+    public static bool HasBoard(Snapshot snapshot) =>
+        snapshot.Sensors.Any(sensor => sensor.Type == "Fan" && sensor.Value is not null)
+        && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Memory" && sensor.Value is not null);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        if (_client is not null)
+        {
+            await _client.DisposeAsync();
+        }
+
+        Host.Dispose();
+#pragma warning disable VSTHRD003 // The tasks this rig started, which its stop and the host's end end.
+        await Task.WhenAll(_serving, _reading, _logging).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+#pragma warning restore VSTHRD003
+        _stop.Dispose();
+    }
+
+    private static string[] ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    // The host runs as a basic user, whose administrators' rights only deny: a pipe the tests made elevated, as on a GitHub
+    // runner, lets in only administrators unless it names the user.
+    private static PipeSecurity SignalsSecurity()
+    {
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return security;
+    }
+
+    // Each child joins on an instance of its own and says its kind and id first.
+    private async Task ServeAsync(CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+#pragma warning disable CA2000 // The child it is handed to disposes it.
+                var server = NamedPipeServerStreamAcl.Create(
+                    _signals, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+                    0, 0, SignalsSecurity());
+#pragma warning restore CA2000
+                await server.WaitForConnectionAsync(stop);
+                using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+                var (kind, id) = (await reader.ReadLineAsync(stop))!.Split(' ') is [var said, var number]
+                    ? (said, int.Parse(number, CultureInfo.InvariantCulture))
+                    : throw new InvalidDataException("A child joined without its kind and id.");
+#pragma warning disable CA2000 // The test it is handed to disposes it.
+                await _children[kind].Writer.WriteAsync(new TestChild(id, server), stop);
+#pragma warning restore CA2000
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The test is done.
+        }
+    }
+
+    private async Task ReadAsync(NamedPipeClientStream client, CancellationToken stop)
+    {
+        var lines = new SnapshotLines();
+        var buffer = new byte[64 * 1024];
+        try
+        {
+            int read;
+            while ((read = await client.ReadAsync(buffer, stop)) > 0)
+            {
+                foreach (var snapshot in lines.Add(buffer.AsSpan(0, read)))
+                {
+                    _snapshots.Enqueue((TimeProvider.System.GetTimestamp(), snapshot));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            // Left, or the host ended.
+        }
+    }
+
+    private async Task LogAsync()
+    {
+        while (await Host.Output.ReadLineAsync() is { } line)
+        {
+            _log.Enqueue(line);
+        }
+    }
+}
+
+/// <summary>Which process started each, as Windows' snapshot of its processes says.</summary>
+internal static class ProcessParents
+{
+    public static unsafe int? Of(int id)
+    {
+        var snapshot = TestPInvoke.CreateToolhelp32Snapshot(CREATE_TOOLHELP_SNAPSHOT_FLAGS.TH32CS_SNAPPROCESS, 0);
+        try
+        {
+            var entry = new PROCESSENTRY32W { dwSize = (uint)sizeof(PROCESSENTRY32W) };
+            for (var more = TestPInvoke.Process32FirstW(snapshot, &entry); more; more = TestPInvoke.Process32NextW(snapshot, &entry))
+            {
+                if (entry.th32ProcessID == id)
+                {
+                    return (int)entry.th32ParentProcessID;
+                }
+            }
+
+            return null;
+        }
+        finally
+        {
+            TestPInvoke.CloseHandle(snapshot);
+        }
+    }
+}
+
+/// <summary>A child of a test's host, by its id, and the pipe its test signals it down.</summary>
+internal sealed class TestChild(int id, NamedPipeServerStream signals) : IDisposable
+{
+    public int Id { get; } = id;
+
+    public void Tell(string signal)
+    {
+        try
+        {
+            signals.Write(Encoding.UTF8.GetBytes(signal + "\n"));
+        }
+        catch (IOException)
+        {
+            // It ended.
+        }
+    }
+
+    public void Dispose() => signals.Dispose();
+}

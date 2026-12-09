@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Thermi.App.Gestures;
 using Thermi.Cli.Commands;
+using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 
 namespace Thermi.Tests.Acceptance;
@@ -32,18 +33,22 @@ public sealed class CommandLineTests
         Assert.Equal(overlay is null, errors.Count > 0);
     }
 
-    // What a host asks the window to open on, past its overlay and item, comes back from the options it passes.
+    // Where a host asks the window to open, its overlay, its item or what past them, as the window that comes back after
+    // Restart to update, comes back from the arguments it passes, with the --trace and --pseudo it keeps.
     [Theory]
-    [InlineData(SelectHow.DoubleClick)]
-    [InlineData(SelectHow.Size)]
-    [InlineData(SelectHow.ProcessesByCpu)]
-    [InlineData(SelectHow.ProcessesByMemory)]
-    public void SettingsOpensOnWhatTheHostAsks(SelectHow how)
+    [InlineData(1, "cpu.load", SelectHow.DoubleClick, false)]
+    [InlineData(0, null, SelectHow.Size, false)]
+    [InlineData(0, null, SelectHow.ProcessesByCpu, false)]
+    [InlineData(0, null, SelectHow.ProcessesByMemory, false)]
+    [InlineData(0, null, SelectHow.About, true)]
+    public void SettingsOpensOnWhatTheHostAsks(int overlay, string? item, SelectHow how, bool kept)
     {
-        var request = Parse(["settings", .. ThermiCommandLine.OptionsOf(how)], out var errors);
+        string[] keeping = kept ? ["thermi", "settings", "--trace", "--pseudo", "--trace", "--overlay", "3"] : ["thermi", "settings"];
 
-        Assert.Empty(errors);
-        Assert.Equal(how, Assert.IsType<SettingsRequest>(request).How);
+        var request = Parse([.. ThermiCommandLine.SettingsArgs(new DesktopPickEventArgs(overlay, item, how), keeping)], out var errors);
+
+        var asked = Assert.IsType<SettingsRequest>(request);
+        Assert.Equal((0, overlay, item, how, kept, kept), (errors.Count, asked.Pick?.Overlay, asked.Pick?.Item, asked.Pick?.How, asked.Trace, asked.Pseudo));
     }
 
     // Without --trace the debug events are left out; the option goes before or after the command.

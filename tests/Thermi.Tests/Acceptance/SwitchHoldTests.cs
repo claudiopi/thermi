@@ -2,7 +2,7 @@ using Thermi.Core.Updates;
 
 namespace Thermi.Tests.Acceptance;
 
-/// <summary>A switch that went back without failing waits a check's interval, so a slow start or a held pipe is no loop.</summary>
+/// <summary>A switch that went back without failing waits four hours, so a slow start or a held pipe is no loop.</summary>
 public sealed class SwitchHoldTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
@@ -16,8 +16,8 @@ public sealed class SwitchHoldTests
         var held = SwitchHealth.HeldBack(switching, cut: false, Now);
         var cut = SwitchHealth.HeldBack(switching, cut: true, Now);
 
-        Assert.Equal((false, false, true), (SwitchHealth.MaySwitch(held, Now), SwitchHealth.MaySwitch(held, Now.AddHours(-20)),
-            SwitchHealth.MaySwitch(held, Now + UpdateSchedule.Every)));
+        Assert.Equal((false, false, false, true), (SwitchHealth.MaySwitch(held, Now), SwitchHealth.MaySwitch(held, Now.AddHours(-20)),
+            SwitchHealth.MaySwitch(held, Now + UpdateSchedule.Every), SwitchHealth.MaySwitch(held, Now + UpdateSchedule.Hold)));
         Assert.Equal((Parse("1.3.0"), null, 1), (held.Ready, held.Switch, cut.Switch!.Cuts));
         Assert.Equal("1.3.0", Assert.Single(SwitchHealth.HeldBack(SwitchHealth.Begin(cut, Parse("1.3.0")), cut: true, Now).Failed).ToString());
         Assert.True(SwitchHealth.MaySwitch(SwitchHealth.Done(SwitchHealth.Begin(held, Parse("1.3.0")), Now), Now));

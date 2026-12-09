@@ -1,6 +1,6 @@
 # 0028. The services log to files and keep their crashes
 
-**Status**: Accepted
+**Status**: Accepted; amended by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: the CPU's process, like the GPUs', has no log of its own.
 
 ## Context
 

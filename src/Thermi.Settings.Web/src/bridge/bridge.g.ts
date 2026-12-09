@@ -288,7 +288,7 @@ export interface Monitor {
 
 export type NameFrom = 'library' | 'likely' | 'own';
 
-export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
+export type NoValue = 'reads-nothing' | 'driver-may-be-missing' | 'stopped' | 'resting' | 'no-frames' | 'frames-unread' | 'frames-need-install-for-everyone' | 'frames-name-held' | 'frames-need-newer-kernel' | 'frames-need-layer' | 'frames-from-console' | 'frames-need-sign-in' | 'no-lows' | 'ping-off' | 'ping-timed-out' | 'ping-unreachable' | 'ping-unknown-host' | 'ping-no-network' | 'ping-waiting' | 'ping-refused' | 'unreported';
 
 export type NoticeState = 'allowed' | 'declined';
 
@@ -400,7 +400,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart';
 
 export interface Sensor {
   id: string;
@@ -576,6 +576,7 @@ export interface WindowStatus {
   caption: WindowCaption | null;
   cliOnPath: boolean;
   notices: NoticeState;
+  restart: boolean;
 }
 
 export type WindowTheme = 'system' | 'light' | 'dark';
@@ -622,7 +623,7 @@ export interface Bridge {
   steps(): Promise<UndoSteps>;
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
-  restartToUpdate(): Promise<void>;
+  restartToUpdate(at: DesktopPick): Promise<void>;
   turnUpdatesOn(): Promise<void>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;

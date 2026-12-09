@@ -4,7 +4,7 @@
     {
       "id": "A3",
       "covers": ["R4", "R5", "R7", "R8", "R36"],
-      "description": "Given a fake clock and a service with updates built in, when it runs, then it checks a minute after it starts, every 4 hours and after a resume past 4 hours; it asks the beta address only under the beta policy; it never checks with Updates = 0 from the policy or the install, or in a build without a key; and on a metered network it downloads only an urgent version.",
+      "description": "Given a fake clock and a service with updates built in, when it runs, then it checks a minute after it starts, every hour and after a resume past an hour; it asks the beta address only under the beta policy; it never checks with Updates = 0 from the policy or the install, or in a build without a key; and on a metered network it downloads only an urgent version.",
       "check": "ChecksFollowTheScheduleThePolicyAndTheNetwork",
       "passes": true
     },
@@ -31,8 +31,8 @@
     },
     {
       "id": "A7",
-      "covers": ["R14", "R16"],
-      "description": "Given a version ready, when a session has its window open, a drag under way or input within three minutes, then it is not quiet; when it has none of them and is idle for three minutes, locked or has every overlay hidden, then it is quiet; and an urgent version waits only for the window and the drag.",
+      "covers": ["R14", "R16", "R42"],
+      "description": "Given a version ready, when a session has its window open, a drag under way or input within three minutes, then it is not quiet; when it has none of them and is idle for three minutes, locked or has every overlay hidden, then it is quiet; and an urgent version, or the window's Restart to update, waits only for the window and the drag.",
       "check": "AVersionSwitchesOnlyAtAQuietMoment",
       "passes": true
     },
@@ -95,7 +95,7 @@
     {
       "id": "A16",
       "covers": ["R25"],
-      "description": "Given About asked for a check, when it reads the state, then it says it checks until the service has checked since a minute before the ask, for half a minute at most, and then says up to date, checked just now, or names the version ready, offering a restart only when its switch is not held.",
+      "description": "Given About asked for a check, when it reads the state, then it says it checks until the service has checked since a minute before the ask, for half a minute at most, and then says up to date, checked just now, or names the version ready, offering a restart only when its switch is not held, as it does while it checks with a version ready.",
       "check": "AboutAsksForACheck",
       "passes": true
     },
@@ -293,6 +293,76 @@
       "covers": ["R40"],
       "description": "Given the URI of SimplySign's activation QR, with SHA-1 or SHA-256, when the login's code is computed at a moment of RFC 6238's vectors, then it is the vector's code.",
       "check": "TheLoginCodeIsRfc6238s",
+      "passes": true
+    },
+    {
+      "id": "A52",
+      "covers": ["R41", "R44"],
+      "description": "Given a version ready whose switch is not held, and then none, when the settings window shows, then its title bar offers Restart to update beside Undo and Redo, which restarts into the version as About's does, and with none it offers nothing; a menu's Restart to update, which the overlay hands the open window, restarts it from where it is, as the title bar's does.",
+      "check": "TheTitleBarOffersTheRestartToUpdate",
+      "passes": true
+    },
+    {
+      "id": "A53",
+      "covers": ["R42"],
+      "description": "Given the version a process runs and the one in place, the same, another, or either unknown, in a build that updates or not, when About reads its line, then it says the one in place is installed and offers a restart only where a build that updates runs another version than the one in place.",
+      "check": "AProcessLeftBehindOffersTheRestart",
+      "passes": true
+    },
+    {
+      "id": "A54",
+      "covers": ["R42"],
+      "description": "Given a version ready, one in place under the window or under its overlay, or neither, with an overlay running or none, when About's restart runs, then it asks the service to switch only to the version ready, asks a running overlay to hand over, starts one where none runs only once the version is in place, and closes the window for any of them; with neither it asks nothing.",
+      "check": "AboutsRestartAsksTheServiceAndTheOverlay",
+      "passes": true
+    },
+    {
+      "id": "A55",
+      "covers": ["R42"],
+      "description": "Given an overlay on Linux, a restart asked before any package changed its files, and then a change while the person works, when another message comes and then the window's Restart to update, then it stays until that restart and hands over at its next second, once.",
+      "check": "TheWindowsRestartHandsTheOverlayOverAtOnce",
+      "passes": true
+    },
+    {
+      "id": "A56",
+      "covers": ["R42"],
+      "description": "Given a Windows overlay asked to restart with a version in place, with only one ready, after a failed hand-over, or not at all, when a version is in place, then it hurries only the version the restart asked for, in place before ready, retries one that failed only when asked again, and leaves a later version to the quiet moment.",
+      "check": "ARestartHurriesOnlyTheVersionItAskedFor",
+      "passes": true
+    },
+    {
+      "id": "A57",
+      "covers": ["R41"],
+      "description": "Given About's line offering Restart to update and then not, when the window's status is read each second, then the title bar's offer follows the line within 5 seconds, and at once after About reads it.",
+      "check": "TheTitleBarOffersTheRestartAsAboutDoes",
+      "passes": true
+    },
+    {
+      "id": "A58",
+      "covers": ["R43"],
+      "description": "Given the window Restart to update closed, when the overlay comes back on the version About offered, already runs it, stays on its own after a quick or slow switch or none, or the person opens a window, then the new version's window opens on the overlay and item it was on, or this version's opens again on About, keeping its trace, a minute after the version was in place or once a switch would have ended, or none opens.",
+      "check": "TheWindowComesBackAfterTheRestart",
+      "passes": true
+    },
+    {
+      "id": "A59",
+      "covers": ["R43"],
+      "description": "Given the window opened on About, as one that came back after Restart to update, when About's Restart to update is clicked, then About is open and the bridge is told About, which the window that comes back opens on; once another row is chosen, the settings open with About closed.",
+      "check": "TheWindowComesBackOnAbout",
+      "passes": true
+    },
+    {
+      "id": "A60",
+      "covers": ["R43"],
+      "description": "Given where the window is, an overlay with an item, its Size row, the busiest by either measure or About, when its arguments are made and parsed again, then the window opens where it was.",
+      "check": "SettingsOpensOnWhatTheHostAsks",
+      "passes": true
+    },
+    {
+      "id": "A61",
+      "covers": ["R44"],
+      "description": "Given the menus told a restart is offered, and then none, when thermi's menu and an overlay's are built, and the overlay's end of the link restarts with a settings window open and with none, then both menus show Restart to update just above Exit, starting the group they end, only while it is offered; the open window is asked to restart, without coming to the front, and with none the overlay hands over itself.",
+      "check": "TheMenusOfferTheRestartAsAboutDoes",
       "passes": true
     }
   ]

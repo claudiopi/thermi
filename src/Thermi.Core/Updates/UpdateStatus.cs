@@ -34,11 +34,14 @@ public enum UpdateLineKind
     /// <summary>A build with no channel found a newer release on GitHub, <see cref="UpdateLine.Version"/>, which About links to.</summary>
     Released,
 
-    /// <summary>A Mac's app is in place in <see cref="UpdateLine.Version"/>, which this process restarts into at a quiet moment.</summary>
-    InPlace,
-
     /// <summary>The person may not replace a Mac's app, which the service then never updates.</summary>
     CannotReplace,
+
+    /// <summary>
+    /// The service, or on Linux the system's package manager, put <see cref="UpdateLine.Version"/> in place of the version this
+    /// process or its overlay runs, which the overlay hands over to at a quiet moment.
+    /// </summary>
+    Installed,
 }
 
 /// <summary><see cref="Restart"/>: the version ready may switch now, if asked.</summary>
@@ -92,14 +95,16 @@ public static class UpdateStatus
             return new UpdateLine(UpdateLineKind.NotUpdating, Beta: false);
         }
 
+        // A restart asked while a check runs switches once it ends, so the check takes nothing away from it.
+        var restart = state.Ready is not null && SwitchHealth.MaySwitch(state, now);
         if (asked is { } ask && now >= ask && now - ask < CheckWait && (state.LastCheck is not { } check || check < ask - UpdateSchedule.AskEvery))
         {
-            return new UpdateLine(UpdateLineKind.Checking, beta);
+            return new UpdateLine(UpdateLineKind.Checking, beta, Restart: restart);
         }
 
         if (state.Ready is { } ready)
         {
-            return new UpdateLine(UpdateLineKind.Ready, beta, ready, Restart: SwitchHealth.MaySwitch(state, now));
+            return new UpdateLine(UpdateLineKind.Ready, beta, ready, Restart: restart);
         }
 
         if ((state.LastSuccess ?? state.FirstCheck) is { } since && now - since >= Stale)
@@ -129,10 +134,19 @@ public static class UpdateStatus
             return new UpdateLine(UpdateLineKind.CannotReplace, Beta: false);
         }
 
-        return app.Swapped && state.Installed is { } installed && installed != app.Own
-            ? new UpdateLine(UpdateLineKind.InPlace, Beta: false, installed, Restart: true)
-            : Of(policy, state with { Ready = null }, now, asked);
+        var line = Of(policy, state with { Ready = null }, now, asked);
+        return app.Swapped ? Installed(line, app.Own, state.Installed) : line;
     }
+
+    /// <summary>
+    /// <paramref name="line"/>, unless another version than <paramref name="own"/>, the one this process runs, was
+    /// <paramref name="installed"/> under it: then that one, which a restart hands over to at once, as the process would
+    /// otherwise wait for the session's quiet moment and look up to date meanwhile. A build that never updates offers none.
+    /// </summary>
+    public static UpdateLine Installed(UpdateLine line, ReleaseVersion? own, ReleaseVersion? installed) =>
+        line.Kind != UpdateLineKind.NotUpdating && own is not null && installed is { } other && other != own
+            ? line with { Kind = UpdateLineKind.Installed, Version = other, At = null, Restart = true }
+            : line;
 
     public static string Say(UpdateLine line, Texts texts, IFormatProvider numbers, TimeZoneInfo zone)
     {
@@ -150,8 +164,8 @@ public static class UpdateStatus
             UpdateLineKind.CheckedNow => texts.Of(WindowText.UpdatesCheckedNow),
             UpdateLineKind.FromSystem => texts.Of(WindowText.UpdatesFromSystem),
             UpdateLineKind.Released => texts.Format(numbers, WindowText.UpdatesReleased, line.Version),
-            UpdateLineKind.InPlace => texts.Format(numbers, WindowText.UpdatesInPlace, line.Version),
             UpdateLineKind.CannotReplace => texts.Of(WindowText.UpdatesCannotReplace),
+            UpdateLineKind.Installed => texts.Format(numbers, WindowText.UpdatesInstalled, line.Version),
             _ => throw new ArgumentOutOfRangeException(nameof(line), line.Kind, null),
         };
         return line.Beta ? texts.Format(numbers, WindowText.UpdatesBeta, said) : said;

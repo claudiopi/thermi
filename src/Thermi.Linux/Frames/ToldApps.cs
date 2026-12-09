@@ -47,6 +47,8 @@ internal abstract class ToldApps(AppProcesses processes) : IFrontApps
 
     public AppName NameOf(FrameRate rate) => processes.NameOf(rate, process => _windows.Any(window => window.Process == process));
 
+    public virtual FrameBlock? Blocked => null;
+
     protected abstract void Ask();
 }
 
@@ -67,7 +69,8 @@ internal abstract class AskedApps(AppProcesses processes) : ToldApps(processes)
         }
     }
 
-    protected abstract Task<IReadOnlyList<ToldWindow>> AskAsync();
+    // Internal too, so a test asks once and reads what the desktop told.
+    protected internal abstract Task<IReadOnlyList<ToldWindow>> AskAsync();
 
     private async Task AskedAsync()
     {

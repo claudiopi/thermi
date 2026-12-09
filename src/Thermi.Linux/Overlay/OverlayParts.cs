@@ -54,6 +54,9 @@ internal sealed record OverlayParts(Settings Settings, ShellLink Link, IOverlayS
     /// <summary>The desktop's look now, as its settings portal says it, which every paint reads.</summary>
     public DesktopLook Look { get; set; } = new(null, DesktopLooks.Accent(null), Dark: true, LightPanels: false);
 
+    /// <summary>The menus' Restart to update, once the overlay watches its program's files for a package's update.</summary>
+    public UpdateRestart Restart { get; set; } = UpdateRestart.None;
+
     /// <summary>Whether the overlays' menus mark access keys, as GTK's do, and the Shell's, which has none, do not.</summary>
     public bool MarksAccessKeys { get; init; }
 

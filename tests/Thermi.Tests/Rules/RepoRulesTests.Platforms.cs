@@ -13,11 +13,13 @@ public sealed partial class RepoRulesTests
         ["Thermi.Windows/Tray/TrayChoices.cs"] = "what a row of the tray's and an overlay's Win32 menus does",
         ["Thermi.Windows/Ui/Views/WindowAgents.cs"] = "the AI agents section's answers from Windows: the machine's and user's PATH, the launcher's folder",
         ["Thermi.Windows/Ui/Web/WindowLinks.cs"] = "opens a file or a link through Windows' Explorer, by its full path",
+        ["Thermi.Windows/Updates/WindowReopen.cs"] = "when the window Restart to update closed opens again, from the overlay's thermi.exe or its own",
         ["Thermi.Windows/Updates/ThermiPaths.cs"] = "Windows' install layout: Program Files, the per-user folder, the .exe names",
-        ["Thermi.Windows/Updates/WindowUpdates.cs"] = "About's side of the Windows updater: its check and restart through the service",
         ["Thermi.Sensors.Windows/Install/AdoptUndo.cs"] = "what the MSI's rollback puts back: the services' image paths, Installed apps' entry",
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
-        ["Thermi.Sensors.Windows/Gpus/GpuHost.cs"] = "the sensor host's side of its GPUs' processes: when each starts, is read, replaced or ended",
+        ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
+        ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
+        ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
         ["Thermi.Sensors.Windows/Install/SetupRefusedException.cs"] = "sc.exe's refusal, which ISystemSetup throws",
         ["Thermi.Sensors.Windows/Install/MachineFolders.cs"] = "%ProgramData%'s folders the Windows services log and dump in, checked by AdminFolder",
@@ -37,7 +39,6 @@ public sealed partial class RepoRulesTests
     private static readonly Dictionary<string, string> NeedNoLinuxApi = new(StringComparer.Ordinal)
     {
         ["Thermi.Linux/Agents/FoundSurfaces.cs"] = "the surfaces the overlay found, kept in the session's runtime folder, as Linux's sessions have",
-        ["Thermi.Linux/Agents/OverlayGame.cs"] = "the game the overlay picked, asked on the session's bus, as only it may ask a Linux desktop",
         ["Thermi.Linux/Agents/LinuxAbout.cs"] =
             "the channel as the files of apt's and dnf's repositories name it, and pacman's record of the AUR's package, which only Linux has",
         ["Thermi.Linux/Agents/LinuxReport.cs"] =

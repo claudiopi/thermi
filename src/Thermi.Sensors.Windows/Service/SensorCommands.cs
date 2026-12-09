@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using Thermi.Core;
+using Thermi.Core.Sensors.Children;
 using Thermi.Core.Updates;
 
 namespace Thermi.Sensors.Windows.Service;
@@ -20,10 +21,10 @@ internal sealed record SensorDump(string File, int? Seconds) : ISensorRequest;
 internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
 
 /// <summary>
-/// <c>--gpus</c>: the GPUs' process, which a host starts and reads through a pipe
-/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md).
+/// <c>--gpus</c> or <c>--cpu</c>: a child of the kind, which a host starts and reads through a pipe
+/// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md, docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md).
 /// </summary>
-internal sealed record SensorGpus : ISensorRequest;
+internal sealed record SensorChild(ChildKind Kind) : ISensorRequest;
 
 /// <summary><c>--elevated</c>: the <c>thermi-elevated</c> service, which runs one of the window's fixes, or About's turning updates on, as SYSTEM.</summary>
 internal sealed record SensorElevated : ISensorRequest;
@@ -63,7 +64,7 @@ internal static class SensorCommands
         var root = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
             options.Console, options.Dump, options.Frames, options.Seconds, options.Elevated, options.Watch, options.Adopt, options.Product,
-            options.Undo, options.Forget, options.Remove, options.User, options.Gpus,
+            options.Undo, options.Forget, options.Remove, options.User, options.Gpus, options.Cpu,
         };
         root.Validators.Add(result => Validate(result, root, options));
         var parsed = root.Parse(args);
@@ -93,7 +94,8 @@ internal static class SensorCommands
             result.AddError("--product needs --adopt.");
         }
 
-        Option[] modes = [options.Elevated, options.Watch, options.Adopt, options.Undo, options.Forget, options.Remove, options.User, options.Gpus];
+        Option[] modes =
+            [options.Elevated, options.Watch, options.Adopt, options.Undo, options.Forget, options.Remove, options.User, options.Gpus, options.Cpu];
         foreach (var mode in modes)
         {
             Alone(result, mode, [.. root.Options.Where(other => other != mode && !options.Goes(mode, other))]);
@@ -153,6 +155,8 @@ internal static class SensorCommands
 
         public Option<bool> Gpus { get; } = new("--gpus") { Description = "Reads the GPUs for the host that starts it.", Hidden = true };
 
+        public Option<bool> Cpu { get; } = new("--cpu") { Description = "Reads the CPU for the host that starts it.", Hidden = true };
+
         /// <summary>Whether <paramref name="other"/> may go with the mode <paramref name="mode"/>: an MSI's product, or a switch as the user.</summary>
         public bool Goes(Option mode, Option other) =>
             (mode == Adopt && other == Product)
@@ -161,10 +165,11 @@ internal static class SensorCommands
 
         public ISensorRequest Request(ParseResult parsed) => ProcessOf(parsed) ?? InstallOf(parsed) ?? ReadOf(parsed);
 
-        // The modes that are a process of their own: a service, the GPUs' process or a switch's watchdog.
+        // The modes that are a process of their own: a service, a host's child or a switch's watchdog.
         private ISensorRequest? ProcessOf(ParseResult parsed) =>
             parsed.GetValue(Elevated) ? new SensorElevated()
-            : parsed.GetValue(Gpus) ? new SensorGpus()
+            : parsed.GetValue(Gpus) ? new SensorChild(ChildKind.Gpus)
+            : parsed.GetValue(Cpu) ? new SensorChild(ChildKind.Cpu)
             : parsed.GetValue(Watch) is { } to ? new SensorSwitch(to, parsed.GetValue(User))
             : null;
 

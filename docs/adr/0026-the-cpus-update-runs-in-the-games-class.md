@@ -1,6 +1,6 @@
 # 0026. The CPU's update runs in the games' class
 
-**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the opening runs once per GPUs' process on a PC with an Intel display adapter; and by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the update joins "Pro Audio" at its critical level instead.
+**Status**: Accepted; amended by `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`: the opening runs once per GPUs' process on a PC with an Intel display adapter; and by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the update joins "Pro Audio" at its critical level instead; and by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: the CPU's update and its opening run in the CPU's process, so its rejection of a process for the CPU no longer holds.
 
 ## Context
 

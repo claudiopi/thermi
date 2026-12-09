@@ -88,6 +88,37 @@ test('TheSettingsPageChangesThermi', async ({ page }) => {
   });
 });
 
+// Spec 004, A52: a version ready whose switch is not held shows Restart to update in the title bar, as Chrome's toolbar does
+// once an update waits, and it restarts into it as About's does, as a menu's Restart to update does too; with none, the row
+// offers nothing.
+test('TheTitleBarOffersTheRestartToUpdate', async ({ page }) => {
+  await openWindow(page);
+  const restart = page.getByRole('banner').getByRole('button', { name: text('WindowText.RestartToUpdate') });
+  await list(page).waitFor();
+  await expect(restart).toHaveCount(0);
+
+  await setFake(page, { updateReady: true });
+  await restart.click();
+  await page.evaluate(() => window.thermiFake?.pick({ overlay: 0, item: null, how: 'restart' }));
+  const here = { overlay: 0, item: 'cpu.temperature', how: 'double-click' };
+  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([here, here]);
+});
+
+// Spec 004, A59: the window that comes back after Restart to update from About opens on it, About open, and About's own
+// restart says so; once another row is chosen, the settings open with About closed again.
+test('TheWindowComesBackOnAbout', async ({ page }) => {
+  await openWindow(page, fakeState({ start: { overlay: 0, item: null, how: 'about' }, updateReady: true }));
+  const pane = page.getByRole('main');
+  const restart = pane.getByRole('button', { name: text('WindowText.RestartToUpdate') });
+
+  await restart.click();
+
+  await expect.poll(async () => (await fakeOf(page)).restarts).toEqual([{ overlay: 0, item: null, how: 'about' }]);
+  await list(page).getByRole('treeitem').first().click();
+  await page.keyboard.press('Control+Comma');
+  await expect(pane.getByRole('button', { name: startingWith(text('WindowText.AboutThermi')), expanded: false })).toBeVisible();
+});
+
 // Spec 016, A5: About tells of a newer release as a link, which opens its page through the bridge.
 test('AboutLinksTheNewVersion', async ({ page }) => {
   await openWindow(page, fakeState({ released: '0.9.5' }));

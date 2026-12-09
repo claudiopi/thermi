@@ -1,0 +1,405 @@
+[
+  {
+    "tag_name": "v0.9.4",
+    "assets": [
+      {
+        "name": "PawnIO.Modules-0.2.2-source.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "SHA256SUMS",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-arm64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-arm64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-linux-arm64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-linux-x64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-macos-arm64.dmg",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-macos-arm64.zip",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-x64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.4-x64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-arm64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-arm64.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-arm64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-x64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-macos-arm64.dmg",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-macos-arm64.zip",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors-0.9.4-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors-0.9.4-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors.aarch64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_0.9.4_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_0.9.4_arm64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_amd64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_arm64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi.aarch64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi_0.9.4_amd64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi_0.9.4_arm64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_arm64.deb",
+        "download_count": 0
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.9.3",
+    "assets": [
+      {
+        "name": "PawnIO.Modules-0.2.2-source.tar.gz",
+        "download_count": 5
+      },
+      {
+        "name": "SHA256SUMS",
+        "download_count": 3
+      },
+      {
+        "name": "thermi-0.9.3-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-arm64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-arm64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-linux-arm64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-linux-x64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-macos-arm64.dmg",
+        "download_count": 2
+      },
+      {
+        "name": "thermi-0.9.3-macos-arm64.zip",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-x64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.3-x64.msi",
+        "download_count": 11
+      },
+      {
+        "name": "thermi-arm64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-arm64.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-arm64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-x64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-macos-arm64.dmg",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-macos-arm64.zip",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors-0.9.3-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors-0.9.3-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_0.9.3_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_0.9.3_arm64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_amd64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_arm64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64.msi",
+        "download_count": 4
+      },
+      {
+        "name": "thermi.aarch64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi_0.9.3_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_0.9.3_arm64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_arm64.deb",
+        "download_count": 0
+      }
+    ]
+  },
+  {
+    "tag_name": "v0.9.2",
+    "assets": [
+      {
+        "name": "SHA256SUMS",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-arm64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-arm64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-linux-arm64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-linux-x64.tar.gz",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-x64-user.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-0.9.2-x64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-arm64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-arm64.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-arm64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-linux-x64.tar.gz",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors-0.9.2-1.aarch64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors-0.9.2-1.x86_64.rpm",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors.aarch64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_0.9.2_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_0.9.2_arm64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi-sensors_amd64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-sensors_arm64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64-user.msi",
+        "download_count": 0
+      },
+      {
+        "name": "thermi-x64.msi",
+        "download_count": 1
+      },
+      {
+        "name": "thermi.aarch64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi.x86_64.rpm",
+        "download_count": 0
+      },
+      {
+        "name": "thermi_0.9.2_amd64.deb",
+        "download_count": 3
+      },
+      {
+        "name": "thermi_0.9.2_arm64.deb",
+        "download_count": 0
+      },
+      {
+        "name": "thermi_amd64.deb",
+        "download_count": 1
+      },
+      {
+        "name": "thermi_arm64.deb",
+        "download_count": 1
+      }
+    ]
+  }
+]

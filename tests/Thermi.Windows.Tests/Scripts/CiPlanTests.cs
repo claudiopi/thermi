@@ -10,8 +10,8 @@ namespace Thermi.Windows.Tests.Scripts;
 /// </summary>
 public sealed class CiPlanTests : IDisposable
 {
-    private const string Every = "core,windows,windows-alone,linux-core,linux,macos,macos-app,web,web-linux,msi,security,stats";
-    private const string Docs = "core,linux-core,web,security,stats";
+    private const string Every = "core,windows,windows-alone,linux-core,linux,macos,macos-app,web,web-linux,admin,msi,security,stats";
+    private const string Docs = "core,linux-core,web,admin,security,stats";
 
     private static readonly string Plan = Path.Combine(TestRecordings.RepoRoot(), "scripts", "ci-plan.ps1");
 
@@ -24,24 +24,26 @@ public sealed class CiPlanTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    // Docs anywhere but src/, specs and agents' briefs too; the notices, which their own check reads, and a project's
-    // README, which a package may carry; the page with docs, whose jobs are all; one OS's code with its tests and the
+    // Docs anywhere but src/, specs and agents' briefs too, with the owner's dashboard, whose job is docs' too; the
+    // dashboard alone, which only its job and the repo rules read; the notices, which their own check reads, and a
+    // project's README, which a package may carry; the page with docs, whose jobs are all; one OS's code with its tests and the
     // test count, which the macOS job counts too; two OSes', the AppKit tests, an app of their own that builds on a
     // Mac, among them; what the Linux and macOS tests share; one OS's file Thermi.Tests compiles, or another OS's tests
     // read, as the mark's pictures; a project, whose links say what it compiles; the page with an OS's code; and
     // nothing git could tell. A file another OS's project compiles, the Linux tests prove, where the CI plans.
     [Theory]
-    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md", "docs", Docs)]
+    [InlineData("docs/QUICKSTART.md;docs/specs/008-macos/spec.md;.claude/agents/reviewer.md;src/Thermi.Admin/worker/index.ts", "docs", Docs)]
+    [InlineData("src/Thermi.Admin/worker/index.ts;src/Thermi.Admin/README.md", "admin", "linux-core,admin,security,stats")]
     [InlineData("README.md;THIRD-PARTY-NOTICES.md", "all", Every)]
     [InlineData("src/Thermi.Client/README.md", "all", Every)]
     [InlineData("src/Thermi.Settings.Web/src/main.tsx;AGENTS.md", "page", Every)]
     [InlineData(
         "src/Thermi.Linux/Program.cs;src/Thermi.Gnome/extension.js;src/Thermi.Frames.Layer/layer.c;tests/Thermi.Linux.Tests/Program.cs;tests/test-count.json",
         "linux,macos",
-        "core,linux-core,linux,macos,macos-app,web,security,stats")]
+        "core,linux-core,linux,macos,macos-app,web,admin,security,stats")]
     [InlineData("src/Thermi.Trust/README.md;src/Thermi.MacOS.Cli/Program.cs;tests/Thermi.MacOS.AppKit.Tests/OverlaySecondsTests.cs", "macos,windows",
-        "core,windows,windows-alone,linux-core,macos,macos-app,web,msi,security,stats")]
-    [InlineData("tests/Shared/Bound.cs", "linux,macos", "core,linux-core,linux,macos,macos-app,web,security,stats")]
+        "core,windows,windows-alone,linux-core,macos,macos-app,web,admin,msi,security,stats")]
+    [InlineData("tests/Shared/Bound.cs", "linux,macos", "core,linux-core,linux,macos,macos-app,web,admin,security,stats")]
     [InlineData("tests/Thermi.Windows.Tests/TestRecordings.cs", "all", Every)]
     [InlineData("src/Thermi.Sensors.MacOS/" + "Thermi.Sensors.MacOS.csproj", "all", Every)]
     [InlineData("src/Thermi.MacOS/thermi.icns", "all", Every)]

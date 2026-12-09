@@ -7,6 +7,7 @@ using Thermi.App.Gestures;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.App.Ping;
+using Thermi.App.Sensors;
 using Thermi.App.SettingsFile;
 using Thermi.App.Window;
 using Thermi.Cli.Commands;
@@ -14,7 +15,6 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Messages;
 using Thermi.Core.Translations;
-using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay.Link;
@@ -47,16 +47,15 @@ internal static class WindowProcess
             return 0;
         }
 
-        var sensors = new PingFeed(
-            OverlayGame.WindowFeed(time, logs.CreateLogger<SocketFeed>()),
-            new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
+        var games = new GameFeed(new SocketFeed(time, logs.CreateLogger<SocketFeed>()));
+        var sensors = new PingFeed(games, new PingReader(new DatagramEcho(time), time, logs.CreateLogger<PingReader>()));
         var program = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "thermi");
         await WindowUpdates.WaitForPredecessorAsync(time);
         var updates = new WindowUpdates();
-        var code = await ThermiLog.RunLoggedAsync(log, () => ShowAsync(request, (args, updates), sensors, time, log));
+        var code = await ThermiLog.RunLoggedAsync(log, () => ShowAsync(request, (args, updates), (sensors, games), time, log));
         if (updates.HandsOver)
         {
-            WindowUpdates.StartSuccessor(program, args, log);
+            WindowUpdates.StartSuccessor(program, updates.Place is { } at ? ThermiCommandLine.SettingsArgs(at, args) : args, log);
         }
 
         return code;
@@ -72,12 +71,14 @@ internal static class WindowProcess
     // The settings are read before the window opens, for its language and its overlays, and every write that waits goes
     // out once it has closed. The sensors are read only while it is open. GTK registers, runs and ends on one thread.
     private static async Task<int> ShowAsync(
-        SettingsRequest request, (IReadOnlyList<string> Args, WindowUpdates Updates) asked, PingFeed sensors, TimeProvider time, ILogger log)
+        SettingsRequest request, (IReadOnlyList<string> Args, WindowUpdates Updates) asked, (PingFeed All, GameFeed Games) feeds, TimeProvider time,
+        ILogger log)
     {
         WebKit.Module.Initialize();
         using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
         await using var settings = new Settings(store, time, log);
         await settings.SyncAsync();
+        var sensors = feeds.All;
         sensors.Follow(() => settings.Config);
         using var watcher = settings.Watch(log);
         using var stop = new CancellationTokenSource();
@@ -92,8 +93,12 @@ internal static class WindowProcess
                 var app = Gtk.Application.New(Id, Gio.ApplicationFlags.HandlesCommandLine);
                 code = !app.Register(null) || app.GetIsRemote()
                     ? app.Run(["thermi", .. asked.Args])
-                    : Run(app, start, settings, (asked.Args, request.Trace, asked.Updates),
-                        () => reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token));
+                    : Run(app, start, settings, (asked.Args, request.Trace, asked.Updates), host =>
+                    {
+                        var followed = Follow(feeds.Games, host, request.Trace ? new TraceEvents(time, Console.Error) : null);
+                        reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
+                        return followed;
+                    });
             }
 #pragma warning disable CA1031 // Not handled: thrown again on the caller's thread, which a thread's own failure would never reach.
             catch (Exception ex)
@@ -111,6 +116,19 @@ internal static class WindowProcess
         return code;
     }
 
+    // The game the running overlay picked, through the window's one link to it, until the host that holds it goes, as the
+    // reading goes on a little longer; --trace says each the window reads.
+    private static Unfollowed Follow(GameFeed games, LinuxHost host, TraceEvents? trace)
+    {
+        games.Told = host.Overlay.Game;
+        if (trace is not null)
+        {
+            games.Picked = trace.WriteGame;
+        }
+
+        return new Unfollowed(games);
+    }
+
     // What the page starts from: the window's language, unless the pseudo-language is asked, and what the window opens on.
     private static PageStart StartOf(SettingsRequest request, Core.Settings.ThermiConfig config, PingFeed sensors, TimeProvider time, ILogger log) =>
         new(request.Overlay, request.Pseudo ? Texts.Pseudo() : Texts.For(config.Language, CultureInfo.CurrentUICulture), time, sensors,
@@ -126,7 +144,8 @@ internal static class WindowProcess
 
     // GTK's loop, on the thread that made the window, until it closes or SIGTERM closes it.
     private static int Run(
-        Gtk.Application app, PageStart start, Settings settings, (IReadOnlyList<string> Args, bool Trace, WindowUpdates Updates) asked, Action read)
+        Gtk.Application app, PageStart start, Settings settings, (IReadOnlyList<string> Args, bool Trace, WindowUpdates Updates) asked,
+        Func<LinuxHost, IDisposable> read)
     {
         using var terminated = Termination.QuitsOn(app.Quit);
         return Show(app, start, settings, asked, read);
@@ -134,13 +153,14 @@ internal static class WindowProcess
 
     // The window and its page, with the bridge's turns posted to GTK's loop.
     private static int Show(
-        Gtk.Application app, PageStart start, Settings settings, (IReadOnlyList<string> Args, bool Trace, WindowUpdates Updates) asked, Action read)
+        Gtk.Application app, PageStart start, Settings settings, (IReadOnlyList<string> Args, bool Trace, WindowUpdates Updates) asked,
+        Func<LinuxHost, IDisposable> read)
     {
-        read();
         PageServer.Serve(WebKit.WebContext.GetDefault());
         var editor = new WindowEditor(settings, Turn.Post, start.Log, start.Time);
         var chart = new ChartHistory(start.Time);
         using var host = new LinuxHost(start.Log, start.Time);
+        using var followed = read(host);
         using var follow = asked.Updates.Follow(app, host, start.Time, start.Log);
         using var bridge = new PageBridge(host, start, editor, chart, Turn.Post);
         using var window = new SettingsWindow(app, bridge, host, start.Log, asked.Trace ? new TraceEvents(start.Time, Console.Error) : null, start.Item);
@@ -195,10 +215,14 @@ internal static class WindowProcess
 
     // A second request's overlay and item, as the first one's are the bridge's start; none for the window as it is.
     private static DesktopPickEventArgs? PickOf(string[] line) =>
-        ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
-            is SettingsRequest again && (again.Overlay > 0 || again.How is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory)
-            ? new DesktopPickEventArgs(Math.Max(0, again.Overlay - 1), again.Item, again.How)
-            : null;
+        (ThermiCommandLine.Parse(line[1..], new Dictionary<Command, Func<ParseResult, IThermiRequest>>(), _ => [], door: false, out _)
+            as SettingsRequest)?.Pick;
+
+    // The window's feed no longer asks the host's link, which goes before the reading ends.
+    private sealed class Unfollowed(GameFeed games) : IDisposable
+    {
+        public void Dispose() => games.Told = null;
+    }
 }
 
 /// <summary>Runs an action on GTK's loop, from any thread, as the window's turn: once, at the loop's next idle moment.</summary>

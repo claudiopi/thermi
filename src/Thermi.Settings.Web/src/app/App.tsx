@@ -24,6 +24,7 @@ import { useInputKind } from './useInputKind';
 import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
+import { overlayOfRow, placeOf } from './places';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -54,20 +55,19 @@ function useSelection(data: WindowData | null): [string, (key: string) => void] 
   return [chosen !== null && exists(chosen) ? chosen : fallback, setChosen];
 }
 
-/** The overlay of the selected row, which the catalog adds to unless its picker says otherwise. */
-function overlayOfRow(data: WindowData, key: string): number {
-  const own = /^[op]:(\d+)/.exec(key);
-  if (own !== null) {
-    return Number(own[1]);
-  }
-  return Math.max(0, data.settings.overlays.findIndex((overlay) => overlay.items.some((item) => key === itemKey(item.id))));
-}
-
 function Window({ data }: { data: WindowData }) {
   const t = useText();
   const edit = useEdit();
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches);
-  const [selected, select] = useSelection(data);
+  const [selected, choose] = useSelection(data);
+  // The window opened on About, which the settings' page opens with until another row is chosen.
+  const [aboutFirst, setAboutFirst] = useState(false);
+  const select = (key: string): void => {
+    if (key !== settingsKey) {
+      setAboutFirst(false);
+    }
+    choose(key);
+  };
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [listOpen, setListOpen] = useState(false);
   const [catalog, setCatalog] = useState<CatalogAsk | null>(null);
@@ -76,6 +76,7 @@ function Window({ data }: { data: WindowData }) {
   const [labelAsked, askLabel] = useState(0);
   const [pointedRow, pointRow] = useState<string | null>(null);
   const [processes, askProcesses] = useState<{ sort: ProgramSort; asked: number }>({ sort: 'cpu', asked: 0 });
+  const [aboutAsked, askAbout] = useState(0);
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
   // Where the focus goes once React has drawn what an action changed: the pane, the list's button, or a row.
@@ -209,11 +210,17 @@ function Window({ data }: { data: WindowData }) {
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
   // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
-    if (how === 'processes-by-cpu' || how === 'processes-by-memory') {
-      askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
-      select(processesKey);
+    if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about') {
+      const key = how === 'about' ? settingsKey : processesKey;
+      if (how === 'about') {
+        askAbout((before) => before + 1);
+        setAboutFirst(true);
+      } else {
+        askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
+      }
+      select(key);
       closeList();
-      focusTo(narrow ? 'pane' : processesKey);
+      focusTo(narrow ? 'pane' : key);
       return;
     }
     const size = how === 'size';
@@ -223,13 +230,21 @@ function Window({ data }: { data: WindowData }) {
     closeList();
     focusTo(size ? sizeRow : narrow ? 'pane' : key);
   };
+  // A menu's Restart to update reaches the page as a pick, so it restarts from where the window is, as the title bar's does.
+  const restart = (): void => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort));
   const pointedValue = useDesktop(
     {
       overlay: selected === settingsKey || selected === processesKey ? null : overlayOfRow(data, selected),
       selected: selected.startsWith(itemKey('')) ? selected.slice(itemKey('').length) : null,
       pointed: pointedRow,
     },
-    (pick) => pickOnDesktop(pick.overlay, pick.item, pick.how),
+    (pick) => {
+      if (pick.how === 'restart') {
+        restart();
+      } else {
+        pickOnDesktop(pick.overlay, pick.item, pick.how);
+      }
+    },
   );
   useInputKind();
   useShortcuts({
@@ -262,6 +277,8 @@ function Window({ data }: { data: WindowData }) {
         steps={data.steps}
         onUndo={() => void stepBack('undo')}
         onRedo={() => void stepBack('redo')}
+        restart={data.status.restart}
+        onRestart={restart}
         canAddOverlay={data.settings.overlays.length < 4}
         onNewOverlay={() => runOverlayEdit({ kind: 'newOverlay' })}
         onShortcuts={() => setSheet(true)}
@@ -302,7 +319,15 @@ function Window({ data }: { data: WindowData }) {
           }}
         />
       )}
-      <Pane data={data} selected={selected} inert={narrow && listOpen} labelAsked={labelAsked} onOverlayEdit={runOverlayEdit} processes={processes} />
+      <Pane
+        data={data}
+        selected={selected}
+        inert={narrow && listOpen}
+        labelAsked={labelAsked}
+        onOverlayEdit={runOverlayEdit}
+        processes={processes}
+        about={{ asked: aboutAsked, first: aboutFirst }}
+      />
       <div className="t-announce" aria-live="polite">
         {announced}
       </div>

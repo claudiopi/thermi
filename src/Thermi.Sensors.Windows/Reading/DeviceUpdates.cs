@@ -63,7 +63,7 @@ internal sealed class DeviceUpdates(TimeProvider time, Action<string, TimeSpan, 
 
     private const string NotReturned = "It is still running; its values are missing until it returns.";
 
-    /// <summary>What an update still running past <see cref="StuckLimit"/> calls, each pass; none in the GPUs' process.</summary>
+    /// <summary>What an update still running past <see cref="StuckLimit"/> calls, each pass; none in a child's process.</summary>
     public Action? Stuck { get; init; }
 
     /// <summary>

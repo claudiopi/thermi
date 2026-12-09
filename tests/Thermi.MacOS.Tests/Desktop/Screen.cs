@@ -270,11 +270,50 @@ internal static class Screen
         return info.Out.Split('=', 2) is [_, var kind] ? kind.Trim().Trim('"') : throw new InvalidOperationException($"lsappinfo knows no app {pid}.");
     }
 
+    // The pid of the person's Dock, which launchd starts again once it ends.
+    private const string DockPid = "pgrep -x -U \"$(id -u)\" Dock";
+
     /// <summary>The pid of the person's Dock, whose windows Mission Control draws in.</summary>
     public static async Task<int> DockAsync(OwnSession session, CancellationToken cancel)
     {
-        var dock = await session.RunAsync("/bin/sh", ["-c", "pgrep -x -U \"$(id -u)\" Dock"], cancel: cancel).ConfigureAwait(false);
+        var dock = await session.RunAsync("/bin/sh", ["-c", DockPid], cancel: cancel).ConfigureAwait(false);
         return int.Parse(dock.Out.Trim(), CultureInfo.InvariantCulture);
+    }
+
+    // "started" once a Dock other than the pid the first argument gives shows a window at the level the third gives, looked
+    // at each tenth of a second for as many looks as the second gives, or "none".
+    private const string DockStarted = """
+        ObjC.import('CoreGraphics');
+        function run([was, looks, level]) {
+          for (let look = 0; look < Number(looks); look++) {
+            const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
+            if (all.some(w => w.kCGWindowOwnerName === 'Dock' && w.kCGWindowOwnerPID !== Number(was) && w.kCGWindowLayer === Number(level))) {
+              return 'started';
+            }
+            delay(0.1);
+          }
+          return 'none';
+        }
+        """;
+
+    /// <summary>
+    /// The Dock ended and started again, as it reads its preferences only as it starts, once the new one shows its windows:
+    /// AppKit refuses an app full screen while no Dock runs, and launchd starts again a Dock that ended within ten seconds of
+    /// its start only once those seconds passed.
+    /// </summary>
+    public static async Task DockStartedAgainAsync(OwnSession session, CancellationToken cancel)
+    {
+        var pid = await session.RunAsync("/bin/sh", ["-c", DockPid], cancel: cancel).ConfigureAwait(false);
+        var was = int.TryParse(pid.Out.Trim(), CultureInfo.InvariantCulture, out var running) ? running : 0;
+        await session.RunAsync("killall", ["Dock"], cancel: cancel).ConfigureAwait(false);
+        var script = Path.Combine(session.Temporary, "dock.js");
+        await File.WriteAllTextAsync(script, DockStarted, cancel).ConfigureAwait(false);
+        var looks = $"{Bound.LineSeconds}0";
+        var told = await session.RunAsync("osascript", ["-l", "JavaScript", script, $"{was}", looks, $"{DockLevel}"], cancel: cancel).ConfigureAwait(false);
+        if (told.Out.Trim() != "started")
+        {
+            throw new TimeoutException($"No Dock showed its windows in {Bound.Line.TotalSeconds:0} s after it ended: {told.Out}{told.Error}");
+        }
     }
 
     /// <summary>

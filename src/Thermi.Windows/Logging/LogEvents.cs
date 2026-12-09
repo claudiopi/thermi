@@ -114,6 +114,15 @@ internal static partial class LogEvents
     [LoggerMessage(Level = LogLevel.Warning, Message = "The service could not be sent code {Code}: {Why}")]
     public static partial void ServiceNotTold(this ILogger logger, int code, string why);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Restart to update reached no overlay, and none could be started")]
+    public static partial void OverlayNotAsked(this ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The overlay did not come back on {Version} after Restart to update, so the window opens again")]
+    public static partial void OverlayNotBack(this ILogger logger, string version);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The window could not open again from {Program} after Restart to update: {Why}")]
+    public static partial void WindowNotReopened(this ILogger logger, string program, string why);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Updates could not be turned back on: {Why}")]
     public static partial void UpdatesNotTurnedOn(this ILogger logger, string why);
 

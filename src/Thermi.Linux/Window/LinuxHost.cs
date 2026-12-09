@@ -14,13 +14,11 @@ using Thermi.Core.Updates;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Processes;
+using Thermi.Linux.Updates;
 
 namespace Thermi.Linux.Window;
 
-/// <summary>
-/// What the window's bridge asks of Linux, from GTK, the session's bus and the desktop's prompts. Updates are the package
-/// manager's. Used on GTK's loop alone.
-/// </summary>
+/// <summary>What the window's bridge asks of Linux, on GTK's loop, from the session's bus and the desktop's prompts.</summary>
 internal sealed partial class LinuxHost : IWindowHost, IDisposable
 {
     // GTK's minor version from which it has GtkInterfaceColorScheme, and that enum's dark and light.
@@ -33,7 +31,6 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     private readonly UserUnit _signInUnit;
     private readonly Gnome.ShellLink? _link;
     private readonly WindowScreens _screens;
-    private readonly OverlayLink _overlay;
     private readonly BusObjects? _objects;
 
     // GNOME as the overlay tells it, by its Shell on the bus, so a window started without the session's variables names the
@@ -55,7 +52,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         _gnome = DesktopSession.IsGnome();
         _extension = ExtensionOf();
         _screens = new WindowScreens(bus, _link, Turn.Post, () => DesktopChanged?.Invoke(), log);
-        _overlay = new OverlayLink(bus, () =>
+        Overlay = new OverlayLink(bus, () =>
         {
             _screens.AskOverlay();
             DesktopChanged?.Invoke();
@@ -66,6 +63,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
 
     public Gtk.Window? Window { get; set; }
 
+    /// <summary>The window's one link to the overlay.</summary>
+    public OverlayLink Overlay { get; }
+
     /// <summary>Does what the page's caption asks, as the window that holds the press it came from answers it.</summary>
     public Action<CaptionAction>? Captioned { get; set; }
 
@@ -74,6 +74,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
 
     /// <summary>Runs on GTK's loop when the overlay started or ended.</summary>
     public Action? OverlayChanged { get; set; }
+
+    /// <summary>The window's side of an update, once it follows the program's files.</summary>
+    public WindowUpdates? Follows { get; set; }
 
     public HostDesktop Desktop => new(
         HostOs.Linux, _portal.Accent, _extension, _portal.HighContrast,
@@ -144,9 +147,9 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     public bool HotkeyHeld(string combination, HotkeysConfig? own) => false;
 
     // The overlay registers its hotkeys with the desktop, which tells it, not the window, of one it refused.
-    public long? HotkeyStatus() => _overlay.HotkeyStatus();
+    public long? HotkeyStatus() => Overlay.HotkeyStatus();
 
-    public bool OverlayRunning() => _overlay.Running;
+    public bool OverlayRunning() => Overlay.Running;
 
     public void RestHotkeys(bool rest)
     {
@@ -177,15 +180,15 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
                 }
             },
             () => MessageDropped(_log)));
-        _overlay.Send(new HistoryAsked());
+        Overlay.Send(new HistoryAsked());
     }
 
     /// <summary>What the page edits, selects and points at, which the running overlay marks, and the settings it shows.</summary>
-    public void Tell(WindowMessage message) => _overlay.Send(message);
+    public void Tell(WindowMessage message) => Overlay.Send(message);
 
     public void ExitThermi()
     {
-        _overlay.Quit();
+        Overlay.Quit();
         Window?.Close();
     }
 
@@ -311,17 +314,14 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         return fix == ExtensionState.OtherVersion || _extension == ExtensionState.Enabled;
     }
 
-    public UpdateLine Updates() => LinuxAbout.Updates();
+    public UpdateLine Updates() => LinuxAbout.Updates(Follows?.InPlace());
 
     public void CheckUpdates()
     {
         // The package manager updates thermi with the rest of the system, as the person runs it.
     }
 
-    public void RestartToUpdate()
-    {
-        // No update waits on thermi: the package manager hands the overlay over to a new version itself.
-    }
+    public void RestartToUpdate(DesktopPickEventArgs at) => Follows?.Restart(at, this, Overlay);
 
     // Beside thermi in the install's folder, by its name where a client finds it on the PATH.
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => AgentActivity.View(
@@ -337,7 +337,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         _objects?.Dispose();
         _portal.Dispose();
         _link?.Dispose();
-        _overlay.Dispose();
+        Overlay.Dispose();
     }
 
     private static Gtk.FileDialog Dialog(string kind, string extension)

@@ -139,7 +139,10 @@ public sealed partial class SurfaceTests
                 break;
             case X11Case.Closed:
                 // As a pager or a task switcher closes a window: the window manager asks it to close, and thermi quits.
+                // Heard first, so a run that never ends says whether the close reached thermi.
+                var asked = Traced.NextAsync(thermi.Error, Traced.CloseAsked, cancel);
                 await CloseAsync(desktop, (await ThermisWindowsAsync(desktop, thermi, cancel))[0], cancel);
+                await asked;
                 await thermi.WaitForExitAsync(cancel);
                 Assert.Equal(0, thermi.ExitCode);
                 break;

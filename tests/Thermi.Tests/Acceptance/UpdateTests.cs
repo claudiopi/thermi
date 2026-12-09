@@ -20,15 +20,15 @@ public sealed partial class UpdateTests
     // The state as "installed previous ready failed bucket sequence", "-" for none, "refused" for the offered zip refused; the
     // manifest as "channel sequence version rollout expiry", its withdrawn versions and whether it is off; the expiry is in
     // 30 days unless it says expired a minute ago, now, or 46 days on, a manifest's 45 and a day, and a minute past; "mac"
-    // last makes the state a Mac's and the manifest one that offers the Mac's app. The answer: kind and version.
+    // last makes the state a Mac's and the manifest one that offers the Mac's app. The answer: kind and version, and a wait's rollout.
     [Theory] // Rows: each is one operand of the offer's and the rollback's conditions, or a bucket, rollout, sequence, expiry or platform at its edge
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "", false, "Nothing")]
     [InlineData("1.2.0 - - 1.3.0 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
     [InlineData("1.2.0 - - refused 10 1", "stable 2 1.3.0 100", "", false, "Nothing")]
-    [InlineData("1.2.0 - - - 50 1", "stable 2 1.3.0 50", "", false, "Nothing")]
+    [InlineData("1.2.0 - - - 50 1", "stable 2 1.3.0 50", "", false, "Wait 1.3.0 50")]
+    [InlineData("1.2.0 - 1.3.0 - 50 1", "stable 2 1.3.0 50", "", false, "DropReady")]
     [InlineData("1.2.0 - - - 49 1", "stable 2 1.3.0 50", "", false, "Download 1.3.0")]
-    [InlineData("1.2.0 - - - 49 1", "stable 3 1.3.0 80", "", false, "Download 1.3.0")]
     [InlineData("1.3.0 1.2.0 - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "RollBack 1.2.0")]
     [InlineData("1.3.0 - - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "Nothing")]
     [InlineData("1.3.0 1.3.0 - - 10 1", "stable 2 1.2.0 100", "1.3.0", false, "Nothing")]
@@ -85,23 +85,26 @@ public sealed partial class UpdateTests
 
         var decided = UpdatePlan.Decide(before, new ManifestRead(offered, null), Manifest.Stable, s.Length > 6 ? Manifest.MacApp : "x64", Now);
 
-        Assert.Equal(plan, decided.Version is { } version ? $"{decided.Kind} {version}" : decided.Kind.ToString());
+        Assert.Equal(plan, decided.Version is not { } version ? decided.Kind.ToString()
+            : decided.Kind == PlanKind.Wait ? $"{decided.Kind} {version} {decided.Rollout}" : $"{decided.Kind} {version}");
     }
 
-    // The window open, a drag, the minutes since the last input, the lock, every overlay hidden, and urgency.
+    // The window open, a drag, the minutes since the last input, the lock, every overlay hidden, and what hurries it: an
+    // urgent version or the window's Restart to update (R42).
     [Theory] // Rows: each is one operand of Quiet's condition, and 1 and 3 minutes sit either side of the idle time
-    [InlineData(false, false, 1, false, false, false, false)]
-    [InlineData(false, false, 3, false, false, false, true)]
-    [InlineData(false, false, 0, true, false, false, true)]
-    [InlineData(false, false, 0, false, true, false, true)]
-    [InlineData(false, true, 60, false, false, true, false)]
-    [InlineData(false, false, 0, false, false, true, true)]
-    [InlineData(true, false, 0, false, false, true, false)]
-    public void AVersionSwitchesOnlyAtAQuietMoment(bool window, bool drag, int minutes, bool locked, bool hidden, bool urgent, bool quiet)
+    [InlineData(false, false, 1, false, false, null, false)]
+    [InlineData(false, false, 3, false, false, null, true)]
+    [InlineData(false, false, 0, true, false, null, true)]
+    [InlineData(false, false, 0, false, true, null, true)]
+    [InlineData(false, true, 60, false, false, "urgent", false)]
+    [InlineData(false, false, 0, false, false, "urgent", true)]
+    [InlineData(true, false, 0, false, false, "urgent", false)]
+    [InlineData(false, false, 0, false, false, "asked", true)]
+    public void AVersionSwitchesOnlyAtAQuietMoment(bool window, bool drag, int minutes, bool locked, bool hidden, string? hurry, bool quiet)
     {
-        var session = new SessionFacts(window, drag, TimeSpan.FromMinutes(minutes), locked, hidden);
+        var session = new SessionFacts(window, drag, TimeSpan.FromMinutes(minutes), locked, hidden) { RestartAsked = hurry == "asked" };
 
-        Assert.Equal(quiet, UpdateSchedule.Quiet(session, urgent));
+        Assert.Equal(quiet, UpdateSchedule.Quiet(session, urgent: hurry == "urgent"));
     }
 
     [Fact]
@@ -199,6 +202,12 @@ public sealed partial class UpdateTests
         Assert.Equal("1.1.0-beta.1 1.1.0-beta.1", Offers(channels));
         Assert.Equal(10, channels[Manifest.Stable].Current!.Rollout);
 
+        // Stable promoted to itself reaches more PCs with the same version and files, and never fewer.
+        var wider = Done(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 100, urgent: null, Now))[Manifest.Stable].Current!;
+        Assert.Equal((V("1.1.0-beta.1"), 100, Zip), (wider.Version, wider.Rollout, wider.Packages["x64"]));
+        Assert.Null(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 10, urgent: null, Now).Refused);
+        Assert.NotNull(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 9, urgent: null, Now).Refused);
+
         // A new Mac takes stable's newest app not taken back; a version without a build the channel offers is refused.
         Assert.Null(channels[Manifest.Stable].MacApp);
         var macs = Done(Levers.Publish(channels, Manifest.Stable, V("1.2.0"), zips with { Mac = Zip }, 100, urgent: false, Now));
@@ -219,6 +228,7 @@ public sealed partial class UpdateTests
         Assert.NotNull(Levers.RollBack(channels, Manifest.Stable, Now).Refused);
         channels = Done(Levers.Disable(channels, Manifest.Stable, Now));
         Assert.True(channels[Manifest.Stable].Current!.Disabled);
+        Assert.NotNull(Levers.Promote(channels, Manifest.Stable, Manifest.Stable, rollout: 100, urgent: null, Now).Refused);
         channels = Done(Levers.Refresh(channels, Manifest.Stable, Now.AddDays(30)));
         Assert.Equal(Now.AddDays(75), channels[Manifest.Stable].Current!.Expires);
 
@@ -346,7 +356,7 @@ public sealed partial class UpdateTests
     public void AResumeAndAMeteredNetworkWaitForTheSchedule()
     {
         Assert.True(UpdateSchedule.DueOnResume(Now, null) && UpdateSchedule.DueOnResume(Now, Now - UpdateSchedule.Every));
-        Assert.False(UpdateSchedule.DueOnResume(Now, Now.AddHours(-1)));
+        Assert.False(UpdateSchedule.DueOnResume(Now, Now.AddMinutes(-59)));
         (bool Metered, bool Urgent)[] networks = [(false, false), (false, true), (true, false), (true, true)];
         Assert.Equal([true, true, false, true], networks.Select(each => UpdateSchedule.MayDownload(each.Metered, each.Urgent)));
     }

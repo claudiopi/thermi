@@ -81,7 +81,10 @@ public static class UpdateSchedule
     /// <summary>After the service starts: long enough to stay out of Windows' own start.</summary>
     public static readonly TimeSpan FirstCheck = TimeSpan.FromMinutes(1);
 
-    public static readonly TimeSpan Every = TimeSpan.FromHours(4);
+    public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+
+    /// <summary>How long a switch that went back without failing waits, so a slow start or a held pipe takes the sensors away seldom.</summary>
+    public static readonly TimeSpan Hold = TimeSpan.FromHours(4);
 
     public static readonly TimeSpan Idle = TimeSpan.FromMinutes(3);
 
@@ -92,11 +95,12 @@ public static class UpdateSchedule
 
     /// <summary>
     /// Whether a session lets a ready version switch now: never with the settings window open or a drag under way; then
-    /// at once for an urgent version, else after <see cref="Idle"/> without input, with the session locked, or with every
-    /// overlay hidden, when nobody sees the overlays change.
+    /// at once for an urgent version or once the window asked for the restart, else after <see cref="Idle"/> without input,
+    /// with the session locked, or with every overlay hidden, when nobody sees the overlays change.
     /// </summary>
     public static bool Quiet(SessionFacts session, bool urgent) =>
-        !session.WindowOpen && !session.Dragging && (urgent || session.SinceInput >= Idle || session.Locked || session.AllHidden);
+        !session.WindowOpen && !session.Dragging
+        && (urgent || session.RestartAsked || session.SinceInput >= Idle || session.Locked || session.AllHidden);
 
     /// <summary>
     /// How long the program's files must have stayed as they are before a process starts them: a package manager replaces
@@ -110,6 +114,20 @@ public static class UpdateSchedule
     /// quiet moment, as a version ready switches on Windows. None changed, none hands over.
     /// </summary>
     public static bool HandsOver(TimeSpan? sinceChange, SessionFacts session) => sinceChange >= Settle && Quiet(session, urgent: false);
+
+    /// <summary>The version Restart to update asks an overlay of <paramref name="own"/> to hand over to: the one in place, or else the one ready.</summary>
+    public static ReleaseVersion? RestartTo(UpdateState state, ReleaseVersion own) => state.Installed != own ? state.Installed : state.Ready;
+
+    /// <summary>
+    /// The version in place an overlay of <paramref name="own"/> hands over to, at a quiet moment or at once when the restart
+    /// <paramref name="asked"/> for it: none once its hand-over <paramref name="failed"/>, until a restart asks for it again.
+    /// </summary>
+    public static ReleaseVersion? HandOverTo(UpdateState state, ReleaseVersion own, IReadOnlySet<ReleaseVersion> failed, ReleaseVersion? asked) =>
+        state.Installed is { } installed && installed != own && (installed == asked || !failed.Contains(installed)) ? installed : null;
 }
 
-public sealed record SessionFacts(bool WindowOpen, bool Dragging, TimeSpan SinceInput, bool Locked, bool AllHidden);
+public sealed record SessionFacts(bool WindowOpen, bool Dragging, TimeSpan SinceInput, bool Locked, bool AllHidden)
+{
+    /// <summary>Whether the settings window's Restart to update asked the overlay to hand over without waiting for the person to leave.</summary>
+    public bool RestartAsked { get; init; }
+}

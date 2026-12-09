@@ -2,10 +2,10 @@ name: "✍️ Sign · on the signing PC"
 
 # Signs thermi's files with its Authenticode certificate on Living, the one runner labeled thermi-signing, whose hook runs
 # only release.yml's and preview.yml's jobs (docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md). It logs SimplySign
-# in, signs and logs out, so the certificate shows only while a job signs; one runner runs one job at a time, as a
+# in, signs and logs out, so the certificate's key opens only while a job signs; one runner runs one job at a time, as a
 # one-time code works once. GitHub holds no part of the key, the seed or the account. The job runs the copies of the
 # scripts scripts/signing-setup.ps1 left where only administrators write, never the checkout's, and no action but the
-# two that move the run's artifacts, which Renovate never merges by itself here (renovate.json).
+# two that move the run's artifacts, whose updates the owner merges, as every Renovate PR (renovate.json).
 on:
   workflow_call:
     inputs:

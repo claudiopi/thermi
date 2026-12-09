@@ -43,6 +43,12 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
     /// </summary>
     public const string HotkeysTaken = "hotkeys-taken";
 
+    /// <summary>
+    /// On X11, the window manager asked one of thermi's windows to close, as a pager or a task switcher does, which quits
+    /// thermi.
+    /// </summary>
+    public const string CloseAsked = "close-asked";
+
     /// <summary>A hold lifted a pill or an item, which shows where the pointer carries it.</summary>
     public const string Lifted = "lifted";
 
@@ -110,6 +116,9 @@ internal sealed class TraceEvents(TimeProvider time, TextWriter? writer)
 
     /// <summary>Whether it writes: a process it starts is then traced too, on the same standard error.</summary>
     public bool On => writer is not null;
+
+    /// <summary>Says the game picked, or none.</summary>
+    public void WriteGame(int? game) => Write(Game, game?.ToString(CultureInfo.InvariantCulture));
 
     public void Write(string name, string? about = null)
     {

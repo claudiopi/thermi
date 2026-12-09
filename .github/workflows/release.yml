@@ -1,17 +1,19 @@
 name: "🚀 Release · signed installers and updates"
 
 # thermi's update channels (docs/adr/0008-updates.md, docs/RELEASES.md), each platform's on its own once its gate is on
-# (docs/adr/0041-each-platform-releases-on-its-own.md). Each merge to main goes to beta as <version>-beta.<run>; a tag
+# (docs/adr/0041-each-platform-releases-on-its-own.md). Once a day main's head, when it changed, goes to beta as
+# <version>-beta.<run>, as each beta spends Certum's signatures; a tag
 # v<major>.<minor>.<patch> calls this from .github/workflows/preview.yml, to publish its own files to stable; the owner
 # releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
 # channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
-# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). Every job that signs
-# waits for the owner's approval: on Living in the signing environment, the rest in the release environment.
+# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). The jobs on Living
+# sign with no approval, in the signing environment; publishing, the Linux packages and the levers wait for the owner's
+# approval in the release environment.
 on:
-  push:
-    branches: [main]
   schedule:
+    # The monthly signing, which scripts/release-plan.ps1 tells from the daily beta by its day of the month.
     - cron: '17 6 1 * *'
+    - cron: '41 6 * * *'
   workflow_call:
     inputs:
       tag:
@@ -34,11 +36,12 @@ on:
   workflow_dispatch:
     inputs:
       lever:
-        description: 'release: Directory.Build.props'' version to stable, with its files. The others: a channel''s lever.'
+        description: 'release: Directory.Build.props'' version to stable, with its files. beta: main''s head to beta now. The others: a channel''s lever.'
         type: choice
-        options: [release, promote, rollback, disable, refresh]
+        options: [release, beta, promote, rollback, disable, refresh]
         required: true
       channel:
+        description: 'The lever''s channel. promote: beta''s version to stable, or stable''s own at the new rollout, which Linux has no need of.'
         type: choice
         options: [stable, beta]
         default: stable
@@ -58,11 +61,11 @@ on:
 permissions:
   contents: read
 
-# Merges queue behind each other, a newer one replacing one still waiting, as its beta holds the older's changes; each of
-# the owner's runs and each tag's has a group of its own, so a merge never cancels one. Two runs that write the same
+# The betas, by day and by hand, queue behind each other, so one sees the commit the one before published; the monthly
+# signing, each other run by hand and each tag's has a group of its own, so a beta never cancels one. Two runs that write the same
 # channel anyway are caught by scripts/channel-sync.ps1, which refuses a manifest the bucket changed since the run fetched it.
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release-merges' || format('release-{0}', github.run_id) }}
+  group: ${{ (github.event.schedule == '41 6 * * *' || inputs.lever == 'beta') && 'release-betas' || format('release-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -78,6 +81,9 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       windows: ${{ steps.check.outputs.windows }}
       mac: ${{ steps.check.outputs.mac }}
@@ -106,10 +112,19 @@ jobs:
           THERMI_CHANNELS: ${{ vars.THERMI_CHANNELS }}
           AUR_HOST_KEY: ${{ vars.AUR_HOST_KEY }}
         run: ./scripts/release-gates.ps1
+      - id: published
+        if: github.event_name == 'schedule'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/last-published.ps1
       - id: check
         shell: pwsh
         env:
           EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          HEAD: ${{ github.sha }}
+          PUBLISHED: ${{ steps.published.outputs.sha }}
           RUN: ${{ github.run_number }}
           TAG: ${{ inputs.tag }}
           LEVER: ${{ inputs.lever }}
@@ -436,6 +451,22 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # Then the files of the versions no channel keeps go: each beta past the last three, which grow the bucket by gigabytes
+      # a day; the summary lists them.
+      - if: needs.ready.outputs.windows == 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: needs.ready.outputs.mac == 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1 -MacOS
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
 
   # The same version's Linux packages, signed with thermi's repository key, published to the channel's apt and dnf
   # repositories under linux/ (docs/adr/0019-linux.md); a release also goes to the AUR as thermi-bin.
@@ -537,6 +568,13 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      - if: steps.sync.outputs.published != 'true'
+        shell: pwsh
+        run: ./scripts/channel-retention.ps1 -Linux
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       # Once its tarballs are served: the AUR's PKGBUILD, with the .SRCINFO the AUR reads, which only makepkg writes.
       - if: needs.ready.outputs.lever == 'release' && steps.ready.outputs.aur == 'true'
         shell: bash
@@ -612,17 +650,7 @@ jobs:
         run: |
           $folders = @(if ($env:WINDOWS -eq 'true') { 'channels' }) + @(if ($env:MAC -eq 'true') { 'channels/macos' })
           foreach ($folder in $folders) {
-            # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
-            # A channel nothing was published to has nothing to sign.
-            $levers = @(switch ($env:LEVER) {
-              'refresh' {
-                @($env:CHANNEL ? $env:CHANNEL : @('stable', 'beta')) | Where-Object { Test-Path "$folder/history/$_.json" } |
-                  ForEach-Object { , @('refresh', '--channel', $_) }
-              }
-              'promote' { , @('promote', '--from', 'beta', '--to', 'stable', '--rollout', $env:ROLLOUT) }
-              default { , @($env:LEVER, '--channel', $env:CHANNEL) }
-            })
-            foreach ($lever in $levers) {
+            foreach ($lever in @(./scripts/release-levers.ps1 $folder)) {
               pwsh scripts/updates.ps1 @lever --folder $folder
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
@@ -680,17 +708,7 @@ jobs:
           CHANNEL: ${{ needs.ready.outputs.channel }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
         run: |
-          # The repositories have no rollout: a promotion reaches every PC. A channel nothing was published to has nothing to sign.
-          # A list of levers even when there is one: PowerShell would unroll a lone lever's words into a list of their own.
-          $levers = @(switch ($env:LEVER) {
-            'refresh' {
-              @($env:CHANNEL ? $env:CHANNEL : @('stable', 'beta')) | Where-Object { Test-Path "channels/linux/history/$_.json" } |
-                ForEach-Object { , @('sign', '--channel', $_) }
-            }
-            'promote' { , @('promote', '--from', 'beta', '--to', 'stable') }
-            default { , @($env:LEVER, '--channel', $env:CHANNEL, '--updates-from', $env:FROM) }
-          })
-          foreach ($lever in $levers) {
+          foreach ($lever in @(./scripts/release-levers.ps1 channels/linux -Linux)) {
             pwsh scripts/updates.ps1 @lever --repository channels/linux
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

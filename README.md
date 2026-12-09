@@ -15,13 +15,13 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/claudiopi/thermi/stats/badges/license.json"></a>
 </p>
 
-A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. On Windows and Linux, with the game's FPS, and new on Apple silicon Macs, with [less there yet](#on-a-mac). Free and open source, with no telemetry and no account.
+A light, modern overlay for CPU, GPU, RAM and fans, on the taskbar or the top bar, in a corner or floating. On Windows and Linux, with the game's FPS, and new on Apple silicon Macs, with [less there yet](#on-a-mac). Free and open source, with no telemetry and no account, and it [updates itself](#download), signed, on every OS.
 
 <p align="center">
   <img alt="The browser demo of thermi: a pill reordered on the taskbar, the overlay dragged onto the desktop and doubled in size, FPS added and the theme changed from the settings window, then all of it undone with Ctrl+Z." src="docs/images/gestures-settings.gif" width="880">
 </p>
 
-<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.9.4</p>
+<p align="center"><b><a href="https://github.com/claudiopi/thermi/releases/latest">Download thermi</a></b> · Windows, Linux and macOS · v0.10.0</p>
 
 ## Download
 
@@ -36,12 +36,12 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 | Arch | [thermi-linux-x64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-x64.tar.gz) · [thermi-linux-arm64.tar.gz](https://github.com/claudiopi/thermi/releases/latest/download/thermi-linux-arm64.tar.gz) | The steps are in the release notes. |
 | macOS 15 and later, Apple silicon | [thermi-macos-arm64.dmg](https://github.com/claudiopi/thermi/releases/latest/download/thermi-macos-arm64.dmg) | Open it, drag thermi to Applications, and open thermi from Applications, not from the `.dmg`'s window. |
 
-- **Windows builds aren't code-signed yet**, so SmartScreen asks once: **More info**, then **Run anyway**.
+- Windows' files and installers are signed by "Open Source Developer, Claudio Pi", as the [code signing policy](#code-signing-policy) says.
 - The Windows installer is for everyone on the PC: it asks for admin rights once, and installs the sensor service and, with a box it checks for you, PawnIO, the signed, open-source driver that LibreHardwareMonitor uses, which the CPU's temperature and power need. Without admin rights, take [thermi-x64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-x64-user.msi) or [thermi-arm64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-arm64-user.msi), for you alone. It reads less: no CPU temperature, power or clocks, board fans, drive health or FPS.
 - On Linux, `thermi` is the one package a desktop needs. `thermi-sensors` alone gives the sensor service and `thermi-cli`, for a box with no screen; the two replace each other.
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.
-- 0.9 doesn't update itself: once a day it asks GitHub for the latest release, and its menus and About say when a newer one is out, which you download and install over the old one. The installer's box "Check for updates automatically" turns that ask off, and a later release's own checks, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on.
+- From 0.10, thermi updates itself: on Windows its service takes each new version from thermi's update server, signed, at a quiet moment, on a Mac as soon as it arrives, signed and notarized, and on Linux the system's updater takes it from thermi's apt or dnf repository. While a new version waits on Windows, the settings window's title bar offers Restart to update, which switches at once. On Windows the installer's box "Check for updates automatically" turns updates off, as `msiexec /i thermi-x64.msi AUTOUPDATES=0 /qn` does in a silent install, and About turns them back on. The Arch tarball, and a release before 0.10, only say when a newer one is out, which you install over it.
 - To uninstall, remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux; a Mac's steps are [below](#on-a-mac). Your settings stay, and on Windows so does the PawnIO driver, with its own entry in Installed apps: [docs/PRIVACY.md](docs/PRIVACY.md) lists what else stays.
 
 Windows builds run on Windows 10 and 11, tested on Windows 11. Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
@@ -67,7 +67,7 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | | |
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
-| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. Not on a Mac. |
+| **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Hyprland, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. Not on a Mac. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
@@ -98,14 +98,12 @@ On a Mac, press Add to PATH in the settings window first, or name it by its path
 ## Not yet
 
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
-- On Linux, the FPS of OpenGL games, of games in Steam's Flatpak or Snap, and of any game on Hyprland.
+- On Linux, the FPS of OpenGL games and of games in Steam's Flatpak or Snap.
 - On a Mac, what [On a Mac](#on-a-mac) lists.
-- Code signing: until then, SmartScreen asks once.
 
 ## Roadmap
 
 - Real vs generated FPS
-- A signed installer with silent updates
 - Your own values, through the CLI and MCP
 - Home Assistant: any sensor in your home on the overlay
 
@@ -124,14 +122,14 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 
 ## Code signing policy
 
-thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Until the first release signed so, the files on GitHub's releases are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple, so Gatekeeper opens it as any app from the internet, with no warning that it cannot check it.
+thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Releases before 0.10 are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple, so Gatekeeper opens it as any app from the internet, with no warning that it cannot check it.
 
 | Role | Who |
 | --- | --- |
 | Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
 | Approvers | [claudiopi](https://github.com/claudiopi) |
 
-Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, and each release's signing is approved by hand. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
+Changes are written with AI coding agents. Each is reviewed by a second agent and checked by a person before it merges, dependency updates too, as nothing merges itself. Only the owner may tag a release, and `main` goes out to the beta channels once a day, Windows' signed on the owner's PC. That PC signs with no approval for each signing. The CI builds every signed file from this repository's source, by its workflows in [`.github/workflows`](.github/workflows) and its scripts in [`scripts`](scripts).
 
 Privacy policy: thermi sends no telemetry, but it does connect to other systems, some of them without your asking: the ping, the driver's download, GNOME's extension site, GitHub for the latest release in a release with no updates and, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each one, what it sends, and how to turn it off.
 

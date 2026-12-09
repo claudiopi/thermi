@@ -192,6 +192,15 @@ public sealed record FinderView(
 /// <summary>A value of an overlay, counted from 0, or the overlay's edge when no item is named, reached on the desktop.</summary>
 public sealed class DesktopPickEventArgs(int overlay, string? item, SelectHow how) : EventArgs
 {
+    /// <summary>
+    /// Where a start asks the window to open, an <paramref name="overlay"/> counted from 1 or 0 for none: null where it
+    /// names no overlay and asks for no busiest list, so the window opens wherever it is.
+    /// </summary>
+    public static DesktopPickEventArgs? Asked(int overlay, string? item, SelectHow how) =>
+        overlay > 0 || how is SelectHow.ProcessesByCpu or SelectHow.ProcessesByMemory
+            ? new DesktopPickEventArgs(Math.Max(0, overlay - 1), item, how)
+            : null;
+
     public int Overlay { get; } = overlay;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]

@@ -44,12 +44,22 @@ function installFake(initial: FakeState): void {
   // The answers on their way from the oracle, a round trip to the test that a busy PC makes long: until they come, the
   // page still shows what it showed before the call.
   let answering = 0;
-  // Who waits for the page to catch up, woken as an answer lands or the page reads the settings.
+  // Who waits for the page to catch up, woken as an answer lands or the page reads the settings: a task later, once the
+  // page has asked what it asks on what came, as the texts it reads once the settings and the status are in.
   const waiting: (() => void)[] = [];
+  const caught = (): boolean => answering === 0 && read === changes;
   const wake = (): void => {
-    if (answering === 0 && read === changes) {
-      waiting.splice(0).forEach((done) => done());
+    if (!caught()) {
+      return;
     }
+    const later = new MessageChannel();
+    later.port1.onmessage = () => {
+      later.port1.close();
+      if (caught()) {
+        waiting.splice(0).forEach((done) => done());
+      }
+    };
+    later.port2.postMessage(null);
   };
   const answered = async <T>(answer: Promise<T> | undefined): Promise<T | undefined> => {
     answering += 1;
@@ -157,7 +167,7 @@ function installFake(initial: FakeState): void {
     steps: async () => steps,
     about: notInstalled,
     checkUpdates: async () => undefined,
-    restartToUpdate: async () => undefined,
+    restartToUpdate: notInstalled,
     turnUpdatesOn: notInstalled,
     open: notInstalled,
     agents: notInstalled,

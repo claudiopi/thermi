@@ -115,4 +115,10 @@ public enum FrameBlock
 
     /// <summary>A <c>thermi-sensors --console</c> of a person's own on Linux, which leaves the frames to the service.</summary>
     Console = 5,
+
+    /// <summary>
+    /// GNOME Shell running thermi's extension of an earlier protocol, which tells no window in front until the next sign-in:
+    /// the overlay says it, as no service can.
+    /// </summary>
+    SignInAgain = 6,
 }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Link;
 using Thermi.App.Logging;
 using Thermi.Cli.Commands;
+using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Logging;
@@ -86,9 +87,7 @@ internal sealed partial class WindowChannel : IWindowChannel, IDisposable
 
     public void Open(int overlay, string? item, SelectHow how, bool welcome)
     {
-        List<string> args = ["settings", ThermiCommandLine.OverlayOption, $"{overlay + 1}"];
-        args.AddRange(item is null ? [] : [ThermiCommandLine.ItemOption, item]);
-        args.AddRange(ThermiCommandLine.OptionsOf(how));
+        List<string> args = [.. ThermiCommandLine.SettingsArgs(new DesktopPickEventArgs(overlay, item, how))];
         args.AddRange(welcome ? [ThermiCommandLine.WelcomeOption] : []);
 
         // The window writes its events on its standard error, which thermi passes on as its own, so one reader hears both.

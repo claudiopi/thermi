@@ -17,7 +17,7 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Message` | The settings window, for each message of their link. |
 | `Launch` | A second start of thermi or its launcher's, for what it asks: a plain start, `show`, `hide` or `settings`, with the desktop's token for a window it opens. Against an overlay of the version before, which knows only `Open`, a start that means the window calls that. |
 | `windows`, an action of `org.gtk.Actions` at `/io/github/claudiopi/thermi/windows` | thermi's script in KWin, on KDE Plasma, for the windows the game in front is told from. It keeps no state, so no program reads them back. |
-| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. |
+| `Game` | `thermi-cli` and the settings window, for the game whose FPS they read, the process the overlay picked or 0 for none: only the overlay may ask the desktop which window is in front. Below 0, why the desktop tells no window, as GNOME's extension of an earlier protocol until the next sign-in. |
 | `State` | `thermi-cli`, and the settings window for its map and where each overlay shows, as `OverlayState`: whether the overlays can show, and the monitors as the overlay places them, which only a running overlay measures. |
 
 | Folder | What lives there |
@@ -25,9 +25,10 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Agents` | What `thermi-cli`'s commands reach on Linux: the overlay's user unit for the start at sign-in, and every other answer of `IAgentEnvironment`; and the sensors it and the settings window read, with the game the overlay picked. |
 | `Commands` | How Linux runs the shared `thermi preview`, with its Cairo painter. |
 | `Desktop` | What the overlay and the agents' commands read from the desktop and the machine: which surfaces the session has, the session's D-Bus and the objects thermi serves on it, the monitors as GNOME and GDK lay them out, high contrast, the panels, the pointer's drag distance and double-click time, the CPU's base clock; the desktop's notifications, and the GTK window a picture and its menu show in off GNOME. |
-| `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells. |
+| `Frames` | What the game in front needs on every desktop: each presenting process's program, from its files under `/proc`, and whether the PC knows it as a game, as a launcher's library holds it or Steam started it; and the window in front among those a Wayland desktop tells, over D-Bus or, on Sway and Hyprland, over the compositor's own socket. |
 | `Gnome` | thermi's side of the D-Bus protocol with its GNOME Shell extension, the Shell's monitors as Core's screens, the extension's arrival and its switch in the person's Shell settings, and the extension as the overlay's surfaces, its icons in the top bar and its hotkeys; and the apps' windows the extension tells, for the game in front. |
 | `Hotkeys` | thermi's four hotkeys, through GNOME's extension, the GlobalShortcuts portal or X11's grab; one another program holds is refused, which the settings window asks the overlay about. |
+| `Hyprland` | The apps' windows on Hyprland, for the game in front, from the clients and monitors its IPC socket tells. |
 | `Kwin` | The apps' windows on KDE Plasma, for the game in front: a script of thermi's that KWin runs tells them each second through an action the overlay serves. |
 | `Sway` | The apps' windows on Sway, for the game in front, from the tree its IPC socket tells. |
 | `LayerShell` | The overlay's surfaces on a Wayland compositor with layer surfaces, through `gtk4-layer-shell`, each faded by the opacity of its window's drawing area and its menu GTK's own popover, and the surfaces and popups that measure each monitor's work area on every edge, and on KDE Plasma where its panel's launcher, task manager and tray are. |
@@ -61,6 +62,7 @@ Under `--trace`, the overlay and the settings window write each event as one lin
 | `hotkey-refused <role>` | The desktop refused a hotkey, held by another program, by its field's name in the settings, as `nextStyle`. |
 | `hotkeys-refused` | The desktop gave none of the hotkeys: it has no way to give them, or the person said no. Said once, in place of a `hotkey-refused` for each. |
 | `hotkeys-taken` | The desktop answered for the settings' last hotkeys, given, refused or failed: from then a press of each it gave reaches thermi, which on a portal's desktop only follows the person's answer. |
+| `close-asked` | On X11, the window manager asked one of thermi's windows to close, which quits thermi. |
 | `lifted` | A hold lifted a value or a pill, and its ghost is on screen under the pointer. |
 | `faded` | An overlay with Fade, opaque until then, is on screen fainter as the pointer nears it: its surface's opacity, never a new picture. |
 | `game <process>` | The game whose frames FPS shows changed, about its process id, or about nothing as none is. The overlay writes it. |

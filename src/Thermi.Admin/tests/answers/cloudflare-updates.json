@@ -1,0 +1,20 @@
+{
+  "viewer": {
+    "zones": [
+      {
+        "httpRequestsAdaptiveGroups": [
+          { "count": 40, "dimensions": { "clientRequestPath": "/v1/stable.json" } },
+          { "count": 3, "dimensions": { "clientRequestPath": "/v1/beta.json" } },
+          { "count": 7, "dimensions": { "clientRequestPath": "/v1/macos/stable.json" } },
+          { "count": 4, "dimensions": { "clientRequestPath": "/v1/zips/0.9.5/thermi-0.9.5-x64.zip" } },
+          { "count": 1, "dimensions": { "clientRequestPath": "/v1/zips/0.9.5/thermi-0.9.5-arm64.zip" } },
+          { "count": 2, "dimensions": { "clientRequestPath": "/v1/macos/zips/0.9.5/thermi-0.9.5-macos-arm64.zip" } },
+          { "count": 1, "dimensions": { "clientRequestPath": "/v1/zips/0.10.0/thermi-0.10.0-x64.zip" } },
+          { "count": 3, "dimensions": { "clientRequestPath": "/v1/msis/0.10.0/thermi-0.10.0-x64.msi" } },
+          { "count": 2, "dimensions": { "clientRequestPath": "/v1/zips/0.10.0/LibreHardwareMonitorLib-source.tar.gz" } },
+          { "count": 1, "dimensions": { "clientRequestPath": "/v1/probe.json" } }
+        ]
+      }
+    ]
+  }
+}

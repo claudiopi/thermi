@@ -1,0 +1,96 @@
+{
+  "spec": "019-fan-control",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R5", "R6", "R7", "R8"],
+      "description": "Given the fans of both test PCs' boards recorded answering a CPU load, each fan calibrated, when Core's fan rules run a held fan for a table of (a curve under the floor, a fan set to Balanced and marked a pump, a CPU temperature on the safety ramp, a fall past the hysteresis, a temperature that wobbles inside it), then each duty follows its curve, never under the floor nor the ramp, Balanced its preset's curve, a pump never under 50 %, falls step by step after 2 °C and holds inside them.",
+      "check": "CurvesStayInsideTheLimits",
+      "passes": true
+    },
+    {
+      "id": "A2",
+      "covers": ["R9", "R10", "R11"],
+      "description": "Given the same recordings made into series, when Core's fan rules run a held fan for a table of (its curve's temperature missing or stale, the CPU's temperature missing, the fan at 0 RPM once its duty held 5 s, its duty read back more than 3 points off, a known fan program running), then each goes back with its reason, a stalled fan going to 100 % first, a lost temperature's fan held again once it reads fresh for 30 s, and nothing judged in the 10 s after a resume.",
+      "check": "AFanThatCannotBeTrustedGoesBack",
+      "passes": true
+    },
+    {
+      "id": "A3",
+      "covers": ["R4"],
+      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of (a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, a rise of 5 °C during it), then the first is paired with its stop and start duties with at most 5 s under 30 %, a pump's never under 50 %, the next two are never offered, the fourth never starts, and the fifth goes to 100 % and stops.",
+      "check": "ACalibrationPairsAndStopsWhenHot",
+      "passes": true
+    },
+    {
+      "id": "A4",
+      "covers": ["R3", "R18"],
+      "description": "Given recordings of each OS's chips and the fans' messages, when Core decides for a table of (an allowed chip on each OS, an ITE chip on a Gigabyte board, an NCT6687D, it87 under ignore_resource_conflict, a bad or remote message), then only the allowed chips offer fans, each other with its reason, and a message too big, malformed or from a network logon changes nothing.",
+      "check": "OnlyAllowedChipsAndMessagesReachTheFans",
+      "passes": true
+    },
+    {
+      "id": "A5",
+      "covers": ["R1", "R12", "R15", "R22"],
+      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as LibreHardwareMonitor 0.9.6 does, with fan control turned on through the elevated mode's value, when it holds a fan for a table of (a stop, an update's switch, fan control turned off, a resume, an unhandled exception), then each gives the fan back to the board's own mode and logs it, a resume sets it again after 5 s, and the service reads each second with no client while control is on.",
+      "check": "EveryWayOutGivesTheFansBack",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R13", "R14", "R16"],
+      "description": "Given the same fake chip, when the service starts or runs for a table of (a mark of this boot then a clean stop, a mark of an earlier boot, the bus mutex held for good by another process, the fans' thread stalled, a give-back whose duty then stays still while the CPU warms), then the first opens the board alone, sets 100 % before any other read and still leaves 100 % after its stop, never calling Close, the second writes nothing, the held mutex is retried and told and the service keeps running, the stall gives the fans back from the second thread, and the still duty goes to 100 %.",
+      "check": "ACrashLeavesTheFansFull",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R12", "R13", "R14", "R21"],
+      "description": "Given the Linux service in the test's own manager, with the unit as shipped, over a recorded hwmon tree whose pwm files it may write, when it holds a fan for a table of (a stop, a kill then a restart, the unit's stop after the service died, a found mode manual under the floor, hwmon numbers changed since the mark), then each writes back the pwm_enable and pwm found, by device path and name, and the low manual mode goes to full.",
+      "check": "LinuxGivesBackWhatItFound",
+      "passes": false
+    },
+    {
+      "id": "A8",
+      "covers": ["R19", "R20"],
+      "description": "Given thermi-cli over a test environment with held, Auto, stalled and not offered fans, when an agent asks fans and fans full for a table of (a network logon, an elevated caller, agents that only read, fan control off, agents that may change settings), then fans answers every fan against its schema, fans full sets every held fan to 100 % for its minutes only in the last case, each refusal comes in R20's order, and each goes to thermi-agents.log.",
+      "check": "AgentsOnlyRunTheFansFaster",
+      "passes": false
+    },
+    {
+      "id": "A9",
+      "covers": ["R2", "R17"],
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off, a known fan program running, a Gigabyte board after a crash, a fan set to Balanced whose curve is then dragged under the floor, the curve's points moved with the keyboard), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back, the preset becomes Custom, the curve holds at the floor drawn on it, and each change is sent once.",
+      "check": "TheFansPageSetsACurveWithinItsFloor",
+      "passes": false
+    },
+    {
+      "id": "A10",
+      "covers": ["R1"],
+      "description": "Given the settings window's page, when the switch \"thermi controls the fans\" is turned on and the prompt is refused and then accepted, and then turned off, then the refusal leaves it off with its reason, the acceptance offers each board fan's calibration, and turning it off hands every fan back.",
+      "check": "TurningFanControlOnAsksTheOs",
+      "passes": false
+    },
+    {
+      "id": "A11",
+      "covers": ["R23", "R24"],
+      "description": "Given the Windows service and a GPUs' child over fake NVIDIA controls whose manual mode outlives the process, as NVAPI's does, when a held cooler runs for a table of (a duty of 0 % or under the driver's minimum, the host silent for 5 s, the child's replacement, the child's death, the host's death and restart), then 0 % hands the cooler to the card's own mode and the minimum holds, the silent child hands the coolers back and exits, a replacement has one writer at a time, and each death hands every marked cooler back at once through a give-back child, then the rest holds.",
+      "check": "TheGpusFansGoBackToTheirCard",
+      "passes": false
+    },
+    {
+      "id": "A12",
+      "covers": ["R3", "R26"],
+      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, one header of a Gigabyte board with its second controller, the service's crash and restart in the same boot, the restart where the saved state cannot be written, Give control back to the board), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, the restart gives the controller and each header back to the board as they were before the first hold, and where it cannot, every header runs at 100 % until the give-back lands.",
+      "check": "GigabyteAndMsiBoardsGoBackToTheBoard",
+      "passes": false
+    },
+    {
+      "id": "A13",
+      "covers": ["R25"],
+      "description": "Given the Windows service over a fake of AMD's ADLX fan tuning, when a curve is set on an RX 6000 or later for a table of (the first curve on the card, a later one, the child's death), then the first asks the person before it applies, a later one applies, and a death hands the card back to its own fan control.",
+      "check": "AmdGpusAskBeforeTheirFirstCurve",
+      "passes": false
+    }
+  ]
+}

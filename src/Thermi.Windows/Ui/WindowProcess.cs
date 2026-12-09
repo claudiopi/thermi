@@ -18,6 +18,9 @@ using Thermi.Windows.Overlay;
 using Thermi.Windows.Ui.Web;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Thermi.Windows.Ui;
 
@@ -25,7 +28,8 @@ namespace Thermi.Windows.Ui;
 /// What the window reaches outside its process, which tests replace: its single-instance mutex, the settings file, the
 /// executable the overlay starts from, the log, its debug events with <c>--trace</c>, when it was asked for, which is when
 /// its process started, the sensors, read from the pipe as the overlay reads them, the start-up entry that "Start with
-/// Windows" switches, the history's folder, the overlay's "hotkey status" and its hotkeys' rest, the elevated mode and the monitors.
+/// Windows" switches, the history's folder, the overlay's "hotkey status" and its hotkeys' rest, the elevated mode, the
+/// monitors and the message boxes.
 /// </summary>
 internal sealed record WindowEnvironment(
     string Mutex,
@@ -50,6 +54,9 @@ internal sealed record WindowEnvironment(
     /// <summary>Loads WebView2's library, which Windows may refuse.</summary>
     public Action LoadWebView { get; init; } = WebPage.Load;
 
+    /// <summary>Shows a message box, owned by the window or by none; a test answers in its place, as a real one plays a sound.</summary>
+    public Func<HWND, string, string, MESSAGEBOX_STYLE, MESSAGEBOX_RESULT> Box { get; init; } = PInvoke.MessageBox;
+
     /// <summary>The ping <see cref="Sensors"/> adds, which follows the window's settings while it is open; null for none.</summary>
     public PingFeed? Ping { get; init; }
 
@@ -64,6 +71,9 @@ internal sealed record WindowEnvironment(
 
     /// <summary>The elevated mode's verb, behind its UAC prompt: its exit code, or null when the prompt was refused.</summary>
     public Func<string, Task<int?>> Elevate { get; init; } = Elevated.AskAsync;
+
+    /// <summary>The way back of a window Restart to update closed; null where it never comes back, as in tests.</summary>
+    public WindowReopen? Reopen { get; init; }
 
     /// <summary>The monitors, their taskbars and notification areas, as Windows has them now.</summary>
     public Func<IReadOnlyList<Screen>> Screens { get; init; } = Desktop.Screens;
@@ -85,6 +95,7 @@ internal sealed record WindowEnvironment(
             StartWithWindows.Of(exe))
         {
             Ping = sensors,
+            Reopen = WindowReopen.Windows(time, logs.CreateLogger<WindowReopen>()),
         };
     }
 }
@@ -144,6 +155,7 @@ internal static class WindowProcess
     {
         if (await ShowAsync(overlay, (item, on.How, on.Welcome), environment, pseudo, time))
         {
+            await (environment.Reopen?.RunAsync(ThermiPaths.Own) ?? Task.CompletedTask);
             return 0;
         }
 

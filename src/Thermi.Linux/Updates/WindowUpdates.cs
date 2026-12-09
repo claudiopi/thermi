@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Thermi.Core.Bridge;
+using Thermi.Core.Messages;
+using Thermi.Core.Updates;
 using Thermi.Linux.Window;
 
 namespace Thermi.Linux.Updates;
@@ -22,8 +25,16 @@ internal sealed partial class WindowUpdates
 
     private static readonly TimeSpan Every = TimeSpan.FromMilliseconds(100);
 
+    private ProgramFolder? _folder;
+
     /// <summary>Whether the window closed to hand over, and starts its successor as it ends.</summary>
     public bool HandsOver { get; private set; }
+
+    /// <summary>Where Restart to update asked the successor to open, an overlay counted from 0; null for where this one opened.</summary>
+    public DesktopPickEventArgs? Place { get; private set; }
+
+    /// <summary>The version a package put in place of the window's own, or null while none did.</summary>
+    public ReleaseVersion? InPlace() => _folder?.InPlace();
 
     /// <summary>
     /// Watches the window's program's files while <paramref name="app"/> runs, which it quits, once, to hand over as the
@@ -33,6 +44,8 @@ internal sealed partial class WindowUpdates
     public IDisposable Follow(Gtk.Application app, LinuxHost host, TimeProvider time, ILogger log)
     {
         var folder = new ProgramFolder(time, log);
+        _folder = folder;
+        host.Follows = this;
         host.OverlayChanged = () =>
         {
             if (!HandsOver && host.OverlayRunning() && folder.SinceChange is not null)
@@ -50,6 +63,25 @@ internal sealed partial class WindowUpdates
             }
         };
         return folder;
+    }
+
+    /// <summary>Restart to update: the window follows the overlay as it comes back, opening <paramref name="at"/> the page it was on.</summary>
+    public void Restart(DesktopPickEventArgs at, LinuxHost host, OverlayLink overlay)
+    {
+        if (!host.Updates().Restart)
+        {
+            return;
+        }
+
+        Place = at;
+        if (overlay.Running)
+        {
+            overlay.Send(new RestartAsked());
+        }
+        else
+        {
+            _ = host.StartOverlay();
+        }
     }
 
     /// <summary>Starts the window's successor, from <paramref name="program"/>, with <paramref name="args"/>, sharing its output.</summary>

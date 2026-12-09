@@ -90,7 +90,17 @@ internal sealed partial class OverlayLinks : IDisposable
         _parts.Window.Start(firstStart, sensorsOnly: firstStart && Agents.LinuxAgentEnvironment.InstalledSensorsOnly());
         var folder = _folder = new ProgramFolder(_parts.Time, _parts.Log);
         var idle = new SessionIdle(_bus, _parts.Log);
-        _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);
+        var handOver = _handOver = new OverlayHandOver(() => folder.SinceChange, () => (idle.SinceInput(), idle.Locked()), _quit, _parts.Log);
+        // The menus offer the restart for the version a package put in place, as About does. No window holds the hand-over back
+        // here, and one opened since the package is the new version's, which offers none, so the overlay hands over itself
+        // and an open window is told too, to follow it from where it is.
+        _parts.Restart = new UpdateRestart(
+            () => Agents.LinuxAbout.Updates(folder.InPlace()).Restart,
+            () =>
+            {
+                handOver.Heard(new RestartAsked());
+                _parts.Window.Restart(() => { });
+            });
         _portal = new DesktopPortal(_bus, Looked, _parts.Log);
         Watch();
         Looked();
@@ -127,11 +137,13 @@ internal sealed partial class OverlayLinks : IDisposable
     /// </summary>
     public void Heard(string payload, string caller)
     {
-        if (WindowObject.Read(payload) is not { } message || (message is Live && !_parts.Channel.IsWindow(caller)))
+        if (WindowObject.Read(payload) is not { } message || (message is Live or RestartAsked && !_parts.Channel.IsWindow(caller)))
         {
             Dropped(_parts.Log);
             return;
         }
+
+        _handOver?.Heard(message);
 
         // The window's call returns first, so neither side sends inside the other's handler.
         if (_parts.Window.Heard(message))

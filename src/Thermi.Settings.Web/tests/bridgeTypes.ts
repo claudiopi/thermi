@@ -72,6 +72,9 @@ export interface FakeState {
   startWithWindows: boolean;
   /** Whether the install turned updates off, which About offers to turn back on. */
   updatesOff: boolean;
+  /** Whether a version ready waits with its switch not held, which About and the title bar offer to restart into; and where the window was as each did. */
+  updateReady: boolean;
+  restarts: DesktopPick[];
   /** Whether the system's package manager brings the updates, from the repository thermi's package added. */
   repository: boolean;
   /** The newer release C# found on GitHub, which About links to, or null; and each link the page opened. */
@@ -108,6 +111,11 @@ export interface FakeState {
   lateCharts: boolean;
   /** While true, what the window opened on is answered only once a test sets it false, the settings on time. */
   startLate: boolean;
+  /**
+   * While true, the desktop's answer, which every read of the status and the texts waits on, comes ten frames late, as a
+   * busy runner's round trip to the test can: a key or a click then comes before the page draws what came before it.
+   */
+  lateDesktop: boolean;
   /** The OS the host runs on, 'windows' or 'linux' as C# names it, which decides the fixes C# offers. */
   os: string;
   /** The desktop's accent, as Linux's settings portal gives it, or null. */

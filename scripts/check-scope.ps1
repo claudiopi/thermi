@@ -10,11 +10,11 @@ $wholeCheck = @(
     'Thermi.globalconfig', 'SonarLint.xml', 'BannedSymbols.txt', '.editorconfig', '.gitattributes', 'src/*.targets', 'src/*.props',
     'scripts/check.ps1', 'scripts/check-*.ps1', 'scripts/test-count.ps1', 'scripts/rows.ps1', 'scripts/sources.ps1'
 )
-# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan, release's gates and
-# plan scripts and Linux's, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
+# Read by the Windows tests as files, beside their projects' own: the install, notices, CI's plan, release's gates, plan
+# and levers scripts and Linux's, the CI's workflow, and the pictures of the mark, the MSIs', the Mac's icon, its .dmg's and the README's.
 $windowsReads = @(
     'scripts/install.ps1', 'scripts/notices.ps1', 'scripts/ci-plan.ps1', 'scripts/release-gates.ps1', 'scripts/release-plan.ps1',
-    'scripts/linux-ready.ps1', 'src/Thermi.Installer/*.bmp',
+    'scripts/release-levers.ps1', 'scripts/linux-ready.ps1', 'src/Thermi.Installer/*.bmp',
     'src/Thermi.MacOS/thermi.icns', 'src/Thermi.MacOS/Dmg/*', 'docs/images/thermi-*.png', '.github/workflows/ci.yml'
 )
 # Read by the Linux tests as files, whichever project holds them: the GNOME Shell extension, which their Shell loads as it
@@ -36,14 +36,17 @@ $macReads = @(
 $rulesOnly = @('*.md', 'docs/*', '.claude/*', '.github/*', '.config/*', 'scripts/*', 'LICENSE', '.gitignore', 'renovate.json')
 $notices = @('THIRD-PARTY-NOTICES.md', 'scripts/notices*.ps1', 'scripts/licenses/*', '*packages.lock.json', 'src/Thermi.Settings.Web/package*.json')
 $page = 'src/Thermi.Settings.Web/'
+# The owner's dashboard, an npm project that ships to no user and that no other project reads: its own half alone checks it.
+$admin = 'src/Thermi.Admin/'
 # What the build of Settings.Types writes into the repo: the page's bridge, and the contract's schemas.
 $generated = @("$($page)src/bridge/*", 'docs/agents/schema/*')
 # The tests of the settings window, the only ones that load the page, which thermi.exe embeds.
 $pageTests = 'Thermi.Windows.Tests.Window'
 
-# The working tree as a git tree, untracked files too, written through an index of its own so git's is never touched.
+# The working tree as a git tree, untracked files too, written through an index of its own so git's is never touched: one
+# a process, as the halves of a check write theirs at once.
 function Get-WorkTree {
-    $index = git rev-parse --path-format=absolute --git-path thermi-check.index
+    $index = git rev-parse --path-format=absolute --git-path "thermi-check-$PID.index"
     Copy-Item (git rev-parse --path-format=absolute --git-path index) $index
     $env:GIT_INDEX_FILE = $index
     try {
@@ -121,11 +124,12 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
     $scope = [pscustomobject]@{
         All = $true; Files = @($Changed).Count; Restore = $true; Notices = $true; Pack = $true; TestCount = $true
         CoreTests = $true; CoreReached = $true; WindowsTests = $true; WindowsFilter = $null; LinuxTests = $true; MacTests = $true; Web = $true
+        Admin = $true
     }
     if ($null -eq $Changed) { return $scope }
     $scope.All = $false
     $scope.Restore = $scope.Notices = $scope.Pack = $scope.TestCount = $scope.CoreTests = $scope.CoreReached = $scope.WindowsTests = $false
-    $scope.LinuxTests = $scope.MacTests = $scope.Web = $false
+    $scope.LinuxTests = $scope.MacTests = $scope.Web = $scope.Admin = $false
     if ($scope.Files -eq 0) { return $scope }
 
     $projects = Get-Projects $Root
@@ -151,9 +155,10 @@ function Get-Scope([string]$Root, [string[]]$Changed) {
         if ($file -like 'src/Thermi.Gnome/*') { $scope.Web = $true }
         if ($owners -or $linuxRead -or $macRead -or $windowsRead) { continue }
         if ($file.StartsWith($page, [StringComparison]::OrdinalIgnoreCase)) { $scope.Web = $pageChanged = $true }
+        elseif ($file.StartsWith($admin, [StringComparison]::OrdinalIgnoreCase)) { $scope.Admin = $true }
         elseif ($file -like 'src/Thermi.Installer/*') { $scope.Restore = $scope.Notices = $true }
-        # The AppKit tests' entry is counted with the macOS tests.
-        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $true; [void]$touched.Add('Thermi.MacOS.AppKit.Tests') }
+        # The AppKit tests' entry is counted with the macOS tests, and the admin's in its own half.
+        elseif ($file -eq 'tests/test-count.json') { $scope.Web = $scope.Admin = $true; [void]$touched.Add('Thermi.MacOS.AppKit.Tests') }
         elseif (-not (Test-Like $file ($rulesOnly + $notices))) { return Get-Scope $Root $null }
     }
 
@@ -189,10 +194,11 @@ function Get-CheckedTree([string]$Before, [string]$After) {
 }
 
 function Format-Scope($Scope, [string]$Half) {
-    $name = if ($Half -eq 'web') { "the page's half" } else { 'the .NET half' }
+    $name = @{ web = "the page's half"; admin = "the admin's half" }[$Half] ?? 'the .NET half'
     if ($Scope.All) { return "$($name): everything" }
     if ($Scope.Files -eq 0) { return "$($name): nothing changed since its last green check" }
     if ($Half -eq 'web') { return "$($name): $(Format-Files $Scope.Files), $(if ($Scope.Web) { 'the page among them' } else { 'none the page reads' })" }
+    if ($Half -eq 'admin') { return "$($name): $(Format-Files $Scope.Files), $(if ($Scope.Admin) { 'the admin among them' } else { 'none the admin reads' })" }
     $parts = @('Thermi.Tests')
     if ($Scope.WindowsTests) { $parts += if ($Scope.WindowsFilter) { "the Windows tests of $($Scope.WindowsFilter)" } else { 'the Windows tests' } }
     if ($Scope.LinuxTests) { $parts += 'the Linux projects' }

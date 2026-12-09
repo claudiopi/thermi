@@ -20,9 +20,15 @@ public enum PlanKind
 
     /// <summary>The installed version is withdrawn: switch back to the kept <see cref="Plan.Version"/>.</summary>
     RollBack,
+
+    /// <summary>
+    /// <see cref="Plan.Version"/> is newer, but the channel offers it to <see cref="Plan.Rollout"/> % of PCs, which this
+    /// one's rollout number does not reach yet: nothing to do but say so.
+    /// </summary>
+    Wait,
 }
 
-public sealed record Plan(PlanKind Kind, ReleaseVersion? Version = null, Package? Package = null, bool Urgent = false, string? Refused = null);
+public sealed record Plan(PlanKind Kind, ReleaseVersion? Version = null, Package? Package = null, bool Urgent = false, string? Refused = null, int Rollout = 0);
 
 /// <summary>What became of a download a plan asked for.</summary>
 public enum Fetched
@@ -142,14 +148,16 @@ public static class UpdatePlan
             || state.Failed.Contains(version)
             || manifest.Withdrawn.Contains(version)
             || state.Bucket is < 0 or > 99
-            || state.Bucket >= manifest.Rollout
             || manifest.PackageFor(processor) is not { } package
             || string.Equals(state.Refused, package.Sha256, StringComparison.Ordinal))
         {
             return null;
         }
 
-        return new Plan(PlanKind.Download, version, package, manifest.Urgent);
+        // A version made ready before the rollout was lowered is dropped, as one no longer offered is.
+        return state.Bucket < manifest.Rollout ? new Plan(PlanKind.Download, version, package, manifest.Urgent)
+            : state.Ready is null ? new Plan(PlanKind.Wait, version, Rollout: manifest.Rollout)
+            : null;
     }
 
     private static Plan Dropped(UpdateState state) => new(state.Ready is null ? PlanKind.Nothing : PlanKind.DropReady);

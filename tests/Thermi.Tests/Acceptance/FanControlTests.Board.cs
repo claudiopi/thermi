@@ -1,0 +1,217 @@
+using Microsoft.Extensions.Time.Testing;
+using Thermi.Core.Fans;
+using Thermi.Core.Sensors;
+
+namespace Thermi.Tests.Acceptance;
+
+/// <summary>The test PCs' boards as their recordings answer what the fan rules and a calibration set.</summary>
+public sealed partial class FanControlTests
+{
+    // The Intel desktop's ASUS board: its NCT6798D's second header drives the CPU fan, which answered the recorded load.
+    private const string IntelControl = "/lpc/nct6798d/0/control/1";
+    private const string IntelFan = "/lpc/nct6798d/0/fan/1";
+    private const string IntelCpu = "/intelcpu/0/temperature/18";
+    private const string IntelFirstCore = "/intelcpu/0/temperature/2";
+    private const string IntelBoardCpu = "/lpc/nct6798d/0/temperature/0";
+    private const string IntelBoardTemperature = "/lpc/nct6798d/0/temperature/2";
+    private const string IntelOtherBoardTemperature = "/lpc/nct6798d/0/temperature/6";
+
+    // A header with no fan, and one whose fan, made up, runs faster as its duty falls, as a fan wired to another header would.
+    private const string EmptyControl = "/lpc/nct6798d/0/control/0";
+    private const string WrongWayControl = "/lpc/nct6798d/0/control/3";
+
+    // The Intel desktop's RTX 5050, whose cooler the driver runs from 30 %.
+    private const string GpuControl = "/gpu-nvidia/0/control/1";
+    private const string GpuCore = "/gpu-nvidia/0/temperature/0";
+    private const double GpuMinimum = 30;
+
+    // The Ryzen desktop's Gigabyte board, whose IT8689E's first header drives its only fan, held with every other header.
+    private const string RyzenControl = "/lpc/it8689e/0/control/0";
+    private const string RyzenCpu = "/amdcpu/0/temperature/2";
+    private const string Gigabyte = "it8689e";
+
+    private const string TestBoard = "A board of the tests";
+
+    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The Intel desktop as administrator, its CPU fan answering a duty as its series recorded it answering the board's: from
+    /// its idle duty and speed in a line to its speed at 100 %, once it settled. Its GPU's cooler answers in a line too.
+    /// </summary>
+    private static Board Intel()
+    {
+        var series = TestFiles.Series(TestRecordings.IntelCpuLoad);
+        var full = series.Where(snapshot => Value(snapshot, IntelControl) > 99.9).Skip(5).Average(snapshot => Value(snapshot, IntelFan)!.Value);
+        var board = new Board(TestRecordings.Read(TestRecordings.IntelAdmin));
+        board.Header(IntelControl, IntelFan, Line((Value(series[0], IntelControl)!.Value, Value(series[0], IntelFan)!.Value), (100, full)));
+        board.Header(WrongWayControl, "/lpc/nct6798d/0/fan/3", duty => 2200 - (12 * duty));
+        board.Header(GpuControl, "/gpu-nvidia/0/fan/1", Line((0, 0), (100, 3000)));
+        board.Values[IntelCpu] = 50;
+        board.Values[IntelBoardCpu] = 50;
+        return board;
+    }
+
+    /// <summary>
+    /// The Ryzen desktop as administrator, from its snapshot, since its CPU-load recording has no controls: each fan's speed in
+    /// proportion to its duty, as the snapshot read them, and its third temperature named its VRM's, as LibreHardwareMonitor
+    /// names a known Gigabyte board's.
+    /// </summary>
+    private static Board Ryzen()
+    {
+        var pc = TestRecordings.Read(TestRecordings.Admin);
+        var board = new Board(pc);
+        var proportional = Line((0, 0), (Value(pc, RyzenControl)!.Value, Value(pc, "/lpc/it8689e/0/fan/0")!.Value));
+        foreach (var header in Enumerable.Range(0, 3))
+        {
+            board.Header($"/lpc/it8689e/0/control/{header}", $"/lpc/it8689e/0/fan/{header}", proportional);
+        }
+
+        board.Names["/lpc/it8689e/0/temperature/2"] = "VRM MOS";
+        board.Values[RyzenCpu] = 50;
+        return board;
+    }
+
+    /// <summary>
+    /// Calibrates a control on the board, a snapshot a second unless <paramref name="during"/>, which changes the board before
+    /// it, says none comes, and gives each second's duty to <paramref name="duties"/>.
+    /// </summary>
+    private static FanCalibration Calibrate(
+        Board board, string control, bool pump = false, Func<int, FanCalibration, bool>? during = null, List<double?>? duties = null)
+    {
+        var calibration = new FanCalibration(control, pump, board.Read(), board.Time) { Board = TestBoard };
+        for (var second = 1; calibration.Outcome is null && second <= 60; second++)
+        {
+            board.Set(control, calibration.Duty);
+            duties?.Add(calibration.Duty);
+            var sent = during?.Invoke(second, calibration) ?? true;
+            board.Time.Advance(Second);
+            if (sent)
+            {
+                calibration.Add(board.Read());
+            }
+
+            calibration.Tick();
+        }
+
+        board.Set(control, null);
+        return calibration;
+    }
+
+    /// <summary>
+    /// Runs the rules a second at a time, as the timeline changes the board, holds back snapshots, runs programs or restarts
+    /// the service, and sets each decision on the board. Index n holds second n's.
+    /// </summary>
+    private static List<IReadOnlyList<FanDecision>> Run(Board board, IReadOnlyList<FanSetup> fans, int seconds, Timeline? timeline = null)
+    {
+        var rules = new FanRules(board.Time);
+        timeline?.Start?.Invoke(rules);
+        var steps = new List<IReadOnlyList<FanDecision>> { Array.Empty<FanDecision>() };
+        for (var second = 1; second <= seconds; second++)
+        {
+            timeline?.Change?.Invoke(second);
+            rules = second == timeline?.Restart ? new FanRules(board.Time) : rules;
+            board.Time.Advance(Second);
+            var decisions = rules.Step(timeline?.Silent?.Invoke(second) == true ? null : board.Read(), fans, timeline?.Running?.Invoke(second) ?? []);
+            foreach (var decision in decisions)
+            {
+                board.Set(decision.Control, decision.Duty);
+            }
+
+            steps.Add(decisions);
+        }
+
+        return steps;
+    }
+
+    private static Func<double, double> Line((double Duty, double Rpm) low, (double Duty, double Rpm) high) =>
+        duty => low.Rpm + ((duty - low.Duty) / (high.Duty - low.Duty) * (high.Rpm - low.Rpm));
+
+    private static double? Value(Snapshot snapshot, string id) => snapshot.Sensors.Single(sensor => sensor.Id == id).Value;
+
+    /// <summary>
+    /// What happens to a board as the rules run: <see cref="Change"/> before each second's snapshot, which
+    /// <see cref="Silent"/> seconds never send, <see cref="Running"/> the programs that run, and the service restarted at
+    /// <see cref="Restart"/>, its rules new.
+    /// </summary>
+    private sealed record Timeline
+    {
+        public Action<FanRules>? Start { get; init; }
+
+        public Action<int>? Change { get; init; }
+
+        public Func<int, bool>? Silent { get; init; }
+
+        public Func<int, string[]>? Running { get; init; }
+
+        public int? Restart { get; init; }
+    }
+
+    /// <summary>
+    /// A recorded PC whose headers answer the duties set: each fan at the speed its header's duty gives, stopping under
+    /// <see cref="StopsUnder"/> and starting again from <see cref="StartsFrom"/>, as a fan's bearing holds it; each control
+    /// reading back the duty set, off by <see cref="ReadBackOffset"/>; a header given back reading as recorded; a sensor
+    /// named as <see cref="Names"/> or its chip as <see cref="Chips"/> say; and <see cref="Values"/> over everything.
+    /// </summary>
+    private sealed class Board(Snapshot pc)
+    {
+        private readonly Dictionary<string, (string Fan, Func<double, double> Rpm)> _headers = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _duties = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
+
+        public FakeTimeProvider Time { get; } = new();
+
+        public Dictionary<string, double?> Values { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> Names { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> Chips { get; } = new(StringComparer.Ordinal);
+
+        public double ReadBackOffset { get; set; }
+
+        public double StopsUnder { get; set; } = 22;
+
+        public double StartsFrom { get; set; } = 25;
+
+        public void Header(string control, string fan, Func<double, double> rpm) => _headers[control] = (fan, rpm);
+
+        public void Set(string control, double? duty)
+        {
+            if (duty is { } set)
+            {
+                _duties[control] = set;
+            }
+            else
+            {
+                _duties.Remove(control);
+            }
+        }
+
+        public Snapshot Read()
+        {
+            var read = new Dictionary<string, double?>(StringComparer.Ordinal);
+            foreach (var (control, duty) in _duties)
+            {
+                read[control] = duty + ReadBackOffset;
+                if (_headers.TryGetValue(control, out var header))
+                {
+                    var stopped = duty < StopsUnder || (_stopped.Contains(header.Fan) && duty < StartsFrom);
+                    _ = stopped ? _stopped.Add(header.Fan) : _stopped.Remove(header.Fan);
+                    read[header.Fan] = stopped ? 0 : header.Rpm(duty);
+                }
+            }
+
+            foreach (var (id, value) in Values)
+            {
+                read[id] = value;
+            }
+
+            return new Snapshot([.. pc.Sensors.Select(sensor => Renamed(read.TryGetValue(sensor.Id, out var value) ? sensor with { Value = value } : sensor))]);
+        }
+
+        private RawSensor Renamed(RawSensor sensor) => sensor with
+        {
+            Name = Names.GetValueOrDefault(sensor.Id, sensor.Name),
+            Hardware = Chips.GetValueOrDefault(sensor.Hardware, sensor.Hardware),
+        };
+    }
+}

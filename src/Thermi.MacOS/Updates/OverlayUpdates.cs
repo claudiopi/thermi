@@ -24,6 +24,12 @@ internal sealed partial class OverlayUpdates(ILogger log)
     // Whether this process starts the program in place as it ends, which launchd does for its agent.
     private bool _startsSuccessor;
 
+    /// <summary>Whether the service swapped another app in under this overlay, which it has not handed over to yet.</summary>
+    public bool Waits => !_handedOver && _app.Swapped;
+
+    /// <summary>The menus' Restart to update with no window open: the hand-over now, as the next second's would be.</summary>
+    public void HandOverNow() => Tick(windowOpen: false, pressed: false);
+
     /// <summary>The overlay's second, on AppKit's thread, with whether a settings window or a press holds its hand-over back.</summary>
     public void Tick(bool windowOpen, bool pressed)
     {
@@ -66,9 +72,9 @@ internal sealed partial class OverlayUpdates(ILogger log)
 
     /// <summary>
     /// Asks launchd to start the overlay's agent again, from the app in place: it ends the agent's overlay with SIGTERM,
-    /// which ends it as Exit thermi does, and starts one where none runs; what refused it goes to <paramref name="log"/>.
+    /// which ends it as Exit thermi does, and starts one where none runs; false where launchd refused.
     /// </summary>
-    public static async Task RestartAgentAsync(ILogger log)
+    public static async Task<bool> RestartAgentAsync(ILogger log)
     {
         try
         {
@@ -77,10 +83,13 @@ internal sealed partial class OverlayUpdates(ILogger log)
             {
                 NotHandedOver(log, LaunchAgents.OverlayLabel, said.Trim());
             }
+
+            return exit == 0;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             NotHandedOver(log, LaunchAgents.OverlayLabel, ex.Message);
+            return false;
         }
     }
 
