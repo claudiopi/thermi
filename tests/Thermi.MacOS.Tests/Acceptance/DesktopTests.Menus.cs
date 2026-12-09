@@ -50,7 +50,7 @@ public sealed partial class DesktopTests
         Assert.Equal(hot.Count, back.Count);
         // The menu bar's material behind an item, the wallpaper blurred, may shade it a level or two apart from one look to the next.
         Assert.All(hot.Zip(back), pair => Assert.Equal(0, pair.First.Differing(pair.Second, levels: 2)));
-        Assert.Equal(Menus.Thermis(ThermiConfig.New, new MenuState(false, false, ServiceState.Running, null, [])).Count, menu);
+        Assert.Equal(Menus.Thermis(ThermiConfig.New, Running).Count, menu);
     }
 
     [Fact(Timeout = Bound.Test, Skip = "On GitHub's runner, Ctrl+Alt+F10 posted as a key never reaches thermi's hotkey; cause not found")]
@@ -179,7 +179,7 @@ public sealed partial class DesktopTests
         AnItemsIcon,
     }
 
-    private static readonly MenuState Running = new(false, false, ServiceState.Running, null, []);
+    private static MenuState Running => MenuStates.Reading(SensorFeed.Snapshots(SensorFeed.MacMini));
 
     [Theory(Timeout = Bound.Test)]
     [InlineData(Notice.OverlaysHidden)]

@@ -98,7 +98,7 @@ public sealed partial class DesktopTests
     // The overlay's menu, thermi's in the menu bar, a double-click on the overlay, thermi settings, and opening the app.
     private static Func<Task>[] WaysToOpen(TestMac mac, SessionProcess thermi, (int X, int Y) pill, CancellationToken cancel)
     {
-        var state = new MenuState(false, false, ServiceState.Running, null, []);
+        var state = MenuStates.Reading(SensorFeed.Snapshots(SensorFeed.MacMini));
         var rows = Menus.OfOverlay(ThermiConfig.New, 0, state, OverlayConfig.First.Items[0].Id).ToList();
         var thermis = Menus.Thermis(ThermiConfig.New, state).ToList();
         return
