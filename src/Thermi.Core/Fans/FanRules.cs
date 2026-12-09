@@ -66,6 +66,19 @@ public sealed partial class FanRules(TimeProvider time)
     }
 
     /// <summary>
+    /// Whether a fan given back is still watched, for <see cref="Watched"/> after it: the steps go on while it is, though
+    /// no fan is held and control is off, so a duty the board never took back still goes to 100 %.
+    /// </summary>
+    public bool Watching
+    {
+        get
+        {
+            var now = time.GetTimestamp();
+            return _fans.Values.Any(track => track.Watch is { } watch && Since(watch.Since, now) <= Watched);
+        }
+    }
+
+    /// <summary>
     /// Each fan's next duty, given the snapshot read since the last step, or null when none came, and the names of the
     /// processes, services or units running, of which a known fan program gives every fan back.
     /// </summary>

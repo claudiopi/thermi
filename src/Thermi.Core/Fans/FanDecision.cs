@@ -54,6 +54,8 @@ public sealed record FanDecision(string Control, double? Duty, FanState State);
 /// </summary>
 public sealed record FanSetup(string Control, FanChoice Choice)
 {
+    private static readonly FanChoice Full = new() { Mode = FanMode.Fixed, Duty = 100 };
+
     public CalibratedFan? Calibration { get; init; }
 
     /// <summary>
@@ -82,4 +84,19 @@ public sealed record FanSetup(string Control, FanChoice Choice)
 
     // A header on the same controller as no fan, as a calibration found it, runs at 100 % while its controller is held.
     internal bool Unfollowed => Calibration is { Offered: false };
+
+    /// <summary>
+    /// A board's fan as <c>fans.json</c> keeps it: on Auto until <paramref name="on"/> and a person chose for a fan calibrated
+    /// on this <paramref name="chip"/> and <paramref name="board"/>, and at 100 % while <paramref name="full"/>, as an agent
+    /// asked, unless left on Auto.
+    /// </summary>
+    public static FanSetup Of(FanEntry entry, bool on, string? chip, string? board, bool full)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var calibrated = entry.Calibration is { Offered: true } calibration && calibration.Chip == chip && calibration.Board == board;
+        var choice = !on || !calibrated ? FanChoice.Auto
+            : full && entry.Choice.Mode != FanMode.Auto ? Full
+            : entry.Choice;
+        return new FanSetup(entry.Control, choice) { Calibration = entry.Calibration, Stalled = entry.Stalled };
+    }
 }

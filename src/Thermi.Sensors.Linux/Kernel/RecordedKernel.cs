@@ -10,8 +10,11 @@ namespace Thermi.Sensors.Linux.Kernel;
 internal sealed class RecordedKernel : IKernel
 {
     private readonly int _seconds;
-    private int _second = -1;
-    private Dictionary<string, string> _links = new(StringComparer.Ordinal);
+    private int _second;
+    private Dictionary<string, string> _links;
+
+    // The first second is there before the first read, for the fans' way back that comes before it; the first read stays in it.
+    private bool _unread = true;
 
     public RecordedKernel(string tree)
     {
@@ -22,6 +25,8 @@ internal sealed class RecordedKernel : IKernel
         {
             throw new InvalidDataException($"{tree} holds no recorded second: record one with thermi-sensors --tree.");
         }
+
+        _links = KernelJson.ReadLinks(Answer(KernelJson.LinksFile));
     }
 
     private string Tree { get; }
@@ -29,6 +34,27 @@ internal sealed class RecordedKernel : IKernel
     private string Second => Path.Combine(Tree, _second.ToString(CultureInfo.InvariantCulture));
 
     public string? Read(string path) => IKernel.Holds(path) ? Text(InTree(path)) : null;
+
+    // A test's tree stands for a PC whose fans it may set: a pwm file it holds takes the write, which the next read of the
+    // same second reads back, as a chip's register does.
+    public bool Write(string path, string text)
+    {
+        var file = InTree(path);
+        try
+        {
+            if (!IKernel.IsPwm(path) || !File.Exists(file))
+            {
+                return false;
+            }
+
+            File.WriteAllText(file, text);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     // An entry the readers only resolved, as a drive of /sys/block they found virtual, is a link of the second's and no file
     // of its folder, and is listed as the kernel listed it.
@@ -56,6 +82,12 @@ internal sealed class RecordedKernel : IKernel
 
     public void Next()
     {
+        if (_unread)
+        {
+            _unread = false;
+            return;
+        }
+
         _second = (_second + 1) % _seconds;
         _links = KernelJson.ReadLinks(Answer(KernelJson.LinksFile));
     }

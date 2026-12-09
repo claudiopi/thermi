@@ -12,6 +12,7 @@ namespace Thermi.App.Finder;
 /// M4, its ten threads kept 9.8 of its ten cores busy. The window runs it
 /// as a <c>thermi cpu-load</c> of its own, never in its own process: spinning threads there would share its runtime's
 /// pauses and stall the readings the finder waits on. Tests give the finder a load of their own and never run this one.
+/// <c>thermi-cli record-processes</c> spins one core in its own process, the load its recordings show.
 /// </summary>
 internal static class CpuLoad
 {
@@ -60,11 +61,17 @@ internal static class CpuLoad
         });
     }
 
-    private static void Run(CancellationToken stop)
+    private static void Run(CancellationToken stop) => Load(Environment.ProcessorCount, "thermi fan finder load", stop);
+
+    /// <summary>
+    /// Keeps <paramref name="cores"/> cores busy in this process, each on a thread named <paramref name="name"/>, until
+    /// <paramref name="stop"/>.
+    /// </summary>
+    public static void Load(int cores, string name, CancellationToken stop)
     {
-        for (var core = 0; core < Environment.ProcessorCount; core++)
+        for (var core = 0; core < cores; core++)
         {
-            new Thread(() => Spin(stop)) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "thermi fan finder load" }.Start();
+            new Thread(() => Spin(stop)) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = name }.Start();
         }
     }
 

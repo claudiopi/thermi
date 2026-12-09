@@ -92,10 +92,16 @@ internal static partial class Hwmon
             return SensorMap.NotConnected(sensor) ? sensor with { Value = null } : sensor;
         });
 
+    /// <summary>The device a chip's folder measures now, as a sensor's id holds it, or null where nothing is there.</summary>
+    public static string? DeviceOf(IKernel kernel, string folder) =>
+        // A chip of no device, as a thermal zone's, is named by its folder's parent, which holds no hwmon number.
+        (kernel.Resolve($"{folder}/device") ?? (kernel.Resolve(folder) is { } own ? own[..own.LastIndexOf('/')] : null)) is { } device
+            ? DevicePath(device)
+            : null;
+
     private static Chip? ChipIn(IKernel kernel, string folder)
     {
-        // A chip of no device, as a thermal zone's, is named by its folder's parent, which holds no hwmon number.
-        var device = kernel.Resolve($"{folder}/device") ?? (kernel.Resolve(folder) is { } own ? own[..own.LastIndexOf('/')] : null);
+        var device = DeviceOf(kernel, folder);
         if (kernel.Read($"{folder}/name")?.Trim() is not { Length: > 0 } name || device is null)
         {
             return null;
@@ -108,7 +114,7 @@ internal static partial class Hwmon
             .Order()
             .Select(input => InputOf(kernel, folder, files, input.Kind, input.Number))
             .ToList();
-        return inputs.Count == 0 ? null : new Chip(name, DevicePath(device), inputs);
+        return inputs.Count == 0 ? null : new Chip(name, device, inputs);
     }
 
     private static ChipInput InputOf(IKernel kernel, string folder, IReadOnlyList<string> files, string kind, int number)
