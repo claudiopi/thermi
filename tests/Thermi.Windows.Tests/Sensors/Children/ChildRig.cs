@@ -302,11 +302,15 @@ internal sealed class TestChild(int id, NamedPipeServerStream signals) : IDispos
 {
     public int Id { get; } = id;
 
-    public void Tell(string signal)
+    /// <summary>
+    /// The signals in one write, so the child takes them at its own pace, above the test's: a runner that holds the test back
+    /// between two of them never holds a child silent past its host's limit.
+    /// </summary>
+    public void Tell(params string[] signal)
     {
         try
         {
-            signals.Write(Encoding.UTF8.GetBytes(signal + "\n"));
+            signals.Write(Encoding.UTF8.GetBytes(string.Concat(signal.Select(each => each + "\n"))));
         }
         catch (IOException)
         {
