@@ -22,6 +22,14 @@
   }
 }
 
+/* Even hidden controls (Fluent's slider input) take the page's font: Edge waits seconds on the first box in a new font. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
 html,
 body,
 #root {

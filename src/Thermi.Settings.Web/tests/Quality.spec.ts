@@ -5,6 +5,7 @@ import {
   fakeState,
   faultsInEveryMode,
   focusFault,
+  fontFaults,
   layoutFaults,
   list,
   openWindow,
@@ -173,6 +174,7 @@ test('EveryPageFitsAtEverySize', async ({ context }) => {
           foldsChecked ||= view.state?.problem === undefined;
           await page.setViewportSize({ width: 1920, height: 1080 });
           await openOn(page, view, say);
+          expect(await fontFaults(page)).toEqual([]);
           for (const size of sizes) {
             await page.setViewportSize(size);
             expect(await layoutFaults(page), `${size.width} × ${size.height}`).toEqual([]);
