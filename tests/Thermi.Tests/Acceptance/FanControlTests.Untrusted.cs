@@ -40,6 +40,17 @@ public sealed partial class FanControlTests
         var steps = Run(board, fans, untrusted.Expected.Max(each => each.Second), untrusted.Timeline);
 
         Assert.All(untrusted.Expected, each => Assert.Equal(Rounded(each.Duty, each.State), Rounded(steps[each.Second][each.Fan])));
+
+        // The page lets a person set the held fan only while no fan program runs, it has a way back and it never stalled,
+        // and offers to give control back to the board while it has none.
+        var shown = board.Read();
+        Assert.All(untrusted.Expected.Where(each => each.Fan == 0), each =>
+        {
+            var page = Page(fans, steps[each.Second], shown);
+            Assert.Equal(
+                (each.State is not (FanState.FanProgram or FanState.NoWayBack or FanState.Stalled) && !fans[0].Stalled, each.State == FanState.NoWayBack),
+                (page.Fans[0].Settable, page.GiveBack));
+        });
     }
 
     // The curve asks 45.33 % at 34 °C; its temperature reads nothing from 10 s to 14 s, then for 30 s, though a person sets
