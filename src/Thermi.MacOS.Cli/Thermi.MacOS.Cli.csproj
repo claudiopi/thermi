@@ -17,6 +17,13 @@
     <InternalsVisibleTo Include="Thermi.MacOS.Tests" />
   </ItemGroup>
 
+  <!-- The state the service keeps and the app's owner, read as the settings window reads them, for status's updates switch. -->
+  <ItemGroup>
+    <Compile Include="..\Thermi.Sensors.MacOS\Updates\AppOwner.cs" Link="Updates\AppOwner.cs" />
+    <Compile Include="..\Thermi.Sensors.MacOS\Updates\MacUpdateBuild.cs" Link="Updates\MacUpdateBuild.cs" />
+    <Compile Include="..\Thermi.Sensors.MacOS\Updates\UpdateStateFile.cs" Link="Updates\UpdateStateFile.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Thermi.App\Thermi.App.csproj" />
     <ProjectReference Include="..\Thermi.Cli\Thermi.Cli.csproj" />

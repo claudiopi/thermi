@@ -96,7 +96,7 @@ internal static class OverlayStart
     }
 
     // The person's choice, read before each ask from the service's state, where the window writes it.
-    private static bool TurnedOff() => UpdatePolicy.OnMac(ReleaseAsk.MacChannel, UpdateStateFile.OfPerson.ReadOrNone()).OffByChoice;
+    private static bool TurnedOff() => UpdatePolicy.OnMac(ReleaseAsk.MacChannel, UpdateStateFile.OfPerson.ReadOrNone()).Off;
 
     // The history's minute in progress is written once no reading or tick is left to come, in the end both ways share: a
     // logout's quit runs it before AppKit ends the process, which nothing after AppKit's loop would outlive.

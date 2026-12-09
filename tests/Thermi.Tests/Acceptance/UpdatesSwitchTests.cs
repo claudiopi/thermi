@@ -1,8 +1,12 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Thermi.App.Releases;
 using Thermi.App.Window;
 using Thermi.Core.Bridge;
 using Thermi.Core.Look;
+using Thermi.Core.Releases;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
@@ -10,6 +14,7 @@ using Thermi.Core.Updates;
 using Thermi.Core.Updates.Choice;
 using Thermi.Tests.Agents;
 using Thermi.Tests.Bridge;
+using Thermi.Tests.Contract;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -19,10 +24,13 @@ namespace Thermi.Tests.Acceptance;
 /// </summary>
 public sealed class UpdatesSwitchTests
 {
+    private static readonly DateTimeOffset Started = new(2026, 12, 9, 9, 0, 0, TimeSpan.Zero);
+
     // A1: what each OS keeps, as facts, and the switch and the channel's row the window shows of them, "on|off lock channel
     // lock", a lock "-" where it may change and the channel "hidden" where its row is not shown. Windows' facts are the
     // build, then the policy's Updates and UpdateChannel and the install's, "_" a space; a Mac's the build, the state's
-    // autoUpdates and channel, and whether the person owns the app; Linux's the repository file, the AUR, or neither.
+    // autoUpdates and channel, and whether the person owns the app; Linux's the repository file, the AUR, or neither. The
+    // channel the updater follows, which status answers, is the row's, and stable in each row here that hides it.
     [Theory] // Rows: each is one OS's fact R5, R6, R9, R10 or R15 names, or one operand of a policy over the install
     [InlineData("win built - - 0 beta", "off - beta SwitchOff")]
     [InlineData("win built 1 - 0 -", "on Policy stable Policy")]
@@ -45,6 +53,7 @@ public sealed class UpdatesSwitchTests
         Assert.Equal(
             (expected[0] == "on", Lock(expected[1]), expected[2] == "hidden" ? null : expected[2] == "beta", Lock(expected[3])),
             (updates.On, updates.Lock, updates.Channel?.Beta, updates.Channel?.Lock));
+        Assert.Equal(expected[2] == "beta", updates.FollowsBeta);
         Assert.Equal(
             (updates.Lock is null && updates.Channel is null, updates.Lock is not null && expected[2] == "hidden"),
             (updates.NoticeOnly, !updates.Turns));
@@ -100,16 +109,80 @@ public sealed class UpdatesSwitchTests
         Assert.Equal(kind == RepositoryKind.Apt && change is "on" or "off" ? change == "on" : null, edit.DropIn);
     }
 
-    [Fact(Skip = "Waiting for its code")]
-    public void StatusSaysWhetherUpdatesAreAutomatic()
+    // A10: the switch as the host reads it, in A1's facts, and what status answers of it, "autoUpdates updateChannel", "-" for
+    // none: on or off as the policy or the person's choice says, the channel the updater follows whether or not the window
+    // shows its row, and nothing where nothing of thermi's is to turn. thermi-cli and MCP answer alike, the answer keeps the
+    // grown schema, and no tool takes either.
+    [Theory] // Rows: a policy's on over the install's off with its beta, an off on stable, grayed out, and nothing to turn
+    [InlineData("win built 1 beta 0 stable", "on beta")]
+    [InlineData("mac built false stable own", "off stable")]
+    [InlineData("linux aur", "- -")]
+    public async Task StatusSaysWhetherUpdatesAreAutomatic(string facts, string answered)
     {
-        // A10, written in spec 017's tasks.
+        using var rig = new AgentRig { Updates = Switch([.. facts.Split(' ').Select(fact => fact == "-" ? null : fact)]) };
+        var expected = answered.Split(' ').Select(word => word == "-" ? null : word).ToArray();
+
+        var status = (await rig.RunAsync("status")).Json;
+        await McpSession.RunAsync(rig, async session =>
+        {
+            var mcp = McpSession.Answer((await session.CallAsync("status")).Text);
+            var tools = await session.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal((expected[0], expected[1]), ((string?)mcp["autoUpdates"], (string?)mcp["updateChannel"]));
+            Assert.DoesNotContain(
+                tools,
+                tool => tool.JsonSchema.GetRawText() is var input
+                    && (input.Contains("autoUpdates", StringComparison.Ordinal) || input.Contains("updateChannel", StringComparison.Ordinal)));
+        });
+
+        Assert.Equal((expected[0], expected[1]), ((string?)status["autoUpdates"], (string?)status["updateChannel"]));
+        var schema = JsonNode.Parse(await File.ReadAllTextAsync(
+            Path.Combine(TestFiles.Root, "docs", "agents", "schema", "status.schema.json"), TestContext.Current.CancellationToken))!;
+        Assert.Empty(SchemaCheck.Findings(schema, status, "status"));
     }
 
-    [Fact(Skip = "Waiting for its code")]
-    public void TheSwitchTurnsTheNewVersionNoticeOff()
+    // A11: a build with no update channel that tells of releases, on each OS the switch's own source, Windows' install value
+    // beneath the policy, a Mac's state and Linux's updates.json, turned off and then on as the window turns it: off, the
+    // notice of a new version asks GitHub nothing and hides the version it found, though an ask is due; on again, it asks.
+    [Fact]
+    public async Task TheSwitchTurnsTheNewVersionNoticeOff()
     {
-        // A11, written in spec 017's tasks.
+        var folder = Directory.CreateTempSubdirectory("thermi-notice-").FullName;
+        try
+        {
+            using var github = new ReleaseNoticeTests.FakeGitHub("{\"tag_name\":\"v0.9.6\"}");
+            var linux = new NoticeFile(Path.Combine(folder, NoticeChoice.FileName));
+            foreach (var os in (string[])["win", "mac", "linux"])
+            {
+                var on = false;
+                linux.Write(on);
+                UpdatesSwitch Shown()
+                {
+                    return NoticeSwitch(os, on, linux);
+                }
+
+                // What an ask two days ago found, which shows only while the notice is on.
+                var file = Path.Combine(folder, $"{os}-release.json");
+                var found = new ReleaseNews(Started.AddDays(-2), new ReleaseVersion(0, 9, 5));
+                await File.WriteAllTextAsync(file, found.Write(), TestContext.Current.CancellationToken);
+                var time = new FakeTimeProvider(Started);
+                var watch = new ReleaseWatch(new ReleaseAsk(ReleaseNotice.Latest, () => github, file, "0.9.4", () => Shown().On), time, NullLogger.Instance);
+                time.Advance(ReleaseNotice.FirstWait);
+
+                var asked = github.Asked.Count;
+                await watch.AskIfDueAsync(TestContext.Current.CancellationToken);
+                Assert.Equal((true, asked, null, ReleaseNotice.Every), (Shown().NoticeOnly, github.Asked.Count, watch.Newer, watch.NextWait()));
+
+                on = true;
+                linux.Write(on);
+                await watch.AskIfDueAsync(TestContext.Current.CancellationToken);
+                Assert.Equal((asked + 1, new ReleaseVersion(0, 9, 6)), (github.Asked.Count, watch.Newer));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static UpdatesSwitch Switch(string?[] facts) => facts[0] switch
@@ -123,6 +196,16 @@ public sealed class UpdatesSwitchTests
             aur: facts[1] == "aur",
             tells: false,
             noticeChoice: null),
+    };
+
+    // The switch of a build that tells of releases with no channel, read from each OS's own source as the choice left it:
+    // Windows' install value and a Mac's state as the choice is, and Linux's file as the window wrote it.
+    private static UpdatesSwitch NoticeSwitch(string os, bool on, NoticeFile linux) => os switch
+    {
+        "win" => UpdatesSwitch.OnWindows(UpdatePolicy.Of(false, null, null, on ? 1 : 0, null) with { Tells = true }),
+        "mac" => UpdatesSwitch.OnMac(
+            UpdatePolicy.OnMac(built: false, UpdateState.Read(new UpdateState { AutoUpdates = on }.Write())) with { Tells = true }, replaceable: false),
+        _ => UpdatesSwitch.OnLinux(null, null, aur: false, tells: true, linux.On()),
     };
 
     private static UpdatePolicy MacPolicy(string?[] facts)

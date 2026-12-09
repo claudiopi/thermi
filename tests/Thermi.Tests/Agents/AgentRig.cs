@@ -20,6 +20,7 @@ using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Tests.Agents;
 
@@ -143,6 +144,9 @@ internal sealed class AgentRig : IDisposable
 
     /// <summary>Why the monitors read none, as the host says.</summary>
     public AgentProblem? WhyNoScreens { get; set; }
+
+    /// <summary>General's updates switch as the host reads it; none, as a host that does not say it, when null.</summary>
+    public UpdatesSwitch? Updates { get; set; }
 
     /// <summary>The system's ping as a read sees it; none, as on a host that sends no echo, when null.</summary>
     public IEcho? Echo { get; set; }
@@ -318,6 +322,8 @@ internal sealed class AgentRig : IDisposable
         public IReadOnlyList<Screen> Screens() => rig.Screens;
 
         public AgentProblem? WhyNoScreens() => rig.WhyNoScreens;
+
+        public UpdatesSwitch? Updates() => rig.Updates;
 
         public IReadOnlyList<AppName> RunningApps() => rig.RunningApps;
 

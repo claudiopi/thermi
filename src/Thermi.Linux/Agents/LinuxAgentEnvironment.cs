@@ -12,11 +12,13 @@ using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates.Choice;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Overlay;
 using Thermi.Linux.Processes;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.Updates;
 
 namespace Thermi.Linux.Agents;
 
@@ -127,6 +129,8 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
         };
 
     public AboutFacts About() => LinuxAbout.Read();
+
+    public UpdatesSwitch? Updates() => new SystemUpdates(log).Switch();
 
     public async Task<PersonalFacts> PersonalAsync(CancellationToken stop) => new()
     {

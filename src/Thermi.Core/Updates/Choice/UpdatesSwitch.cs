@@ -37,6 +37,12 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
     /// <summary>Whether the switch turns only the notice of a new version, in a build with no update channel that tells of releases.</summary>
     public bool NoticeOnly { get; init; }
 
+    /// <summary>
+    /// Whether the updater follows the beta channel, or else stable, from the policy or the OS's own source, which agents
+    /// answer whether or not the window shows the channel's row.
+    /// </summary>
+    public bool FollowsBeta { get; init; }
+
     /// <summary>Whether there is anything of thermi's to turn, which agents answer as null where there is not.</summary>
     public bool Turns => Lock is not (UpdatesLock.NotBuilt or UpdatesLock.Aur or UpdatesLock.NoRepository);
 
@@ -52,12 +58,11 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
         }
 
         var noticeOnly = !policy.Built;
-        var on = !policy.TurnedOff && !policy.OffByChoice;
+        var on = !policy.Off;
+        var beta = policy.Channel == Manifest.Beta;
         var locked = policy.UpdatesByPolicy ? UpdatesLock.Policy : (UpdatesLock?)null;
-        var channel = noticeOnly
-            ? null
-            : new UpdatesChannel(policy.Channel == Manifest.Beta, locked ?? (policy.ChannelByPolicy ? UpdatesLock.Policy : OffLock(on)));
-        return new(on, locked, channel) { NoticeOnly = noticeOnly };
+        var channel = noticeOnly ? null : new UpdatesChannel(beta, locked ?? (policy.ChannelByPolicy ? UpdatesLock.Policy : OffLock(on)));
+        return new(on, locked, channel) { NoticeOnly = noticeOnly, FollowsBeta = beta };
     }
 
     /// <summary>
@@ -74,13 +79,13 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
         var beta = policy.Channel == Manifest.Beta;
         if (policy.Built && !replaceable)
         {
-            return new(On: false, UpdatesLock.NotOwner, new UpdatesChannel(beta, UpdatesLock.NotOwner));
+            return new(On: false, UpdatesLock.NotOwner, new UpdatesChannel(beta, UpdatesLock.NotOwner)) { FollowsBeta = beta };
         }
 
-        var on = !policy.OffByChoice;
+        var on = !policy.Off;
         return policy.Built
-            ? new(on, Lock: null, new UpdatesChannel(beta, OffLock(on)))
-            : new(on, Lock: null, Channel: null) { NoticeOnly = true };
+            ? new(on, Lock: null, new UpdatesChannel(beta, OffLock(on))) { FollowsBeta = beta }
+            : new(on, Lock: null, Channel: null) { NoticeOnly = true, FollowsBeta = beta };
     }
 
     /// <summary>
@@ -97,8 +102,8 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
 
         if (RepositoryFile.Of(aptSources, dnfRepo) is { } repository)
         {
-            var on = RepositoryFile.IsOn(repository.Kind, repository.Text);
-            return new(on, Lock: null, new UpdatesChannel(RepositoryFile.Channel(repository.Kind, repository.Text) == Manifest.Beta, OffLock(on)));
+            var (on, beta) = (RepositoryFile.IsOn(repository.Kind, repository.Text), RepositoryFile.Channel(repository.Kind, repository.Text) == Manifest.Beta);
+            return new(on, Lock: null, new UpdatesChannel(beta, OffLock(on))) { FollowsBeta = beta };
         }
 
         return tells

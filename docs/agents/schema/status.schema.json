@@ -79,6 +79,20 @@
         "string",
         "null"
       ]
+    },
+    "autoUpdates": {
+      "enum": [
+        "on",
+        "off",
+        null
+      ]
+    },
+    "updateChannel": {
+      "enum": [
+        "stable",
+        "beta",
+        null
+      ]
     }
   },
   "required": [

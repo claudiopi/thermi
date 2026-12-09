@@ -1,13 +1,15 @@
+extern alias sensors;
+
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
 using Thermi.MacOS.Tests.Desktop;
-using AppSignature = Thermi.Sensors.MacOS.Updates.AppSignature;
-using AppUnpacker = Thermi.Sensors.MacOS.Updates.AppUnpacker;
+using AppSignature = sensors::Thermi.Sensors.MacOS.Updates.AppSignature;
+using AppUnpacker = sensors::Thermi.Sensors.MacOS.Updates.AppUnpacker;
 using BuildVersion = Thermi.Core.Install.BuildVersion;
-using ServiceProbe = Thermi.Sensors.MacOS.Updates.ServiceProbe;
+using ServiceProbe = sensors::Thermi.Sensors.MacOS.Updates.ServiceProbe;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 

@@ -12,6 +12,7 @@ using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Cli.Agents;
 
@@ -78,6 +79,12 @@ internal interface IAgentEnvironment
 
     /// <summary>What About says of the version, the channel and the updates, which status says too where the host gives it.</summary>
     AboutFacts About() => AboutFacts.None;
+
+    /// <summary>
+    /// General's updates switch, read as the settings window reads it, which status answers and no command sets; null where
+    /// the host does not say it.
+    /// </summary>
+    UpdatesSwitch? Updates() => null;
 
     /// <summary>The processes running with a window, each named by its program and whether the OS knows it as a game; none where it cannot list them.</summary>
     IReadOnlyList<AppName> RunningApps() => [];

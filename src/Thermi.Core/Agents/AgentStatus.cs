@@ -4,6 +4,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Core.Agents;
 
@@ -120,6 +121,20 @@ public enum AgentText
     FramesSignInFix,
 }
 
+/// <summary>Whether thermi's updates come by themselves, as the person's switch, or on Windows an administrator's policy, says.</summary>
+public enum AutoUpdatesWord
+{
+    On,
+    Off,
+}
+
+/// <summary>The channel thermi's updater follows.</summary>
+public enum ChannelWord
+{
+    Stable,
+    Beta,
+}
+
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
 public sealed record ProblemAnswer(AgentProblem Code, string Cause, string Fix);
 
@@ -142,6 +157,12 @@ public sealed record StatusAnswer(ServiceState Service, bool Overlay, bool Senso
     /// manager; null where the answer does not say it.
     /// </summary>
     public string? Updates { get; init; }
+
+    /// <summary>Whether updates come by themselves, null where nothing of thermi's updates can be turned; agents only read it.</summary>
+    public AutoUpdatesWord? AutoUpdates { get; init; }
+
+    /// <summary>The channel the updater follows, from the policy or the OS's own record, null where <see cref="AutoUpdates"/> is.</summary>
+    public ChannelWord? UpdateChannel { get; init; }
 }
 
 /// <summary>What the service, the pipe, the readings and the settings say, as the status decides it.</summary>
@@ -164,6 +185,9 @@ public sealed record AgentFacts(ServiceState Service, bool Installed, bool Taken
 
     /// <summary>What About says of the version, the channel and where updates come from, which status says too.</summary>
     public AboutFacts About { get; init; } = AboutFacts.None;
+
+    /// <summary>General's updates switch as the host reads it, null where the host does not say it.</summary>
+    public UpdatesSwitch? Updates { get; init; }
 }
 
 /// <summary>
@@ -213,14 +237,22 @@ public static class AgentStatus
         }
 
         var said = problems.Select(problem => Said(problem, facts.SensorsOnly, facts.Os, facts.OverlayCannotShow, framesBlock));
+        var (auto, channel) = Updates(facts.Updates);
         return new StatusAnswer(facts.Service, facts.Overlay, facts.SensorsOnly, [.. said])
         {
             Settings = facts.Settings is { Kind: not ConfigProblemKind.Missing } problem ? problem.Kind : null,
             Version = facts.About.Version,
             Channel = facts.About.Channel,
             Updates = facts.About.Updates,
+            AutoUpdates = auto,
+            UpdateChannel = channel,
         };
     }
+
+    // The switch as the window reads it, and the channel its updater follows, whether or not the window shows that row.
+    private static (AutoUpdatesWord?, ChannelWord?) Updates(UpdatesSwitch? shown) => shown is { Turns: true }
+        ? (shown.On ? AutoUpdatesWord.On : AutoUpdatesWord.Off, shown.FollowsBeta ? ChannelWord.Beta : ChannelWord.Stable)
+        : (null, null);
 
     /// <summary>The problem that keeps the service's readings from a read, or null when they are fresh.</summary>
     public static ProblemAnswer? Unread(AgentFacts facts) =>
