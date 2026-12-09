@@ -1,5 +1,112 @@
-import { test } from './fakeBridge';
+import type { Locator, Page } from '@playwright/test';
+import { expect, fakeState, openWindow, test, text, type FansScene } from './fakeBridge';
 
-// Spec 019's page, written in its tasks.
-test.fixme('TheFansPageSetsACurveWithinItsFloor', () => {});
-test.fixme('TurningFanControlOnAsksTheOs', () => {});
+// Spec 019's page, against the fans the real bridge answers from the oracle's fake service: every state, choice and curve
+// it shows is C#'s.
+
+const fan1 = 'Fan #1';
+
+async function openFans(page: Page, fans: FansScene): Promise<Locator> {
+  await openWindow(page, fakeState({ fans }));
+  await page.getByRole('tab', { name: text('FanText.FansTab') }).click();
+  return page.getByRole('main');
+}
+
+async function openRow(main: Locator, name: string): Promise<Locator> {
+  await main.getByRole('button', { name: text('FanText.Open', name) }).click();
+  return main.getByRole('group', { name: text('FanText.Curve', name) });
+}
+
+// A point's speed as the page says it and the least it may be, both C#'s answer.
+async function heldAt(point: Locator): Promise<[string | null, string | null]> {
+  return [await point.getAttribute('aria-valuenow'), await point.getAttribute('aria-valuemin')];
+}
+
+// Rows: each is a state of the service's of its own, with its reason and one action, or a way to set a curve.
+const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) => Promise<void> }[] = [
+  {
+    name: 'the switch off',
+    fans: 'off',
+    then: async (main) => {
+      const control = main.getByRole('switch', { name: text('FanText.Switch') });
+      await expect(main.getByRole('switch').first()).toHaveAccessibleName(text('FanText.Switch'));
+      await expect(control).not.toBeChecked();
+      await expect(main.getByRole('radiogroup', { name: text('FanText.All') })).toHaveCount(0);
+      await expect(main.getByRole('combobox')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'a known fan program running',
+    fans: 'program',
+    then: async (main) => {
+      await expect(main.getByRole('switch', { name: text('FanText.Switch') })).toBeChecked();
+      await expect(main.getByRole('status').filter({ hasText: 'FanControl' })).toBeVisible();
+      await expect(main.getByRole('combobox')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'a Gigabyte board after a crash',
+    fans: 'crash',
+    then: async (main) => {
+      const alert = main.getByRole('alert');
+      await alert.getByRole('button', { name: text('FanText.GiveBack') }).click();
+      await expect(alert).toHaveCount(0);
+      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toBeEnabled();
+    },
+  },
+  {
+    name: 'a Balanced fan whose curve is dragged under its floor',
+    fans: 'balanced',
+    then: async (main, page) => {
+      const curve = await openRow(main, fan1);
+      const point = curve.getByRole('slider').first();
+      const box = await point.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + 400, { steps: 4 });
+      await page.mouse.up();
+      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toContainText(text('FanText.CustomCurve'));
+      const [now, least] = await heldAt(point);
+      expect(now).toBe(least);
+    },
+  },
+  {
+    name: "the curve's points moved with the keyboard",
+    fans: 'balanced',
+    then: async (main) => {
+      const curve = await openRow(main, fan1);
+      const point = curve.getByRole('slider').nth(1);
+      const before = Number(await point.getAttribute('aria-valuenow'));
+      await point.focus();
+      await point.press('Shift+ArrowUp');
+      await expect(point).toHaveAttribute('aria-valuenow', String(before + 5));
+      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toContainText(text('FanText.CustomCurve'));
+    },
+  },
+];
+
+for (const each of shows) {
+  test(`TheFansPageSetsACurveWithinItsFloor: ${each.name}`, async ({ page }) => {
+    const main = await openFans(page, each.fans);
+    await each.then(main, page);
+  });
+}
+
+// The switch asks the OS: refused, it stays off and says so; accepted, the board's fans wait for their calibration, which
+// it offers; and off again, every fan is the board's.
+test('TurningFanControlOnAsksTheOs', async ({ page }) => {
+  const main = await openFans(page, 'off');
+  const control = main.getByRole('switch', { name: text('FanText.Switch') });
+  await control.click();
+  await expect(main.getByRole('status').filter({ hasText: text('FanText.Refused') })).toBeVisible();
+  await expect(control).not.toBeChecked();
+
+  await control.click();
+  await expect(control).toBeChecked();
+  await expect(main.getByRole('button', { name: text('FanText.Calibrate') }).first()).toBeVisible();
+
+  await control.click();
+  await expect(control).not.toBeChecked();
+  await expect(main.getByRole('combobox')).toHaveCount(0);
+});
