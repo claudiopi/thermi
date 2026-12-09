@@ -197,6 +197,19 @@ body:has([data-modal]) .t-title.t-lights::after {
   display: inline-grid;
 }
 
+/* A tab's "New", until it is first opened: a small badge in the accent, beside its name. */
+.t-tab-new {
+  margin-inline-start: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
 .t-tab-name::after {
   content: attr(data-name);
   height: 0;

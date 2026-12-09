@@ -239,4 +239,10 @@ public enum FanText
 
     /// <summary>The unit after a fan's speed.</summary>
     Rpm,
+
+    /// <summary>The badge on the Fans tab until it is first opened.</summary>
+    New,
+
+    /// <summary>A fan a crashed run held that the board no longer shows, left as that run left it until the PC restarts.</summary>
+    GoneLine,
 }

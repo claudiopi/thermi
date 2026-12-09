@@ -25,6 +25,8 @@ const fixText: Partial<Record<FansBlocked, TextKey>> = {
 export interface FansPageProps {
   /** Counts each refresh of the window, new readings included, on which the fans are read again. */
   version: number;
+  /** The fan whose row opens as the page does, by its control's or its speed's sensor id, as "Fan speed…" on its value asks. */
+  open?: string | null;
 }
 
 /** What the switch says under it, by where fan control stands. */
@@ -110,7 +112,7 @@ function Blocked({ view, blocked, onFix }: { view: FansPageView; blocked: FansBl
  * The Fans page: the switch first, at most one notice under it, "All fans", then a row for each fan. Every state, choice
  * and curve it shows is C#'s answer, which the page draws as it comes.
  */
-export function FansPage({ version }: FansPageProps) {
+export function FansPage({ version, open = null }: FansPageProps) {
   const t = useText();
   const [view, setView] = useState<FansPageView | null>(null);
   const [said, setSaid] = useState<TextKey | null>(null);
@@ -203,6 +205,7 @@ export function FansPage({ version }: FansPageProps) {
                 onChoice={(choice) => choose(row.id, choice)}
                 onPump={() => answered(bridge()?.markPump(row.id))}
                 onCalibrate={() => void ask('calibrate')}
+                opened={open !== null && (row.id === open || row.fan === open)}
               />
             ))}
           </Card>

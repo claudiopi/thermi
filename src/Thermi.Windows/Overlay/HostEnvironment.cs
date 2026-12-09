@@ -83,7 +83,7 @@ internal sealed record HostEnvironment(string WindowMutex, string ExePath, Notif
     public void StartWindow(int overlay, string? item, bool trace, SelectHow how = SelectHow.DoubleClick, bool welcome = false)
     {
         string[] on = welcome && item is null ? [ThermiCommandLine.WelcomeOption] : [];
-        var at = new DesktopPickEventArgs(overlay, item, welcome || item is not null ? SelectHow.DoubleClick : how);
+        var at = new DesktopPickEventArgs(overlay, item, welcome || (item is not null && how != SelectHow.Fans) ? SelectHow.DoubleClick : how);
         Program.StartInFront(WindowExe, trace, [.. ThermiCommandLine.SettingsArgs(at), .. on]);
     }
 }

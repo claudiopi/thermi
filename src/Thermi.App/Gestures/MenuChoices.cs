@@ -34,6 +34,9 @@ internal interface IMenuHost
     /// <summary>Opens the window on an overlay's Size row.</summary>
     void OpenSize(int overlay);
 
+    /// <summary>Opens the window on the Fans page, with the row of <paramref name="fan"/>, by its sensor's id, opened.</summary>
+    void OpenFans(int overlay, string? fan);
+
     /// <summary>
     /// The sensors' start, the busiest processes, an overlay's picture copied, or Restart to update, which the open window
     /// does as its title bar's would and else the overlay at once, as the desktop has them.
@@ -75,11 +78,8 @@ internal static class MenuChoices
         var target = row.Overlay ?? menuOverlay;
         switch (row.Entry)
         {
-            case MenuEntry.SettingsBroken or MenuEntry.Settings or MenuEntry.EditItem:
-                host.OpenSettings(target ?? 0, row.Item);
-                break;
-            case MenuEntry.SizeCustom:
-                host.OpenSize(target ?? 0);
+            case MenuEntry.SettingsBroken or MenuEntry.Settings or MenuEntry.EditItem or MenuEntry.SizeCustom or MenuEntry.Fans:
+                OpenWindow(host, row, target ?? 0);
                 break;
             case MenuEntry.StartSensors or MenuEntry.CopyImage or MenuEntry.Busiest or MenuEntry.RestartToUpdate:
                 host.Reach(row.Entry, target ?? 0);
@@ -114,6 +114,23 @@ internal static class MenuChoices
         host.RequestPaint();
     }
 
+    // The rows that open the settings window: on an overlay or its item, on its Size row, or on the Fans page.
+    private static void OpenWindow(IMenuHost host, MenuRow row, int overlay)
+    {
+        if (row.Entry == MenuEntry.SizeCustom)
+        {
+            host.OpenSize(overlay);
+        }
+        else if (row.Entry == MenuEntry.Fans)
+        {
+            host.OpenFans(overlay, row.Fan);
+        }
+        else
+        {
+            host.OpenSettings(overlay, row.Item);
+        }
+    }
+
     /// <summary>The looks saved beside the settings, which the menus offer to wear.</summary>
     public static IReadOnlyList<StyleConfig> Looks(Settings settings) => new SavedStyles(ConfigStore.StylesFolder(settings.FilePath)).List();
 
@@ -130,10 +147,31 @@ internal static class MenuChoices
         var state = new MenuState(hidden, settings.Problem is not null, service, undo is null ? null : TimeSpan.Zero, Looks(settings))
         {
             Released = ReleaseWatch.Shown,
+            Fans = known?.Sensors.Any(IsFan) == true,
+            FanItems = known is not null && overlay is { } at && at < config.Overlays.Count ? FanItems(config.Overlays[at], known) : new Dictionary<string, string>(),
         };
         var texts = Texts.For(config.Language, CultureInfo.CurrentUICulture);
         var place = new MenuPlace(config, texts, culture, overlay) { UndoText = undo is { } offered ? texts.Of(offered) : null, Known = known };
         return (state, place);
+    }
+
+    private static bool IsFan(RawSensor sensor) => SensorMap.KindOf(sensor) is SensorKind.Fan or SensorKind.Control;
+
+    // Each item that reads a fan, its speed or its duty, as its own sensor or its metric's, with that sensor's id.
+    private static Dictionary<string, string> FanItems(OverlayConfig overlay, Snapshot known)
+    {
+        var chosen = SensorMap.Chosen(known, overlay);
+        var fans = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in overlay.Items)
+        {
+            var sensor = item.Sensor is { } id ? SensorMap.Find(known, id) : chosen.GetValueOrDefault(item.Metric ?? "");
+            if (sensor is not null && IsFan(sensor))
+            {
+                fans[item.Id] = sensor.Id;
+            }
+        }
+
+        return fans;
     }
 
     private static IReadOnlyList<int> On(IMenuHost host, int? target) =>

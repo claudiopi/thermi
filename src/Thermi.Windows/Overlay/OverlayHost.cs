@@ -76,6 +76,7 @@ internal sealed partial class OverlayHost : IDisposable
         {
             History = history,
             OpenSize = _link.OpenSize,
+            OpenFans = _link.OpenFans,
             Select = _link.Selected,
             Point = _link.Point,
             Shown = () => WindowDragShow.Boxes(_overlays),

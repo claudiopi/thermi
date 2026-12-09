@@ -163,6 +163,12 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         return Task.CompletedTask;
     }
 
+    public Task FansSeen()
+    {
+        _editor.SeeFans();
+        return Task.CompletedTask;
+    }
+
     public Task<ChartView?> Chart(string id) => Task.FromResult(_charts.Chart(id, _views.Format(_texts)));
 
     public Task<ChartView?> SpanChart(string id, SpanAsk ask) => _archive.Chart(id, ask, _views.Format(_texts));

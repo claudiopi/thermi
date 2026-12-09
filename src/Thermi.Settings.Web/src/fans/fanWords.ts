@@ -18,6 +18,7 @@ export function saysOf(row: FanRow, view: FansPageView): Said | null {
   const duty = Math.round(row.duty ?? row.floor);
   const program = view.program ?? null;
   if (view.blocked !== undefined && view.blocked !== null) return null;
+  if (row.lost) return ['FanText.GoneLine'];
   if (row.stalled) return ['FanText.StalledLine'];
   if (row.state === 'no-way-back') return ['FanText.FullUntilBack'];
   if (program !== null) return ['FanText.ProgramRuns', program];

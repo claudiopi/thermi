@@ -9,10 +9,12 @@ export interface PageTabsProps {
   page: string;
   /** Opens a page, and with `into` puts the focus in it once it shows. */
   onPick: (key: string, into?: boolean) => void;
+  /** The tab that wears its "New" badge, until it is first opened; none for null. */
+  fresh?: string | null;
 }
 
 /** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
-export function PageTabs({ tabs: pageTabs, page, onPick }: PageTabsProps) {
+export function PageTabs({ tabs: pageTabs, page, onPick, fresh = null }: PageTabsProps) {
   const t = useText();
   const stop = pageTabs.some((tab) => tab.key === page) ? page : pageTabs[0]?.key;
   const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -56,6 +58,7 @@ export function PageTabs({ tabs: pageTabs, page, onPick }: PageTabsProps) {
             <span className="t-tab-name" data-name={name}>
               {name}
             </span>
+            {tab.key === fresh && <span className="t-tab-new">{t('FanText.New')}</span>}
           </button>
         );
       })}

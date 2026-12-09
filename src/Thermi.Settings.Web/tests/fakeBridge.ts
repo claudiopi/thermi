@@ -148,6 +148,9 @@ function installFake(initial: FakeState): void {
     tipsSeen: async () => {
       await ask('tipsSeen');
     },
+    fansSeen: async () => {
+      await ask('fansSeen');
+    },
     chart: async () => null,
     spanChart: notInstalled,
     exportSpan: notInstalled,

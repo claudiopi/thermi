@@ -61,6 +61,14 @@ function Window({ data }: { data: WindowData }) {
   const [pointedRow, pointRow] = useState<string | null>(null);
   const [processes, askProcesses] = useState<{ sort: ProgramSort; asked: number }>({ sort: 'cpu', asked: 0 });
   const [aboutAsked, askAbout] = useState(0);
+  const [fans, askFans] = useState<{ fan: string | null; asked: number }>({ fan: null, asked: 0 });
+  const fansSeen = data.settings.fansSeen === true;
+  // The Fans tab wears its "New" badge until it is first opened, which the settings keep.
+  useEffect(() => {
+    if (page === fansKey && !fansSeen) {
+      void bridge()?.fansSeen();
+    }
+  }, [page, fansSeen]);
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
   // The overlay "Start from a preset…" was chosen for, over the whole window as the welcome, and the row it goes back to.
@@ -179,14 +187,17 @@ function Window({ data }: { data: WindowData }) {
   });
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
-  // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
+  // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure; "Fan speed…" to
+  // the Fans page, on a fan's value with its row opened.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
     if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about' || how === 'fans') {
       const key = how === 'about' ? settingsKey : how === 'fans' ? fansKey : processesKey;
       if (how === 'about') {
         askAbout((before) => before + 1);
         setAboutFirst(true);
-      } else if (how !== 'fans') {
+      } else if (how === 'fans') {
+        askFans((before) => ({ fan: item, asked: before.asked + 1 }));
+      } else {
         askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
       }
       select(key);
@@ -244,6 +255,7 @@ function Window({ data }: { data: WindowData }) {
     >
       <TitleRow
         tabs={shownTabs(data.sensors)}
+        fresh={fansSeen ? null : fansKey}
         mark={data.view.mark}
         caption={data.status.caption}
         narrow={narrow}
@@ -314,6 +326,7 @@ function Window({ data }: { data: WindowData }) {
         labelAsked={labelAsked}
         onOverlayEdit={runOverlayEdit}
         processes={processes}
+        fans={fans}
         about={{ asked: aboutAsked, first: aboutFirst }}
       />
       <div className="t-announce" aria-live="polite">

@@ -41,7 +41,11 @@ public static class FansPage
             Calibrating = Calibrating(answer),
             Temperatures = Temperatures(shown),
             GiveBack = answer.Fans.Any(fan => fan.State == FanState.NoWayBack),
-            Fans = [.. offered.Select(fan => Row(fan, answer, limit, cpu, shown))],
+            Fans =
+            [
+                .. offered.Select(fan => Row(fan, answer, limit, cpu, shown)),
+                .. answer.Lost.Select(id => new FanRow(id, id) { Lost = true, State = FanState.NoWayBack }),
+            ],
         };
     }
 
@@ -117,6 +121,7 @@ public static class FansPage
         var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : cpu is null ? [] : [cpu.Id];
         return new FanRow(fan.Id, fan.Name)
         {
+            Fan = fan.Fan,
             Speed = fan.Speed,
             Duty = fan.Duty,
             Own = fan.Own,

@@ -3352,6 +3352,9 @@
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Procesos…</value>
   </data>
+  <data name="MenuEntry.Fans" xml:space="preserve">
+    <value>Velocidad de los ventiladores…</value>
+  </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
   </data>
@@ -3575,6 +3578,12 @@
   </data>
   <data name="FanText.LostLine" xml:space="preserve">
     <value>De vuelta con la placa · su temperatura no marca nada</value>
+  </data>
+  <data name="FanText.GoneLine" xml:space="preserve">
+    <value>La placa ya no lo muestra · reinicia el PC para devolvérselo</value>
+  </data>
+  <data name="FanText.New" xml:space="preserve">
+    <value>Nuevo</value>
   </data>
   <data name="FanText.Pump" xml:space="preserve">
     <value>Bomba</value>

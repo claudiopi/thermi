@@ -48,6 +48,9 @@ public sealed record FanView(bool On)
 /// </summary>
 public sealed record FanViewFan(string Id, string Name)
 {
+    /// <summary>The id of the sensor its speed reads in, or null where none is known.</summary>
+    public string? Fan { get; init; }
+
     /// <summary>Its speed in RPM, or null where it reads nothing.</summary>
     public double? Speed { get; init; }
 
@@ -85,6 +88,7 @@ public sealed record FanViewFan(string Id, string Name)
         var fan = entry.Calibration?.Fan ?? SensorMap.OwnFan(id);
         return new FanViewFan(id, name)
         {
+            Fan = fan,
             Speed = fan is null ? null : Usable(shown, fan),
             Duty = Usable(shown, id),
             Choice = entry.Choice,

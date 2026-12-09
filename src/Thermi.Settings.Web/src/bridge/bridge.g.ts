@@ -164,6 +164,8 @@ export type FanRefusal = 'laptop' | 'embedded-controller' | 'usb-controller' | '
 export interface FanRow {
   id: string;
   name: string;
+  fan?: string;
+  lost: boolean;
   speed?: number;
   duty?: number;
   own: boolean;
@@ -511,6 +513,7 @@ export interface Settings {
   fpsAnyApp?: boolean;
   fpsApps?: string[];
   tipsSeen?: boolean;
+  fansSeen?: boolean;
   overlays: Overlay[];
 }
 
@@ -675,6 +678,7 @@ export interface Bridge {
   welcome(): Promise<PresetView[]>;
   presets(overlay: number, room: number, orientation: Orientation | null): Promise<PresetView[]>;
   tipsSeen(): Promise<void>;
+  fansSeen(): Promise<void>;
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   spanChart(id: string, ask: SpanAsk): Promise<ChartView | null>;

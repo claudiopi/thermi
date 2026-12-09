@@ -69,6 +69,9 @@ public interface IWindowBridge
     /// <summary>The tips showed: the settings keep it, outside undo, so they never show again by themselves.</summary>
     Task TipsSeen();
 
+    /// <summary>The Fans tab was opened: the settings keep it, outside undo, so its "New" badge never shows again.</summary>
+    Task FansSeen();
+
     /// <summary>Each look's sample for its tile, painted as the overlay paints <see cref="Look.LookSample"/> in it.</summary>
     /// <param name="scale">The page's pixels for each at 100 %, so a sample shows one of its pixels in each of the page's.</param>
     Task<LookSamples> LookSamples(double scale);

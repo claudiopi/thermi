@@ -3297,6 +3297,9 @@
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Processes…</value>
   </data>
+  <data name="MenuEntry.Fans" xml:space="preserve">
+    <value>Fan speed…</value>
+  </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Busiest processes</value>
   </data>
@@ -3518,6 +3521,12 @@
   </data>
   <data name="FanText.LostLine" xml:space="preserve">
     <value>Back with the board · its temperature reads nothing</value>
+  </data>
+  <data name="FanText.GoneLine" xml:space="preserve">
+    <value>The board no longer shows it · restart the PC to give it back</value>
+  </data>
+  <data name="FanText.New" xml:space="preserve">
+    <value>New</value>
   </data>
   <data name="FanText.Pump" xml:space="preserve">
     <value>Pump</value>

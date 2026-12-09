@@ -157,6 +157,9 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     public void OpenProcesses(int overlay, ProgramSort by) =>
         Open(overlay, null, by == ProgramSort.Memory ? SelectHow.ProcessesByMemory : SelectHow.ProcessesByCpu);
 
+    /// <summary>"Fan speed…": the window goes to the Fans page, with the row of <paramref name="fan"/> opened, or opens there.</summary>
+    public void OpenFans(int overlay, string? fan) => Open(overlay, fan, SelectHow.Fans);
+
     /// <summary>
     /// Restart to update chosen in a menu: the open window restarts as its title bar's would, which brings it back where it
     /// was; where none takes it, the overlay <paramref name="handsOver"/> at once.

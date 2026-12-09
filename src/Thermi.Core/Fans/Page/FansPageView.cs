@@ -88,6 +88,15 @@ public sealed record FanTemperature(string Id, string Name)
 /// </summary>
 public sealed record FanRow(string Id, string Name)
 {
+    /// <summary>The id of the sensor its speed reads in, which an overlay's value of it names, or null where none is known.</summary>
+    public string? Fan { get; init; }
+
+    /// <summary>
+    /// A fan a crashed run held that the board no longer shows after it was opened again: it stays as that run left it until
+    /// the PC restarts.
+    /// </summary>
+    public bool Lost { get; init; }
+
     /// <summary>Its speed in RPM, or null where it reads nothing.</summary>
     public double? Speed { get; init; }
 

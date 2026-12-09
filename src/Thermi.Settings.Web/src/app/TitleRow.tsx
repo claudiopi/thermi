@@ -18,6 +18,8 @@ export interface TitleRowProps {
   page: string;
   /** The tabs that show now. */
   tabs: readonly PageTab[];
+  /** The tab that wears its "New" badge until it is first opened, or null. */
+  fresh: string | null;
   onPage: (key: string, into?: boolean) => void;
   listOpen: boolean;
   onShowList: () => void;
@@ -42,7 +44,7 @@ export interface TitleRowProps {
  * does on a Mac, whose title bar draws its buttons over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
-  const { mark, caption, narrow, tabs, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
+  const { mark, caption, narrow, tabs, fresh, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
   const { canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
   const settings = page === settingsKey;
   const t = useText();
@@ -57,7 +59,7 @@ function TitleRowDrawn(props: TitleRowProps) {
         </span>
       )}
       <AppName mark={mark} />
-      <PageTabs tabs={tabs} page={page} onPick={onPage} />
+      <PageTabs tabs={tabs} page={page} onPick={onPage} fresh={fresh} />
       <span className="t-grow" />
       <span className="t-tool">
         <Tooltip text={steps.undo === null ? t('UiText.Undo') : t('WindowText.UndoStep', steps.undo)}>

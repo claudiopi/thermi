@@ -159,7 +159,7 @@ export interface FakeState {
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */
 export interface OracleCall {
   method: 'edit' | 'gesture' | 'undo' | 'redo' | 'tipsSeen' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook'
-    | 'fans' | 'setFan' | 'markPump' | 'giveFansBack' | 'switchFans';
+    | 'fansSeen' | 'fans' | 'setFan' | 'markPump' | 'giveFansBack' | 'switchFans';
   args: unknown[];
 }
 

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CurvePoint, FanChoice, FanMode, FanRow, FansPageView } from '../bridge/bridge.g';
 import { Button, Dialog, Dropdown, Icon } from '../kit';
 import { useText } from '../texts/Texts';
@@ -13,6 +13,8 @@ export interface FanLineProps {
   onChoice: (choice: FanChoice | null) => void;
   onPump: () => void;
   onCalibrate: () => void;
+  /** Whether the row opens as it shows, brought into view, as "Fan speed…" on its value asks. */
+  opened?: boolean;
 }
 
 /** A fan's opened row: why it stalled, its curve with what a drag does, its give-back to the board, and its advanced options. */
@@ -49,10 +51,15 @@ function FanOpen({ id, row, view, onChoice, onPump, onCalibrate }: FanLineProps 
 
 /** A fan's row: its name and what it does, its speed, its drop-down, and the arrow that opens its curve and options. */
 export function FanLine(props: FanLineProps) {
-  const { row, view, onChoice } = props;
+  const { row, view, onChoice, opened = false } = props;
   const t = useText();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  // Only a row with an arrow opens: one a person may set, or one stalled.
+  const [open, setOpen] = useState(opened && (row.settable || row.stalled));
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (opened) line.current?.scrollIntoView({ block: 'nearest' });
+  }, [opened]);
   const [dropping, setDropping] = useState<FanChoice | null | undefined>(undefined);
   const says = saysOf(row, view);
   const ownShape = row.own && (row.mode === 'curve' || row.mode === 'fixed');
@@ -65,7 +72,7 @@ export function FanLine(props: FanLineProps) {
   };
   const speed = row.speed ?? null;
   return (
-    <div className="fan-row">
+    <div ref={line} className="fan-row">
       <div className="fan-head">
         <div className="fan-name">
           <div className="fan-title">
