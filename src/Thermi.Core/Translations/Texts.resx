@@ -3187,7 +3187,7 @@
     <value>This program runs as another user or as administrator, so the person may not end it.</value>
   </data>
   <data name="Refusal.FansOff" xml:space="preserve">
-    <value>thermi does not control the fans on this PC: an administrator turns it on in thermi's Settings, under Fans.</value>
+    <value>Fan control is off on this computer. Where thermi sets the fans, an administrator turns it on in thermi&apos;s Settings, under Fans.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, from the history</value>

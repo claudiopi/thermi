@@ -3239,7 +3239,7 @@
     <value>Este programa se ejecuta como otro usuario o como administrador, así que la persona no puede terminarlo.</value>
   </data>
   <data name="Refusal.FansOff" xml:space="preserve">
-    <value>thermi no controla los ventiladores en este PC: un administrador lo activa en la Configuración de thermi, en Ventiladores.</value>
+    <value>El control de los ventiladores está apagado en esta computadora. Donde thermi controla los ventiladores, un administrador lo activa en la Configuración de thermi, en Ventiladores.</value>
   </data>
   <data name="UiText.ChartSpanOf" xml:space="preserve">
     <value>{0}, del historial</value>
