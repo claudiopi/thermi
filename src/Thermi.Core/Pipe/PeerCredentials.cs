@@ -49,6 +49,29 @@ public static class PeerCredentials
         }
     }
 
+    /// <summary>The process id of a Linux socket's peer as it connected, or null where the OS tells none.</summary>
+    public static int? ProcessOf(Socket socket)
+    {
+        ArgumentNullException.ThrowIfNull(socket);
+        if (!OperatingSystem.IsLinux())
+        {
+            return null;
+        }
+
+        Span<byte> credentials = stackalloc byte[12];
+        try
+        {
+            return socket.GetRawSocketOption(SolSocket, SoPeerCred, credentials) == credentials.Length
+                && MemoryMarshal.Read<int>(credentials) is > 0 and var process
+                    ? process
+                    : null;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+    }
+
     // struct xucred: its version, then the peer's user id, as 32-bit numbers, then its groups.
     private static uint? Mac(Socket socket)
     {

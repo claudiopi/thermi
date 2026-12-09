@@ -66,3 +66,125 @@ public sealed record CalibratedFan(string Control, string? Fan = null)
             : below.Rpm + ((duty - below.Duty) / (above.Duty - below.Duty) * (above.Rpm - below.Rpm));
     }
 }
+
+/// <summary>How a control's calibration ended, which the service keeps and says.</summary>
+public sealed record FanCalibrationEnd(string Control, FanCalibration Run, CalibrationOutcome Outcome);
+
+/// <summary>
+/// One step of <see cref="FanCalibrations"/>: the rules' decisions with the calibrating control's duty in their place, and
+/// the control that could not start, or the calibration that ended, if one did.
+/// </summary>
+public sealed record FanCalibrationStep(IReadOnlyList<FanDecision> Decisions)
+{
+    /// <summary>The control that could not start and why, which leaves the rest for the next "Calibrate fans".</summary>
+    public (string Control, CalibrationOutcome Why)? Refused { get; init; }
+
+    public FanCalibrationEnd? Ended { get; init; }
+}
+
+/// <summary>
+/// "Calibrate fans" in each OS's service: every offered control, one at a time, by a <see cref="FanCalibration"/>. Meanwhile
+/// no fan held when a control started falls under the duty it held then, so the others carry the cooling while it is low.
+/// </summary>
+public sealed class FanCalibrations
+{
+    private readonly Queue<string> _waiting = new();
+    private Dictionary<string, double> _notUnder = new(StringComparer.Ordinal);
+
+    /// <summary>The control calibrating now and its run, or null.</summary>
+    public (string Control, FanCalibration Run)? Current { get; private set; }
+
+    /// <summary>Whether no control calibrates or waits to.</summary>
+    public bool Idle => Current is null && _waiting.Count == 0;
+
+    /// <summary>Queues each control, only while <see cref="Idle"/>: false when a calibration already runs or waits.</summary>
+    public bool Ask(IEnumerable<string> controls)
+    {
+        ArgumentNullException.ThrowIfNull(controls);
+        if (!Idle)
+        {
+            return false;
+        }
+
+        foreach (var control in controls)
+        {
+            _waiting.Enqueue(control);
+        }
+
+        return true;
+    }
+
+    /// <summary>Drops the calibration running and every one waiting, as when the fans are given back.</summary>
+    public void Clear()
+    {
+        Current = null;
+        _waiting.Clear();
+    }
+
+    /// <summary>The PC sleeps or woke: the calibration running ends at 100 %, and the ones waiting are dropped.</summary>
+    public FanCalibrationEnd? Suspend()
+    {
+        _waiting.Clear();
+        if (Current is not { } current)
+        {
+            return null;
+        }
+
+        current.Run.Suspend();
+        Current = null;
+        return new FanCalibrationEnd(current.Control, current.Run, CalibrationOutcome.Suspended);
+    }
+
+    /// <summary>
+    /// One second: the next control starts on a snapshot that lets it, by <paramref name="start"/>, with <paramref name="held"/>
+    /// the fans held now and their duties; the running calibration takes the snapshot and gives its duty.
+    /// </summary>
+    public FanCalibrationStep Step(
+        Snapshot? snapshot, IReadOnlyList<FanDecision> decisions, IReadOnlyDictionary<string, double> held, Func<string, Snapshot, FanCalibration> start)
+    {
+        ArgumentNullException.ThrowIfNull(decisions);
+        ArgumentNullException.ThrowIfNull(start);
+        if (Current is null)
+        {
+            if (snapshot is null || !_waiting.TryDequeue(out var next))
+            {
+                return new FanCalibrationStep(decisions);
+            }
+
+            if (FanCalibration.CannotStart(snapshot) is { } refused)
+            {
+                _waiting.Clear();
+                return new FanCalibrationStep(decisions) { Refused = (next, refused) };
+            }
+
+            Current = (next, start(next, snapshot));
+            _notUnder = new Dictionary<string, double>(held, StringComparer.Ordinal);
+        }
+
+        var (control, run) = Current.Value;
+        if (snapshot is not null)
+        {
+            run.Add(snapshot);
+        }
+
+        run.Tick();
+        List<FanDecision> calibrating =
+        [
+            .. decisions.Select(decision => decision.Duty is { } duty && _notUnder.TryGetValue(decision.Control, out var least) && duty < least
+                ? decision with { Duty = least }
+                : decision),
+        ];
+        if (run.Duty is { } set)
+        {
+            calibrating.Add(new FanDecision(control, set, FanState.Held));
+        }
+
+        if (run.Outcome is not { } outcome)
+        {
+            return new FanCalibrationStep(calibrating);
+        }
+
+        Current = null;
+        return new FanCalibrationStep(calibrating) { Ended = new FanCalibrationEnd(control, run, outcome) };
+    }
+}

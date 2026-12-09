@@ -13,6 +13,7 @@ namespace Thermi.Windows.Tests.Processes;
 /// The busiest page's processes on Windows (<c>docs/specs/015-processes/spec.md</c>, R2, R5, R6 and R7), as the window reads
 /// them: a program the test started is a row the person may end, and its End ends it, unless the tests run as
 /// administrator, as on a GitHub runner, where every row is kept from an end and none ends; and the page offers Task Manager.
+/// A critical value's tooltip lists them asking Windows for no right to end any.
 /// </summary>
 public sealed class WindowsProcessesTests
 {
@@ -24,6 +25,7 @@ public sealed class WindowsProcessesTests
         using var ping = DesktopProcess.Start(Path.Combine(Environment.SystemDirectory, "PING.EXE"), ["-n", "999", "127.0.0.1"], unelevated: true);
         var clock = new FakeTimeProvider();
         var listed = new WindowsProcesses();
+        var tip = new WindowsProcesses(asksEndRight: false).List().Processes.Single(process => process.Id == ping.Id);
         var page = new WindowProcesses(listed, clock, NullLogger.Instance);
 
         _ = page.View(ProgramSort.Name, Format);
@@ -33,6 +35,7 @@ public sealed class WindowsProcessesTests
         var ended = row is null ? page.End("PING") : page.End(row.Name);
 
         Assert.Equal(SystemMonitor.TaskManager, page.Monitor);
+        Assert.Equal(EndRight.NotYours, tip.Right);
         Assert.Equal(
             (true, !listed.Raised, listed.Raised ? null : 0, !listed.Raised),
             (view?.Measured, row is not null, ended, ping.WaitForExit(TimeSpan.FromSeconds(listed.Raised ? 0 : 10))));

@@ -1,76 +1,46 @@
-using System.ComponentModel;
-using System.Diagnostics;
+using Thermi.App.Processes;
+using Thermi.Core.Processes;
 using Thermi.Core.Tray;
 
 namespace Thermi.App.Overlay;
 
 /// <summary>
-/// What is busiest on the CPU where no counters of the OS's say it, as Windows' performance counters do: each process's CPU
-/// time between two reads, the processes of one name counted as one program. Only the processes
-/// the OS lets thermi read count: on a Mac, the person's own, as Activity Monitor reads the rest through a service of the
-/// system's. It names nothing on the GPU, whose use by each process a Mac tells only in its accelerator's statistics in
-/// IOKit, which thermi does not read.
+/// What is busiest on the CPU as the settings window's busiest page counts it, Core's <see cref="BusyPrograms"/>, so the
+/// two never name a program differently: the top row by CPU between two listings of a reader of the processes of its own,
+/// which keeps only the last listing and goes with it. It names nothing on the GPU, whose use by each process only Windows'
+/// counters tell.
 /// </summary>
-internal sealed class BusiestNow(TimeProvider time, Func<IReadOnlyList<BusiestNow.ProcessTime>> processes) : IBusiestReader
+internal sealed class BusiestNow(TimeProvider time, IProcesses processes) : IBusiestReader
 {
-    private Dictionary<int, ProcessTime> _last = [];
-    private long _readAt;
+    private (ProcessListing Listing, long At)? _last;
 
     /// <summary>
-    /// The sampler of the processes the OS lists, which tells <paramref name="found"/> what it found busiest each time.
+    /// The sampler of the processes <paramref name="processes"/> opens a reader of, which tells <paramref name="found"/> what it
+    /// found busiest each time.
     /// </summary>
-    public static BusiestSampler Sampler(TimeProvider time, Action<Busiest>? found = null) => new(() => new BusiestNow(time, Listed), found);
+    public static BusiestSampler Sampler(TimeProvider time, Func<IProcesses> processes, Action<Busiest>? found = null) =>
+        new(() => new BusiestNow(time, processes()), found);
 
     public Busiest? Read()
     {
-        var now = processes().ToDictionary(process => process.Id);
+        var now = processes.List();
         var at = time.GetTimestamp();
-        Busiest? busiest = null;
+        var last = _last;
+        _last = (now, at);
 
         // No time between two reads, as a clock that stood still, makes no rate.
-        var spent = _last.Count > 0 ? time.GetElapsedTime(_readAt, at).TotalSeconds * Environment.ProcessorCount : 0;
-        if (spent > 0)
+        if (last is not { } before || time.GetElapsedTime(before.At, at) is not { Ticks: > 0 } between)
         {
-            var cpu = now.Values
-                .Where(each => _last.TryGetValue(each.Id, out var before) && before.Name == each.Name)
-                .GroupBy(each => each.Name, StringComparer.Ordinal)
-                .Select(program => new BusyProcess(program.Key, program.Sum(each => (each.Used - _last[each.Id].Used).TotalSeconds) / spent * 100))
-                .Where(program => program.Share >= 1)
-                .MaxBy(program => program.Share);
-            busiest = new Busiest(cpu, null);
+            return null;
         }
 
-        (_last, _readAt) = (now, at);
-        return busiest;
+        var top = BusyPrograms.Count(before.Listing, now, between, processes.Os, ProgramSort.Cpu, 1, processes.Raised).Programs;
+        return new Busiest(top is [{ Cpu: >= 1 } busiest] ? new BusyProcess(busiest.Name, busiest.Cpu) : null, null);
     }
 
     public void Dispose()
     {
-        // What it read is only numbers, which go with it.
+        _last = null;
+        processes.Forget();
     }
-
-    // Each process's name and CPU time so far: one the OS keeps from thermi, or gone since it was listed, has none to read.
-    private static List<ProcessTime> Listed()
-    {
-        var used = new List<ProcessTime>();
-        foreach (var process in Process.GetProcesses())
-        {
-            using (process)
-            {
-                try
-                {
-                    used.Add(new ProcessTime(process.Id, process.ProcessName, process.TotalProcessorTime));
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
-                {
-                    // One the OS keeps from thermi, or gone, counts for nothing.
-                }
-            }
-        }
-
-        return used;
-    }
-
-    /// <summary>A process, its program's name, and the CPU time it used so far.</summary>
-    internal readonly record struct ProcessTime(int Id, string Name, TimeSpan Used);
 }

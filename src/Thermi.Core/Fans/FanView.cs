@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Thermi.Core.Sensors;
 
 namespace Thermi.Core.Fans;
 
@@ -64,4 +65,38 @@ public sealed record FanViewFan(string Id, string Name)
 
     /// <summary>Why thermi does not set it, or null where it may.</summary>
     public FanRefusal? Refusal { get; init; }
+
+    /// <summary>
+    /// A fan as each OS's service answers it: what <c>fans.json</c> keeps of it, whether it is offered, its speed and duty in
+    /// the last snapshot shown, and where it stands.
+    /// </summary>
+    public static FanViewFan Of(string id, string name, FanEntry? entry, FanOffer? offer, Snapshot? shown, FanState state)
+    {
+        entry ??= new FanEntry(id);
+        var fan = entry.Calibration?.Fan ?? SensorMap.OwnFan(id);
+        return new FanViewFan(id, name)
+        {
+            Speed = fan is null ? null : Usable(shown, fan),
+            Duty = Usable(shown, id),
+            Choice = entry.Choice,
+            Curve = Running(entry.Choice, shown),
+            Floor = entry.Calibration is { } calibration ? FanCurves.Floor(calibration) : null,
+            State = state,
+            Pump = entry.Calibration?.Pump == true,
+            Stalled = entry.Stalled,
+            Refusal = (offer ?? new FanOffer(FanRefusal.NotOnAllowList)).Refusal,
+        };
+    }
+
+    private static double? Usable(Snapshot? shown, string id) =>
+        shown is not null && SensorMap.Find(shown, id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
+
+    // A curve's own points, or a preset's against the CPU's limit, which a board's fan follows.
+    private static IReadOnlyList<CurvePoint>? Running(FanChoice choice, Snapshot? shown) => choice.Mode switch
+    {
+        FanMode.Curve => choice.Points,
+        FanMode.Quiet or FanMode.Balanced or FanMode.Max when shown is not null => FanCurves.Preset(choice.Mode, PartLimits.CpuLimit(shown)),
+        FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max or FanMode.Fixed => null,
+        _ => null,
+    };
 }
