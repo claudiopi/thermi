@@ -64,7 +64,7 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
             var made = ProgramEnding.End(processes, row, now, environment.ProcessId, environment.Log);
             var answer = ProcessAnswers.Ended(row, made.Outcomes, made.NotEnded);
             var said = ProcessAnswers.Said(answer);
-            Changed(environment.Log, AgentDid.End, said);
+            AgentRun.Changed(environment.Log, AgentDid.End, said);
             return new AgentReply(AgentExit.Done, AgentJson.Write(answer));
         }
         finally
@@ -85,9 +85,6 @@ internal sealed partial class ProcessCommands(IAgentEnvironment environment, Tim
         EndRefused(environment.Log, line, answer.Refusal!);
         return new AgentReply(AgentExit.Refused, AgentJson.Write(answer), answer.Message);
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
-    private static partial void Changed(ILogger log, AgentDid did, string what);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "An agent's end of {Named} was refused: {Refusal}")]
     private static partial void EndRefused(ILogger log, string named, string refusal);

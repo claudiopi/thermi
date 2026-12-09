@@ -59,7 +59,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         var reply = request.Writes && await HeldAsync() is { } held ? held : await AnswerAsync(request, stop);
         if (reply.Exit == AgentExit.Done && Change(request) is var (did, change))
         {
-            Changed(environment.Log, did, change);
+            AgentRun.Changed(environment.Log, did, change);
         }
 
         return reply;
@@ -81,9 +81,6 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     private static string Compact(string json) => JsonNode.Parse(json)?.ToJsonString(OneLine) ?? json;
 
     private static string Spaced(params string?[] parts) => string.Join(' ', parts.Where(part => part is { Length: > 0 }));
-
-    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
-    private static partial void Changed(ILogger log, AgentDid did, string what);
 
     private Task<AgentReply> AnswerAsync(AgentRequest request, CancellationToken stop) => request.Verb switch
     {

@@ -87,7 +87,8 @@ public static class FanDoor
 
     /// <summary>
     /// Sends <paramref name="message"/> on a client's <paramref name="connection"/> and reads its answer; null where the door
-    /// hung up first, or answered neither every fan nor a refusal, as no door of thermi's would.
+    /// hung up first, and <see cref="FanDoorAnswer.Unreadable"/> where it answered neither every fan nor a refusal, or past
+    /// the cap, as no door of thermi's would.
     /// </summary>
     public static async Task<FanDoorAnswer?> AskAsync(Stream connection, FanMessage message, CancellationToken stop)
     {
@@ -95,10 +96,15 @@ public static class FanDoor
         ArgumentNullException.ThrowIfNull(message);
         await connection.WriteAsync(Encoding.UTF8.GetBytes(message.Write() + "\n"), stop);
         await connection.FlushAsync(stop);
-        return await LineAsync(connection, new Buffered(), MaxAnswerBytes, stop) is { Length: <= MaxAnswerBytes } line ? Answer(line) : null;
+        if (await LineAsync(connection, new Buffered(), MaxAnswerBytes, stop) is not { } line)
+        {
+            return null;
+        }
+
+        return line.Length <= MaxAnswerBytes ? Answer(line) : FanDoorAnswer.Unreadable;
     }
 
-    private static FanDoorAnswer? Answer(byte[] line)
+    private static FanDoorAnswer Answer(byte[] line)
     {
         var text = Encoding.UTF8.GetString(line);
         foreach (var refusal in Enum.GetValues<FanMessageRefusal>())
@@ -109,7 +115,7 @@ public static class FanDoor
             }
         }
 
-        return FanView.Read(text) is { } view ? new FanDoorAnswer(view) : null;
+        return FanView.Read(text) is { } view ? new FanDoorAnswer(view) : FanDoorAnswer.Unreadable;
     }
 
     // One line, or past the cap the bytes read so far, which the parser refuses unread; null once the client left, or sent
@@ -169,5 +175,12 @@ public static class FanDoor
     }
 }
 
-/// <summary>The door's answer to a message: every fan as it stands after it, or why it changed nothing.</summary>
-public sealed record FanDoorAnswer(FanView? View, FanMessageRefusal? Refused = null);
+/// <summary>
+/// The door's answer to a message: every fan as it stands after it, or why it changed nothing; neither where the door
+/// answered what thermi cannot read.
+/// </summary>
+public sealed record FanDoorAnswer(FanView? View, FanMessageRefusal? Refused = null)
+{
+    /// <summary>A malformed or too large answer, of a door that runs.</summary>
+    public static readonly FanDoorAnswer Unreadable = new(View: null);
+}

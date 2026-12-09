@@ -299,7 +299,7 @@ internal sealed partial class AgentCommands
 
         if (taken is { Applied: > 0 })
         {
-            Changed(environment.Log, what, said ?? "");
+            AgentRun.Changed(environment.Log, what, said ?? "");
         }
 
         // Done only where something was taken back: a step whose every change someone else has since changed takes nothing.

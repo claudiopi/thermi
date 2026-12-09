@@ -61,16 +61,26 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
 
         var held = minutes ?? FanMessage.DefaultMinutes;
         var said = FansFullAnswer.Said(held);
-        Changed(environment.Log, AgentDid.FansFull, said);
+        AgentRun.Changed(environment.Log, AgentDid.FansFull, said);
         return new AgentReply(AgentExit.Done, AgentJson.Write(FansFullAnswer.Made(view, held, time.GetUtcNow())));
     }
 
     // The service judges a network logon by its own token too, and only reads its messages.
     private AgentReply Unanswered(FanDoorAnswer? answer) => answer?.Refused == FanMessageRefusal.ReadsOnly
         ? Refused(Refusal.RemoteReadsOnly)
-        : new AgentReply(
-            AgentExit.NoSensors,
-            Error: "thermi's sensor service does not answer for the fans: it is stopped, or this is a per-user install, whose own host sets no fan.");
+        : new AgentReply(AgentExit.NoSensors, Error: Why(answer));
+
+    // A door that runs answers what thermi-cli reads, so whatever else it says, the two are of different versions.
+    private string Why(FanDoorAnswer? answer) => answer switch
+    {
+        null when environment.Os == HostOs.Windows =>
+            "thermi's sensor service does not answer for the fans: it is stopped or not installed, or a per-user install's host, which sets no fan.",
+        null => "thermi's sensor service does not answer for the fans: it is stopped or not installed.",
+        { Refused: { } refused } =>
+            $"thermi's sensor service refused thermi-cli's message as {refused}: reinstall thermi, so both are of one version.",
+        _ =>
+            "thermi's sensor service answered for the fans with what thermi-cli cannot read, malformed or too large: reinstall thermi, so both are of one version.",
+    };
 
     private AgentReply Refused(Refusal refusal)
     {
@@ -78,9 +88,6 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
         FullRefused(environment.Log, answer.Refusal!);
         return new AgentReply(AgentExit.Refused, AgentJson.Write(answer), answer.Message);
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
-    private static partial void Changed(ILogger log, AgentDid did, string what);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "An agent's fans full was refused: {Refusal}")]
     private static partial void FullRefused(ILogger log, string refusal);

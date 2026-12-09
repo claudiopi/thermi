@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Thermi.Cli.Commands;
+using Thermi.Core.Agents;
 
 namespace Thermi.Cli.Agents;
 
@@ -70,6 +71,10 @@ internal static partial class AgentRun
             CancellationToken.None);
         return commands.WatchAsync(request.Ids, output.WriteLineAsync, token);
     }
+
+    /// <summary>Logs a change an agent made, in the words the settings window reads back (<see cref="AgentActivity"/>).</summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
+    public static partial void Changed(ILogger log, AgentDid did, string what);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "An agent's {Verb} ended with {Exit}: {Error}")]
     private static partial void Ended(ILogger log, AgentVerb verb, AgentExit exit, string? error);
