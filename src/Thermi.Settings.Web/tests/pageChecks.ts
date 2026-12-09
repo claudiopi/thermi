@@ -327,6 +327,32 @@ export async function layoutFaults(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * The elements, even unseen, that take the browser's own font: Edge waits seconds on the first box in a new font. It
+ * sees only the browser's fonts, not one the page names, as the info badge's Georgia.
+ */
+export async function fontFaults(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    // A shadow tree that inherits nothing of the page shows the browser's own fonts.
+    const host = document.documentElement.appendChild(document.createElement('div'));
+    host.style.all = 'initial';
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<span></span><input><button></button><select></select><textarea></textarea>';
+    const browsers = new Set([...shadow.children].map((element) => getComputedStyle(element).fontFamily));
+    host.remove();
+    const faults = new Set<string>();
+    for (const element of document.querySelectorAll('.fui-FluentProvider *')) {
+      for (const part of [null, '::before', '::after']) {
+        const style = getComputedStyle(element, part);
+        if ((part === null || style.content !== 'none') && browsers.has(style.fontFamily)) {
+          faults.add(`the browser's font: ${element.tagName.toLowerCase()}.${[...element.classList].join('.')}${part ?? ''}`);
+        }
+      }
+    }
+    return [...faults];
+  });
+}
+
 /** Why the focus breaks R123 and R124 now, or null: it is on the page, out of view, or outside an open dialog. */
 export async function focusFault(page: Page): Promise<string | null> {
   return page.evaluate(() => {

@@ -378,7 +378,6 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 4px;
   background: none;
   color: inherit;
-  font: inherit;
   text-align: start;
   cursor: text;
 }
@@ -397,7 +396,6 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 4px;
   background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1);
-  font: inherit;
   outline: none;
 }
 
@@ -465,7 +463,6 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 4px;
   background: none;
   color: inherit;
-  font: inherit;
   text-align: start;
   cursor: default;
 }
