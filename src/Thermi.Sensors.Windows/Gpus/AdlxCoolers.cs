@@ -8,10 +8,11 @@ namespace Thermi.Sensors.Windows.Gpus;
 /// The GPUs' child's side of the cards ADLX tunes (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), under
 /// <see cref="GpuCoolers"/>' lock. Each duty goes out as the card's curve, never under the safety ramp, Zero RPM off,
 /// written only as it changes, and read back after it and on each line while held. Every way out writes back the curve and
-/// Zero RPM state the host's lines say were found, or the card's defaults where those are not valid, never a reset to
-/// factory, which only the first write after the person's yes may make; a card that does not read back what went back stays
-/// held, tried again on each line. A curve read back unlike the last written, or a write that asks for a reset, is another
-/// program's: the card is let go, writing nothing, and said taken until the host stops sending its duty.
+/// Zero RPM state the host's lines say were found, or the card's defaults where those are not valid or none were found
+/// and Zero RPM is off, never a reset to factory, which only the first write after the person's yes may make; a card that
+/// does not read back what went back stays held, tried again on each line. A curve read back unlike the last written, or a
+/// write that asks for a reset, is another program's: the card is let go, writing nothing, and said taken until the host
+/// stops sending its duty.
 /// </summary>
 internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 {
@@ -23,6 +24,8 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     private readonly HashSet<string> _returning = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CardFans> _found = new(StringComparer.Ordinal);
     private readonly HashSet<string> _taken = new(StringComparer.Ordinal);
+    // Cards whose way back did not read back, warned of once, until one does.
+    private readonly HashSet<string> _notBack = new(StringComparer.Ordinal);
     private HashSet<string> _find = new(StringComparer.Ordinal);
 
     public bool Any => _held.Count > 0 || _returning.Count > 0;
@@ -104,18 +107,17 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     }
 
     /// <summary>
-    /// A give-back child's: each card the host names back; and where no file told which were held, every other card with
-    /// Zero RPM off, which thermi alone leaves so, to its defaults. Whether each read back what was written.
+    /// A give-back child's: each card the host names back, or every card where no file told which were held. Whether each
+    /// read back what was written.
     /// </summary>
     public bool GiveNamedBack(CoolerLine line)
     {
         Remember(line);
         Keep();
         var back = true;
-        foreach (var card in adlx.Cards())
+        foreach (var card in adlx.Cards().Where(card => line.All || line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control)))
         {
-            back &= line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control) ? Restore(card)
-                : !line.All || Unknown(card);
+            back &= Back(card);
         }
 
         return back;
@@ -138,6 +140,9 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Control} did not read back the tuning thermi gave back ({Result}): it stays held, tried again.")]
     private static partial void NotBack(ILogger logger, string control, AdlxResult result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} read back the tuning thermi gave back, at last.")]
+    private static partial void BackAtLast(ILogger logger, string control);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Control} got its card's default fan tuning, as no fans.json told what thermi found on it.")]
     private static partial void Defaults(ILogger logger, string control);
@@ -207,7 +212,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     // A card that did not read back what went back stays held, so its mark stays, and is tried again on the next line.
     private void Returned(IAdlxCard card)
     {
-        if (Restore(card))
+        if (Back(card))
         {
             _returning.Remove(card.Control);
         }
@@ -225,15 +230,31 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         var read = written == AdlxResult.Ok ? card.Read() : new CardRead(written, null);
         if (written == AdlxResult.ResetNeeded || (read.Result == AdlxResult.Ok && fans.Same(read.Fans)))
         {
+            if (_notBack.Remove(card.Control))
+            {
+                BackAtLast(logger, card.Control);
+            }
+
             return true;
         }
 
-        NotBack(logger, card.Control, read.Result);
+        if (_notBack.Add(card.Control))
+        {
+            NotBack(logger, card.Control, read.Result);
+        }
+
         return false;
     }
 
-    private bool Unknown(IAdlxCard card)
+    // A card the host's lines found nothing on, as a fans.json lost its marks, was thermi's only if Zero RPM is off, which
+    // thermi alone leaves so; one with it on is left as it stands.
+    private bool Back(IAdlxCard card)
     {
+        if (_found.ContainsKey(card.Control))
+        {
+            return Restore(card);
+        }
+
         if (card.Read() is not { Result: AdlxResult.Ok, Fans: { } now })
         {
             return false;
@@ -244,7 +265,11 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
             return true;
         }
 
-        Defaults(logger, card.Control);
+        if (!_notBack.Contains(card.Control))
+        {
+            Defaults(logger, card.Control);
+        }
+
         return Restore(card);
     }
 
