@@ -19,6 +19,9 @@ public sealed record MenuRow(MenuEntry Entry, bool Checked = false, bool Default
 
     public string? Item { get; init; }
 
+    /// <summary>The fan whose row "Fan speed…" opens, by the id of the sensor its item reads, its speed's or its duty's.</summary>
+    public string? Fan { get; init; }
+
     public GraphStyle? Graph { get; init; }
 
     /// <summary>The size a choice of the Size submenu sets: a preset's, or one step from what the overlay shows.</summary>
@@ -78,6 +81,12 @@ public sealed record MenuState(
 
     /// <summary>Whether the host can put an overlay's picture on the clipboard, which its menu offers only then.</summary>
     public bool CanCopy { get; init; } = true;
+
+    /// <summary>Whether a fan reports, by its speed or its control, which "Fan speed…" is offered for, as the window's Fans tab.</summary>
+    public bool Fans { get; init; }
+
+    /// <summary>The menu's overlay's items that read a fan, each with its sensor's id, whose own menus open that fan's row.</summary>
+    public IReadOnlyDictionary<string, string> FanItems { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Whether the host shows a mirrored overlay's copies, which its menu offers Mirror only then: a Mac shows none.</summary>
     public bool CanMirror { get; init; } = true;

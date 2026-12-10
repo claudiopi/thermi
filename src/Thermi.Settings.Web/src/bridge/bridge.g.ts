@@ -110,6 +110,11 @@ export type Combine = 'max' | 'average' | 'sum';
 
 export type CornerStyle = 'round' | 'soft' | 'square';
 
+export interface CurvePoint {
+  temperature: number;
+  duty: number;
+}
+
 export type DesktopBar = 'taskbar' | 'top-bar' | 'panel' | 'none' | 'menu-bar';
 
 export interface DesktopPick {
@@ -150,7 +155,73 @@ export type Edit =
 
 export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
+export interface FanChoice {
+  mode: FanMode;
+  duty?: number;
+  points?: CurvePoint[];
+  sources?: string[];
+}
+
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
+
+export type FanMode = 'auto' | 'quiet' | 'balanced' | 'max' | 'fixed' | 'curve';
+
+export interface FanRow {
+  id: string;
+  name: string;
+  fan?: string;
+  lost: boolean;
+  speed?: number;
+  duty?: number;
+  own: boolean;
+  mode: FanMode;
+  fixed?: number;
+  curve?: CurvePoint[];
+  shape: CurvePoint[];
+  least: CurvePoint[];
+  sources: string[];
+  temperature?: number;
+  follows?: Part;
+  floor: number;
+  state: FanState;
+  pump: boolean;
+  stalled: boolean;
+  settable: boolean;
+}
+
+export type FanState = 'auto' | 'held' | 'held-with-chip' | 'checking' | 'temperature-lost' | 'cpu-temperature-lost' | 'speed-lost' | 'stalled' | 'taken' | 'fan-program' | 'no-way-back';
+
+export type FanSwitchAnswer = 'done' | 'refused' | 'failed';
+
+export type FanSwitchAsk = 'on' | 'off' | 'calibrate';
+
+export interface FanTemperature {
+  id: string;
+  name: string;
+  value?: number;
+}
+
+export type FansBlocked = 'service-stopped' | 'per-user-install' | 'driver-missing' | 'laptop' | 'mac' | 'no-fan-offered';
+
+export interface FansCalibrating {
+  name: string;
+  at: number;
+  of: number;
+}
+
+export interface FansPageView {
+  on: boolean;
+  blocked?: FansBlocked;
+  program?: string;
+  all: FanMode;
+  uncalibrated: boolean;
+  calibrating?: FansCalibrating;
+  temperatures: FanTemperature[];
+  mostPoints: number;
+  giveBack: boolean;
+  refused: boolean;
+  fans: FanRow[];
+}
 
 export interface Findable {
   title: string;
@@ -344,6 +415,8 @@ export interface OverlayPlace {
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
 
+export type Part = 'cpu' | 'gpu-core' | 'gpu-hot-spot' | 'gpu-memory' | 'board';
+
 export type PillLayout = 'pills' | 'each' | 'one';
 
 export type PillTheme = 'system' | 'dark' | 'light';
@@ -407,7 +480,7 @@ export interface RunningApp {
   knownGame: boolean;
 }
 
-export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart';
+export type SelectHow = 'click' | 'double-click' | 'point-in' | 'point-out' | 'size' | 'processes-by-cpu' | 'processes-by-memory' | 'about' | 'restart' | 'fans';
 
 export interface Sensor {
   id: string;
@@ -429,6 +502,7 @@ export interface SensorView {
   service: Service;
   sensors: Sensor[];
   taken?: boolean;
+  fans: boolean;
 }
 
 export type Service = 'running' | 'stopped' | 'stale';
@@ -447,6 +521,7 @@ export interface Settings {
   fpsAnyApp?: boolean;
   fpsApps?: string[];
   tipsSeen?: boolean;
+  fansSeen?: boolean;
   overlays: Overlay[];
 }
 
@@ -620,6 +695,7 @@ export interface Bridge {
   welcome(): Promise<PresetView[]>;
   presets(overlay: number, room: number, orientation: Orientation | null): Promise<PresetView[]>;
   tipsSeen(): Promise<void>;
+  fansSeen(): Promise<void>;
   lookSamples(scale: number): Promise<LookSamples>;
   chart(id: string): Promise<ChartView | null>;
   spanChart(id: string, ask: SpanAsk): Promise<ChartView | null>;
@@ -633,6 +709,11 @@ export interface Bridge {
   systemMonitor(): Promise<SystemMonitor | null>;
   openSystemMonitor(): Promise<void>;
   programFace(name: string): Promise<ProgramFace | null>;
+  fans(): Promise<FansPageView>;
+  setFan(fan: string | null, choice: FanChoice | null): Promise<FansPageView>;
+  markPump(fan: string): Promise<FansPageView>;
+  giveFansBack(): Promise<FansPageView>;
+  switchFans(ask: FanSwitchAsk): Promise<FanSwitchAnswer>;
   undo(): Promise<Undone | null>;
   redo(): Promise<Undone | null>;
   status(): Promise<WindowStatus>;

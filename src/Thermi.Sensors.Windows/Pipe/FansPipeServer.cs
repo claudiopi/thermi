@@ -16,7 +16,7 @@ namespace Thermi.Sensors.Windows.Pipe;
 /// </summary>
 internal sealed class FansPipeServer(Func<FanMessage, FanView> answer, TimeProvider time, string pipeName = FansPipeServer.Name, PipeSecurity? security = null)
 {
-    public const string Name = "thermi-fans";
+    public const string Name = FanDoor.PipeName;
 
     public const int MaxClients = 32;
 

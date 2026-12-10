@@ -97,6 +97,9 @@ internal sealed partial class MacMenus(OverlayParts parts, IReadOnlyList<Desktop
 
     public void OpenSize(int overlay) => parts.Window.OpenSize(overlay);
 
+    // A Mac's fans are listed read-only there, as thermi sets none.
+    public void OpenFans(int overlay, string? fan) => parts.Window.OpenFans(overlay, fan);
+
     // The service is the person's agent, which thermi register loads again where it is missing or unloaded, as Windows'
     // menu starts its service; launchd then starts it at the overlay's next read of its socket.
     public void Reach(MenuEntry entry, int overlay)

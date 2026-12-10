@@ -28,7 +28,8 @@ import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import { overlayOfRow, placeOf } from './places';
-import { overlaysPage, pageOf, processesKey, settingsKey } from './pages';
+import { fansKey, overlaysPage, pageOf, processesKey, settingsKey, shownTabs } from './pages';
+import { useFansTab } from './fansTab';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -36,6 +37,14 @@ const narrowQuery = matchMedia(`(max-width: ${foldsUnder - 0.02}px)`);
 const subscribeNarrow = (changed: () => void): (() => void) => {
   narrowQuery.addEventListener('change', changed);
   return () => narrowQuery.removeEventListener('change', changed);
+};
+
+// The pages a pick of the desktop goes to, past a row of the list.
+const pagePicked: Partial<Record<SelectHow, string>> = {
+  'processes-by-cpu': processesKey,
+  'processes-by-memory': processesKey,
+  about: settingsKey,
+  fans: fansKey,
 };
 
 function Window({ data }: { data: WindowData }) {
@@ -61,6 +70,7 @@ function Window({ data }: { data: WindowData }) {
   const [pointedRow, pointRow] = useState<string | null>(null);
   const [processes, askProcesses] = useState<{ sort: ProgramSort; asked: number }>({ sort: 'cpu', asked: 0 });
   const [aboutAsked, askAbout] = useState(0);
+  const { fresh, fans, askFan } = useFansTab(data, page);
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
   // The overlay "Start from a preset…" was chosen for, over the whole window as the welcome, and the row it goes back to.
@@ -179,17 +189,16 @@ function Window({ data }: { data: WindowData }) {
   });
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
-  // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
+  // A pill's click or "Processes…" goes to the busiest by its measure; "Fan speed…" to Fans, on a fan's value its row open.
   const pickOnDesktop = (overlay: number, item: string | null, how: SelectHow): void => {
-    if (how === 'processes-by-cpu' || how === 'processes-by-memory' || how === 'about') {
-      const key = how === 'about' ? settingsKey : processesKey;
+    const to = pagePicked[how];
+    if (to !== undefined) {
       if (how === 'about') {
         askAbout((before) => before + 1);
         setAboutFirst(true);
-      } else {
-        askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
-      }
-      select(key);
+      } else if (how === 'fans') askFan(item);
+      else askProcesses((before) => ({ sort: how === 'processes-by-cpu' ? 'cpu' : 'memory', asked: before.asked + 1 }));
+      select(to);
       closeList();
       focusTo('pane');
       return;
@@ -243,6 +252,8 @@ function Window({ data }: { data: WindowData }) {
       {...lookDrop((text) => news.api.importLook(overlayOfRow(data, listRow), text))}
     >
       <TitleRow
+        tabs={shownTabs(data.sensors)}
+        fresh={fresh}
         mark={data.view.mark}
         caption={data.status.caption}
         narrow={narrow}
@@ -313,6 +324,7 @@ function Window({ data }: { data: WindowData }) {
         labelAsked={labelAsked}
         onOverlayEdit={runOverlayEdit}
         processes={processes}
+        fans={fans}
         about={{ asked: aboutAsked, first: aboutFirst }}
       />
       <div className="t-announce" aria-live="polite">

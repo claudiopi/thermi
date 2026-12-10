@@ -62,6 +62,11 @@ public enum MenuEntry
     /// </summary>
     Busiest,
 
+    /// <summary>
+    /// "Fan speed…", where a fan reports: the settings window's Fans page, on a fan's own value that fan's row, opened.
+    /// </summary>
+    Fans,
+
     /// <summary>Above Exit while About would offer it: what the settings window's Restart to update does.</summary>
     RestartToUpdate,
 }
@@ -108,6 +113,7 @@ public static class Menus
 
         rows.Add(new MenuRow(MenuEntry.Settings, Default: back is null) { Starts = true });
         rows.Add(new MenuRow(MenuEntry.Busiest));
+        rows.AddRange(FansOf(state, null));
 
         if (overlays.Count == 1)
         {
@@ -159,7 +165,7 @@ public static class Menus
             [.. Problems(state, startSensors: false), .. undo],
             [.. edit, new MenuRow(MenuEntry.Settings, Default: on is null)],
             ChangeRows(config, overlay, on is not null && shows ? on : null, state, fromTray),
-            [.. copy, new MenuRow(MenuEntry.Busiest), .. reset],
+            [.. copy, new MenuRow(MenuEntry.Busiest), .. FansOf(state, on), .. reset],
             HideRows(config, overlay, state),
             [.. Updates(state), new MenuRow(MenuEntry.Exit)],
         ]);
@@ -178,6 +184,10 @@ public static class Menus
         ];
         return rows.Length == 0 ? rows : [rows[0] with { Starts = true }, .. rows.Skip(1)];
     }
+
+    // Only where a fan reports, as the window's Fans tab; on an item that reads a fan, its row.
+    private static MenuRow[] FansOf(MenuState state, string? item) =>
+        state.Fans ? [new MenuRow(MenuEntry.Fans) { Fan = item is null ? null : state.FanItems.GetValueOrDefault(item) }] : [];
 
     /// <summary>
     /// What "Edit" and "Separate" name: an item as the window's list says it; for "Separate" of a pill with several items,

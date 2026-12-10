@@ -33,6 +33,8 @@ internal sealed class TrayChoices(TrayParts parts, ILogger log) : IMenuHost
 
     public void OpenSize(int overlay) => parts.Actions.OpenSize(overlay);
 
+    public void OpenFans(int overlay, string? fan) => parts.Actions.OpenFans(overlay, fan);
+
     public void UndoGesture(int overlay) => parts.Overlays[overlay].UndoGesture();
 
     public void Separate(int overlay, string item) => parts.Overlays[overlay].Separate(item);

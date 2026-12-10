@@ -20,6 +20,9 @@ internal static class SensorFeed
     public static Task<SessionProcess> ServeAsync(OwnSession session, string tree, CancellationToken cancel) =>
         ServeRootAsync(session, Built.Tree(tree), cancel);
 
+    /// <summary>The snapshots <c>--dump</c> saved of <paramref name="tree"/>, a second each.</summary>
+    public static string Snapshots(string tree) => Built.Tree(tree) + ".json";
+
     /// <summary>
     /// Serves the first second of a recorded tree, every second the same: what thermi shows then never changes, so a test
     /// compares a whole screen, and a picture <c>thermi preview</c> paints of <see cref="Steady.Snapshot"/>. A test may change
