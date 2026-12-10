@@ -45,9 +45,10 @@ public static class MeterShapes
     /// A graph's track at <paramref name="x"/>, <paramref name="y"/>, and the last minute on it, newest at the right, as a
     /// run per level. A second is under a pixel wide, so the seconds of one level are one shape and one line: seconds drawn
     /// one by one blend at their shared edges into seams. A missing second breaks both, and a zero still shows the line, so
-    /// a gap never reads as a zero.
+    /// a gap never reads as a zero. A minute with no second read has no track either: an empty one reads as a dark box, as
+    /// a game's FPS while none is in front, whose item keeps its room.
     /// </summary>
-    public static (PixelRect Track, IReadOnlyList<GraphRun> Runs) Graph(IReadOnlyList<GraphPoint?> points, double x, double y, OverlayLook look, double scale)
+    public static (PixelRect? Track, IReadOnlyList<GraphRun> Runs) Graph(IReadOnlyList<GraphPoint?> points, double x, double y, OverlayLook look, double scale)
     {
         var (box, _, _) = Frame(x, y, PaintSizes.GraphWidth, look, scale);
         var line = PaintSizes.GraphLine * scale;
@@ -67,7 +68,7 @@ public static class MeterShapes
             second = next;
         }
 
-        return (box, runs);
+        return (runs.Count > 0 ? box : null, runs);
     }
 
     /// <summary>thermi's mark at its left middle: a small pill's outline, and the full meter inside it.</summary>

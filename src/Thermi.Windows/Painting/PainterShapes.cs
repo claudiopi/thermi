@@ -118,7 +118,11 @@ internal static class PainterShapes
         // Whole pixels then cover whole pixels, so the track's edges stay as sharp as the meter's.
         var offset = g.PixelOffsetMode;
         g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.FillRectangle(off, track.Rect());
+        if (track is { } drawn)
+        {
+            g.FillRectangle(off, drawn.Rect());
+        }
+
         foreach (var run in runs)
         {
             var color = Drawn(look.MeterColor(run.Level));

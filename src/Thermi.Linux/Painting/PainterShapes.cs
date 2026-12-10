@@ -121,9 +121,13 @@ internal static class PainterShapes
     public static void Graph(Cairo.Context cr, IReadOnlyList<GraphPoint?> points, OverlayLook look, double x, double y, double scale)
     {
         var (track, runs) = MeterShapes.Graph(points, x, y, look, scale);
-        cr.Rectangle(track.Left, track.Top, track.Width, track.Height);
-        Source(cr, look.Pills.MeterOff);
-        cr.Fill();
+        if (track is { } drawn)
+        {
+            cr.Rectangle(drawn.Left, drawn.Top, drawn.Width, drawn.Height);
+            Source(cr, look.Pills.MeterOff);
+            cr.Fill();
+        }
+
         foreach (var run in runs)
         {
             var color = look.MeterColor(run.Level);

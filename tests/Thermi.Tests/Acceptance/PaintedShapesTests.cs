@@ -15,11 +15,12 @@ public sealed class PaintedShapesTests
     private static readonly OverlayLook Look = OverlayLook.Of(new StyleConfig(), lightTaskbar: false);
 
     // Seconds as n normal, w warning, c critical and . missing; a run as its level, its seconds, and + when its line runs on
-    // to the next second's height.
-    [Theory] // Rows: levels that change, a missing second that breaks the run, and none
+    // to the next second's height. A graph with no second read draws no track either, as a game's FPS while none is in front.
+    [Theory] // Rows: levels that change, a missing second that breaks the run, none, and none read
     [InlineData("nnwc", "n2+ w1+ c1")]
     [InlineData("nn.n", "n2 n1")]
     [InlineData("", "")]
+    [InlineData("...", "")]
     public void AGraphIsARunForEachLevelBrokenByAMissingSecond(string seconds, string expected)
     {
         GraphPoint?[] points = [.. seconds.Select(second => second switch
@@ -32,7 +33,7 @@ public sealed class PaintedShapesTests
 
         var (track, runs) = MeterShapes.Graph(points, 0, 20, Look, 1);
 
-        Assert.True(track.Width > 0);
+        Assert.Equal(expected != "", track is { Width: > 0 });
         Assert.Equal(expected, string.Join(' ', runs.Select(run =>
         {
             var count = (run.Fill.Count - 2) / 2;
