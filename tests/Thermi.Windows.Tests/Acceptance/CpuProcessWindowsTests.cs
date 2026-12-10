@@ -253,6 +253,37 @@ public sealed class CpuProcessWindowsTests
                 : each.Said[each.Said.IndexOf("ended with", StringComparison.Ordinal)..each.Said.IndexOf('.', StringComparison.Ordinal)])));
     }
 
+    // The host on the fake clock: its child retired with the last read, which exits a second after its pipe closed, as a
+    // read begins again: that first read waits for the next child's first line, not for none and not for its own wait.
+    [Fact]
+    public async Task AFirstReadWaitsForTheChildAfterOneExiting()
+    {
+        var clock = new FakeTimeProvider();
+        var children = new List<(FakeChild Child, Action<IChild, ChildLine> Line)>();
+        IChild Start(Action<IChild, ChildLine> line, Action<IChild> dropped)
+        {
+            var child = new FakeChild(children.Count + 1, "exiting", clock);
+            children.Add((child, line));
+            return child;
+        }
+
+        using var host = new ChildHost(clock, ChildCommand.Cpu, Start, new ChildLogs(_ => { }, _ => { }, (_, _, _) => { }));
+        _ = host.BeginAsync();
+        children[0].Line(children[0].Child, Fresh(clock));
+        host.End();
+        for (var second = 0; second < 300 && !children[0].Child.Closed; second++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        var read = host.BeginAsync();
+        Assert.False(read.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        children[^1].Line(children[^1].Child, Fresh(clock));
+        await read.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        Assert.Equal(2, children.Count);
+    }
+
     // The host's own library, unelevated, and a dump of this PC: only the dump lists the CPU, and the host pinned nothing.
     [Fact]
     public async Task TheHostOpensNoCpuOfItsOwn()
@@ -305,26 +336,28 @@ public sealed class CpuProcessWindowsTests
             Read = new Dictionary<string, long>(StringComparer.Ordinal) { ["/intelcpu/0"] = clock.GetTimestamp() },
         };
 
-    // Exits as it is ended; as one held in a driver's call, only 400 s after, with a fault; or, stuck, on its own past
-    // its read limit, as the CPU's child ends itself.
+    // Exits as it is ended; as one held in a driver's call, only 400 s after, with a fault; stuck, on its own past its
+    // read limit, as the CPU's child ends itself; or, exiting, a second after its pipe closed, at its next line.
     private sealed class FakeChild(int id, string kind, FakeTimeProvider clock) : IChild
     {
         private readonly long _started = clock.GetTimestamp();
         private long? _ended;
+        private long? _closed;
 
         public int Id { get; } = id;
+
+        public bool Closed => _closed is not null;
 
         public int? Exit => kind switch
         {
             "stuck" when clock.GetElapsedTime(_started) >= TimeSpan.FromSeconds(61) => ChildExits.Stuck,
+            "exiting" when _closed is { } closed && clock.GetElapsedTime(closed) >= TimeSpan.FromSeconds(1) => ChildExits.Ended,
             _ when _ended is null => null,
             "held" => clock.GetElapsedTime(_ended.Value) >= TimeSpan.FromSeconds(400) ? unchecked((int)0xC0000005) : null,
             _ => ChildExits.Ended,
         };
 
-        public void Close()
-        {
-        }
+        public void Close() => _closed ??= clock.GetTimestamp();
 
         public void Kill() => _ended ??= clock.GetTimestamp();
 
