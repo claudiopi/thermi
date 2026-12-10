@@ -5,8 +5,9 @@ using Thermi.Sensors.Windows.Fans.Board;
 namespace Thermi.Sensors.Windows.Fans;
 
 /// <summary>
-/// "Calibrate fans": each offered header, one at a time, by Core's <see cref="FanCalibration"/>, marked held before its
-/// first write as any other; the other held fans never fall meanwhile, and a Gigabyte board's headers are all held with it.
+/// "Calibrate fans": each offered header, and each GPU's cooler whose duty has to read back before it is offered, one at
+/// a time, by Core's <see cref="FanCalibration"/>, marked held before its first write as any other; the other held fans
+/// never fall meanwhile, and a Gigabyte board's headers are all held with it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -57,9 +58,10 @@ internal sealed partial class FanControl
         }
 
         parts.Write(FanSwitch.Calibrated, asked);
-        _calibrations.Ask(_board!.Headers
+        _calibrations.Ask((_board?.Headers ?? [])
             .Where(header => _offers[header.Control].Offered && !_crashed.Contains(header.Control))
-            .Select(header => header.Control));
+            .Select(header => header.Control)
+            .Concat(UncheckedCoolers()));
     }
 
     // The rules' decisions with the calibrating header's duty in its place, the next header started on a snapshot that lets it.
@@ -81,9 +83,10 @@ internal sealed partial class FanControl
 
     private FanCalibration Start(string control, Snapshot snapshot)
     {
-        var header = _board!.Headers.First(each => each.Control == control);
-        var pump = _file.Find(control)?.Calibration?.Pump == true || FanCalibration.NamedPump(header.Name);
-        return new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board.Name };
+        var name = _board?.Headers.FirstOrDefault(each => each.Control == control)?.Name
+            ?? parts.Coolers?.Coolers.FirstOrDefault(cooler => cooler.Control == control)?.Name;
+        var pump = _file.Find(control)?.Calibration?.Pump == true || (name is not null && FanCalibration.NamedPump(name));
+        return new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board?.Name };
     }
 
     private void Calibrated(FanCalibrationEnd ended)

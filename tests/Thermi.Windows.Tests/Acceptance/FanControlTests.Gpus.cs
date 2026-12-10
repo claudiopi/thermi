@@ -25,18 +25,26 @@ public sealed partial class FanControlTests
     // minimum; 0 % hands it to the card's own mode, its mark cleared once the child's line says so; then, held at 60 %:
     // silent, the host writes nothing for 5 s, and the child hands it back to its card and ends; replaced, the old child
     // keeps it as it is until it exits, and only then does its successor write; died, a give-back child hands it back at
-    // once, the rest holding the next child back, and after the host's own death the restarted service does the same.
+    // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
+    // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
     [InlineData("died")]
+    [InlineData("amd")]
     public void TheGpusFansGoBackToTheirCard(string row)
     {
         using var pc = Pc.Intel();
-        using var gpus = new GpusChild(pc.Time);
+        using var gpus = new GpusChild(pc.Time, row == "amd" ? "GpuAmd" : "GpuNvidia");
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+        if (row == "amd")
+        {
+            Checked(pc, gpus);
+            return;
+        }
+
         Cooler(pc, 20);
         pc.Seconds(3);
         gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: NvidiaCard.Minimum });
@@ -110,6 +118,22 @@ public sealed partial class FanControlTests
         Assert.True(gpus.Last.GivesBack);
         pc.Seconds(1);
         Assert.Null(Mark(pc));
+    }
+
+    // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, then held.
+    private static void Checked(Pc pc, GpusChild gpus)
+    {
+        Cooler(pc, 60);
+        pc.Seconds(3);
+        Assert.Equal(0, gpus.Card.Sets);
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
+        for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
+        {
+            pc.Seconds(1);
+        }
+
+        Assert.NotNull(pc.Store.Read()!.Find(GpuControl)?.Calibration?.Fan);
+        Held(pc, gpus, 60);
     }
 
     private static void Held(Pc pc, GpusChild gpus, double duty)
@@ -216,9 +240,11 @@ public sealed partial class FanControlTests
         private readonly FakeTimeProvider _time;
         private readonly List<Child> _children = [];
 
-        public GpusChild(FakeTimeProvider time)
+        private readonly string _kind;
+
+        public GpusChild(FakeTimeProvider time, string kind)
         {
-            _time = time;
+            (_time, _kind) = (time, kind);
             Host = NewHost();
             _ = Host.BeginAsync();
             Last.Line();
@@ -280,7 +306,7 @@ public sealed partial class FanControlTests
 
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
-            var offer = new CoolerOffer(GpuControl, "GPU Fan", "GpuNvidia", NvidiaCard.Minimum);
+            var offer = new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum);
             _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack));
             return Last;
         }

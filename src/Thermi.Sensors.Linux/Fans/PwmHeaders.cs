@@ -26,9 +26,10 @@ internal sealed record PwmHeader(string Control, string Folder, string Device, s
 }
 
 /// <summary>
-/// The board's fan headers <c>hwmon</c> holds, each offered as Core's allow list says of its chip's driver, its module's
-/// taint and parameters and the kernel's command line; a header with no <c>pwmN_enable</c> has no mode to give back, and
-/// is never set. A laptop's are never offered.
+/// The board's fan headers <c>hwmon</c> holds, and an AMD card's <c>pwm1</c>, each offered as Core's allow list says of its
+/// chip's driver, its module's taint and parameters and the kernel's command line; a header with no <c>pwmN_enable</c> has
+/// no mode to give back, and is never set. A laptop's are never offered. As every header, a card's is held only once a
+/// calibration saw its fan follow, which amdgpu's from RX 7000 on never does.
 /// </summary>
 internal static class PwmHeaders
 {
@@ -40,7 +41,8 @@ internal static class PwmHeaders
         var laptop = Portable.Contains(kernel.Read("/sys/class/dmi/id/chassis_type")?.Trim() ?? "");
         var command = kernel.Read("/proc/cmdline")?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         var headers = new List<PwmHeader>();
-        foreach (var chip in Hwmon.Find(kernel).Where(chip => chip.Kind is ChipKind.SuperIO or ChipKind.EmbeddedController or ChipKind.Motherboard))
+        var kinds = new[] { ChipKind.SuperIO, ChipKind.EmbeddedController, ChipKind.Motherboard, ChipKind.GpuAmd };
+        foreach (var chip in Hwmon.Find(kernel).Where(chip => kinds.Contains(chip.Kind)))
         {
             var controls = chip.Inputs.Where(input => input.Type == "Control").ToList();
             if (controls.Count == 0)
@@ -57,10 +59,12 @@ internal static class PwmHeaders
                 Taint = driver is null ? null : kernel.Read($"/sys/module/{driver}/taint")?.Trim(),
                 Options = [.. Parameters(kernel, driver), .. command],
             });
+            // An AMD card's sensors are named by its card, as the snapshot names them, and a board chip's by the chip.
+            var prefix = chip.Kind == ChipKind.GpuAmd ? "/gpu-amd" : $"/{chip.Name}";
             headers.AddRange(controls
                 .Where(input => kernel.Read($"{folder}/pwm{input.Index + 1}_enable") is not null)
                 .Select(input => new PwmHeader(
-                    string.Create(CultureInfo.InvariantCulture, $"/{chip.Name}/{chip.Device}/control/{input.Index}"),
+                    string.Create(CultureInfo.InvariantCulture, $"{prefix}/{chip.Device}/control/{input.Index}"),
                     folder,
                     chip.Device,
                     chip.Name,

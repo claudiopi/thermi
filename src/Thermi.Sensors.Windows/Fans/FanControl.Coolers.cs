@@ -23,22 +23,34 @@ internal sealed partial class FanControl
     private bool _coolerBack;
 
     // Each step runs the coolers the child offered as it began, and the door takes a choice for one it offers now; one held
-    // that no child offers now, as its child died, still runs, so the rules find its card reading nothing and send it back.
+    // that no child offers now, as its child died, still runs, so the rules find its card reading nothing and send it back;
+    // and one a calibration checks, as only the calibration's duty sets it.
     private IEnumerable<FanSetup> CoolerSetups(bool on, bool full)
     {
-        var offered = OfferedCoolers();
+        var calibrating = _calibrations.Current?.Control;
+        List<CoolerOffer> offered = [.. (parts.Coolers?.Coolers ?? []).Where(cooler => cooler.Control == calibrating || CoolerOffer(cooler).Offered)];
         var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
         _coolerOffers = [.. offered, .. gone];
-        return _coolerOffers.Select(cooler =>
+        return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
             FanSetup.Of(_file.Find(cooler.Control) ?? new FanEntry(cooler.Control), on, null, null, full, cooler.Minimum));
     }
 
     private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
 
+    // A cooler whose duty has to read back, as AMD's through Overdrive 5, is offered once a calibration saw its fan follow.
     private FanOffer CoolerOffer(CoolerOffer cooler) =>
-        FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name) { Library = parts.Library });
+        FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name)
+        {
+            Library = parts.Library,
+            ReadBack = _file.Find(cooler.Control)?.Calibration is { Fan: not null },
+        });
 
-    private bool IsCooler(string control) => _coolers.ContainsKey(control) || _coolerOffers.Any(cooler => cooler.Control == control);
+    // The coolers a calibration checks before they are offered.
+    private IEnumerable<string> UncheckedCoolers() =>
+        (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Refusal == FanRefusal.IgnoresItsDuty).Select(cooler => cooler.Control);
+
+    private bool IsCooler(string control) =>
+        _coolers.ContainsKey(control) || _coolerOffers.Concat(parts.Coolers?.Coolers ?? []).Any(cooler => cooler.Control == control);
 
     private void ApplyCooler(FanDecision decision)
     {
