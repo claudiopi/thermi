@@ -1,6 +1,5 @@
 extern alias sensors;
 
-using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
@@ -27,7 +26,8 @@ public sealed partial class FanControlTests
     // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
     // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow, and a death hands it
     // back through it, even where the give-back child's ADLX has not answered yet, or now tunes the card; held, a restart
-    // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
+    // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration,
+    // refused, its reason a driver's update where the driver's ADLX is too old to set it, which waits for that calibration.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
@@ -42,7 +42,7 @@ public sealed partial class FanControlTests
         using var gpus = new GpusChild(
             pc.Time,
             row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia",
-            row is "amd" or "amd adlx down" ? new AdlxCard { Tunes = false } : null);
+            row is "amd" or "amd adlx down" or "amd no fan" ? new AdlxCard { Tunes = false } : null);
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
@@ -168,6 +168,7 @@ public sealed partial class FanControlTests
         }
 
         gpus.Deaf = row == "amd no fan";
+        gpus.Adlx?.News.State(AdlxSaying.TooOld, "1.3");
         var calibration = CalibrationOf(pc, gpus);
         Assert.NotNull(calibration);
         if (gpus.Deaf)
@@ -176,6 +177,7 @@ public sealed partial class FanControlTests
             Cooler(pc, 60);
             Steps(pc, gpus, 3);
             gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
+            Assert.Equal(FanRefusal.AdlxTooOld, Viewed(pc).Refusal);
             return;
         }
 
@@ -260,40 +262,6 @@ public sealed partial class FanControlTests
         public void Dispose() => _changed.Dispose();
     }
 
-    /// <summary>A process's handle on the card, through the library's control: nothing once the process is gone.</summary>
-    private sealed class CardControl(NvidiaCard card) : IControl
-    {
-        public bool Gone { get; set; }
-
-        public ControlMode ControlMode => card.Manual ? ControlMode.Software : ControlMode.Default;
-
-        public Identifier Identifier => throw new NotSupportedException();
-
-        public float MaxSoftwareValue => 100;
-
-        public float MinSoftwareValue => (float)NvidiaCard.Minimum;
-
-        public ISensor Sensor => throw new NotSupportedException();
-
-        public float SoftwareValue => (float)card.Duty;
-
-        public void SetDefault()
-        {
-            if (!Gone)
-            {
-                card.Default();
-            }
-        }
-
-        public void SetSoftware(float value)
-        {
-            if (!Gone)
-            {
-                card.Set(value);
-            }
-        }
-    }
-
     /// <summary>
     /// The host's GPUs' children, in the test's own process: the host's <see cref="ChildHost"/>, and children that each write
     /// a line offering the card's cooler at each of the service's reads, and read the coolers' duties through
@@ -321,6 +289,9 @@ public sealed partial class FanControlTests
 
         /// <summary>ADLX's card, where the PC has ADLX.</summary>
         public AdlxCard? Adlx { get; }
+
+        /// <summary>Cards beside it, by control and kind, which the children started from then on offer too.</summary>
+        public List<(string Control, string Kind, NvidiaCard Card)> Beside { get; } = [];
 
         /// <summary>Whether the next give-back child crashes as it opens, before its first line.</summary>
         public bool GiveBackDies { get; set; }
@@ -352,6 +323,11 @@ public sealed partial class FanControlTests
 
             Host.End();
             (read[GpuControl], read[GpuFan]) = (Card.Manual ? Card.Duty : 0, Deaf ? 1500 : Card.Manual ? 30 * Card.Duty : 0);
+            foreach (var (control, _, card) in Beside)
+            {
+                var fan = control.Replace("/control/", "/fan/", StringComparison.Ordinal);
+                (read[control], read[fan]) = (card.Manual ? card.Duty : 0, card.Manual ? 30 * card.Duty : 0);
+            }
         }
 
         /// <summary>The service's process dies, its children with it in their job; then Windows starts the service again.</summary>
@@ -371,6 +347,7 @@ public sealed partial class FanControlTests
             Host.Dispose();
             _children.ForEach(child => child.Dispose());
             Card.Dispose();
+            Beside.ForEach(each => each.Card.Dispose());
         }
 
         private ChildHost NewHost() =>
@@ -383,8 +360,11 @@ public sealed partial class FanControlTests
 
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
-            var offer = new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum);
-            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack, Adlx));
+            List<CoolerControl> coolers = [new(new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum), new CardControl(Card))];
+            coolers.AddRange(Beside.Select(each =>
+                new CoolerControl(new CoolerOffer(each.Control, "GPU Fan", each.Kind, NvidiaCard.Minimum), new CardControl(each.Card))));
+
+            _children.Add(new Child(_time, coolers, line, givesBack, Adlx));
             if (givesBack && GiveBackDies)
             {
                 GiveBackDies = false;

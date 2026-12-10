@@ -71,7 +71,7 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
     {
         foreach (var card in adlx.Cards())
         {
-            var offer = new CoolerOffer(card.Control, card.Name, Kind, card.Ranges.MinSpeed) { AsksYes = true };
+            var offer = new CoolerOffer(card.Control, card.Name, Kind, card.Ranges.MinSpeed) { AsksYes = true, Factory = card.AutoTuning };
             if (!_find.Contains(card.Control) || _held.ContainsKey(card.Control))
             {
                 yield return offer;
@@ -101,6 +101,12 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
         {
             if (line.Duties.TryGetValue(card.Control, out var duty) && line.Found?.ContainsKey(card.Control) == true)
             {
+                // A card whose way back waited, as for a sign-in, gets what was found back before thermi's curve again.
+                if (_returning.Contains(card.Control) && !Back(card))
+                {
+                    continue;
+                }
+
                 if (_returning.Remove(card.Control))
                 {
                     _held[card.Control] = null;

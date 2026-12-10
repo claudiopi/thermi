@@ -5,6 +5,7 @@ import { useText } from '../texts/Texts';
 import { FanAdvanced } from './FanAdvanced';
 import { FanCurve } from './FanCurve';
 import { choicesOf, saysOf } from './fanWords';
+import { asks, holds, useFanAsk } from './useFanAsk';
 
 export interface FanLineProps {
   row: FanRow;
@@ -13,6 +14,8 @@ export interface FanLineProps {
   onChoice: (choice: FanChoice | null) => void;
   onPump: () => void;
   onCalibrate: () => void;
+  /** The person's yes to thermi's first curve on an AMD card, which the row asks for before its choice goes. */
+  onAgree?: () => void;
   /** Whether the row opens as it shows, brought into view, as "Fan speed…" on its value asks. */
   opened?: boolean;
 }
@@ -58,7 +61,7 @@ function FanOpen({ id, row, view, onChoice, onPump, onCalibrate }: FanLineProps 
 
 /** A fan's row: its name and what it does, its speed, its drop-down, and the arrow that opens its curve and options. */
 export function FanLine(props: FanLineProps) {
-  const { row, view, onChoice, opened = false } = props;
+  const { row, view, opened = false } = props;
   const t = useText();
   const id = useId();
   // Only a row with an arrow opens: one a person may set, or one stalled.
@@ -68,6 +71,9 @@ export function FanLine(props: FanLineProps) {
     if (opened) line.current?.scrollIntoView({ block: 'nearest' });
   }, [opened]);
   const [dropping, setDropping] = useState<FanChoice | null | undefined>(undefined);
+  const [ask, asking] = useFanAsk(() => props.onAgree?.());
+  const onChoice = (choice: FanChoice | null): void =>
+    ask(asks(row) && holds(choice, view.all) ? [row] : [], () => props.onChoice(choice), () => undefined);
   const says = saysOf(row, view);
   const ownShape = row.own && (row.mode === 'curve' || row.mode === 'fixed');
   const chosen = (value: string): void => {
@@ -111,7 +117,7 @@ export function FanLine(props: FanLineProps) {
           />
         )}
       </div>
-      {open && <FanOpen {...props} id={id} />}
+      {open && <FanOpen {...props} onChoice={onChoice} id={id} />}
       <Dialog
         open={dropping !== undefined}
         title={t('FanText.DropTitle', row.name)}
@@ -126,6 +132,7 @@ export function FanLine(props: FanLineProps) {
       >
         {t('FanText.DropText')}
       </Dialog>
+      {asking}
     </div>
   );
 }

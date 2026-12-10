@@ -141,6 +141,9 @@ public interface IWindowBridge
     /// <summary>Marks a fan a pump, which only a calibration unmarks.</summary>
     Task<Fans.Page.FansPageView> MarkPump(string fan);
 
+    /// <summary>The person's yes to thermi's first curve on an AMD card, which the page asks first and no agent may give.</summary>
+    Task<Fans.Page.FansPageView> AgreeFan(string fan);
+
     /// <summary>"Give control back to the board": tries again to give a Gigabyte board's fans back after a crash.</summary>
     Task<Fans.Page.FansPageView> GiveFansBack();
 

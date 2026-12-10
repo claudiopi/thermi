@@ -42,6 +42,16 @@ public sealed record FanView(bool On)
     }
 }
 
+/// <summary>What thermi's first curve on an AMD card changes in AMD Software.</summary>
+public enum FanAsk
+{
+    /// <summary>AMD Software shows the card's tuning as Custom.</summary>
+    Custom,
+
+    /// <summary>AMD Software's automatic tuning is on: every tuning of the card goes back to its factory values once.</summary>
+    Factory,
+}
+
 /// <summary>
 /// A fan as a read answers it: its control's id and name, its speed and duty now, its choice and the curve it runs, its
 /// floor and where it stands, its stall's mark, and why it is not offered, where it is not.
@@ -77,6 +87,12 @@ public sealed record FanViewFan(string Id, string Name)
 
     /// <summary>Why thermi does not set it, or null where it may.</summary>
     public FanRefusal? Refusal { get; init; }
+
+    /// <summary>
+    /// What the person's yes, which no agent may give, changes in AMD Software before thermi first holds a card ADLX tunes;
+    /// null where nothing is asked (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+    /// </summary>
+    public FanAsk? Ask { get; init; }
 
     /// <summary>
     /// A fan as each OS's service answers it: what <c>fans.json</c> keeps of it, whether it is offered, its speed and duty in

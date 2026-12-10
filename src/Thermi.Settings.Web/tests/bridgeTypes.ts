@@ -170,7 +170,7 @@ export interface FakeState {
 /** A call of the page that changes what the C# side holds, as the bridge's wire carries it. */
 export interface OracleCall {
   method: 'edit' | 'gesture' | 'undo' | 'redo' | 'tipsSeen' | 'saveLook' | 'renameLook' | 'deleteLook' | 'importLook'
-    | 'fansSeen' | 'fans' | 'setFan' | 'markPump' | 'giveFansBack' | 'switchFans';
+    | 'fansSeen' | 'fans' | 'setFan' | 'markPump' | 'agreeFan' | 'giveFansBack' | 'switchFans';
   args: unknown[];
 }
 
@@ -234,7 +234,7 @@ export interface OracleStart {
 }
 
 /** A scene of the fans the oracle's fake service starts from, as Thermi.Windows.Tests' `OracleFans` builds it. */
-export type FansScene = 'off' | 'program' | 'crash' | 'balanced' | 'calibrating' | 'mac';
+export type FansScene = 'off' | 'program' | 'crash' | 'balanced' | 'calibrating' | 'mac' | 'amd';
 
 interface FakeControl {
   state: FakeState;

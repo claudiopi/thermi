@@ -91,6 +91,7 @@ internal sealed partial class ChildHost
         foreach (var said in line.Adlx)
         {
             Log(_logs.Logger, said);
+            _adlxTooOld |= said.Said == AdlxSaying.TooOld;
         }
     }
 

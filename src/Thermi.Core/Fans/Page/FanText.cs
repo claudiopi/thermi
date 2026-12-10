@@ -93,6 +93,21 @@ public enum FanText
     /// <summary>The question's action that keeps it.</summary>
     Keep,
 
+    /// <summary>Asked before thermi first sets an AMD card's fan; {0} names the fan.</summary>
+    AskTitle,
+
+    /// <summary>The question's text where AMD Software's automatic tuning is on.</summary>
+    AskFactory,
+
+    /// <summary>The question's text elsewhere.</summary>
+    AskCustom,
+
+    /// <summary>The question's action that lets thermi set it.</summary>
+    AskYes,
+
+    /// <summary>A fan's line while its choice waits for that yes, kept, as a card that follows All fans does.</summary>
+    AskLine,
+
     /// <summary>The drop-down's name for a screen reader; {0} names the fan.</summary>
     FanSpeed,
 

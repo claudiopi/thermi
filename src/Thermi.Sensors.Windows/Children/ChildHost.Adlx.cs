@@ -16,6 +16,19 @@ internal sealed partial class ChildHost
     private IReadOnlyList<string> _find = [];
     private IReadOnlyDictionary<string, CardFans> _found = new Dictionary<string, CardFans>(StringComparer.Ordinal);
     private IReadOnlySet<string> _overdrive = new HashSet<string>(StringComparer.Ordinal);
+    private bool _adlxTooOld;
+
+    /// <summary>Whether a GPUs' child said the driver's ADLX is older than 1.4, which an AMD card from RX 6000 on needs.</summary>
+    public bool AdlxTooOld
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _adlxTooOld;
+            }
+        }
+    }
 
     /// <summary>The cards ADLX tunes the child read let go of, writing nothing, as another program set their curve.</summary>
     public IReadOnlyList<string> Taken

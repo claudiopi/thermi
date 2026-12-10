@@ -141,6 +141,7 @@ public static class FansPage
             State = fan.State,
             Pump = fan.Pump,
             Stalled = fan.Stalled,
+            Ask = fan.Ask,
             Settable = answer.On && answer.Program is null && fan.Floor is not null && !fan.Stalled && fan.State != FanState.NoWayBack,
         };
     }

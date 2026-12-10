@@ -142,4 +142,7 @@ public sealed record FanRow(string Id, string Name)
 
     /// <summary>Whether a person may choose for it now: control on, no fan program, offered, calibrated and trusted.</summary>
     public bool Settable { get; init; }
+
+    /// <summary>What the person's yes changes in AMD Software before thermi first sets this card's fan; null where nothing is asked.</summary>
+    public FanAsk? Ask { get; init; }
 }
