@@ -21,14 +21,18 @@ internal sealed record PwmHeader(string Control, string Folder, string Device, s
 
     public string Enable => string.Create(CultureInfo.InvariantCulture, $"{Folder}/pwm{Index}_enable");
 
+    /// <summary>Whether it is an AMD card's fan rather than a board's.</summary>
+    public bool Card => Control.StartsWith("/gpu-", StringComparison.Ordinal);
+
     /// <summary>Whether it is the header a mark found its mode on: the same chip's device and name, and the same number.</summary>
     public bool Is(FoundMode found) => found.Device == Device && found.Name == Chip && found.Index == Index;
 }
 
 /// <summary>
-/// The board's fan headers <c>hwmon</c> holds, each offered as Core's allow list says of its chip's driver, its module's
-/// taint and parameters and the kernel's command line; a header with no <c>pwmN_enable</c> has no mode to give back, and
-/// is never set. A laptop's are never offered.
+/// The board's fan headers <c>hwmon</c> holds, and an AMD card's <c>pwm1</c>, each offered as Core's allow list says of its
+/// chip's driver, its module's taint and parameters and the kernel's command line; a header with no <c>pwmN_enable</c> has
+/// no mode to give back, and is never set. A laptop's are never offered. As every header, a card's is held only once a
+/// calibration saw its fan follow, which amdgpu's from RX 7000 on never does.
 /// </summary>
 internal static class PwmHeaders
 {
@@ -40,7 +44,8 @@ internal static class PwmHeaders
         var laptop = Portable.Contains(kernel.Read("/sys/class/dmi/id/chassis_type")?.Trim() ?? "");
         var command = kernel.Read("/proc/cmdline")?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         var headers = new List<PwmHeader>();
-        foreach (var chip in Hwmon.Find(kernel).Where(chip => chip.Kind is ChipKind.SuperIO or ChipKind.EmbeddedController or ChipKind.Motherboard))
+        var kinds = new[] { ChipKind.SuperIO, ChipKind.EmbeddedController, ChipKind.Motherboard, ChipKind.GpuAmd };
+        foreach (var chip in Hwmon.Find(kernel).Where(chip => kinds.Contains(chip.Kind)))
         {
             var controls = chip.Inputs.Where(input => input.Type == "Control").ToList();
             if (controls.Count == 0)
@@ -57,17 +62,19 @@ internal static class PwmHeaders
                 Taint = driver is null ? null : kernel.Read($"/sys/module/{driver}/taint")?.Trim(),
                 Options = [.. Parameters(kernel, driver), .. command],
             });
+            // An AMD card's sensors are named by its card, as the snapshot names them, and a board chip's by the chip.
+            var prefix = chip.Kind == ChipKind.GpuAmd ? "/gpu-amd" : $"/{chip.Name}";
             headers.AddRange(controls
                 .Where(input => kernel.Read($"{folder}/pwm{input.Index + 1}_enable") is not null)
                 .Select(input => new PwmHeader(
-                    string.Create(CultureInfo.InvariantCulture, $"/{chip.Name}/{chip.Device}/control/{input.Index}"),
+                    string.Create(CultureInfo.InvariantCulture, $"{prefix}/{chip.Device}/control/{input.Index}"),
                     folder,
                     chip.Device,
                     chip.Name,
                     input.Index + 1,
                     input.Name)
                 {
-                    Hardware = ChipKinds.NameOf(chip.Name),
+                    Hardware = chip.Kind == ChipKind.GpuAmd ? GpuReader.CardName(kernel, $"{folder}/device", "GpuAmd") : ChipKinds.NameOf(chip.Name),
                     Offer = offer,
                 }));
         }
@@ -88,6 +95,13 @@ internal static class PwmHeaders
         Number(kernel.Read(header.Enable)) is { } enable && Number(kernel.Read(header.Pwm)) is { } pwm
             ? new FoundMode(header.Device, header.Chip, header.Index, enable, pwm)
             : null;
+
+    /// <summary>
+    /// Where nothing tells a fan's way back: a board's header at 100 %, and an AMD card on its own curve, <c>pwm1_enable</c> 2,
+    /// as RX 7000 ignores a manual duty.
+    /// </summary>
+    public static bool Safe(IKernel kernel, PwmHeader header) =>
+        header.Card ? There(kernel, header) && kernel.Write(header.Enable, Text(2)) : Set(kernel, header, 100, manual: false);
 
     /// <summary>
     /// Sets a header to a duty in percent, in its manual mode; false where the chip refused either write, or its folder is

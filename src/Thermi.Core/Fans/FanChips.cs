@@ -141,6 +141,7 @@ public sealed class FanChips
         new(HostOs.Linux, "GpuNvidia") { Never = FanRefusal.NvidiaOnLinux },
         new(HostOs.Linux, "nct6775"),
         new(HostOs.Linux, "it87") { Exclusive = true },
+        new(HostOs.Linux, "amdgpu"),
     ]);
 
     /// <summary>An OS's entries, in the order they decide.</summary>

@@ -339,6 +339,12 @@ public sealed class FanFinder
             .Where(named => named.Sensor.Type == nameof(SensorKind.Fan) && !SensorMap.IsGpu(named.Sensor))
             .ToDictionary(named => named.Id, named => new Reading(SensorKind.Fan, named.Sensor.Value).Usable, StringComparer.Ordinal);
 
+    // A GPU's own fans, by its device's id, as /gpu-amd/0/.
+    internal static Dictionary<string, double?> CardFans(Snapshot snapshot, string card) =>
+        SensorMap.Named(snapshot)
+            .Where(named => named.Sensor.Type == nameof(SensorKind.Fan) && named.Id.StartsWith(card, StringComparison.Ordinal))
+            .ToDictionary(named => named.Id, named => new Reading(SensorKind.Fan, named.Sensor.Value).Usable, StringComparer.Ordinal);
+
     private sealed record Rise(string Fan, double Rpm, double Before);
 
     private sealed record Sample(long At, double? Load, double? Temperature, double? Power, IReadOnlyDictionary<string, double?> Fans)

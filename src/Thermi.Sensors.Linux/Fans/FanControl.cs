@@ -239,7 +239,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         }
         else if (read is null)
         {
-            parts.Say($"{store.Path} cannot be read, so every fan thermi may set runs at 100 %.");
+            parts.Say($"{store.Path} cannot be read, so every fan thermi may set runs at 100 %, and an AMD card on its own curve.");
         }
 
         return read;
