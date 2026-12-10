@@ -7,7 +7,7 @@ namespace Thermi.Core.Updates.Choice;
 /// <c>updates.json</c> in the settings folder, which the window writes whole and the notice only reads
 /// (docs/adr/0042-one-switch-turns-updates-on-and-off.md). On unless it says false.
 /// </summary>
-public static class NoticeChoice
+public static class UpdatesFile
 {
     public const string FileName = "updates.json";
 

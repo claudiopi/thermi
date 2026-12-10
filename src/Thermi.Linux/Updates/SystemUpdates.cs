@@ -10,10 +10,10 @@ namespace Thermi.Linux.Updates;
 /// General's updates switch and channel on Linux (docs/adr/0042-one-switch-turns-updates-on-and-off.md): read from thermi's
 /// repository file, and changed by <c>thermi-sensors updates</c> as root, behind pkexec's one prompt under the polkit action
 /// the package ships; thermi itself never runs as root. With no repository, in a build that tells of releases, the switch
-/// holds the notice of a new version alone, in the person's own file, written with no prompt. Tests give a tree of their
-/// own as <paramref name="root"/>, and a pkexec and a notice's file of their own.
+/// holds the notice of a new version alone, in the person's own file, written with no prompt through
+/// <see cref="NoticeFile"/>. Tests give a tree of their own as <paramref name="root"/>, and a pkexec of their own.
 /// </summary>
-internal sealed partial class SystemUpdates(ILogger log, string root = "", string pkexec = SystemUpdates.Pkexec, NoticeFile? notice = null)
+internal sealed partial class SystemUpdates(ILogger log, string root = "", string pkexec = SystemUpdates.Pkexec)
 {
     public const string Pkexec = "/usr/bin/pkexec";
 
@@ -25,10 +25,8 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
     private const int NotAuthorized = 127;
     private const string NoAgentFound = "No authentication agent found";
 
-    private readonly NoticeFile _notice = notice ?? NoticeFile.OfPerson;
-
     public UpdatesSwitch Switch() => UpdatesSwitch.OnLinux(
-        Text(RepositoryFile.AptPath), Text(RepositoryFile.DnfPath), LinuxAbout.FromAur(root), ReleaseAsk.Tells, _notice.On());
+        Text(RepositoryFile.AptPath), Text(RepositoryFile.DnfPath), LinuxAbout.FromAur(root), ReleaseAsk.Tells, NoticeFile.OfPerson.On());
 
     /// <summary>
     /// Turns thermi's repository on or off, or where the switch holds only the notice of a new version, the person's own
@@ -38,7 +36,7 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
     {
         { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
         var shown when shown.On == on => Task.FromResult(UpdatesChange.Done),
-        { NoticeOnly: true } => Task.FromResult(WriteNotice(on)),
+        { NoticeOnly: true } => WriteNoticeAsync(on),
         _ => ChangeAsync(on ? "on" : "off"),
     };
 
@@ -75,11 +73,11 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
         return change;
     }
 
-    private UpdatesChange WriteNotice(bool on)
+    private async Task<UpdatesChange> WriteNoticeAsync(bool on)
     {
         try
         {
-            _notice.Write(on);
+            await NoticeFile.OfPerson.WriteAsync(on, log, CancellationToken.None);
             return UpdatesChange.Done;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

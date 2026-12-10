@@ -30,7 +30,7 @@ namespace Thermi.Linux.Agents;
 /// which only reads, and what a report gathers through <see cref="LinuxReport"/>. It asks only
 /// through Gio, never GTK, so it answers with the sensors' package alone and over SSH, where there is no display.
 /// </summary>
-internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
+internal sealed partial class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment
 {
     /// <summary>The GNOME Shell extension that shows the overlay on GNOME.</summary>
     public const string Extension = "thermi@claudiopi.github.io";
@@ -130,7 +130,19 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
     public AboutFacts About() => LinuxAbout.Read();
 
-    public UpdatesSwitch? Updates() => new SystemUpdates(log).Switch();
+    // A repository file that cannot be read now leaves the switch unsaid, rather than fail the whole status.
+    public UpdatesSwitch? Updates()
+    {
+        try
+        {
+            return new SystemUpdates(log).Switch();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SwitchNotRead(log, ex);
+            return null;
+        }
+    }
 
     public async Task<PersonalFacts> PersonalAsync(CancellationToken stop) => new()
     {
@@ -185,4 +197,7 @@ internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IA
 
         return asked.State;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read thermi's repository file for status's updates switch")]
+    private static partial void SwitchNotRead(ILogger logger, Exception error);
 }

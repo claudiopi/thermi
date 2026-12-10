@@ -128,6 +128,7 @@ public enum AutoUpdatesWord
     Off,
 }
 
+/// <summary>The update channel General's switch and its channel's row follow, as status says it.</summary>
 public enum ChannelWord
 {
     Stable,
@@ -148,7 +149,11 @@ public sealed record StatusAnswer(ServiceState Service, bool Overlay, bool Senso
     /// <summary>thermi's version, as About says it, or null where the answer does not say it.</summary>
     public string? Version { get; init; }
 
-    /// <summary>The update channel thermi follows, stable or beta, as About says it, or null where the answer does not say it.</summary>
+    /// <summary>
+    /// The channel of where updates come from, stable or beta, as About says it beside <see cref="Updates"/>: on Linux the
+    /// system's repository, or the AUR's stable; null where About says nothing, as on Windows and macOS. Unlike
+    /// <see cref="UpdateChannel"/>, it is said where nothing of thermi's can be turned too.
+    /// </summary>
     public string? Channel { get; init; }
 
     /// <summary>
@@ -160,7 +165,11 @@ public sealed record StatusAnswer(ServiceState Service, bool Overlay, bool Senso
     /// <summary>Whether updates come by themselves, null where nothing of thermi's updates can be turned; agents only read it.</summary>
     public AutoUpdatesWord? AutoUpdates { get; init; }
 
-    /// <summary>The channel the updater follows, from the policy or the OS's own record, null where <see cref="AutoUpdates"/> is.</summary>
+    /// <summary>
+    /// The channel General's switch follows on every OS, its channel's row as the window reads it, from the policy or the
+    /// OS's own record, and stable where the switch holds only the notice of a new version; null where
+    /// <see cref="AutoUpdates"/> is. <see cref="Channel"/> is About's, which only Linux says.
+    /// </summary>
     public ChannelWord? UpdateChannel { get; init; }
 }
 
@@ -248,9 +257,10 @@ public static class AgentStatus
         };
     }
 
-    // The channel the updater follows, whether or not the window shows that row.
+    // The channel's row, or stable where the window shows none, as where the switch holds only the notice of a new version,
+    // which asks GitHub's latest release, a stable one, whatever channel a state or install value left behind.
     private static (AutoUpdatesWord?, ChannelWord?) Updates(UpdatesSwitch? shown) => shown is { Turns: true }
-        ? (shown.On ? AutoUpdatesWord.On : AutoUpdatesWord.Off, shown.FollowsBeta ? ChannelWord.Beta : ChannelWord.Stable)
+        ? (shown.On ? AutoUpdatesWord.On : AutoUpdatesWord.Off, shown.Channel?.Beta == true ? ChannelWord.Beta : ChannelWord.Stable)
         : (null, null);
 
     /// <summary>The problem that keeps the service's readings from a read, or null when they are fresh.</summary>
