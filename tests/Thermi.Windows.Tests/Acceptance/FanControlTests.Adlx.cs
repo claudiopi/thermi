@@ -129,13 +129,16 @@ public sealed partial class FanControlTests
 
     // The host dies and fans.json reads no more, ADLX down: neither the give-back child nor the next one, before ADLX
     // answers, can tell whose the card is, so it goes back through ADLX once it does, to its defaults, never Overdrive 5's,
-    // though the next child offered an NVIDIA card beside it, which it adopted first.
+    // though the next child offered an NVIDIA card beside it, which it adopted first; and so does an AMD card beside it that
+    // ADLX does not tune, through Overdrive 5, offered only once ADLX answers.
     private static void AdlxUnread(Pc pc, GpusChild gpus, AdlxCard card)
     {
         gpus.HostDies(pc, () =>
         {
             card.Down = true;
-            gpus.Beside = new NvidiaCard();
+            card.Overdrive.Add(OverdriveControl);
+            gpus.Beside.Add(("/gpu-nvidia/1/control/1", "GpuNvidia", new NvidiaCard()));
+            gpus.Beside.Add((OverdriveControl, AdlxCoolers.Kind, new NvidiaCard()));
             pc.Unreadable();
         });
         for (var second = 0; second < 160 && gpus.Last is not { Exit: null, GivesBack: false }; second++)
@@ -147,6 +150,7 @@ public sealed partial class FanControlTests
         card.Down = false;
         Steps(pc, gpus, 5);
         Assert.True(card.Fans.Same(card.Defaults));
+        Assert.True(gpus.Beside[1].Card.Defaults > 0);
     }
 
     // AMD Software's edit, then its automatic tuning on again: each lets the card go as it stands, and the next curve asks.
@@ -201,6 +205,8 @@ public sealed partial class FanControlTests
         Assert.True(card.Written[writes].Same(AdlxCard.Person));
         Assert.True(card.Fans.Same(held));
     }
+
+    private const string OverdriveControl = "/gpu-amd/1/control/1";
 
     private static FanMark? CardMark(Pc pc) => pc.Store.Read()!.Find(GpuControl)?.Held;
 
@@ -276,7 +282,11 @@ public sealed partial class FanControlTests
         public IReadOnlyList<IAdlxCard> Cards() => Down || !Tunes ? [] : [this];
 
         /// <summary>Whether ADLX tunes, or may yet tune, the control, as the real one answers: every AMD GPU's, until ADLX answers.</summary>
-        public bool MayTune(string control, bool answered) => control == GpuControl && (!answered || Down || Tunes);
+        public bool MayTune(string control, bool answered) =>
+            (control == GpuControl && (!answered || Down || Tunes)) || (Overdrive.Contains(control) && (!answered || Down));
+
+        /// <summary>The controls of AMD's cards beside it that ADLX does not tune, which it may yet until it answers.</summary>
+        public HashSet<string> Overdrive { get; } = new(StringComparer.Ordinal);
 
         public AdlxNews News { get; } = new();
 

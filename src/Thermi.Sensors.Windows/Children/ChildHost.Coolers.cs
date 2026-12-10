@@ -45,8 +45,8 @@ internal sealed partial class ChildHost
     // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back, AMD's too.
     private bool _giveBackAll;
 
-    // Every cooler adopted since, where none could be named: a card ADLX tunes is offered only once ADLX answers, as at the
-    // next sign-in, and is adopted then.
+    // Every cooler adopted since, where none could be named: an AMD card's, through ADLX or Overdrive 5, may be offered only
+    // once ADLX answers, as at the next sign-in, and those first offered then are adopted too, and no later one.
     private HashSet<string>? _everyCooler;
 
     /// <summary>
@@ -241,7 +241,9 @@ internal sealed partial class ChildHost
         }
         else if (_everyCooler is { } every && child == _read && line.Coolers is { } later)
         {
-            _adopt.UnionWith(later.Where(cooler => cooler.AsksYes && every.Add(cooler.Control)).Select(cooler => cooler.Control));
+            var late = later.Select(cooler => cooler.Control).Where(every.Add).ToList();
+            _adopt.UnionWith(late);
+            _everyCooler = late.Count > 0 ? null : every;
         }
     }
 
