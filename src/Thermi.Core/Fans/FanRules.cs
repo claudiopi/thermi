@@ -109,6 +109,14 @@ public sealed partial class FanRules(TimeProvider time)
     private FanDecision Decide(FanSetup fan, long now, bool fresh, bool withChip)
     {
         var track = TrackOf(fan);
+
+        // A fan missing from the last step, as one calibrating, had its duty written outside the rules: it settles again.
+        if (track.SeenAt != _steppedAt)
+        {
+            track.SetAt = now;
+        }
+
+        track.SeenAt = now;
         if (!fan.Asks && !withChip)
         {
             track.TakenFrom = null;
@@ -152,7 +160,7 @@ public sealed partial class FanRules(TimeProvider time)
         return track.Lost;
     }
 
-    // Only on a fresh snapshot, a duty that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
+    // Only on a fresh snapshot, a duty the service holds that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
     // program writes it; a fan at 0 RPM or under half its calibrated speed runs at 100 % for 5 s, and stalled if still at 0.
     private FanState? Judge(FanSetup fan, Track track, long now, bool fresh)
     {
@@ -168,7 +176,8 @@ public sealed partial class FanRules(TimeProvider time)
             return track.Stalled ? FanState.Stalled : null;
         }
 
-        if (!fresh || track.Duty is not { } set || Since(track.SetAt, now) < Settled || (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
+        if (!fresh || !fan.Written || track.Duty is not { } set || Since(track.SetAt, now) < Settled ||
+            (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
         {
             return null;
         }
@@ -198,8 +207,9 @@ public sealed partial class FanRules(TimeProvider time)
 
     private static FanDecision Hold(FanSetup fan, Track track, double duty, long now, FanState state)
     {
-        // A duty that creeps with its temperature still holds; one that moves past the read-back's tolerance starts again.
-        if (track.Duty is null || Math.Abs(duty - track.SetDuty) > ReadBackTolerance)
+        // A duty that creeps with its temperature still holds; one that moves past the read-back's tolerance starts again, and
+        // so does each one of a fan whose write does not stand yet, so it settles from that write.
+        if (track.Duty is null || !fan.Written || Math.Abs(duty - track.SetDuty) > ReadBackTolerance)
         {
             (track.SetAt, track.SetDuty) = (now, duty);
         }
