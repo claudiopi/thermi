@@ -145,7 +145,7 @@ public sealed partial class FanControlTests
         pc.Service.Suspended();
         gpus.Card.Until(() => gpus.Card.Duty > 99.5);
         pc.Service.Resumed();
-        Assert.NotNull(CalibrationOf(pc)?.Fan);
+        Assert.NotNull(CalibrationOf(pc, gpus)?.Fan);
         Held(pc, gpus, 60);
         gpus.Last.Crash();
         pc.Seconds(2);
@@ -162,29 +162,33 @@ public sealed partial class FanControlTests
         }
 
         gpus.Deaf = row == "amd no fan";
-        var calibration = CalibrationOf(pc);
+        var calibration = CalibrationOf(pc, gpus);
+        Assert.NotNull(calibration);
         if (gpus.Deaf)
         {
-            Assert.Null(calibration?.Fan);
+            Assert.Null(calibration.Fan);
             Cooler(pc, 60);
             pc.Seconds(3);
-            gpus.Card.Until(() => !gpus.Card.Manual);
+            gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
             return;
         }
 
         Held(pc, gpus, 60);
         gpus.HostDies(pc, pc.Unreadable);
         pc.Seconds(2);
+        Assert.Contains(pc.Log.Entries, entry => entry.Event == "BrokenFile");
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.True(gpus.Last.GivesBack);
     }
 
-    private static CalibratedFan? CalibrationOf(Pc pc)
+    // Each second once the child set its duty, as the calibration reads the card's fan a few seconds after it.
+    private static CalibratedFan? CalibrationOf(Pc pc, GpusChild gpus)
     {
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
         {
             pc.Seconds(1);
+            gpus.Card.Until(() => gpus.Card.Sets == gpus.Sent);
         }
 
         return pc.Store.Read()!.Find(GpuControl)?.Calibration;
