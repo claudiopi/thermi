@@ -13,6 +13,7 @@ export { SizeBox, type SizeBoxProps } from './controls/SizeBox';
 export { Slider, type SliderProps } from './controls/Slider';
 export { Switch, type SwitchProps } from './controls/Switch';
 export { Tabs, type TabsProps } from './controls/Tabs';
+export { Waiting, type WaitingProps } from './controls/Waiting';
 export { SearchField, TextField, type SearchFieldProps, type TextFieldProps } from './controls/TextField';
 export { Card, CardRow, CardStack, type CardRowProps } from './surfaces/Card';
 export { Dialog, type DialogProps } from './surfaces/Dialog';
