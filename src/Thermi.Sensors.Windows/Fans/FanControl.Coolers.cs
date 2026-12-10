@@ -6,10 +6,11 @@ namespace Thermi.Sensors.Windows.Fans;
 
 /// <summary>
 /// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): the rules run them as a
-/// board's fans, with no calibration and the driver's minimum as their floor, and each is marked in <c>fans.json</c> before
-/// its first duty; but the GPUs' child sets them, which is sent every held cooler's duty each second, and once more after
-/// one went back. Its way back is its card's own mode, which the child sets for a cooler a line leaves out, and for every
-/// one once the host is silent for 5 s; its mark is cleared once the child's line no longer holds it.
+/// board's fans, NVIDIA's with no calibration, AMD's once one saw their fan follow, with the driver's minimum as their
+/// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent every
+/// held cooler's duty each second, and once more after one went back. Its way back is its card's own mode, which the child
+/// sets for a cooler a line leaves out, and for every one once the host is silent for 5 s; its mark is cleared once the
+/// child's line no longer holds it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -31,18 +32,24 @@ internal sealed partial class FanControl
         List<CoolerOffer> offered = [.. (parts.Coolers?.Coolers ?? []).Where(cooler => cooler.Control == calibrating || CoolerOffer(cooler).Offered)];
         var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
         _coolerOffers = [.. offered, .. gone];
+        // A checked cooler's floor is where its calibration saw it spin from too, as Overdrive 5's minimum may be none.
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
-            FanSetup.Of(_file.Find(cooler.Control) ?? new FanEntry(cooler.Control), on, null, null, full, cooler.Minimum));
+        {
+            var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
+            return FanSetup.Of(entry, on, null, null, full, Math.Max(cooler.Minimum, entry.Calibration?.Start ?? 0));
+        });
     }
 
     private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
 
-    // A cooler whose duty has to read back, as AMD's through Overdrive 5, is offered once a calibration saw its fan follow.
+    // A cooler whose duty has to read back, as AMD's through Overdrive 5, is offered once a calibration saw its fan follow on
+    // the card it is on now, and asks for one where none checked it yet.
     private FanOffer CoolerOffer(CoolerOffer cooler) =>
         FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name)
         {
             Library = parts.Library,
-            ReadBack = _file.Find(cooler.Control)?.Calibration is { Fan: not null },
+            ReadBack = _file.Find(cooler.Control)?.Calibration is not { } checkedOn ? null
+                : checkedOn.Fan is not null && (_latest is null || !checkedOn.Outdated(_latest, checkedOn.Board)),
         });
 
     // The coolers a calibration checks before they are offered.

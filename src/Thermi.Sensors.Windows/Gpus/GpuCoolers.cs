@@ -128,7 +128,7 @@ internal sealed class GpuCoolers : IDisposable
 
             if (_givesBack)
             {
-                SetEveryDefault(line.Adopt);
+                SetEveryDefault(line.All ? null : line.Adopt);
                 return true;
             }
 
@@ -154,12 +154,13 @@ internal sealed class GpuCoolers : IDisposable
     }
 
     // Every NVIDIA cooler, whose index may have moved since a driver's reset, and the others the host names: an AMD card's
-    // own mode, set where no one held it, would undo the person's tuning in AMD's software.
-    private void SetEveryDefault(IReadOnlyList<string> named)
+    // own mode, set where no one held it, would undo the person's tuning in AMD's software; every one, with none named,
+    // where no file tells which were held.
+    private void SetEveryDefault(IReadOnlyList<string>? named)
     {
         _ended = true;
         _held.Clear();
-        foreach (var cooler in _controls().Where(cooler => cooler.Offer.Kind == "GpuNvidia" || named.Contains(cooler.Offer.Control)))
+        foreach (var cooler in _controls().Where(cooler => named is null || cooler.Offer.Kind == "GpuNvidia" || named.Contains(cooler.Offer.Control)))
         {
             cooler.Control.SetDefault();
         }

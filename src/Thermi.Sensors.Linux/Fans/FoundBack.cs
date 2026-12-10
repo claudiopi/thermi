@@ -73,7 +73,7 @@ internal static class FoundBack
 
     /// <summary>
     /// <c>thermi-sensors --give-back</c>: the unit's stop, which reads only the marks and <c>hwmon</c>. A file that cannot be
-    /// read says nothing of which fans were held, so every offered fan goes to 100 %. It says each fan and ends with 0, or 1
+    /// read says nothing of which fans were held, so every offered fan goes to 100 %, an AMD card to its own curve. It says each fan and ends with 0, or 1
     /// where a way back did not land.
     /// </summary>
     public static int GiveBack(IKernel kernel, FansStore? store, TextWriter error)
@@ -94,7 +94,7 @@ internal static class FoundBack
             Say($"{store.Path} cannot be read, so every fan thermi may set runs at 100 %.");
             foreach (var header in headers.Where(header => header.Offer.Offered))
             {
-                _ = PwmHeaders.Set(kernel, header, 100, manual: false);
+                _ = PwmHeaders.Safe(kernel, header);
             }
 
             return 1;

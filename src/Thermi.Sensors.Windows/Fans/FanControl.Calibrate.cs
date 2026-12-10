@@ -28,6 +28,13 @@ internal sealed partial class FanControl
 
             Calibrated(ended);
             var control = ended.Control;
+            if (_coolers.ContainsKey(control))
+            {
+                _coolers[control] = 100;
+                SendCoolers();
+                return;
+            }
+
             if (!_held.ContainsKey(control) || _board!.Headers.FirstOrDefault(header => header.Control == control) is not { } header)
             {
                 return;
@@ -67,7 +74,7 @@ internal sealed partial class FanControl
     // The rules' decisions with the calibrating header's duty in its place, the next header started on a snapshot that lets it.
     private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions)
     {
-        var step = _calibrations.Step(snapshot, decisions, _held, Start);
+        var step = _calibrations.Step(snapshot, decisions, _held.Concat(_coolers).ToDictionary(StringComparer.Ordinal), Start);
         if (step.Refused is { } refused)
         {
             parts.Log.Calibrated(refused.Control, refused.Why);

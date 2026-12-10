@@ -123,7 +123,8 @@ public sealed partial class FanControlTests
         Assert.Null(Mark(pc));
     }
 
-    // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, then held.
+    // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, then held, and
+    // handed back by the give-back child, which the host tells to, once its child died.
     private static void Checked(Pc pc, GpusChild gpus)
     {
         Cooler(pc, 60);
@@ -137,6 +138,10 @@ public sealed partial class FanControlTests
 
         Assert.NotNull(pc.Store.Read()!.Find(GpuControl)?.Calibration?.Fan);
         Held(pc, gpus, 60);
+        gpus.Last.Crash();
+        pc.Seconds(2);
+        gpus.Card.Until(() => !gpus.Card.Manual);
+        Assert.True(gpus.Last.GivesBack);
     }
 
     private static void Held(Pc pc, GpusChild gpus, double duty)
