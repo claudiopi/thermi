@@ -7,6 +7,7 @@ using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
+using Thermi.Core.Fans;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Privacy;
@@ -23,7 +24,7 @@ using Thermi.Linux.Updates;
 namespace Thermi.Linux.Agents;
 
 /// <summary>
-/// What an agent's command reaches on Linux: the sensors from <c>thermi-sensors</c>' socket, the service installed when
+/// What an agent's command reaches on Linux: the sensors and the fans from <c>thermi-sensors</c>' sockets, the service installed when
 /// systemd has its socket unit, an overlay running when it owns its name on the session bus, the start at sign-in as its
 /// user unit, the monitors as the running overlay measures them, the load of a <c>thermi cpu-load</c> at the scheduler's
 /// idle priority, the kernel's answer for a file another process holds, a network logon as sshd or logind tell it,
@@ -103,6 +104,8 @@ internal sealed partial class LinuxAgentEnvironment(ILogger log, TimeProvider ti
     public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 
     public IProcesses Processes() => new LinuxProcesses();
+
+    public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) => new FanSocket().AskAsync(message, time, stop);
 
     // chrt runs thermi-cli in its place, so ending the process it started ends the load; thermi-cli, which every package
     // installs, where thermi comes only with the overlay's.

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli fans full, schema 1",
+  "type": "object",
+  "properties": {
+    "done": {
+      "type": "boolean"
+    },
+    "schema": {
+      "type": "integer"
+    },
+    "minutes": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "until": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "fans": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "refusal": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "message": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "done"
+  ]
+}

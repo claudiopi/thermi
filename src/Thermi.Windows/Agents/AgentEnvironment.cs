@@ -8,6 +8,7 @@ using Thermi.App.Processes;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Reports;
+using Thermi.Core.Fans;
 using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -32,7 +33,8 @@ namespace Thermi.Windows.Agents;
 /// What an agent's command reaches on Windows, each part of which a test may replace: the sensors read from the pipe as the
 /// overlay reads them, the service's registration and the installer's key, the overlay's mutex, UAC's raised token, the
 /// Run key, a network logon's token, the monitors and taskbars, the apps running with a window, the keyboard layouts'
-/// AltGr keys, a <c>thermi cpu-load</c> of its own, the overlay's painter, as <c>thermi preview</c> paints with it, and the processes.
+/// AltGr keys, a <c>thermi cpu-load</c> of its own, the overlay's painter, as <c>thermi preview</c> paints with it, the processes, and
+/// the service's fans door.
 /// </summary>
 internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> Sensors, StartWithWindows Startup, ILogger Log) : IAgentEnvironment
 {
@@ -74,6 +76,9 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     public Func<IProcesses> Processes { get; init; } = () => new WindowsProcesses();
 
+    /// <summary>The service's fans door, asked over a connection of its own; none answers where none is given.</summary>
+    public Func<FanMessage, CancellationToken, Task<FanDoorAnswer?>> Fans { get; init; } = (_, _) => Task.FromResult<FanDoorAnswer?>(null);
+
     // The window's load: a thermi cpu-load of its own, at idle priority, so the PC stays as it was for the person using it.
     public Action<CancellationToken> Load { get; init; } =
         stop => CpuLoad.Start(ThermiPaths.Own, CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds), stop);
@@ -97,8 +102,11 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
             logs.CreateLogger("Thermi.Agents"))
         {
             RunningApps = () => Win32.Games.RunningApps.List(games),
+            Fans = (message, stop) => new FanPipe().AskAsync(message, time, stop),
         };
     }
+
+    Task<FanDoorAnswer?> IAgentEnvironment.FansAsync(FanMessage message, CancellationToken stop) => Fans(message, stop);
 
     ISensorFeed IAgentEnvironment.Sensors() => Sensors();
 

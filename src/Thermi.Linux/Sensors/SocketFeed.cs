@@ -65,8 +65,8 @@ internal sealed class SocketFeed(TimeProvider time, ILogger log) : SensorReader(
         }
     }
 
-    // A user's id from /etc/passwd, where systemd-sysusers, as the package asks, writes the service's.
-    private static uint? UserId(string user)
+    /// <summary>A user's id from <c>/etc/passwd</c>, where systemd-sysusers, as the package asks, writes the service's.</summary>
+    public static uint? UserId(string user)
     {
         try
         {

@@ -85,6 +85,9 @@ internal static class TestRecordings
     /// <summary>What the Mac's service made of the CI's virtual machine, a snapshot a second: no CPU temperature, no fans, no GPU.</summary>
     public const string MacVm = "Mac/macos-vm.json";
 
+    /// <summary>What the Mac's service made of a Mac mini M4, a snapshot a second, its one fan among them.</summary>
+    public const string MacMini = "Mac/mac-mini-m4.json";
+
     public static string Path(string name) => System.IO.Path.Combine(AppContext.BaseDirectory, "Recordings", name);
 
     public static Snapshot Read(string name) =>

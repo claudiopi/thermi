@@ -16,6 +16,7 @@ public enum AgentDid
     Undo,
     Redo,
     End,
+    FansFull,
 }
 
 public sealed record AgentChange(DateTimeOffset At, AgentDid Did, string What);

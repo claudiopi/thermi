@@ -12,6 +12,7 @@ using Thermi.Cli.Commands;
 using Thermi.Cli.Reports;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
+using Thermi.Core.Fans;
 using Thermi.Core.Frames;
 using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
@@ -21,6 +22,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Tray;
 using Thermi.Core.Updates.Choice;
+using Thermi.Tests.Fans;
 
 namespace Thermi.Tests.Agents;
 
@@ -219,6 +221,15 @@ internal sealed class AgentRig : IDisposable
     /// <summary>The id of the process that runs the command, none of the recording's when 0.</summary>
     public int ProcessId { get; set; }
 
+    /// <summary>Every fan as the service's fans door answers it, after any message; no door answers when null.</summary>
+    public FanView? Fans { get; set; }
+
+    /// <summary>Each message the fans door took, in order.</summary>
+    public List<FanMessage> FanMessages { get; } = [];
+
+    /// <summary>Whether the door judges the caller a network logon by its own token, as the service does.</summary>
+    public bool DoorReadsOnly { get; set; }
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -330,6 +341,9 @@ internal sealed class AgentRig : IDisposable
         public IProcesses Processes() => new RecordedList(rig.Listed, rig.Ended, rig.Administrator);
 
         public int ProcessId => rig.ProcessId;
+
+        public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) =>
+            RigDoor.AskAsync(rig.Fans, rig.DoorReadsOnly, rig.FanMessages, rig.Folder.Clock, message, stop);
 
         public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 

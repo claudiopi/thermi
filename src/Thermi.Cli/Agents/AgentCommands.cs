@@ -6,6 +6,7 @@ using Thermi.App.Ping;
 using Thermi.App.Sensors;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
+using Thermi.Cli.Fans;
 using Thermi.Cli.Processes;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
@@ -45,6 +46,8 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
 
     private readonly ProcessCommands _processes = new(environment, time);
 
+    private readonly FanCommands _fans = new(environment, time);
+
     // Each agent edit is a step of its own, however soon the next comes: an undo takes back one call.
     public UndoHistory History { get; } = new();
 
@@ -56,7 +59,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         var reply = request.Writes && await HeldAsync() is { } held ? held : await AnswerAsync(request, stop);
         if (reply.Exit == AgentExit.Done && Change(request) is var (did, change))
         {
-            Changed(environment.Log, did, change);
+            AgentRun.Changed(environment.Log, did, change);
         }
 
         return reply;
@@ -79,9 +82,6 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
 
     private static string Spaced(params string?[] parts) => string.Join(' ', parts.Where(part => part is { Length: > 0 }));
 
-    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
-    private static partial void Changed(ILogger log, AgentDid did, string what);
-
     private Task<AgentReply> AnswerAsync(AgentRequest request, CancellationToken stop) => request.Verb switch
     {
         AgentVerb.Status => StatusAsync(stop),
@@ -100,6 +100,8 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.History => HistoryAsync(request, stop),
         AgentVerb.Top => _processes.TopAsync(request, stop),
         AgentVerb.End => OneAtATimeAsync(() => EndAsync(request), stop),
+        AgentVerb.Fans => _fans.FansAsync(stop),
+        AgentVerb.FansFull => OneAtATimeAsync(() => FullAsync(request, stop), stop),
         AgentVerb.RecordProcesses => _processes.RecordAsync(request, stop),
         AgentVerb.Watch or AgentVerb.Mcp => throw new ArgumentException($"{request.Verb} is served, not answered.", nameof(request)),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Verb, "Unknown agent command."),
@@ -149,6 +151,13 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     {
         var settings = await SettingsAsync();
         return settings.Problem is { } problem ? Broken(problem) : _processes.End(request, settings.Config);
+    }
+
+    // A file that cannot be read says nothing of what the person lets agents do: no fan runs faster.
+    private async Task<AgentReply> FullAsync(AgentRequest request, CancellationToken stop)
+    {
+        var settings = await SettingsAsync();
+        return settings.Problem is { } problem ? Broken(problem) : await _fans.FullAsync(request.Minutes, settings.Config, stop);
     }
 
     private async Task<AgentReply> StatusAsync(CancellationToken stop)

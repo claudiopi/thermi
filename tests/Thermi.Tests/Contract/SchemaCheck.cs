@@ -5,7 +5,7 @@ namespace Thermi.Tests.Contract;
 
 /// <summary>
 /// The part of JSON Schema the contract's schemas use, as .NET's exporter writes them: a type or a list of types, an enum,
-/// an object's properties and required ones, an array's items. A property the schema does not name is a finding too, so
+/// an object's properties and required ones, an array's items, a type pointed to. A property the schema does not name is a finding too, so
 /// the schemas name every field the answers hold.
 /// </summary>
 internal static class SchemaCheck
@@ -13,6 +13,12 @@ internal static class SchemaCheck
     /// <summary>Where <paramref name="value"/> breaks <paramref name="schema"/>, by its path in the document.</summary>
     public static IEnumerable<string> Findings(JsonNode schema, JsonNode? value, string path = "$")
     {
+        // A type met a second time is written once and pointed to, by its path from the schema's root.
+        if (schema["$ref"] is JsonValue pointer)
+        {
+            schema = ((string)pointer!)["#/".Length..].Split('/').Aggregate(schema.Root, (at, part) => at[part]!);
+        }
+
         if (schema["enum"] is JsonArray choices)
         {
             return choices.Any(choice => JsonNode.DeepEquals(choice, value))

@@ -34,4 +34,6 @@ public static class AgentJson
 [JsonSerializable(typeof(HistoryAnswer))]
 [JsonSerializable(typeof(TopAnswer))]
 [JsonSerializable(typeof(EndAnswer))]
+[JsonSerializable(typeof(FansAnswer))]
+[JsonSerializable(typeof(FansFullAnswer))]
 internal sealed partial class AgentJsonContext : JsonSerializerContext;

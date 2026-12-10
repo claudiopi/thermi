@@ -160,12 +160,6 @@ public sealed partial class FanControlTests
             TestBoard,
             full: false);
 
-    [Fact(Skip = "Waiting for its code")]
-    public void AgentsOnlyRunTheFansFaster()
-    {
-        // A8, written in spec 019's tasks.
-    }
-
     // The board's curve follows the hottest of two of its temperatures, at 34 and 32 °C: it asks 14 %, under the floor, then
     // 55 % once the second reads 75 °C, and the ramp lifts it to 74 % at 94 °C, though the CPU's first core reads no number.
     // The GPU's cooler asks 0 % at 35 °C, its card's own mode, then 22.5 % at 55 °C, under its driver's minimum.

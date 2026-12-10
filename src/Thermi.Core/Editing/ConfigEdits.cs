@@ -155,6 +155,9 @@ public enum Refusal
 
     /// <summary>Another user's or an administrator's, which the person may not end.</summary>
     ProcessNotYours,
+
+    /// <summary>Fan control is off, as it is until an administrator turns it on, so no agent runs a fan faster.</summary>
+    FansOff,
 }
 
 /// <summary>
