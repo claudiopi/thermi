@@ -2,7 +2,7 @@
 
 **Status**: done
 
-**Budget**: 54 .NET and 4 page cases
+**Budget**: 55 .NET and 4 page cases
 
 Today a person can turn thermi's updates off only as they install it, and back on only from About, on Windows alone (spec 004, R36 and R37). Its owner asked on 2026-12-05 for an option in the settings window to turn automatic updates on or off, on every OS, with a good dialog, the Mac and Linux behaving as Windows does. This spec puts one switch, "Automatic updates", in General beside the start at sign-in. Turning it off says first what the person loses and how to update by hand. Each OS keeps the choice where its updates already look: Windows' install value, the Mac service's state, Linux's repository file. `docs/adr/0042-one-switch-turns-updates-on-and-off.md` decides how each window asks. The owner approved it on 2026-12-05, "darle nomás con eso": the switch also turns off spec 016's notice of a new version, agents only read it, and off on Linux disables thermi's repository. Its code comes after 0.9.4.
 
