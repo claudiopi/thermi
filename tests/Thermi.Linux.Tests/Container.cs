@@ -57,13 +57,18 @@ internal sealed class Container(OwnSession session, string id) : IAsyncDisposabl
 
     /// <summary>
     /// Runs <paramref name="script"/> as <see cref="RunAsync(string, CancellationToken)"/> does, and fails the test with what
-    /// it wrote unless it ends with 0.
+    /// it wrote unless it ends with 0: the end of stdout and of stderr, as a package tool's progress fills one and dpkg's
+    /// or a scriptlet's own failure may be in either.
     /// </summary>
     public async Task<string> MustAsync(string script, CancellationToken cancel)
     {
         var ran = await RunAsync(script, cancel).ConfigureAwait(false);
-        return ran.Exit == 0 ? ran.Out : throw new InvalidOperationException($"'{script}' ended with {ran.Exit}: {ran.Error}");
+        return ran.Exit == 0
+            ? ran.Out
+            : throw new InvalidOperationException($"'{script}' ended with {ran.Exit}.\nstdout ends:\n{End(ran.Out)}\nstderr ends:\n{End(ran.Error)}");
     }
+
+    private static string End(string text) => string.Join('\n', text.Split('\n').TakeLast(40));
 
     /// <summary>Takes away what the package tool downloaded, so what it installs next comes from what is installed alone.</summary>
     public Task ForgetDownloadsAsync(CancellationToken cancel) =>
