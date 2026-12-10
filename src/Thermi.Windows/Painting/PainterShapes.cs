@@ -113,13 +113,13 @@ internal static class PainterShapes
     public static void Graph(Graphics g, IReadOnlyList<GraphPoint?> points, OverlayLook look, PointF at, float scale)
     {
         var (track, runs) = MeterShapes.Graph(points, at.X, at.Y, look, scale);
-        using var off = new SolidBrush(Drawn(look.Pills.MeterOff));
 
         // Whole pixels then cover whole pixels, so the track's edges stay as sharp as the meter's.
         var offset = g.PixelOffsetMode;
         g.PixelOffsetMode = PixelOffsetMode.Half;
         if (track is { } drawn)
         {
+            using var off = new SolidBrush(Drawn(look.Pills.MeterOff));
             g.FillRectangle(off, drawn.Rect());
         }
 

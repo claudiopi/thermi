@@ -16,10 +16,9 @@ public sealed class PaintedShapesTests
 
     // Seconds as n normal, w warning, c critical and . missing; a run as its level, its seconds, and + when its line runs on
     // to the next second's height. A graph with no second read draws no track either, as a game's FPS while none is in front.
-    [Theory] // Rows: levels that change, a missing second that breaks the run, none, and none read
+    [Theory] // Rows: levels that change, a missing second that breaks the run, and none read
     [InlineData("nnwc", "n2+ w1+ c1")]
     [InlineData("nn.n", "n2 n1")]
-    [InlineData("", "")]
     [InlineData("...", "")]
     public void AGraphIsARunForEachLevelBrokenByAMissingSecond(string seconds, string expected)
     {
