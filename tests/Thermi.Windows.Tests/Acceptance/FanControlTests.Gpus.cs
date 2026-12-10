@@ -25,22 +25,25 @@ public sealed partial class FanControlTests
     // silent, the host writes nothing for 5 s, and the child hands it back to its card and ends; replaced, the old child
     // keeps it as it is until it exits, and only then does its successor write; died, a give-back child hands it back at
     // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
-    // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow.
+    // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow; held, a restart that
+    // cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
     [InlineData("died")]
     [InlineData("amd")]
+    [InlineData("amd unread file")]
+    [InlineData("amd no fan")]
     public void TheGpusFansGoBackToTheirCard(string row)
     {
         using var pc = Pc.Intel();
-        using var gpus = new GpusChild(pc.Time, row == "amd" ? "GpuAmd" : "GpuNvidia");
+        using var gpus = new GpusChild(pc.Time, row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia");
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
-        if (row == "amd")
+        if (row.StartsWith("amd", StringComparison.Ordinal))
         {
-            Checked(pc, gpus);
+            Amd(pc, gpus, row);
             return;
         }
 
@@ -142,18 +145,53 @@ public sealed partial class FanControlTests
         pc.Service.Suspended();
         gpus.Card.Until(() => gpus.Card.Duty > 99.5);
         pc.Service.Resumed();
-        Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
-        for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
-        {
-            pc.Seconds(1);
-        }
-
-        Assert.NotNull(pc.Store.Read()!.Find(GpuControl)?.Calibration?.Fan);
+        Assert.NotNull(CalibrationOf(pc, gpus)?.Fan);
         Held(pc, gpus, 60);
         gpus.Last.Crash();
         pc.Seconds(2);
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.True(gpus.Last.GivesBack);
+    }
+
+    private static void Amd(Pc pc, GpusChild gpus, string row)
+    {
+        if (row == "amd")
+        {
+            Checked(pc, gpus);
+            return;
+        }
+
+        gpus.Deaf = row == "amd no fan";
+        var calibration = CalibrationOf(pc, gpus);
+        Assert.NotNull(calibration);
+        if (gpus.Deaf)
+        {
+            Assert.Null(calibration.Fan);
+            Cooler(pc, 60);
+            pc.Seconds(3);
+            gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
+            return;
+        }
+
+        Held(pc, gpus, 60);
+        gpus.HostDies(pc, pc.Unreadable);
+        pc.Seconds(2);
+        Assert.Contains(pc.Log.Entries, entry => entry.Event == "BrokenFile");
+        gpus.Card.Until(() => !gpus.Card.Manual);
+        Assert.True(gpus.Last.GivesBack);
+    }
+
+    // Each second once the child set its duty, as the calibration reads the card's fan a few seconds after it.
+    private static CalibratedFan? CalibrationOf(Pc pc, GpusChild gpus)
+    {
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
+        for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
+        {
+            pc.Seconds(1);
+            gpus.Card.Until(() => gpus.Card.Sets == gpus.Sent);
+        }
+
+        return pc.Store.Read()!.Find(GpuControl)?.Calibration;
     }
 
     private static void Held(Pc pc, GpusChild gpus, double duty)
@@ -278,6 +316,9 @@ public sealed partial class FanControlTests
         /// <summary>Whether the next give-back child crashes as it opens, before its first line.</summary>
         public bool GiveBackDies { get; set; }
 
+        /// <summary>Whether the card's fan keeps its own speed whatever its duty, as an Overdrive 5 call that does nothing.</summary>
+        public bool Deaf { get; set; }
+
         /// <summary>The GPUs' sensors read nothing while no GPUs' child reads them, a give-back child aside.</summary>
         public Func<string, bool> Unread => id =>
             id.StartsWith("/gpu-", StringComparison.Ordinal) && !_children.Exists(child => child.Exit is null && !child.GivesBack);
@@ -298,14 +339,15 @@ public sealed partial class FanControlTests
             }
 
             Host.End();
-            (read[GpuControl], read[GpuFan]) = Card.Manual ? (Card.Duty, 30 * Card.Duty) : (0, 0);
+            (read[GpuControl], read[GpuFan]) = (Card.Manual ? Card.Duty : 0, Deaf ? 1500 : Card.Manual ? 30 * Card.Duty : 0);
         }
 
         /// <summary>The service's process dies, its children with it in their job; then Windows starts the service again.</summary>
-        public void HostDies(Pc pc)
+        public void HostDies(Pc pc, Action? meanwhile = null)
         {
             _children.ForEach(child => child.Kill());
             pc.Crash();
+            meanwhile?.Invoke();
             Host.Dispose();
             Host = NewHost();
             pc.Coolers = Host;
