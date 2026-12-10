@@ -37,6 +37,7 @@ internal sealed partial class ChildHost
 
     private IReadOnlyDictionary<string, double> _duties = new Dictionary<string, double>(StringComparer.Ordinal);
     private long _seq;
+    private bool _sendWaiting;
     private HostedChild? _keeping;
     private IChild? _keptBy;
     private HostedChild? _givingBack;
@@ -82,7 +83,11 @@ internal sealed partial class ChildHost
         lock (_lock)
         {
             _duties = duties;
-            if (_keeping is null && _keptBy is null)
+            if (Waits)
+            {
+                _sendWaiting = true;
+            }
+            else
             {
                 SendTo();
             }
@@ -123,6 +128,10 @@ internal sealed partial class ChildHost
             GiveBackNow();
         }
     }
+
+    // Whether no line may go to the child read yet: a replaced child still keeps its coolers, or one ended holding some has not
+    // exited, and may still be inside a driver's call that sets one.
+    private bool Waits => _keeping is not null || _keptBy is not null || _ending.Exists(child => child.Manual.Any());
 
     // The host's death is its child's too: the rest holds after the give-back.
     private void GiveBackNow()
@@ -236,12 +245,13 @@ internal sealed partial class ChildHost
 
         if (_keptBy is { } kept && (!_retiring.Exists(each => each.Child == kept) || kept.Exit is not null))
         {
-            _keptBy = null;
-            SendTo();
+            (_keptBy, _sendWaiting) = (null, true);
         }
-        else if (_keeping is null && _keptBy is null && _read is { } read && _adopt.Count > 0
-            && (_adoptLine?.Child != read || !_adopt.IsSubsetOf(_adoptSent)))
+
+        if (!Waits && _read is { } read
+            && (_sendWaiting || (_adopt.Count > 0 && (_adoptLine?.Child != read || !_adopt.IsSubsetOf(_adoptSent)))))
         {
+            _sendWaiting = false;
             SendTo();
         }
 
@@ -249,11 +259,18 @@ internal sealed partial class ChildHost
     }
 
     // A child that died with coolers in their manual mode, as one ended or crashed; one that left of its own gave them back.
-    // No other child writes while the give-back child runs: one starting is ended first.
+    // A successor already read, which got no line while it was ending, adopts them; otherwise no other child writes while
+    // the give-back child runs: one starting is ended first.
     private void DiedHolding(HostedChild child, int code)
     {
         if (!child.Manual.Any() || code == 0 || code == ChildExits.Unheard)
         {
+            return;
+        }
+
+        if (_read is not null)
+        {
+            _adopt.UnionWith(child.Manual);
             return;
         }
 
