@@ -45,6 +45,9 @@ internal sealed partial class ChildHost
     // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back, AMD's too.
     private bool _giveBackAll;
 
+    // Every cooler adopted since none could be named; an AMD card's may first be offered once ADLX answers, at a sign-in, and is adopted then.
+    private HashSet<string>? _everyCooler;
+
     /// <summary>
     /// The coolers the child read offers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md); none
     /// while it has not stopped the library's NVIDIA loop, which would set NVAPI's coolers beside it.
@@ -231,8 +234,15 @@ internal sealed partial class ChildHost
         }
         else if (_giveBackAll && child == _read && line.Coolers is { } coolers)
         {
-            _adopt.UnionWith(coolers.Select(cooler => cooler.Control));
+            _everyCooler = new HashSet<string>(coolers.Select(cooler => cooler.Control), StringComparer.Ordinal);
+            _adopt.UnionWith(_everyCooler);
             _giveBackAll = false;
+        }
+        else if (_everyCooler is { } every && child == _read && line.Coolers is { } later)
+        {
+            var late = later.Select(cooler => cooler.Control).Where(every.Add).ToList();
+            _adopt.UnionWith(late);
+            _everyCooler = late.Count > 0 ? null : every;
         }
     }
 

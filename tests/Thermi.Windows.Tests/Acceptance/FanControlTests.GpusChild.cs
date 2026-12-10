@@ -1,6 +1,7 @@
 extern alias sensors;
 
 using System.IO.Pipes;
+using LibreHardwareMonitor.Hardware;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
 using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
@@ -17,15 +18,15 @@ public sealed partial class FanControlTests
         private readonly AnonymousPipeClientStream _read;
         private readonly GpuCoolers _coolers;
         private readonly Thread _listens;
-        private readonly CoolerControl _cooler;
+        private readonly IReadOnlyList<CoolerControl> _cards;
         private readonly Action<IChild, ChildLine> _line;
         private long _lastSent;
 
-        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack, AdlxCard? adlx)
+        public Child(TimeProvider time, IReadOnlyList<CoolerControl> cards, Action<IChild, ChildLine> line, bool givesBack, AdlxCard? adlx)
         {
-            (_cooler, _line, GivesBack) = (cooler, line, givesBack);
+            (_cards, _line, GivesBack) = (cards, line, givesBack);
             _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
-            _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code, givesBack, adlx is null ? null : new Handle(adlx, this));
+            _coolers = new GpuCoolers(time, () => cards, code => Exit ??= code, givesBack, adlx is null ? null : new Handle(adlx, this));
             _listens = new Thread(() => _coolers.Listen(_read)) { IsBackground = true };
             _listens.Start();
         }
@@ -92,8 +93,46 @@ public sealed partial class FanControlTests
 
         private void Gone(int code)
         {
-            ((CardControl)_cooler.Control).Gone = true;
+            foreach (var card in _cards)
+            {
+                ((CardControl)card.Control).Gone = true;
+            }
+
             Exit ??= code;
+        }
+    }
+
+    /// <summary>A process's handle on the card, through the library's control: nothing once the process is gone.</summary>
+    private sealed class CardControl(NvidiaCard card) : IControl
+    {
+        public bool Gone { get; set; }
+
+        public ControlMode ControlMode => card.Manual ? ControlMode.Software : ControlMode.Default;
+
+        public Identifier Identifier => throw new NotSupportedException();
+
+        public float MaxSoftwareValue => 100;
+
+        public float MinSoftwareValue => (float)NvidiaCard.Minimum;
+
+        public ISensor Sensor => throw new NotSupportedException();
+
+        public float SoftwareValue => (float)card.Duty;
+
+        public void SetDefault()
+        {
+            if (!Gone)
+            {
+                card.Default();
+            }
+        }
+
+        public void SetSoftware(float value)
+        {
+            if (!Gone)
+            {
+                card.Set(value);
+            }
         }
     }
 

@@ -32,6 +32,11 @@ internal sealed partial class FanControl
     // Whether a cooler went back since the child was last told, which it learns from the next line.
     private bool _coolerBack;
 
+    private const string NobodySignedIn = "nobody is signed in at the PC";
+
+    // 1 from the last sign-out until a sign-in, which Windows tells on a thread of its own.
+    private int _signedOut;
+
     // Each step runs the coolers the child offered as it began, once a line woke ADLX in it, and the door takes a choice for
     // one it offers now; one held that no child offers now, as its child died, still runs, so the rules find its card reading
     // nothing and send it back; and one a calibration checks, as only the calibration's duty sets it.
@@ -45,9 +50,24 @@ internal sealed partial class FanControl
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
         {
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
-            return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry));
+            var mayHold = !cooler.AsksYes || (entry.Agreed && !SignedOut);
+            return FanSetup.Of(entry, on && mayHold, null, null, full, CoolerFloor(cooler, entry));
         });
     }
+
+    /// <summary>
+    /// Whether anyone is signed in at the PC, which ADLX answers only while someone is: from the last sign-out no card it
+    /// tunes is held, so the next step gives each back while ADLX may still answer, until a sign-in.
+    /// </summary>
+    public void SignedIn(bool anyone)
+    {
+        if (Interlocked.Exchange(ref _signedOut, anyone ? 0 : 1) != (anyone ? 0 : 1))
+        {
+            parts.Log.SignedIn(anyone);
+        }
+    }
+
+    private bool SignedOut => Volatile.Read(ref _signedOut) == 1;
 
     private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
 
@@ -80,7 +100,8 @@ internal sealed partial class FanControl
         Judged(decision);
         if (decision.Duty is not { } duty)
         {
-            CoolerBack(decision.Control, Why(decision.State));
+            var signedOut = _on && SignedOut && _coolerOffers.Any(cooler => cooler is { AsksYes: true } && cooler.Control == decision.Control);
+            CoolerBack(decision.Control, signedOut ? NobodySignedIn : Why(decision.State));
         }
         else if (_coolers.ContainsKey(decision.Control) || HoldCooler(decision))
         {
