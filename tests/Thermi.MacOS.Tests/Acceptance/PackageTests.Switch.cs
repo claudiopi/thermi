@@ -27,10 +27,13 @@ public sealed partial class PackageTests
 
         var updates = Texts.English.Of(WindowText.AutoUpdates);
         await ClickAsync(session, window.Id, updates, "AXCheckBox", cancel);
-        await WindowPage.PressAsync(session, window.Id, Texts.English.Of(WindowText.UpdatesTurnOff), cancel);
+        await ConfirmAsync(session, window.Id, Texts.English.Of(WindowText.UpdatesTurnOff), cancel);
         var off = await WrittenAsync(state, written => written.AutoUpdates == false, cancel);
         await ClickAsync(session, window.Id, updates, "AXCheckBox", cancel);
         var on = await WrittenAsync(state, written => written.AutoUpdates == true, cancel);
+
+        // The channel turns choosable once the page reads the switch on again, which it does a moment after the write.
+        var choosable = await WindowPage.ShowsAsync(session, window.Id, Texts.English.Of(WindowText.ChannelLine), cancel);
 
         bool failed;
         using (state.Hold())
@@ -46,14 +49,21 @@ public sealed partial class PackageTests
         // Closed as a person closes it, so it ends through its Main.
         await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
         await window.WaitForExitAsync(cancel);
-        Assert.Equal((false, true, true, null), (off.AutoUpdates, on.AutoUpdates, failed, held));
+        Assert.Equal((false, true, true, true, null), (off.AutoUpdates, on.AutoUpdates, choosable, failed, held));
         Assert.Equal((true, Manifest.Beta), (beta.AutoUpdates, beta.Channel));
     }
 
     private static async Task PickBetaAsync(OwnSession session, int window, CancellationToken cancel)
     {
         await ClickAsync(session, window, Texts.English.Of(WindowText.ChannelBeta), "AXRadioButton", cancel);
-        await WindowPage.PressAsync(session, window, Texts.English.Of(WindowText.UseBeta), cancel);
+        await ConfirmAsync(session, window, Texts.English.Of(WindowText.UseBeta), cancel);
+    }
+
+    // A dialog's button, pressed once the page draws the dialog, a moment after the click that opens it.
+    private static async Task ConfirmAsync(OwnSession session, int window, string name, CancellationToken cancel)
+    {
+        await WindowPage.CenterAsync(session, window, name, cancel);
+        await WindowPage.PressAsync(session, window, name, cancel);
     }
 
     // A person's click, which a switch and a radio button of WebKit's take as a press through the accessibility may not.
