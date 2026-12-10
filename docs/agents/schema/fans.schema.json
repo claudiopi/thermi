@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli fans, schema 1",
+  "type": "object",
+  "properties": {
+    "on": {
+      "type": "boolean"
+    },
+    "fans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "fan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duty": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "choice": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "enum": [
+                  "auto",
+                  "quiet",
+                  "balanced",
+                  "max",
+                  "fixed",
+                  "curve"
+                ]
+              },
+              "duty": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "points": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "temperature": {
+                      "type": "number"
+                    },
+                    "duty": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "temperature",
+                    "duty"
+                  ]
+                }
+              },
+              "sources": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "curve": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/properties/fans/items/properties/choice/properties/points/items"
+            }
+          },
+          "floor": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "auto",
+              "held",
+              "held-with-chip",
+              "checking",
+              "temperature-lost",
+              "cpu-temperature-lost",
+              "speed-lost",
+              "stalled",
+              "taken",
+              "fan-program",
+              "no-way-back"
+            ]
+          },
+          "pump": {
+            "type": "boolean"
+          },
+          "stalled": {
+            "type": "boolean"
+          },
+          "refusal": {
+            "enum": [
+              "laptop",
+              "embedded-controller",
+              "usb-controller",
+              "mac",
+              "nvidia-on-linux",
+              "not-on-allow-list",
+              "library-version",
+              "out-of-tree-driver",
+              "resource-conflict",
+              "ignores-its-duty",
+              null
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      }
+    },
+    "schema": {
+      "type": "integer"
+    },
+    "program": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lost": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "on",
+    "fans"
+  ]
+}

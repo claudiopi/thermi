@@ -34,6 +34,8 @@ internal enum AgentVerb
     History,
     Top,
     End,
+    Fans,
+    FansFull,
 
     /// <summary>The tests' listings of the processes, into <see cref="AgentRequest.Out"/>, which no MCP tool serves.</summary>
     RecordProcesses,
@@ -99,6 +101,9 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
     /// <summary>The one process <c>end</c> names by its id, in place of a program's name in <see cref="Text"/>.</summary>
     public int? Pid { get; init; }
 
+    /// <summary>How long <c>fans full</c> holds, or null for the service's default.</summary>
+    public int? Minutes { get; init; }
+
     /// <summary>Whether it may write the settings, a look, the finder's mark of its last run or the start at sign-in.</summary>
     public bool Writes => Verb is AgentVerb.Edit or AgentVerb.FindCpuFan
         || (Verb == AgentVerb.Look && Look != LookAction.Export)
@@ -154,10 +159,9 @@ internal static class AgentCommandLine
         Func<ParseResult, IThermiRequest?> none,
         out IReadOnlyList<string> errors)
     {
-        Add(root, requests);
-
         // A root with commands and no action of its own must be given one of them; a host's runs what none gives.
         root.SetAction(_ => 0);
+        Add(root, requests);
         var parsed = root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
         errors = [.. parsed.Errors.Select(error => error.Message), .. refused(parsed)];
         return errors.Count > 0 ? null
@@ -170,17 +174,25 @@ internal static class AgentCommandLine
         root.Options.Add(Schema);
         var looks = LookCommands(out var look);
         root.Subcommands.Add(look);
-        var all = Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(ProcessCommandLine.Commands()).Concat(looks);
+        var all = Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(ProcessCommandLine.Commands())
+            .Concat(FanCommandLine.Commands()).Concat(looks).ToList();
         foreach (var (command, request) in all)
         {
             // A host's own top-level command of the name is the one parsed, as Windows' preview, which paints a saved snapshot too.
-            var top = !look.Subcommands.Contains(command);
+            var top = !look.Subcommands.Contains(command) && !all.Any(parent => parent.Key.Subcommands.Contains(command));
             if (top && root.Subcommands.Any(own => own.Name == command.Name))
             {
                 continue;
             }
 
             requests[command] = request;
+
+            // A command that is one too, as fans is with fans full under it, runs as the root does rather than asking for one.
+            if (command.Subcommands.Count > 0)
+            {
+                command.Action = root.Action;
+            }
+
             if (top)
             {
                 root.Subcommands.Add(command);

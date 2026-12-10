@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Thermi.Cli.Commands;
+using Thermi.Core.Agents;
 
 namespace Thermi.Cli.Agents;
 
@@ -38,8 +39,8 @@ internal static partial class AgentRun
                 await console.Error.FlushAsync();
             }
 
-            // An end logs its own refusal, as it does from the MCP server.
-            if (reply.Exit != AgentExit.Done && (request.Verb, reply.Exit) != (AgentVerb.End, AgentExit.Refused))
+            // An end and a fans full log their own refusals, as they do from the MCP server.
+            if (reply.Exit != AgentExit.Done && !(request.Verb is AgentVerb.End or AgentVerb.FansFull && reply.Exit == AgentExit.Refused))
             {
                 Ended(environment.Log, request.Verb, reply.Exit, reply.Error);
             }
@@ -70,6 +71,10 @@ internal static partial class AgentRun
             CancellationToken.None);
         return commands.WatchAsync(request.Ids, output.WriteLineAsync, token);
     }
+
+    /// <summary>Logs a change an agent made, in the words the settings window reads back (<see cref="AgentActivity"/>).</summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = AgentActivity.Message)]
+    public static partial void Changed(ILogger log, AgentDid did, string what);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "An agent's {Verb} ended with {Exit}: {Error}")]
     private static partial void Ended(ILogger log, AgentVerb verb, AgentExit exit, string? error);

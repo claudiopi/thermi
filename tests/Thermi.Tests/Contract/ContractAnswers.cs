@@ -1,6 +1,7 @@
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Fans;
 using Thermi.Core.Frames;
 using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
@@ -76,6 +77,28 @@ internal static class ContractAnswers
         var first = count.Programs[0];
         yield return ("end", AgentJson.Write(ProcessAnswers.Ended(first, [(first.Processes[0].Id, EndOutcome.Ended), (1, EndOutcome.Replaced)], 1)));
         yield return ("end", AgentJson.Write(ProcessAnswers.Refused(Refusal.ProcessProtected)));
+
+        // The fans as a service answers them while a known fan program runs, a Mac's, and a fans full made and refused.
+        CurvePoint[] curve = [new(40, 30), new(80, 100)];
+        var held = new FanViewFan("/lpc/nct6798d/0/control/1", "Fan #2")
+        {
+            Speed = 1220,
+            Duty = 55,
+            Curve = curve,
+            Floor = 35,
+            State = FanState.FanProgram,
+            Choice = new FanChoice { Mode = FanMode.Curve, Points = curve, Sources = ["/intelcpu/0/temperature/18"] },
+        };
+        var fans = new FanView(On: true)
+        {
+            Fans = [held, new FanViewFan("/lpc/nct6798d/0/control/0", "Fan #1") { Refusal = FanRefusal.NotOnAllowList }],
+            Program = "FanControl",
+            Lost = ["/lpc/nct6798d/0/control/2"],
+        };
+        yield return ("fans", AgentJson.Write(FansAnswer.Of(fans)));
+        yield return ("fans", AgentJson.Write(FansAnswer.Mac(TestRecordings.Series(TestRecordings.MacMini)[0])));
+        yield return ("fans-full", AgentJson.Write(FansFullAnswer.Made(fans, FanMessage.DefaultMinutes, DateTimeOffset.UnixEpoch)));
+        yield return ("fans-full", AgentJson.Write(FansFullAnswer.Refused(Refusal.FansOff)));
     }
 
     /// <summary>The answers the SDK reads, which leaves out <c>report</c>'s: a path for a person to share, not readings.</summary>
