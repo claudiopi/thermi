@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
@@ -145,6 +146,7 @@ internal sealed class GpuCoolers : IDisposable
                 return null;
             }
 
+            _adlx.Wake();
             if (_givesBack)
             {
                 return SetEveryDefault(line.All ? null : line.Adopt, line) ? 0 : ChildExits.NotBack;

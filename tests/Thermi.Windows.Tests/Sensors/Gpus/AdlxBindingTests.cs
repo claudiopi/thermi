@@ -2,7 +2,6 @@ extern alias sensors;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using sensors::Thermi.Sensors.Windows.Gpus;
 using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 
 namespace Thermi.Windows.Tests.Sensors.Gpus;
@@ -12,27 +11,45 @@ public sealed class AdlxBindingTests
     // ADLX 1.4 as a full version, the first with the card's default fan states.
     private const ulong Adlx14 = (1UL << 48) | (4UL << 32);
 
-    private static readonly IReadOnlyList<AmdControl> Lhm =
-        [new(@"PCI\VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8", "/gpu-amd/1/control/0", "GPU Fan")];
+    private const string Card = "/gpu-amd/1/control/0";
+    private const string Twins = "/gpu-amd/2/control/0";
+    private const string Apu = "/gpu-amd/3/control/0";
 
-    // The binding over a fake of ADLX's tables, as its C headers lay them out: a driver older than ADLX 1.4 offers no card;
-    // a newer one offers the GPU LibreHardwareMonitor names, by its PnP id, and not the other; its ranges, defaults, curve,
-    // automatic tuning and checks read, its writes land, and ADLX's results map to the seam's, an orphan's letting go of
-    // every object it held until ADLX starts again. Every slot it calls is the one the headers name, and it releases all it took.
+    // The card, two alike cards whose PnP strings stop short of their instance, and a GPU ADLX does not list.
+    private static readonly IReadOnlyList<AmdControl> Lhm =
+    [
+        new(@"PCI\VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8", Card, "GPU Fan"),
+        new(@"PCI\VEN_1002&DEV_73BF&SUBSYS_0E3A1002&REV_C1", Twins, "GPU Fan"),
+        new(@"PCI\VEN_1002&DEV_1638&SUBSYS_00000000&REV_00", Apu, "GPU Fan"),
+    ];
+
+    // The binding over a fake of ADLX's tables, as its C headers lay them out, which starts nothing until woken: a driver
+    // older than ADLX 1.4 leaves every control to the library; a newer one keeps them from it until ADLX starts, which may
+    // fail first, then offers the GPU the library names alone, never one two alike GPUs claim; its ranges, defaults, curve,
+    // automatic tuning and checks read, its writes land, and ADLX's results map to the seam's. An orphan's result, from a write or while ADLX starts,
+    // keeps the card listed, answering it, calling nothing more, until ADLX starts again. Every slot it calls is the one the
+    // headers name, and each object it took is released, once.
     [Fact]
     public void TheBindingCallsTheSlotsAdlxsHeadersLayOut()
     {
         var time = new FakeTimeProvider();
-        using var adlx = new FakeAdlx("1.3");
+        using var adlx = new FakeAdlx("1.3") { FailStarts = 1 };
         using (var old = new AdlxFans(() => adlx.Exports, () => Lhm, time, NullLogger.Instance))
         {
+            old.Wake();
             Assert.Empty(old.Cards());
+            Assert.False(old.MayTune(Card));
         }
 
         adlx.Version = "1.4";
         var fans = new AdlxFans(() => adlx.Exports, () => Lhm, time, NullLogger.Instance);
+        Assert.Equal((0, 0, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
+        fans.Wake();
+        Assert.Equal((0, 1, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
+        time.Advance(AdlxFans.Again);
         var card = Assert.Single(fans.Cards());
-        Assert.Equal((Adlx14, "/gpu-amd/1/control/0", "GPU Fan", new CardRanges(20, 100)), (adlx.Asked, card.Control, card.Name, card.Ranges));
+        Assert.Equal((Adlx14, Card, "GPU Fan", new CardRanges(20, 100)), (adlx.Asked, card.Control, card.Name, card.Ranges));
+        Assert.Equal((true, true, false, false), (fans.MayTune(Card), fans.MayTune(Twins), fans.MayTune(Apu), fans.MayTune("/gpu-nvidia/0/control/0")));
         Assert.True(card.Defaults.Same(FakeAdlx.Defaults));
         Assert.True(card.Read() is { Result: AdlxResult.Ok, Fans: { } found } && found.Same(FakeAdlx.Person));
         Assert.False(card.AutoTuning);
@@ -53,11 +70,14 @@ public sealed class AdlxBindingTests
         var orphan = card.Write(curve);
         Assert.Equal((AdlxResult.ResetNeeded, AdlxResult.Failed, AdlxResult.Orphan, 1), (reset, failed, orphan, adlx.Resets));
 
-        Assert.Equal(AdlxResult.Orphan, card.Read().Result);
-        Assert.Empty(fans.Cards());
+        Assert.Equal(AdlxResult.Orphan, Assert.Single(fans.Cards()).Read().Result);
+        adlx.OrphanOn = "Pnp";
         time.Advance(AdlxFans.Again);
-        Assert.Single(fans.Cards());
+        Assert.Equal(AdlxResult.Orphan, Assert.Single(fans.Cards()).Write(curve));
+        time.Advance(AdlxFans.Again);
+        Assert.Same(card, Assert.Single(fans.Cards()));
+        Assert.Equal(AdlxResult.Ok, card.Read().Result);
         fans.Dispose();
-        Assert.Equal((2, 2, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
+        Assert.Equal((4, 3, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
     }
 }

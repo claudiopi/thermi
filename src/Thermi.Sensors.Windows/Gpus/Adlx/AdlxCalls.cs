@@ -5,7 +5,10 @@ namespace Thermi.Sensors.Windows.Gpus.Adlx;
 /// <summary>
 /// ADLX's interfaces as the C sections of its SDK's headers lay them out (<c>SDK/Include</c>, MIT): each a pointer to a
 /// table of function pointers, its slots in the order its <c>Vtbl</c> struct declares them, which ADLX promises never
-/// change. Only the slots ADR 0047 names are here, with each interface's <c>Release</c> and <c>QueryInterface</c>.
+/// change. The slots ADR 0047 names are here, with each interface's <c>Release</c> and <c>QueryInterface</c> and the lists'
+/// <c>Size</c> and <c>At</c>; and beyond them, those a curve needs to be written, the empty states list and each state's
+/// get and set of its temperature and speed, and the automatic tuning's, which <see cref="IAdlxCard.AutoTuning"/> reads
+/// so the person is told before a reset to factory undoes it.
 /// </summary>
 internal static unsafe class AdlxCalls
 {
@@ -67,6 +70,15 @@ internal static unsafe class AdlxCalls
         ResetNeeded => AdlxResult.ResetNeeded,
         _ => AdlxResult.Failed,
     };
+
+    /// <summary>Releases an object, unless the call that last reached it answered an orphan's result: its memory is no longer ADLX's.</summary>
+    public static void Drop(nint self, AdlxResult result)
+    {
+        if (result != AdlxResult.Orphan)
+        {
+            Drop(self);
+        }
+    }
 
     public static void Drop(nint self)
     {

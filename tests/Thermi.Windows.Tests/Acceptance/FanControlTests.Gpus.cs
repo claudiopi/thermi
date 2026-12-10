@@ -4,6 +4,7 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
+using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 using Thermi.Windows.Commands;

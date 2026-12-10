@@ -3,6 +3,7 @@ extern alias sensors;
 using System.IO.Pipes;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
+using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Windows.Tests.Acceptance;
@@ -100,5 +101,9 @@ public sealed partial class FanControlTests
     private sealed class Handle(IAdlxFans adlx, Child child) : IAdlxFans
     {
         public IReadOnlyList<IAdlxCard> Cards() => child.Exit is null ? adlx.Cards() : [];
+
+        public bool MayTune(string control) => adlx.MayTune(control);
+
+        public void Wake() => adlx.Wake();
     }
 }

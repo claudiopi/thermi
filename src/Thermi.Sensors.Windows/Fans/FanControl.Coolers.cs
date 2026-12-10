@@ -128,7 +128,7 @@ internal sealed partial class FanControl
         var find = Finding();
         coolers.Tune(FoundCards(), [.. _resetNext], find);
         _resetNext.Clear();
-        if (_coolers.Count > 0 || _coolerBack || _unmarked.Count > 0 || find.Count > 0)
+        if (_on || _coolers.Count > 0 || _coolerBack || _unmarked.Count > 0 || find.Count > 0)
         {
             coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
             _coolerBack = false;

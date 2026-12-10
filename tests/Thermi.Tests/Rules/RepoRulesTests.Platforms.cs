@@ -21,10 +21,11 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
         ["Thermi.Sensors.Windows/Children/ChildHost.Coolers.cs"] = "ChildHost's handing of the GPUs' coolers between its children, beside it",
         ["Thermi.Sensors.Windows/Children/ChildHost.Adlx.cs"] = "what ChildHost tells the GPUs' child of the cards AMD's ADLX tunes, beside it",
-        ["Thermi.Sensors.Windows/Gpus/IAdlxFans.cs"] = "the cards AMD's ADLX library tunes, as its driver's amdadlx64.dll, on Windows alone, answers",
-        ["Thermi.Sensors.Windows/Gpus/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/IAdlxFans.cs"] = "the cards AMD's ADLX library tunes, as its driver's amdadlx64.dll, on Windows alone, answers",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
         ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxFans.cs"] = "ADLX's start and its cards, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
         ["Thermi.Sensors.Windows/Gpus/Adlx/TunedCard.cs"] = "a card's fan tuning, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/KeptCard.cs"] = "a card ADLX matched, kept across its sign-outs, each call through the TunedCard bound now",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
@@ -279,8 +280,8 @@ public sealed partial class RepoRulesTests
                 .Select(name => $"src/{name} is listed as needing no {os}-only API, but it is gone or uses one: drop it from the list"));
     }
 
-    // Windows' namespaces and libraries, and a call through an unmanaged function pointer, which in a Windows project is a
-    // listed library's, as CsWin32 makes every other.
+    // Windows' namespaces and libraries, and a call through an unmanaged function pointer: CsWin32 generates every Win32
+    // call, so in a Windows project such a pointer only reaches a Windows library the rule on calls by hand lists.
     [GeneratedRegex(
         @"\bWindows\.Win32\b|\bPInvoke\.|\bMicrosoft\.Win32\b|\bMicrosoft\.Web\.WebView2\b|\bSystem\.Drawing\b|\bSystem\.ServiceProcess\b"
             + @"|\bSystem\.Security\.(AccessControl|Principal)\b|\bEventLog\w*|\bLibreHardwareMonitor\b|\bThermi\.Trust\b|""runas"""

@@ -13,13 +13,18 @@ namespace Thermi.Windows.Tests.Sensors.Gpus;
 /// binding may call answers as the driver's would, and any other slot, or any call on what ADLX orphaned, counts as wrong.
 /// Each object counts the holds it handed out, so a test sees what the binding never released.
 /// </summary>
-internal sealed unsafe class FakeAdlx : IDisposable
+internal sealed unsafe partial class FakeAdlx : IDisposable
 {
     public const string Matched = @"PCI\VEN_1002&DEV_744C&SUBSYS_0E3B1002&REV_C8\6&2A7A1F5&0&00000019";
+
+    // Two alike cards, whose PnP strings differ only in their instance.
+    private const string Twin = @"PCI\VEN_1002&DEV_73BF&SUBSYS_0E3A1002&REV_C1\6&1B2C3D4&0&0000000";
 
     private const int Slots = 28;
     private const int AdlxFail = 3;
     private const int UnknownInterface = 6;
+    private const int OrphanObjects = 11;
+    private const int Gone = OrphanObjects;
 
     private static FakeAdlx _current = null!;
 
@@ -62,7 +67,14 @@ internal sealed unsafe class FakeAdlx : IDisposable
     /// <summary>What the next write of the fan's states answers: one of ADLX_RESULT's codes.</summary>
     public int Answer { get; set; }
 
-    public int Held => _items.Sum(item => item.Holds);
+    /// <summary>The objects whose holds are not back to none.</summary>
+    public int Held => _items.Count(item => item.Holds != 0);
+
+    /// <summary>How many of the next starts fail, as before anyone signs in.</summary>
+    public int FailStarts { get; set; }
+
+    /// <summary>The slot whose next call orphans every object.</summary>
+    public string? OrphanOn { get; set; }
 
     public static CardFans Fans(bool zeroRpm, params (double Temperature, double Duty)[] points) =>
         new([.. points.Select(point => new CurvePoint(point.Temperature, point.Duty))], zeroRpm);
@@ -82,9 +94,17 @@ internal sealed unsafe class FakeAdlx : IDisposable
 
     private static Item Of(nint self) => _current._items[((int*)self)[2]];
 
-    private static bool Alive(nint self, out Item item)
+    // A call on an orphaned object is wrong; the first of the slot told to orphan orphans every object, as a sign-out does.
+    private static bool Alive(nint self, out Item item, [CallerMemberName] string slot = "")
     {
         item = Of(self);
+        if (!item.Dead && slot == _current.OrphanOn)
+        {
+            _current.OrphanOn = null;
+            _current.Orphan(OrphanObjects);
+            return false;
+        }
+
         _current.Wrong += item.Dead ? 1 : 0;
         return !item.Dead;
     }
@@ -95,7 +115,7 @@ internal sealed unsafe class FakeAdlx : IDisposable
     {
         var alive = Alive(self, out var item);
         *to = alive ? value(item) : default;
-        return alive ? 0 : AdlxFail;
+        return alive ? 0 : Gone;
     }
 
     private static int Told(nint self, byte* to, Func<Item, bool> value) => Told(self, to, item => value(item) ? (byte)1 : (byte)0);
@@ -119,6 +139,12 @@ internal sealed unsafe class FakeAdlx : IDisposable
     private static int Initialize(ulong version, nint* system)
     {
         (_current.Asked, _current.Started) = (version, _current.Started + 1);
+        if (_current.FailStarts-- > 0)
+        {
+            *system = 0;
+            return AdlxFail;
+        }
+
         _current.Build();
         *system = _current._system.Pointer;
         return 0;
@@ -135,11 +161,16 @@ internal sealed unsafe class FakeAdlx : IDisposable
     private static int Acquire(nint self) => Alive(self, out var item) ? ++item.Holds : 0;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Release(nint self) => Alive(self, out var item) ? --item.Holds : 0;
+    private static int Release(nint self)
+    {
+        var holds = Alive(self, out var item) ? --item.Holds : 0;
+        _current.Wrong += holds < 0 ? 1 : 0;
+        return holds;
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int Query(nint self, char* id, nint* to) =>
-        !Alive(self, out var item) ? AdlxFail : new string(id) == item.Id ? Hand(item, to) : UnknownInterface;
+        !Alive(self, out var item) ? Gone : new string(id) == item.Id ? Hand(item, to) : UnknownInterface;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int WrongSlot(nint self)
@@ -150,22 +181,22 @@ internal sealed unsafe class FakeAdlx : IDisposable
 
     // ISystem.h: IADLXSystem's GetGPUs and GetGPUTuningServices, IADLXGPUList's Size and At_GPUList, IADLXGPU's PNPString.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Gpus(nint self, nint* list) => Alive(self, out _) ? Hand(_current.List(_current._gpus), list) : AdlxFail;
+    private static int Gpus(nint self, nint* list) => Alive(self, out _) ? Hand(_current.List(_current._gpus), list) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Services(nint self, nint* services) => Alive(self, out _) ? Hand(_current._services, services) : AdlxFail;
+    private static int Services(nint self, nint* services) => Alive(self, out _) ? Hand(_current._services, services) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static uint Size(nint self) => Alive(self, out var list) ? (uint)list.Children.Count : 0;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int At(nint self, uint index, nint* item) => Alive(self, out var list) ? Hand(list.Children[(int)index], item) : AdlxFail;
+    private static int At(nint self, uint index, nint* item) => Alive(self, out var list) ? Hand(list.Children[(int)index], item) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int Pnp(nint self, byte** pnp)
     {
         *pnp = Alive(self, out var gpu) ? (byte*)_current.Text(gpu.Id) : null;
-        return gpu.Dead ? AdlxFail : 0;
+        return gpu.Dead ? Gone : 0;
     }
 
     // IGPUTuning.h's IADLXGPUTuningServices, and IGPUAutoTuning.h's IADLXGPUAutoTuning.
@@ -183,10 +214,10 @@ internal sealed unsafe class FakeAdlx : IDisposable
     private static int Yes(nint self, byte* supported) => Told(self, supported, _ => true);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int AutoTuning(nint self, nint gpu, nint* tuning) => Alive(self, out _) ? Hand(_current._auto, tuning) : AdlxFail;
+    private static int AutoTuning(nint self, nint gpu, nint* tuning) => Alive(self, out _) ? Hand(_current._auto, tuning) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int FanTuning(nint self, nint gpu, nint* tuning) => Alive(self, out _) ? Hand(_current._fan, tuning) : AdlxFail;
+    private static int FanTuning(nint self, nint gpu, nint* tuning) => Alive(self, out _) ? Hand(_current._fan, tuning) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int Off(nint self, byte* current) => Told(self, current, _ => false);
@@ -199,23 +230,23 @@ internal sealed unsafe class FakeAdlx : IDisposable
     private static int Ranges(nint self, int* speed, int* temperature)
     {
         (speed[0], speed[1], speed[2], temperature[0], temperature[1], temperature[2]) = (20, 100, 1, 25, 100, 1);
-        return Alive(self, out _) ? 0 : AdlxFail;
+        return Alive(self, out _) ? 0 : Gone;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int States(nint self, nint* list) => Alive(self, out var fan) ? _current.Handed(fan.Curve, list) : AdlxFail;
+    private static int States(nint self, nint* list) => Alive(self, out var fan) ? _current.Handed(fan.Curve, list) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Empty(nint self, nint* list) => Alive(self, out _) ? _current.Handed([(0, 0), (0, 0), (0, 0), (0, 0), (0, 0)], list) : AdlxFail;
+    private static int Empty(nint self, nint* list) => Alive(self, out _) ? _current.Handed([(0, 0), (0, 0), (0, 0), (0, 0), (0, 0)], list) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int DefaultStates(nint self, nint* list) => Alive(self, out _) ? _current.Handed(Points(Defaults), list) : AdlxFail;
+    private static int DefaultStates(nint self, nint* list) => Alive(self, out _) ? _current.Handed(Points(Defaults), list) : Gone;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int IsValid(nint self, nint list, int* error)
     {
         *error = Of(list).Children.FindIndex(state => state.Point.Speed is < 20 or > 100);
-        return Alive(self, out _) ? 0 : AdlxFail;
+        return Alive(self, out _) ? 0 : Gone;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -226,7 +257,7 @@ internal sealed unsafe class FakeAdlx : IDisposable
         if (!Alive(self, out var fan) || answer != 0)
         {
             fake.Orphan(answer);
-            return answer == 0 ? AdlxFail : answer;
+            return answer == 0 ? Gone : answer;
         }
 
         fan.Curve = [.. Of(list).Children.Select(state => state.Point)];
@@ -241,7 +272,7 @@ internal sealed unsafe class FakeAdlx : IDisposable
     {
         var alive = Alive(self, out var fan);
         fan.ZeroRpm = alive ? set != 0 : fan.ZeroRpm;
-        return alive ? 0 : AdlxFail;
+        return alive ? 0 : Gone;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -252,7 +283,7 @@ internal sealed unsafe class FakeAdlx : IDisposable
     {
         var alive = Alive(self, out var state);
         state.Point = alive ? state.Point with { Speed = value } : state.Point;
-        return alive ? 0 : AdlxFail;
+        return alive ? 0 : Gone;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -263,7 +294,7 @@ internal sealed unsafe class FakeAdlx : IDisposable
     {
         var alive = Alive(self, out var state);
         state.Point = alive ? state.Point with { Temperature = value } : state.Point;
-        return alive ? 0 : AdlxFail;
+        return alive ? 0 : Gone;
     }
 
     private static (int Temperature, int Speed)[] Points(CardFans fans) =>
@@ -272,120 +303,9 @@ internal sealed unsafe class FakeAdlx : IDisposable
     // An orphan answer orphans every object, which no call may reach again, its holds gone with it.
     private void Orphan(int answer)
     {
-        foreach (var item in _items.Where(_ => answer == 11))
+        foreach (var item in _items.Where(_ => answer == OrphanObjects))
         {
             (item.Dead, item.Holds) = (true, 0);
         }
-    }
-
-    private void Build()
-    {
-        _system = Make(null,
-            (1, (nint)(delegate* unmanaged[Stdcall]<nint, nint*, int>)&Gpus), (8, (nint)(delegate* unmanaged[Stdcall]<nint, nint*, int>)&Services));
-        _services = Make("IADLXGPUTuningServices",
-            (5, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetToFactory),
-            (6, (nint)(delegate* unmanaged[Stdcall]<nint, nint, byte*, int>)&Supported),
-            (10, (nint)(delegate* unmanaged[Stdcall]<nint, nint, byte*, int>)&Supported),
-            (12, (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)&AutoTuning),
-            (16, (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)&FanTuning));
-        _auto = Make("IADLXGPUAutoTuning",
-            (6, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Off),
-            (7, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Overclocked),
-            (8, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Off));
-        _fan = Make("IADLXManualFanTuning1",
-            (3, (nint)(delegate* unmanaged[Stdcall]<nint, int*, int*, int>)&Ranges),
-            (4, (nint)(delegate* unmanaged[Stdcall]<nint, nint*, int>)&States),
-            (5, (nint)(delegate* unmanaged[Stdcall]<nint, nint*, int>)&Empty),
-            (6, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int*, int>)&IsValid),
-            (7, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&Set),
-            (8, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Yes),
-            (9, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Zero),
-            (10, (nint)(delegate* unmanaged[Stdcall]<nint, byte, int>)&SetZeroRpm),
-            (23, (nint)(delegate* unmanaged[Stdcall]<nint, nint*, int>)&DefaultStates),
-            (27, (nint)(delegate* unmanaged[Stdcall]<nint, byte*, int>)&Yes));
-        (_fan.Curve, _fan.ZeroRpm) = (Points(Person), true);
-        _gpus = [Gpu(@"PCI\VEN_1002&DEV_73BF&SUBSYS_0E3A1002&REV_C1\6&1B2C3D4&0&00000008"), Gpu(Matched)];
-    }
-
-    private Item Gpu(string pnp) => Make(pnp, (9, (nint)(delegate* unmanaged[Stdcall]<nint, byte**, int>)&Pnp));
-
-    private Item List(IEnumerable<Item> children)
-    {
-        var list = Make("IADLXList", (3, (nint)(delegate* unmanaged[Stdcall]<nint, uint>)&Size),
-            (11, (nint)(delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)&At));
-        list.Children.AddRange(children);
-        return list;
-    }
-
-    private int Handed((int Temperature, int Speed)[] points, nint* to)
-    {
-        var states = points.Select(point =>
-        {
-            var state = Make("IADLXManualFanTuningState",
-                (3, (nint)(delegate* unmanaged[Stdcall]<nint, int*, int>)&Speed),
-                (4, (nint)(delegate* unmanaged[Stdcall]<nint, int, int>)&SetSpeed),
-                (5, (nint)(delegate* unmanaged[Stdcall]<nint, int*, int>)&Temperature),
-                (6, (nint)(delegate* unmanaged[Stdcall]<nint, int, int>)&SetTemperature));
-            state.Point = point;
-            return state;
-        });
-        return Hand(List(states), to);
-    }
-
-    // An object's memory: its table, then its index among the items, as the system's has no IADLXInterface slots.
-    private Item Make(string? id, params (int Slot, nint Call)[] calls)
-    {
-        var table = (nint*)NativeMemory.Alloc(Slots, (nuint)sizeof(nint));
-        var self = (nint*)NativeMemory.Alloc(2, (nuint)sizeof(nint));
-        for (var slot = 0; slot < Slots; slot++)
-        {
-            table[slot] = (nint)(delegate* unmanaged[Stdcall]<nint, int>)&WrongSlot;
-        }
-
-        if (id is not null)
-        {
-            (table[0], table[1], table[2]) = ((nint)(delegate* unmanaged[Stdcall]<nint, int>)&Acquire,
-                (nint)(delegate* unmanaged[Stdcall]<nint, int>)&Release, (nint)(delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)&Query);
-        }
-
-        foreach (var (slot, call) in calls)
-        {
-            table[slot] = call;
-        }
-
-        var item = new Item(id ?? "IADLXSystem", (nint)self);
-        (self[0], ((int*)self)[2]) = ((nint)table, _items.Count);
-        _items.Add(item);
-        _memory.AddRange([(nint)table, (nint)self]);
-        return item;
-    }
-
-    private nint Text(string text)
-    {
-        if (!_strings.TryGetValue(text, out var pointer))
-        {
-            _strings[text] = pointer = Marshal.StringToCoTaskMemUTF8(text);
-        }
-
-        return pointer;
-    }
-
-    private sealed class Item(string id, nint pointer)
-    {
-        public string Id { get; } = id;
-
-        public nint Pointer { get; } = pointer;
-
-        public int Holds { get; set; }
-
-        public bool Dead { get; set; }
-
-        public List<Item> Children { get; } = [];
-
-        public (int Temperature, int Speed) Point { get; set; }
-
-        public (int Temperature, int Speed)[] Curve { get; set; } = [];
-
-        public bool ZeroRpm { get; set; }
     }
 }

@@ -1,7 +1,7 @@
 extern alias sensors;
 
 using System.Text;
-using sensors::Thermi.Sensors.Windows.Gpus;
+using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 using Thermi.Windows.Commands;
@@ -87,7 +87,8 @@ public sealed partial class FanControlTests
     }
 
     // The give-back child writes the found curve back, never a reset; held again after the rest, then the host dies and the
-    // PC restarts with a driver whose ranges the found curve is out of: the mark outlives it, and the card's defaults go back.
+    // PC restarts with a driver whose ranges the found curve is out of, its ADLX down until a sign-in: the mark outlives
+    // both, no writer touches the card meanwhile, and the card's defaults are the first write once ADLX is up.
     private static void AdlxDied(Pc pc, GpusChild gpus, AdlxCard card)
     {
         gpus.Last.Crash();
@@ -98,13 +99,13 @@ public sealed partial class FanControlTests
         Assert.Null(CardMark(pc));
         Steps(pc, gpus, 160);
         Assert.False(card.Fans.ZeroRpm);
-        gpus.HostDies(pc, () => (pc.Boot, card.Ranges) = ("the next boot", card.Ranges with { MaxSpeed = 95 }));
-        Assert.NotNull(CardMark(pc));
-        Steps(pc, gpus, 2);
-        Assert.True(gpus.Last.GivesBack);
-        Assert.True(card.Fans.Same(card.Defaults));
-        Steps(pc, gpus, 1);
-        Assert.Null(CardMark(pc));
+        gpus.HostDies(pc, () => (pc.Boot, card.Ranges, card.Down) = ("the next boot", card.Ranges with { MaxSpeed = 95 }, true));
+        var writes = card.Writes;
+        Steps(pc, gpus, 3);
+        Assert.Equal((true, writes, true), (gpus.Last.GivesBack, card.Writes, CardMark(pc) is not null));
+        card.Down = false;
+        Steps(pc, gpus, 160);
+        Assert.True(card.Written[writes].Same(card.Defaults));
         Assert.Equal(1, card.Resets);
     }
 
@@ -187,11 +188,24 @@ public sealed partial class FanControlTests
 
         public CardFans Fans => Locked(() => _fans);
 
-        public int Writes { get; private set; }
+        /// <summary>Each write that landed, in order.</summary>
+        public List<CardFans> Written { get; } = [];
+
+        public int Writes => Locked(() => Written.Count);
 
         public int Resets { get; private set; }
 
-        public IReadOnlyList<IAdlxCard> Cards() => [this];
+        /// <summary>ADLX is down, as before anyone signs in: no card is listed, though the control stays ADLX's.</summary>
+        public bool Down { get; set; }
+
+        public IReadOnlyList<IAdlxCard> Cards() => Down ? [] : [this];
+
+        public bool MayTune(string control) => control == GpuControl;
+
+        public void Wake()
+        {
+            // The fake's card is there from the start.
+        }
 
         public CardRead Read() => Locked(() => ReadFails-- > 0 ? new CardRead(AdlxResult.Failed, null) : new CardRead(AdlxResult.Ok, _fans));
 
@@ -210,7 +224,8 @@ public sealed partial class FanControlTests
             }
 
             var whole = fans.Curve.Select(point => new CurvePoint(Math.Round(point.Temperature), Math.Round(point.Duty)));
-            (_fans, Writes) = (fans with { Curve = [.. whole] }, Writes + 1);
+            _fans = fans with { Curve = [.. whole] };
+            Written.Add(_fans);
             return AdlxResult.Ok;
         });
 

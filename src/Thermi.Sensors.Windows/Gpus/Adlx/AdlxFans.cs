@@ -9,12 +9,14 @@ internal sealed record AmdControl(string DeviceId, string Control, string Name);
 
 /// <summary>
 /// The cards ADLX tunes (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), in the GPUs' child: none until
-/// LibreHardwareMonitor named an AMD GPU, nor where the driver's ADLX is missing or older than 1.4. ADLX starts on its own,
+/// LibreHardwareMonitor named an AMD GPU and the host's first line woke it, nor where the driver's ADLX is missing or older
+/// than 1.4. ADLX starts on its own,
 /// not through the library's ADL, and where it cannot, as before anyone signs in at the PC, it is tried again every
-/// <see cref="Again"/>. A card is a GPU the library names, matched by its PnP id as the library matches its own, whose
-/// manual fan tuning ADLX supports and reads. An orphan's result, at a sign-out, lets every object go unreleased, as ADLX
-/// freed them, until ADLX starts again. Every call to ADLX holds one lock, whichever thread makes it: ADLX asks no thread
-/// of its own.
+/// <see cref="Again"/>. A card is a GPU the library names, matched by its PnP id as the library matches its own, alone in
+/// claiming that control, whose manual fan tuning ADLX supports and reads. A card once matched stays listed, answering an
+/// orphan's result while ADLX is down; an orphan's result, at a sign-out, lets every object go unreleased, as ADLX freed
+/// them, and nothing more is called until ADLX starts again. Every call to ADLX holds one lock, whichever thread makes it:
+/// ADLX asks no thread of its own.
 /// </summary>
 internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdControl>> gpus, TimeProvider time, ILogger logger)
     : IAdlxFans, IDisposable
@@ -25,13 +27,18 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     private static readonly Version Oldest = new(1, 4);
 
     private readonly Lock _lock = new();
+    private readonly Dictionary<string, KeptCard> _kept = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _free = new(StringComparer.Ordinal);
+    private readonly List<TunedCard> _bound = [];
     private AdlxExports? _exports;
-    private bool _never;
+    private bool _absent;
+    private bool _disposed;
+    private bool _woken;
     private long? _failedAt;
-    private int? _failure;
+    private string? _failure;
     private nint _system;
     private nint _services;
-    private TunedCard[] _cards = [];
+    private KeptCard[] _cards = [];
 
     /// <summary>The GPUs' child's: ADLX from System32, once the library named an AMD GPU; the child has no log of its own.</summary>
     public static AdlxFans ForThisPc(Func<IReadOnlyList<AmdControl>> gpus, TimeProvider time) =>
@@ -41,8 +48,29 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     {
         lock (_lock)
         {
-            TryStart();
+            if (_woken)
+            {
+                TryStart();
+            }
+
             return _cards;
+        }
+    }
+
+    public void Wake()
+    {
+        lock (_lock)
+        {
+            _woken = true;
+            TryStart();
+        }
+    }
+
+    public bool MayTune(string control)
+    {
+        lock (_lock)
+        {
+            return _kept.ContainsKey(control) || (!_absent && !_free.Contains(control) && gpus().Any(gpu => gpu.Control == control));
         }
     }
 
@@ -51,7 +79,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         lock (_lock)
         {
             Stop(release: true);
-            _never = true;
+            _disposed = true;
         }
     }
 
@@ -63,7 +91,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         }
     }
 
-    /// <summary>A card's call answered that ADLX orphaned its objects: they are let go unreleased, and ADLX started again later.</summary>
+    /// <summary>A call answered that ADLX orphaned its objects: they are let go unreleased, and ADLX started again later.</summary>
     public void Orphaned()
     {
         Orphans(logger);
@@ -78,7 +106,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     private static partial void TooOld(ILogger logger, Version? version);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "ADLX did not start ({Code}), as before anyone signs in at the PC: thermi tries again.")]
-    private static partial void NotStarted(ILogger logger, int code);
+    private static partial void NotStarted(ILogger logger, string code);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "ADLX started, and tunes the fans of {Count} AMD cards.")]
     private static partial void Started(ILogger logger, int count);
@@ -88,8 +116,8 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
 
     private void TryStart()
     {
-        if (_never || _system != 0 || (_failedAt is { } at && time.GetElapsedTime(at) < Again) || gpus() is not { Count: > 0 } named
-            || Exports() is not { } exports)
+        if (_absent || _disposed || _system != 0 || (_failedAt is { } at && time.GetElapsedTime(at) < Again)
+            || gpus() is not { Count: > 0 } named || Exports() is not { } exports)
         {
             return;
         }
@@ -98,7 +126,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         if (Result(code) != AdlxResult.Ok || _system == 0)
         {
             _system = 0;
-            Failed(code);
+            Failed(code.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return;
         }
 
@@ -107,25 +135,89 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         var listed = services == AdlxResult.Ok ? Get(_system, GetGpus, out list) : services;
         if (listed != AdlxResult.Ok)
         {
-            Stop(release: listed != AdlxResult.Orphan);
-            Failed(code);
+            Ended(listed);
             return;
         }
 
-        var cards = new List<TunedCard>();
-        for (var index = 0; index < Count(list); index++)
+        var claims = Claims(list, named, out var result);
+        if (result != AdlxResult.Orphan)
         {
-            if (At(list, index, out var gpu) == AdlxResult.Ok && Card(gpu, named) is { } card)
+            Drop(list);
+            result = Bind(claims, named);
+        }
+
+        if (result != AdlxResult.Ok)
+        {
+            Ended(result);
+            return;
+        }
+
+        (_failedAt, _failure) = (null, null);
+        Started(logger, _bound.Count);
+    }
+
+    // Each GPU ADLX lists, with the library's control its PnP id names; an orphan's result stops the listing.
+    private static List<(nint Gpu, AmdControl? Control)> Claims(nint list, IReadOnlyList<AmdControl> named, out AdlxResult result)
+    {
+        var claims = new List<(nint, AmdControl?)>();
+        result = AdlxResult.Ok;
+        for (var index = 0; result != AdlxResult.Orphan && index < Count(list); index++)
+        {
+            result = At(list, index, out var gpu);
+            var pnp = "";
+            result = result == AdlxResult.Ok ? Text(gpu, PnpString, out pnp) : result;
+            claims.Add((gpu, result == AdlxResult.Ok ? Named(named, pnp) : null));
+        }
+
+        return result == AdlxResult.Orphan ? [] : claims;
+    }
+
+    // A control two GPUs claim goes to neither, as twin cards whose strings stop short of their instance would; a GPU that
+    // claims none, or one ADLX does not tune, is released, and the library's control of the latter is free for it.
+    private AdlxResult Bind(List<(nint Gpu, AmdControl? Control)> claims, IReadOnlyList<AmdControl> named)
+    {
+        var counts = claims.Where(claim => claim.Control is not null).GroupBy(claim => claim.Control!.Control)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        _free.UnionWith(named.Select(gpu => gpu.Control).Where(control => !counts.ContainsKey(control) && !_kept.ContainsKey(control)));
+        foreach (var (gpu, control) in claims)
+        {
+            var (answer, card) = control is null || counts[control.Control] > 1 ? (AdlxResult.Failed, null) : Card(gpu, control);
+            if (answer == AdlxResult.Orphan)
             {
-                cards.Add(card);
+                return answer;
+            }
+
+            if (card is not null)
+            {
+                Keep(card);
+                continue;
+            }
+
+            Drop(gpu);
+            if (answer == AdlxResult.Ok && !_kept.ContainsKey(control!.Control))
+            {
+                _free.Add(control.Control);
             }
         }
 
-        Drop(list);
-        (_cards, _failedAt, _failure) = ([.. cards], null, null);
-        Started(logger, _cards.Length);
+        return AdlxResult.Ok;
     }
 
+    private void Keep(TunedCard card)
+    {
+        _bound.Add(card);
+        if (_kept.TryGetValue(card.Control, out var kept))
+        {
+            kept.Bind(card);
+            return;
+        }
+
+        _kept[card.Control] = new KeptCard(card);
+        _free.Remove(card.Control);
+        _cards = [.. _kept.Values];
+    }
+
+    // The exports, loaded once; none, or a driver whose ADLX is older than 1.4, never offers a card.
     private AdlxExports? Exports()
     {
         if (_exports is null && load() is { } loaded)
@@ -134,7 +226,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
             if (version is null || version < Oldest)
             {
                 TooOld(logger, version);
-                _never = true;
+                _absent = true;
                 return null;
             }
 
@@ -143,36 +235,41 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         else if (_exports is null)
         {
             NoLibrary(logger);
-            _never = true;
+            _absent = true;
         }
 
         return _exports;
     }
 
-    private TunedCard? Card(nint gpu, IReadOnlyList<AmdControl> named)
+    // A GPU whose manual fan tuning ADLX supports and reads: its card, or none with ADLX's answer, Ok where it tunes no fan.
+    private (AdlxResult Result, TunedCard? Card) Card(nint gpu, AmdControl control)
     {
         var fan = (nint)0;
-        var control = Text(gpu, PnpString, out var pnp) == AdlxResult.Ok ? Named(named, pnp) : null;
-        if (control is not null && Flag(_services, IsSupportedManualFanTuning, gpu, out var supported) == AdlxResult.Ok && supported
-            && Get(_services, GetManualFanTuning, gpu, out var tuning) == AdlxResult.Ok)
+        var result = Flag(_services, IsSupportedManualFanTuning, gpu, out var supported);
+        if (result != AdlxResult.Ok || !supported)
         {
-            _ = Query(tuning, "IADLXManualFanTuning1", out fan);
-            Drop(tuning);
+            return (result, null);
         }
 
-        var card = fan == 0 ? null : new TunedCard(this, _services, gpu, fan, control!);
-        if (card?.Opened() == true)
+        result = Get(_services, GetManualFanTuning, gpu, out var tuning);
+        if (result == AdlxResult.Ok)
         {
-            return card;
+            result = Query(tuning, "IADLXManualFanTuning1", out fan);
+            Drop(tuning, result);
         }
 
-        Drop(fan);
-        Drop(gpu);
-        return null;
+        var card = result == AdlxResult.Ok && fan != 0 ? new TunedCard(this, _services, gpu, fan, control) : null;
+        result = card?.Opened() ?? (result == AdlxResult.Ok ? AdlxResult.Failed : result);
+        if (result == AdlxResult.Ok)
+        {
+            return (result, card);
+        }
+
+        Drop(fan, result);
+        return (result, null);
     }
 
-    // The library's GPU of a PnP string: the one whose string either holds, or of several, the one it equals; none where two
-    // are alike, as twin cards whose strings stop short of their instance would be, so no card takes its twin's control.
+    // The library's GPU of a PnP string: the one whose string either holds, or of several, the one it equals.
     private static AmdControl? Named(IReadOnlyList<AmdControl> named, string pnp)
     {
         var matches = named.Where(each => Same(each.DeviceId, pnp)).ToList();
@@ -185,7 +282,14 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         library.Length > 0 && adlx.Length > 0
         && (adlx.Contains(library, StringComparison.OrdinalIgnoreCase) || library.Contains(adlx, StringComparison.OrdinalIgnoreCase));
 
-    private void Failed(int code)
+    // A start that failed past ADLXInitialize: everything let go, unreleased after an orphan's result, and tried again later.
+    private void Ended(AdlxResult result)
+    {
+        Stop(release: result != AdlxResult.Orphan);
+        Failed(result.ToString());
+    }
+
+    private void Failed(string code)
     {
         if (_failure != code)
         {
@@ -195,16 +299,17 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         (_failure, _failedAt) = (code, time.GetTimestamp());
     }
 
+    // Each bound card and the services let go, released while ADLX holds them, and ADLX terminated; the kept cards stay.
     private void Stop(bool release)
     {
-        foreach (var card in _cards)
+        foreach (var card in _bound)
         {
             card.Leave(release);
         }
 
         if (release)
         {
-            Drop(_services);
+            AdlxCalls.Drop(_services);
         }
 
         if (_exports is { } exports && _system != 0)
@@ -212,6 +317,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
             AdlxLibrary.Terminate(exports);
         }
 
-        (_cards, _services, _system) = ([], 0, 0);
+        _bound.Clear();
+        (_services, _system) = (0, 0);
     }
 }

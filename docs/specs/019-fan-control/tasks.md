@@ -30,7 +30,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B5. The GPUs
 
 - [x] T11. NVIDIA's and AMD's older coolers through the GPUs' child, A11: the second pipe, the driver's minimum, 0 % as the card's own mode, the marks, the child's dead-man switch, one writer at a time on a replacement, and the child that only hands them back after a death (R23, R24). On Linux, `amdgpu`'s `pwm1` with its read-back, which T8 leaves out of the allow list, the udev rule and the unit's `ReadWritePaths` (R3, R23). Two cases cover AMD's two ways back no other row proves: every cooler after a fans.json that cannot be read, and one whose calibration finds no fan.
-- [ ] T12. AMD's cards that ADLX tunes: ADR 0047 first, then A13 and the curves through it, asking before the first, and their way back, across a restart and a sign-out (R13, R25); "Calibrate fans" then leaves the cards ADLX tunes out of Overdrive 5's check, which moves every unpaired AMD card today. Its cases: A13 a table of five, one more for the binding's slots against a fake of ADLX's tables, and the page's ask.
+- [ ] T12. AMD's cards that ADLX tunes: ADR 0047 first, then A13 and the curves through it, asking before the first, and their way back, across a restart and a sign-out (R13, R25); "Calibrate fans" then leaves the cards ADLX tunes out of Overdrive 5's check, which moves every unpaired AMD card today. Its cases: A13 a table of five, one more for the binding's slots against a fake of ADLX's tables, and the page's ask. The reason "Update AMD's driver", for a driver whose ADLX is older than 1.4, comes with the page's ask.
 
 ## B6. Checks and docs
 

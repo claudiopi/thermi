@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 
-namespace Thermi.Sensors.Windows.Gpus;
+namespace Thermi.Sensors.Windows.Gpus.Adlx;
 
 /// <summary>
 /// The GPUs' child's side of the cards ADLX tunes (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), under
@@ -35,7 +35,10 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     public IReadOnlyList<string> Taken => [.. _taken];
 
     /// <summary>Whether ADLX tunes the card of this control, which LibreHardwareMonitor's control then never touches.</summary>
-    public bool Tunes(string control) => adlx.Cards().Any(card => card.Control == control);
+    public bool Tunes(string control) => adlx.MayTune(control);
+
+    /// <summary>A line of the host's came: ADLX starts, so what it tunes is known before any cooler is set or given back.</summary>
+    public void Wake() => adlx.Wake();
 
     /// <summary>
     /// Each card as the host is told of it, with what it finds only where the host asked and the card is not held, so a mark
@@ -114,13 +117,21 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     {
         Remember(line);
         Keep();
+        var cards = adlx.Cards();
         var back = true;
-        foreach (var card in adlx.Cards().Where(card => line.All || line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control)))
+        foreach (var card in cards.Where(card => line.All || line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control)))
         {
             back &= Back(card);
         }
 
-        return back;
+        // A card whose found state the host sent, which ADLX may yet tune but has not answered for, stays marked until it can.
+        var waiting = _found.Keys.Where(control => cards.All(card => card.Control != control) && adlx.MayTune(control)).ToList();
+        foreach (var control in waiting.Where(_notBack.Add))
+        {
+            NotBack(logger, control, AdlxResult.Orphan);
+        }
+
+        return back && waiting.Count == 0;
     }
 
     [LoggerMessage(

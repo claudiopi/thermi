@@ -1,6 +1,7 @@
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Gpus;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Sensors.Windows.Reading;
 
 namespace Thermi.Sensors.Windows.Children;

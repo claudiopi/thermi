@@ -26,22 +26,21 @@ internal sealed class TunedCard(AdlxFans owner, nint services, nint gpu, nint fa
     public bool Gone { get; private set; }
 
     /// <summary>Reads what never changes: its ranges, whether it has Zero RPM, and its defaults; then whether its states read.</summary>
-    public bool Opened()
+    public AdlxResult Opened()
     {
-        if (AdlxCalls.Ranges(fan, out var ranges) != AdlxResult.Ok || Flag(fan, IsSupportedZeroRpm, out _zeroRpm) != AdlxResult.Ok)
-        {
-            return false;
-        }
-
         var zero = false;
-        var defaults = States(fan, GetDefaultFanTuningStates, out var curve);
-        if (defaults != AdlxResult.Ok || (_zeroRpm && Flag(fan, GetDefaultZeroRpmState, out zero) != AdlxResult.Ok))
+        var curve = new List<CurvePoint>();
+        var result = AdlxCalls.Ranges(fan, out var ranges);
+        result = result == AdlxResult.Ok ? Flag(fan, IsSupportedZeroRpm, out _zeroRpm) : result;
+        result = result == AdlxResult.Ok ? States(fan, GetDefaultFanTuningStates, out curve) : result;
+        result = result == AdlxResult.Ok && _zeroRpm ? Flag(fan, GetDefaultZeroRpmState, out zero) : result;
+        if (result != AdlxResult.Ok)
         {
-            return false;
+            return result;
         }
 
         (Ranges, Defaults) = (ranges, new CardFans(curve, zero));
-        return Fans().Result == AdlxResult.Ok;
+        return Fans().Result;
     }
 
     public CardRead Read() => owner.Locked(() => Gone ? new CardRead(AdlxResult.Orphan, null) : Told(Fans()));
@@ -111,16 +110,19 @@ internal sealed class TunedCard(AdlxFans owner, nint services, nint gpu, nint fa
     // AMD Software's one-click automatic tuning: an undervolted GPU, or an overclocked GPU or VRAM.
     private bool AutoTuned()
     {
-        if (Flag(services, IsSupportedAutoTuning, gpu, out var supported) != AdlxResult.Ok || !supported
-            || Get(services, GetAutoTuning, gpu, out var tuning) != AdlxResult.Ok)
+        var tuning = (nint)0;
+        var found = Flag(services, IsSupportedAutoTuning, gpu, out var supported);
+        found = found == AdlxResult.Ok && supported ? Get(services, GetAutoTuning, gpu, out tuning) : found;
+        var auto = (nint)0;
+        if (found == AdlxResult.Ok && supported)
         {
-            return false;
+            found = Query(tuning, "IADLXGPUAutoTuning", out auto);
+            Drop(tuning, found);
         }
 
-        var found = Query(tuning, "IADLXGPUAutoTuning", out var auto);
-        Drop(tuning, found);
-        if (found != AdlxResult.Ok)
+        if (found != AdlxResult.Ok || !supported)
         {
+            _ = Told(found);
             return false;
         }
 
@@ -134,15 +136,6 @@ internal sealed class TunedCard(AdlxFans owner, nint services, nint gpu, nint fa
         Drop(auto, result);
         _ = Told(result);
         return on;
-    }
-
-    // What ADLX orphaned is no longer its memory, so it is never released.
-    private static void Drop(nint item, AdlxResult result)
-    {
-        if (result != AdlxResult.Orphan)
-        {
-            AdlxCalls.Drop(item);
-        }
     }
 
     // A list of states the card hands out, as a curve of whole degrees and percents.
