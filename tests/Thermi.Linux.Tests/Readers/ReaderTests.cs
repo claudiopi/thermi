@@ -115,7 +115,8 @@ public sealed class ReaderTests
             Assert.Equal(last.Select(at => (double?)(1000 + at)), read.Select(values => values["Nuvoton NCT6798 Fan"]));
             Assert.Equal(last.Select(at => (double?)((51 + at) * (100d / 255))), read.Select(values => values["Nuvoton NCT6798 Control"]));
             Assert.Equal(seconds.Select(second => (double?)(1000 + second)), read.Select(values => values["ASUS EC Fan"]));
-            Assert.Equal((96, 0d), ((int)Math.Round(sensors.Wait(nct).TotalSeconds * 10), sensors.Wait(new ChipId("platform/asus-ec-sensors", "asusec")).TotalSeconds));
+            var ec = new ChipId("platform/asus-ec-sensors", "asusec");
+            Assert.Equal((96, 0d), ((int)Math.Round(sensors.Wait(nct).TotalSeconds * 10), sensors.Wait(ec).TotalSeconds));
         }
         finally
         {

@@ -127,7 +127,8 @@ internal static class Program
         var sensors = new LinuxSensors(kernel);
         using var frames = new LayerFrames(LayerFrames.NameFor(serve.Console), time);
         var read = new SharedRead(_ => Task.FromResult(frames.With(sensors.Read())), time);
-        using var fans = serve.Console ? null : Fans(new FanParts(kernel, FansStore.OfUnit(), time, Say) { Read = read.ReadAsync, Wait = sensors.Wait }, sensors);
+        var parts = new FanParts(kernel, FansStore.OfUnit(), time, Say) { Read = read.ReadAsync, Wait = sensors.Wait };
+        using var fans = serve.Console ? null : Fans(parts, sensors);
         using var broadcast = new SnapshotBroadcast(read.ReadAsync, time);
         var server = new SocketServer(listener, broadcast, time);
         using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
