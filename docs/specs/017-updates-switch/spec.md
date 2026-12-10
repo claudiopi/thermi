@@ -1,6 +1,6 @@
 # 017. One switch turns automatic updates on and off, and a choice picks their channel, on every OS
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 54 .NET and 4 page cases
 

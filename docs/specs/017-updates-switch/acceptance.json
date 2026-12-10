@@ -41,7 +41,7 @@
       "covers": ["R8", "R9"],
       "description": "Given automatic updates turned off with a check due, a version on offer and a version already ready, when the Windows service, the user's host or the Mac's service takes its next step, at its start, at a quiet moment or at its timer, then none checks, downloads or switches, and turned on again each takes its step at once.",
       "check": "OffUpdatesTakeNoStep",
-      "passes": false
+      "passes": true
     },
     {
       "id": "A7",
@@ -90,7 +90,7 @@
       "covers": ["R16", "R17"],
       "description": "Given the Windows service, the user's host and the Mac's service running a beta version, for a table of choices (beta with a newer beta on offer; stable with an older stable; stable with a newer stable; a policy's stable over the install's beta), when each takes its next check, then it reads the chosen channel's manifest, takes the newer version and never the older, with no restart.",
       "check": "TheChosenChannelIsTheOneChecked",
-      "passes": false
+      "passes": true
     }
   ]
 }
