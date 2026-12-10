@@ -181,7 +181,7 @@ public sealed class GpuProcessWindowsTests
                 await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
                 await rig.LeaveAsync();
                 Assert.True(ChildProcesses.Exits(child.Id, Patience), "The child outlived the host's last read.");
-                // At once, before the host's next second could see the child gone: its first read still waits for the next.
+                // At once, before the host's next tick could see the child gone: its first read still waits for the next.
                 var again = Now;
                 await rig.ListenAsync();
                 using (var next = await rig.NextChildAsync())
