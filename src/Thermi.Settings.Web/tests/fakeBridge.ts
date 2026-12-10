@@ -307,8 +307,8 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
 }
 
 /** Lets the answers a late fake holds go, the newest first. */
-export async function releaseReplies(page: Page): Promise<void> {
-  await page.evaluate(() => window.thermiFake?.release?.());
+export async function releaseReplies(page: Page, oldest = false): Promise<void> {
+  await page.evaluate((first) => window.thermiFake?.release?.(first), oldest);
 }
 
 /** A page of its own on the given state, for a table whose rows each start apart. */

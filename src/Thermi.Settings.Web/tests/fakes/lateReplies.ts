@@ -37,7 +37,11 @@ export function installLateReplies(): void {
   for (const method of ['chart', 'spanChart']) {
     hold(method, { asked: () => fake.state.lateCharts && heard });
   }
-  fake.release = () => {
+  fake.release = (oldest = false) => {
+    if (oldest) {
+      held.shift()?.();
+      return;
+    }
     fake.state.lateReplies = false;
     fake.state.lateTabs = false;
     held.splice(0).reverse().forEach((answer) => answer());

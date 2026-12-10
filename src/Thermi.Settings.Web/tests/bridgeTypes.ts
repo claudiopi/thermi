@@ -240,7 +240,8 @@ interface FakeControl {
   /** A value or an overlay's edge clicked or pointed at on a real overlay. */
   pick(pick: DesktopPick): void;
   /** Lets the late answers go, the newest first, as a busy bridge's can arrive, and answers on time from then. */
-  release?(): void;
+  /** Lets the held answers go, newest first; with `oldest`, the oldest alone, as a slow answer overtaken by a later ask. */
+  release?(oldest?: boolean): void;
   /** The oracle's answer to a call, counted as on its way until it comes. */
   answered<T>(answer: Promise<T> | undefined): Promise<T | undefined>;
   /**
