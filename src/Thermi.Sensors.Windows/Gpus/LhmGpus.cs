@@ -32,12 +32,15 @@ internal sealed class LhmGpus(bool cpuGroup, TimeProvider time) : IChildDevices
 
     public bool NvidiaLoopStopped { get; private set; }
 
+    public IReadOnlyList<CoolerControl> Coolers { get; private set; } = [];
+
     // The NVIDIA loop is stopped first, before it can look for GPUs on its own.
     public async Task<IReadOnlyList<ChildDevice>> OpenAsync()
     {
         await _threads.Run(_computer.Open, pins: true);
         NvidiaLoopStopped = await NvidiaLoop.StopAsync(_computer, time);
         NvidiaPowerTopology.LeaveAll(_computer);
+        Coolers = NvidiaCoolers(_computer);
 
         return [.. _computer.Hardware
             .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
@@ -55,6 +58,16 @@ internal sealed class LhmGpus(bool cpuGroup, TimeProvider time) : IChildDevices
         LhmSensorSource.Collect(device, sensors, read, speedsHold: true, _ids);
         return sensors;
     }
+
+    // NVIDIA's coolers, through NVAPI, whose control's lowest value is the driver's own minimum. AMD's wait for a check that
+    // reads a duty back, as its Overdrive 5 call does nothing from RX 6000 on.
+    private static CoolerControl[] NvidiaCoolers(Computer computer) =>
+        [.. computer.Hardware
+            .Where(hardware => hardware.HardwareType == HardwareType.GpuNvidia)
+            .SelectMany(hardware => hardware.Sensors.Where(sensor => sensor is { SensorType: SensorType.Control, Control: not null })
+                .Select(sensor => new CoolerControl(
+                    new CoolerOffer(sensor.Identifier.ToString(), sensor.Name, hardware.HardwareType.ToString(), sensor.Control.MinSoftwareValue),
+                    sensor.Control)))];
 
     // Present display adapters' device ids, or null when Windows cannot list them.
     private static unsafe string[]? DisplayAdapters()

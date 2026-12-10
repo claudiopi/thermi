@@ -1,6 +1,7 @@
 using System.Buffers;
 using Microsoft.Win32.SafeHandles;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus;
 using Windows.Win32;
 using Windows.Win32.System.Console;
 using Windows.Win32.System.ErrorReporting;
@@ -12,13 +13,19 @@ namespace Thermi.Sensors.Windows.Children;
 internal interface IChildSource : IDisposable
 {
     Task<ChildLine> ReadAsync(CancellationToken stop);
+
+    /// <summary>
+    /// What sets the coolers the host writes on the child's own pipe, which <paramref name="end"/> ends with them back; none
+    /// for a child that sets none.
+    /// </summary>
+    GpuCoolers? Coolers(TimeProvider time, Action<int> end) => null;
 }
 
 /// <summary>
 /// A child its host starts, <c>thermi-sensors --gpus</c> or <c>--cpu</c>
 /// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md, docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md):
-/// each second it writes a line of its devices to its standard output, the pipe its host reads, and never reads from it;
-/// it exits once the host closes the pipe, or the host ends it.
+/// each second it writes a line of its devices to its standard output, the pipe its host reads; the GPUs' child reads the
+/// coolers' duties from its standard input, a pipe of its own. It exits once the host closes the pipe, or the host ends it.
 /// </summary>
 internal static class ChildRun
 {
@@ -41,12 +48,40 @@ internal static class ChildRun
     {
         _ = SensorPInvoke.WerSetFlags((WER_FAULT_REPORTING)SensorPInvoke.WER_FAULT_REPORTING_NO_UI);
         using var source = open();
+        using var coolers = source.Coolers(time, EndNow);
+        if (coolers is not null)
+        {
+            Listen(coolers);
+        }
 
         // The console's own stream drops what a broken pipe refuses; a file's on the same handle says so.
         using var handle = new SafeFileHandle(SensorPInvoke.GetStdHandle(STD_HANDLE.STD_OUTPUT_HANDLE), ownsHandle: false);
         await using var output = new FileStream(handle, FileAccess.Write, 1);
-        return await WriteAsync(source, output, time, stop);
+        try
+        {
+            return await WriteAsync(source, output, time, stop);
+        }
+        finally
+        {
+            // The library is never closed, so nothing gives a cooler back as the process ends but this.
+            coolers?.GiveBack();
+        }
     }
+
+    // The host's lines come on the child's standard input, which its host made the read end of the coolers' pipe.
+    private static void Listen(GpuCoolers coolers) =>
+        new Thread(() =>
+        {
+            using var handle = new SafeFileHandle(SensorPInvoke.GetStdHandle(STD_HANDLE.STD_INPUT_HANDLE), ownsHandle: false);
+            if (handle.IsInvalid)
+            {
+                return;
+            }
+
+            using var input = new FileStream(handle, FileAccess.Read, 1);
+            coolers.Listen(input);
+        })
+        { IsBackground = true, Name = "thermi coolers' lines" }.Start();
 
     public static async Task<int> WriteAsync(IChildSource source, Stream output, TimeProvider time, CancellationToken stop)
     {

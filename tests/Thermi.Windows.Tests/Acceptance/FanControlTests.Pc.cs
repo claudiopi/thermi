@@ -82,6 +82,12 @@ public sealed partial class FanControlTests
 
         public ManualResetEventSlim Blocked { get; } = new();
 
+        /// <summary>The GPUs' coolers each next run reaches, through its GPUs' child.</summary>
+        public IGpuCoolers? Coolers { get; set; }
+
+        /// <summary>What each read of the sensors reads beyond the board, by sensor id, as the GPUs' child's line.</summary>
+        public Action<Dictionary<string, double?>>? Reading { get; set; }
+
         public FanControl Service { get; private set; } = null!;
 
         /// <summary>The elevated mode's reach: the values it writes, and the control code, which the running service takes.</summary>
@@ -129,6 +135,7 @@ public sealed partial class FanControlTests
                 Running = Running,
                 Value = name => Values.GetValueOrDefault(name),
                 Write = (name, value) => Values[name] = value,
+                Coolers = Coolers,
             });
             try
             {
@@ -245,6 +252,8 @@ public sealed partial class FanControlTests
             {
                 read[cpu] = Cpu;
             }
+
+            Reading?.Invoke(read);
 
             return new Snapshot([.. _recorded.Sensors.Select(sensor => sensor with
             {

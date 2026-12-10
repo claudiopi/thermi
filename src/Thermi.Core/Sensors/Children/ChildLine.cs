@@ -43,6 +43,10 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NvidiaLoopStopped { get; init; }
+
+    /// <summary>From the GPUs' child, the coolers it can set; null from one that sets none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CoolerOffer>? Coolers { get; init; }
 }
 
 /// <summary>
@@ -73,6 +77,7 @@ public static class ChildLines
         {
             var read = JsonSerializer.Deserialize(line, CoreJson.Default.ChildLine);
             return read is { Sensors: not null, Read: not null, Slow: not null } && read.Sensors.All(SnapshotJson.IsComplete) && read.Slow.All(IsComplete)
+                && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
                 ? read
                 : null;
         }

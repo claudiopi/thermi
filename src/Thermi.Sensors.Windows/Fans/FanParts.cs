@@ -13,7 +13,8 @@ namespace Thermi.Sensors.Windows.Fans;
 /// <summary>
 /// What <see cref="FanControl"/> reaches, which tests replace: the board's headers, opened alone at the first need or
 /// opened again, always with its bus held, its bus, <c>fans.json</c>, this boot's id, the clock, the log, the sensors'
-/// read, the programs running, the switch's values under the install's key, and the LibreHardwareMonitor loaded.
+/// read, the programs running, the switch's values under the install's key, the LibreHardwareMonitor loaded, and the GPUs'
+/// coolers.
 /// </summary>
 internal sealed record FanParts(Func<bool, IFanBoard> Board, Func<IsaBus> Bus, FansStore Store, Func<string> Boot, TimeProvider Time, ILogger Log)
 {
@@ -29,6 +30,9 @@ internal sealed record FanParts(Func<bool, IFanBoard> Board, Func<IsaBus> Bus, F
     public Action<string, int> Write { get; init; } = Machine;
 
     public string Library { get; init; } = Loaded;
+
+    /// <summary>The GPUs' coolers, through the GPUs' child; none where the host reads no GPU.</summary>
+    public IGpuCoolers? Coolers { get; init; }
 
     /// <summary>The version of LibreHardwareMonitor loaded, as its package names it.</summary>
     public static string Loaded { get; } =

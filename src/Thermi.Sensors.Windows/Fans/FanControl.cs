@@ -137,6 +137,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
                 }
             }
 
+            SendCoolers();
             Interlocked.Exchange(ref _steppedAt, parts.Time.GetTimestamp());
         }
     }
@@ -221,6 +222,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     // A start that failed before the board opened opens it first, each step, for the crash's fans to reach their 100 %.
     private void Unfailed()
     {
+        GiveCoolersBack("the service failed");
         if (_board is null)
         {
             _stopped = !_wantBoard;

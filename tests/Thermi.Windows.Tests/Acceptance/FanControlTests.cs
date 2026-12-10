@@ -165,12 +165,6 @@ public sealed partial class FanControlTests
     }
 
     [Fact(Skip = "Waiting for its code")]
-    public void TheGpusFansGoBackToTheirCard()
-    {
-        // A11, written in spec 019's tasks.
-    }
-
-    [Fact(Skip = "Waiting for its code")]
     public void AmdGpusAskBeforeTheirFirstCurve()
     {
         // A13, written in spec 019's tasks.

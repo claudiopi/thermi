@@ -38,14 +38,15 @@ internal sealed partial class FanControl
         }
     }
 
-    private bool Offered(string? control) => control is not null && _offers.TryGetValue(control, out var offer) && offer.Offered;
+    private bool Offered(string? control) =>
+        control is not null && ((_offers.TryGetValue(control, out var offer) && offer.Offered) || OfferedCoolers().Exists(cooler => cooler.Control == control));
 
     private FanView View()
     {
         var program = _states.ContainsValue(FanState.FanProgram) ? _program : null;
         return new FanView(_on)
         {
-            Fans = [.. (_board?.Headers ?? []).Select(Viewed)],
+            Fans = [.. (_board?.Headers ?? []).Select(Viewed), .. OfferedCoolers().Select(ViewedCooler)],
             Program = program,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],
         };

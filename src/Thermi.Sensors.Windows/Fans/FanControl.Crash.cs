@@ -63,10 +63,13 @@ internal sealed partial class FanControl
     }
 
     // Every marked fan counts as crashed before anything is written, whether or not its write lands, or the board is found.
+    // A GPU's cooler is not the board's: its card's own mode is its way back, which the GPUs' child sets.
     private void Marked(bool broken)
     {
         _broken = broken;
-        _crashed.UnionWith(_file.Fans.Where(fan => fan.Held is not null).Select(fan => fan.Control));
+        _crashed.UnionWith(_file.Fans
+            .Where(fan => fan.Held is not null && !fan.Control.StartsWith("/gpu-", StringComparison.Ordinal))
+            .Select(fan => fan.Control));
         Counted();
     }
 

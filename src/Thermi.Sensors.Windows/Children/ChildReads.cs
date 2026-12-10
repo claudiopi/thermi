@@ -1,5 +1,6 @@
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus;
 using Thermi.Sensors.Windows.Reading;
 
 namespace Thermi.Sensors.Windows.Children;
@@ -15,6 +16,9 @@ internal interface IChildDevices : IDisposable
 
     /// <summary>Whether the library's NVIDIA loop, which may close and add GPUs under them, was stopped as they opened.</summary>
     bool NvidiaLoopStopped { get; }
+
+    /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA ones; none before.</summary>
+    IReadOnlyList<CoolerControl> Coolers => [];
 
     Task<IReadOnlyList<ChildDevice>> OpenAsync();
 }
@@ -37,20 +41,22 @@ internal sealed class ChildReads : IChildSource
     private readonly IChildDevices _source;
     private readonly DeviceUpdates _updates;
     private readonly TimeSpan _rest;
+    private readonly bool _listens;
     private List<SlowRead> _slow = [];
     private IReadOnlyList<ChildDevice>? _devices;
 
-    private ChildReads(TimeProvider time, IChildDevices source, TimeSpan rest, Action hung)
+    private ChildReads(TimeProvider time, IChildDevices source, TimeSpan rest, Action hung, bool listens)
     {
-        (_source, _rest) = (source, rest);
+        (_source, _rest, _listens) = (source, rest, listens);
         _updates = new DeviceUpdates(time, Said, (_, _) => hung(), DeviceUpdates.Patience);
     }
 
     /// <summary>The GPUs' child's reads: one stuck past the read limit calls <paramref name="hung"/>, which ends the child as a crash.</summary>
-    public static ChildReads Gpus(TimeProvider time, IChildDevices gpus, Action hung) => new(time, gpus, GpuRest, hung);
+    public static ChildReads Gpus(TimeProvider time, IChildDevices gpus, Action hung) => new(time, gpus, GpuRest, hung, listens: true);
 
     /// <summary>The CPU's child's reads: one stuck past the read limit ends the child through <paramref name="end"/>, with its own code.</summary>
-    public static ChildReads Cpu(TimeProvider time, IChildDevices cpu, Action<int> end) => new(time, cpu, TimeSpan.Zero, () => end(ChildExits.Stuck));
+    public static ChildReads Cpu(TimeProvider time, IChildDevices cpu, Action<int> end) =>
+        new(time, cpu, TimeSpan.Zero, () => end(ChildExits.Stuck), listens: false);
 
     public async Task<ChildLine> ReadAsync(CancellationToken stop)
     {
@@ -75,8 +81,12 @@ internal sealed class ChildReads : IChildSource
             Successor = _devices.Any(device => _updates.Woke(device.Id)),
             Joined = _source.Joined,
             NvidiaLoopStopped = _source.NvidiaLoopStopped,
+            Coolers = _source.Coolers is { Count: > 0 } coolers ? [.. coolers.Select(cooler => cooler.Offer)] : null,
         };
     }
+
+    /// <summary>The GPUs' child's coolers, which set what its host writes on its own pipe; none for the CPU's child.</summary>
+    public GpuCoolers? Coolers(TimeProvider time, Action<int> end) => _listens ? new GpuCoolers(time, () => _source.Coolers, end) : null;
 
     public void Dispose() => _source.Dispose();
 
