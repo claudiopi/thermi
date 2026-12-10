@@ -12,6 +12,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Every font the page draws with, asked for as it starts: Edge's account manager holds its threads for some seconds
+         after the window opens, and the first box in a font not seen yet waits for them, the whole page with it. -->
+    <div class="t-fonts" aria-hidden="true">
+      <span class="t-font-text">a</span>
+      <span class="t-font-display">a</span>
+      <span class="t-font-code">a</span>
+      <span class="t-font-badge">a</span>
+      <span class="t-font-icons">a</span>
+    </div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

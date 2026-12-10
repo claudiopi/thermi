@@ -204,8 +204,9 @@ export async function layoutFaults(page: Page): Promise<string[]> {
 }
 
 /**
- * The elements, even unseen, that take the browser's own font: Edge waits seconds on the first box in a new font. It
- * sees only the browser's fonts, not one the page names, as the info badge's Georgia.
+ * The elements, even unseen, that take the browser's own font, or a font the page did not ask for as it started: Edge
+ * waits seconds on the first box in a new font while its account manager holds its threads, a few seconds after the
+ * window opens.
  */
 export async function fontFaults(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -216,12 +217,19 @@ export async function fontFaults(page: Page): Promise<string[]> {
     shadow.innerHTML = '<span></span><input><button></button><select></select><textarea></textarea>';
     const browsers = new Set([...shadow.children].map((element) => getComputedStyle(element).fontFamily));
     host.remove();
+    const asked = new Set([...document.querySelectorAll('.t-fonts > *')].map((element) => getComputedStyle(element).fontFamily));
     const faults = new Set<string>();
     for (const element of document.querySelectorAll('.fui-FluentProvider *')) {
       for (const part of [null, '::before', '::after']) {
         const style = getComputedStyle(element, part);
-        if ((part === null || style.content !== 'none') && browsers.has(style.fontFamily)) {
-          faults.add(`the browser's font: ${element.tagName.toLowerCase()}.${[...element.classList].join('.')}${part ?? ''}`);
+        const named = `${element.tagName.toLowerCase()}.${[...element.classList].join('.')}${part ?? ''}`;
+        if (part !== null && style.content === 'none') {
+          continue;
+        }
+        if (browsers.has(style.fontFamily)) {
+          faults.add(`the browser's font: ${named}`);
+        } else if (!asked.has(style.fontFamily)) {
+          faults.add(`a font not asked for as the page started, ${style.fontFamily}: ${named}`);
         }
       }
     }
