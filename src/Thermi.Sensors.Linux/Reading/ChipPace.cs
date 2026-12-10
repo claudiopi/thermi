@@ -5,13 +5,11 @@ using Thermi.Sensors.Linux.Kernel;
 namespace Thermi.Sensors.Linux.Reading;
 
 /// <summary>
-/// How often each of the board's chips is read: each second, but one whose read costs the CPU more than
-/// <see cref="Costly"/> is read again only once that cost, spread over the seconds since, is <see cref="Share"/> of one
-/// core, and its last values are sent between. A Super I/O chip's driver reads every register of it again once its values
-/// are a second and a half old, through a bus that may take a tenth of a millisecond for each: 96 ms on an ASUS board's
-/// NCT6798D, which, read each second, was most of the service's CPU. Its values were only as fresh as that refresh anyway.
-/// A chip whose fan a calibration checks is read each second, as the calibration steps its duty each second; the rules
-/// judge a held fan's duty only once its chip's <see cref="Wait"/> has passed. The chips found anew start each second again.
+/// How often each chip is read: each second, but one whose read costs more than <see cref="Costly"/> is read again only
+/// once that cost, spread over the seconds since, is <see cref="Share"/> of a core; its last values are sent between.
+/// A Super I/O driver rereads every register once its values are 1.5 s old, up to 0.1 ms each: 96 ms on an ASUS board's
+/// NCT6798D, most of the service's CPU if read each second, for values no fresher than that refresh.
+/// A chip whose fan a calibration checks is read each second, as the calibration steps its duty each second.
 /// </summary>
 internal sealed class ChipPace(ChipPace? replaced = null)
 {
@@ -19,12 +17,10 @@ internal sealed class ChipPace(ChipPace? replaced = null)
 
     public const double Share = 0.01;
 
-    // Each costly chip's last sensors, when they were read, in seconds on the kernel's clock that only goes forward, and how
-    // long its cost has it wait; the fans' thread asks for the wait.
+    // At is in seconds on the kernel's clock that only goes forward.
     private readonly ConcurrentDictionary<Chip, (double At, double Wait, IReadOnlyList<RawSensor> Last)> _held = [];
 
-    // The waits of the pace this one replaced as hwmon was found again, each until its chip is read: the fans' thread may ask
-    // before that read ends, judging a snapshot the earlier pace sent.
+    // The replaced pace's waits until each chip is read again: the fans' thread may ask before that, judging a snapshot the earlier pace sent.
     private readonly ConcurrentDictionary<ChipId, double> _before = new(replaced?._held
         .GroupBy(pair => new ChipId(pair.Key.Device, pair.Key.Name), pair => pair.Value.Wait)
         .ToDictionary(waits => waits.Key, waits => waits.Max()) ?? []);
