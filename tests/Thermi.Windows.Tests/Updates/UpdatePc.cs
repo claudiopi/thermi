@@ -217,9 +217,13 @@ internal sealed class UpdatePc : IAsyncDisposable
         return new Package(new Uri(Channel.Address, path), zip.Length, Convert.ToHexStringLower(SHA256.HashData(zip)));
     }
 
+    // Stamped with a time of its own, never now's: a test that zips one version twice serves it at one path, and the second
+    // zip, a second later, would no longer be the bytes the first's manifest names.
     private static void Write(ZipArchive zip, string name, string text)
     {
-        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+        var entry = zip.CreateEntry(name);
+        entry.LastWriteTime = new DateTimeOffset(2026, 11, 24, 12, 0, 0, TimeSpan.Zero);
+        using var writer = new StreamWriter(entry.Open());
         writer.Write(text);
     }
 
