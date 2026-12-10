@@ -4,7 +4,6 @@ using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
-/// <summary>A cooler the GPUs' child can set: what it tells the host of it, and the library's control.</summary>
 internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 
 /// <summary>What the child's line tells of its coolers, taken at once: those held, whether it kept them, and the host's last line it read.</summary>

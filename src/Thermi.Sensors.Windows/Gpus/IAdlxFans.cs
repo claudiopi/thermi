@@ -2,7 +2,6 @@ using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
-/// <summary>What an ADLX call answered, by ADLX's own outcomes.</summary>
 internal enum AdlxResult
 {
     Ok,
@@ -16,7 +15,6 @@ internal enum AdlxResult
     Failed,
 }
 
-/// <summary>A card's fan speeds and temperatures its curve may use, as ADLX gives them.</summary>
 internal sealed record CardRanges(double MinSpeed, double MaxSpeed, double MinTemperature, double MaxTemperature);
 
 /// <summary>What a read of a card's fan tuning gave: its tuning, where the result is <see cref="AdlxResult.Ok"/>.</summary>
@@ -47,10 +45,8 @@ internal interface IAdlxCard
     /// <summary>The card's own default fan tuning states, from <c>IADLXManualFanTuning1</c>.</summary>
     CardFans Defaults { get; }
 
-    /// <summary>The card's curve and Zero RPM state now.</summary>
     CardRead Read();
 
-    /// <summary>Whether the card takes these states, as <c>IsValidFanTuningStates</c> says.</summary>
     bool IsValid(CardFans fans);
 
     AdlxResult Write(CardFans fans);

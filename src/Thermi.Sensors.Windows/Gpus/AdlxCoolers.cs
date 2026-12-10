@@ -63,7 +63,6 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
         }
     }
 
-    /// <summary>Every held card back, as the child ends.</summary>
     public void GiveBack()
     {
         foreach (var card in adlx.Cards().Where(card => _held.Remove(card.Control)))

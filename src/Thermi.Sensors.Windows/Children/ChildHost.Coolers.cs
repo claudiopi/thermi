@@ -374,7 +374,6 @@ internal sealed partial class ChildHost
         }
     }
 
-    // The next child after a give-back child died adopts what it left.
     private void AdoptLeft()
     {
         _adopt.UnionWith(_toGiveBack);

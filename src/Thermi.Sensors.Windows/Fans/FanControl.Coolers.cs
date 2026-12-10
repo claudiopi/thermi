@@ -58,7 +58,6 @@ internal sealed partial class FanControl
                 : checkedOn.Fan is not null && Volatile.Read(ref _shown) is { } shown && !checkedOn.Outdated(shown, checkedOn.Board),
         });
 
-    // The coolers a calibration checks before they are offered.
     private IEnumerable<string> UncheckedCoolers() =>
         (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Refusal == FanRefusal.IgnoresItsDuty).Select(cooler => cooler.Control);
 
@@ -79,8 +78,6 @@ internal sealed partial class FanControl
         }
     }
 
-    // A card ADLX tunes is marked with the curve and Zero RPM state it was found at, and its first write since the person's
-    // yes may reset it.
     private bool HoldCooler(FanDecision decision)
     {
         var offer = _coolerOffers.FirstOrDefault(cooler => cooler.Control == decision.Control);
@@ -149,7 +146,6 @@ internal sealed partial class FanControl
         }
     }
 
-    // The person's yes to a card ADLX tunes, which only a card that asks takes.
     private void Agreed(string control)
     {
         if (OfferedCoolers().Exists(cooler => cooler is { Asks: true } && cooler.Control == control))

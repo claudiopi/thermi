@@ -27,7 +27,6 @@ internal sealed partial class FanControl
     // Headers this run wrote, which the library then holds in its own mode, writing them again only on a change.
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
 
-    // Why a cooler a crashed run held went back.
     private const string CrashedRun = "the run that held it ended";
 
     private bool _broken;
