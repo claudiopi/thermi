@@ -27,6 +27,12 @@ internal sealed record ChildPeriods
     /// <summary>How long a replaced child has to exit once its pipe closed, before it is ended.</summary>
     public TimeSpan Retire { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How often the host looks at its children: their lines, their exits and the next to start; under 5 s, or each tick
+    /// reads as a sleep and a silent child is never ended.
+    /// </summary>
+    public TimeSpan Tick { get; init; } = TimeSpan.FromSeconds(1);
+
     /// <summary>How long after it was ended a child that has not exited is said to be still there.</summary>
     public TimeSpan StillThere { get; init; } = TimeSpan.FromMinutes(1);
 

@@ -20,8 +20,6 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
 {
     private const int SaidPerMinute = 10;
 
-    private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
-
     private readonly TimeProvider _time;
     private readonly ChildCommand _command;
     private readonly ChildStart _start;
@@ -84,8 +82,11 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+
+            // A retired child that exited since the last tick no longer holds the next back, as the tick that would see it may be late.
+            EndRetired();
             var first = _ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger);
-            _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
+            _ticks ??= _time.CreateTimer(_ => Ticked(), null, _periods.Tick, _periods.Tick);
             started = first && _read is null && _starting is null && MayStart ? Start() : null;
             _reads++;
         }

@@ -7,7 +7,8 @@ platforms it acts on, and version, lever, channel, rollout, tag, any, builds, pu
 
 .DESCRIPTION
 Once a day main's head goes to beta as <version>-beta.<run>, unless a run published it already (PUBLISHED, from
-scripts/last-published.ps1, against HEAD), as each beta spends Certum's signatures; the monthly run, the schedule
+scripts/last-published.ps1, against HEAD) or published anything that UTC day (PUBLISHED_ON, against NOW or the clock), as
+each beta spends Certum's signatures: at most one beta a UTC day, from the first daily schedule that finds main moved; the monthly run, the schedule
 (SCHEDULE, its cron) of one day of the month, signs every channel again; a tag's call releases the tag's version to
 stable; a run by hand pulls its lever, a beta of main's head now, or a release to stable alone, as a release's version
 on beta would hold back every beta of that version after it. A run by hand or a tag's call acts on the platforms it
@@ -17,11 +18,12 @@ reaches none fails.
 $ErrorActionPreference = 'Stop'
 
 $props = @(([xml](Get-Content (Join-Path $PSScriptRoot '..' 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+$today = ($env:NOW ? [DateTimeOffset]$env:NOW : [DateTimeOffset]::UtcNow).UtcDateTime.ToString('yyyy-MM-dd')
 # A tag's call first: its event is the tag's push.
 $byHand = -not $env:TAG -and $env:EVENT -eq 'workflow_dispatch'
 $lever, $channel, $rollout, $version = if ($env:TAG) { 'release', 'stable', $env:ROLLOUT, $env:TAG.Substring(1) }
 elseif ($env:EVENT -eq 'schedule' -and ($env:SCHEDULE -split ' ')[2] -ne '*') { 'refresh', '', '', $props }
-elseif ($env:EVENT -eq 'schedule' -and $env:HEAD -eq $env:PUBLISHED) { 'none', '', '', $props }
+elseif ($env:EVENT -eq 'schedule' -and ($env:HEAD -eq $env:PUBLISHED -or $env:PUBLISHED_ON -eq $today)) { 'none', '', '', $props }
 elseif ($env:EVENT -eq 'schedule' -or $env:LEVER -eq 'beta') { 'beta', 'beta', '100', "$props-beta.$env:RUN" }
 else { $env:LEVER, ($env:LEVER -eq 'release' ? 'stable' : $env:CHANNEL), $env:ROLLOUT, $props }
 
@@ -41,7 +43,7 @@ $outputs = [ordered]@{
     version = $version; lever = $lever; channel = $channel; rollout = $rollout; tag = [bool]$env:TAG; any = $on.Values -contains $true
     builds = $publishes -and -not $env:TAG; publishes = $publishes; levers = $lever -notin 'beta', 'release', 'none'
 }
-if ($lever -eq 'none') { "::notice::Main's head, $env:HEAD, has its beta already: nothing to publish today." }
+if ($lever -eq 'none') { "::notice::Main's head, $env:HEAD, has its beta already, or a run published today: nothing to publish now." }
 foreach ($pair in @($on.GetEnumerator()) + @($outputs.GetEnumerator())) {
     $value = $pair.Value -is [bool] ? "$($pair.Value)".ToLowerInvariant() : $pair.Value
     "$($pair.Key)=$value" >> $env:GITHUB_OUTPUT

@@ -25,8 +25,8 @@ public sealed class ReleaseGatesTests : IDisposable
 
     private static readonly string[] Inputs =
     [
-        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC",
-        "PICK_LINUX",
+        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "PUBLISHED_ON", "NOW", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX",
+        "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -65,15 +65,19 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Equal(gates, opened);
     }
 
-    // The day's beta of main's head, on every platform on, and none when a beta published that head already; the monthly
+    // The day's beta of main's head, on every platform on, and none when a beta published that head already, or a run
+    // published anything that UTC day, as the day's second schedule finds where GitHub ran the first; the monthly
     // signing; a tag's call, on the platforms it built for their channels alone; a beta by hand; a release by hand, to
     // stable whichever channel it was given; and a run by hand that reaches none.
     [Theory]
     [InlineData(
-        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;WINDOWS=false;MAC=true;LINUX=true",
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;PUBLISHED_ON=2026-12-09;NOW=2026-12-10T06:41:00Z;WINDOWS=false;MAC=true;LINUX=true",
         "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
     [InlineData(
         "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=8;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=true",
+        "lever=none builds=false publishes=false levers=false")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 14 * * *;RUN=9;HEAD=c3;PUBLISHED=b2;PUBLISHED_ON=2026-12-10;NOW=2026-12-10T23:59:00Z;WINDOWS=true;MAC=true;LINUX=true",
         "lever=none builds=false publishes=false levers=false")]
     [InlineData(
         "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=false",
@@ -99,27 +103,32 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Empty((plan?.Split(' ') ?? []).Except(planned?.Split(' ') ?? [], StringComparer.Ordinal));
     }
 
-    // The commit published last, from GitHub's answers: the newest run whose publish or linux job passed, whatever else of
-    // it failed, a tag's run's called workflow too; and none when no run published.
+    // The commit published last, and the UTC day its job ended, from GitHub's answers: the newest run whose publish or linux
+    // job passed, whatever else of it failed, a day after the run was created; a tag's run's called workflow too; and none
+    // when no run published.
     [Theory]
     [InlineData(
-        """{ "1": [{ "name": "publish", "conclusion": "success" }, { "name": "zip (x64)", "conclusion": "failure" }], """ +
-        """ "2": [{ "name": "publish", "conclusion": "failure" }] }""",
-        "a1")]
-    [InlineData("""{ "1": [{ "name": "publish", "conclusion": "success" }], "2": [{ "name": "channels / linux", "conclusion": "success" }] }""", "b2")]
+        """{ "1": [{ "name": "publish", "conclusion": "success", "completed_at": "2026-12-09T00:10:00Z" }, """ +
+        """{ "name": "zip (x64)", "conclusion": "failure" }], "2": [{ "name": "publish", "conclusion": "failure" }] }""",
+        "a1 2026-12-09")]
+    [InlineData(
+        """{ "1": [{ "name": "publish", "conclusion": "success" }], """ +
+        """ "2": [{ "name": "channels / linux", "conclusion": "success", "completed_at": "2026-12-09T07:00:00Z" }] }""",
+        "b2 2026-12-09")]
     [InlineData("""{ "1": [{ "name": "lever", "conclusion": "success" }], "2": [{ "name": "build (x64)", "conclusion": "success" }] }""", "")]
-    public async Task TheCommitPublishedLastIsTheNewestRunsThatPublished(string jobs, string sha)
+    public async Task TheCommitPublishedLastIsTheNewestRunsThatPublished(string jobs, string published)
     {
         const string Runs = """[{ "id": 2, "head_sha": "b2", "created_at": "2026-12-09T06:41:00Z" }, """ +
             """{ "id": 1, "head_sha": "a1", "created_at": "2026-12-08T06:41:00Z" }]""";
         var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "last-published.ps1");
         var step = $". '{script}'; $jobs = '{jobs}' | ConvertFrom-Json -AsHashtable; " +
-            $"[Console]::Error.Write((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}))";
+            $"[Console]::Error.Write(((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}) | " +
+            "ForEach-Object { \"$($_.Sha) $($_.On)\" }))";
 
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", step], TimeSpan.FromMinutes(1));
 
         Assert.True(code == 0, said);
-        Assert.Equal(sha, said);
+        Assert.Equal(published, said);
     }
 
     // A promotion from beta, as a release goes out, and from stable to stable, as a release reaches every PC; any other
