@@ -75,7 +75,7 @@ public sealed record FanSetup(string Control, FanChoice Choice)
 
     /// <summary>
     /// Whether the service's write of the fan's duty stands: false until its way back is marked, and after its chip was found
-    /// again or woke, until the step that writes it again. Until then nothing is judged, and its duty settles from that step.
+    /// again or woke, until the step that writes it again. Until then nothing is judged.
     /// </summary>
     public bool Held { get; init; } = true;
 

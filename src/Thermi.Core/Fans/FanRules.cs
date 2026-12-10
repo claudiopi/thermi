@@ -168,7 +168,8 @@ public sealed partial class FanRules(TimeProvider time)
             return track.Stalled ? FanState.Stalled : null;
         }
 
-        if (!fresh || !fan.Held || track.Duty is not { } set || Since(track.SetAt, now) < Settled || (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
+        if (!fresh || !fan.Held || track.Duty is not { } set || Since(track.SetAt, now) < Settled ||
+            (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
         {
             return null;
         }
@@ -199,7 +200,7 @@ public sealed partial class FanRules(TimeProvider time)
     private static FanDecision Hold(FanSetup fan, Track track, double duty, long now, FanState state)
     {
         // A duty that creeps with its temperature still holds; one that moves past the read-back's tolerance starts again, and
-        // so does each one of a fan the service does not hold yet, so it settles from the step that first writes it.
+        // so does each one of a fan the service does not hold yet, so it settles from its first write.
         if (track.Duty is null || !fan.Held || Math.Abs(duty - track.SetDuty) > ReadBackTolerance)
         {
             (track.SetAt, track.SetDuty) = (now, duty);
